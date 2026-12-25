@@ -16,8 +16,8 @@ export default {
   'term.h': ['Terminal and server', '終端機與伺服器', '终端与服务器'],
   'term.p': [
     'One line gives you `kt-ui`, where you work with creatures in the terminal, and `kt`, which also serves the web page.',
-    '一行指令裝好 `kt-ui` 和 `kt`：前者讓你在終端機裡跟生物一起工作，後者也能開網頁。',
-    '一行命令装好 `kt-ui` 和 `kt`：前者让你在终端里和生物一起工作，后者也能开网页。',
+    '一行指令裝好 `kt-ui` 和 `kt`：`kt-ui` 讓你在終端機裡跟生物一起工作，`kt` 還能開網頁。',
+    '一行命令装好 `kt-ui` 和 `kt`：`kt-ui` 让你在终端里和生物一起工作，`kt` 还能开网页。',
   ],
   'term.unix': ['macOS and Linux', 'macOS 與 Linux', 'macOS 与 Linux'],
   'term.windows': ['Windows, in PowerShell', 'Windows，在 PowerShell 裡', 'Windows，在 PowerShell 里'],
@@ -74,13 +74,13 @@ export default {
   'phone.h': ['On a phone or tablet', '手機與平板', '手机与平板'],
   'phone.p': [
     'The browser of an Android phone, iPhone or iPad can open a server that runs on your computer. The Android app also brings a KohakuTerrarium of its own.',
-    'Android 手機、iPhone 和 iPad 的瀏覽器都能打開跑在你電腦上的伺服器。Android app 裡還自帶一個 KohakuTerrarium。',
-    'Android 手机、iPhone 和 iPad 的浏览器都能打开跑在你电脑上的服务器。Android app 里还自带一个 KohakuTerrarium。',
+    'Android 手機、iPhone 和 iPad 的瀏覽器都能打開跑在你電腦上的伺服器。Android app 也可以不靠電腦，直接在手機上跑。',
+    'Android 手机、iPhone 和 iPad 的浏览器都能打开跑在你电脑上的服务器。Android app 也可以不靠电脑，直接在手机上跑。',
   ],
   'phone.old': ['{version} is the newest version with an Android file. It is not on Google Play, so allow your browser to install apps.', '{version} 是最新一個附 Android 檔案的版本。Google Play 上沒有，要先允許瀏覽器安裝應用程式。', '{version} 是最新一个附 Android 文件的版本。Google Play 上没有，要先允许浏览器安装应用。'],
 
   'then.h': ['Then', '接著', '接着'],
-  'then.app': ['The first time, KohakuTerrarium asks you these itself: in the terminal after the one-line install, in the desktop app and on the web page when they open. `kt setup` asks again. By hand it is three commands.', '第一次用的時候它會自己問你：終端機在一行安裝之後，桌面程式和網頁在打開的時候。`kt setup` 可以再問一次。自己動手是三行指令。', '第一次用的时候它会自己问你：终端在一行安装之后，桌面应用和网页在打开的时候。`kt setup` 可以再问一次。自己动手是三行命令。'],
+  'then.app': ['The first time, KohakuTerrarium takes you through these steps itself. `kt setup` does it again. By hand it is three commands:', '第一次使用時，它會一步一步帶你設定。想重來，執行 `kt setup`。想自己動手，就是下面三行指令：', '第一次使用时，它会一步一步带你设置。想重来，执行 `kt setup`。想自己动手，就是下面三行命令：'],
   'then.model': ['**Choose a model.** Sign in with ChatGPT, or [add a key](/docs/guides/getting-started#4-authenticate-a-model-provider) for Anthropic, OpenAI, OpenRouter, Gemini or a server of your own.', '**選一個模型。**用 ChatGPT 帳號登入，或[填入金鑰](/docs/guides/getting-started#4-驗證模型供應商)：Anthropic、OpenAI、OpenRouter、Gemini，或你自己的伺服器。', '**选一个模型。**用 ChatGPT 账号登录，或[填入密钥](/docs/guides/getting-started#4-验证模型供应商)：Anthropic、OpenAI、OpenRouter、Gemini，或你自己的服务器。'],
   'then.biome': ['**Get creatures.** `kt-biome` is the official set.', '**裝一些生物。** `kt-biome` 是官方的一組。', '**装一些生物。** `kt-biome` 是官方的一组。'],
   'then.run': ['**Start one.**', '**放一隻出來。**', '**放一只出来。**'],

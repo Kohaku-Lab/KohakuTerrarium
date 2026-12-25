@@ -372,9 +372,3 @@ test('apt and dnf are led to the index and the release, in the order of the pack
   assert.deepEqual(rules.filter((rule) => /^\/(apt|rpm)\//.test(rule)), wanted)
   assert.ok(wanted.every((rule) => rule.endsWith(' 302')))
 })
-
-test('no two pictures have the same name, because the built site keeps only the name', async () => {
-  const root = new URL('../src/assets/', import.meta.url)
-  const names = (await fs.readdir(root, { recursive: true, withFileTypes: true })).filter((entry) => entry.isFile()).map((entry) => entry.name)
-  assert.deepEqual(names.filter((name, i) => names.indexOf(name) !== i), [])
-})

@@ -16,15 +16,15 @@ export default {
   'ses.h.a': ['Start it in a terminal.', '在終端機開始，', '在终端开始，'],
   'ses.h.b': ['Say yes from your phone.', '用手機點頭', '用手机点头'],
   'ses.p': [
-    'The session lives on your own computer, so the terminal, the browser, the desktop app and your phone all show the same one. This one is real and took about a minute.',
-    '工作階段住在你自己的電腦上，所以終端機、瀏覽器、桌面程式和手機看到的都是同一個。這一段是真的，大約一分鐘。',
-    '会话住在你自己的电脑上，所以终端、浏览器、桌面应用和手机看到的都是同一个。这一段是真的，大约一分钟。',
+    'The session lives on your own computer, so the terminal, the browser, the desktop app and your phone all show the same one. The one below was recorded and took about a minute.',
+    '工作階段住在你自己的電腦上，所以終端機、瀏覽器、桌面程式和手機看到的都是同一個。下面這一段是錄下來的，大約一分鐘。',
+    '会话住在你自己的电脑上，所以终端、浏览器、桌面应用和手机看到的都是同一个。下面这一段是录下来的，大约一分钟。',
   ],
   'ses.1': ['You ask', '你開口', '你开口'],
   'ses.1.p': [
     'The team starts in a server on your computer, and the terminal shows it. Three creatures are inside: `root` takes requests, `swe` writes, `reviewer` reads.',
-    '團隊跑在你電腦的伺服器裡，終端機只是看著它。裡面有三隻生物：`root` 接要求，`swe` 動手寫，`reviewer` 負責看。',
-    '团队跑在你电脑的服务器里，终端只是看着它。里面有三只生物：`root` 接要求，`swe` 动手写，`reviewer` 负责看。',
+    '團隊跑在你電腦的伺服器裡，終端機只是其中一個看它的地方。裡面有三隻生物：`root` 接要求，`swe` 動手寫，`reviewer` 負責看。',
+    '团队跑在你电脑的服务器里，终端只是其中一个看它的地方。里面有三只生物：`root` 接要求，`swe` 动手写，`reviewer` 负责看。',
   ],
   'ses.2': ['It becomes work for three', '變成三隻生物的工作', '变成三只生物的工作'],
   'ses.2.p': [
@@ -40,8 +40,8 @@ export default {
   'ses.3': ['The reviewer says no', '審查者說不行', '审查者说不行'],
   'ses.3.p': [
     'Nobody had to ask for a review. The wire brought the draft to `reviewer`, who found that it ends lines differently from the old function.',
-    '沒有人需要開口請它審。接線把初稿送到 `reviewer` 面前，它發現換行字元和舊函式不一樣。',
-    '没有人需要开口请它审。接线把初稿送到 `reviewer` 面前，它发现换行字符和旧函数不一样。',
+    '不用誰開口。初稿沿著接線直接送到 `reviewer` 面前，它發現換行字元和舊函式不一樣。',
+    '不用谁开口。初稿沿着接线直接送到 `reviewer` 面前，它发现换行字符和旧函数不一样。',
   ],
   'ses.3.c': [
     'The Workspace marks the line `swe` changed. Click it to see what stood there before, or to undo it.',

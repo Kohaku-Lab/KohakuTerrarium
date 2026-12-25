@@ -4,8 +4,8 @@ export default {
   'ex.h': ['Eight to run today', '今天就能養的八種', '今天就能养的八种'],
   'ex.p': [
     'Five teams and three creatures that work alone, each drawn from its real config. Six of them replay a recorded session.',
-    '五個團隊，三隻自己做事的生物，每一個都照真的設定畫成。其中六個會重播錄好的工作階段。',
-    '五个团队，三只自己做事的生物，每一个都照真的配置画成。其中六个会重播录好的会话。',
+    '五個團隊，和三隻獨自做事的生物。圖都是照真的設定畫的，其中六個會重播一段錄下來的工作。',
+    '五个团队，和三只独自做事的生物。图都是照真的配置画的，其中六个会重播一段录下来的工作。',
   ],
   'ex.who': ['Who is in it', '裡面有誰', '里面有谁'],
   'ex.has': ['What it has', '它有什麼', '它有什么'],
@@ -15,9 +15,9 @@ export default {
   'here': ['this computer', '這台電腦', '这台电脑'],
   'ex.recipe': ['The whole recipe', '整份配方', '整份配方'],
   'ex.save': [
-    'It is in the KT repository. Without a copy of that, save it as `terrarium.yaml` in a folder and give `kt-ui` the folder.',
-    '它在 KT 的原始碼庫裡。手邊沒有的話，把它存成某個資料夾裡的 `terrarium.yaml`，再把那個資料夾交給 `kt-ui`。',
-    '它在 KT 的源代码库里。手边没有的话，把它存成某个文件夹里的 `terrarium.yaml`，再把那个文件夹交给 `kt-ui`。',
+    'It is in the KT repository. If you have not downloaded that, make a folder, save the text above in it as `terrarium.yaml`, and start `kt-ui` with the path of the folder.',
+    '它在 KT 的原始碼裡。沒有下載原始碼的話，開一個資料夾，把上面的內容存成 `terrarium.yaml`，再執行 `kt-ui` 加上資料夾的路徑。',
+    '它在 KT 的源代码里。没有下载源代码的话，新建一个文件夹，把上面的内容存成 `terrarium.yaml`，再执行 `kt-ui` 加上文件夹的路径。',
   ],
   'ex.living_graph.p': [
     'It starts as one creature. For this job it spawns two more and connects them. When the job is done, it is alone again.',
@@ -90,8 +90,8 @@ export default {
   ],
   'ex.qq.p': [
     'It sits in a QQ group, reads along and decides for itself when to speak. What it only thinks never reaches the group.',
-    '它待在 QQ 群組裡跟著看，自己決定什麼時候說話。只是在想的事不會傳進群組。',
-    '它待在 QQ 群里跟着看，自己决定什么时候说话。只是在想的事不会发进群里。',
+    '它待在 QQ 群組裡跟著看，自己決定什麼時候說話。它沒說出口的想法，群組裡看不到。',
+    '它待在 QQ 群里跟着看，自己决定什么时候说话。它没说出口的想法，群里看不到。',
   ],
   'ex.qq.qq_feed': ['wakes it when there is talk', '有人說話就叫醒它', '有人说话就叫醒它'],
   'ex.qq.qq_send': ['the only way it speaks', '只有用這個才會說話', '只有用这个才会说话'],

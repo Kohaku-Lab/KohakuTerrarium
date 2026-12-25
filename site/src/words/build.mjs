@@ -4,12 +4,12 @@ export default {
   'build.h.a': ['The groundwork is done.', '底下都有了，', '底下都有了，'],
   'build.h.b': ['Build your own.', '蓋你自己的', '盖你自己的'],
   'build.lead': [
-    'A shop assistant that checks the stock, a team that finds each other’s mistakes, a bot in a group chat: here they are all creatures, AI agents on the same ground. How they think, use tools and pick up where they stopped is already there.',
-    '會查庫存的客服、互相挑錯的小組、群組裡的機器人：在這裡都是生物，站在同一塊地上的 AI agent。怎麼想、怎麼用工具、停下來怎麼接著做，底下都做好了。',
-    '会查库存的客服、互相挑错的小组、群聊里的机器人：在这里都是生物，站在同一块地上的 AI agent。怎么想、怎么用工具、停下来怎么接着做，底下都做好了。',
+    'A shop assistant that checks the stock, a team that finds each other’s mistakes, a bot in a group chat: here each of them is a creature, which is an AI agent. How it thinks, uses tools and picks up where it stopped is already there.',
+    '會查庫存的客服、互相挑錯的小組、群組裡的機器人：在這裡都是「生物」，也就是 AI agent。怎麼思考、怎麼用工具、停下來之後怎麼接著做，底下都做好了。',
+    '会查库存的客服、互相挑错的小组、群聊里的机器人：在这里都是“生物”，也就是 AI agent。怎么思考、怎么用工具、停下来之后怎么接着做，底下都做好了。',
   ],
   'build.things': ['What stands on it', '站在上面的東西', '站在上面的东西'],
-  'build.hint': ['A thing uses every layer from the end of its root down. Try another.', '根紮到哪一層，就用到哪一層。換一個看看。', '根扎到哪一层，就用到哪一层。换一个看看。'],
+  'build.hint': ['Each root ends in the layer that its thing builds on. Try another.', '點上面的圖示：它的根停在哪一層，就是接在那一層上。', '点上面的图标：它的根停在哪一层，就是接在那一层上。'],
   'thing.web': ['Web', '網頁', '网页'],
   'thing.web.h': ['In the browser', '在瀏覽器裡養', '在浏览器里养'],
   'thing.web.p': [
@@ -89,8 +89,8 @@ export default {
   'layer.creature': ['Creature', '生物', '生物'],
   'layer.creature.p': [
     'Thinks, acts, wakes up by itself. [This is its body](#anatomy)',
-    '會想、會動手、會自己醒來。[身體在這裡](#anatomy)',
-    '会想、会动手、会自己醒来。[身体在这里](#anatomy)',
+    '會想、會動手、會自己醒來。[看它的身體](#anatomy)',
+    '会想、会动手、会自己醒来。[看它的身体](#anatomy)',
   ],
   'life.alt': [
     'Three creatures in a terrarium talk over a channel and a new one is about to join; a fourth, on another computer, is on the same channel',
@@ -158,7 +158,7 @@ export default {
     '對話裝到八成滿，就把舊的部分濃縮，它不用停下來。最近幾輪和它自己寫的筆記，一字不改。筆記也可以留給同一個專案以後的工作階段。',
     '对话装到八成满，就把旧的部分浓缩，它不用停下来。最近几轮和它自己写的笔记，一字不改。笔记也可以留给同一个项目以后的会话。',
   ],
-  'part.session': ['Session', 'session', 'session'],
+  'part.session': ['Session', '工作階段', '会话'],
   'part.session.on': ['the book', '書', '书'],
   'part.session.p': [
     'Every step it took and every word it said, in one file. After a restart it goes on from there.',
@@ -234,7 +234,7 @@ export default {
     '服務開著，它就醒著。換成群組機器人也一樣，收到訊息時呼叫 `run`。',
     '服务开着，它就醒着。换成群聊机器人也一样，收到消息时调用 `run`。',
   ],
-  'job.http': ['Connect from any language', '從別的語言接', '从别的语言接'],
+  'job.http': ['Connect from any language', '從別的語言呼叫', '从别的语言调用'],
   'job.http.p': [
     'With the server running, start a creature over HTTP and hear it over WebSocket. The web page and VS Code take the same road.',
     '伺服器開著，用 HTTP 開一隻，用 WebSocket 聽它說話。網頁和 VS Code 走的也是這條路。',
