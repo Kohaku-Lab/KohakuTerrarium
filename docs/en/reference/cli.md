@@ -74,7 +74,7 @@ Flags:
 | `--session` | path | auto | Session file to write; a relative path starts at the current folder. Without a path, a new file in the session folder. |
 | `--no-session` | flag | (none) | Disable session persistence entirely. |
 | `--llm` | str | (none) | Override LLM profile, for every creature of a recipe (e.g. `codex/gpt-6.2-sol`, `anthropic/claude-opus-5.6`). Accepts a variation selector; see [configuration reference](configuration.md#variation-selector). |
-| `--mode` | `cli\|plain\|tui\|ktui\|none` | the configured I/O | `cli`: rich CLI in the scrollback. `tui`: full-screen TUI, with a tab per creature and per channel of a recipe. `ktui`: the front end of `kt ui`. `plain`: typed lines in and text out, whatever input and output the config names, and a question before a tool call is answered by the next line; of a recipe, the root (or first creature) talks. Without the flag, or with `none`, no interface is mounted: the creature's own configured input and output drive the run, as bots and listeners need. The creatures of a recipe use their configured input too, unless it reads the terminal. Without the flag, in a terminal, and when no member has a trigger, a startup prompt or such an input, the root (or first creature) takes typed lines, unless its own `input` is not a terminal one; a mode shows the whole team. `none` never reads the terminal. In a terminal, `/exit` or the end of input ends the run; without one, see below. |
+| `--mode` | `cli\|plain\|tui\|ktui\|none` | the configured I/O | `cli`: rich CLI in the scrollback. `tui`: full-screen TUI, with a tab per creature and per channel of a recipe. `ktui`: the front end of `kt ui`. `plain`: typed lines in and text out, whatever input and output the config names, and a question before a tool call, or one that a teammate asks, is answered by the next line; of a recipe, the root (or first creature) talks. Without the flag, or with `none`, no interface is mounted: the creature's own configured input and output drive the run, as bots and listeners need. The creatures of a recipe use their configured input too, unless it reads the terminal. Without the flag, in a terminal, and when no member has a trigger, a startup prompt or such an input, the root (or first creature) takes typed lines, unless its own `input` is not a terminal one; a mode shows the whole team. `none` never reads the terminal. In a terminal, `/exit` or the end of input ends the run; without one, see below. |
 | `--add` | path or package ref | (none) | Add one more creature to the same graph, privileged like any creature the user adds. Repeatable. |
 | `--channel` | str | (none) | Create a shared channel that every creature in the graph listens to and can send to. Repeatable. |
 | `--task` | str | (none) | Give the creature, or the root of a recipe, this input and exit when the work is done. See below and [KT in scripts](../guides/scripts.md). |
@@ -988,6 +988,9 @@ kt serve start [flags]
 | `--lab-token` | str | made and saved in `<config dir>/host-token` | `lab-host`: shared token that workers must present. |
 | `--home-dir` | path | `~/.kohakuterrarium` | Config folder; sets `KT_CONFIG_DIR`. |
 
+On a full disk the server starts too, to read what is there. When not even its record fits,
+the command says so and names the one that ends it, for `status` and `stop` do not find it.
+
 #### `kt serve stop`
 
 The server saves its sessions and ends; while creatures are at work, the command
@@ -1172,6 +1175,7 @@ Every command takes `--home-dir PATH`: the folder of the server, when it was sta
 | `kt admin users grant <username>` / `kt admin users demote <username>` | Make a user an admin, or an admin a user. |
 | `kt admin users trust <username>` | Everything works for the account. |
 | `kt admin users limit <username> [--folder PATH]` | Limit it to its own work folder and each `--folder`, without commands. Its running creatures stop. |
+| `kt admin users give <username> <session>` | Give the account [a copy of a session](../guides/give-a-copy.md) of this computer: a file, its name or its title. |
 | `kt admin users reset-password <username>` | Asks for a new password twice and signs the user out. Their sessions stay. |
 | `kt admin users disable <username>` / `kt admin users enable <username>` | Disabling also revokes the user's sessions. |
 | `kt admin users delete <username> [--yes]` | Also deletes the user's login sessions and API tokens. `--yes` skips the question. |

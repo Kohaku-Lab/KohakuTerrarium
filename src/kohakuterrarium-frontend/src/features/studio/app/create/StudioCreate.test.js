@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const api = vi.hoisted(() => ({
-  workspaceAPI: { get: vi.fn() },
+  workspaceAPI: { get: vi.fn(), open: vi.fn() },
   starterAPI: { list: vi.fn(), preview: vi.fn() },
   creatureAPI: { scaffold: vi.fn(async () => ({})) },
   moduleAPI: { scaffold: vi.fn(async () => ({})) },
@@ -80,6 +80,19 @@ async function settle() {
 }
 
 describe("StudioCreate", () => {
+  it("makes it in the user's project while an installed package is open", async () => {
+    const ws = useStudioWorkspaceStore()
+    const project = ws.summary
+    ws.summary = { root: "/pkg", package: { name: "garden", linked: false }, creatures: [] }
+    api.workspaceAPI.open.mockResolvedValue(project)
+    const w = mount(StudioCreate, { props: { kind: "creatures", mode: "fork" } })
+    await flushPromises()
+    expect(api.workspaceAPI.open.mock.calls.map((call) => call[0])).toEqual(["@"])
+    // The name is free where the creature is made.
+    expect(w.find("[data-test='create-name']").element.value).toBe("my-creature-2")
+    w.unmount()
+  })
+
   it("asks what to make when not told, then offers that kind's starters", async () => {
     const w = mount(StudioCreate, { props: { kind: null } })
     await settle()

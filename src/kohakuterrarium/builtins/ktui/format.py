@@ -12,16 +12,18 @@ from kohakuterrarium.builtins.command_words.trigger import trigger_name
 from kohakuterrarium.builtins.command_words.turn_error import said_in_short
 from kohakuterrarium.builtins.ktui.words import many, say
 from kohakuterrarium.core.constants import NO_MODEL
-from kohakuterrarium.core.compact.shown import because_words
+from kohakuterrarium.core.compact.aim import IDLE
 from kohakuterrarium.core.jobs.label import (
     canonical_tool_name,
     delivery_labels,
     delivery_summary,
 )
 from kohakuterrarium.llm.message import content_display_text
+from kohakuterrarium.session.given import WRITTEN_BY
 from kohakuterrarium.session.history.inbound import RESTARTED
 from kohakuterrarium.studio.gems.talk.kinds import reason
 
+_HEADING = re.compile(r"#{1,6}\s")
 # The argument that best identifies a call, per tool; other tools show their first string.
 _KEY_ARGS: dict[str, tuple[str, ...]] = {
     "ask": ("title", "close"),
@@ -222,6 +224,8 @@ def cleared_line(data: dict) -> str:
 
 def stop_line(data: dict) -> str:
     """That a turn ended before its end, and that the user stopped it."""
+    if name := data.get(WRITTEN_BY):
+        return say("○ Stopped by {name}", name=name)
     return say("○ Stopped by you" if data.get("stopped_by") else "○ interrupted")
 
 
@@ -244,8 +248,14 @@ def delivered_line(data: dict) -> str:
 
 def compacted_how(data: dict) -> str:
     """Why a compaction began, where that is not plain, and who wrote its summary."""
-    why = because_words(data)
-    return " · ".join(filter(None, (say(why) if why else "", written_by(data))))
+    why = say("while you were away") if data.get("because") == IDLE else ""
+    return " · ".join(filter(None, (why, written_by(data))))
+
+
+def first_words(markdown: str) -> str:
+    """The first line of a text that is no heading, to stand for the text."""
+    lines = [line.strip() for line in markdown.splitlines() if line.strip()]
+    return next((line for line in lines if not _HEADING.match(line)), markdown)
 
 
 def written_by(data: dict) -> str:

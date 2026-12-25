@@ -9,7 +9,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { ElMessage } from "element-plus"
 
-import { canGive, givePearl } from "@/features/accounts/people/giveCopy"
+import { canGive, givePearl } from "@/features/accounts/giving/giveCopy"
 import { pointingAttachment } from "@/features/canvas/pointing/pointing"
 import { useSessionCanvas } from "@/features/session/model/canvas/sessionCanvas"
 import { canvasPicture } from "@/features/session/model/files/conversationFiles"
@@ -218,8 +218,8 @@ export function useCanvasView() {
   }
 
   /** Give another person a copy of `pearl`, which is reached by the names it is saved under. */
-  function give({ scope, pearl_id: pearl }) {
-    return givePearl(t, async () =>
+  function give({ scope, pearl_id: pearl, title }) {
+    givePearl(title || t("pearl.name"), async () =>
       scope.pearl ? scope : { ...(await pearlsAPI.savedAs(scope)), pearl },
     )
   }

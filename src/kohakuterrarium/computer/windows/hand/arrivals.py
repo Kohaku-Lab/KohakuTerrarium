@@ -118,6 +118,10 @@ class Arrivals:
                 self._came[main] = self._clock()
         return said
 
+    def known(self, window: int) -> str:
+        """The same, without judging a window that nobody has asked about; empty then."""
+        return self._kinds.get(self._api.main_of(window), "")
+
     def is_certain(self, window: int) -> bool:
         """Whether nothing in it can be the user's."""
         return self._api.main_of(window) in self._certain

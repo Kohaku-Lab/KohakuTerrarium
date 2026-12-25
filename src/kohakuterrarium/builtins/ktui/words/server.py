@@ -31,6 +31,13 @@ ANSWERS: dict[str, tuple[str, ...]] = {
 
 WORDS: dict[str, tuple[str, ...]] = {
     **ANSWERS,
+    "the server answered {code}": (
+        "伺服器回答 {code}",
+        "服务器回答 {code}",
+        "サーバーの応答は {code} でした",
+        "서버가 {code}(으)로 답했습니다",
+        "der Server hat mit {code} geantwortet",
+    ),
     "signed in to {url}, kept on this computer; to forget it: {command}": (
         "已登入 {url}，並記在這台電腦上；要忘記它：{command}",
         "已登录 {url}，并记在这台电脑上；要忘记它：{command}",

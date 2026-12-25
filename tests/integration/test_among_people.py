@@ -181,10 +181,8 @@ def test_people_give_copies_and_go_on_alone(client, people, tmp_path):
     assert wrong.status_code == 404
     assert wrong.json()["detail"]["error"] == "no_such_person"
     for title in ("Plan", "Clock"):
-        assert mira.does(f"{_at(mine[title])}/give", {"to": " jo "}) == {
-            "to": "jo",
-            "away": "",
-        }
+        told = mira.does(f"{_at(mine[title])}/give", {"to": " jo "})
+        assert (told["to"], told["pictures"], told["away"]) == ("jo", [], "")
     given = jo.pearls()
     assert set(given) == {"Plan", "Clock"} and ada.pearls() == {}
     assert {one["from"]["given"]["by"] for one in given.values()} == {"mira"}
@@ -214,7 +212,7 @@ def test_people_give_copies_and_go_on_alone(client, people, tmp_path):
     assert before == 2 * USED["total_tokens"] and jo.used() == 0
     gift = f"/api/sessions/{garden['name']}/give"
     assert jo.asks("POST", gift, json={"to": "ada"}).status_code == 404
-    assert mira.does(gift, {"to": "jo"}) == {"to": "jo", "away": ""}
+    assert mira.does(gift, {"to": "jo"})["to"] == "jo"
     (tmp_path / "pot.png").unlink()
     [copy] = jo.saved()
     assert (copy["title"] or copy["name"], copy["given"]["by"]) == (
@@ -222,7 +220,7 @@ def test_people_give_copies_and_go_on_alone(client, people, tmp_path):
         "mira",
     )
     assert jo.used() == 0, "what Mira used is not Jo's"
-    assert copy["given"]["asked"] and _pot(jo, copy["name"]).content == POT
+    assert copy["given"]["asked"] == "mira" and _pot(jo, copy["name"]).content == POT
     assert set(jo.pearls()) == {"Plan", "Clock"}
     assert mira.get("/api/sessions/active")[0]["name"] == "garden"
 

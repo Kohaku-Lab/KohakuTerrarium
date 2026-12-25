@@ -15,6 +15,7 @@ from kohakuterrarium.builtins.plugins.sandbox.plugin import SandboxPlugin
 from kohakuterrarium.computer.errors import PlaceUnavailableError
 from kohakuterrarium.computer.linux.direct import place as place_module
 from kohakuterrarium.computer.linux.direct.place import PROGRAMS, DirectPlace
+from kohakuterrarium.computer.linux.direct.sound import output_here
 from kohakuterrarium.computer.places.protocol import (
     CAN_SET_UP,
     NOT_HERE,
@@ -197,6 +198,36 @@ async def _a_view_waits_for_the_screen(viewer, session):
         await viewer.perform({"do": "key", "keys": "f9"})
         assert await waiting is None
     await viewer.close()
+
+
+@pytest.mark.parametrize(
+    ("there", "users_server", "deaf", "way"),
+    [
+        ({"parec", "pulseaudio"}, True, "", "server"),
+        ({"parec"}, True, "", "output"),
+        ({"parec"}, False, "sound_server_missing", ""),
+        ({"pulseaudio"}, False, "sound_recorder_missing", ""),
+        (set(), True, "sound_recorder_missing", ""),
+    ],
+)
+def test_a_desk_is_heard_with_what_the_computer_has(
+    linux, monkeypatch, tmp_path, there, users_server, deaf, way
+):
+    """A server of its own comes first, as it leaves the user's alone."""
+    monkeypatch.setattr(
+        place_module.shutil, "which", lambda name: name if name in there else None
+    )
+    monkeypatch.delenv("PULSE_SERVER", raising=False)
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
+    if users_server:
+        (tmp_path / "pulse").mkdir()
+        (tmp_path / "pulse" / "native").touch()
+    features = DirectPlace(tmp_path / "desks").features
+    assert (features.deaf, "listen" in features.steps) == (deaf, not deaf)
+    known = output_here().environment(tmp_path / "run", "kt-desk")
+    assert known.get("KT_SOUND", "") == way
+    # the programs of the desk never play into the output the user hears
+    assert ("PULSE_SINK" in known) == (way == "output")
 
 
 @pytest.mark.skipif(not RUNS_HERE, reason="needs Linux with a virtual screen")

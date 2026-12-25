@@ -41,6 +41,9 @@ def _inventory_plugins(
             "options": entry.get("options", {}),
             "enabled": entry.get("enabled", True),
             "priority": entry.get("priority"),
+            "group": entry.get("group", ""),
+            "group_order": entry.get("group_order", 0),
+            "settings_at": entry.get("settings_at", ""),
             "standing": entry.get("standing", ""),
             "gaps": entry.get("gaps", []),
         }

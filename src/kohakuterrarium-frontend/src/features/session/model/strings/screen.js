@@ -7,6 +7,15 @@ export default {
     "side.screen.giveBack": "Give back",
     "side.screen.keep": "Keep it",
     "side.screen.keyboard": "Keyboard",
+    "side.screen.hear": "Hear it",
+    "side.screen.mute": "Mute",
+    "side.screen.soundTwice": "This also plays on the computer the programs run on.",
+    "side.screen.deaf.sound_server_missing":
+      "Nothing can be heard here: this Linux has no sound server. For sound, install one and start the desktop again: sudo apt-get install -y pulseaudio pulseaudio-utils",
+    "side.screen.deaf.sound_recorder_missing":
+      "Nothing can be heard here: the program that records sound is missing. Install it and start the desktop again: sudo apt-get install -y pulseaudio-utils",
+    "side.screen.deaf.macos_older":
+      "Nothing can be heard here: only macOS 14.2 and newer give the sound of single programs.",
     "side.screen.notSent":
       "Your last input was not sent; the connection to the screen was gone for a moment.",
     "side.screen.unsure":
@@ -64,6 +73,14 @@ export default {
     "side.screen.giveBack": "還給它",
     "side.screen.keep": "我還要用",
     "side.screen.keyboard": "鍵盤",
+    "side.screen.hear": "打開聲音",
+    "side.screen.mute": "靜音",
+    "side.screen.soundTwice": "程式所在的電腦也會同時播出聲音。",
+    "side.screen.deaf.sound_server_missing":
+      "這裡聽不到聲音：這台 Linux 沒有音效伺服器。要有聲音，請安裝後重新啟動桌面：sudo apt-get install -y pulseaudio pulseaudio-utils",
+    "side.screen.deaf.sound_recorder_missing":
+      "這裡聽不到聲音：缺少錄音用的程式。請安裝後重新啟動桌面：sudo apt-get install -y pulseaudio-utils",
+    "side.screen.deaf.macos_older": "這裡聽不到聲音：macOS 14.2 以上才能取得個別程式的聲音。",
     "side.screen.notSent": "剛才的操作沒有送出，跟畫面的連線斷了一下。",
     "side.screen.unsure": "跟畫面的連線斷了一下，剛才的操作可能沒有送到。",
     "side.screen.held": "滑鼠和鍵盤現在在你手上。",
@@ -117,6 +134,14 @@ export default {
     "side.screen.giveBack": "还给它",
     "side.screen.keep": "我还要用",
     "side.screen.keyboard": "键盘",
+    "side.screen.hear": "打开声音",
+    "side.screen.mute": "静音",
+    "side.screen.soundTwice": "程序所在的电脑也会同时播出声音。",
+    "side.screen.deaf.sound_server_missing":
+      "这里听不到声音：这台 Linux 没有音频服务器。要有声音，请安装后重新启动桌面：sudo apt-get install -y pulseaudio pulseaudio-utils",
+    "side.screen.deaf.sound_recorder_missing":
+      "这里听不到声音：缺少录音用的程序。请安装后重新启动桌面：sudo apt-get install -y pulseaudio-utils",
+    "side.screen.deaf.macos_older": "这里听不到声音：macOS 14.2 及以上才能取得单个程序的声音。",
     "side.screen.notSent": "刚才的操作没有发出，与画面的连接断了一下。",
     "side.screen.unsure": "与画面的连接断了一下，刚才的操作可能没有送到。",
     "side.screen.held": "鼠标和键盘现在在你手上。",
@@ -170,6 +195,15 @@ export default {
     "side.screen.giveBack": "返す",
     "side.screen.keep": "まだ使う",
     "side.screen.keyboard": "キーボード",
+    "side.screen.hear": "音を聞く",
+    "side.screen.mute": "ミュート",
+    "side.screen.soundTwice": "プログラムが動いているコンピューターでも同時に音が鳴ります。",
+    "side.screen.deaf.sound_server_missing":
+      "ここでは音が聞こえません。この Linux にサウンドサーバーがないためです。音を出すには、インストールしてからデスクトップを起動し直してください：sudo apt-get install -y pulseaudio pulseaudio-utils",
+    "side.screen.deaf.sound_recorder_missing":
+      "ここでは音が聞こえません。録音用のプログラムがないためです。インストールしてからデスクトップを起動し直してください：sudo apt-get install -y pulseaudio-utils",
+    "side.screen.deaf.macos_older":
+      "ここでは音が聞こえません。プログラムごとの音を取り出せるのは macOS 14.2 以降です。",
     "side.screen.notSent": "画面との接続が一瞬切れたため、直前の操作は送られていません。",
     "side.screen.unsure": "画面との接続が一瞬切れました。直前の操作は届いていないかもしれません。",
     "side.screen.held": "マウスとキーボードはあなたが使っています。",
@@ -229,6 +263,15 @@ export default {
     "side.screen.giveBack": "돌려주기",
     "side.screen.keep": "계속 쓰기",
     "side.screen.keyboard": "키보드",
+    "side.screen.hear": "소리 듣기",
+    "side.screen.mute": "음소거",
+    "side.screen.soundTwice": "프로그램이 실행되는 컴퓨터에서도 같은 소리가 납니다.",
+    "side.screen.deaf.sound_server_missing":
+      "여기서는 소리를 들을 수 없습니다. 이 Linux에 사운드 서버가 없습니다. 소리를 들으려면 설치한 뒤 데스크톱을 다시 시작하세요: sudo apt-get install -y pulseaudio pulseaudio-utils",
+    "side.screen.deaf.sound_recorder_missing":
+      "여기서는 소리를 들을 수 없습니다. 녹음하는 프로그램이 없습니다. 설치한 뒤 데스크톱을 다시 시작하세요: sudo apt-get install -y pulseaudio-utils",
+    "side.screen.deaf.macos_older":
+      "여기서는 소리를 들을 수 없습니다. 프로그램별 소리는 macOS 14.2 이상에서만 얻을 수 있습니다.",
     "side.screen.notSent": "화면과의 연결이 잠시 끊겨 방금 한 입력이 전송되지 않았습니다.",
     "side.screen.unsure":
       "화면과의 연결이 잠시 끊겼습니다. 방금 한 입력이 전달되지 않았을 수 있습니다.",
@@ -288,6 +331,16 @@ export default {
     "side.screen.giveBack": "Zurückgeben",
     "side.screen.keep": "Behalten",
     "side.screen.keyboard": "Tastatur",
+    "side.screen.hear": "Ton an",
+    "side.screen.mute": "Ton aus",
+    "side.screen.soundTwice":
+      "Das ist auch an dem Computer zu hören, auf dem die Programme laufen.",
+    "side.screen.deaf.sound_server_missing":
+      "Hier ist nichts zu hören: Dieses Linux hat keinen Soundserver. Installiere einen und starte den Desktop neu: sudo apt-get install -y pulseaudio pulseaudio-utils",
+    "side.screen.deaf.sound_recorder_missing":
+      "Hier ist nichts zu hören: Das Programm, das Ton aufnimmt, fehlt. Installiere es und starte den Desktop neu: sudo apt-get install -y pulseaudio-utils",
+    "side.screen.deaf.macos_older":
+      "Hier ist nichts zu hören: Den Ton einzelner Programme gibt erst macOS 14.2 heraus.",
     "side.screen.notSent":
       "Die letzte Eingabe wurde nicht gesendet; die Verbindung zum Bildschirm war kurz weg.",
     "side.screen.unsure":

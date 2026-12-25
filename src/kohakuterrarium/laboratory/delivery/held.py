@@ -53,7 +53,7 @@ class HeldMessages:
     def __init__(
         self,
         deliver: Callable[[Any, Any], Awaitable[Delivery]],
-        give_up: Callable[[Any, Any], bool],
+        give_up: Callable[[Any, Any], Awaitable[bool]],
         *,
         pack: Pack | None = None,
         unpack: Unpack | None = None,
@@ -211,13 +211,13 @@ class HeldMessages:
         try:
             if self._is_gone(waiting):
                 return Delivery.WITHDRAWN
+            waiting.on_its_way = True
             if not waiting.lost:
-                waiting.on_its_way = True
                 outcome = await self._deliver(target, waiting.message)
                 if outcome is not Delivery.LOST or not waiting.first_answer.done():
                     return outcome
                 waiting.lost = True
-            told = self._give_up(target, waiting.message)
+            told = await self._give_up(target, waiting.message)
             return Delivery.LOST if told else Delivery.HELD
         except Exception:
             logger.exception("message not delivered", target=str(target))

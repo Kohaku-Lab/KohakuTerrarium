@@ -1,7 +1,7 @@
 """What a screen must offer so that a panel can show it and let the user work on it."""
 
 from dataclasses import dataclass
-from typing import Any, Protocol
+from typing import Any, Protocol, runtime_checkable
 
 from kohakuterrarium.screen.control import Control
 from kohakuterrarium.screen.steps import Steps
@@ -57,6 +57,28 @@ class View(Protocol):
         """Release what is held down."""
 
     async def close(self) -> None: ...
+
+
+class Hearing(Protocol):
+    """The sound of a screen, live, as 16 bit stereo at 48 kHz."""
+
+    async def next(self) -> bytes:
+        """What played since the last call, waited for a short while; what was not asked
+        for in time is left out. Raises once no more comes."""
+        ...
+
+    async def close(self) -> None: ...
+
+
+@runtime_checkable
+class HearingView(Protocol):
+    """A :class:`View` of a screen that can be heard."""
+
+    @property
+    def alive(self) -> bool:
+        """Whether the connection still stands."""
+
+    async def hear(self) -> Hearing: ...
 
 
 class Source(Protocol):

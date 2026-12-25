@@ -18,6 +18,7 @@ Verb surface:
 | ``users grant``           | Promote a user to admin |
 | ``users trust``           | Everything works for the account |
 | ``users limit``           | Own work folder and named folders, no commands |
+| ``users give``            | A copy of a session for an account |
 | ``users disable``         | Set ``is_active=0`` |
 | ``users reset-password``  | Prompt for a new password; the user is signed out |
 | ``users delete``          | Drop the user row (cascades sessions + tokens) |
@@ -50,6 +51,7 @@ from kohakuterrarium.api.auth.namespace import (
     user_config_dir,
 )
 from kohakuterrarium.api.auth.sessions import delete_user_sessions
+from kohakuterrarium.cli.admin.give import give
 from kohakuterrarium.cli.admin.migrate import migrate
 from kohakuterrarium.cli.admin.qr import show_host_qr
 from kohakuterrarium.cli.words import reason, say
@@ -210,6 +212,9 @@ def _dispatch_users(args: argparse.Namespace) -> int:
         return _users_set_kind(args.username, TRUSTED)
     if cmd == "limit":
         return _users_set_kind(args.username, LIMITED, args.folders)
+    if cmd == "give":
+        _ensure_db()
+        return give(args)
     if cmd == "disable":
         return _users_set_active(args.username, False)
     if cmd == "enable":

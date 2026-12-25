@@ -9,6 +9,7 @@ raising/
 ├── record.py        which sessions belong to which creature (raising.json of the account)
 ├── generations.py   its files as they were after each change: comparing and going back
 ├── compare.py       two generations as sessions side by side, given the same messages
+├── needs.py         what it needs from its user: the ${VAR} in its config
 ├── from_session.py  a creature or a team made of a running session
 ├── ops.py           the node operations the API calls
 └── keeper/          desk (what its tools do), tools, offers (what a creature can be given),
@@ -31,6 +32,8 @@ raising/
   leaves when it names another place or installs something (`keeper/within.py`). The gate
   asks `keeper/ordered.py` through `builtins/plugins/permgate/ordered.py`. In a folder the
   user picked, both ask.
+- `work_in` of the keeper is what the folder button of the page does. The keeper asks which
+  folder first (`ask` with `folder`); the tool itself asks nothing more.
 - `try_creature` runs in the trial of the user and leaves it alone while it answers them.
   Its messages have the way `keeper` in the record, by which the page says who asked.
 - A generation is kept in `.generations/` of the creature: when the keeper has answered,
@@ -40,5 +43,7 @@ raising/
 - What is compared runs from a copy (`<studio>/compared/`) without its triggers, in a copy
   of the folder of the trial. A folder over 200 MB or 5000 files is not copied: both work
   in it, and `compared.copied` says so.
+- What the user gives for a `${VAR}` is kept by `core/config/secrets/given.py` in the key
+  store. An idle trial is loaded again with it; its session files have a mark in its place.
 - `marks` tells the list of creatures which of them work or wait for the user. It looks only
   at sessions that are loaded.

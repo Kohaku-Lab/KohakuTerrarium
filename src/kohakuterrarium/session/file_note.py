@@ -181,6 +181,18 @@ def other_branch(note: Mapping[str, Any]) -> tuple[str, bool] | None:
 # What a running session sends once its file takes writes again. It is not recorded.
 SAVED_AGAIN = "session_saved"
 
+_OF_A_TURN = frozenset({PICTURE_LEFT_OUT, NEEDS_CONVERTER})
+
+
+def is_of_a_turn(activity: str, note: Mapping[str, Any] | None) -> bool:
+    """Whether an activity belongs to one version of a turn.
+
+    What is told of the session itself is there for whichever version somebody reads.
+    """
+    if activity == FILE_NOTE:
+        return (note or {}).get("kind") in _OF_A_TURN
+    return activity != SAVED_AGAIN
+
 
 def is_over(event: dict, unsaved_since: float | None) -> bool:
     """Whether an event tells of a write that failed and was made up for. Rows wait for

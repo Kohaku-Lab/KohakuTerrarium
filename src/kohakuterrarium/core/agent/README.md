@@ -120,7 +120,7 @@ it when a turn opens or between two rounds, and never enters running text.
 | waits for stopped tools | at most `STOP_WAIT_S`; what arrives joins | the turn still opens, so that its messages are kept |
 | opens (`_begin_batch`) | written to the session, shown, told to plugins; what arrives joins | stopped: no model is asked. Broken: the events go into the conversation |
 | rounds (`_run_controller_loop`) | a model call, its tools at the same time, their results, then the queue | half an answer stays; each call gets a result from its finalizer; what no request carried goes into the conversation |
-| ends (`_finalize_processing`) | usage, `on_turn_end`, `processing_end`, compaction, output wires, for every turn however it ended | the later steps are taken all the same |
+| ends (`_finalize_processing`) | usage, `on_turn_end`, output wires, `processing_end`, compaction, for every turn however it ended | the later steps are taken all the same |
 | told (`_resolve_run`) | all futures of the run: `ok`, or `interrupted` when it was cut short | `error`, or `interrupted` when the consumer itself ends |
 
 `TurnEnding` (`turn/output_wiring.py`) carries how a turn ended from the rounds to those
@@ -142,7 +142,7 @@ A creature is in one of these. Each arrow is the only way between the two.
 | between rounds | results are in the conversation, then what waits in the queue joins; compaction may be due | something to read → waiting for the model; nothing → ending; a limit, a plugin → ending |
 | compaction | runs beside the turn and swaps the messages at a round boundary; only a full context makes the turn wait for it | → where it was |
 | outage | the turn is alive and waits at the `OutageDesk`; limits stand still | service back, model switched, user message, button → waiting for the model; interrupt → ending |
-| ending | usage, `on_turn_end`, `processing_end`, wires; the futures are resolved last | → idle, or → opening when something waits |
+| ending | usage, `on_turn_end`, wires, `processing_end`; the futures are resolved last | → idle, or → opening when something waits |
 | stopping | background sub-agents and jobs are ended, then the running turn, then the consumer; only then `on_agent_stop`, `on_unload`, triggers and outputs | → stopped |
 | stopped | nothing runs, events are refused | `start` → idle |
 | resumed | built from the session; `RestoreHold` keeps turns back until the session is attached | → idle; what was cut off opens a turn that says so |

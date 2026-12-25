@@ -77,7 +77,7 @@ import { configNameOf, conversationOptions, creatureState, creatureWork, otherMa
 import { useSessionWaits } from "@/features/session/model/useSessionWaits"
 import { useV2T } from "@/features/session/model/v2Strings"
 import RemoveCreature from "@/features/session/status/RemoveCreature.vue"
-import { useLeaving } from "@/features/shell/rail/useOpenStudio"
+import { makeCreature } from "@/features/shell/rail/studioDoor"
 import WaitingLine from "@/features/shell/waiting/WaitingLine.vue"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -100,7 +100,6 @@ const ctx = useSessionV2()
 const chat = ctx.chat
 const t = useV2T()
 const { t: it } = useI18n()
-const { makeCreature } = useLeaving()
 
 const panelEl = ref(null)
 const { collapsed, floating, fold, toggle } = useSidePanel({ key: "kt.v2.rail.collapsed", panel: panelEl, room: ROOM })

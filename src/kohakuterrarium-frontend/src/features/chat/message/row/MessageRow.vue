@@ -1,6 +1,6 @@
 <template>
   <!-- System message -->
-  <ConversationMessage v-if="message.role === 'system'" :message="message" :render-text="renderSharedText" />
+  <ConversationMessage v-if="message.role === 'system'" :message="{ ...message, content: systemText(message, t) }" :render-text="renderSharedText" />
 
   <CommandResultMessage v-else-if="message.role === 'command_result'" :message="message" />
 
@@ -69,7 +69,7 @@
     <MessageDecorators position="header" :message="messageInfo" />
     <div class="kt-conversation-user-bubble" :class="{ 'opacity-70': message.queued, 'user-message-editing': editing, 'is-sticker': sticker }" @click="onBubbleTap">
       <div v-if="!sticker || message.queued" class="kt-text-caption text-warm-500 mb-1 flex items-center gap-1.5">
-        <span v-if="!sticker">{{ message.writtenBy || t(askerKey(message)) }}</span>
+        <span v-if="!sticker">{{ askerOf(message, t) }}</span>
         <span v-if="message.queued" class="px-1.5 py-0.5 rounded kt-text-micro font-medium bg-amber/15 text-amber-shadow dark:text-amber-light leading-none">{{ t("chat.row.queued") }}</span>
       </div>
       <!-- Edit mode -->
@@ -268,7 +268,7 @@
 import { computed, h, inject, provide, reactive, ref } from "vue"
 import { ElMessage } from "element-plus"
 
-import { askerKey } from "./asker.js"
+import { askerOf } from "./asker.js"
 import { errorText as wholeError, errorTitle, noModelReason } from "./messageError.js"
 import NoModelRow from "./NoModelRow.vue"
 import RefusedRow from "./RefusedRow.vue"
@@ -276,6 +276,7 @@ import { knowsRefusal } from "./refusal.js"
 import { isSavingNote, isSettled } from "@/features/chat/message/fileNote.js"
 import AssistantText from "./AssistantText.vue"
 import CommandResultMessage from "@/features/chat/message/CommandResultMessage.vue"
+import { systemText } from "@/features/chat/message/folderMoved"
 import ConversationMessage from "./ConversationMessage.js"
 import InboundMessages from "./InboundMessages.vue"
 import ToolCallBatch from "@/features/chat/tools/ToolCallBatch.vue"

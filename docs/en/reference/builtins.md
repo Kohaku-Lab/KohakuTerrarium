@@ -253,7 +253,7 @@ result; otherwise the call returns an id and the answer comes as a message.
 config is left out. See [Proposals](../guides/proposals.md).
 
 - Args: `title`, `text`, `show`, `options`, `wait`, `yes`, `then`, `ran`, `undo`,
-  `until`, `id`, `close`.
+  `until`, `id`, `close`, `folder`.
 
 **`memory`**: The creature's memory: named notes that return word for word
 after older messages are summarized. Every creature has it unless its config

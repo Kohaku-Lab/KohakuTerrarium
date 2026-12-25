@@ -20,6 +20,14 @@ class Harvest(BaseTool):
         return ToolResult(output="picked")
 """
 FILES = {
+    "kohaku.yaml": """\
+name: garden
+creatures:
+  - name: gardener
+    path: creatures/gardener
+    description: Keeps a garden.
+    description_i18n: {de: Hält einen Garten in Ordnung.}
+""",
     "creatures/gardener/config.yaml": """\
 name: gardener
 system_prompt: You keep a garden.
@@ -61,6 +69,9 @@ def test_a_creature_is_told_with_what_it_has_from_its_base(studio):
     summary = studio.get("/api/studio/workspace").json()
     listed = {one["folder"]: one for one in summary["creatures"]}
     assert listed["picker"]["name"] == "Fruit picker"
+    # Its own config says nothing about it, and the package does.
+    assert listed["gardener"]["description"] == "Keeps a garden."
+    assert set(listed["gardener"]["description_i18n"]) == {"de"}
 
     facts = studio.get("/api/studio/creatures/picker").json()["effective"]
     assert {"read", "add_schedule", "harvest"} <= set(facts["tools"])
@@ -77,6 +88,9 @@ def test_a_creature_is_told_with_what_it_has_from_its_base(studio):
     # The plugins of KT are offered with what they do.
     offered = studio.get("/api/studio/catalog/plugins").json()
     assert next(one for one in offered if one["name"] == "permgate")["description"]
+    # Two of them are one entry, which says what each would do now.
+    screens = {one["name"]: one["standing"] for one in offered if one.get("group")}
+    assert screens == {"computer": "closed", "browser": "closed"}
 
     (team,) = summary["terrariums"]
     assert team["members"] == ["head", "hand"]

@@ -25,18 +25,22 @@ from kohakuterrarium.core.given.played.sound import (
     playable_sound,
 )
 from kohakuterrarium.core.given.played.video import (
+    FRAMES,
     VIDEO_SECONDS,
     frames_of,
     small_video,
 )
 from kohakuterrarium.llm.media.played import (
     SOUND,
+    SOUND_TOKENS,
     VIDEO,
+    VIDEO_TOKENS,
     clock,
     is_taken,
     kind_of,
     sound_type,
 )
+from kohakuterrarium.llm.room import PICTURE_TOKENS
 from kohakuterrarium.llm.senses import Senses
 from kohakuterrarium.utils.logging import get_logger
 
@@ -69,6 +73,7 @@ def described(path: Path, start: float = 0, seconds: float = 0) -> list[Part]:
     stat = path.stat()
     made_from = [stat.st_size, stat.st_mtime_ns]
     sound = _part(SOUND, path, about, made_from, start, heard)
+    sound["meta"]["looked_at"] = heard
     if not about.is_video:
         # its spectrogram, for a model that sees and does not hear
         is_silent = loud is not None and loud.peak is None
@@ -104,9 +109,59 @@ def _part(
     return {"type": "input_audio", "input_audio": held, "meta": meta}
 
 
-def lacks(parts: list[Part], senses: Senses) -> bool:
-    """Whether :func:`filled` would add something to ``parts``."""
-    return waits(parts) and converts() or any(_wanted(part, senses) for part in parts)
+def lacks(parts: list[Part], senses: Senses, most: int | None = None) -> bool:
+    """Whether :func:`filled` would change something of ``parts``."""
+    if waits(parts) and converts() or _changes(parts, senses, most):
+        return True
+    return any(_wanted(part, senses) for part in parts)
+
+
+def is_too_long(parts: list[Part], senses: Senses, most: int) -> bool:
+    """Whether ``parts`` take more than ``most`` tokens."""
+    changes = _changes(parts, senses, most)
+    return any(value < _present(part, key) for part, key, value in changes)
+
+
+def _present(part: Part, key: str) -> float:
+    return part["meta"].get(key, FRAMES if key == "most_frames" else 0)
+
+
+def _changes(
+    parts: list[Part], senses: Senses, most: int | None
+) -> list[tuple[Part, str, float]]:
+    """What has another length than ``most`` tokens allow: the part, ``seconds`` or
+    ``most_frames`` of its ``meta``, and how many it has to be.
+
+    With 0 it is as long as a request may have it, with None as it is.
+    """
+    if most is None:
+        return []
+    found: list[tuple[Part, str, float]] = []
+    for part in parts:
+        if not (kind := kind_of(part)):
+            continue
+        sound = part["meta"].get("sound") if kind == VIDEO else part
+        rest = most
+        if kind == VIDEO:
+            found.append((part, "seconds", _seconds(part, most)))
+            shared = sound and senses.sound and senses.pictures and not senses.video
+            rest = max(1, most // 2) if most and shared else most
+            count = min(FRAMES, max(1, rest // PICTURE_TOKENS)) if rest else FRAMES
+            found.append((part, "most_frames", count))
+        if sound:
+            found.append((sound, "seconds", _seconds(sound, rest)))
+    return [one for one in found if one[2] != _present(one[0], one[1])]
+
+
+def _seconds(part: Part, tokens: int) -> float:
+    """How much of a recording ``tokens`` allow; 0 for what a request may have."""
+    is_sound, meta = kind_of(part) == SOUND, part["meta"]
+    longest, rate = (
+        (SOUND_SECONDS, SOUND_TOKENS) if is_sound else (VIDEO_SECONDS, VIDEO_TOKENS)
+    )
+    if tokens:
+        longest = min(longest, max(1, tokens // rate))
+    return min(meta.get("looked_at", meta["seconds"]), longest)
 
 
 def waits(parts: list[Part]) -> bool:
@@ -141,14 +196,18 @@ def _mark(senses: Senses) -> list[str]:
     return [*sorted(senses.played), *(["image"] if senses.pictures else [])]
 
 
-def filled(path: Path, parts: list[Part], senses: Senses) -> None:
-    """Put into ``parts`` what a model with these ``senses`` gets of ``path``.
+def filled(
+    path: Path, parts: list[Part], senses: Senses, most: int | None = None
+) -> None:
+    """Put into ``parts`` what a model with these ``senses`` gets of ``path``, as long
+    as ``most`` tokens allow.
 
     What cannot be made is marked, and the model gets what stands for it. What only
     lacked a converter is told and made anew once there is one.
     """
     if waits(parts) and converts():
         _look_again(path, parts)
+    _set_lengths(path, parts, _changes(parts, senses, most))
     # What fails for a video is asked for again as its pictures and its sound.
     while wanted := [one for part in parts for one in _wanted(part, senses)]:
         for part, kind in wanted:
@@ -166,6 +225,45 @@ def filled(path: Path, parts: list[Part], senses: Senses) -> None:
                     meta["frames"] = []
                 else:
                     meta["failed"] = True
+
+
+def _set_lengths(
+    path: Path, parts: list[Part], changes: list[tuple[Part, str, float]]
+) -> None:
+    """Take out what is to be made anew in another length.
+
+    A file that is another one now cannot give more; what there is of it stays then.
+    """
+    metas = [part["meta"] for part in parts if kind_of(part)]
+    try:
+        if changes:
+            _check_same(path, metas[0])
+        is_same = True
+    except (NotPlayable, OSError):
+        is_same = False
+    for part, key, value in changes:
+        if not is_same and value > _present(part, key):
+            continue
+        meta = part["meta"]
+        meta[key] = value
+        meta.pop("needs", None)
+        if key == "most_frames":
+            _set_frames(meta, int(value))
+        else:
+            part[part["type"]]["url"] = ""
+            meta["bytes"] = 0
+            meta.pop("failed", None)
+
+
+def _set_frames(meta: dict[str, Any], count: int) -> None:
+    """Keep ``count`` of the pictures, evenly spread, or have more of them made."""
+    frames = meta["frames"] or []
+    if len(frames) <= count:
+        meta["frames"] = None
+        return
+    kept = [int((at + 0.5) * len(frames) / count) for at in range(count)]
+    meta["frames"] = [frames[at] for at in kept]
+    meta["times"] = [meta["times"][at] for at in kept]
 
 
 def _check_same(path: Path, meta: dict[str, Any]) -> None:
@@ -210,7 +308,9 @@ def _make_video(path: Path, about: Recording, part: Part, _senses: Senses) -> No
 
 def _make_frames(path: Path, _about: Recording, part: Part, _senses: Senses) -> None:
     meta = part["meta"]
-    found = frames_of(path, meta["start"], meta["looked_at"])
+    found = frames_of(
+        path, meta["start"], meta["looked_at"], meta.get("most_frames", FRAMES)
+    )
     meta["times"] = [round(at, 2) for at, _ in found]
     meta["frames"] = [
         {
@@ -229,7 +329,8 @@ def _make_spectrogram(
     path: Path, _about: Recording, part: Part, _senses: Senses
 ) -> None:
     meta = part["meta"]
-    jpeg, meta["shows"] = picture_of(path, meta["start"], meta["seconds"])
+    seconds = meta.get("looked_at", meta["seconds"])
+    jpeg, meta["shows"] = picture_of(path, meta["start"], seconds)
     drawn = {"source_type": SPECTROGRAM, "source_name": f"{path.stem} spectrogram"}
     url = {"url": _inline(jpeg, "image/jpeg"), "detail": "high"}
     meta["frames"] = [{"type": "image_url", "image_url": url, "meta": drawn}]

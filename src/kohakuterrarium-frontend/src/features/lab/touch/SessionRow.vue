@@ -51,7 +51,7 @@ import { machineText, whenLabel } from "@/features/history/list/historyRows"
 import RoomLine from "@/features/lab/shared/RoomLine.vue"
 import SessionJar from "@/features/lab/touch/SessionJar.vue"
 import { useRoomsStore } from "@/features/room/store/rooms"
-import { isPatient } from "@/features/shell/waiting/model"
+import { isPatient } from "@/features/questions/model"
 import { useLongPress } from "@/platform/navigation/useLongPress"
 import { useI18n } from "@/platform/i18n/i18n"
 

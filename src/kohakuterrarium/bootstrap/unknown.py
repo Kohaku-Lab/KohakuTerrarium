@@ -9,6 +9,7 @@ from kohakuterrarium.builtins.tool_catalog import list_builtin_tools
 from kohakuterrarium.core.config.check.wording import did_you_mean
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.packages.resolve import declared_by, declared_names
+from kohakuterrarium.packages.walk import is_gone
 from kohakuterrarium.utils.near_words import close_to
 
 TOOL_TYPES = "builtin, package, custom, trigger"
@@ -80,16 +81,19 @@ def no_plugin(name: str) -> str:
     )
 
 
-def replaced_plugin(name: str, module: str) -> str:
-    """What to say of an entry whose package has another plugin in its place now."""
+def gone_plugin(name: str, module: str) -> str:
+    """What to say of an entry whose package does not have the plugin any more."""
     package, entry = declared_by("plugins", name) or ("", {})
-    instead = entry.get("replaced_by")
-    if not instead or (module and module != entry.get("module")):
+    if not is_gone(entry) or (module and module != entry.get("module")):
         return ""
-    return (
+    said = (
         f"The package '{package}' has no plugin '{name}' any more, so this entry does "
-        f"nothing. Use '{instead}' in its place"
+        "nothing"
     )
+    if other := entry.get("replaced_by"):
+        return f"{said}. Use '{other}' in its place"
+    about = str(entry.get("description") or "").strip()
+    return f"{said}. {about}" if about else said
 
 
 def misnamed_hooks(plugin: Any) -> list[str]:

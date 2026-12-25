@@ -41,6 +41,11 @@ that server has, its [other machines](laboratory.md) included; each session name
 
 `alt+1` to `alt+5` go to a page, `esc` goes back.
 
+**On a Mac**, `alt` is the Option key, and the terminal has to pass it on. As it comes, Terminal writes a
+sign such as `™` instead, and `alt` with an arrow is the arrow alone. In Terminal tick **Settings > Profiles >
+Keyboard > Use Option as Meta Key**; in iTerm2 set **Settings > Profiles > Keys > Left Option key** to
+**Esc+**. Without that, `ctrl+k` goes to every page and every conversation.
+
 | Page | What it is for |
 | --- | --- |
 | **Chat** `alt+1` | The conversation. |
@@ -191,6 +196,7 @@ Besides the [commands every interface has](../reference/builtins.md#user-command
 | `/new` | Start another creature or a team in a session of its own. |
 | `/resume` | Go on with another saved session, found by its title or by what was said in it; the row shows the place. Attached to a server these are the sessions of that server, with those of its other machines. |
 | `/rename <title>`, `/export [md\|html\|jsonl] [path]` | Title the session; write the conversation to a file. |
+| `/give [name]` | Attached to a server with accounts: give another account [a copy of this session](give-a-copy.md). |
 | `/older`, `/copy` | Load older turns (`/older all`: all of them, so that `ctrl+f` finds them too), or older messages of the channel shown; copy the last reply. |
 | `/find` | On a channel: what was decided in it; type to find messages. |
 | `/logs` | The newest log lines. |

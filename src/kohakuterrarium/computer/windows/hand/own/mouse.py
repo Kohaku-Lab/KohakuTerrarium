@@ -4,6 +4,8 @@ import ctypes
 import time
 from ctypes import wintypes
 
+from kohakuterrarium.computer.windows.hand import qt
+
 _MOVE = 0x200
 # Down and up of a button, and what says that it is held.
 _BUTTONS = {
@@ -12,6 +14,10 @@ _BUTTONS = {
     "middle": (0x207, 0x208, 0x10),
 }
 _BETWEEN_S = 0.05
+# Two presses count as two only when the clock of Windows moved on, which takes 16 ms.
+_HELD_S = 0.02
+# A menu that opens brings up the user's pointer again.
+_STAYS = 3
 
 Spot = tuple[int, int]
 
@@ -36,6 +42,28 @@ class Mouse:
             time.sleep(_BETWEEN_S)
             self._tell(part, down, held, at)
             self._tell(part, up, 0, at)
+        return True
+
+    def click_in_qt(self, window: int, at: Spot, button: str, count: int) -> bool:
+        """Qt also hears where the pointer of the user is, after a release and when a
+        menu opens, so the last it is told of is this place. A menu forgets its entry
+        by it, and takes only a move to another point for one."""
+        part = self._part(window, at)
+        in_menu = qt.drops_down(self._api.class_of(part))
+        down, up, held = _BUTTONS[button]
+        self._tell(part, _MOVE, 0, at)
+        time.sleep(_BETWEEN_S)
+        for number in range(count):
+            if number:
+                time.sleep(_HELD_S)
+                self._tell(part, up, 0, at)
+            self._tell(part, down, held, at)
+        if in_menu:
+            self._tell(part, _MOVE, held, (at[0] + 1, at[1]))
+        self._tell(part, up, 0, at)
+        for _ in range(_STAYS):
+            time.sleep(_BETWEEN_S)
+            self._tell(part, _MOVE, 0, at)
         return True
 
     def drag(
