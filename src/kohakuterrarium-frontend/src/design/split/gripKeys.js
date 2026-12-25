@@ -37,6 +37,7 @@ export function sideGrip({ now, min, max, grows = "right", step = STEP, set, res
     "aria-valuenow": Math.round(now),
     "aria-valuemin": Math.round(min),
     "aria-valuemax": Math.round(max),
+    style: { touchAction: "none" },
     onKeydown: onKeys({
       [less]: to(now - step),
       [more]: to(now + step),

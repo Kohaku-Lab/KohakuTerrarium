@@ -11,6 +11,7 @@ from typing import Any, NamedTuple
 
 from kohakuterrarium.utils.file.computer import is_cut_off, make_folder_in
 from kohakuterrarium.utils.file.hold import FileHold
+from kohakuterrarium.utils.file.outlast import force_commits_to_disk
 from kohakuterrarium.utils.file.share import journal_mode
 from kohakuterrarium.utils.logging import get_logger
 
@@ -81,6 +82,10 @@ class MessageShelf:
     def take_off(self, number: int) -> None:
         """Drop a message that arrived or was taken back."""
         self._run("DELETE FROM waiting WHERE number = ?", number)
+
+    def secure(self) -> None:
+        """Have what was put here outlast a power cut (requires blocking)."""
+        force_commits_to_disk(self.path)
 
     def is_gone(self, number: int) -> bool:
         """Whether another process on the same file took a message off."""
@@ -177,6 +182,9 @@ class ShelfLine:
 
     def take_off(self, number: int) -> None:
         self.shelf.take_off(number)
+
+    def secure(self) -> None:
+        self.shelf.secure()
 
     def is_gone(self, number: int) -> bool:
         return self.shelf.is_gone(number)

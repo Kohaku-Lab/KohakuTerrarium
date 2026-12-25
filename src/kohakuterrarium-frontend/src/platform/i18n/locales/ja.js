@@ -54,6 +54,7 @@ export default {
   "common.resume": "再開",
   "common.retry": "再試行",
   "common.rootAgent": "ルートクリーチャー",
+  "common.fact": "{label}: {value}",
   "common.save": "保存",
   "common.settings": "設定",
   "common.status.running": "実行中",
@@ -121,7 +122,7 @@ export default {
   "indexBuild.cancelled": "構築をキャンセルしました。",
   "indexBuild.disconnected": "構築完了前に接続が切れました。",
 
-  "registry.editFilesTitle": ({ name }) => `ファイルを編集: ${name}`,
+  "registry.editFilesTitle": ({ name }) => `ファイルを編集：${name}`,
   "registry.editFilesCount": ({ n }) => `${n} 個の編集可能ファイル`,
   "registry.editPickFile": "左側のファイルを選んで編集してください。",
   "registry.editUnsaved": "未保存の変更",
@@ -154,7 +155,7 @@ export default {
   "advanced.colMtime": "更新日時",
   "advanced.colActions": "操作",
   "advanced.download": "ダウンロード",
-  "advanced.editTitle": ({ name }) => `設定を編集: ${name}`,
+  "advanced.editTitle": ({ name }) => `設定を編集：${name}`,
   "advanced.newFileHint": "このファイルはまだありません。保存すると作成されます。",
   "advanced.saved": ({ name }) => `${name} を保存しました`,
   "advanced.notExist": "（未作成）",
@@ -320,7 +321,7 @@ export default {
   "settings.mcp.added": "MCP サーバー「{name}」を追加しました",
   "settings.mcp.addFailed": "MCP サーバーの追加に失敗しました",
   "settings.mcp.removed": "MCP サーバー「{name}」を削除しました",
-  "settings.mcp.editTitle": ({ name }) => `MCP サーバーを編集: ${name}`,
+  "settings.mcp.editTitle": ({ name }) => `MCP サーバーを編集：${name}`,
   "settings.mcp.nameImmutable":
     "サーバーは名前で区別されます。名前を変えるには、削除して追加し直してください。",
   "settings.mcp.argsHint": "空白区切りの引数です（シェルと同じ）。",
@@ -858,7 +859,7 @@ export default {
     "「{name}」を完全に削除しますか？フォルダーとその中のすべてのファイルが削除されます。",
   "studio.dashboard.deletedMessage": "「{name}」を削除しました",
   "studio.dashboard.sourceManifest": "マニフェスト",
-  "studio.dashboard.sourcePackage": ({ name }) => `パッケージ: ${name}`,
+  "studio.dashboard.sourcePackage": ({ name }) => `パッケージ：${name}`,
   "studio.dashboard.readOnlyModule":
     "{source} で宣言されています。プールからクリーチャーに組み込んでください。",
 

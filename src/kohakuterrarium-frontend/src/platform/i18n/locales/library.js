@@ -444,7 +444,7 @@ export default {
     "library.search.installed": "インストール済みを検索…",
     "library.search.installedN": "インストール済みの {n} 個のパッケージを検索…",
     "library.refresh": "再読み込み",
-    "library.newer": "新しいパッケージ: {names}",
+    "library.newer": "新しいパッケージ：{names}",
     "library.newer.more": "ほか {n} 件",
     "library.newer.update": "{name} を更新",
     "library.updateAll": "すべて更新",

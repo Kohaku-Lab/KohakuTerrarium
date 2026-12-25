@@ -15,6 +15,7 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio._runtime import local_service
 from kohakuterrarium.studio.node.sessions.handles import (
     has_session,
+    is_coming,
     session_creatures,
     session_handle,
     session_listings,
@@ -92,6 +93,15 @@ def is_session_here(service: Any, session_id: str) -> bool:
         return session_id in directory.graphs
     here = local_service(service)
     return here is not None and has_session(here.engine, session_id)
+
+
+def is_coming_here(service: Any, session_id: str) -> bool:
+    """Whether a session on this computer is still being resumed."""
+    if directory_of(service) is not None:
+        facts = _facts(service, session_id)
+        return facts is not None and bool(facts.get("coming"))
+    here = local_service(service)
+    return here is not None and is_coming(here.engine, session_id)
 
 
 def session_here(service: Any, session_id: str) -> Session:
@@ -197,6 +207,7 @@ __all__ = [
     "ask_here",
     "creatures_here",
     "directory_of",
+    "is_coming_here",
     "is_creature_here",
     "is_session_here",
     "job_here",

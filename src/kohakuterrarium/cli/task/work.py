@@ -1,9 +1,14 @@
 """A task at work: its turn, what follows from it, its answer and exit code."""
 
 import asyncio
+import logging
 import math
+import os
 import sys
+import threading
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -26,16 +31,45 @@ from kohakuterrarium.terrarium.engine.cli.terminal_input import (
     replace_input,
 )
 from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.creature.host import Creature
     from kohakuterrarium.terrarium.engine.engine import Terrarium
+
+logger = get_logger(__name__)
 
 said_error = deferred("kohakuterrarium.builtins.command_words.turn_error:said_error")
 
 # Exit codes of a task: the run failed, timed out (see also ``cli.stopped``).
 FAILED = 1
 TIMED_OUT = 124
+_TOO_LATE = "No answer within {seconds} s (--task-timeout)."
+# So long after its timeout a run is ended from outside its event loop.
+_LATE_SECONDS = 30
+
+
+@contextmanager
+def _ended_by(timeout: float | None) -> Iterator[None]:
+    """End the process if the block is far beyond ``timeout``, whatever holds it up."""
+    if timeout is None:
+        yield
+        return
+    last = threading.Timer(timeout + _LATE_SECONDS, _leave, args=(timeout,))
+    last.daemon = True
+    last.start()
+    try:
+        yield
+    finally:
+        last.cancel()
+
+
+def _leave(timeout: float) -> None:
+    error = say(_TOO_LATE, seconds=f"{timeout:g}")
+    print(say("Error: {error}", error=error), file=sys.stderr, flush=True)
+    logger.error("the run did not stop at its timeout", seconds=timeout)
+    logging.shutdown()
+    os._exit(TIMED_OUT)
 
 
 class _TaskNotes(QuestionNotes):
@@ -82,9 +116,10 @@ class TaskRun:
         """
         account = Account(self._agent, session)
         self._started = time.monotonic()
-        result = await self._answered()
-        if result.ok and self._task.background_wait != 0:
-            result = await self._with_team(result)
+        with _ended_by(self._task.timeout):
+            result = await self._answered()
+            if result.ok and self._task.background_wait != 0:
+                result = await self._with_team(result)
         told = [one.detail for one in result.activities if one.kind == "command_result"]
         answer = result.text or "\n".join(told)
         code, error = self._outcome(result)
@@ -164,7 +199,7 @@ class TaskRun:
             limit, seconds = self._task.timeout, self._task.background_wait
             text = "The background work did not end within {seconds} s (--task-background-wait)."
             if limit is not None and self._elapsed() >= limit:
-                text = "No answer within {seconds} s (--task-timeout)."
+                text = _TOO_LATE
                 seconds = limit
             return TIMED_OUT, say(text, seconds=f"{seconds or 0:g}")
         kind, text = said_error(

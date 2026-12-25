@@ -196,6 +196,7 @@ tags:
 | `PUT /api/sessions/rooms/{session_id}/{channel}/decisions/{message_id}` | Mark a message as one that settles something. |  |
 | `GET /api/sessions/rooms/{session_id}/{channel}/find` | The newest messages of a channel with every word of `q` in them or their sender. | `?q*, limit` |
 | `POST /api/sessions/rooms/{session_id}/{channel}/read` | The user has read a channel; `changed` when that was not known yet. | `{message_id}` |
+| `POST /api/sessions/rooms/{session_id}/{channel}/stop` | Stop all members of a channel at once; `stopped` when somebody was at work. |  |
 | `GET /api/sessions/stats` | Return aggregations over the sessions of the caller's list. |  |
 | `DELETE /api/sessions/{session_name}` | Delete every file belonging to one logical saved session. | `?artifacts, team, wait, operation` |
 | `GET /api/sessions/{session_name}/artifact-path/{filepath}` | Report the absolute local path of a session artifact. |  |
@@ -785,6 +786,11 @@ tags:
 | `POST /api/studio/raise/creatures` | Make an empty creature under a name that is free, for the keeper to fill. |  |
 | `GET /api/studio/raise/creatures/{name}` | Both conversations of a creature; `moved_to` alone when it has another name. |  |
 | `GET /api/studio/raise/creatures/{name}/before` | The creature as it was when the user last asked the keeper for something. |  |
+| `DELETE /api/studio/raise/creatures/{name}/compare` | Leave the comparison; the creature stays as it is. |  |
+| `POST /api/studio/raise/creatures/{name}/compare` | Load two generations beside each other; an empty one is the present state. | `{left, right}` |
+| `POST /api/studio/raise/creatures/{name}/compare/say` | Give both the same messages, one after the other. | `{messages*}` |
+| `GET /api/studio/raise/creatures/{name}/generations` | The generations of a creature, the newest first, and what it was tried with. |  |
+| `POST /api/studio/raise/creatures/{name}/generations/{generation}` | Make the creature what it was in a generation, and end the comparison. |  |
 | `POST /api/studio/raise/creatures/{name}/name` | Give the creature another name; its conversations go along. | `{name*, description}` |
 | `POST /api/studio/raise/creatures/{name}/open` |  | `{kind*}` |
 | `POST /api/studio/raise/creatures/{name}/restore` | Make files of the creature what they were then. | `{files*}` |

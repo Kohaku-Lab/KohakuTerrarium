@@ -11,7 +11,7 @@
         <RoomQuote :id="messageId(room.replying.value)" class="flex-1" :quote="quoteOf(room.replying.value)" @jump="(id) => room.jumpTo(id)" />
         <button type="button" class="room-composer__drop" :title="t('room.dropReply')" :aria-label="t('room.dropReply')" data-test="room-drop-reply" @mousedown.prevent @click="room.dropReply"><span class="i-carbon-close" /></button>
       </div>
-      <ChatComposer :ref="setComposerEl" v-model="inputText" v-model:attachments="attachments" host-attach :disabled="movePending" :compact-mode="isCompact" :touch="touch" :show-context-actions="false" managed-submit :placeholder="placeholder" :labels="{ ...composer.labels.value, message: placeholder }" aria-autocomplete="list" :aria-expanded="pick.open.value" input-role="combobox" :attachment-transform="composer.transformAttachment" :pasted-files-text="pastedPaths" :paste-context="tabKey || ''" @attach="attach" @submit="composer.send()" @error="composer.onAttachmentError" @input="onInput" @keydown="onKeydown" @blur="pick.close">
+      <ChatComposer :ref="setComposerEl" v-model="inputText" v-model:attachments="attachments" host-attach :disabled="movePending" allow-interrupt-when-disabled :processing="room.teamWorks.value" :compact-mode="isCompact" :touch="touch" :show-context-actions="false" managed-submit :placeholder="placeholder" :labels="{ ...composer.labels.value, message: placeholder, stop: t('room.stopTeam') }" aria-autocomplete="list" :aria-expanded="pick.open.value" input-role="combobox" :attachment-transform="composer.transformAttachment" :pasted-files-text="pastedPaths" :paste-context="tabKey || ''" @attach="attach" @submit="send" @interrupt="stop" @error="composer.onAttachmentError" @input="onInput" @keydown="onKeydown" @blur="pick.close">
         <template #after-input>
           <StickerButton v-model:open="choosing" :disabled="movePending" />
           <button type="button" class="room-composer__at" :title="t('room.pickName')" :aria-label="t('room.pickName')" :disabled="movePending" data-test="room-at" @mousedown.prevent @click.stop="pick.begin">@</button>
@@ -21,6 +21,7 @@
         <template #attachments-note><GivenNotes :attachments="attachments" :chat="chat" :tab="tabKey || ''" /></template>
         <template #remove-icon><span class="i-carbon-close" /></template>
         <template #more-icon><span class="i-carbon-add" /></template>
+        <template #stop-icon><span class="i-carbon-stop-filled" /></template>
         <template #send-icon><span class="i-carbon-send points-right" /></template>
       </ChatComposer>
     </div>
@@ -53,11 +54,12 @@ import { useI18n } from "@/platform/i18n/i18n"
 import ChatComposer from "@/features/chat/composer/ChatComposer.vue"
 import GivenNotes from "@/features/chat/composer/GivenNotes.vue"
 import { shouldSendOnEnter } from "@/features/chat/composer/chatInput"
+import { useStopBesideSend } from "@/features/chat/composer/useStopBesideSend"
 
 /**
  * The composer of a channel, one line high until the text needs more: files,
- * the text, an `@` that lists the members and files, and send. The message being
- * answered lies on top of the text. What concerns one creature only (its
+ * the text, an `@` that lists the members and files, send, and stop for the
+ * members while they work. The message being answered lies on top of the text. What concerns one creature only (its
  * model, its context, commands) is not here. Who of the room waits for the user
  * is named over it, where no dock asks. Emits `pick-file` to choose a
  * file of the project to point at.
@@ -111,9 +113,14 @@ function onKeydown(event) {
   }
   if (shouldSendOnEnter(event, { isTouch: byFinger.value })) {
     event.preventDefault()
-    props.composer.send()
+    send()
   }
 }
+
+const { send, stop } = useStopBesideSend(isCompact, {
+  send: () => props.composer.send(),
+  stop: room.stopTeam,
+})
 
 const filesEl = ref(null)
 const attaching = ref(false)
@@ -220,6 +227,12 @@ function pickInProject() {
 .room-composer :deep(.kt-chat-composer__shell > .kt-chat-composer__primary:hover:not(:disabled)) {
   background-color: var(--kg-solid-iolite-hover);
   color: #fff;
+}
+.room-composer :deep(.kt-chat-composer__shell > .kt-chat-composer__primary.is-stop) {
+  background-color: color-mix(in srgb, var(--kc-coral) 90%, transparent);
+}
+.room-composer :deep(.kt-chat-composer__shell > .kt-chat-composer__primary.is-stop:hover) {
+  background-color: var(--kc-coral);
 }
 .room-composer--touch :deep(.kt-chat-composer__shell) {
   padding: 0;

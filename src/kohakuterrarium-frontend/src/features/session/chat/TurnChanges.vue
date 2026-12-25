@@ -13,10 +13,10 @@
     <p v-if="problem" class="kt-turn-changes__note text-[color:var(--kg-ink-amber)]" role="status" data-test="turn-changes-problem">{{ problem }}</p>
     <div v-if="open" class="kt-v2-line border-t py-1" data-test="turn-changes-list">
       <div v-for="file in turn.files" :key="file.path" class="kt-turn-changes__row">
-        <button type="button" class="kt-turn-changes__file" :title="file.path" @click="openFile?.({ path: file.path, line: file.items[0].change.hunks?.[0]?.at || null, endLine: null })">
+        <component :is="openFile ? 'button' : 'div'" :type="openFile ? 'button' : undefined" class="kt-turn-changes__file" :class="{ 'is-only-named': !openFile }" :title="file.path" @click="openFile?.({ path: file.path, line: file.items[0].change.hunks?.[0]?.at || null, endLine: null })">
           <PathText :path="pathBelow(pwd, file.path)" :title="file.path" />
           <ChangeCounts :counts="file.counts" />
-        </button>
+        </component>
         <UndoButton :host="host" :items="file.items" @problem="problem = $event" />
       </div>
     </div>
@@ -38,7 +38,7 @@ import { useTurnChanges } from "@/features/session/model/changes/useTurnChanges"
 import { pathBelow } from "@/features/session/model/files/paths"
 import { useI18n } from "@/platform/i18n/i18n"
 
-/** What the turn that ends at message `index` changed in files, to look at and to take back. */
+/** What the turn that ends at message `index` changed in files, to look at and to take back where the page can. */
 const props = defineProps({
   messages: { type: Array, required: true },
   index: { type: Number, required: true },
@@ -107,7 +107,10 @@ const { undone } = useUndoing(
 .kt-turn-changes__file {
   font-family: var(--font-mono, ui-monospace, "Cascadia Mono", Consolas, monospace);
 }
-.kt-turn-changes__file:hover {
+.kt-turn-changes__file.is-only-named {
+  cursor: default;
+}
+.kt-turn-changes__file:not(.is-only-named):hover {
   color: var(--kg-ink-iolite);
 }
 .kt-turn-changes__note {

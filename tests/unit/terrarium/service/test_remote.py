@@ -198,7 +198,12 @@ _OF_A_GRAPH = [
     (
         "disconnect",
         dict(sender_id="a", receiver_id="b", channel="ch"),
-        {"sender_id": "a", "receiver_id": "b", "channel": "ch"},
+        {
+            "sender_id": "a",
+            "receiver_id": "b",
+            "channel": "ch",
+            "heard_elsewhere": [],
+        },
         {"result": {"channels": ["ch"], "delta_kind": "split"}},
         DisconnectionResult(channels=["ch"], delta_kind="split"),
     ),

@@ -34,7 +34,6 @@ from kohakuterrarium.llm.base import LLMProvider, fork_llm
 from kohakuterrarium.llm.cost import add_cost, call_cost, identity, no_cost
 from kohakuterrarium.llm.recovery.context_repair import ContextRepair
 from kohakuterrarium.llm.recovery.outage import passing_fault
-from kohakuterrarium.llm.room import room_of
 from kohakuterrarium.llm.usage import take_lost_usage
 from kohakuterrarium.modules.plugin.base import PluginContext
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
@@ -519,7 +518,6 @@ class SubAgent:
         controller.session_store = self._store()
         # A request is only made for an event; this one says nothing.
         controller.push_event_sync(TriggerEvent(type="tool_complete", content=""))
-        self.executor.answer_room = room_of(self.llm).shared()
         self.executor.begin_answer()
         # The words of the answer; None stands for a call between them.
         words: list[str | None] = []

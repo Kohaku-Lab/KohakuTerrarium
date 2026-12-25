@@ -27,7 +27,7 @@ async def test_only_send_now_interrupts_and_names_its_message(now):
     )
     target = SimpleNamespace(
         agent=agent,
-        view=SimpleNamespace(queue=lambda pid, text: queued.append((text, pid))),
+        view=SimpleNamespace(queue=lambda pid, text, files: queued.append((text, pid))),
         creature=SimpleNamespace(creature_id="c", agent=agent),
     )
     turns = []

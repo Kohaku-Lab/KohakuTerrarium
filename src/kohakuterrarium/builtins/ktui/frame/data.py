@@ -62,6 +62,12 @@ def members(shell: "KtuiShell", channel: str) -> set[str]:
     return {cid for cid, names in edges if channel in names}
 
 
+def works_in(shell: "KtuiShell", channel: str) -> bool:
+    """Whether a creature of a channel works."""
+    there = members(shell, channel)
+    return any(cid in there and shell.is_busy(e) for cid, e in shell.entries.items())
+
+
 def at_work_in(shell: "KtuiShell", channel: str) -> str:
     """Who of a channel waits for the user, and who works."""
     there = members(shell, channel)

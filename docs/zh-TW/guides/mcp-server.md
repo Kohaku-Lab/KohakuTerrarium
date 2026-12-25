@@ -44,7 +44,7 @@ kt mcp-serve start
 
 它會在 Cloudflare 開啟一個臨時網址，把這個目錄註冊為工作區，等到網址真的有回應，再顯示要貼上的完整 URL。第一次執行時，KT 會從 GitHub 下載 Cloudflare 的程式 `cloudflared`，並檢查它的指紋。已經安裝的 `cloudflared` 會直接使用。
 
-URL 的形式為 `https://four-random-words-here.trycloudflare.com/mcp/<密鑰>`。**每次啟動的網址和密鑰都是新的**，執行 `kt mcp-serve restart` 之後，以及 `cloudflared` 必須自行重新啟動時也一樣。這時要在 ChatGPT 中換上新的 URL；`kt mcp-serve url` 會顯示目前的 URL。Cloudflare 不保證這種網址一直可用。
+URL 的形式為 `https://four-random-words-here.trycloudflare.com/mcp/<金鑰>`。**每次啟動的網址和密鑰都是新的**，執行 `kt mcp-serve restart` 之後，以及 `cloudflared` 必須自行重新啟動時也一樣。這時要在 ChatGPT 中換上新的 URL；`kt mcp-serve url` 會顯示目前的 URL。Cloudflare 不保證這種網址一直可用。
 
 這些都不會儲存。已經設定了其他入口時，也可以另外開啟臨時網址，原本的設定不變：
 
@@ -91,7 +91,7 @@ OpenAI 不時會更動這些選單，目前的步驟以[他們的說明](https:/
    kt mcp-serve url
    ```
 
-   `start` 顯示 `從外面連得到：是` 就表示已就緒，否則請見 [疑難排解](#疑難排解)。URL 的形式為 `https://your-name.ngrok-free.dev/mcp/<密鑰>`。
+   `start` 顯示 `從外面連得到：是` 就表示已就緒，否則請見 [疑難排解](#疑難排解)。URL 的形式為 `https://your-name.ngrok-free.dev/mcp/<金鑰>`。
 
 接著照 [在 ChatGPT 中](#在-chatgpt-中) 的步驟加入。
 
@@ -189,7 +189,7 @@ kt mcp-serve url
 
 服務就緒後，供人閱讀的啟動輸出會顯示完整連線 URL，也可透過 `kt mcp-serve url` 再次取得。在支援 Streamable HTTP 的外部用戶端中新增 MCP 伺服器，貼上這個**完整 URL**，不要只填入公開 origin。
 
-完整 URL 的形式為 `https://your-domain.example/mcp/<密鑰>`，其中密鑰是首次執行 `setup` 時產生的 43 個字元的隨機字串。一個設定環境只有一個 URL，它涵蓋該端點上註冊的所有工作區。
+完整 URL 的形式為 `https://your-domain.example/mcp/<金鑰>`，其中密鑰是首次執行 `setup` 時產生的 43 個字元的隨機字串。一個設定環境只有一個 URL，它涵蓋該端點上註冊的所有工作區。
 
 完整 URL 含存取密鑰，不要放入版本控制、一般日誌或公開截圖。用戶端要求的工具呼叫確認仍由用戶端處理，KT 不會繞過確認。
 

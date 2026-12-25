@@ -1,6 +1,7 @@
 """Configured input reaches the agent at once; commands that need it idle wait."""
 
 import asyncio
+import time
 from types import SimpleNamespace
 
 import pytest
@@ -10,6 +11,7 @@ from kohakuterrarium.builtins.user_commands.exit import ExitCommand
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.agent.turn.input import drive_input
 from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.core.events import create_user_input_event
 from kohakuterrarium.modules.input.base import BaseInputModule
 from kohakuterrarium.modules.user_command.base import (
     UserCommandContext,
@@ -276,3 +278,39 @@ async def test_a_stop_ends_an_agent_whose_input_waits_for_a_message(deaf):
     await agent.stop()
     # It ends as after any other last message, not as a cancelled task.
     assert await asyncio.wait_for(running, 3) is None
+
+
+class _NeverWaits(BaseInputModule):
+    """Gives ``answers`` one after the other without ever waiting, then asks to end."""
+
+    def __init__(self, answers) -> None:
+        super().__init__()
+        self.answers = answers
+        self.asked: list[float] = []
+
+    async def get_input(self):
+        self.asked.append(time.monotonic())
+        if len(self.asked) > len(self.answers):
+            self.exit_requested = True
+            return None
+        return self.answers[len(self.asked) - 1]
+
+
+async def test_an_input_that_never_waits_is_asked_more_slowly():
+    """One that has nothing takes no processor; one that always has something runs no
+    further ahead than the agent works."""
+    idle = _NeverWaits([None] * 36)
+    agent = SimpleNamespace(input=idle, _running=True, _process_event=None)
+    await asyncio.wait_for(drive_input(agent), 20)
+    assert idle.asked[-1] - idle.asked[-3] > 0.15
+
+    ahead = []
+    busy = _NeverWaits([create_user_input_event(str(n)) for n in range(60)])
+
+    async def process(event):
+        ahead.append(len(busy.asked) - int(event.content))
+        await asyncio.sleep(0)
+
+    agent = SimpleNamespace(input=busy, _running=True, _process_event=process)
+    await asyncio.wait_for(drive_input(agent), 20)
+    assert len(ahead) == 60 and max(ahead[-20:]) == 1

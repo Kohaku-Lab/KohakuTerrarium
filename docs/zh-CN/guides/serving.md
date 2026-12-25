@@ -138,6 +138,7 @@ Event loop is not responding [loop_stack=... > my_tools/scan.py:31:_execute, sta
 ```
 
 - `loop_stack`：卡在哪里，最后一项是正在运行的代码。
+- `held_by`：正在运行的是包的哪个工具、插件、触发器、输入或输出；都不是时写 `unknown`。
 - `busy_threads`：其他正在运行的线程，它们很忙时会拖慢循环。
 - `gc_pause_ms`：这段时间里最长的一次垃圾回收。
 - `stalls_not_logged`：上一笔之后还有几次停顿没有写下来。
@@ -146,7 +147,9 @@ Event loop is not responding [loop_stack=... > my_tools/scan.py:31:_execute, sta
 
 里面只有文件名、行号、函数名称、线程名称和时间，没有消息、参数或密钥。回报服务器卡住的问题时，请附上这些记录。
 
-`KT_LOOP_STALL_MS` 设置超过多久才算（`0` 是关闭），`KT_LOOP_STALL_LOG_SECONDS` 设置两笔之间至少隔多久。这项检查大约用掉一个 CPU 核心的 0.2%。
+包的代码一直不把循环交回来时，KT 会结束它，让其他会话继续：一直在运行的，60 秒后；停在同一个调用里的（例如 `time.sleep`），10 分钟后。那次调用会失败，错误里写着是哪一行；生物会继续工作。永远不返回的系统调用无法结束，只能在这里指出来。`KT_LOOP_END_SECONDS` 设置那 60 秒（等待中的调用是它的十倍），`0` 则什么都不结束。`kt run` 与 `kt resume` 也一样。
+
+`KT_LOOP_STALL_MS` 设置超过多久才算（`0` 是关闭），`KT_LOOP_STALL_LOG_SECONDS` 设置两笔之间至少隔多久。这项检查大约用掉一个 CPU 核心的 0.1%。
 
 ## 让生物在自己的进程里运行
 

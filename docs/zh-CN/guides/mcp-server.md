@@ -581,7 +581,7 @@ kt mcp-serve url
 | `start` 返回非零，但本地服务似乎已经运行 | 查看 `state`、`local_ready`、`public_ready`、`tunnel_state` 和最近公网检查时间；区分公网尚未连通、管理通道异常与本地启动失败。若监督进程尚未接管就超时，可增加 `--wait` 后重试 |
 | `setup` 成功，但无法从客户端连接 | `setup` 不验证公网连通性。确认入口转发到所选回环端口、服务公网就绪，并确认客户端填写的是完整连接 URL 而不是 origin |
 | 本地端口被占用 | 检查占用情况，或用 `setup --port` 保存其他端口；`external` 入口的转发目标也需相应调整，再启动服务。多个配置环境需要使用不同端口 |
-| 报错 `工具设置文件对所有工作区都有效，里面不能有 workspace。把它删掉，再用 kt mcp-serve workspace add 添加文件夹。` | 工具配置文件现在是全局的，删除其中的 `workspace` 字段，改用 `workspace add` 注册目录 |
+| 报错 `工具配置文件对所有工作区都有效，里面不能有 workspace。把它删掉，再用 kt mcp-serve workspace add 添加文件夹。` | 工具配置文件现在是全局的，删除其中的 `workspace` 字段，改用 `workspace add` 注册目录 |
 | 工具调用报错 `Unknown workspace` | 名称拼写错误或尚未注册；调用 `workspaces` 查看已注册的名称 |
 | `workspaces` 中某个工作区为 `unavailable` | 查看其 `error`：常见原因是目录已被删除或移动、插件加载失败。修复后下一次调用会重新加载；目录已移动时，移除旧注册并重新 `workspace add` |
 | `workspace remove` 报错 `工作区正在使用：请先完成工作并关闭会话，或用 --force` | 该工作区仍有运行中的调用、任务或未关闭的会话；先完成或关闭它们，或使用 `--force` |

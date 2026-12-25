@@ -174,6 +174,30 @@ class TestParentLinks:
         assert s.graph_of("b_kid") is s.graph_of("b")
 
 
+@pytest.mark.parametrize(
+    "listens, elsewhere, goes_on",
+    [
+        ((), (), False),
+        # The sender on its own channel is nobody it could go on for.
+        (("a",), (), False),
+        (("c",), (), True),
+        ((), ("plan",), True),
+        ((), ("other",), False),
+    ],
+)
+def test_a_sender_stays_on_a_channel_that_others_listen_to(listens, elsewhere, goes_on):
+    s = TopologyState()
+    gid = add_creature(s, "a")
+    for one in ("b", "c"):
+        add_creature(s, one, graph_id=gid)
+    connect(s, "a", "b", channel="plan")
+    for one in listens:
+        set_listen(s, one, "plan", listening=True)
+    disconnect(s, "a", "b", channel="plan", heard_elsewhere=elsewhere)
+    assert ("plan" in s.graph_of("a").send_edges.get("a", ())) == goes_on
+    assert "plan" not in s.graph_of("b").listen_edges.get("b", ())
+
+
 # ── member groups ────────────────────────────────────────────────
 
 

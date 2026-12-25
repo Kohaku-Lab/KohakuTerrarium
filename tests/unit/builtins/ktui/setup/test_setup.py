@@ -81,7 +81,7 @@ class _Shell:
     def content(self, text, entry):
         return f"<{text}>"
 
-    def queue(self, pending_id, text):
+    def queue(self, pending_id, text, files):
         self.queued.append(pending_id)
 
     def unqueue(self, pending_id):

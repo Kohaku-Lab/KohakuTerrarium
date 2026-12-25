@@ -104,7 +104,8 @@ async function openMenu(anchor) {
 async function remove() {
   const name = props.session.name
   const { deleteSession } = await loadPart(() => import("@/features/history/list/deletion/deleteSession"))
-  if (!(await deleteSession(t, name, knownBy(row.value)))) return
+  const session = { name, label: knownBy(row.value), live: !!props.conversation }
+  if (!(await deleteSession(t, session))) return
   emit("deleted", name)
 }
 

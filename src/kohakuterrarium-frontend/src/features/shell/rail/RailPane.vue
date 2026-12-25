@@ -1,7 +1,7 @@
 <template>
   <div class="relative h-full shrink-0" :style="shownWidth">
-    <nav v-if="isCollapsed" data-region :aria-label="t('keys.rail')" class="kt-rail-pane h-full flex flex-col items-center gap-1 py-3 border-r border-warm-200 dark:border-warm-700 bg-[var(--kt-shell-rail)] dark:bg-warm-800/40 overflow-x-hidden overflow-y-auto scrollbar-none" data-test="rail-collapsed">
-      <button class="shrink-0 rounded-full" :title="t('shell.rail.expand')" @click="toggleCollapsed">
+    <nav v-if="isCollapsed" data-region :aria-label="t('keys.rail')" class="kt-tap kt-rail-pane h-full flex flex-col items-center gap-1 py-3 border-r border-warm-200 dark:border-warm-700 bg-[var(--kt-shell-rail)] dark:bg-warm-800/40 overflow-x-hidden overflow-y-auto scrollbar-none" data-test="rail-collapsed">
+      <button class="kt-tap-around shrink-0 rounded-full" :title="t('shell.rail.expand')" @click="toggleCollapsed">
         <BrandMark class="w-7 h-7 rounded-full" />
       </button>
       <button class="shrink-0 w-8 h-8 flex items-center justify-center rounded-md text-warm-600 dark:text-warm-500 hover:text-warm-800 dark:hover:text-warm-200 hover:bg-warm-300/50 dark:hover:bg-warm-700/50" :title="t('shell.rail.expand')" data-test="rail-expand" @click="toggleCollapsed"><span class="i-carbon-side-panel-open" /></button>
@@ -20,7 +20,7 @@
     </nav>
     <nav v-else data-region :aria-label="t('keys.rail')" class="kt-rail-pane h-full flex flex-col border-r border-warm-200 dark:border-warm-700 bg-[var(--kt-shell-rail)] dark:bg-warm-800/40 overflow-hidden">
       <!-- Brand + cluster pill + command palette trigger -->
-      <div class="relative flex shrink-0 items-center gap-2 px-3 py-3">
+      <div class="kt-tap relative flex shrink-0 items-center gap-2 px-3 py-3">
         <BrandMark class="round-left w-7 h-7 rounded-full shrink-0" />
         <!-- The name is there as a whole or not at all. -->
         <span class="kt-text-body flex-1 min-w-0 h-6 leading-6 overflow-hidden flex flex-wrap"
@@ -28,8 +28,10 @@
         >
         <SitePill data-test="cluster-pill" @click.stop="togglePopover" />
         <SitePopover class="left-2 right-2" :open="popoverOpen" @close="popoverOpen = false" />
-        <button class="i-carbon-search w-4 h-4 text-warm-600 dark:text-warm-400 hover:text-warm-800 dark:hover:text-warm-200" :title="t('shell.rail.commandPalette')" @click="openPalette" />
-        <button class="i-carbon-side-panel-close w-4 h-4 text-warm-600 dark:text-warm-400 hover:text-warm-800 dark:hover:text-warm-200" :title="t('shell.rail.collapse')" data-test="rail-collapse" @click="toggleCollapsed" />
+        <span class="shrink-0 flex items-center gap-2 [@media(pointer:coarse)]:gap-7">
+          <button class="i-carbon-search w-4 h-4 text-warm-600 dark:text-warm-400 hover:text-warm-800 dark:hover:text-warm-200" :title="t('shell.rail.commandPalette')" @click="openPalette" />
+          <button class="i-carbon-side-panel-close w-4 h-4 text-warm-600 dark:text-warm-400 hover:text-warm-800 dark:hover:text-warm-200" :title="t('shell.rail.collapse')" data-test="rail-collapse" @click="toggleCollapsed" />
+        </span>
       </div>
       <RailAppSwitch class="shrink-0" />
 
@@ -55,16 +57,16 @@
 
       <!-- Footer -->
       <div class="mx-3 shrink-0 border-t border-warm-200 dark:border-warm-700" />
-      <div class="flex shrink-0 items-center gap-1 px-1.5 pt-1.5">
+      <div class="kt-tap flex shrink-0 items-center gap-1 px-1.5 pt-1.5">
         <button class="flex-1 min-w-0 flex items-center gap-2 px-1.5 py-1 rounded-md kt-text-body text-left hover:bg-warm-300/50 dark:hover:bg-warm-700/50" :class="tabs.activeId === 'settings' && !inStudio ? 'text-warm-800 dark:text-warm-200 font-medium' : 'text-warm-600 dark:text-warm-400'" :aria-current="tabs.activeId === 'settings' && !inStudio ? 'page' : undefined" data-test="rail-settings" @click="openShellTab({ kind: 'settings', id: 'settings' })"><span class="i-carbon-settings shrink-0" />{{ t("shell.quick.settings") }}<AuditCount class="ml-auto" /></button>
         <DesktopStatusChip icon-only class="w-7 h-7 rounded-md text-warm-600 dark:text-warm-400 hover:bg-warm-300/50 dark:hover:bg-warm-700/50" />
         <button v-if="auth.isAdmin" class="w-7 h-7 flex items-center justify-center rounded-md text-warm-600 dark:text-warm-400 hover:bg-warm-300/50 dark:hover:bg-warm-700/50" :title="t('shell.quick.admin')" data-test="rail-admin" @click="openShellTab({ kind: 'admin', id: 'admin' })"><span class="i-carbon-user-admin" /></button>
       </div>
-      <div class="flex shrink-0 items-center justify-between gap-2 px-3 py-1.5">
+      <div class="kt-tap flex shrink-0 items-center justify-between gap-2 px-3 py-1.5">
         <!-- Which server the page works with; opens the list of servers. -->
         <HostChip @open="openHostPicker" />
       </div>
-      <div class="flex shrink-0 items-center justify-between gap-2 px-3 py-2">
+      <div class="kt-tap flex shrink-0 items-center justify-between gap-2 px-3 py-2">
         <button class="w-9 h-9 sm:w-5 sm:h-5 flex items-center justify-center text-warm-600 dark:text-warm-400 hover:text-warm-800 dark:hover:text-warm-200 rounded sm:rounded-none" :class="theme.dark ? 'i-carbon-sun' : 'i-carbon-moon'" :title="theme.dark ? t('shell.rail.themeToLight') : t('shell.rail.themeToDark')" @click="theme.toggle()" />
         <button class="kt-text-micro uppercase tracking-wider text-warm-600 dark:text-warm-400 hover:text-warm-800 dark:hover:text-warm-200 px-2 -mr-2 py-1 rounded" :title="t('shell.rail.cycleLocale')" :aria-label="`${t('shell.rail.cycleLocale')}: ${LOCALE_DISPLAY_NAMES[locale.current ?? 'en']}`" @click="cycleLocale">
           {{ locale.current ?? "en" }}
