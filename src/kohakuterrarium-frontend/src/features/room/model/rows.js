@@ -1,6 +1,7 @@
 /** What the page reads from the rows of a channel (see `chat/store/channelRow.js`). */
 
 import { rowText } from "@/features/chat/message/answers"
+import { splitMentions } from "@/features/chat/markdown/mentions"
 import { extractTextPreview } from "@/features/chat/message/multimodal"
 import { splitMarkup } from "@/features/chat/widgets/ktui/markup"
 import { dateLanguage, dateText } from "@/platform/time/dateText"
@@ -161,6 +162,22 @@ const hasText = (row) =>
 export function answerTo(rows, id) {
   const asked = rows.findIndex((row) => row.role === "trigger" && row.messageId === id)
   return (asked >= 0 && rows.slice(asked).find(hasText)) || null
+}
+
+/**
+ * Of those who answered `row` in their own chat, who was meant by it and said nothing in the
+ * channel: the names it calls, whom it answers, or everyone when the user wrote it to nobody.
+ */
+export function answeredApart(row, rows, names) {
+  const answered = row.answeredBy || []
+  if (!answered.length) return []
+  const called = splitMentions(textOf(row), names).filter((piece) => piece.name && !piece.me)
+  const meant = new Set(called.map((piece) => piece.name))
+  if (row.quote?.sender_id) meant.add(row.quote.sender)
+  const toAll = !meant.size && isMine(row)
+  const id = messageId(row)
+  const here = new Set(rows.filter((one) => one.replyTo === id).map((one) => one.sender))
+  return answered.filter((name) => (toAll || meant.has(name)) && !here.has(name))
 }
 
 const squeezed = (text) => plain(text).replace(/\s+/g, "")

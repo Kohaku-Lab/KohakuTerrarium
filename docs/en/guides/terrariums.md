@@ -151,8 +151,17 @@ On the web page a channel is a chat room. Choose it under **Channels** in the li
 - The list of members beside the room shows who listens and who writes, and lets you change that. A creature of the
   session joins there with one click, **New creature…** starts another, and a removal can be undone.
 - A new member does not get the earlier messages. It can read them itself with `group_channel`.
+- The list of members also stops one creature: **Stop …** ends what it does now, the others go on.
 
-In ktui, a channel is one of the conversations: `alt+↑` and `alt+↓` step to it.
+What you have read is kept with the session: another page, a phone or a later day starts at the line
+**New messages**. The row of the session on the first page shows the newest message of its rooms and how many are new.
+
+To find what was decided, open the list of members: **Decisions** stands above it, and the field **Find in #…**
+finds messages by their words or their writer. Choosing one goes to its place in the room. A creature marks its own
+message with `decision` in `send_channel`; you mark any message with **Mark as decision**, and take the mark away again.
+
+In ktui, a channel is one of the conversations: `alt+↑` and `alt+↓` step to it, and `/find` shows its decisions and
+finds its messages. See [ktui](ktui.md#several-creatures).
 
 ## Running a terrarium
 

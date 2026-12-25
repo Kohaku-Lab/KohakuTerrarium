@@ -29,6 +29,7 @@ import { useEditorLink } from "@/features/session/model/editor/useEditorLink"
 import { createSessionV2, provideSessionV2 } from "@/features/session/model/sessionContext"
 import { awayInstance } from "@/features/session/model/creatures"
 import { useSessionCommands } from "@/features/session/model/useSessionCommands"
+import { useRoomCounts } from "@/features/room/model/useRoomCounts"
 import { useUnseenWork } from "@/features/session/model/useUnseenWork"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { firstMessageOf } from "@/features/shell/newSession/firstMessage"
@@ -82,6 +83,7 @@ provideContinueApart(() => {
 })
 provideSessionQuestions(ctx, provideSessionCanvas(ctx, { phone: isCompact }))
 useUnseenWork(ctx)
+useRoomCounts(ctx)
 useEditorLink(ctx)
 useSessionCommands(ctx, { phone: isCompact })
 

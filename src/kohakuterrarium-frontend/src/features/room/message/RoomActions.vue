@@ -38,7 +38,17 @@ const origin = window.location.origin
 const row = room.menu.value.row
 const anchor = room.menu.value.anchor
 const mine = isMine(row)
-const actions = computed(() => [{ id: "reply", icon: "i-carbon-reply", label: t("room.reply"), run: () => room.replyTo(row) }, ...(mine ? [] : [{ id: "mention", sign: "@", label: row.sender, run: () => room.insertName(row.sender) }]), { id: "copy", icon: "i-carbon-copy", label: t("room.copy"), run: () => room.copy(row) }, ...(mine ? [] : [{ id: "open", icon: "i-carbon-chat", label: t("room.openChat", { name: row.sender }), run: () => room.openCreature(row.sender) }])])
+const decided = room.isDecided(row)
+const actions = computed(() => {
+  const found = [{ id: "reply", icon: "i-carbon-reply", label: t("room.reply"), run: () => room.replyTo(row) }]
+  if (!mine) found.push({ id: "mention", sign: "@", label: row.sender, run: () => room.insertName(row.sender) })
+  found.push({ id: "decide", icon: "i-carbon-checkmark-outline", label: t(decided ? "room.undecide" : "room.decide"), run: () => room.decide(row, !decided) })
+  found.push({ id: "copy", icon: "i-carbon-copy", label: t("room.copy"), run: () => room.copy(row) })
+  if (!mine) found.push({ id: "open", icon: "i-carbon-chat", label: t("room.openChat", { name: row.sender }), run: () => room.openCreature(row.sender) })
+  const worker = mine ? null : room.workerNamed(row.sender)
+  if (worker) found.push({ id: "stop", icon: "i-carbon-stop-outline", label: t("room.stop", { name: worker.name }), run: () => room.stop(worker) })
+  return found
+})
 
 const backdropEl = ref(null)
 const menuEl = ref(null)

@@ -92,6 +92,9 @@ export function deedOf({ tool, args = null, text = "" }, t) {
   return id && (what || id === "command") ? t(`touch.ask.do.${id}`, { what }) : ""
 }
 
+/** The deed when it names all that is asked; of a command its beginning says more. */
+export const wholeDeedOf = (ask, t) => (DEEDS[ask.tool] !== COMMAND && deedOf(ask, t)) || ""
+
 const OPTIONS = {
   allow_once: "touch.ask.allow",
   allow_session: "touch.ask.always",
@@ -183,10 +186,8 @@ export function waitLine(item, name, t) {
     const line = t("drive.stop.line", { status: t("drive.status.stopped"), why: text })
     return item.who === name ? line : `${item.who} · ${line}`
   }
-  // Of a command its beginning says more than that it is one.
   const what =
-    (DEEDS[tool] !== COMMAND && deedOf(ask, t)) ||
-    [tool && text ? `${tool}:` : tool, text].filter(Boolean).join(" ")
+    wholeDeedOf(ask, t) || [tool && text ? `${tool}:` : tool, text].filter(Boolean).join(" ")
   if (what) return item.who === name ? what : `${item.who} · ${what}`
   if (item.who !== name) return t("touch.lab.waits", { who: item.who })
   const waits = t("touch.ask.waits")
