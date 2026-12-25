@@ -148,7 +148,7 @@ FOR_USERS = {
 # Under one of these prefixes, but for operators.
 FOR_OPERATORS = {
     # The key store is of the whole KT.
-    "/api/studio/raise/creatures/x/values",
+    "/api/studio/raise/x/x/values",
 }
 
 
