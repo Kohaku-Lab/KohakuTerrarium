@@ -11,6 +11,7 @@ from typing import Any
 
 import kohakuterrarium
 from kohakuterrarium.external.types import is_guest
+from kohakuterrarium.core.agent.turn.later import is_later
 from kohakuterrarium.modules.trigger.channel import ChannelTrigger
 from kohakuterrarium.studio.gems.saved import gems_folder, saved_gems
 from kohakuterrarium.studio.node import browser, computer, media
@@ -96,7 +97,8 @@ def _of_creature(engine: Any, creature: Any) -> Iterator[str]:
         return
     if agent.is_processing or agent_live_job_ids(agent):
         yield "work"
-    if agent._event_inbox.envelopes():
+    inbox = agent._event_inbox
+    if inbox or agent.reads_later.will_read or not all(map(_is_for_later, inbox.aside)):
         yield "a message that waits"
     if (compact := agent.compact_manager) is not None and compact.is_compacting:
         yield "compaction"
@@ -113,6 +115,10 @@ def _of_creature(engine: Any, creature: Any) -> Iterator[str]:
         yield "an MCP server"
     if agent.plugins is not None:
         yield from (f"the plugin {name}" for name in agent.plugins.awake())
+
+
+def _is_for_later(envelope: Any) -> bool:
+    return is_later(envelope.event)
 
 
 def _tasks_of_others() -> list[str]:

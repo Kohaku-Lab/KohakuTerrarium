@@ -167,7 +167,7 @@ def test_a_team_is_whole_again_after_its_machines_were_ended(tmp_path):
             {
                 "match": f"Speak, {name}",
                 "response": "[/send_channel]\n@@channel=plan\n"
-                f"@@message={name} speaks\n[send_channel/]",
+                f"@@message=@all {name} speaks\n[send_channel/]",
             }
             for name in names
             for _ in range(8)
@@ -648,7 +648,7 @@ def test_who_is_away_is_the_same_after_the_host_was_ended(tmp_path):
 def test_two_sessions_of_one_machine_hear_one_channel_each_by_itself(tmp_path):
     speak = {
         "match": "Speak",
-        "response": "[/send_channel]\n@@channel=plan\n@@message=tom speaks\n"
+        "response": "[/send_channel]\n@@channel=plan\n@@message=@all tom speaks\n"
         "[send_channel/]",
     }
     long = {"match": "Write", "response": "word " * 150, "delay_per_chunk": 0.1}

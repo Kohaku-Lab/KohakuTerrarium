@@ -35,7 +35,7 @@ class _Service:
                 return remembered.decisions(allowed)
             if name == "approvals.team_join":
                 return remembered.join(allowed, args["parts"])
-            if name == "rooms.team_read":
+            if name in ("rooms.team_read", "rooms.attention_read"):
                 return {}
             if name == "memory.team_read":
                 return self.odd.get(worker, board.rows())
@@ -74,6 +74,7 @@ async def test_every_part_has_every_note(three):
         "memory.team_read",
         "approvals.team_read",
         "rooms.team_read",
+        "rooms.attention_read",
     }, "nothing to send"
 
 

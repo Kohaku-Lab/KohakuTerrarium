@@ -72,6 +72,7 @@ _CHANNELS: dict[str, Rule] = {
     "hears_less": always,
     "hears": always,
     "heard_in": always,
+    "listeners": always,
     "inject": always,
 }
 

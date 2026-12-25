@@ -65,6 +65,24 @@ export function comingsAfter(rows, lines) {
   return comings
 }
 
+/**
+ * Who reads which message of `channel` later, by message id. `waits` is
+ * `[{ member, waiting }]` with the events that wait for each member. Of messages that
+ * follow each other and wait for the same members only the last one says it.
+ */
+export function laterReaders(rows, waits, channel) {
+  const readers = new Map()
+  for (const { member, waiting } of waits)
+    for (const item of waiting)
+      if (item.later && item.channel === channel && item.message_id)
+        readers.set(item.message_id, [...(readers.get(item.message_id) || []), member])
+  const namesAt = (row) => (readers.get(messageId(row)) || []).map((one) => one.name).join("\n")
+  rows.forEach((row, at) => {
+    if (namesAt(row) && namesAt(row) === namesAt(rows[at + 1])) readers.delete(messageId(row))
+  })
+  return readers
+}
+
 /** Whether the time stands over `row`: after a long pause and on a new day. */
 export function opensTime(row, before) {
   const now = timeOf(row)
@@ -177,10 +195,11 @@ export function answerTo(rows, id) {
 export function answeredApart(row, rows, names) {
   const answered = row.answeredBy || []
   if (!answered.length) return []
-  const called = splitMentions(textOf(row), names).filter((piece) => piece.name && !piece.me)
+  const pieces = splitMentions(textOf(row), names)
+  const called = pieces.filter((piece) => piece.name && !piece.me && !piece.everybody)
   const meant = new Set(called.map((piece) => piece.name))
   if (row.quote?.sender_id) meant.add(row.quote.sender)
-  const toAll = !meant.size && isMine(row)
+  const toAll = pieces.some((piece) => piece.everybody) || (!meant.size && isMine(row))
   const id = messageId(row)
   const here = new Set(rows.filter((one) => one.replyTo === id).map((one) => one.sender))
   return answered.filter((name) => (toAll || meant.has(name)) && !here.has(name))

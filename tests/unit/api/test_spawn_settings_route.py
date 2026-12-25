@@ -3,7 +3,7 @@
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from kohakuterrarium.api.routes.identity.spawn import router
+from kohakuterrarium.api.routes.identity.teams.spawn import router
 from kohakuterrarium.terrarium.spawn.settings import SpawnSettings, load_settings
 
 

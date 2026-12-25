@@ -4,6 +4,7 @@ import argparse
 
 from kohakuterrarium.cli.parser.base import add_home_dir
 from kohakuterrarium.cli.parser.model import add_device_auth
+from kohakuterrarium.core.config.attention import RULE_KEYS
 
 
 def add_config_subparser(subparsers):
@@ -113,6 +114,21 @@ def add_config_subparser(subparsers):
     s_set = spawn_sub.add_parser("set", help="Set the first generation or the ratio")
     s_set.add_argument("field", choices=["first", "ratio"])
     s_set.add_argument("value", help="a number, 'unlimited' (first) or 'default'")
+
+    attention_parser = sub.add_parser(
+        "attention", help="Which creatures read a channel message at once"
+    )
+    attention_sub = attention_parser.add_subparsers(dest="config_attention_command")
+    attention_sub.add_parser(
+        "show", help="Show who reads at once and when the others do"
+    )
+    a_set = attention_sub.add_parser("set", help="Set the mode or a number of it")
+    a_set.add_argument("field", choices=RULE_KEYS)
+    a_set.add_argument(
+        "value",
+        help="mode: addressed (those it is for), everyone or named (only who is named); "
+        "the others: a number; 'default' brings the default back",
+    )
 
     compaction_parser = sub.add_parser(
         "compaction", help="How long conversations are summarized"

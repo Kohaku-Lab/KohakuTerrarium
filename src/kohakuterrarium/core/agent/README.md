@@ -48,6 +48,7 @@ agent/
 │   ├── ending.py          AgentEndingMixin      ends the creature at a `termination` limit, watches `idle_timeout`
 │   ├── mid_turn.py        takes queued events into the running turn at a round boundary
 │   ├── inbound.py         the session record of what joins a turn
+│   ├── later.py           ReadsLater            opens the turn for channel messages that need not be read at once
 │   ├── own_chat.py        channel messages that were answered in the creature's own chat
 │   ├── waiting.py         AgentWaitingMixin     publishes what waits for a turn
 │   ├── input.py           input polling + startup trigger

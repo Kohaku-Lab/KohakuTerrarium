@@ -28,6 +28,8 @@ from kohakuterrarium.core.host_resources import TERRARIUM_ENGINE_KEY
 from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.modules.trigger.channel import ChannelTrigger
 from kohakuterrarium.modules.trigger.channel_text import MESSAGE_PROMPT
+from kohakuterrarium.terrarium.attention.stamp import stamp
+from kohakuterrarium.terrarium.attention.watch import follow_rule
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.events import (
     ConnectionResult,
@@ -196,7 +198,14 @@ def _ensure_channel_persistence(
         found = await store.run(store.find_channel_message, channel.name, message_id)
         return found[1] if found else None
 
+    def _stamp(message: Any) -> None:
+        live = engine_ref()
+        gid = getattr(channel, "_terrarium_graph_id", None)
+        if live is not None and gid:
+            stamp(live, gid, channel.name, message)
+
     channel.on_send(_persist)
+    channel.before_send = _stamp
     channel.find_recorded = _find_recorded
     channel._terrarium_persistence_installed = True
 
@@ -279,6 +288,7 @@ def inject_channel_trigger(
         ignore_sender_id=ignore_sender_id,
         registry=registry,
     )
+    follow_rule(agent, trigger)
     trigger_id = f"channel_{subscriber_id}_{channel_name}"
 
     _teardown_existing_trigger(agent, trigger_id)
