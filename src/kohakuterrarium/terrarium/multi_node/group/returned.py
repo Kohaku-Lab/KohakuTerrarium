@@ -11,12 +11,7 @@ from typing import TYPE_CHECKING
 from kohakuterrarium.terrarium.graph.part import part_from_infos
 from kohakuterrarium.terrarium.multi_node.group.joined import joined_graph
 from kohakuterrarium.terrarium.multi_node.group.parts import gather_parts, last_known
-from kohakuterrarium.terrarium.multi_node.group.settle import (
-    Part,
-    are_one,
-    as_known,
-    settle,
-)
+from kohakuterrarium.terrarium.multi_node.group.settle import Part, as_known, settle
 from kohakuterrarium.terrarium.multi_node.hearing import stop_hearing
 from kohakuterrarium.terrarium.multi_node.record import is_being_resumed
 from kohakuterrarium.utils.logging import get_logger
@@ -160,15 +155,9 @@ class ReturnedMachines:
 
 
 async def settle_told(
-    service: "MultiNodeTerrariumService",
-    graph_ids: Iterable[str],
-    *,
-    only_apart: bool = False,
+    service: "MultiNodeTerrariumService", graph_ids: Iterable[str]
 ) -> None:
-    """Let the teams of these graphs follow what their machines tell of themselves.
-
-    ``only_apart`` leaves those as they are whose parts still belong together.
-    """
+    """Let the teams of these graphs follow what their machines tell of themselves."""
     left = set(graph_ids)
     while left:
         team = service._record.team_of(service, left.pop())
@@ -177,8 +166,6 @@ async def settle_told(
             continue
         async with service._cluster_lock():
             old = await _parts_of(service, team)
-            if only_apart and are_one(old):
-                continue
             _warn((await settle(service, old, (), held={})).failures)
 
 
