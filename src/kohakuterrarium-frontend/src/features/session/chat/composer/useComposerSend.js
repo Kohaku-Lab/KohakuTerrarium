@@ -282,7 +282,8 @@ export function useComposerSend({
     }
   }
 
-  async function send() {
+  /** Send what the box holds. `handed` when it was written on another page: that ends no step of a guide. */
+  async function send({ handed = false } = {}) {
     if (
       submitInFlight.value ||
       movePending.value ||
@@ -400,7 +401,7 @@ export function useComposerSend({
         if (sameSession()) {
           clearedDraft = true
           takeSent(sent)
-          did(toldAs())
+          if (!handed) did(toldAs())
         }
         if (!isBtw && tabKey.value === sendTab) onSent?.()
         if (viaHttp) {
@@ -489,6 +490,8 @@ export function useComposerSend({
     attachments,
     composerEl,
     processing,
+    /** Whether a message is on its way out. */
+    sending: submitInFlight,
     placeholder,
     viewing,
     named,

@@ -352,8 +352,11 @@ class TerrariumSessionAdapter:
         beyond them becomes a saved session of its own, kept from ``label``. ``title``
         is what the user calls the session. A host that asks with ``as_part`` gets it as
         a part of the session instead, once it answers what it wants of an ended one.
+        One that does not run here any more is done with.
         """
         graph_id = str(body.get("graph_id") or "")
+        if graph_id not in self._engine._topology.graphs:
+            return {"ok": True, "saved_as": None}
         store = self._engine._session_stores.get(graph_id)
         logger.warning(
             "stopping session %s here: the user resumed it on machine %s",

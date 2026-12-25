@@ -1,18 +1,23 @@
 """The programs that KT installs itself, in its app on a phone: Claude Code, Antigravity."""
 
 import asyncio
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from starlette.websockets import WebSocket
 
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.hosting.on_phone.installed import PhoneProgram, phone_program
 from kohakuterrarium.studio.setup.known_programs import PROGRAMS, Program
-from kohakuterrarium.studio.setup.sign_in_window import SignInWindow
+from kohakuterrarium.utils.deferred import deferred
+
+if TYPE_CHECKING:
+    from kohakuterrarium.studio.setup.sign_in_window import SignInWindow
+
+sign_in_window = deferred("kohakuterrarium.studio.setup.sign_in_window:SignInWindow")
 
 LOOK_SECONDS = 4
 
-_windows: dict[str, SignInWindow] = {}
+_windows: "dict[str, SignInWindow]" = {}
 
 
 def kept_program(program: Program) -> PhoneProgram | None:
@@ -70,7 +75,7 @@ async def show_sign_in(provider: str, client: WebSocket) -> None:
     program, kept = _known(provider)
     window = _windows.get(provider)
     if window is None or not window.running:
-        window = SignInWindow(program.sign_in, lambda: kept.note_sign_in(True))
+        window = sign_in_window(program.sign_in, lambda: kept.note_sign_in(True))
         _windows[provider] = window
         window.begin()
     await window.show(client)

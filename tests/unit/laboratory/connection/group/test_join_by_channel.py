@@ -9,9 +9,11 @@ from fastapi import FastAPI
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.sessions_v2 import topology
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.machines.answers import TerrariumBroadcastAdapter
 from kohakuterrarium.laboratory.delivery import held
+from kohakuterrarium.machines.answers import TerrariumBroadcastAdapter
+from kohakuterrarium.machines.answers.terrarium import listeners
 from kohakuterrarium.studio.persistence.resume.resume import resume_session
+from kohakuterrarium.terrarium.attention.hearers import listeners_of
 from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.multi_node.cluster import cluster_groups
 from kohakuterrarium.terrarium.session.unload import unload_session_graph
@@ -286,15 +288,29 @@ async def test_what_waits_follows_the_only_session_that_still_hears_it(
 
 
 @pytest.mark.parametrize("first", ["who speaks", "who hears"])
-async def test_all_hear_again_whichever_machine_a_new_host_meets_first(first):
-    """The host was started again, and the process of the machine that hears."""
+async def test_all_hear_again_whichever_machine_a_new_host_meets_first(
+    monkeypatch, first
+):
+    """The host was started again, and the process of the machine that hears.
+
+    Fault: the one that speaks knew of the first listener only, and the other read what
+    was for all much later.
+    """
     async with two_workers() as (service, engines, _w1, w2):
         tom = await service.add_creature(AgentConfig(name="tom"), on_node="w1")
+        w1 = engines["w1"]
+
+        def known():
+            return [one.name for one in listeners_of(w1, tom.graph_id, "plan")]
+
         hearers = []
         for name in ("lea", "out"):
             info = await service.add_creature(AgentConfig(name=name), on_node="w2")
             await service.connect(tom.creature_id, info.creature_id, channel="plan")
             hearers.append(engines["w2"].get_creature(info.creature_id))
+            await wait_until(lambda: "lea" in known(), timeout=10)
+            # From now on it is told later than all that follows.
+            monkeypatch.setattr(listeners, "TOGETHER_SECONDS", 2.0)
         if first == "who hears":
             await service.leave()
             await service.come_back()

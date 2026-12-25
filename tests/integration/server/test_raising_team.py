@@ -11,6 +11,7 @@ from typing import Any
 import pytest
 import yaml
 
+from kohakuterrarium.session.files import newest_sessions, normalize_session_stem
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.graph.manifest import load_manifest
 from kohakuterrarium.testing.llm import ScriptEntry
@@ -95,6 +96,7 @@ def test_a_creature_becomes_a_team_and_one_creature_again(team):
     heron = page.folder()
     assert page.say("trial", "Hello") == "You watch. (1)"
     alone, before = page.raising(), _files(heron)
+    face = alone["looks"][""]
     assert "team" not in alone
 
     # The keeper makes the team, and tries the new one in it.
@@ -119,6 +121,8 @@ def test_a_creature_becomes_a_team_and_one_creature_again(team):
     assert "You order. (1)" in _Model.read_by_keeper[-1]
     assert _answers(page, found["keeper"])[-1] == "There are two."
     # The conversation of the first one went on there, and its files are untouched.
+    faces = team.look()["looks"]
+    assert faces["heron"] == face != faces["orders"]
     ids = team.ids()
     assert ids["heron"] == alone["trial"]["creature_id"]
     assert found["trial"]["session_id"] == alone["trial"]["session_id"]
@@ -215,6 +219,7 @@ def test_a_creature_becomes_a_team_and_one_creature_again(team):
     assert not system.exists()
     assert team.tell("shop", "And now?").startswith("You order.")
     assert team.ids() == {"heron": ids["heron"], "shop": ids["orders"]}
+    assert team.look()["looks"] == {"heron": face, "shop": faces["orders"]}
     assert "How many?" in _Model.read_by_trial[-1]
 
     # One creature again: what it was, with all that was said, and the other's files stay.
@@ -226,6 +231,7 @@ def test_a_creature_becomes_a_team_and_one_creature_again(team):
     assert page.say("trial", "Alone?").startswith("You watch.")
     assert all(one in _Model.read_by_trial[-1] for one in ("Hello", "Still there?"))
     assert page.raising()["trial"]["creature_id"] == ids["heron"]
+    assert page.raising()["looks"] == {"": face}
 
 
 def _graph(file: Path) -> dict[str, Any]:
@@ -280,9 +286,8 @@ def test_a_team_that_took_its_files_again_is_the_one_they_start(team):
             one for one in team.ask("GET", "/trials")["trials"] if one["now"] is True
         ]
         team.ask("POST", "/start-over", kind="trial")
-        beside = ("-wal", "-shm")
-        files = page.kept.glob(f"{row['session']}.kohakutr*")
-        return next(one for one in files if not one.name.endswith(beside))
+        files = {normalize_session_stem(one): one for one in newest_sessions(page.kept)}
+        return files[row["session"]]
 
     write(member("heron", privileged=True), member("crab"), water={"description": "W"})
     team.tell("crab", "Who are you?")
@@ -317,3 +322,24 @@ def test_ended_trials_stay_with_the_creature_that_had_them(studio):  # noqa: F81
     whose = {row["name"]: row["studio"]["creature"] for row in rows}
     assert whose.pop(ended["session"]) == "egret"
     assert set(whose.values()) == {"heron"}
+
+
+def test_the_session_of_a_team_has_the_faces_it_has_in_studio(team):
+    """Two of the same creature differ, and the first of them has the one it has alone."""
+    page = team.page
+    _made(page, "heron", "You watch.")
+    face = page.raising()["looks"][""]
+    team.name = "pond"
+    twice = [
+        {"name": name, "base_config": "../../creatures/heron"}
+        for name in ("one", "two")
+    ]
+    team.recipe().parent.mkdir(parents=True)
+    body = {"terrarium": {"name": "pond", "creatures": twice}}
+    team.recipe().write_text(yaml.safe_dump(body), encoding="utf-8")
+    faces = team.look()["looks"]
+    assert faces["one"] == face != faces["two"]
+    where = {"config_path": str(team.recipe().parent), "pwd": str(page.root)}
+    for _ in range(2):
+        begun = page.ask("POST", "/sessions/active/terrarium", **where)
+        assert {one["name"]: one["look"] for one in begun["creatures"]} == faces

@@ -142,6 +142,20 @@ class Held(ScriptedLLM):
             yield chunk
 
 
+class HeldAtTheEnd(Reader):
+    """Answers once, and goes on when the test lets it."""
+
+    def __init__(self, script):
+        super().__init__(script)
+        self.free = asyncio.Event()
+
+    async def chat(self, messages, **kwargs):
+        if self.call_log:
+            await self.free.wait()
+        async for chunk in super().chat(messages, **kwargs):
+            yield chunk
+
+
 class Broken(ScriptedLLM):
     async def chat(self, messages, **kwargs):
         raise ValueError("no such model")
@@ -167,6 +181,7 @@ def models(monkeypatch, tmp_path):
         kind = Reader if config.name in TALKING else ScriptedLLM
         kind = Broken if config.name == "breaks" else kind
         kind = Held if config.name in HELD else kind
+        kind = HeldAtTheEnd if config.name == "speaks" else kind
         return built.setdefault(config.name, kind(scripts[config.name]))
 
     monkeypatch.setattr(bootstrap_llm, "create_llm_provider", create)
@@ -180,7 +195,7 @@ def read(messages) -> str:
 
 def read_by(llm) -> str:
     """All that the creature of a model was sent beside its own words."""
-    return read(llm.call_log[-1] if llm.call_log else [])
+    return read(llm.call_log[-1] if llm and llm.call_log else [])
 
 
 def lead_config(folder):
@@ -330,6 +345,17 @@ async def test_members_ask_each_other_and_the_lead_hears_the_end_of_each(
             config, llm=model, is_privileged=True, io="headless"
         )
         await lead.run("too much for one")
+
+        def is_over(name: str, word: str) -> bool:
+            """Whether ``name`` ended its turn after it had read ``word``."""
+            status = {one.name: one.status for one in engine.list_creatures()}
+            return word in read_by(models.get(name)) and status[name] == "idle"
+
+        # It has the word of its member, which still writes when it ends itself.
+        await wait_until(
+            lambda: is_over("between", "RESULT of speaks"), what="the end of between"
+        )
+        models["speaks"].free.set()
         told = (
             "RESULT of keeps",
             "RESULT of asks",
@@ -450,7 +476,11 @@ async def test_a_first_task_that_a_restart_cut_off_is_told_once(
         await wait_until(
             lambda: "stuck" in models and asked() == [2, 2, 1], what="the first tasks"
         )
-        await wait_until(lambda: team(engine)["middle"].status == "idle", what="middle")
+        (store,) = engine._session_stores.values()
+        await wait_until(
+            lambda: run_state.read_run(store, "middle").get("waits_with"),
+            what="middle to wait for its own member",
+        )
 
         # The second one comes before anybody has read of the first.
         ran = run_state.BOOT_ID

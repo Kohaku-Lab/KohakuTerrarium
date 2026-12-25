@@ -1,6 +1,7 @@
 """Copies of the files of KT as a kill at any moment would leave them."""
 
 import shutil
+import threading
 from pathlib import Path
 
 import kohakuterrarium.studio.sessions.live.registry as registry
@@ -14,8 +15,8 @@ _NOT_COPIED = shutil.ignore_patterns("*.lock", "*-lock", "*-shm", ".kt-index.*",
 class Moments:
     """The folder ``home`` after each row that was written to a file in it.
 
-    The writer stands still while a copy is made, so ``copies[n]`` is what a kill
-    leaves between the write ``n`` and the next one.
+    The writer stands still while a copy is made, and so does another thread that wants
+    one, so ``copies[n]`` is what a kill leaves between the write ``n`` and the next one.
     """
 
     def __init__(self, home: Path, monkeypatch) -> None:
@@ -26,6 +27,7 @@ class Moments:
         # What somebody outside had seen, with the number of copies there were then.
         self._seen: list[tuple[int, object]] = []
         self._into: Path | None = None
+        self._one_at_a_time = threading.Lock()
         flush, delete = HeldTable._flush, HeldTable._delete_now
 
         def flushed(table) -> None:
@@ -54,11 +56,12 @@ class Moments:
         return acted
 
     def _written(self, what: str) -> None:
-        if self._into is not None:
-            copy = self._into / str(len(self.copies))
-            shutil.copytree(self.home, copy, ignore=_NOT_COPIED)
-            self.copies.append(copy)
-            self.wrote.append(what)
+        with self._one_at_a_time:
+            if self._into is not None:
+                copy = self._into / str(len(self.copies))
+                shutil.copytree(self.home, copy, ignore=_NOT_COPIED)
+                self.copies.append(copy)
+                self.wrote.append(what)
 
     def begin(self, into: Path) -> None:
         """Copy to ``into`` from now on, and forget the copies made before."""

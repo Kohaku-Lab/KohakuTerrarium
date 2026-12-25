@@ -64,6 +64,8 @@ class Raising(Growing):
         record = place.records.of(self.folder)
         if old != new:
             record.renamed[new] = record.renamed.pop(old, old)
+            if look := record.looks.pop(old, ""):
+                record.looks[new] = look
             if old in record.heard_by:
                 record.heard_by[new] = record.heard_by.pop(old)
 

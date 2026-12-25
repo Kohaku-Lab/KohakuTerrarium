@@ -100,6 +100,7 @@ async def add_creature(
     _identity.bind_runtime_creature_id(creature)
     if settings is not None:
         expect_settings(creature, settings)
+    kept = "" if creature.look else await engine.look_kept(creature)
     claimed_identity = False
     if not identity_reserved:
         claimed_identity = await engine._recipe_identities.claim_exact(
@@ -139,7 +140,7 @@ async def add_creature(
     creature.graph_id = gid
     engine.arrivals.reached(gid)
     if not creature.look and not is_guest(creature):
-        creature.look = first_look(engine, creature, gid, look)
+        creature.look = first_look(engine, creature, gid, look, kept)
     if parent_creature_id is not None:
         creature.parent_creature_id = parent_creature_id
     if is_privileged is None:

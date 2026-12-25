@@ -588,6 +588,7 @@ async def test_code_that_holds_up_everybody_is_ended_and_named(
     settings = WatchdogSettings(threshold=0.05, log_every=0, end_after=0.5)
     if "one call" in fault:
         settings = replace(settings, end_after=0.1)
+        monkeypatch.setattr(loop_ending, "WAITING_TIMES", 2)
     watchdog = LoopWatchdog(settings)
     watchdog.start()
     try:

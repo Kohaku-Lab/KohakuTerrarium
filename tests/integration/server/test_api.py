@@ -2726,8 +2726,10 @@ class TestApiIntegration:
                 if "status" in frame:
                     break
         assert build_frames[-1]["status"] == "ok", build_frames[-1]
-        assert build_frames[0]["phase"] == "scan"
-        assert any(frame.get("percent") == 100 for frame in build_frames[:-1])
+        # Only how far it is now is told: a short build may be past its first phase.
+        phases = ["scan", "embed", "write"]
+        told = [(phases.index(f["phase"]), f["percent"]) for f in build_frames[:-1]]
+        assert told == sorted(told) and told[-1][1] == 100
 
         # Memory search over the saved session — FTS finds the turn we
         # wrote ("persist this turn"); ``count`` matches the result list.

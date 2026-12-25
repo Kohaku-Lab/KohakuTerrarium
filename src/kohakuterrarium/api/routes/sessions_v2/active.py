@@ -166,6 +166,8 @@ async def create_creature_session(
             watched=req.watched,
         )
         await record_owner(service, session, owner)
+        if config.folder:
+            await bringer.dress(session, req.config_path, node)
         away = await _put_practice_away(service)
         return {**session.to_dict(), "status": "running", **away}
 
@@ -195,6 +197,7 @@ async def create_terrarium_session(
             watched=req.watched,
         )
         await record_owner(service, session, owner)
+        await bringer.dress(session, req.config_path, node)
         away = await _put_practice_away(service)
         return {**session.to_dict(), "status": "running", **away}
 
@@ -228,6 +231,8 @@ async def create_agent_compat(
             watched=req.watched,
         )
         await record_owner(service, session, owner)
+        if config.folder:
+            await bringer.dress(session, req.config_path, node)
         creature_id = (
             session.creatures[0].get("creature_id") if session.creatures else ""
         )
@@ -263,6 +268,7 @@ async def create_terrarium_compat(
             watched=req.watched,
         )
         await record_owner(service, session, owner)
+        await bringer.dress(session, req.config_path, node)
         away = await _put_practice_away(service)
         return {"terrarium_id": session.session_id, "status": "running", **away}
 

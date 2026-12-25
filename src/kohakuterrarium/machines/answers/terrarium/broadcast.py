@@ -748,6 +748,8 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
                 self._subs.setdefault((graph_id, channel), set()).add(msg.sender_node)
                 subscriber = (msg.sender_node, graph_id, channel)
                 self._times[subscriber] += 1
+                # Somebody else may listen there now; it tells who.
+                self._listeners.forget(subscriber)
                 if subscriber in self._not_yet:
                     self._not_yet.discard(subscriber)
                     self._held.try_now()
