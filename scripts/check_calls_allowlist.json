@@ -1,0 +1,8 @@
+{
+  "kohakuterrarium/session/search/index.py:remove_vectors": "The class that lacks it stands for an index with nothing to remove or to count: `exists` is False there.",
+  "kohakuterrarium/session/search/index.py:counts": "The class that lacks it stands for an index with nothing to remove or to count: `exists` is False there.",
+  "kohakuterrarium/studio/editors/modules_crud.py:sidecar_schema": "Only the generator of plugins takes it, and only that one is asked with it.",
+  "kohakuterrarium/terrarium/multi_node/group/host.py:is_guest": "On a graph over several machines the caller is a `Member`, which has it.",
+  "kohakuterrarium/terrarium/multi_node/group/node.py:cards": "On a graph over several machines the caller is a `Member`, which has it.",
+  "kohakuterrarium/terrarium/multi_node/group/spawns.py:is_guest": "On a graph over several machines the caller is a `Member`, which has it."
+}
