@@ -275,9 +275,10 @@ def test_a_task_waits_for_the_machine_that_works_on_it(tmp_path):
         call = ["ask", {"title": f"Which {about}?", "wait": True}]
         return {"match": f"Book the {about}", "response": "", "calls": [call]}
 
-    small = {"match": "The small one", "response": "The small room is booked."}
     host = Kt(tmp_path / "host", ["Noted here."])
-    desk = Kt(tmp_path / "desk", [asks("room"), small, asks("hall")])
+    desk = Kt(
+        tmp_path / "desk", [asks("room"), "The small room is booked.", asks("hall")]
+    )
     folder = tmp_path / "bay"
     folder.mkdir()
     (folder / "config.yaml").write_text(

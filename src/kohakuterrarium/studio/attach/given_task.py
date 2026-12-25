@@ -97,6 +97,10 @@ class GivenTask:
         """The news of the work and of the way to its machine, last ``done``."""
         told, was_away = 0, False
         while True:
+            if self._away != was_away and self._machine != HOST_NODE:
+                was_away = self._away
+                way = "away" if was_away else "back"
+                yield {"news": way, "machine": self._machine}
             news = self._state["progress"].get("news", ())
             for one in news[told:]:
                 yield one
@@ -104,10 +108,6 @@ class GivenTask:
             if self._has_ended:
                 yield {"done": job_result(self._state)}
                 return
-            if self._away != was_away and self._machine != HOST_NODE:
-                was_away = self._away
-                way = "away" if was_away else "back"
-                yield {"news": way, "machine": self._machine}
             if self._away:
                 await asyncio.sleep(_ASK_AGAIN_SECONDS)
             await self._look()
