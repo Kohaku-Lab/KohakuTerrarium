@@ -369,16 +369,16 @@ async def test_a_team_shares_the_limit_of_the_one_that_spawned_it(
         await mine.agent.run("and now?")
         assert len(bill.calls) == 5
         assert (await bud.agent.run("and now?")).ok
-        plugins = {one: one.agent.plugins.get_plugin("budget") for one in (ann, bud)}
-        shown = {one.name: plugin.ui_state() for one, plugin in plugins.items()}
-        assert (shown["ann"]["bud_of"], shown["ann"]["buds"]) == ("", ["bud"])
-        assert (shown["bud"]["bud_of"], shown["bud"]["buds"]) == ("ann", [])
-        assert shown["bud"]["axes"]["cost"]["hard"] == limit["cost_budget"]["hard"]
-        about = {
-            n: {g["what"]: g["names"] for g in p.gaps()}
-            for n, p in zip(shown, plugins.values())
-        }
-        assert about == {"ann": {"cost_buds": ["bud"]}, "bud": {"cost_bud_of": ["ann"]}}
+        guards = [one.agent.plugins.get_plugin("budget") for one in (ann, bud)]
+        (hers, about_her), (its, about_it) = [
+            (guard.ui_state(), [(gap["what"], gap["names"]) for gap in guard.gaps()])
+            for guard in guards
+        ]
+        assert (hers["bud_of"], hers["buds"]) == ("", ["bud"])
+        assert (its["bud_of"], its["buds"]) == ("ann", [])
+        assert its["axes"]["cost"]["hard"] == limit["cost_budget"]["hard"]
+        assert about_her == [("cost_buds", ["bud"])]
+        assert about_it == [("cost_bud_of", ["ann"])]
         for one in (bud, mine):
             await engine.remove_creature(one.creature_id)
 
