@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.studio.node.sessions.here import ask_here
 from kohakuterrarium.studio.sessions.registry import meta_for
+from kohakuterrarium.studio.sessions.summary.edit import reindex, set_title
 from kohakuterrarium.terrarium.graph.topology import successor
 from kohakuterrarium.terrarium.multi_node.cluster import groups_of
 from kohakuterrarium.terrarium.multi_node.names import is_here, places
@@ -66,11 +67,15 @@ class TeamNames:
             await self._tell(one, "sessions.lend_name", **given)
 
     async def give(self, graph_id: str, name: str) -> None:
-        """Call the rest of the team ``name`` too, which a person called ``graph_id``."""
+        """Call the rest of the team ``name`` too, which a person called ``graph_id``.
+
+        A part whose machine is away has it in its copy here.
+        """
         team = record_of(self._service).team_of(self._service, graph_id)
         given = {"name": name, "chosen": True, "source": ""}
         for one in sorted(team - {graph_id}):
-            await self._tell(one, "sessions.lend_name", **given)
+            if not await self._tell(one, "sessions.lend_name", **given):
+                await self._name_copy(one, name)
 
     async def came_back(self, graph_ids: Iterable[str]) -> None:
         """Call sessions whose machine is there again as their team is called now."""
@@ -147,11 +152,24 @@ class TeamNames:
             fact.get("created") or known.get("created_at") or "",
         )
 
-    async def _tell(self, graph_id: str, operation: str, **args: Any) -> None:
+    async def _tell(self, graph_id: str, operation: str, **args: Any) -> str:
+        """The name the session has after that, empty when its machine did not say."""
         name = await self._ask(graph_id, operation, **args)
         meta = meta_for(self._service).get(graph_id)
         if name and meta is not None:
             meta["name"] = name
+        return name or ""
+
+    async def _name_copy(self, graph_id: str, name: str) -> None:
+        mirror = getattr(self._service, "mirror", None)
+        if mirror is None or not mirror.path_of(graph_id).exists():
+            return
+        try:
+            store = mirror.store_for(graph_id)
+            await set_title(store, name)
+            await reindex(store)
+        except Exception as exc:  # noqa: BLE001 - the rest of the team has the name
+            logger.warning("a copy is not named", session_id=graph_id, error=str(exc))
 
     async def _ask(self, graph_id: str, operation: str, **args: Any) -> Any:
         """Ask the machine of a graph; None from one that is away or too old."""

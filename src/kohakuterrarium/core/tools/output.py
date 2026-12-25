@@ -437,12 +437,12 @@ def materialize_image_part(
 
 def materialize_file_part(part: FilePart, artifact_store: Any) -> FilePart:
     """An inline file as a file of the session; the same part without a session."""
-    raw = inline_bytes(part) if artifact_store is not None else None
-    if raw is None:
-        return part
     try:
+        raw = inline_bytes(part) if artifact_store is not None else None
+        if raw is None:
+            return part
         name, path = keep_file(raw, called(part), artifact_store)
-    except (AttributeError, OSError) as exc:
+    except (AttributeError, OSError, ValueError) as exc:
         logger.warning("Failed to persist a file", error=str(exc))
         return part
     said = part.to_dict()

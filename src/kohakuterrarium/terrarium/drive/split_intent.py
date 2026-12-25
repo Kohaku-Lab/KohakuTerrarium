@@ -8,6 +8,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from kohakuterrarium.terrarium.drive.store.store import SqliteDriveRepository
+from kohakuterrarium.utils.file.atomic import replace_file
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.file.names import names_in
 from kohakuterrarium.utils.logging import get_logger
@@ -44,7 +45,7 @@ def write_split_intent(
             handle.write(raw)
             handle.flush()
             os.fsync(handle.fileno())
-        os.replace(tmp, path)
+        replace_file(tmp, path)
     finally:
         tmp.unlink(missing_ok=True)
     return path

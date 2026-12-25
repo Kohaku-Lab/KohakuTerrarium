@@ -92,6 +92,18 @@ describe("cluster store: machines that are not there", () => {
     expect(cluster.awayKey).not.toBe(before)
   })
 
+  it("does not call a team away that goes on without its first machine", async () => {
+    const cluster = await lab(["lab-pc"], [{ ...DESK, removed: ["g2"] }])
+    expect(cluster.awayOf("g1", "desk")).not.toBeNull()
+    const away = [{ ...DESK, removed: ["g2"] }]
+    nodesAPI.labStatus.mockResolvedValue({ ...status(["lab-pc"], away), going_on: ["g1", "g2"] })
+    const before = cluster.awayKey
+    await cluster.refreshAway()
+    expect(cluster.awayOf("g1", "desk")).toBeNull()
+    expect(cluster.isRemoved("g2")).toBe(false)
+    expect(cluster.awayKey).not.toBe(before)
+  })
+
   it("does not call a machine away that is connected again", async () => {
     const cluster = await lab(["desk", "lab-pc"], [DESK])
     expect(cluster.away).toEqual([])

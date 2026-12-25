@@ -1,5 +1,6 @@
 """The rooms of the running sessions, each team as one whatever machines it is on."""
 
+import time
 from collections.abc import Iterable
 from typing import Any
 
@@ -100,6 +101,7 @@ async def decide(
         room=room,
         message_id=message_id,
         decided=decided,
+        at=time.time(),
     )
     if not any(known):
         raise NotFoundError(f"no message {message_id!r} in channel {room!r}")

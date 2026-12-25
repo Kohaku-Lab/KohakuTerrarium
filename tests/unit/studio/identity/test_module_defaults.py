@@ -115,6 +115,14 @@ def test_what_a_guard_does_not_hold_follows_its_saved_options():
     assert gaps(backend="audit") == {"audit"}
 
 
+def test_an_option_that_does_not_fit_leaves_the_list_of_modules():
+    entry = {"enabled": True, "options": {"profile": "OLD"}}
+    defaults_path().parent.mkdir(parents=True, exist_ok=True)
+    defaults_path().write_text(json.dumps({"plugin": {"sandbox": entry}}))
+    [sandbox] = [one for one in list_defaults() if one["name"] == "sandbox"]
+    assert sandbox["enabled"] and sandbox["gaps"]
+
+
 def test_contending_writer_and_corrupt_file_are_reported():
     patch_defaults("tool", "web_fetch", {"fallback": "auto"})
     before = defaults_path().read_bytes()

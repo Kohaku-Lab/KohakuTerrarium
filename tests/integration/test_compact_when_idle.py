@@ -13,12 +13,15 @@ import pytest
 from kohakuterrarium import tool as kt_tool
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.compact.shown import signed_summary
+from kohakuterrarium.core.token_ledger import token_snapshot
 from kohakuterrarium.llm.profiles.compact_idle import set_compact_when_idle
 from kohakuterrarium.llm.profiles.compact_model import set_compact_model
 from kohakuterrarium.modules.trigger.timer import TimerTrigger
 from kohakuterrarium.terrarium import Terrarium
+from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.drive.models import ActorRef, DriveStatus
 from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest
+from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.clock import FakeClock
 from kohakuterrarium.testing.llm import ScriptEntry
 from tests.helpers.caching_model import SUMMARY, CachingLLM
@@ -222,6 +225,51 @@ async def test_what_keeps_it_from_happening(world):
 
     # Nothing of that is left: the same time without a reason against it.
     assert await lies() == 2
+
+
+async def test_a_task_does_not_pay_for_a_summary_that_was_under_way(world):
+    """Fault: the tokens of a compaction that a task found running were its own."""
+    agent, llm, question = world.agent, world.llm, "What is the serial?"
+    summing, answering = asyncio.Event(), asyncio.Event()
+    chat = llm.chat
+
+    def used() -> dict:
+        return token_snapshot(agent)["token_usage"]
+
+    async def in_turns(messages, **kwargs):
+        """The summary ends while the model works on the task."""
+        if ASKED in str(messages[-1]):
+            summing.set()
+            await answering.wait()
+        elif question in str(messages[-1]):
+            answering.set()
+            await wait_until(lambda: used() != before, what="the summary")
+        async for chunk in chat(messages, **kwargs):
+            yield chunk
+
+    llm.chat = in_turns
+    set_compact_when_idle(20_000)
+    await world.talk(10)
+    before = used()
+    idle = asyncio.create_task(world.clock.advance(280, lambda: asyncio.sleep(0.05)))
+    await asyncio.wait_for(summing.wait(), 30)
+    task = {
+        "creature_id": world.creature.creature_id,
+        "order": {"text": question},
+        "authority": CommandAuthority().identity(),
+        "language": "en",
+    }
+    service = LocalTerrariumService(world.engine)
+    done = await asyncio.wait_for(service.node_call("creatures.task", task), 30)
+    await idle
+    await world.settled()
+    summary = world.compactions()[-1]
+    assert "K12179" in done["answer"] and summary["type"] == "compact_complete"
+    spent = {key: used()[key] - before[key] for key in ("prompt", "cost_usd")}
+    tokens = done["tokens"]
+    assert 0 < tokens["prompt"] == llm.last_usage["prompt_tokens"] < spent["prompt"]
+    own = spent["cost_usd"] - summary["cost_usd"]
+    assert tokens["cost_usd"] == pytest.approx(own, abs=1e-5) and own > 0
 
 
 async def test_a_summary_that_is_none_changes_nothing(world):

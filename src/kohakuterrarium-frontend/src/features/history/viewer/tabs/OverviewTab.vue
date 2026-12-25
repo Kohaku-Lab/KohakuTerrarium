@@ -77,6 +77,7 @@
             </el-dropdown-menu>
           </template>
         </el-dropdown>
+        <el-button v-if="canGive() && detail.name" size="small" plain data-test="overview-give" @click="onGive"><span class="i-carbon-share mr-1" />{{ t("give.action") }}</el-button>
       </div>
 
       <!-- Errors / compactions index -->
@@ -96,15 +97,17 @@
 </template>
 
 <script setup>
-import { computed, h } from "vue"
+import { computed, h, inject } from "vue"
 import { useRoute, useRouter } from "vue-router"
 
 import { formatTokens } from "@/design/format/usage"
 import { plainLine } from "@/features/chat/message/plainText"
+import { canGive, giveSession } from "@/features/accounts/giving/giveCopy"
 import { exportSession } from "@/features/history/list/exports"
 import MergedSessions from "@/features/history/viewer/MergedSessions.vue"
 import SessionIdentityCard from "@/features/history/viewer/tabs/SessionIdentityCard.vue"
 import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
+import { SAVED_SESSION_TITLE } from "@/features/shell/store/useSavedSessionTitle"
 import { costIn, hasCost } from "@/platform/cost/cost"
 import CostAmount from "@/platform/cost/CostAmount.vue"
 import { dateText } from "@/platform/time/dateText"
@@ -112,6 +115,7 @@ import { useI18n } from "@/platform/i18n/i18n"
 
 const { t } = useI18n()
 const detail = useSessionDetailStore()
+const title = inject(SAVED_SESSION_TITLE, null)
 const router = useRouter()
 const route = useRoute()
 
@@ -167,6 +171,10 @@ function openTurn(ht) {
 function onExport(format) {
   if (!detail.name) return
   exportSession(detail.name, `export-${format}`)
+}
+
+function onGive() {
+  giveSession(title?.value || detail.name, detail.name)
 }
 
 // Inline tiny presentational components.

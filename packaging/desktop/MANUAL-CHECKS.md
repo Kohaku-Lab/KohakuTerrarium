@@ -26,6 +26,7 @@ macOS (Apple silicon):
 `.github/workflows/mac-trial.yml` does install, update, start at login and removal on GitHub's Macs, started by hand; the first start with its question of Gatekeeper needs a person.
 
 ## Mac programs in the background
+`scripts/mac_trial/programs.py` does what a script can on GitHub's Macs; a check that fails there has its reason in `report.json` and a picture beside it. It cannot tell how this feels, nor ask macOS for the two switches.
 On a Mac somebody works at, with Settings -> Computer and browser -> Mac programs in the background:
 - Set up: macOS asks, System Settings opens at Accessibility, the row names the app that stands in the list, and "Not allowed yet" turns to "Allowed" by itself within a few seconds. The same for Screen & System Audio Recording.
 - Ask a creature to write a note in TextEdit while you type in another window with Zhuyin or Pinyin: your text has none of its letters, its text none of yours, and your input method is the same afterwards.
