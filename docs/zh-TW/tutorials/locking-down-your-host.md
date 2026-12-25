@@ -189,7 +189,7 @@ curl -X POST http://localhost:8001/api/settings/keys \
 裝好的套件還是大家共用，由管理員設定一次就好。
 
 **設定** → **帳號** → **這個 KT 有好幾個人用** 可以在網頁上完成步驟 1 和 2，不用重新啟動，見
-[在網頁上啟用帳號](../guides/authentication.md#在網頁上啟用帳戶)。用檔案的做法：
+[在網頁上啟用帳號](../guides/authentication.md#在網頁啟用帳號功能)。用檔案的做法：
 
 ### 步驟 1：編輯 config.toml
 
@@ -263,7 +263,7 @@ curl -X POST http://你的主機:8001/api/auth/login \
 ```
 
 這樣建立的帳號可以執行指令，因此能讀到主機上的所有東西。建立邀請時加上 `--limited`，
-帳號就不能執行指令；參見[帳號能做什麼](../guides/authentication.md#第-4-層使用者帳戶)。
+帳號就不能執行指令；參見[帳號能做什麼](../guides/authentication.md#第-4-層使用者帳號)。
 
 <a id="步驟-5驗證隔離"></a>
 

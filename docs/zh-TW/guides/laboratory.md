@@ -99,7 +99,7 @@ kt serve start --mode lab-host \
 
 - `--mode lab-host`：除了平常的網頁，也接受 worker 連進來。生物照常在主機上執行，除非你為它選了一台 worker。
 - `--lab-bind host:port`：worker 要連到的位址（WebSocket），必須是 worker 連得到的。放在網際網路上時，請在前面加上 nginx 或 Cloudflare 處理 TLS。預設是 `127.0.0.1:8100`，只有這台電腦連得到。
-- `--lab-token`：共用的 token，worker 連進來時要出示，不對就會被拒絕。沒有指定時，主機會自己產生一個，存在 `<KT_CONFIG_DIR>/host-token`，並顯示 worker 加入要用的指令。啟用使用者帳號時，每個帳號有自己的 worker，見[帳號的 worker](authentication.md#第-4-層使用者帳戶)。
+- `--lab-token`：共用的 token，worker 連進來時要出示，不對就會被拒絕。沒有指定時，主機會自己產生一個，存在 `<KT_CONFIG_DIR>/host-token`，並顯示 worker 加入要用的指令。啟用使用者帳號時，每個帳號有自己的 worker，見[帳號的 worker](authentication.md#第-4-層使用者帳號)。
 - `--home-dir`：換一個 `KT_CONFIG_DIR`。金鑰、登入、模型設定、MCP 伺服器和對話都放在裡面。不寫就是 `~/.kohakuterrarium`。
 
 網頁還是在 `--host:--port`（預設 `127.0.0.1:8001`），和只有一台電腦時一樣；`--lab-bind` 是*另外*給 worker 用的位址。

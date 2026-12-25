@@ -96,7 +96,7 @@ Protocol 後面，`MultiNodeTerrariumService` 會把對單一生物的
 
 `machines/node/host.py:HostNode` 持有屬於一個主機的一切：引擎、service、
 已連線的 worker，以及它們工作階段的副本。沒有帳號的伺服器只有一個。啟用
-[使用者帳號](../guides/authentication.md#第-4-層使用者帳戶)時每個帳號有自己的，
+[使用者帳號](../guides/authentication.md#第-4-層使用者帳號)時每個帳號有自己的，
 彼此不共用任何東西。設定 → **機器** 的開關和 `--mode lab-host` 為所有帳號的 worker 開啟同一個位址；
 worker 出示的權杖決定它加入哪一個主機。
 
