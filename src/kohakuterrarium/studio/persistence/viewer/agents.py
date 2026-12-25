@@ -31,9 +31,10 @@ def viewer_agent_names(
     ]
     if requested is None:
         default = meta.get("viewer_default_agent")
+        shown = [name for name in known_agents if not is_beside(str(name))]
         if isinstance(default, str) and default in known_agents:
-            return [default] + [a for a in known_agents if a != default]
-        return [name for name in known_agents if not is_beside(str(name))]
+            return [default] + [name for name in shown if name != default]
+        return shown
     if requested not in known_agents:
         raise NotFoundError(f"Agent not found in session: {requested}")
     return [requested]
