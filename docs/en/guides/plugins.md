@@ -164,27 +164,39 @@ class ToolGuard(BasePlugin):
 - A wrong value in a config is an error when the creature is built: `'most' must be an
   integer`.
 
-### Several plugins that are one thing to the user
+### How lists show a plugin
 
-Plugins with the same `group` are one entry wherever plugins are listed or switched, with a
-switch for each of them inside. KT's own `computer` and `browser` are one entry this way.
+`listed` says how a plugin appears wherever plugins are listed or switched: Settings, the
+chat's right column, Studio, the phone, ktui and `/plugin`.
+
+| `listed` | Shown as |
+|---|---|
+| `True`, the default | an entry of its own |
+| a name, such as `"Weather"` | one entry of that name for all plugins that say it, with a switch for each inside |
+| `False` | not at all: for a plugin with nothing that a user decides |
 
 ```python
 class Forecast(BasePlugin):
     name = "forecast"
-    group = "Weather"
+    listed = "Weather"
     group_order = 1
     settings_at = "ext:my-weather/stations"
 ```
 
-- `group` is also the name of the entry. `group_order` sorts the switches, the lowest first.
+- `group_order` sorts the switches of such an entry, the lowest first.
 - `settings_at` names the section of the settings page that has what the plugin needs, KT's
   or one a package adds, also as `section/card`; the entry gets a button that opens it.
-- Configs, `/plugin <name>` and the API go on naming each plugin by itself.
-- Studio lists a plugin of a package from its entry in `kohaku.yaml`: write the same three
-  keys there.
+- Unlisted means only not shown. Configs, `/plugin enable <name>`, `/module show <name>` and
+  the API know the plugin as before, and Studio shows every plugin that a creature's own
+  config names.
+- In a package the entry in `kohaku.yaml` may say the same three keys, and has the last word.
+  A plugin with `gone` or `replaced_by` there is not listed.
 - `standing()` returns one word for what the plugin does for its creature now. KT shows a text
   for it where it has one.
+
+Of KT's own plugins, `computer` and `browser` are one entry, and `sandbox` and `budget` have
+one each. `permgate`, `compact.auto`, `repeat_guard`, `goal`, `persistent`, `gems`, `ui.apps`,
+`ui.declarative` and `ui.view` are not listed.
 
 ### Persistent plugin state
 

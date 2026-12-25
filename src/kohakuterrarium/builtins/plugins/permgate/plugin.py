@@ -77,6 +77,7 @@ class PermGatePlugin(BasePlugin):
     """Block risky tool calls until the user explicitly approves."""
 
     name = "permgate"
+    listed = False
     description = "Asks you before a tool runs, and waits for your answer."
     priority = 100  # Approval sees the arguments after earlier plugins rewrite them.
     inherit_fork_policy = True

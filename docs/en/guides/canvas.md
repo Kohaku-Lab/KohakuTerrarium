@@ -24,8 +24,7 @@ version, and you can go back to any of them.
 | Change a pearl yourself | The pencil on the canvas (**Edit**) | | |
 | Delete a pearl | **More** → **Delete** on the canvas, or the bin on its card on the page **Pearls** | `/pearls` → the pearl → `d` | |
 | Put a code block on it | **Open in canvas** on the block | | |
-| Switch it off or on for a running creature | The session's **Settings** → **Tools & Plugins** → **Plugins** → `ui.apps` | `/plugin` → `ui.apps` | |
-| Default for every new session | Settings → **Tools & Plugins** → **Plugins** → `ui.apps` | | |
+| Switch it off or on for a running creature | `/plugin disable ui.apps` in its chat | the same | |
 | Give it to a creature in every client | **Studio** → the creature → **What it can do** | | `canvas` under `tools:` in its config |
 
 It is on by default. The creatures of `kt-biome` can also make pearls while you talk to them in the
