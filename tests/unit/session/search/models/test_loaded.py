@@ -7,7 +7,7 @@ import weakref
 
 import pytest
 
-from kohakuterrarium.session.search.loaded_models import LoadedModels
+from kohakuterrarium.session.search.models.loaded import LoadedModels
 
 
 class _Model:

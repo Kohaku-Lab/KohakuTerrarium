@@ -19,7 +19,10 @@ from kohakuterrarium.session.search.async_search import (
     live_history_for_store,
 )
 from kohakuterrarium.session.search.brief import excerpt, one_line
-from kohakuterrarium.session.search.embedding import create_embedder, session_embedding
+from kohakuterrarium.session.search.models.embedding import (
+    create_embedder,
+    session_embedding,
+)
 from kohakuterrarium.session.search.navigation import (
     MAX_WINDOW_SIDE,
     ContextEvent,

@@ -130,7 +130,7 @@ compact manager 就會啟動一個背景 task。`at_most` 是一個 Token 數，
 - `session/output/output.py`：負責寫入事件的 output consumer。
 - `session/resume/resume.py`：把資料重播進新建好的 agent。
 - `session/search/index.py`：FTS5 查詢與向量搜尋。
-- `session/search/embedding.py`：model2vec / sentence-transformer / API
+- `session/search/models/embedding.py`：model2vec / sentence-transformer / API
   供應商的 embeddings。
 - `core/memory/`：記憶的筆記、它們怎麼回來，以及有改動時怎麼告訴模型；`core/slips/` 與
   `core/conversation/slips.py` 放置只有模型讀得到的文字。

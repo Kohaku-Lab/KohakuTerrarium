@@ -14,8 +14,8 @@ from kohakuterrarium.session.search.async_search import (
     _ModelThread,
     live_history_for_store,
 )
-from kohakuterrarium.session.search.embedding import BaseEmbedder, NullEmbedder
 from kohakuterrarium.session.search.index_files import index_file
+from kohakuterrarium.session.search.models.embedding import BaseEmbedder, NullEmbedder
 from kohakuterrarium.session.search.results import HistoryFilter
 from kohakuterrarium.session.search.write_lock import IndexWriteLock
 from kohakuterrarium.session.store import SessionStore

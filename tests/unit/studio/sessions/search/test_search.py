@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from kohakuterrarium.session.search.embedding import BaseEmbedder, NullEmbedder
+from kohakuterrarium.session.search.models.embedding import BaseEmbedder, NullEmbedder
 from kohakuterrarium.session.search.source_events import StoredEvents
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.sessions.search import build as build_mod

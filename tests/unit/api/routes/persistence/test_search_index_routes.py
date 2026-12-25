@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 
 from kohakuterrarium.api.routes.persistence import search_index as search_index_mod
 from kohakuterrarium.api.ws import search_build as ws_search_build
-from kohakuterrarium.session.search.embedding import BaseEmbedder
+from kohakuterrarium.session.search.models.embedding import BaseEmbedder
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.sessions.search import build as search_build_service
 
