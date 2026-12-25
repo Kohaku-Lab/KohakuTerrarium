@@ -754,7 +754,7 @@ kt gems [--json] {list | new | show | open | wake | rest | diary | work | connec
 
 ### `kt web`
 
-在終端機裡執行網頁伺服器，直到你按 Ctrl+C。
+在終端機裡執行網頁伺服器，直到你按 Ctrl+C。已經有你的 KT 在執行，又沒有給 `--port` 或 `--host` 時，改為打開那一個的網頁。
 
 ```
 kt web [flags]

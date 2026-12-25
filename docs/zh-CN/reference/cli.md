@@ -756,7 +756,7 @@ kt gems [--json] {list | new | show | open | wake | rest | diary | work | connec
 
 ### `kt web`
 
-在终端里运行网页服务器，直到你按 Ctrl+C。
+在终端里运行网页服务器，直到你按 Ctrl+C。已经有你的 KT 在运行，又没有给 `--port` 或 `--host` 时，改为打开那一个的网页。
 
 ```
 kt web [flags]

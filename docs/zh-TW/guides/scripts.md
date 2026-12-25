@@ -9,7 +9,7 @@ tags:
 
 # 在腳本裡使用 KT
 
-`kt run --task` 交給生物一件任務，等它的工作全部做完就結束。`kt resume --task` 在已經有的工作階段裡做同樣的事。
+`kt run --task` 交給生物一件任務，等它的工作全部做完就結束。`kt resume --task` 在已經有的工作階段裡做同樣的事；那個工作階段在 KT 裡開著時（例如網頁），任務就在那裡做，那裡也看得到。
 
 ```bash
 kt run @kt-biome/creatures/general --task "Summarise the README in five lines." > summary.md

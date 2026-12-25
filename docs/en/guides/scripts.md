@@ -10,7 +10,8 @@ tags:
 # KT in scripts
 
 `kt run --task` gives a creature one task, waits until all of its work is done and exits.
-`kt resume --task` does the same in a session that is already there.
+`kt resume --task` does the same in a session that is already there. When a KT has that session
+open, in the page for example, the task is done there and shown there too.
 
 ```bash
 kt run @kt-biome/creatures/general --task "Summarise the README in five lines." > summary.md
