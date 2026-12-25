@@ -211,6 +211,11 @@ A name is cut with its beginning readable: `truncate` or `line-clamp-*`, also fo
 A line that joins several names with an arrow gets `dir="ltr"`. A path is cut with its end readable: use
 `design/PathText.vue`. The whole text is the tooltip of whatever is cut (`design/dom/cutWords.js`).
 
+## Keys, tokens and logins
+
+A field for one is `design/text/SecretInput.vue`: it shows dots, and no browser offers to save it as the password of
+KT. The type `password` is only for people who sign in to KT (`features/accounts/`); `npm run lint` refuses it elsewhere.
+
 ## Choosing one of several
 
 The form says how long the list is. Both are in `design/choice/`, scroll sideways when they do not fit, and tell what

@@ -71,7 +71,8 @@ it("connects a bot, then looks soon for the place where somebody writes to it", 
     "its page",
     "https://discord.com/developers",
   ])
-  expect(part("gem-chat-token").attributes("type")).toBe("password")
+  // no browser offers to save it as a password, and none keeps it for the next form
+  expect(part("gem-chat-token").attributes()).toMatchObject({ type: "text", autocomplete: "off" })
 
   gems.addBot.mockRejectedValueOnce({ response: { data: { detail: "Copy it again." } } })
   await part("gem-chat-token").setValue(" wrong ")
@@ -258,7 +259,8 @@ it("asks for each part of a token", async () => {
   await part("gem-chat-add").trigger("click")
   expect(part("gem-chat-token").attributes()).toMatchObject({ type: "text", placeholder: "AppID" })
   expect(part("gem-chat-token-1").attributes()).toMatchObject({
-    type: "password",
+    type: "text",
+    "data-lpignore": "true",
     placeholder: "AppSecret",
   })
   await part("gem-chat-token").setValue(" 1020 ")
