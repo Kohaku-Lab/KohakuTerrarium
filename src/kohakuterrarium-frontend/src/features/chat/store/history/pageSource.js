@@ -21,6 +21,8 @@ export function createHistoryPageSource({
   // The window came from the snapshot fallback for an empty event stream.
   let snapshotFallback = false
   const cache = new Map()
+  // The whole range with the cached older page in front: `{ page, suffix, records }`.
+  let longer = null
   const pendingOlder = new Map()
 
   function capture() {
@@ -42,6 +44,7 @@ export function createHistoryPageSource({
     suffix = []
     metadata = null
     suffixFence = null
+    longer = null
     cache.clear()
     pendingOlder.clear()
     return { discarded: false }
@@ -91,6 +94,12 @@ export function createHistoryPageSource({
   }
   function applied(head = false) {
     return { discarded: false, applied: true, records: [...suffix], head, ...metadata }
+  }
+  /** All records with the cached `page` in front; the same list for as long as both stay. */
+  function longerWith(page) {
+    if (longer?.page !== page || longer.suffix !== suffix)
+      longer = { page, suffix, records: mergeRawRecords(page.records, suffix) }
+    return longer.records
   }
   const source = {
     getWindow: () => (window ? { ...window } : null),
@@ -167,6 +176,12 @@ export function createHistoryPageSource({
         if (pendingOlder.get(pendingKey) === promise) pendingOlder.delete(pendingKey)
       }
     },
+    /** What `materializeCachedOlder` is going to give, or null while no older page waits. */
+    peekCachedOlder() {
+      const cached = cache.get(window?.before)
+      if (!cached || !isCurrent(cached.fence, false)) return null
+      return { records: longerWith(cached), stream: window.stream, ...metadata }
+    },
     materializeCachedOlder(beforeApply, { live = false } = {}) {
       const cached = cache.get(window?.before)
       if (
@@ -178,11 +193,14 @@ export function createHistoryPageSource({
         return { discarded: true, merged: false }
       beforeApply?.()
       cache.delete(window.before)
-      suffix = mergeRawRecords(cached.records, suffix)
+      suffix = longerWith(cached)
+      longer = null
       window.before = cached.page.before
       window.hasOlder = !!cached.page.has_older
       return {
         ...applied(),
+        // Not a copy: work that was done ahead knows the list by itself.
+        records: suffix,
         merged: true,
         before: window.before,
         hasOlder: window.hasOlder,
