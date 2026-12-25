@@ -2,6 +2,7 @@
 
 import json
 import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -24,10 +25,14 @@ def _record(home, exe):
 
 @pytest.fixture
 def launched(monkeypatch):
-    calls = []
-    monkeypatch.setattr(
-        subprocess, "Popen", lambda argv, **kwargs: calls.append((argv, kwargs))
-    )
+    calls, start = [], subprocess.Popen
+
+    def popen(argv, **kwargs):
+        if Path(argv[0]).name != "app.exe":
+            return start(argv, **kwargs)
+        calls.append((argv, kwargs))
+
+    monkeypatch.setattr(subprocess, "Popen", popen)
     return calls
 
 

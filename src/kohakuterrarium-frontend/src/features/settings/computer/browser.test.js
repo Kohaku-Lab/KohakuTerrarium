@@ -185,7 +185,9 @@ describe("the browser in the settings", () => {
     const clashing = await alone({ one_app: true })
     expect(clashing.length).toBeGreaterThan(plain.length)
     expect(clashing).toContain("Microsoft Edge")
-    expect(await alone({ uses: "chromium", chromium: true, one_app: true })).toBe(await alone({ uses: "chromium", chromium: true, one_app: false }))
+    expect(await alone({ uses: "chromium", chromium: true, one_app: true })).toBe(
+      await alone({ uses: "chromium", chromium: true, one_app: false }),
+    )
   })
 
   it.each([

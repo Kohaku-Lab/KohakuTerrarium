@@ -22,7 +22,8 @@ export default {
     "browser.program.failed": "It did not work: {detail}. What has arrived is kept.",
     "browser.program.lacks":
       "Chromium needs system libraries that are missing. An administrator gets them with: {command}",
-    "browser.program.oneApp": "While a creature uses it, your own {name} does not open: a click on its icon does nothing, and links can end up in the creature's browser, because macOS takes both for one app. Chromium has no such clash.",
+    "browser.program.oneApp":
+      "While a creature uses it, your own {name} does not open: a click on its icon does nothing, and links can end up in the creature's browser, because macOS takes both for one app. Chromium has no such clash.",
     "browser.program.newer": "A newer version is available.",
     "browser.program.update": "Update",
     "browser.program.goOn": "Go on",
@@ -224,7 +225,8 @@ export default {
     "browser.program.starting": "正在開始。",
     "browser.program.failed": "沒有成功：{detail}。已經下載的部分會留著。",
     "browser.program.lacks": "Chromium 缺少系統程式庫。請管理員執行：{command}",
-    "browser.program.oneApp": "生物在用 {name} 的時候，你自己的會打不開：點圖示沒反應，連結還可能跑到生物的瀏覽器裡。這是因為 macOS 把兩邊當成同一個 App，改用 Chromium 就沒這個問題。",
+    "browser.program.oneApp":
+      "生物在用 {name} 的時候，你自己的會打不開：點圖示沒反應，連結還可能跑到生物的瀏覽器裡。這是因為 macOS 把兩邊當成同一個 App，改用 Chromium 就沒這個問題。",
     "browser.program.newer": "有較新的版本。",
     "browser.program.update": "更新",
     "browser.program.goOn": "繼續",
@@ -415,7 +417,8 @@ export default {
     "browser.program.starting": "正在开始。",
     "browser.program.failed": "没有成功：{detail}。已经下载的部分会保留。",
     "browser.program.lacks": "Chromium 缺少系统库。请管理员运行：{command}",
-    "browser.program.oneApp": "生物在用 {name} 的时候，你自己的会打不开：点图标没反应，链接还可能跑到生物的浏览器里。这是因为 macOS 把两边当成同一个应用，改用 Chromium 就没这个问题。",
+    "browser.program.oneApp":
+      "生物在用 {name} 的时候，你自己的会打不开：点图标没反应，链接还可能跑到生物的浏览器里。这是因为 macOS 把两边当成同一个应用，改用 Chromium 就没这个问题。",
     "browser.program.newer": "有较新的版本。",
     "browser.program.update": "更新",
     "browser.program.goOn": "继续",
@@ -609,7 +612,8 @@ export default {
       "うまくいきませんでした：{detail}。ダウンロード済みの分は残っています。",
     "browser.program.lacks":
       "Chromium に必要なシステムライブラリがありません。管理者が次を実行してください：{command}",
-    "browser.program.oneApp": "クリーチャーが使っている間、自分の {name} は開きません。macOS が両方を同じアプリとみなすため、アイコンを押しても反応せず、リンクがクリーチャーのブラウザーで開くことがあります。Chromium ならこの問題はありません。",
+    "browser.program.oneApp":
+      "クリーチャーが使っている間、自分の {name} は開きません。macOS が両方を同じアプリとみなすため、アイコンを押しても反応せず、リンクがクリーチャーのブラウザーで開くことがあります。Chromium ならこの問題はありません。",
     "browser.program.newer": "新しいバージョンがあります。",
     "browser.program.update": "更新",
     "browser.program.goOn": "続ける",
@@ -820,7 +824,8 @@ export default {
     "browser.program.failed": "실패했습니다: {detail}. 받은 부분은 남아 있습니다.",
     "browser.program.lacks":
       "Chromium에 필요한 시스템 라이브러리가 없습니다. 관리자가 다음 명령으로 설치할 수 있습니다: {command}",
-    "browser.program.oneApp": "크리처가 쓰는 동안 내 {name}은(는) 열리지 않습니다. macOS가 둘을 같은 앱으로 보기 때문에 아이콘을 눌러도 반응이 없고, 링크가 크리처의 브라우저에서 열릴 수 있습니다. Chromium에서는 이런 일이 없습니다.",
+    "browser.program.oneApp":
+      "크리처가 쓰는 동안 내 {name}은(는) 열리지 않습니다. macOS가 둘을 같은 앱으로 보기 때문에 아이콘을 눌러도 반응이 없고, 링크가 크리처의 브라우저에서 열릴 수 있습니다. Chromium에서는 이런 일이 없습니다.",
     "browser.program.newer": "새 버전이 있습니다.",
     "browser.program.update": "업데이트",
     "browser.program.goOn": "계속",
@@ -1028,7 +1033,8 @@ export default {
       "Es hat nicht geklappt: {detail}. Was angekommen ist, bleibt erhalten.",
     "browser.program.lacks":
       "Chromium fehlen Bibliotheken des Systems. Ein Administrator holt sie mit: {command}",
-    "browser.program.oneApp": "Solange eine Kreatur ihn benutzt, öffnet sich dein eigener {name} nicht: Ein Klick auf das Symbol bewirkt nichts, und Links können im Browser der Kreatur landen, weil macOS beide für eine App hält. Mit Chromium passiert das nicht.",
+    "browser.program.oneApp":
+      "Solange eine Kreatur ihn benutzt, öffnet sich dein eigener {name} nicht: Ein Klick auf das Symbol bewirkt nichts, und Links können im Browser der Kreatur landen, weil macOS beide für eine App hält. Mit Chromium passiert das nicht.",
     "browser.program.newer": "Es gibt eine neuere Version.",
     "browser.program.update": "Aktualisieren",
     "browser.program.goOn": "Weitermachen",
