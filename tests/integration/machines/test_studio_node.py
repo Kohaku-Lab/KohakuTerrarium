@@ -107,7 +107,10 @@ class _Script:
                 (operation, f"{type(exc).__name__}: {self._plain(str(exc))}")
             )
             return None
-        self.answers.append((operation, self._plain(answer)))
+        told = self._plain(answer)
+        if operation == "raising.faces":
+            told = re.sub(r': "[\w-]+"', ': "<figure>"', told)
+        self.answers.append((operation, told))
         return answer
 
     def node(self) -> str:
