@@ -269,11 +269,12 @@ class Conversation:
         ``include_metadata`` is for session snapshots only; provider calls leave
         it disabled so internal message identity never reaches the wire.
         ``slips`` is for provider calls only; it puts the slips a message
-        carries into its text, leaves out answers that say nothing and old
-        pictures of a screen, and makes calls saved with a fault sound;
-        ``known_names`` of tools stay as they are.
+        carries into its text, cuts texts there is no room for, leaves out
+        answers that say nothing and old pictures of a screen, and makes calls
+        saved with a fault sound; ``known_names`` of tools stay as they are.
         """
-        messages = normalize_tool_names(messages_to_dicts(self._messages))
+        given = [m.as_sent() for m in self._messages] if slips else self._messages
+        messages = normalize_tool_names(messages_to_dicts(given))
         if include_metadata:
             for msg, serialized in zip(self._messages, messages):
                 if msg.metadata:

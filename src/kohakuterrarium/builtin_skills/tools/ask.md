@@ -56,6 +56,9 @@ An object, `{"tool": "write", "args": {...}}`, says the same.
 Work that speaks of a commit, a merge or a push, or shows a diff, and lists no command
 comes back once before the user sees it. Asked again, it is shown as it is.
 
+A yes can come with changes to make or parts to leave out. Do that first; a call that has
+to differ for it is asked about like any other.
+
 A command counts for the same working folder. A new version ends what the yes to an
 earlier one allowed.
 

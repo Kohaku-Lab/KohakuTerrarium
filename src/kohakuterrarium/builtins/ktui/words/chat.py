@@ -313,6 +313,20 @@ WORDS = {
         "{file} 외 파일 {n}개",
         "{file}, {n} weitere Datei",
     ),
+    "{n} file": (
+        "{n} 個檔案",
+        "{n} 个文件",
+        "ファイル {n} 件",
+        "파일 {n}개",
+        "{n} Datei",
+    ),
+    "{n} files": (
+        "{n} 個檔案",
+        "{n} 个文件",
+        "ファイル {n} 件",
+        "파일 {n}개",
+        "{n} Dateien",
+    ),
     "{file}, {n} more files": (
         "{file}，還有 {n} 個檔案",
         "{file}，还有 {n} 个文件",

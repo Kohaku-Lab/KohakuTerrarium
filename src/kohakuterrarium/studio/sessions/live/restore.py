@@ -20,6 +20,7 @@ from kohakuterrarium.errors import EndedMeanwhileError, SessionNotResumableError
 from kohakuterrarium.session.files import session_key
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.kept import bring_up_to_date
+from kohakuterrarium.session.resume.opening import once_open
 from kohakuterrarium.session.resume.target import (
     SUCCESSOR_KEY,
     current_file,
@@ -56,8 +57,11 @@ RefusalFor = Callable[[str, Path], str]
 
 
 async def _target_of(path: str) -> Path:
-    """The file a row resumes: the row's file, or the session a merge moved it into."""
-    return Path(await asyncio.to_thread(resolve_resume_path, path))
+    """The file a row resumes: the row's file, or the session a merge moved it into.
+
+    One that somebody in this process is just opening, also to read it, is waited for.
+    """
+    return Path(await once_open(lambda: asyncio.to_thread(resolve_resume_path, path)))
 
 
 def folder_is_away(path: str | Path) -> bool:

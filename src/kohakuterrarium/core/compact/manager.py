@@ -15,6 +15,7 @@ from kohakuterrarium.core.compact.window import (
     never_counted,
     request_again,
     request_tokens,
+    summary_tokens,
 )
 from kohakuterrarium.core.memory.compaction import notes_reserve
 from kohakuterrarium.llm.room import room_of
@@ -151,10 +152,13 @@ class CompactManager:
             self.config.max_tokens = told
             follow = getattr(self._agent, "renew_for_room", None)
             renewed = callable(follow) and follow()
+        given = getattr(host, "given", None)
+        messages = host.conversation.get_messages()
+        fitted = given is not None and await given.fit_texts(messages)
         # A compaction that ended while the request was out has made it smaller.
         if not self.is_compacting and not compacted_since_sent(host):
             if not self.config.enabled or not self.trigger_compact():
-                return await request_again(host) if renewed else None
+                return await request_again(host) if renewed or fitted else None
         await self.wait_for_current()
         return await request_again(host)
 
@@ -201,8 +205,8 @@ class CompactManager:
 
     @property
     def summary_tokens(self) -> int:
-        """The most tokens of a summary; it grows with the window it has to fit."""
-        return max(512, min(16_384, self.config.max_tokens // 16))
+        """The most tokens of a summary."""
+        return summary_tokens(self.config.max_tokens)
 
     @property
     def carried_tokens(self) -> int:

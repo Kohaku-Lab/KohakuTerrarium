@@ -352,6 +352,12 @@ body {
 .group:focus-within .hover-only-action {
   opacity: 1;
 }
+/* A group within another, as a message in a node of the graph, shows only its own. */
+@media not (pointer: coarse) {
+  .group .group:not(:hover, :focus-within) .hover-only-action {
+    opacity: 0;
+  }
+}
 @media (pointer: coarse) {
   .hover-only-action {
     opacity: 1;

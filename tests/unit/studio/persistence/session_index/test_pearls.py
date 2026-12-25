@@ -13,6 +13,7 @@ from kohakuterrarium.studio.persistence.session_index.pearls.collect import (
     collect_pearls,
 )
 from kohakuterrarium.studio.persistence.session_index.pearls import texts as texts_mod
+from kohakuterrarium.studio.persistence.session_index.pearls.mark import mark_of_pearls
 from kohakuterrarium.studio.persistence.session_index.pearls.search import (
     search_pearls,
 )
@@ -87,7 +88,7 @@ def shelf(tmp_path, monkeypatch):
             (tmp_path / f"{name}.kohakutr").unlink()
 
     folder = Folder()
-    folder.index = index
+    folder.index, folder.folder = index, tmp_path
     yield folder
     index.close()
 
@@ -107,6 +108,33 @@ def test_a_file_is_read_once_per_change_and_leaves_with_its_session(shelf):
     shelf.remove("a")
     assert shelf.titles() == (["Two"], 0)
     assert shelf.index.known_pearls("a.kohakutr") is None
+
+
+def test_only_files_with_news_are_looked_at_for_the_mark(shelf):
+    def mark(*written):
+        return mark_of_pearls(shelf.index, written, 60.0)
+
+    shelf.keep("a", "One", "2026-01-01")
+    shelf.titles()
+    first = mark()
+    assert mark() == mark() == first
+
+    # The copy of what another machine runs has no row that tells.
+    shelf.keep("a", "One again", "2026-01-01")
+    assert mark() == first
+    second = mark("a.kohakutr")
+    assert second != first
+    assert mark() == second
+
+    # A row that came before its file is looked at once more.
+    shelf.keep("a", "Another", "2026-01-02")
+    reconcile(shelf.index, shelf.folder)
+    third = mark()
+    shelf.keep("a", "Another still", "2026-01-02")
+    assert mark() not in (second, third)
+    shelf.remove("a")
+    reconcile(shelf.index, shelf.folder)
+    assert mark() not in (first, second, third)
 
 
 def test_a_text_is_read_once_and_leaves_with_its_pearl(shelf):

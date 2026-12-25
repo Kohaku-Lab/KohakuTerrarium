@@ -47,10 +47,13 @@ from kohakuterrarium.terrarium.events import (
     EventFilter,
 )
 from kohakuterrarium.terrarium.multi_node.absent import missed_creature
+from kohakuterrarium.terrarium.multi_node.bridges import hear_again
 from kohakuterrarium.terrarium.multi_node.channel_edits import (
     remove_channel as _cluster_remove_channel,
-    rename_channel as _cluster_rename_channel,
     update_channel as _cluster_update_channel,
+)
+from kohakuterrarium.terrarium.multi_node.channel_rename import (
+    rename_channel as _cluster_rename_channel,
 )
 from kohakuterrarium.terrarium.multi_node.channels import (
     channel_history as _cluster_channel_history,
@@ -573,9 +576,12 @@ class MultiNodeTerrariumService(
         return await self.service_for(node_id).add_channel(graph_id, name, description)
 
     async def rename_channel(
-        self, graph_id: str, old: str, new: str, *, across: bool = False
+        self, graph_id: str, old: str, new: str, *, team: Collection[str] = ()
     ) -> str:
-        return await _cluster_rename_channel(self, graph_id, old, new)
+        """Rename a channel on every machine; ``team`` is known here and not needed."""
+        name = await _cluster_rename_channel(self, graph_id, old, new)
+        await hear_again(self)
+        return name
 
     async def update_channel(
         self,

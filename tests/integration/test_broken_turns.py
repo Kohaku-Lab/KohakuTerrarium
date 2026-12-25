@@ -258,7 +258,10 @@ async def test_after_a_kill_the_model_knows_every_call_and_its_end(
         task = {"task": "look around", "run_in_background": background}
         first = ScriptEntry("", calls=[("echo", {"msg": "A"}), ("helper", task)])
     slow = ScriptEntry("x" * 4000, delay_per_chunk=0.05)
-    llm = ScriptedLLM([first, ScriptEntry("CHILD SAID", match="look around")])
+    # In the background it ends during the next answer: nobody has told its result.
+    late = 0.5 if background else 0
+    child = ScriptEntry("CHILD SAID", match="look around", delay_per_chunk=late)
+    llm = ScriptedLLM([first, child])
     llm.script += [slow, slow]
     copy = tmp_path / "copy"
     copy.mkdir()
@@ -320,7 +323,11 @@ class _StopsAtOpening(BasePlugin):
 
 
 class _FailingOutput(BaseOutputModule):
-    """An output that breaks once: as a turn starts, or after a tool has started."""
+    """An output that breaks once: as a turn starts, or after a tool has started.
+
+    It counts as one of KT itself; one of a package ends no turn."""
+
+    __module__ = "kohakuterrarium.testing"
 
     def __init__(self) -> None:
         super().__init__()
