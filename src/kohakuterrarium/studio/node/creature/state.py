@@ -11,6 +11,7 @@ from kohakuterrarium.core.agent.tools.enablement import tool_switch_state
 from kohakuterrarium.core.agent.tools.options import agent_tool_inventory
 from kohakuterrarium.studio.node.find import find_creature
 from kohakuterrarium.terrarium.creature.memory import agent_patch_scratchpad
+from kohakuterrarium.terrarium.creature.ops import agent_triggers
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium import TerrariumService
 from kohakuterrarium.studio._runtime import as_engine
@@ -76,30 +77,11 @@ def patch_scratchpad(
     return agent_patch_scratchpad(agent, updates)
 
 
-def _next_at(trigger: Any) -> float | None:
-    """When ``trigger`` fires next, in seconds since 1970, where a clock tells."""
-    told = getattr(trigger, "next_at", None)
-    return told() if callable(told) else None
-
-
 def list_triggers(
     service: "TerrariumService", session_id: str, creature_id: str
 ) -> list[dict[str, Any]]:
     engine = as_engine(service)
-    agent = _get_agent(engine, session_id, creature_id)
-    tm = agent.trigger_manager
-    if tm is None:
-        return []
-    return [
-        {
-            "trigger_id": info.trigger_id,
-            "trigger_type": info.trigger_type,
-            "running": info.running,
-            "created_at": info.created_at.astimezone().isoformat(),
-            "next_at": _next_at(tm.get_trigger(info.trigger_id)),
-        }
-        for info in tm.list()
-    ]
+    return agent_triggers(_get_agent(engine, session_id, creature_id))
 
 
 def get_env(

@@ -187,7 +187,7 @@ class SchedulerTrigger(BaseTrigger):
             slot = (since.hour * 60 + since.minute) // self.every_minutes + 1
             minutes = min(slot * self.every_minutes, _DAY_MINUTES)
             passed = since.hour * 60 + since.minute
-            minute = moment - since.second - since.microsecond / 1e6
+            minute = round(moment - since.second - since.microsecond / 1e6)
             return minute + (minutes - passed) * 60
 
         if self.daily_at:
@@ -203,7 +203,7 @@ class SchedulerTrigger(BaseTrigger):
         if self.hourly_at is not None:
             at = since.replace(minute=self.hourly_at, second=0, microsecond=0)
             ahead = at.timestamp() - moment
-            return moment + (ahead if ahead > 0 else ahead + _HOUR_S)
+            return round(moment + (ahead if ahead > 0 else ahead + _HOUR_S))
 
         return moment + 60
 

@@ -165,6 +165,15 @@ async def test_a_day_of_another_length(summer_time, schedule, start, hours, fire
         assert one.fired == fired
 
 
+@pytest.mark.parametrize("when", [{"every_minutes": 30}, {"hourly_at": 0}])
+def test_the_next_time_is_a_whole_minute(when):
+    start = datetime(2026, 5, 14, 9, 46).timestamp()
+    for step in range(500):
+        trigger = SchedulerTrigger(**when)
+        trigger.clock = FakeClock(start + step * 0.123457)
+        assert trigger.next_at() == datetime(2026, 5, 14, 10).timestamp()
+
+
 async def test_the_next_time_is_told_before_it_starts_and_while_it_runs():
     def told(trigger):
         return datetime.fromtimestamp(trigger.next_at()).isoformat()[5:16]
