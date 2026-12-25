@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 
 from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.channels import cluster_members_for
+from kohakuterrarium.terrarium.multi_node.earlier import send_earlier
 from kohakuterrarium.terrarium.multi_node.group.settle import change_and_settle
 from kohakuterrarium.terrarium.multi_node.replication import (
     drop_cluster_link,
@@ -56,6 +57,8 @@ async def wire_from_elsewhere(
         await ensure_channel_replicated(
             service, home, here, channel, direction=direction
         )
+        if direction == "listen":
+            await send_earlier(service, graph_id, creature_id, channel, home)
         await change_and_settle(
             service,
             (creature_id, *await members_of(service, home, here)),
