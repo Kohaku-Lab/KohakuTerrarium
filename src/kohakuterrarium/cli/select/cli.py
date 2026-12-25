@@ -25,7 +25,7 @@ from rich.panel import Panel
 from rich.text import Text
 
 from kohakuterrarium.cli.select.select import NavState, RunnableGroup
-from kohakuterrarium.cli.words import say
+from kohakuterrarium.cli.select.words import say
 
 _MIN_VISIBLE = 5
 # Reserve space for the title, filter, hint, borders, and padding.

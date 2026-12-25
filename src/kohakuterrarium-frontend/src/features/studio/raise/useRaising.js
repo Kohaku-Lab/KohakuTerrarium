@@ -67,6 +67,7 @@ export function useRaising(name, { onMoved, onFiles, onFirst }) {
     })
   const startOver = (kind) => change((asked) => raiseAPI.startOver(asked, kind))
   const workIn = (folder) => change((asked) => raiseAPI.workIn(asked, folder))
+  const give = (values) => change((asked) => raiseAPI.give(asked, values))
 
   const whenVisible = () => document.visibilityState === "visible" && void look()
   onMounted(() => {
@@ -75,5 +76,5 @@ export function useRaising(name, { onMoved, onFiles, onFirst }) {
   })
   onUnmounted(() => clearInterval(timer))
 
-  return { state, look, change, open, startOver, workIn }
+  return { state, look, change, open, startOver, workIn, give }
 }

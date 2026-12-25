@@ -47,7 +47,11 @@ REFUSED = {
     "menu": "there is no such entry that can be chosen now; give the path as the menu "
     "bar has it, such as File > Save, or use the shortcut",
 }
-REFUSED_ELSE = "this program does not take that in the background"
+REFUSED_ELSE = (
+    "this program does not take that in the background; try keys, a `menu` step or a "
+    "script"
+)
+NO_KEY = "no key of this keyboard writes {key}; a `type` step does"
 DEAF_IN_BACKGROUND = (
     "Some programs hear no keys in the background; a `menu` step, a script or another "
     "screen to work on reaches them"
@@ -332,6 +336,9 @@ class Hand:
             ):
                 raise HandError(OF_THE_USER.format(keys=keys))
             self._begin_keys(window)
+            if not held and self._desk.press_in_panel(window, key):
+                self._fresh.clear()
+                continue
             if not writes(held, key):
                 await self._press(window, held, key)
                 continue
@@ -339,6 +346,10 @@ class Hand:
                 await self._press(window, held, key)
 
     async def _press(self, window: DeskWindow, held: list[str], key: str) -> None:
+        found = self._writer.keys_for(held, key)
+        if found is None:
+            raise HandError(NO_KEY.format(key=key))
+        held, key = found
         if held:
             await self._act("key", "hotkey", window, keys=[*held, key])
         else:
@@ -502,7 +513,8 @@ def _named(window: DeskWindow) -> dict[str, Any]:
 
 
 def _why(kind: str, said: Answer) -> str:
-    return f"{REFUSED.get(kind, REFUSED_ELSE)} (the driver says: {said.text})"
+    told = REFUSED.get(kind, REFUSED_ELSE)
+    return f"{told} (the driver says: {said.text})" if said.text else told
 
 
 def _packed(image: Image.Image) -> bytes:

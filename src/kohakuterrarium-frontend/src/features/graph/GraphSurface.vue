@@ -43,8 +43,8 @@ import GraphInvite from "@/features/graph/toolbar/GraphInvite.vue"
 import GraphQuickAdd from "@/features/graph/toolbar/GraphQuickAdd.vue"
 import GraphToolbar from "@/features/graph/toolbar/GraphToolbar.vue"
 import NewSession from "@/features/shell/newSession/NewSession.vue"
-import { useLeaving } from "@/features/shell/rail/useOpenStudio"
 import { asksUser } from "@/features/session/model/creatureStatus"
+import { makeCreature, saveTeam } from "@/features/shell/rail/studioDoor"
 import { useGraphActions } from "@/features/graph/live/useGraphActions"
 import { askForLook } from "@/features/looks/choose/asked"
 import { useDensity } from "@/platform/device/useDensity"
@@ -65,7 +65,6 @@ const { isCompact } = useDensity()
 const live = useGraphLiveStore()
 const view = useGraphViewStore(props.storeKey)
 const actions = useGraphActions(view)
-const { saveTeam, makeCreature } = useLeaving()
 provide("ktGraphSpawnBudget", actions.setSpawnBudget)
 
 const flowId = `kt-graph-${props.storeKey}`

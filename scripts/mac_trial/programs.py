@@ -16,6 +16,7 @@ import wave
 from array import array
 from pathlib import Path
 
+from page import Page
 from report import Report, only_on_a_runner, photograph
 
 from kohakuterrarium.computer.errors import (
@@ -32,6 +33,8 @@ CHINESE = "琥珀生態瓶 Grüße 你好，世界"
 TEXTEDIT = "TextEdit"
 RATE = 48_000
 WAYS = math.sin, math.cos
+# From the top of a window of TextEdit to the middle of its first line.
+FIRST_LINE = 34
 
 
 class Front(threading.Thread):
@@ -64,6 +67,8 @@ class Trial:
         self.front = Front(self.api)
         self.screen = None
         self.log = self.folder / "small.log"
+        self.page = Page(out / "screen" / "page.txt")
+        self.reads_words = False
 
     async def check(self, name: str, does) -> None:
         await self.report.check(name, does, self.pictures)
@@ -89,6 +94,22 @@ class Trial:
             stderr=subprocess.STDOUT,
         )
         return (await child.communicate())[0].decode().strip()
+
+    async def refused(self, kind: str, **values) -> str:
+        """Why a step that cannot be done is not; it names nothing of the driver's own."""
+        try:
+            await self.do(kind, **values)
+        except ScreenError as exc:
+            assert "delivery_mode" not in str(exc), exc
+            return str(exc)
+        raise AssertionError(f"{kind} {values} was done")
+
+    async def until(self, there, seconds: float = 15.0):
+        """What ``there`` gives once it gives something."""
+        end = time.monotonic() + seconds
+        while not (found := there()) and time.monotonic() < end:
+            await asyncio.sleep(0.2)
+        return found
 
     async def window(self, title: str):
         for window in await self.screen.windows():
@@ -136,6 +157,7 @@ class Trial:
         await self.place.set_up(said.append)
         state = await self.place.state()
         assert state.status == READY, (before, state, await self.place.controls())
+        self.reads_words = self.place.features.words
         return {"before": before, "after": state, "stages": said[-1:]}
 
     async def user_begins(self):
@@ -191,8 +213,8 @@ class Trial:
         await self.do("type", text="four")
         await self._note_is("one two four")
         window = await self.window("note")
-        line = window.y + 75
-        path = [[window.x + 4, line], [window.x + window.width - 10, line + 40]]
+        line = window.y + FIRST_LINE
+        path = [[window.x + 6, line], [window.x + window.width - 60, line]]
         await self.do("drag", path=path)
         await self.do("type", text="dragged")
         await self._note_is("dragged")
@@ -223,9 +245,18 @@ class Trial:
         assert before != await self.screen.picture()
 
     async def reads(self):
-        words = [line.text for line in await self.screen.words()]
+        if not self.reads_words:
+            try:
+                return await self.words()
+            except ScreenError as exc:
+                assert "cannot be read on this computer" in str(exc), exc
+                return str(exc)
+        words = await self.words()
         assert any("line" in text for text in words), words
         return words[:12]
+
+    async def words(self) -> list[str]:
+        return [line.text for line in await self.screen.words()]
 
     async def pinyin_in_a_native_field(self):
         on = await self.person("--method", "com.apple.inputmethod.SCIM")
@@ -269,47 +300,79 @@ class Trial:
         assert self.api.front() == self.users, self.front.changes
         return said, window, self.events()
 
-    async def _on_paper(self, x: int, y: int) -> dict[str, int]:
-        """A point of the canvas; the title bar of the window is 28 points high."""
+    async def tk_is_told_apart(self):
+        """Tk asks the pointer of the user where a click was, so none may be sent."""
         window = await self.window("Small window")
-        return {"x": window.x + 20 + x, "y": window.y + 28 + 190 + y}
+        at = {"x": window.x + 100, "y": window.y + 68}
+        told = [await self.refused("click", **at)]
+        path = [[window.x + 70, window.y + 270], [window.x + 300, window.y + 370]]
+        told.append(await self.refused("drag", path=path))
+        assert not [e for e in self.events() if e["kind"] == "pressed"], self.events()
+        await self.do("key", keys="a")
+        await asyncio.sleep(0.5)
+        return told, self.events()
 
-    async def mouse_in_tk(self):
-        window = await self.window("Small window")
-        await self.do("click", x=window.x + 100, y=window.y + 68)
-        await self.do("click", **await self._on_paper(100, 50))
-        await self.do("click", count=2, **await self._on_paper(200, 60))
-        a, b = await self._on_paper(50, 50), await self._on_paper(300, 150)
+    async def website(self):
+        began = len(self.page.events)
+        address = self.page.address
+        said = await self.do("open", text="Safari", arguments=address, timeout=30)
+        await self.until(lambda: self.page.of("ready"), 30)
+        await asyncio.sleep(2)
+        assert self.page.events[began:], (said, await self.screen.windows())
+        assert self.api.front() == self.users, self.front.changes
+        return said, await self.window("Trial page"), self.page.events[began:]
+
+    async def _on_page(self, x: int, y: int) -> dict[str, int]:
+        """A point of the page, which lies at the lower edge of its window."""
+        window, ready = await self.window("Trial page"), self.page.of("ready")[-1]
+        return {"x": window.x + x, "y": window.y + ready["chrome"] + y}
+
+    async def mouse_in_a_page(self):
+        await self.do("click", **await self._on_page(100, 40))
+        await self.do("click", **await self._on_page(120, 240))
+        await self.do("click", count=2, **await self._on_page(220, 250))
+        a, b = await self._on_page(70, 240), await self._on_page(320, 340)
         await self.do("drag", path=[[a["x"], a["y"]], [b["x"], b["y"]]])
-        await self.do("scroll", dy=5, **await self._on_paper(100, 50))
-        events = self.events()
-        kinds = [event["kind"] for event in events]
+        await self.do("scroll", dy=5, **await self._on_page(120, 240))
+        await asyncio.sleep(1)
+        kinds = [event["kind"] for event in self.page.events]
         said = {kind: kinds.count(kind) for kind in kinds}
-        clicks = [e for e in events if "Button" in e["kind"] and e.get("button") == "1"]
+        clicks = self.page.of("mousedown")
         assert "pressed" in kinds and clicks, said
         assert abs(clicks[0]["x"] - 100) < 4 and abs(clicks[0]["y"] - 50) < 4, clicks[0]
-        return said, clicks[:3]
+        assert {"dblclick", "mousemove", "scroll"} <= set(kinds), said
+        await self.do("scroll", dy=-50, **await self._on_page(120, 240))
+        return said, clicks
 
-    async def menu_under_the_pointer(self):
-        await self.do("click", button="right", **await self._on_paper(120, 90))
-        await asyncio.sleep(1)
-        windows = [w for w in self.api.windows() if w.layer > 24]
-        await self.pictures("menu-under-the-pointer")
-        await self.do("key", keys="escape")
-        return windows
-
-    async def pinyin_in_tk(self):
-        window = await self.window("Small window")
-        await self.do("click", x=window.x + 300, y=window.y + 150)
+    async def pinyin_in_a_page(self):
+        on = await self.person("--method", "com.apple.inputmethod.SCIM")
+        await self.do("click", **await self._on_page(200, 120))
         text = f"nihao shijie {CHINESE}"
         said = await self.do("type", text=text)
         await self.do("key", keys="a")
+        await self.do("key", keys="*")
         await asyncio.sleep(1)
-        texts = [event["text"] for event in self.events() if "text" in event]
+        texts = [event["text"] for event in self.page.of("input")]
         after = await self.person("--method", "?")
-        assert texts and texts[-1] == text + "a", (texts[-3:], said)
+        assert texts and texts[-1] == f"{text}a*", (texts[-3:], said)
         assert "SCIM" in after, after
-        return said, after
+        return on, said, after
+
+    async def menu_under_the_pointer(self):
+        """The right button on a text shows a menu, which the desk shows too."""
+        await self.screen.show("note")
+        window = await self.window("note")
+        before = {w.id for w in self.api.windows()}
+        at = {"x": window.x + 60, "y": window.y + FIRST_LINE}
+        await self.do("click", button="right", **at)
+        await asyncio.sleep(1)
+        menus = [w for w in self.api.windows() if w.id not in before]
+        await self.pictures("menu-under-the-pointer")
+        await self.do("key", keys="escape")
+        await asyncio.sleep(1)
+        left = {w.id for w in self.api.windows()} & {w.id for w in menus}
+        assert menus and not left, (menus, left)
+        return menus
 
     async def back_to_plain(self):
         return await self.person("--method", "com.apple.keylayout.ABC")
@@ -347,20 +410,61 @@ class Trial:
             return str(exc)
         raise AssertionError("cmd+q was sent to the program of the user")
 
-    async def dialog(self):
-        await self.screen.show("note")
+    async def _panel(self):
         await self.do("key", keys="cmd+o")
         await asyncio.sleep(2)
-        windows = await self.screen.windows()
+        return await self.window("Open")
+
+    async def dialog(self):
+        """An Open panel, which another program of macOS draws."""
+        (self.folder / "other.txt").write_text("from the panel", encoding="utf-8")
+        await self.screen.show("note")
+        panel = await self._panel()
         await self.pictures("open-panel")
-        await self.do("key", keys="escape")
+        said = await self.do("key", keys="escape")
         await asyncio.sleep(1)
-        return windows, await self.screen.windows()
+        left = [w.title for w in await self.screen.windows()]
+        assert "Open" not in left, (said, left)
+        return panel, left
+
+    async def opens_from_a_dialog(self):
+        if not self.reads_words:
+            return "the place of the file is not known without reading words"
+        await self.screen.show("note")
+        await self._panel()
+        there = [line for line in await self.screen.words() if "other.txt" in line.text]
+        assert there, await self.words()
+        line = there[-1]
+        at = {"x": line.x + line.width // 2, "y": line.y + line.height // 2}
+        await self.do("click", **at)
+        await asyncio.sleep(1)
+        await self.pictures("chosen-in-the-panel")
+        said = await self.do("key", keys="enter")
+        await asyncio.sleep(2)
+        return said, line, await self.window("other.txt")
+
+    async def saves_a_new_document(self):
+        await self.screen.show("note")
+        await self.do("key", keys="cmd+n")
+        await asyncio.sleep(1)
+        await self.do("type", text="a new one")
+        await self.do("key", keys="cmd+s")
+        await asyncio.sleep(2)
+        await self.pictures("save-panel")
+        named = await self.do("type", text="trial-letter")
+        await self.pictures("save-panel-with-a-name")
+        saved = await self.do("key", keys="enter")
+        await asyncio.sleep(2)
+        places = (self.folder, *(Path.home() / one for one in ("Documents", "Desktop")))
+        files = [str(f) for one in places for f in one.glob("trial-letter*")]
+        assert files, (named, saved, await self.screen.windows())
+        return files, named, saved
 
     async def live(self):
         """How often the live picture comes while a window changes, as MB and count."""
         pictures, until = 0, time.monotonic() + 5
         size = 0
+        await self.screen.show("note")
         typing = asyncio.create_task(self.do("type", text="live " * 20, ms=40))
         while time.monotonic() < until:
             shown = await self.screen.view(fit=(1200, 800), wait=0.5)
@@ -370,19 +474,15 @@ class Trial:
         assert pictures > 3, pictures
         return {"pictures in 5 s": pictures, "kB": size // 1000, "slow": True}
 
-    async def website(self):
-        page = self.folder / "page.html"
-        page.write_text("<title>Trial page</title><h1>Safari shows this</h1>")
-        said = await self.do("open", text="Safari", arguments=str(page), timeout=30)
-        return said, await self.screen.windows(), self.front.changes[-3:]
-
     async def calculator(self):
         said = await self.do("open", text="Calculator")
-        for key in "7*6":
+        await asyncio.sleep(2)
+        for key in ("7", "*", "6", "enter", "cmd+c"):
             await self.do("key", keys=key)
-        await self.do("key", keys="enter")
-        words = [line.text for line in await self.screen.words()]
-        return said, words
+        await asyncio.sleep(1)
+        result = subprocess.run(["/usr/bin/pbpaste"], capture_output=True, text=True)
+        assert result.stdout.strip() == "42", result.stdout
+        return said
 
     async def ktui(self):
         """ktui in Terminal, as a user has it open, used by the creature on request."""
@@ -406,7 +506,7 @@ class Trial:
         await self.pictures("ktui-typed")
         await self.do("key", keys="enter")
         await asyncio.sleep(4)
-        words = [line.text for line in await self.screen.words()]
+        words = await self.words() if self.reads_words else []
         await self.pictures("ktui-answered")
         await self.do("type", text="/exit")
         await self.do("key", keys="enter")
@@ -441,15 +541,17 @@ class Trial:
                 self.scrolls,
                 self.reads,
             ),
-            *(self.hears, self.pinyin_in_a_native_field),
-            *(self.small_window, self.mouse_in_tk),
-            *(self.pinyin_in_tk, self.back_to_plain, self.menu_under_the_pointer),
-            *(self.live, self.dialog, self.users_window, self.waits_for_the_user),
-            *(self.quits_nothing_of_the_user, self.calculator, self.website),
-            *(self.ktui, self.ends),
+            *(self.hears, self.pinyin_in_a_native_field, self.back_to_plain),
+            *(self.menu_under_the_pointer, self.live, self.dialog),
+            *(self.opens_from_a_dialog, self.saves_a_new_document),
+            *(self.small_window, self.tk_is_told_apart, self.website),
+            *(self.mouse_in_a_page, self.pinyin_in_a_page, self.back_to_plain),
+            *(self.users_window, self.waits_for_the_user),
+            *(self.quits_nothing_of_the_user, self.calculator, self.ktui, self.ends),
         ):
             await self.check(does.__name__.replace("_", " "), does)
         self.report.facts["events"] = self.events()
+        self.report.facts["page"] = self.page.events[-200:]
         self.report.write()
         return self.report.failed
 

@@ -187,11 +187,22 @@ picture is put together from the windows of the desk alone.
   needs Shift, and between keys and characters without one, it waits until the program
   took what came before. A program that reads the keyboard itself (raw input), such as
   Blender, gets no keys here.
+- **Programs made with Qt** (`hand/qt.py` knows them by the class of a window) are clicked
+  by `hand/own/mouse.py` and not by the driver, which asks them what lies at a point and
+  can wait in vain. A click first makes the window the one its program works in, as
+  Windows does for the user; without that MuseScore gives its keys to nobody. Qt also
+  hears of the user's pointer where it lies over the window, so the two presses of a
+  double click go out together, and after a click it is told of that place again. Its
+  menus and some dialogs name no owner: a menu belongs to the window its program works in,
+  a dialog to the one that takes nothing meanwhile. A dialog that comes to the front is
+  sent back only after 0.4 seconds, as minimising one that still opens can end the
+  program; it comes to the front only when the user has pressed nothing for a while.
 - **Without an effect.** `screen/effect.py` compares the window before and after `type`
   and `key`, here, on a Linux desktop and on a phone; when nothing changed so far the
   creature gets a sentence, and the list goes on. A caret alone is an effect only of a key
   that moves it. A phone is compared at half its size in a picture stream of its own
-  (`android/live/effect.py`), which takes 0.2 seconds a step. On Linux `linux/hand/method.py` switches fcitx or ibus
+  (`android/live/effect.py`), which takes 0.2 seconds a step. On Linux
+  `linux/hand/method.py` switches fcitx or ibus
   to plain letters while keys are pressed. A phone is asked before `type` whether a text
   field listens; one that was just tapped gets 0.6 seconds for it. Without a field the
   creature is told whether the app showed anything of the keys, as a game does.

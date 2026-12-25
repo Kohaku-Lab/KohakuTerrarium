@@ -4,7 +4,6 @@ import asyncio
 import os
 import threading
 from functools import partial
-from pathlib import Path
 
 from kohakuterrarium.computer.behind.hand.driver import Driver
 from kohakuterrarium.computer.behind.hand.serving import open_answers, serve
@@ -51,7 +50,7 @@ async def main() -> None:
     user = UserWatch(api)
     arrivals = Arrivals(api, untouched_s=user.untouched_s)
     desk = WindowsDesk(api, arrivals, Documents(WindowTabs()))
-    read = WordReader(Path(networks)).lines
+    read = WordReader(networks).lines
     script = partial(run_script, api)
     entrances = Entrances(api)
     quiet = {"menus": Menus(WindowsMenus()), "scrolling": Scrolling(api)}

@@ -181,7 +181,7 @@ def main(session: int, networks: str, code: str) -> None:
     os.chdir(Path.home())
     api, devices = WindowsApi(), Devices()
     devices.let_windows_come_forward()
-    read, cards = WordReader(Path(networks)).lines, Placement(api)
+    read, cards = WordReader(networks).lines, Placement(api)
     script = partial(run_script, api)
 
     def make_hand(stop: threading.Event) -> SeatHand:

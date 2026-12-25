@@ -9,11 +9,13 @@ from types import SimpleNamespace
 import pytest
 
 from kohakuterrarium.api.routes.persistence import summary_edit
+from kohakuterrarium.api.routes.persistence.lists.open_sessions import open_session_rows
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.laboratory._internal import client as lab_client
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.studio.node.sessions.here import ask_here
 from kohakuterrarium.studio.sessions import lifecycle
+from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.utils.moment import moment
 from tests.helpers.host_and_worker import host_and_worker
 from tests.helpers.waiting import wait_until
@@ -64,6 +66,34 @@ async def test_a_title_stands_whatever_its_machine_sends_later(
         for key in ("created_at", "last_active"):
             ahead = moment(there[key]) - moment(kept()[key])
             assert ahead == pytest.approx(600, abs=5), key
+
+
+async def test_a_wait_for_a_service_ends_at_the_time_of_the_clock_here(
+    tmp_path, monkeypatch
+):
+    """Fault: the next try of a machine whose clock is off was always shown as now."""
+    clock = SimpleNamespace(time=lambda: time.time() + 600)
+    monkeypatch.setattr(lab_client, "time", clock)
+    async with host_and_worker(tmp_path, monkeypatch) as one:
+        far = await one.engine.add_creature(
+            AgentConfig(name="far", outage={"first_wait": 3600}),
+            llm=ScriptedLLM([ScriptEntry(breaks=True)]),
+        )
+        asked = asyncio.create_task(far.agent.run("Hi", raise_on_error=False))
+        try:
+            await wait_until(
+                lambda: (far.turn_status() or {}).get("outage"), what="the wait"
+            )
+            there = far.turn_status()
+            [row] = await open_session_rows(one.service, one.folders, None)
+            shown = row["turn"]
+            for told, seen in (
+                (there["outage"]["at"], shown["outage"]["at"]),
+                (there["started_at"], shown["started_at"]),
+            ):
+                assert moment(told) - moment(seen) == pytest.approx(600, abs=5)
+        finally:
+            asked.cancel()
 
 
 async def test_a_team_has_one_name_on_all_its_machines(tmp_path, monkeypatch):
