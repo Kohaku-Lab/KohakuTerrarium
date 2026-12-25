@@ -148,6 +148,10 @@ class ApartNode(HostNode):
     def is_limited(self) -> bool:
         return self._rights.folders is not None
 
+    @property
+    def acts_for_host(self) -> bool:
+        return self._rights.host_resources and self._rights.folders is None
+
     def wake(self) -> None:
         if self.keeper.status.state == ASLEEP and self._membership is not None:
             loop = self._membership.get_loop()

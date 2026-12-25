@@ -134,7 +134,8 @@ const nothing = computed(() => {
   return t(project.value ? "lab.history.projectEmpty" : "sessions.noSaved")
 })
 
-const asksOfRow = (row) => (row.live ? asksOf(waiting.items.value, row.live.runtime_id) : [])
+// One whose machine is away has no other id than its name.
+const asksOfRow = (row) => asksOf(waiting.items.value, row.live?.runtime_id || row.key)
 const isOpen = (row) => columns.value === 2 && [`session:${row.key}`, `attach:${row.live?.runtime_id}`].includes(tabs.activeId)
 
 function open(row) {
