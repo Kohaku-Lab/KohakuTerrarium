@@ -247,6 +247,16 @@ def _teams_of_parts(
     }
 
 
+def _as_late_as_its_parts(
+    live_rows: list[dict[str, Any]], saved: dict[str, dict], teams: dict[str, str]
+) -> None:
+    """A running team was last active when any part of it was, on every machine."""
+    rows = {row["runtime_id"]: row for row in live_rows}
+    for name, runtime_id in teams.items():
+        row, last = rows[runtime_id], str(saved.get(name, {}).get("last_active") or "")
+        row["last_active"] = max(row["last_active"], last)
+
+
 def _dormant_row(
     row: dict[str, Any], kept: dict[str, dict[str, str]], teams: dict[str, str]
 ) -> dict[str, Any]:
@@ -371,7 +381,10 @@ def _open_rows(
     waiting: list[dict[str, Any]] = []
     kept = kept_names(session_dir, but=live_paths)
     entries = index.stored()
-    _call_as_saved(live_rows, {str(one.get("name") or ""): one for one in entries})
+    saved = {str(one.get("name") or ""): one for one in entries}
+    _call_as_saved(live_rows, saved)
+    teams = _teams_of_parts(service, live_rows)
+    _as_late_as_its_parts(live_rows, saved, teams)
     for indexed in entries:
         if indexed.get("conversation_open") is not True:
             continue
@@ -392,7 +405,6 @@ def _open_rows(
         }:
             continue
         waiting.append(indexed)
-    teams = _teams_of_parts(service, live_rows)
     dormant_rows: list[dict[str, Any]] = []
     for indexed in index.as_one(waiting):
         row = _dormant_row(indexed, kept, teams)

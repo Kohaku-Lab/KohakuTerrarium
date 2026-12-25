@@ -1,6 +1,6 @@
 import { expect, it } from "vitest"
 
-import { continuedRows, placesOfParts } from "./continuedRows"
+import { continuedRows, placesOfParts, withCutAnswer } from "./continuedRows"
 
 const call = (jobId) => ({ type: "tool", jobId })
 const text = (content) => ({ type: "text", content })
@@ -59,4 +59,51 @@ it("finds a text again behind the same call though one before it came in", () =>
   const after = placesOfParts([text("first"), call("j1"), text("then")])
   expect(after.slice(1)).toEqual(before)
   expect(new Set(after).size).toBe(3)
+})
+
+const asRead = (prev, next) =>
+  withCutAnswer(prev, next, continuedRows(prev, next)).map((row) => [
+    row.id,
+    (row.parts || []).map((part) => part.content || part.jobId),
+  ])
+
+it.each([
+  [
+    "an answer the log has nothing of",
+    [logged("u", "user"), live("a", "assistant", { parts: [text("half an ans")] })],
+    [logged("u", "user")],
+    [
+      ["u", []],
+      ["a", ["half an ans"]],
+    ],
+  ],
+  [
+    "the rounds after the last one in the log",
+    [
+      logged("u", "user"),
+      live("a", "assistant", { parts: [text("First."), call("j1"), text("Then")] }),
+    ],
+    [logged("u", "user"), logged("h", "assistant", { parts: [text("First."), call("j1")] })],
+    [
+      ["u", []],
+      ["h", ["First.", "j1", "Then"]],
+    ],
+  ],
+  [
+    "the longer one of a text that both have",
+    [logged("h", "assistant", { parts: [text("One two three")] })],
+    [logged("h", "assistant", { parts: [text("One two")] })],
+    [["h", ["One two three"]]],
+  ],
+  [
+    "nothing when the log goes on with something the page never showed",
+    [logged("u", "user"), live("a", "assistant", { parts: [text("half")] })],
+    [logged("u", "user"), logged("u2", "user", { eventId: "e2", content: "new" })],
+    [
+      ["u", []],
+      ["u2", []],
+    ],
+  ],
+])("keeps %s when its machine left", (_, prev, next, expected) => {
+  expect(asRead(prev, next)).toEqual(expected)
 })

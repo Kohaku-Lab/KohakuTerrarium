@@ -9,8 +9,11 @@ function partNamed(note) {
   return note.package ? `${name} (${note.package})` : name
 }
 
-/** The line of a note about the session: what its file lacks, or what happened elsewhere. */
-export function fileNoteText(t, note) {
+/**
+ * The line of a note about the session: what its file lacks, or what happened elsewhere.
+ * `machine` is the other machine that keeps the file, "" for this server.
+ */
+export function fileNoteText(t, note, machine = "") {
   if (note.kind === "away") return awayText(t, note)
   if (isOpenQuestion(note)) {
     const cut = t("chat.fileNote.answering", { machine: note.machine })
@@ -81,7 +84,8 @@ export function fileNoteText(t, note) {
   if (note.kind === "calls_as_text") return t("chat.fileNote.callsAsText", { model: note.model })
   if (note.kind === "folder_gone") return t("chat.fileNote.folderGone", { folder: note.folder })
   if (note.kind === "not_saved") {
-    return t("chat.fileNote.notSaved", { error: inPageLanguage(note, "error") })
+    const error = inPageLanguage(note, "error")
+    return t(machine ? "chat.fileNote.notSavedOn" : "chat.fileNote.notSaved", { error, machine })
   }
   const parts = []
   if (note.entries) parts.push(t("chat.fileNote.entries", { count: note.entries }))

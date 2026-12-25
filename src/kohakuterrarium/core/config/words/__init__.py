@@ -73,6 +73,8 @@ _SHAPES = {
     "column": r"\d+",
     "where": r"[^\n]+",
     "class": r"[\w.]+",
+    "entry": r"\S+",
+    "service": r"\S+",
     "path": _NO_PLACE,
     "context": _NO_PLACE,
     "cause": _NO_PLACE,

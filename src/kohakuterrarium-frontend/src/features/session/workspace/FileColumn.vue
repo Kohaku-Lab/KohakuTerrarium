@@ -1,8 +1,16 @@
 <template>
   <aside v-text-place="'files'" class="h-full min-h-0 flex flex-col" data-test="v2-file-column">
     <header class="h-9 shrink-0 flex items-center gap-2 px-3 border-b kt-v2-line">
-      <span class="i-carbon-folder text-warm-500" />
-      <span class="kt-text-body font-medium text-warm-600 dark:text-warm-300 truncate flex-1" :title="root">{{ rootName }}</span>
+      <button v-if="folders.length > 1" class="flex-1 min-w-0 flex items-center gap-2 text-warm-600 hover:text-warm-800 dark:text-warm-300 dark:hover:text-warm-100" :title="root" :aria-label="t('ws.folders', { name: rootName })" aria-haspopup="menu" data-test="v2-file-folders" @click="menu = buttonMenuAnchor($event, { align: 'start' })">
+        <span class="i-carbon-folder text-warm-500 shrink-0" />
+        <span class="kt-text-body font-medium truncate">{{ rootName }}</span>
+        <SiteChip v-if="several" :node-id="node" always-show class="min-w-0" />
+        <span class="i-carbon-chevron-down text-warm-400 shrink-0" />
+      </button>
+      <template v-else>
+        <span class="i-carbon-folder text-warm-500" />
+        <span class="kt-text-body font-medium text-warm-600 dark:text-warm-300 truncate flex-1" :title="root">{{ rootName }}</span>
+      </template>
       <button v-if="root" class="i-carbon-add kt-text-body text-warm-400 hover:text-warm-700 dark:hover:text-warm-200" :title="t('ws.file.add')" :aria-label="t('ws.file.add')" aria-haspopup="menu" data-test="v2-file-add" @click="treeEl?.openMenu($event)" />
       <TextSizeButton place="files" class="kt-text-body text-warm-400 hover:text-warm-700 dark:hover:text-warm-200" />
       <button class="i-carbon-renew kt-text-body text-warm-400 hover:text-warm-700 dark:hover:text-warm-200" :title="t('ws.refresh')" @click="refreshAll" />
@@ -10,7 +18,7 @@
     </header>
 
     <div class="flex-1 min-h-0">
-      <FileTreeView ref="treeEl" :style="textZoom('files')" :root="root" :node="node" :editable="!!root" :changed="fileMarks.changed" @select="$emit('open-file', $event)" />
+      <FileTreeView ref="treeEl" :style="textZoom('files')" :root="root" :node="node" :editable="!!root" :changed="(path) => fileMarks.changed(path, node)" @select="$emit('open-file', $event, node)" />
     </div>
 
     <section class="shrink-0 border-t kt-v2-line flex flex-col" :class="touchedOpen ? 'max-h-[45%] min-h-32' : ''">
@@ -24,9 +32,10 @@
         <template v-for="action in TOUCHED_ACTIONS" :key="action">
           <div v-if="touched[action].length" class="mb-2">
             <div class="px-1 mb-0.5 kt-text-micro uppercase tracking-wider text-warm-400">{{ t(`ws.action.${action}`) }} · {{ touched[action].length }}</div>
-            <button v-for="entry in touched[action]" :key="`${entry.action}\u0000${entry.path}\u0000${entry.command}`" class="w-full flex items-center gap-2 px-1.5 py-1 rounded text-left enabled:hover:bg-warm-200/60 dark:enabled:hover:bg-warm-800 disabled:cursor-default" :title="entry.path || entry.command" :disabled="!entry.path" @click="onTouched(entry)">
+            <button v-for="entry in touched[action]" :key="`${entry.action}\u0000${entry.node}\u0000${entry.path}\u0000${entry.command}`" class="w-full flex items-center gap-2 px-1.5 py-1 rounded text-left enabled:hover:bg-warm-200/60 dark:enabled:hover:bg-warm-800 disabled:cursor-default" :title="entry.path || entry.command" :disabled="!entry.path" @click="onTouched(entry)">
               <span class="w-3 shrink-0 text-center" :class="ACTION_STYLE[action].cls">{{ ACTION_STYLE[action].glyph }}</span>
               <PathText v-if="entry.path" class="font-mono text-warm-700 dark:text-warm-300 flex-1" :path="shortPath(entry.path)" :title="entry.path" /><span v-else class="font-mono text-warm-700 dark:text-warm-300 truncate flex-1">{{ entry.command }}</span>
+              <SiteChip v-if="entry.path && entry.node !== node" :node-id="entry.node" always-show />
               <span v-if="entry.diff" class="kt-text-micro text-iolite shrink-0">{{ t("ws.diff") }}</span>
               <span class="kt-text-micro font-mono text-warm-400 shrink-0">{{ entry.tool }}</span>
             </button>
@@ -34,6 +43,7 @@
         </template>
       </div>
     </section>
+    <GraphContextMenu v-if="menu" v-bind="menu" :items="folderItems" @pick="pickFolder" @close="menu = null" />
   </aside>
 </template>
 
@@ -42,6 +52,10 @@ import { computed, ref, shallowRef, toRaw } from "vue"
 
 import PathText from "@/design/PathText.vue"
 import TextSizeButton from "@/design/textSize/TextSizeButton.vue"
+import { buttonMenuAnchor } from "@/design/menu/useFloatingMenu"
+import SiteChip from "@/features/cluster/SiteChip.vue"
+import { machineName } from "@/features/cluster/machineName"
+import GraphContextMenu from "@/features/graph/canvas/GraphContextMenu.vue"
 import { useFileMarks } from "@/features/session/model/changes/fileMarks"
 import { useSettled } from "@/features/session/model/changes/useSettled"
 import { TOUCHED_ACTIONS, collectTouched, shortPath } from "@/features/session/model/workspace/touchedFiles"
@@ -51,14 +65,18 @@ import { useV2T } from "@/features/session/model/v2Strings"
 import FileTreeView from "@/features/session/workspace/FileTreeView.vue"
 import { useEditorStore } from "@/features/editor/store/editor"
 import { THIS_SERVER } from "@/features/session/model/files/filesAt"
+import { fileKey } from "@/features/session/model/files/paths"
+import { creaturePlace } from "@/features/session/model/files/reference/creaturePlace"
+import { workFolders } from "@/features/session/model/files/workFolders"
+import { useI18n } from "@/platform/i18n/i18n"
 import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
 import { textZoom } from "@/platform/textSize/sizes"
 import { vTextPlace } from "@/platform/textSize/textPlace"
 
 /**
- * Workspace files: the lazy tree of the session's working directory and
- * the files the agent touched. Touched is rescanned when a turn or a job
- * ends (not per streamed token), and only while its section is open.
+ * Workspace files: the lazy tree of a folder that creatures of the session work
+ * in, on whatever machine, and the files they touched. Touched is rescanned when a
+ * turn or a job ends (not per streamed token), and only while its section is open.
  */
 const emit = defineEmits(["collapse", "open-file", "open-diff"])
 
@@ -75,8 +93,29 @@ const chat = session.chat
 const editor = useEditorStore()
 const fileMarks = useFileMarks(session)
 const treeEl = ref(null)
-const root = computed(() => session.instance.value?.pwd || "")
-const node = computed(() => session.instance.value?.home_node || THIS_SERVER)
+const { t: it } = useI18n()
+const own = computed(() => ({ pwd: session.instance.value?.pwd || "", node: session.instance.value?.home_node || THIS_SERVER }))
+const keyOf = (folder) => fileKey(folder.node, folder.pwd)
+const folders = computed(() => workFolders(session.instance.value).filter((folder) => folder.pwd))
+// The folder the user chose; the session's own until then, and when nobody works there any more.
+const chosen = ref("")
+const shown = computed(() => folders.value.find((folder) => keyOf(folder) === chosen.value) || own.value)
+const root = computed(() => shown.value.pwd)
+const node = computed(() => shown.value.node)
+const menu = ref(null)
+const folderItems = computed(() =>
+  folders.value.map((folder) => ({
+    id: keyOf(folder),
+    label: several.value ? `${shortPath(folder.pwd)} · ${machineName(folder.node, it)}` : shortPath(folder.pwd),
+    icon: keyOf(folder) === keyOf(shown.value) ? "i-carbon-checkmark" : "i-carbon-folder",
+  })),
+)
+const several = computed(() => new Set(folders.value.map((folder) => folder.node)).size > 1)
+
+function pickFolder(id) {
+  chosen.value = id
+  menu.value = null
+}
 const rootName = computed(() => baseName(root.value) || t("ws.files"))
 
 const openKey = () => `kt.v2.ws.${session.instanceId.value}.touched`
@@ -85,7 +124,7 @@ const touched = shallowRef(collectTouched({}))
 const touchedCount = computed(() => TOUCHED_ACTIONS.reduce((n, a) => n + touched.value[a].length, 0))
 
 function rescanTouched() {
-  if (touchedOpen.value) touched.value = collectTouched(toRaw(chat.messagesByTab))
+  if (touchedOpen.value) touched.value = collectTouched(toRaw(chat.messagesByTab), (tab) => creaturePlace(session, tab))
 }
 
 function setTouchedOpen(open) {
@@ -102,8 +141,8 @@ function refreshAll() {
 
 function onTouched(entry) {
   if (!entry.path) return
-  if (entry.diff) emit("open-diff", { path: entry.path, old: entry.diff.old, new: entry.diff.new })
-  else emit("open-file", entry.path)
+  if (entry.diff) emit("open-diff", { path: entry.path, node: entry.node, old: entry.diff.old, new: entry.diff.new })
+  else emit("open-file", entry.path, entry.node)
 }
 
 // A finished turn (in any conversation) or job is when the agent's file work lands.

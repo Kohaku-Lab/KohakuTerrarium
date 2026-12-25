@@ -13,26 +13,12 @@ import { parsePatch, replacementHunk } from "@/design/diff/diffLines"
 import { startsTurn } from "@/features/chat/message/answers"
 import { creatureNameFor } from "@/features/session/model/creatureKeys"
 import { toolPath } from "@/features/session/model/workspace/touchedFiles"
-import { fullPath, pathBelow, pathKey } from "@/features/session/model/files/paths"
+import { fileKey, fullPath, pathBelow, pathKey } from "@/features/session/model/files/paths"
 
 const WRITE_TOOLS = new Set(["write", "edit", "multi_edit"])
 
 const nameOf = (path) => path.slice(path.lastIndexOf("/") + 1)
 const folderOf = (path) => path.slice(0, Math.max(0, path.lastIndexOf("/")))
-
-/** The distinct folders the creatures work in: `{ pwd, node, creature, creatures }`. */
-export function workFolders(instance) {
-  const folders = new Map()
-  for (const creature of instance?.creatures || []) {
-    const pwd = creature.pwd || instance.pwd || ""
-    const node = creature.home_node || "_host"
-    const key = `${node}\u0000${pathKey(fullPath("", pwd))}`
-    const folder = folders.get(key)
-    if (folder) folder.creatures.push(creature.name)
-    else folders.set(key, { pwd, node, creature: creature.name, creatures: [creature.name] })
-  }
-  return [...folders.values()]
-}
 
 function writesIn(messages, take) {
   const visit = (part) => {
@@ -46,7 +32,7 @@ function writesIn(messages, take) {
     for (const part of message?.parts || []) if (part?.type === "tool") visit(part)
 }
 
-/** What was written, by path key: `{ path, who, calls }` in the order of the last write. */
+/** What was written, by `fileKey`: `{ path, who, calls }` in the order of the last write. */
 export function writtenFiles(chat, instance) {
   const files = new Map()
   for (const [tab, messages] of Object.entries(chat.messagesByTab || {})) {
@@ -55,7 +41,7 @@ export function writtenFiles(chat, instance) {
     const creature = (instance?.creatures || []).find((c) => c.name === name)
     writesIn(messages, (named, call) => {
       const path = fullPath(creature?.pwd || instance?.pwd || "", named)
-      const key = pathKey(path)
+      const key = fileKey(creature?.home_node, path)
       const file = files.get(key) || { path, who: [], calls: [] }
       if (!file.who.includes(name)) file.who.push(name)
       file.calls.push(call)
@@ -92,7 +78,6 @@ export function turnPaths(messages, index, base) {
 function fileRow(path, base, extra) {
   const shown = pathBelow(base, path)
   return {
-    key: pathKey(path),
     path,
     name: nameOf(path),
     folder: folderOf(shown),
@@ -114,22 +99,25 @@ export function folderRows(folder, changes, written) {
   const root = changes?.root || ""
   for (const file of changes?.files || []) {
     const path = fullPath(root, file.path)
+    const key = fileKey(folder.node, path)
     const row = fileRow(path, root, {
+      key,
       root,
       creature: folder.creature,
       status: file.status,
       added: file.added,
       removed: file.removed,
       readable: file.readable !== false,
-      who: written.get(pathKey(path))?.who || [],
+      who: written.get(key)?.who || [],
     })
-    listed.set(row.key, row)
-    if (!mine.has(row.key)) other.push(row)
+    listed.set(key, row)
+    if (!mine.has(key)) other.push(row)
   }
   for (const [key, file] of [...mine].reverse())
     here.push(
       listed.get(key) ||
         fileRow(file.path, root || folder.pwd, {
+          key,
           root,
           creature: folder.creature,
           status: "written",

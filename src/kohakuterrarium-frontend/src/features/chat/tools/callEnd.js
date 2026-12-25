@@ -19,6 +19,16 @@ export function exitCode(result) {
   return typeof result === "string" ? (EXITED.exec(result.trim())?.[1] ?? null) : null
 }
 
+const SENDS = new Set(["send_channel", "group_send"])
+const HELD = /"held_for": ?("(?:[^"\\]|\\.)+"|\[[^\]]+\])/
+
+/** The machines that were away when the call sent its message, which waits for them; else "". */
+export function heldFor({ name, status, result }) {
+  if (!SENDS.has(name) || status !== "done" || typeof result !== "string") return ""
+  const found = HELD.exec(result)
+  return found ? [JSON.parse(found[1])].flat().join(", ") : ""
+}
+
 /** Whether `result` says that the call was refused, so that it never ran. */
 export function wasRefused(result) {
   return Boolean(plainEnd(result)?.values.tool)

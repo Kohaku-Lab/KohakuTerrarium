@@ -1,11 +1,12 @@
 /**
- * Files the agent touched in a session, derived from the tool parts of
+ * Files the creatures touched in a session, derived from the tool parts of
  * the chat store's messages (sub-agent child tools included). One entry
- * per (path, action), the latest occurrence winning; newest first. Shell
+ * per (file, action), the latest occurrence winning; newest first. Shell
  * commands are entries too: `command` (first line) set, `path` empty.
  */
 
 import { wasRefused } from "@/features/chat/tools/callEnd"
+import { fileKey, fullPath } from "@/features/session/model/files/paths"
 
 const READ_TOOLS = new Set(["read"])
 const WRITE_TOOLS = new Set(["write", "edit", "multi_edit"])
@@ -96,26 +97,32 @@ function touchOf(part) {
 
 /**
  * Walk `messagesByTab` once. Returns {wrote, read, errored, exec}, each a
- * newest-first list of {path, command, action, tool, diff, order}.
+ * newest-first list of {path, node, command, action, tool, diff, order}.
+ * `placeOf(tab)` gives the {pwd, node} that the paths of a conversation start from.
  */
-export function collectTouched(messagesByTab) {
+export function collectTouched(messagesByTab, placeOf = () => ({ pwd: "", node: "" })) {
   const latest = new Map()
   let order = 0
-  const visit = (part) => {
+  const visit = (part, { pwd, node }) => {
     if (part?.type !== "tool" && !part?.name) return
     const touch = touchOf(part)
+    const path = touch?.path && fullPath(pwd, touch.path)
     if (touch)
-      latest.set(`${touch.action}\u0000${touch.path}\u0000${touch.command}`, {
+      latest.set(`${touch.action}\u0000${path && fileKey(node, path)}\u0000${touch.command}`, {
         ...touch,
+        path,
+        node,
         tool: part.name,
-        diff: touch.path ? toolDiff(part) : null,
+        diff: path ? toolDiff(part) : null,
         order: order++,
       })
-    for (const child of part.children || []) visit(child)
+    for (const child of part.children || []) visit(child, { pwd, node })
   }
-  for (const messages of Object.values(messagesByTab || {}))
+  for (const [tab, messages] of Object.entries(messagesByTab || {})) {
+    const place = placeOf(tab)
     for (const msg of messages || [])
-      for (const part of msg?.parts || []) if (part?.type === "tool") visit(part)
+      for (const part of msg?.parts || []) if (part?.type === "tool") visit(part, place)
+  }
   const groups = Object.fromEntries(TOUCHED_ACTIONS.map((a) => [a, []]))
   for (const entry of latest.values()) groups[entry.action].push(entry)
   for (const list of Object.values(groups)) list.sort((a, b) => b.order - a.order)

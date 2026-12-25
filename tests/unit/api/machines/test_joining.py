@@ -1,6 +1,7 @@
 """The switch for other machines: addresses that come and go, and who may press it."""
 
 import socket
+import time
 from contextlib import asynccontextmanager
 
 import pytest
@@ -83,6 +84,23 @@ async def test_the_page_never_shows_an_address_the_computer_lost(tmp_path):
         await wait_until(lambda: joining.state == "open", timeout=10)
         assert joining.address == f"ws://[{NEW}]:{port}"
         assert await _reaches(port, NEW) and not await _reaches(port, OLD)
+
+
+async def test_the_page_can_say_which_address_a_machine_that_left_still_knows(tmp_path):
+    """Else nobody learns why it stays away, not even after a restart at the new address."""
+    network, port = Network(), free_port(OLD)
+    async with network.runs(tmp_path) as joining:
+        await joining.change(on=True, port=port)
+        assert joining.overview()["former_address"] is None
+    network.lost, network.found = {OLD}, NEW
+    async with network.runs(tmp_path) as joining:
+        former = joining.overview()["former_address"]
+        assert former["address"] == f"ws://{OLD}:{port}"
+        assert abs(former["until"] - time.time()) < 60
+        # Back at the address that they know.
+        network.lost, network.found, version = {NEW}, OLD, joining.version
+        await wait_until(lambda: not joining.overview()["former_address"], timeout=10)
+        assert joining.version > version
 
 
 async def test_a_start_goes_on_where_the_network_is_not_there_yet(tmp_path):

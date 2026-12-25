@@ -60,6 +60,14 @@ def _saved_store(
     store.close(update_status=False)
 
 
+def _last_active(path) -> str:
+    store = SessionStore.open_readonly(path)
+    try:
+        return store.load_meta()["last_active"]
+    finally:
+        store.close(update_status=False)
+
+
 # Not set in the tasks an engine runs in the background.
 counting = ContextVar("counting", default=False)
 
@@ -313,6 +321,35 @@ class TestOpenSessions:
             "conversation-primary",
             "conversation-peer",
         }
+
+    def test_a_team_was_active_when_a_part_on_another_machine_was(
+        self, tmp_path, monkeypatch
+    ):
+        """The list would put a team at the hour when its part at home last spoke."""
+        far = tmp_path / "mirror" / "far.kohakutr"
+        far.parent.mkdir()
+        _saved_store(far, session_id="far", conversation_open=True)
+        service = SimpleNamespace(
+            _cluster_links={frozenset({("_host", "home"), ("quarry", "far")})},
+            mirror=SimpleNamespace(path_of=lambda sid: far.with_stem(sid)),
+            connected_nodes=set,
+        )
+        long_ago = "2020-01-01T00:00:00+00:00"
+        monkeypatch.setattr(
+            lifecycle,
+            "list_sessions",
+            lambda _: [SimpleNamespace(session_id="home", node_id="_host")],
+        )
+        session = SimpleNamespace(
+            has_root=False, creatures=[], name="", pwd="", created_at=long_ago
+        )
+        monkeypatch.setattr(lifecycle, "get_session", lambda *_: session)
+        monkeypatch.setattr(open_sessions, "home_member", lambda _, sid: sid)
+        rows = open_sessions.build_open_session_rows(
+            service, tmp_path, {"home": {"meta": {"last_active": long_ago}}}
+        )
+        running = [row["last_active"] for row in rows if row["is_live"]]
+        assert running == [_last_active(far)]
 
     async def test_live_store_wins_over_its_saved_index_row(self, tmp_path):
         engine = await (

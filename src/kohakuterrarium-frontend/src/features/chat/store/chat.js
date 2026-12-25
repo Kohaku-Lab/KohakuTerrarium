@@ -61,7 +61,7 @@ import {
 } from "@/features/chat/store/commandResults"
 import { noteDelivery } from "@/features/chat/store/channelDelivery"
 import { channelRow } from "@/features/chat/store/channelRow"
-import { continuedRows, placesOfParts } from "@/features/chat/store/continuedRows"
+import { continuedRows, placesOfParts, withCutAnswer } from "@/features/chat/store/continuedRows"
 import {
   channelMessageId,
   forgetUnsure,
@@ -6624,6 +6624,7 @@ const _chatStoreOptions = {
         const byId = new Map()
         for (const m of prev) if (m?.id != null) byId.set(m.id, m)
         const continued = continuedRows(prev, next)
+        if (this.machineAwayAt(tab)) next = withCutAnswer(prev, next, continued)
         for (let i = 0; i < next.length; i++) {
           const fresh = next[i]
           const same = fresh?.id != null ? byId.get(fresh.id) : undefined

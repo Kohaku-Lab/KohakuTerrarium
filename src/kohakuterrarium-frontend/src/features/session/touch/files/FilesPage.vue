@@ -13,7 +13,7 @@
     <div v-else v-text-place="'files'" :style="textZoom('files')" class="flex-1 min-h-0 overflow-y-auto overscroll-contain pb-6" data-test="files-changes">
       <ChoiceRow v-if="names.length > 1" v-model="who" :options="['', ...names].map((name) => ({ id: name, label: name || t('touch.files.everyone') }))" class="px-3.5 mt-1.5" test-id="files-who" />
       <section v-for="part in parts" :key="part.key">
-        <h2 v-if="parts.length > 1" class="m-0 px-4 pt-4 font-mono text-[13px] font-semibold text-warm-800 dark:text-warm-100 break-words">{{ pathEnd(part.pwd) }}</h2>
+        <h2 v-if="parts.length > 1" class="m-0 px-4 pt-4 font-mono text-[13px] font-semibold text-warm-800 dark:text-warm-100 break-words">{{ part.node === THIS_SERVER ? "" : `${part.node}: ` }}{{ pathEnd(part.pwd) }}</h2>
         <p v-if="part.error" :class="NOTE" class="!text-coral-shadow dark:!text-coral-light" role="alert">{{ part.error }}</p>
         <p v-if="part.reason" :class="NOTE" data-test="files-reason">{{ t(part.reason) }}</p>
         <template v-for="group in part.groups" :key="group.id">
@@ -52,8 +52,10 @@ import { useAskAbout } from "@/features/session/model/files/reference/useAskAbou
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import FileRow from "@/features/session/touch/files/FileRow.vue"
 import FolderBrowser from "@/features/session/touch/files/FolderBrowser.vue"
-import { folderRows, workFolders, writtenFiles } from "@/features/session/touch/files/changes"
+import { folderRows, writtenFiles } from "@/features/session/touch/files/changes"
+import { THIS_SERVER } from "@/features/session/model/files/filesAt"
 import { fullPath, pathBelow, pathKey } from "@/features/session/model/files/paths"
+import { workFolders } from "@/features/session/model/files/workFolders"
 import { ACTION, CAP, NOTE, ROW } from "@/features/session/touch/files/look"
 import { useChanges } from "@/features/session/touch/files/useChanges"
 import { pathEnd } from "@/features/shell/waiting/approval"
@@ -100,7 +102,7 @@ const parts = computed(() =>
       { id: "other", rows: who.value ? [] : other },
     ].filter((group) => group.rows.length)
     const reason = data && !data.base && data.reason ? `touch.files.${REASONS[data.reason] || "unreadable"}` : ""
-    return { key: `${folder.node}:${folder.pwd}`, pwd: folder.pwd, groups, loading, error, reason, base: data?.base, truncated: !!data?.truncated, creature: folder.creature, repos: who.value ? [] : otherRepos(data) }
+    return { key: `${folder.node}:${folder.pwd}`, pwd: folder.pwd, node: folder.node, groups, loading, error, reason, base: data?.base, truncated: !!data?.truncated, creature: folder.creature, repos: who.value ? [] : otherRepos(data) }
   }),
 )
 const loading = computed(() => parts.value.some((part) => part.loading))
@@ -133,7 +135,7 @@ watch(
 
 function openRow(row) {
   const list = parts.value.flatMap((part) => part.groups.flatMap((group) => group.rows)).map(({ path, creature, root }) => ({ path, creature, root }))
-  const at = list.findIndex((item) => item.path === row.path)
+  const at = list.findIndex((item) => item.path === row.path && item.creature === row.creature)
   ctx.openSide("diff", { ...list[at], list, at })
 }
 

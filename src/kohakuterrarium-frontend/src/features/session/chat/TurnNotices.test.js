@@ -80,3 +80,13 @@ it("says up to when the messages of a creature reach whose machine is away", () 
   expect(kept(away, { kept: false })).toBe("")
   expect(kept({ status: "idle" }, { kept: true })).toBe("")
 })
+
+it("says over the composer on which machine the session is not saved, and which does not answer", () => {
+  const unsaved = { kind: "not_saved", error: "the disk is full" }
+  const line = (props) => show(alice(), { unsaved, ...props }).find("[data-test='not-saved']")
+  expect(line({ machine: "quarry" }).text()).toMatch(/quarry.*the disk is full/s)
+  expect(line({}).text()).toContain("the disk is full")
+  expect(line({ unsaved: null }).exists()).toBe(false)
+  const silent = show(alice(), { machine: "quarry", silent: true })
+  expect(silent.get("[data-test='machine-silent']").text()).toContain("quarry")
+})

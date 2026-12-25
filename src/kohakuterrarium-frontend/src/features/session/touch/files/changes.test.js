@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest"
 
-import { callHunks, endsTurn, folderRows, turnPaths, workFolders, writtenFiles } from "./changes"
+import { workFolders } from "@/features/session/model/files/workFolders"
+
+import { callHunks, endsTurn, folderRows, turnPaths, writtenFiles } from "./changes"
 import { fullPath, pathBelow } from "../../model/files/paths"
 
 const call = (name, args, extra = {}) => ({ type: "tool", name, args, status: "done", ...extra })

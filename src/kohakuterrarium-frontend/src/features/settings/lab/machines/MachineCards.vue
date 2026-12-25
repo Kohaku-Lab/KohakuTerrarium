@@ -14,6 +14,7 @@
         <KButton v-else-if="machine.blocked" size="sm" data-test="site-unblock" @click="$emit('unblock', machine.nodeId)">{{ t("cluster.settings.unblock") }}</KButton>
       </div>
       <p v-if="machine.clock" class="m-0 pl-7 kt-text-caption text-warm-500" :data-test="`clock-note-${machine.nodeId}`">{{ machine.clock }}</p>
+      <p v-if="machine.address" class="m-0 pl-7 kt-text-caption text-warm-500" :data-test="`address-note-${machine.nodeId}`">{{ machine.address }}</p>
       <div v-if="logins[machine.nodeId]" class="flex items-center gap-3 pl-7">
         <div class="flex-1 min-w-0">
           <div class="kt-text-body text-warm-700 dark:text-warm-200">{{ t("cluster.login.header") }}</div>
@@ -41,7 +42,8 @@ import { useI18n } from "@/platform/i18n/i18n"
 /**
  * The machines of the lab on a touch screen, one under the other in the width
  * of the page: the connected `sites`, then the `absent` ones, each with its
- * status, what can be done with it, whether its clock is wrong and whether it starts at login.
+ * status, what can be done with it, whether its clock is wrong, whether it knows only a former
+ * address of this computer and whether it starts at login.
  */
 const props = defineProps({
   sites: { type: Array, required: true },
@@ -93,6 +95,7 @@ const gone = computed(() =>
       tone: "",
       count: machine.sessions.length ? t("machine.sessions", { n: machine.sessions.length }) : "",
       why: loginNote(machine.nodeId, true),
+      address: machine.addressNote,
       test: `site-away-${machine.nodeId}`,
     }
   }),
