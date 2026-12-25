@@ -1721,7 +1721,5 @@ export default {
   "studioApp.nav.overview": "概要",
   "studioApp.nav.new": "新規",
   "studioApp.nav.creatures": "クリーチャー",
-  "studioApp.nav.modules": "モジュール",
   "studioApp.nav.noCreatures": "クリーチャーはまだありません。",
-  "studioApp.nav.terrariums": "テラリウム",
 }

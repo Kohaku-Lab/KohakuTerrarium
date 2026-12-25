@@ -8,12 +8,17 @@
 import { same } from "@/features/studio/raise/anatomy/draft"
 import { isWaker, skillOf } from "@/features/studio/design/kinds"
 
-const KEYS = {
+export const KEYS = {
   who: ["description", "system_prompt", "system_prompt_file", "prompt_mode", "base_config"],
   model: ["controller", "llm_profile", "model", "provider"],
   gives: ["output", "output_wiring"],
 }
-const LISTS = { tools: "tools", subagents: "subagents", plugins: "plugins", servers: "mcp_servers" }
+export const LISTS = {
+  tools: "tools",
+  subagents: "subagents",
+  plugins: "plugins",
+  servers: "mcp_servers",
+}
 // The name goes with the folder and is changed at the top of the page.
 const ELSEWHERE = [
   "name",
@@ -27,7 +32,7 @@ export const partId = (kind, name) => `${kind}:${name}`
 export const isPartId = (id) => id.includes(":") || id === "rest"
 
 const listOf = (config, key) => (config?.[key] || []).filter((one) => !isWaker(one))
-const wakersOf = (config) => (config?.tools || []).filter(isWaker)
+export const wakersOf = (config) => (config?.tools || []).filter(isWaker)
 const byName = (list) => new Map(list.map((one) => [one?.name || one, one]))
 const union = (...tables) => [...new Set(tables.flatMap((one) => Object.keys(one || {})))]
 const bare = (path) => String(path || "").replace(/^(\.\/|@\/)/, "")
@@ -81,8 +86,9 @@ function withEntry(list, was, name) {
 /**
  * What to write so that the pieces `ids` are as they were: `config` as a table of the keys
  * that change (undefined takes one away), `prompts` likewise, and `files` to restore.
+ * `undo(before, file)` gives the text a prompt file goes back to.
  */
-export function takenBack(ids, before, now) {
+export function takenBack(ids, before, now, undo = (text) => text) {
   const [old, fresh] = [before.config || {}, now.config || {}]
   const changed = changedUnits(before, now)
   const config = {}
@@ -110,7 +116,7 @@ export function takenBack(ids, before, now) {
     for (const file of union(before.prompts, now.prompts)) {
       const mine = kind === "skills" ? skillOf(file) === name : id === "who" && !skillOf(file)
       if (mine && !same(before.prompts?.[file], now.prompts?.[file]))
-        prompts[file] = before.prompts?.[file]
+        prompts[file] = undo(before.prompts?.[file], file)
     }
   }
   for (const key of Object.keys(config)) if (same(config[key], fresh[key])) delete config[key]

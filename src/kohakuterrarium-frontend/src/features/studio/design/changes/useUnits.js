@@ -3,19 +3,24 @@
 import { computed, ref, shallowRef, watch } from "vue"
 import { ElMessage } from "element-plus"
 
+import { isStillThere, withoutIts } from "@/features/studio/design/changes/keepers"
 import { changedUnits, isPartId, takenBack } from "@/features/studio/design/changes/units"
 import { raiseAPI } from "@/features/studio/store/api"
 import { useStudioCreatureStore, withNamedEntries } from "@/features/studio/store/creature"
 
 const copy = (value) => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)))
 
-/** What the last generation of the keeper has that the one before had not, null without one. */
+/** The last generation of the keeper as `{ ids, config, prompts }`, `ids` being what it changed; null without one. */
 async function lastOf(name) {
   const { generations } = await raiseAPI.generations(name)
   const last = generations.find((one) => one.by === "keeper")
   if (!last) return null
   const { before, now, files } = await raiseAPI.changes(name, last.id)
-  return new Set(changedUnits(withNamedEntries({ ...before, files }), withNamedEntries(now)).keys())
+  const made = withNamedEntries(now)
+  return {
+    ...made,
+    ids: new Set(changedUnits(withNamedEntries({ ...before, files }), made).keys()),
+  }
 }
 
 /**
@@ -25,7 +30,7 @@ async function lastOf(name) {
 export function useUnits({ beforeId, busy, save }) {
   const creature = useStudioCreatureStore()
   const before = shallowRef(null)
-  /** The pieces that are its doing, null while it is at it: then nobody else changes them. */
+  /** What it left, null while it is at it: then nobody else changes anything. */
   const its = shallowRef(null)
   const taking = ref(false)
 
@@ -46,7 +51,13 @@ export function useUnits({ beforeId, busy, save }) {
 
   const changed = computed(() => {
     const all = changedUnits(before.value, creature.draft)
-    return its.value ? new Map([...all].filter(([id]) => its.value.has(id))) : all
+    const made = its.value
+    if (!made) return all
+    return new Map(
+      [...all].filter(
+        ([id]) => made.ids.has(id) && isStillThere(id, before.value, made, creature.draft),
+      ),
+    )
   })
   /** Those of "what it is made of", taken back together. */
   const parts = computed(() => [...changed.value.keys()].filter(isPartId))
@@ -56,7 +67,15 @@ export function useUnits({ beforeId, busy, save }) {
     taking.value = true
     try {
       const of = creature.name
-      const { config, prompts, files } = takenBack(ids, before.value, creature.draft)
+      const { config, prompts, files } = takenBack(
+        ids,
+        before.value,
+        creature.draft,
+        (text, file) =>
+          its.value
+            ? withoutIts(text, its.value.prompts?.[file], creature.draft.prompts?.[file])
+            : text,
+      )
       if (files.length) await raiseAPI.restore(of, files)
       if (creature.name !== of) return
       for (const [key, value] of Object.entries(config)) creature.patch(key, copy(value))
@@ -70,5 +89,5 @@ export function useUnits({ beforeId, busy, save }) {
     }
   }
 
-  return { before, changed, parts, taking, takeBack }
+  return { before, its, changed, parts, taking, takeBack }
 }

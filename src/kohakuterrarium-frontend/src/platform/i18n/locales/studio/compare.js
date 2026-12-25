@@ -1,7 +1,6 @@
 // Strings of the comparison of two generations of a creature in Studio (``raise.compare.*``).
 export default {
   en: {
-    "raise.compare.both": "Try both",
     "raise.compare.hint":
       "The creature before a change and now, on the same messages, side by side",
     "raise.compare.title": "Two generations, the same messages",
@@ -22,7 +21,6 @@ export default {
     "raise.compare.placeholder": "Write to both…",
   },
   "zh-TW": {
-    "raise.compare.both": "兩代都試",
     "raise.compare.hint": "改動前的它和現在的它，並排回答同樣的訊息",
     "raise.compare.title": "兩代，同樣的訊息",
     "raise.compare.apart": "它們各用一份試用資料夾的副本，原本的檔案不會變",
@@ -42,7 +40,6 @@ export default {
     "raise.compare.placeholder": "同時跟兩邊說…",
   },
   "zh-CN": {
-    "raise.compare.both": "两代都试",
     "raise.compare.hint": "改动前的它和现在的它，并排回答同样的消息",
     "raise.compare.title": "两代，同样的消息",
     "raise.compare.apart": "它们各用一份试用文件夹的副本，原来的文件不会变",
@@ -62,7 +59,6 @@ export default {
     "raise.compare.placeholder": "同时跟两边说…",
   },
   ja: {
-    "raise.compare.both": "両方を試す",
     "raise.compare.hint": "変更前と今のこのクリーチャーが、同じメッセージに並んで答えます",
     "raise.compare.title": "2つの世代に同じメッセージ",
     "raise.compare.apart": "それぞれお試し用フォルダーのコピーで作業し、元のファイルは変わりません",
@@ -82,7 +78,6 @@ export default {
     "raise.compare.placeholder": "両方に書く…",
   },
   ko: {
-    "raise.compare.both": "둘 다 써 보기",
     "raise.compare.hint": "바꾸기 전과 지금의 크리처가 같은 메시지에 나란히 답합니다",
     "raise.compare.title": "두 세대에 같은 메시지",
     "raise.compare.apart": "각각 시험용 폴더의 복사본에서 일하며 원래 파일은 바뀌지 않습니다",
@@ -102,7 +97,6 @@ export default {
     "raise.compare.placeholder": "둘 모두에게 쓰기…",
   },
   de: {
-    "raise.compare.both": "Beide ausprobieren",
     "raise.compare.hint":
       "Die Kreatur vor einer Änderung und jetzt, mit denselben Nachrichten nebeneinander",
     "raise.compare.title": "Zwei Generationen, dieselben Nachrichten",

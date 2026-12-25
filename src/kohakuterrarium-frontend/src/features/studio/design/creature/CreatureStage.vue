@@ -18,11 +18,14 @@
     </template>
 
     <div class="st-fig">
-      <ActingFigure v-if="look && looksShown" :look="look" :situation="busy ? 'busy' : 'idle'" :size="FIGURE" />
-      <div v-else class="st-tile !my-0"><span :class="CREATURE_ICON" aria-hidden="true" /></div>
+      <button v-if="look && looksShown" type="button" class="st-look" :title="t('looks.change')" :aria-label="t('looks.change')" data-test="creature-look" @click="choosing = true">
+        <ActingFigure :look="look" :situation="busy ? 'busy' : 'idle'" :size="FIGURE" />
+      </button>
+      <LookDialog v-if="choosing" random :look="stated?.id || ''" :name="title" @pick="pick" @close="choosing = false" />
+      <div v-else-if="!look || !looksShown" class="st-tile !my-0"><span :class="CREATURE_ICON" aria-hidden="true" /></div>
     </div>
     <h2 class="kt-text-h2 font-semibold [overflow-wrap:anywhere]" data-test="design-name">{{ title }}</h2>
-    <p class="st-mute kt-text-caption mt-0.5 line-clamp-3 [overflow-wrap:anywhere]">{{ creature.config.description || t("design.unsaid") }}</p>
+    <ForWhat />
     <ModelField :config="creature.config" @patch="creature.patch">
       <button type="button" class="st-mind kt-text-caption" :title="t('design.mind.change')" data-test="creature-model">
         <span class="i-carbon-chip shrink-0" aria-hidden="true" /><span class="truncate">{{ mind }}</span>
@@ -53,6 +56,7 @@ import { CREATURE_ICON } from "@/features/studio/app/studioKinds"
 import EngineSection from "@/features/studio/creature/main/EngineSection.vue"
 import ModelField from "@/features/studio/creature/main/ModelField.vue"
 import PartTag from "@/features/studio/design/changes/PartTag.vue"
+import ForWhat from "@/features/studio/design/creature/ForWhat.vue"
 import { modelText } from "@/features/studio/design/creature/modelText"
 import { outsOf } from "@/features/studio/design/creature/outs"
 import LifeStage from "@/features/studio/design/stage/LifeStage.vue"
@@ -63,6 +67,9 @@ import WakeEditor from "@/features/studio/design/waking/WakeEditor.vue"
 import { timeText } from "@/features/studio/raise/anatomy/timeText"
 import { useStudioCatalogStore } from "@/features/studio/store/catalog"
 import { useI18n } from "@/platform/i18n/i18n"
+import { lazyView } from "@/platform/pageVersion/lazyView"
+
+const LookDialog = lazyView(() => import("@/features/looks/choose/LookDialog.vue"), { prefetch: false, quiet: true })
 
 /** A turn of the creature: what wakes it, itself with its model, and where its result goes. */
 const { t } = useI18n()
@@ -72,6 +79,13 @@ const catalog = useStudioCatalogStore()
 /** The height of its place in design.css. */
 const FIGURE = 168
 const look = computed(() => lookOf(raised.state.value?.looks?.[""] || ""))
+/** The look its config names; without one it was given any. */
+const stated = computed(() => lookOf(String(creature.config.look || "").toLowerCase()))
+const choosing = ref(false)
+function pick(id) {
+  choosing.value = false
+  creature.patch("look", id || undefined)
+}
 const mind = computed(() => modelText({ config: creature.config, effective: effective.value, models: catalog.loaded ? catalog.models : null, t }))
 const outs = computed(() => outsOf(creature.config, t))
 

@@ -10,7 +10,8 @@
       <p class="kt-text-micro mb-1" :class="result.ok ? 'text-[var(--kg-ink-sage)]' : 'text-coral'">
         {{ t(result.ok ? "design.tool.gave" : "studioApp.try.failed") }}<template v-if="result.seconds"> · {{ t("design.tool.seconds", { n: result.seconds }) }}</template>
       </p>
-      <p v-if="result.error" class="kt-text-body whitespace-pre-wrap [overflow-wrap:anywhere]">{{ result.error }}</p>
+      <p v-if="result.error" class="kt-text-body whitespace-pre-wrap [overflow-wrap:anywhere]" data-test="trial-error">{{ result.error }}</p>
+      <pre v-if="codeLine" class="mt-1 kt-text-code font-mono st-mute whitespace-pre-wrap [overflow-wrap:anywhere]" data-test="trial-line">{{ codeLine }}</pre>
       <pre v-if="result.output" class="m-0 kt-text-code font-mono whitespace-pre-wrap [overflow-wrap:anywhere] max-h-80 overflow-y-auto" data-test="trial-output">{{ result.output }}</pre>
       <p v-else-if="result.ok" class="st-mute kt-text-caption">{{ t("studioApp.try.empty") }}</p>
     </div>
@@ -18,7 +19,7 @@
 </template>
 
 <script setup>
-import { ref } from "vue"
+import { computed, ref } from "vue"
 
 import KCheckbox from "@/features/studio/common/KCheckbox.vue"
 import KField from "@/features/studio/common/KField.vue"
@@ -32,6 +33,8 @@ const props = defineProps({
   name: { type: String, required: true },
   /** `[{name, type_hint, default, required, description}]`, types as in JSON. */
   params: { type: Array, default: () => [] },
+  /** Its code, null where it is not at hand. */
+  code: { type: String, default: null },
   /** Whether it is known what the tool takes. */
   ready: { type: Boolean, default: false },
 })
@@ -43,6 +46,13 @@ const typed = ref({})
 const wrong = ref({})
 const running = ref(false)
 const result = ref(null)
+
+/** The line of its code at which it went wrong. */
+const codeLine = computed(() => {
+  const n = result.value?.line
+  const text = n && props.code?.split("\n")[n - 1]
+  return text ? `${n}  ${text.trim()}` : ""
+})
 
 const isNumber = (p) => ["integer", "number"].includes(p.type_hint)
 const isJson = (p) => ["array", "object"].includes(p.type_hint)

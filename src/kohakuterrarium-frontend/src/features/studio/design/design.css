@@ -273,6 +273,10 @@ button.st-port:hover {
   border-color: var(--kg-mark-aquamarine);
   background: color-mix(in srgb, var(--v2-card), var(--kg-mark-aquamarine) 12%);
 }
+.st-port.is-wrong {
+  border-color: var(--kg-mark-coral);
+  background: color-mix(in srgb, var(--v2-card), var(--kg-mark-coral) 12%);
+}
 .st-it {
   text-align: center;
   padding-top: 34px;
@@ -297,6 +301,36 @@ button.st-port:hover {
 .st-tile > span {
   width: 42px;
   height: 42px;
+}
+.st-look {
+  display: block;
+  border-radius: 24px;
+}
+.st-look:hover {
+  background: radial-gradient(closest-side, var(--kg-wash-iolite), transparent);
+}
+.st-forwhat {
+  display: block;
+  width: 100%;
+  margin-top: 2px;
+  padding: 2px 6px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: none;
+  color: var(--kg-muted);
+  text-align: center;
+  resize: none;
+}
+@media (hover: hover) {
+  button.st-forwhat:hover {
+    border-color: var(--v2-line-strong);
+  }
+}
+textarea.st-forwhat {
+  border-color: var(--kg-mark-iolite);
+  background: var(--v2-card);
+  color: var(--kg-text);
+  outline: none;
 }
 .st-mind {
   display: inline-flex;
@@ -393,6 +427,8 @@ button.st-port:hover {
   }
 }
 .st-plus {
+  position: relative;
+  z-index: 1;
   margin-left: auto;
   width: 28px;
   height: 28px;

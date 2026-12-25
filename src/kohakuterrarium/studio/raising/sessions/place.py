@@ -121,7 +121,8 @@ class Placed:
             return ""
 
     async def _looks(self, place: Place, record: Raised) -> dict[str, str]:
-        """The pictures by name, "" for a creature alone. Those of the trial count."""
+        """The pictures by name, "" for a creature alone: what the config names, else that
+        of the trial."""
         before = dict(record.looks)
         team = self.files.team
         for one in self.members(record.trial) if team else [self.live(record.trial)]:
@@ -130,7 +131,7 @@ class Placed:
         names = [""]
         if team:
             names = [row["name"] for row in await asyncio.to_thread(self.files.rows)]
-        for name in [one for one in names if not record.looks.get(one)]:
+        for name in names:
             if stated := await asyncio.to_thread(self._stated_look, name):
                 record.looks[name] = stated
         found = {name: self._look_of(record, name) for name in names}

@@ -32,7 +32,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from "vue"
+import { computed, onMounted, ref, watch } from "vue"
 
 import AddServer from "@/features/studio/design/shelf/AddServer.vue"
 import { useShelf } from "@/features/studio/design/shelf/useShelf"
@@ -61,6 +61,7 @@ const search = ref("")
 const from = ref("")
 /** "write", "server" or "". */
 const making = ref("")
+watch(making, (what) => what && shelf.value.lastElementChild.scrollIntoView?.({ block: "nearest", behavior: "smooth" }), { flush: "post" })
 
 const sources = computed(() => [...new Set(rows.value.map((one) => one.from))])
 const shown = computed(() => {

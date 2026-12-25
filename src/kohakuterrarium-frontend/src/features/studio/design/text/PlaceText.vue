@@ -15,15 +15,16 @@ import { computed } from "vue"
 
 import { freshPieces } from "@/features/studio/design/text/freshPieces"
 
-/** A text one writes where it stands, as high as it is long. What `before` did not have is marked. */
+/** A text one writes where it stands, as high as it is long. What `before` did not have is marked, where `its` has it. */
 const props = defineProps({
   modelValue: { type: String, default: "" },
   before: { type: String, default: null },
+  its: { type: String, default: null },
   label: { type: String, required: true },
   placeholder: { type: String, default: "" },
   readonly: { type: Boolean, default: false },
 })
 defineEmits(["update:modelValue", "leave"])
 
-const pieces = computed(() => freshPieces(props.before, props.modelValue))
+const pieces = computed(() => freshPieces(props.before, props.modelValue, props.its))
 </script>

@@ -106,37 +106,3 @@ export function withDraft(effective, saved, draft) {
     compacts: same(before.compact, config.compact) ? (all.compacts ?? true) : isOn(config.compact),
   }
 }
-
-const pick = (keys) => (config) => keys.map((key) => config[key])
-
-/** What of a config each part shows. */
-const READS = {
-  who: pick([
-    "name",
-    "description",
-    "system_prompt",
-    "system_prompt_file",
-    "prompt_mode",
-    "base_config",
-    "version",
-  ]),
-  thinks: pick(["controller", "llm_profile", "model", "provider", "max_messages"]),
-  does: (config) => [
-    (config.tools || []).filter((one) => !isWaker(one)),
-    config.subagents,
-    config.mcp_servers,
-  ],
-  wakes: (config) => [(config.tools || []).filter(isWaker), config.triggers],
-  remembers: pick(["memory", "history", "compact"]),
-  habits: pick(["plugins"]),
-}
-
-/** The ids of the parts in which `draft` differs from `saved`, both `{ config, prompts }`. */
-export function unsavedParts(saved, draft) {
-  if (!saved || !draft) return new Set()
-  const found = Object.entries(READS)
-    .filter(([, read]) => !same(read(saved.config || {}), read(draft.config || {})))
-    .map(([id]) => id)
-  if (!same(saved.prompts, draft.prompts)) found.push("who")
-  return new Set(found)
-}

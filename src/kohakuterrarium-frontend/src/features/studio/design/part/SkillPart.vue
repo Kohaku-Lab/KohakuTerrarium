@@ -9,7 +9,7 @@
       <div class="st-pair">
         <section class="st-part" data-test="design-skill-text">
           <PartHead icon="i-carbon-notebook" :title="t('design.skill.text')"><slot name="changed" /></PartHead>
-          <PlaceText :model-value="row.skill.body" :before="before" :readonly="!row.own" :label="t('design.skill.text')" :placeholder="t('design.skill.empty')" @update:model-value="write({ body: $event })" />
+          <PlaceText :model-value="row.skill.body" :before="before" :its="its" :readonly="!row.own" :label="t('design.skill.text')" :placeholder="t('design.skill.empty')" @update:model-value="write({ body: $event })" />
         </section>
         <section class="st-part" data-test="design-skill-when">
           <PartHead icon="i-carbon-time" :title="t('design.skill.when')" />
@@ -45,6 +45,8 @@ const before = computed(() => {
   if (!props.row.own || !units.changed.value.has(`skills:${props.row.name}`)) return null
   return readSkill(units.before.value?.prompts?.[file.value] || "").body
 })
+
+const its = computed(() => (units.its.value ? readSkill(units.its.value.prompts?.[file.value] || "").body : null))
 
 function write(changes) {
   creature.setPromptFile(file.value, writeSkill(creature.prompts[file.value], { name: props.row.name, ...changes }))

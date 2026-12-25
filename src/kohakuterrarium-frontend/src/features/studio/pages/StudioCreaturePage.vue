@@ -45,7 +45,7 @@ import CreatureDesign from "@/features/studio/design/creature/CreatureDesign.vue
 import DesignNotes from "@/features/studio/design/DesignNotes.vue"
 import StudioFrame from "@/features/studio/design/frame/StudioFrame.vue"
 import PartPage from "@/features/studio/design/part/PartPage.vue"
-import PastButton from "@/features/studio/design/past/PastButton.vue"
+import PastButton from "@/features/studio/design/frame/PastButton.vue"
 import { useAutosave } from "@/features/studio/design/useAutosave"
 import { provideDesign } from "@/features/studio/design/useDesign"
 import CompareView from "@/features/studio/raise/compare/CompareView.vue"
@@ -98,8 +98,8 @@ const markOf = (talk) => (talk?.asks ? "asks" : talk?.busy ? "busy" : "")
 const marks = computed(() => ({ build: markOf(raised.state.value?.keeper), try: markOf(raised.state.value?.trial) }))
 
 const looks = computed(() => ({ creature: raised.state.value?.looks?.[""] || "", keeper: raised.state.value?.keeper?.look || "" }))
-/** What the last answer of the keeper changed, as one text. */
-const changed = computed(() => [...design.units.changed.value.keys()].join())
+/** What the last answer of the keeper changed, as one text; null until that is known. */
+const changed = computed(() => (design.units.before.value ? [...design.units.changed.value.keys()].join() : null))
 
 function moved(name) {
   if (part.value) leavePart(name, `${part.value.kind}:${part.value.name}`)

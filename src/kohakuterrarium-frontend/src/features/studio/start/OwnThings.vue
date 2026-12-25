@@ -55,7 +55,7 @@
 <script setup>
 import { CREATURE_ICON, TERRARIUM_ICON, folderOf, kindMeta } from "@/features/studio/app/studioKinds"
 import { baseName } from "@/features/studio/raise/anatomy/baseName"
-import SideMark from "@/features/studio/raise/frame/SideMark.vue"
+import SideMark from "@/features/studio/design/frame/SideMark.vue"
 import { useMarks } from "@/features/studio/raise/useMarks"
 import { inPageLanguage } from "@/platform/api/said"
 import { useI18n } from "@/platform/i18n/i18n"

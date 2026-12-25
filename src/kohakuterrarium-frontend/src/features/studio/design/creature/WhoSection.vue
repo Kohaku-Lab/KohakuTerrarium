@@ -5,7 +5,7 @@
       <h3 class="kt-text-emphasis font-semibold">{{ t("raise.part.who") }}</h3>
       <PartTag v-if="changed" class="ml-auto" :ids="['who']" />
     </header>
-    <PlaceText :model-value="text" :before="changed ? before : null" :label="t('design.who.label')" :placeholder="t('design.who.empty')" data-test="design-who-text" @update:model-value="write" />
+    <PlaceText :model-value="text" :before="changed ? before : null" :its="its" :label="t('design.who.label')" :placeholder="t('design.who.empty')" data-test="design-who-text" @update:model-value="write" />
     <p v-if="base" class="st-mute kt-text-caption mt-1">{{ t("raise.descends", { name: base }) }}</p>
   </section>
 </template>
@@ -23,10 +23,14 @@ import { useI18n } from "@/platform/i18n/i18n"
 const { t } = useI18n()
 const { creature, units } = useDesign()
 
-const promptOf = ({ config, prompts }) => prompts?.[config.system_prompt_file] ?? config.system_prompt ?? ""
-const text = computed(() => creature.systemPromptText)
+/** What a new creature starts with stands there as if nothing was written yet. */
+const starts = computed(() => creature.effective?.unwritten_prompt || null)
+const written = (said) => (starts.value !== null && said.trim() === starts.value.trim() ? "" : said)
+const promptOf = ({ config, prompts }) => written(prompts?.[config.system_prompt_file] ?? config.system_prompt ?? "")
+const text = computed(() => written(creature.systemPromptText))
 const changed = computed(() => units.changed.value.has("who"))
 const before = computed(() => (units.before.value ? promptOf(units.before.value) : null))
+const its = computed(() => (units.its.value ? promptOf(units.its.value) : null))
 const base = computed(() => baseName(creature.config.base_config))
 
 function write(said) {

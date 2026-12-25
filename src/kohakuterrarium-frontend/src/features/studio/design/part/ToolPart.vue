@@ -7,7 +7,7 @@
       </template>
       <PartTile icon="i-carbon-tools" :name="row.name" :about="row.about" />
       <template #outs>
-        <li><StagePort still :icon="back.icon" :name="back.name" :about="back.about" :on="!!result" /></li>
+        <li><StagePort still :icon="back.icon" :name="back.name" :about="back.about" :on="!!result && result.ok" :wrong="!!result && !result.ok" /></li>
       </template>
     </LifeStage>
     <div class="st-body">
@@ -19,7 +19,7 @@
         </section>
         <section class="st-part" data-test="design-tool-once">
           <PartHead icon="i-carbon-play" :title="t('design.tool.once')" />
-          <TryOnce :name="row.name" :params="params" :ready="!!told" @running="running = $event" @result="result = $event" />
+          <TryOnce :name="row.name" :params="params" :ready="!!told" :code="code?.source ?? null" @running="running = $event" @result="result = $event" />
         </section>
       </div>
       <PartSettings kind="tool" :row="row" />
