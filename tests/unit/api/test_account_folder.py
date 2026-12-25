@@ -218,6 +218,17 @@ class TestStudioProject:
         assert ann.post(f"{self.URL}/close").status_code == 204
         assert (self._root(ann), self._root(ben)) == (None, two)
 
+    def test_everybody_starts_with_a_project_of_their_own(self, host):
+        app = _app()
+        for user, name in ((ANN, "of-ann"), (BEN, "of-ben")):
+            client = _as(app, user)
+            own = Path(
+                client.post(f"{self.URL}/open", json={"path": "@"}).json()["root"]
+            )
+            made = client.post("/api/studio/creatures", json={"name": name})
+            assert made.is_success, made.text
+            assert [p.name for p in (own / "creatures").iterdir()] == [name]
+
     def test_without_accounts_there_is_one(self, host):
         app = _app("off")
         first, second = _as(app, None), _as(app, None)
