@@ -55,7 +55,6 @@ from kohakuterrarium.terrarium.creature.host import (
     CreatureBuildInput,
     build_creature,
 )
-from kohakuterrarium.terrarium.creature.host_settings import HostSettings
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.engine.arrivals import Arrivals
 from kohakuterrarium.terrarium.events import (
@@ -95,6 +94,7 @@ from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.limits import Limits, current_limits, limits_of, under
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.terrarium.drive.store.store import DriveRepositoryClosedError
+from kohakuterrarium.terrarium.spawn.host_settings import HostSettings
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.config import TerrariumConfig
