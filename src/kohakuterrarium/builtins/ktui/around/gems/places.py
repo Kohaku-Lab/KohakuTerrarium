@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, Any
 from kohakutui.ui import Picker, Prompt
 
 from kohakuterrarium.builtins.ktui.words import say
-from kohakuterrarium.cli.gem.words import problem
+from kohakuterrarium.studio.gems.words import problem
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell

@@ -74,7 +74,8 @@ def session_dir() -> Path:
 def saved_sessions(limit: int | None = None) -> list[SavedEntry]:
     """The sessions, those the user pinned and then the newest first: what each is about, who
     and how far, on which other machine, when. One that was merged into another is found under
-    that one. Those put away come last and ``apart``. ``limit`` is for each of the two. Blocking.
+    that one. Those put away come last and ``apart``, those of Studio not at all. ``limit`` is for
+    each of the two. Blocking.
     """
     with one_look():
         return _saved_sessions(limit)
@@ -187,7 +188,8 @@ def saved_name(session: str) -> str:
         said = (saved.shown, one_line(saved.shown, 60)) if saved else ()
         return wanted in map(_plain, said)
 
-    for row in listed([file for file in files if fits(entries.of(file))], files):
+    mine = entries.of_user(files)
+    for row in listed([file for file in mine if fits(entries.of(file))], files):
         parts = [saved for part in row.parts if (saved := entries.of(part))]
         about = next((one for one in parts if one.shown), None)
         if fits(about):
@@ -207,16 +209,15 @@ def without(current: str, entries: list[SavedEntry]) -> list[SavedEntry]:
         return entries
     named = normalize_session_stem(session_key(current))
 
-    def is_current(path: str) -> bool:
-        named_so = os.path.normcase(normalize_session_stem(path)) == named
-        return named_so and same_session(path, current)
+    def holds(one: SavedEntry) -> bool:
+        first = Path(one.action)
+        return any(
+            os.path.normcase(normalize_session_stem(path)) == named
+            and same_session(path, current)
+            for path in (first, *(first.with_name(file) for file in one.files))
+        )
 
-    # a team has a file for each of its parts
-    return [
-        one
-        for one in entries
-        if not any(is_current(str(path)) for path in {one.action, *one.files})
-    ]
+    return [one for one in entries if not holds(one)]
 
 
 def damage_in(path: str) -> str:

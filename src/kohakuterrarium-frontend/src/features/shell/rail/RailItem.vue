@@ -1,8 +1,10 @@
 <template>
   <div :draggable="!editingName" class="rail-item group flex items-center gap-2 [@media(pointer:coarse)]:gap-x-1.5 px-3 py-1.5 [@media(pointer:coarse)]:py-0.5 [@media(pointer:coarse)]:min-h-11 hover:bg-warm-300/50 dark:hover:bg-warm-700/50 cursor-pointer" :class="{ 'opacity-70': resuming }" @click="onRowClick" @contextmenu.prevent="openMenu(contextMenuAnchor($event))">
-    <!-- Status dot -->
-    <LookPair v-if="faces.length" :creatures="faces" class="[--look-under:var(--kt-shell-rail)] dark:[--look-under:#272421]"><span class="w-2 h-2 rounded-full shrink-0" :class="statusDot" :data-test="instance.is_live ? 'project-session-running' : undefined" /></LookPair>
-    <span v-else class="w-2 h-2 rounded-full shrink-0" :class="statusDot" :data-test="instance.is_live ? 'project-session-running' : undefined" />
+    <!-- What it does now -->
+    <LookPair v-if="faces.length" :creatures="faces" class="[--look-under:var(--kt-shell-rail)] dark:[--look-under:#272421]"
+      ><span class="flex kt-text-micro"><CreatureMark :state="mark" aria-hidden="true" :data-test="instance.is_live ? 'project-session-running' : undefined" /></span
+    ></LookPair>
+    <span v-else class="w-3 h-3 -mx-0.5 shrink-0 flex items-center justify-center kt-text-caption"><CreatureMark :state="mark" aria-hidden="true" :data-test="instance.is_live ? 'project-session-running' : undefined" /></span>
 
     <div class="flex-1 min-w-0">
       <button type="button" class="block w-full min-w-0 text-left disabled:cursor-wait" :title="shownName" :disabled="resuming" @click.stop="onRowClick">
@@ -16,7 +18,7 @@
         </span>
         <span v-if="away" class="block truncate kt-text-micro text-warm-500" :title="awaySentence(away)" data-test="rail-away">{{ sessionLine(useClusterStore().stoppingOf(instance.saved_name), away) }}</span>
       </button>
-      <WaitingLine :asks="asks" :name="shownName" class="w-full kt-text-micro" @pick="waiting.show" />
+      <WaitingLine :asks="asks" :marked="mark === 'waiting'" :name="shownName" class="w-full kt-text-micro" @pick="waiting.show" />
     </div>
 
     <span v-if="marked?.pinned" class="i-carbon-pin-filled shrink-0 kt-text-micro text-warm-500" role="img" :aria-label="t('marks.pinned')" data-test="session-pinned" />
@@ -29,7 +31,7 @@
     <button type="button" class="[@media(pointer:coarse)]:-ml-1.5 [@media(pointer:coarse)]:-mr-3 w-5 h-5 flex items-center justify-center shrink-0 rounded text-warm-500 hover:bg-warm-300 dark:hover:bg-warm-700" :title="t('lab.rail.turn.actions')" data-test="rail-session-more" @click.stop="openMenu(buttonMenuAnchor($event))"><span class="i-carbon-overflow-menu-horizontal" /></button>
 
     <Teleport to="body">
-      <RailContextMenu v-if="menuPosition" :name="shownName" :position="menuPosition" :instance="instance" :chat-open="chatOpen" :inspector-open="inspectorOpen" @close="menuPosition = null" @toggle-chat="toggleChat" @toggle-inspector="toggleInspector" @detach="onDetach" :marks="marked" @end="endConversation" @leave="keepOf" @mark="mark" />
+      <RailContextMenu v-if="menuPosition" :name="shownName" :position="menuPosition" :instance="instance" :chat-open="chatOpen" :inspector-open="inspectorOpen" @close="menuPosition = null" @toggle-chat="toggleChat" @toggle-inspector="toggleInspector" @detach="onDetach" :marks="marked" @end="endConversation" @leave="keepOf" @mark="setMark" />
     </Teleport>
   </div>
 </template>
@@ -39,10 +41,12 @@ import { resumeLabel } from "@/platform/api/resumeProgress"
 import { computed, ref } from "vue"
 import { ElMessage, ElMessageBox } from "element-plus"
 
+import CreatureMark from "@/design/CreatureMark.vue"
 import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
 import { useWaitingToast } from "@/features/cluster/away/useWaitingToast"
 import { MARKS } from "@/features/history/list/markEntries"
 import { whenLabel } from "@/features/history/list/historyRows"
+import { allStopped } from "@/features/session/model/creatures"
 import InlineName from "@/design/InlineName.vue"
 import RailContextMenu from "@/features/shell/rail/RailContextMenu.vue"
 import LookPair from "@/features/looks/figure/LookPair.vue"
@@ -94,16 +98,12 @@ const marked = computed(() => (savedName.value ? { pinned: marks.isPinned(savedN
 const waiting = useWaiting()
 const asks = computed(() => (runtimeTarget.value ? asksOf(waiting.items.value, runtimeTarget.value) : []))
 const faces = computed(() => (facesShown.value ? (props.instance.creatures || []).filter((one) => one.look) : []))
-const statusDot = computed(() => {
-  if (!props.instance.is_live) return "bg-warm-400"
-  if (turnState.value === "failed") return "bg-coral"
-  return (
-    {
-      running: "bg-aquamarine",
-      paused: "bg-amber",
-      errored: "bg-coral",
-    }[props.instance.status] ?? "bg-warm-400"
-  )
+const MARKS_OF_TURNS = { running: "processing", waiting: "waiting", outage: "outage", failed: "error" }
+/** The state its mark shows: what its turn does, else idle. */
+const mark = computed(() => {
+  if (!props.instance.is_live || allStopped(props.instance)) return "stopped"
+  if (props.instance.status === "errored") return "error"
+  return MARKS_OF_TURNS[turnState.value] || "idle"
 })
 /** Of a team that rests here while a part of it is away: which machines, as nobody knows whether that part rests. */
 const partAway = computed(() => {
@@ -125,12 +125,12 @@ const statusColor = computed(
     "text-warm-500",
 )
 
-function mark(id) {
+function setMark(id) {
   void marks.mark(namesOf(savedName.value, props.session?.parts), MARKS[id])
 }
 
 function runMenuChoice(id) {
-  if (MARKS[id]) return mark(id)
+  if (MARKS[id]) return setMark(id)
   switch (id) {
     case "toggle-chat":
       return void toggleChat()

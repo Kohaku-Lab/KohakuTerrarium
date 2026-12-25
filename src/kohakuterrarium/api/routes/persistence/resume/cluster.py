@@ -42,6 +42,7 @@ from kohakuterrarium.studio.node.sessions.here import paths_here
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions.cluster.fold import home_member
 from kohakuterrarium.studio.sessions.handles import Session
+from kohakuterrarium.studio.sessions.left_out import known_there
 from kohakuterrarium.studio.sessions.lifecycle import now_iso, register_session_meta
 from kohakuterrarium.terrarium.multi_node.claims import IdClaim, choose_for_saved
 from kohakuterrarium.terrarium.multi_node.cluster import session_scope
@@ -519,6 +520,7 @@ async def resume_cluster(
                     mirror=service.mirror,
                     cut=cut,
                     goes_on=goes_on_at(service, graph_of(member), member.on_node),
+                    known_parts=await known_there(service, paths[member.sid]),
                     bring=bringing_pictures(
                         service, service.mirror, work, paths[member.sid], member.on_node
                     ),

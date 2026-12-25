@@ -24,6 +24,7 @@ from kohakuterrarium.builtins.ktui.palette.also import SECTIONS as SECTION_WORDS
 from kohakuterrarium.builtins.ktui.palette.elsewhere import elsewhere
 from kohakuterrarium.builtins.ktui.palette.entry import COMMAND, Entry
 from kohakuterrarium.builtins.ktui.settings import shown_item
+from kohakuterrarium.builtins.ktui.signs import ASKS
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.builtins.module_words import ModuleWords, together
 from kohakuterrarium.utils.language import system_language
@@ -49,6 +50,7 @@ def entries(shell: "KtuiShell") -> list[Entry]:
         creatures,
         before,
         running,
+        left,
         stopping,
         channels,
         adding,
@@ -82,7 +84,7 @@ def waiting(shell: "KtuiShell") -> list[Entry]:
                 else say("needs you")
             ),
             action=f"waiting:{p.id}",
-            icon="!",
+            icon=ASKS,
             tone="attention",
         )
         for p in shell.interactions.items
@@ -114,6 +116,20 @@ def creatures(shell: "KtuiShell") -> list[Entry]:
             )
         )
     return out
+
+
+def left(shell: "KtuiShell") -> list[Entry]:
+    """The conversations of the creatures that are not in the session any more."""
+    return [
+        Entry(
+            name=name,
+            about=say("read what it said"),
+            kind=say("left"),
+            action=f"left:{name}",
+            icon="○",
+        )
+        for name in shell.gone.names()
+    ]
 
 
 def before(shell: "KtuiShell") -> list[Entry]:

@@ -39,6 +39,7 @@ from kohakuterrarium.builtins.ktui.asked.card import (
 )
 from kohakuterrarium.builtins.ktui.change import drawn
 from kohakuterrarium.builtins.ktui.pending import Pending, clip_rows
+from kohakuterrarium.builtins.ktui.signs import ASKS
 from kohakuterrarium.builtins.ktui.words import many, say
 from kohakuterrarium.builtins.plugins.permgate.asking import LET_THROUGH
 from kohakuterrarium.modules.output.event import OutputEvent, UIReply
@@ -409,7 +410,7 @@ class Interactions:
         self._told_keys = self._keys()
         spec = Cell(
             role="system",
-            icon="!",
+            icon=ASKS,
             title=pending.title,
             detail=" · ".join(
                 p for p in (self._who(pending), self._place(pending)) if p

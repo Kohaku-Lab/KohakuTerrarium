@@ -18,6 +18,7 @@ from collections.abc import (
     Collection,
     Iterable,
     Iterator,
+    Mapping,
 )
 from contextlib import AbstractAsyncContextManager, nullcontext
 from pathlib import Path
@@ -272,12 +273,13 @@ class Terrarium:
         image_repair_confirmation: str | None = None,
         io: str = "none",
         use_all_parts: bool = False,
+        guard_defaults: Mapping[str, Any] | None = None,
     ) -> "Terrarium":
         """Preflight and adopt a saved session into a fresh engine.
 
         ``io`` is the one of :meth:`add_creature`; by default the config's
-        output runs and its input does not. ``use_all_parts`` is the one of
-        :meth:`adopt_session`. A failed preflight cannot create
+        output runs and its input does not. ``use_all_parts`` and
+        ``guard_defaults`` are those of :meth:`adopt_session`. A failed preflight cannot create
         Drive/runtime side effects."""
         return await _resume.resume_new_engine(
             cls,
@@ -292,6 +294,7 @@ class Terrarium:
             image_repair_confirmation=image_repair_confirmation,
             io=io,
             use_all_parts=use_all_parts,
+            guard_defaults=guard_defaults,
         )
 
     async def adopt_session(
@@ -308,6 +311,7 @@ class Terrarium:
         closed_members: Collection[str] = (),
         use_all_parts: bool = False,
         known_parts: Collection[str] = (),
+        guard_defaults: Mapping[str, Any] | None = None,
     ) -> str:
         """Adopt a saved session; ``io`` is the one of :meth:`add_creature`.
 
@@ -316,8 +320,10 @@ class Terrarium:
         ``closed_members`` are creatures that may not resume in their saved folder.
 
         Of a session that this KT did not run, its creatures go without what only the
-        file names: programs, code, addresses, folders. ``use_all_parts`` uses it, from
-        then on; ``known_parts`` are fingerprints that another machine vouches for.
+        file names: programs, code, addresses, folders. Its plugins that check calls
+        stand as for a new creature, which ``guard_defaults`` says by plugin: options,
+        and whether it is ``enabled``. ``use_all_parts`` uses all of the file, from then
+        on; ``known_parts`` are fingerprints that another machine vouches for.
         """
         kwargs = {
             "pwd": pwd,
@@ -337,6 +343,8 @@ class Terrarium:
             kwargs["use_all_parts"] = True
         if known_parts:
             kwargs["known_parts"] = known_parts
+        if guard_defaults:
+            kwargs["guard_defaults"] = guard_defaults
         with under(self.limits_for_new()):
             graph_id = await self.arrivals.run(
                 _resume.resume_into_engine(self, store, **kwargs)
@@ -679,7 +687,7 @@ class Terrarium:
                 store = self._session_stores.get(old_gid)
                 if store is not None and not getattr(store, "_closed", False):
                     store.submit(store.forget_guest, cid)
-            _wiring.install_output_wiring_resolver(self)
+            resolver = _wiring.install_output_wiring_resolver(self)
             # Drop the environment + the graph's Drive manager if the graph went
             # away entirely (a split re-homes the manager instead).
             if old_gid not in self._topology.graphs:
@@ -707,6 +715,7 @@ class Terrarium:
             _lifecycle.apply_split_bookkeeping(self, delta)
             for child in map(self._creatures.get, orphans):
                 self._emit_parent_link(child, "handed_over")
+        await resolver.rests()
         if c.is_running:
             # Input woke it while its session was being copied.
             await c.stop(requested=False)
@@ -1306,6 +1315,7 @@ class Terrarium:
         """Stop a running creature without removing it from the graph."""
         c = self._creature(creature)
         await c.stop()
+        await _wiring.install_output_wiring_resolver(self).rests()
         if self._drive_runtime is not None:
             await self._drive_runtime.on_creature_stopped(c.creature_id)
 

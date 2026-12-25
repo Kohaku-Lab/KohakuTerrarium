@@ -19,7 +19,7 @@ KohakuTerrarium 附帶以下執行期外掛。它們在框架裡沒有任何特�
 | 名稱 | Priority | Hooks | 實作 |
 |------|----------|-------|------|
 | [`sandbox`](#sandbox) | 90 | `pre_tool_execute`、`runtime_services`、`on_load` | 檔案 / 網路 / 子程序能力閘門。 |
-| [`budget`](#budget) | 5 | `pre_llm_call`、`post_llm_call`、`pre_tool_execute`、`post_tool_execute`、`pre_subagent_run`、`get_prompt_content` | 輪次 / 工具呼叫 / 牆鐘預算記帳。 |
+| [`budget`](#budget) | 5 | `on_request`、`pre_llm_call`、`post_llm_call`、`pre_tool_execute`、`post_tool_execute`、`pre_subagent_run`、`get_prompt_content` | 輪次 / 工具呼叫 / 牆鐘 / 金額預算記帳。 |
 | [`repeat_guard`](#repeat_guard) | 10 | `pre_tool_execute`、`post_tool_execute`、`on_call_end`、`on_event` | 阻擋一直以同樣方式失敗的工具呼叫；結束反覆發出被拒絕呼叫的輪次。 |
 | [`persistent`](#persistent) | 50 | `contribute_tools`、`contribute_user_commands`、`get_prompt_content`、`get_tool_visibility`、`on_event`、`on_turn_end`、`on_interrupt`、`on_compact_end` | `/persistent`：讓 agent 持續處理任務、自行喚醒，直到任務完成的模式。 |
 | [`compact.auto`](#compactauto) | 30 | `post_llm_call`、`on_load` | 在高 Token LLM 呼叫之後觸發 context 壓縮。 |
@@ -241,12 +241,17 @@ plugins:
 | `turn_budget` | `[soft, hard]` ints 或 null | null | LLM 輪次數上限。soft = 警告；hard = 阻擋。hard 為 `0` 時不阻擋，每 `soft` 個輪次再警告一次；其他軸也一樣。 |
 | `tool_call_budget` | `[soft, hard]` ints 或 null | null | 總工具呼叫數上限。 |
 | `walltime_budget` | `[soft, hard]` 秒 或 null | null | 模型呼叫所花秒數的上限；不含工具與等待審批的時間。 |
+| `cost_budget` | `{soft, hard}` 或 `[soft, hard]` 美元，或 null | null | 工作階段可以花的錢，含子代理與壓縮。到 hard 時這一輪結束。 |
 
 到達一個軸的 soft 時，模型會在最新的訊息旁邊讀到提醒。到達 hard 之後，每個工具呼叫和子代理都會被拒絕，訊息會說是哪個軸；模型就用手上有的東西回答，它仍然可以被詢問。同一個回答裡的呼叫是一起開始的，所以只要第一個還有額度，就會全部執行。
+
+到達 `cost_budget` 的 hard 時，這一輪在下一次請求之前結束，執行中的子代理也一樣，並有一行說明上限和已花的錢。使用者可以讓它繼續：那一行下面的按鈕、ktui 裡的 `alt+m` 或 `/more` 會把兩個數字各加上 `hard`，直到高過已花的錢。這會隨工作階段保存，直到 `cost_budget` 改變。在那之前，每則新訊息都會同樣停下。
 
 ### 狀態
 
 用量屬於執行中的外掛實例。修改上限會保留已計入的用量，並為改動的軸重新計算警告；沒有改動的軸保留待發的警告。停用一個軸再啟用時，先前的計數還在，但停用期間的工作不計入。這些計數不隨程序結束或工作階段恢復保存。
+
+金額不在這裡計數：它是 KT 自己對工作階段的記錄，見[費用](../guides/cost.md)，所以恢復之後仍然正確，也包含設上限之前花的錢。不知道價格的或由訂閱支付的不在其中；對話裡的一行、設定和面板會說明。子代理裡的那份外掛把 `cost_budget` 留給它的生物。
 
 ### 範例
 
@@ -257,6 +262,7 @@ plugins:
       turn_budget: [40, 60]
       tool_call_budget: [75, 100]
       walltime_budget: [300, 600]
+      cost_budget: {soft: 4.0, hard: 5.0}
 ```
 
 要停止一直失敗的同一個工具呼叫，請見 [`repeat_guard`](#repeat_guard)。

@@ -80,7 +80,7 @@ from kohakuterrarium.studio.sessions.cluster.fold import (
     home_member,
     naming_member,
 )
-from kohakuterrarium.studio.sessions.live.tracking import kept_by
+from kohakuterrarium.studio.sessions.live.tracking import STUDIO, kept_by
 from kohakuterrarium.terrarium.multi_node.channels import cluster_members_for
 from kohakuterrarium.terrarium.multi_node.clocks import clock_ahead, times_here
 from kohakuterrarium.terrarium.multi_node.record import record_of
@@ -319,13 +319,19 @@ def _dormant_row(
         "last_active": str(row.get("last_active", "") or ""),
         "pwd_change_pending": row.get("pwd_change_pending", False),
         "pwd_change_error": row.get("pwd_change_error"),
-        "kept_by": kept.get(saved_name),
+        "kept_by": kept.get(saved_name) or _of_studio(row),
         "started_by": str(row.get("started_by") or ""),
         "questions": row.get("questions") or [],
         "stop_reason": row.get("stop_reason"),
         "stopped_drives": row.get("stopped_drives") or [],
         "cut_off": row.get("cut_off") or [],
     }
+
+
+def _of_studio(row: dict[str, Any]) -> dict[str, str] | None:
+    """Studio as the keeper of a session it began and goes on with no more."""
+    made = row.get("studio")
+    return {"kind": STUDIO, "id": made["folder"]} if made else None
 
 
 def build_open_session_rows(

@@ -1,7 +1,7 @@
 <template>
   <section class="kt-prompt kt-v2-b flex flex-col min-h-0 rounded-[14px] border border-amber/50 shadow-lg text-warm-800 dark:text-warm-100" role="group" :aria-labelledby="item.awayAt && approval ? `${titleId} ${laterId}` : titleId" :data-test="`prompt-${item.key}`">
     <div class="shrink-0 min-h-11 flex items-center gap-2 pl-3 pr-0.5 kt-text-emphasis">
-      <span class="i-carbon-warning-alt text-amber shrink-0" />
+      <span class="shrink-0" :class="ASKS_SIGN" />
       <h3 :id="titleId" class="flex-1 min-w-0 py-2 kt-text-emphasis leading-[1.3125rem] font-normal"><PromptTitle :item="item" wrap /></h3>
       <button v-if="collapsible" type="button" class="w-11 h-11 pr-1.5 shrink-0 flex items-center justify-end rounded-xl text-warm-500 active:bg-warm-200/60 dark:active:bg-warm-800" :aria-label="t('touch.ask.collapse')" data-test="prompt-collapse" @click="$emit('collapse')"><span class="i-carbon-chevron-down" /></button>
     </div>
@@ -33,6 +33,7 @@
 <script setup>
 import { computed, useId } from "vue"
 
+import { ASKS_SIGN } from "@/design/signs"
 import WholeWords from "@/design/text/WholeWords"
 import { UIEventBlock } from "@/features/chat/message/lazyBlock"
 import PromptTitle from "@/features/shell/waiting/PromptTitle.vue"

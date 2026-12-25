@@ -1,16 +1,6 @@
 """``scripts/bundle_docs.py``: the documentation that goes into the wheel."""
 
-import importlib.util
-from pathlib import Path
-
-SCRIPT = Path(__file__).parents[3] / "scripts" / "bundle_docs.py"
-
-
-def _module():
-    spec = importlib.util.spec_from_file_location("bundle_docs", SCRIPT)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+from tests.helpers.scripts import ROOT, load_script
 
 
 def test_every_language_is_copied_without_dev_and_old_pages_go(tmp_path):
@@ -24,12 +14,12 @@ def test_every_language_is_copied_without_dev_and_old_pages_go(tmp_path):
     (target / "en/guides").mkdir(parents=True)
     (target / "en/guides/gone.md").write_text("old")
 
-    _module().bundle(docs, target)
+    load_script("scripts/bundle_docs.py").bundle(docs, target)
 
     found = {p.relative_to(target).as_posix() for p in target.rglob("*") if p.is_file()}
     assert found == {"en/guides/a.md", "en/concepts/x/b.md", "zh-TW/guides/a.md"}
 
 
 def test_the_wheel_takes_them():
-    text = (SCRIPT.parents[1] / "pyproject.toml").read_text(encoding="utf-8")
+    text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
     assert '"bundled_docs/**/*"' in text

@@ -9,7 +9,7 @@
   </ReturnFailed>
   <p v-else-if="keptLine" class="m-0 mb-1.5 flex items-center gap-2 kt-text-caption text-warm-500" role="status" data-test="kept-as-of"><span class="shrink-0 i-carbon-cloud-offline" />{{ keptLine }}</p>
   <div v-else-if="cutOff" class="kt-tap mb-1.5 flex items-center gap-2 px-2.5 py-1.5 kt-v2-b rounded-lg bg-amber/10 border border-amber/30 kt-text-caption" role="status" data-test="turn-cut-off">
-    <span class="i-carbon-warning-alt text-amber shrink-0" />
+    <span class="shrink-0" :class="ASKS_SIGN" />
     <span class="min-w-0 text-amber-shadow dark:text-amber-light">{{ t("node.goOnAsk") }}</span>
     <button type="button" class="ml-auto shrink-0 px-2.5 py-0.5 rounded-md bg-iolite text-white font-medium hover:bg-iolite-shadow disabled:opacity-60" :disabled="asking" data-test="turn-go-on" @click="goOn">{{ t("node.goOn") }}</button>
   </div>
@@ -19,6 +19,7 @@
 import { computed, ref, watch } from "vue"
 import { ElMessage } from "element-plus"
 
+import { ASKS_SIGN } from "@/design/signs"
 import { creatureOfTab } from "@/features/session/model/phone/phoneModel"
 import { fileNoteText } from "@/features/chat/message/row/fileNoteText"
 import ReturnFailed from "@/features/cluster/away/ReturnFailed.vue"

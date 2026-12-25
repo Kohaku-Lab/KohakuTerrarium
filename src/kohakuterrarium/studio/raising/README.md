@@ -34,7 +34,12 @@ raising/
   user picked, both ask.
 - The timers and schedules of the trial wake nobody: its session has `clock_rests`
   (`core/trigger_manager.py`). `look` tells when each is due, and `wake` sends what one sends
-  then. A conversation that has ended is a session like any other.
+  then.
+- Every session here has the mark `started_by` with the kind `studio` in its metadata, for as long
+  as its file exists. By it alone (`is_studios` of `persistence/session_index/only.py`) the lists,
+  searches and counts of saved sessions leave it out unless they are asked for it with
+  `Only(studio=True)`; the use of all of them is one line (`usage/spent.py`). A copy the user makes
+  of one has no mark and is theirs.
 - `work_in` of the keeper is what the folder button of the page does. The keeper asks which
   folder first (`ask` with `folder`); the tool itself asks nothing more.
 - `try_creature` runs in the trial of the user and leaves it alone while it answers them.

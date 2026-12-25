@@ -44,14 +44,21 @@ async def use_all_parts(service: Any, session_id: str, open_saved: Any) -> str:
     return session_id
 
 
-async def known_there(service: Any, node: str, path: Path) -> Collection[str]:
-    """The parts of a session that the worker ``node``, which ran it, knows."""
-    if node not in getattr(service, "connected_nodes", tuple)():
-        return ()
+async def known_there(service: Any, path: Path) -> list[str]:
+    """The parts of a saved session that the connected workers which ran it know."""
+    if not (nodes := getattr(service, "connected_nodes", tuple)()):
+        return []
     meta = await asyncio.to_thread(read_session_meta, path, keys=(OWN_PARTS,))
     said = meta.get(OWN_PARTS)
     if not isinstance(said, Mapping) or not said:
-        return ()
+        return []
+    answers = await asyncio.gather(*(_sealed_by(service, one, said) for one in nodes))
+    return sorted({part for answer in answers for part in answer})
+
+
+async def _sealed_by(
+    service: Any, node: str, said: Mapping[str, Any]
+) -> Collection[str]:
     try:
         asked = {"said": dict(said)}
         return await service.node_call("sessions.sealed_parts", asked, node=node)
