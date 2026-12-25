@@ -99,6 +99,7 @@ export default {
   "common.terrarium": "生态瓶",
   "common.theme": "主题",
   "common.view": "查看",
+  "common.showTyped": "显示输入的内容",
   "common.more": "更多",
 
   "sessions.loading": "正在加载会话...",

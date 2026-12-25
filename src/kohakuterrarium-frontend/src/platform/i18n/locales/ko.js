@@ -68,6 +68,7 @@ export default {
   "common.terrarium": "테라리움",
   "common.theme": "테마",
   "common.view": "보기",
+  "common.showTyped": "입력한 내용 보기",
   "common.more": "더 보기",
 
   "sessions.loading": "세션 불러오는 중...",

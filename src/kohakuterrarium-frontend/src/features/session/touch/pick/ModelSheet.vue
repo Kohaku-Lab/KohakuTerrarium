@@ -26,6 +26,10 @@
           <span class="flex-1">{{ t("switcher.alsoForNew") }}</span
           ><span class="i-carbon-add text-warm-400" />
         </button>
+        <section v-if="asking.told.value" class="kt-v2-line border-b pb-2" data-test="model-asking">
+          <h3 :class="CAP">{{ sayV2("asking.title", { name: agent }) }}</h3>
+          <AskingChoices :name="agent" :told="asking.told.value" :busy="asking.busy.value" :error="asking.error.value" @choose="asking.choose" />
+        </section>
         <template v-if="recents.length">
           <h3 :class="CAP">{{ t("touch.model.recent") }}</h3>
           <ModelRow v-for="r in recents" :key="r.selector" :name="r.name" :detail="r.detail" :busy="going === r.selector" :disabled="!!going" :data-test="`model-recent-${r.name}`" @click="switchTo(r.selector)" />
@@ -51,10 +55,13 @@ import { computed, onMounted, ref } from "vue"
 import KButton from "@/design/ActionButton.vue"
 import ChoiceRow from "@/design/choice/ChoiceRow.vue"
 import AppSheet from "@/design/sheet/AppSheet.vue"
+import AskingChoices from "@/features/session/asking/AskingChoices.vue"
 import { buildSelector, findEntry, parseSelector, presetsFor, providerList, providerOf } from "@/features/session/model/phone/modelPick"
 import { contextOfCreature, modelOfCreature } from "@/features/session/model/phone/phoneModel"
+import { useAsking } from "@/features/session/model/asking/useAsking"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { creatureNames } from "@/features/session/model/settings/settingsModel"
+import { useV2T } from "@/features/session/model/v2Strings"
 import { switchCreatureModel } from "@/features/session/phone/switchCreatureModel"
 import CurrentModel from "@/features/session/touch/pick/CurrentModel.vue"
 import ModelRow from "@/features/session/touch/pick/ModelRow.vue"
@@ -72,7 +79,7 @@ import { accessOf, selectableRows } from "@/features/models/inventory/modelAcces
 
 /**
  * The model of one creature on a phone: the one in use with its variations,
- * the ones used lately, then all by provider. A tap switches. Without
+ * whether it asks before changes, the models used lately, then all by provider. A tap switches. Without
  * `initialAgent` (in a channel) it asks first whose model it is.
  */
 const props = defineProps({ initialAgent: { type: String, default: "" } })
@@ -87,6 +94,8 @@ const auth = useAuthStore()
 
 const agents = computed(() => creatureNames(ctx.instance.value))
 const agent = ref(agents.value.includes(props.initialAgent) ? props.initialAgent : agents.value.length === 1 ? agents.value[0] : "")
+const sayV2 = useV2T()
+const asking = useAsking(ctx, () => agent.value)
 const current = computed(() => modelOfCreature(ctx.instance.value, ctx.chat, agent.value))
 const query = ref("")
 const picked = ref("")

@@ -250,6 +250,7 @@ async def _start_here(
             start=False,
             settings=lambda built: inherited_settings(caller.agent, built.agent, pwd),
             _admit=admit,
+            _look=place.get("look", ""),
             **spawn_llm_args(choice, model.selector, model.live),
         )
     except GroupToolError as exc:

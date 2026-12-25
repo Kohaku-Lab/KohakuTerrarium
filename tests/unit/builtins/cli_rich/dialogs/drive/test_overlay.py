@@ -353,7 +353,7 @@ async def test_no_engine_shows_unavailable_message():
 
 
 @pytest.mark.asyncio
-async def test_new_goal_mode_creates_manual_goal_for_scoped_creature():
+async def test_new_goal_mode_creates_goal_for_scoped_creature():
     svc = ScriptedService([])
     h = Harness(svc)
     h.overlay.handle_text("n")
@@ -369,7 +369,7 @@ async def test_new_goal_mode_creates_manual_goal_for_scoped_creature():
     _, request, graph_id, actor, operator = created[0]
     assert request.kind == "goal"
     assert request.spec["objective"] == "ship it"
-    assert request.spec["autonomy"] == "manual"
+    assert request.spec["autonomy"] == "continue_when_ready"
     assert request.assignee_creature_id == "c1"
     assert graph_id == "g1" and actor == USER and operator is True
     assert h.overlay.mode == "list"

@@ -1,4 +1,4 @@
-import { computed, ref } from "vue"
+import { computed, ref, toRaw } from "vue"
 
 export const CHAT_RENDER_UNIT_BUDGET = 1000
 export const CHAT_RENDER_MESSAGE_LIMIT = 200
@@ -119,10 +119,11 @@ const viewStates = new WeakMap()
  * reader was at; `slowSteps` counts how often this computer took long to mount rows.
  */
 export function chatViewState(chat) {
-  let state = viewStates.get(chat)
+  const key = toRaw(chat)
+  let state = viewStates.get(key)
   if (!state)
     viewStates.set(
-      chat,
+      key,
       (state = {
         scrollPositions: new Map(),
         windowStarts: new Map(),

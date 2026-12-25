@@ -20,9 +20,9 @@ what was spent, knowing what spends it, and setting limits.
 | Tokens and estimated cost by model, since KT started | **Lab** → **Open stats** → **Tokens** | | |
 | Tokens per turn of a saved session | **History** → **View** → **Cost** | | |
 | What was used since you were last here, by session | The line at the foot of the **Lab** | | |
-| What all sessions used in the last days | | | `kt usage`, `kt usage 30` |
-| What a [Gems](gems.md) used, with the sessions it started | Its page, below its name | | |
-| What is left of a Codex or Grok subscription | Settings → **Providers** | | `kt usage` |
+| What all sessions used in the last days | | `/usage` | `kt usage`, `kt usage 30` |
+| What a [Gems](gems.md) used, with the sessions it started | Its page, below its name | `/usage` | |
+| What is left of a Codex or Grok subscription | Settings → **Providers** | `/usage` | `kt usage` |
 | A cheaper model | [Models and keys](models-and-keys.md) | `/model` | `kt model default <name>` |
 | A cheaper model for compaction | Settings → **Models** → **Model for compaction** | In full screen: Settings → **Model for compaction** | |
 | Summarize a long conversation before the cache runs out | Settings → **Models** → **Compact while idle** | In full screen: Settings → **Compact while idle** | `kt config compaction set when_idle on` |
@@ -70,7 +70,7 @@ Without being asked:
 |---|---|---|
 | **[Gems](gems.md)** | They wake at the times of their rhythm, at a time they chose, and for news of sessions | The rhythm, plus `calm_wakes_per_hour` (6) for news |
 | **Timers and schedules** | At their times | Once per time; an interval counts from the end of the last turn |
-| **[Drives](goal.md)** with `continue_when_ready` | When their last turn ends | One turn after another; after two that got nothing done the pause grows from a minute to an hour |
+| **[Drives](goal.md)** with a goal, unless `autonomy=manual` | When their last turn ends | One turn after another; after two that got nothing done the pause grows from a minute to an hour |
 | **[Creatures wired in a circle](terrariums.md#creatures-wired-in-a-circle)** | At every turn end of the other | Until one has nothing to say; from the third round on both are told of the circle |
 | **Compaction** | When the context fills up | Once in 30 seconds; after failures the pause grows to 10 minutes |
 | **[Compact while idle](sessions.md#compact-while-idle)**, off at first | About a minute before the provider's cache of a long conversation runs out | Once in each idle time, and only if that is cheaper than coming back to all of it |

@@ -248,7 +248,7 @@ def _render_create(overlay: "DriveOverlay") -> RenderableType:
     return Group(
         Text(
             f"  {say('New drive for {name}', name=overlay.creature_label())} "
-            f"({say('autonomy=manual: one turn now; /goal resume wakes the next')}):",
+            f"({say('goes on by itself until it is reached; /goal pause holds it')}):",
             style="bold",
         ),
         Text(""),

@@ -1,6 +1,14 @@
 """The keys: what the last line, the notices and the list of all keys say."""
 
 WORDS = {
+    "before changes": ("更動之前", "更改之前", "変更の前", "변경 전", "vor Änderungen"),
+    "whether the creature asks before it changes something": (
+        "生物更動東西之前會不會先問",
+        "生物更改东西之前会不会先问",
+        "変更の前に確認するかどうか",
+        "크리처가 바꾸기 전에 물을지 여부",
+        "ob die Kreatur vor Änderungen fragt",
+    ),
     "F2 to answer": (
         "按 F2 回答",
         "按 F2 回答",
@@ -15,6 +23,7 @@ WORDS = {
         "enter 또는 F2로 답하기",
         "enter oder F2 zum Antworten",
     ),
+    "continue": ("繼續", "继续", "続ける", "계속하기", "Fortsetzen"),
     "actions": ("操作", "操作", "操作", "메뉴", "Aktionen"),
     "add creature": (
         "新增生物",

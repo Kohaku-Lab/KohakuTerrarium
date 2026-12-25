@@ -137,7 +137,7 @@ def test_a_team_that_is_killed_twice_loses_nothing_and_hears_it_once(tmp_path):
             "kind": "goal",
             "title": "Paint",
             "assignee_creature_id": found["painter"]["creature_id"],
-            "spec": {"objective": "PAINT the shed"},
+            "spec": {"objective": "PAINT the shed", "autonomy": "manual"},
         }
         server.post(f"/api/sessions/{session_id}/drives", drive)
         _type(server, "writer", "GO writer")

@@ -142,8 +142,8 @@ Reading words needs Microsoft's Visual C++ runtime, which most computers have. W
 missing, the row in the settings links to Microsoft's installer; all else works without it.
 
 When something does not get through, the creature is told so and what to use instead. It is
-also told when nothing is seen to change after it typed or pressed a key. An input method
-that is on, such as Bopomofo, does not get in the way of what it types.
+also told when nothing was seen to change within 1.5 seconds after it typed or pressed a
+key. An input method that is on, such as Bopomofo, does not get in the way of what it types.
 
 - **Its own programs first.** It works in the programs it opened. It also sees which
   windows you have open, and when you ask for one, as in "change this picture in my
@@ -219,8 +219,9 @@ see it on your monitors; you watch it, and work in it yourself, under **Screen**
 chat.
 
 **Open the seat** in **Settings > Computer and browser** opens it: Windows asks for an administrator
-the first time, then for your Windows password, not the PIN. KohakuTerrarium never sees the
-password. A creature cannot open the seat; when it is closed, it is told that only you can.
+the first time, then for your Windows password, not the PIN, unless it still has it from your
+own sign-in. You can type at once: its question has the keyboard. KohakuTerrarium never sees the password. A creature cannot open the seat; when it
+is closed, it is told that only you can.
 
 Know this before you open it:
 
@@ -229,7 +230,9 @@ Know this before you open it:
 - **Windows Home does not have it.**
 - **One seat per computer.** One creature at a time uses it, and one KohakuTerrarium.
 - **No restart or shutdown while it is open.** Sign the seat out first.
-- **The password again** after each restart of the computer, and perhaps after sleep.
+- **The password again**, perhaps, after each restart of the computer and after sleep.
+- **An account that is no administrator** gets back into a seat that lost its connection only
+  as a member of the group Remote Desktop Users. Otherwise sign the seat out and open it anew.
 - **Programs that start with Windows** start there once more and need memory.
 - **Questions of Windows for an administrator** cannot be answered there.
 

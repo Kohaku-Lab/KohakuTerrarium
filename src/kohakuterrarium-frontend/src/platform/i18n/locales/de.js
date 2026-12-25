@@ -71,6 +71,7 @@ export default {
   "common.terrarium": "Terrarium",
   "common.theme": "Design",
   "common.view": "Ansehen",
+  "common.showTyped": "Eingabe zeigen",
   "common.more": "Mehr",
 
   "sessions.loading": "Sitzungen werden geladen…",

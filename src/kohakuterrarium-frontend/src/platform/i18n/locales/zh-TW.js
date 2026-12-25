@@ -86,6 +86,7 @@ export default {
   "common.terrarium": "生態瓶",
   "common.theme": "主題",
   "common.view": "檢視",
+  "common.showTyped": "顯示輸入的內容",
   "common.more": "更多",
 
   "sessions.loading": "正在載入工作階段...",

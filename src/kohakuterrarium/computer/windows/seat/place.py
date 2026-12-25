@@ -66,6 +66,7 @@ TOLD_CLOSED = (
     "password, in Settings > Computer and browser"
 )
 ASKS_ADMINISTRATOR, ASKS_PASSWORD = "asking an administrator", "asking for the password"
+CLICK_FIRST = "asking for the password, after a click into its field"
 CODE = Path(__file__).parents[4]
 PYTHON = getattr(sys, "_base_executable", sys.executable)
 # Read by the Python in the seat, which gets no environment of KohakuTerrarium.
@@ -164,7 +165,7 @@ class SeatPlace:
         report(ASKS_ADMINISTRATOR)
         await allow_seats(True)
         report(ASKS_PASSWORD)
-        await self.holder.connect()
+        await self.holder.connect(lambda: report(CLICK_FIRST))
         if (runtime := runtime_for_here()) is not None and not self.reader.there:
             await self.reader.get(runtime, report)
 

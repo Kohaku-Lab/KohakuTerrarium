@@ -95,6 +95,23 @@ def _record(**spec):
 
 class TestGoalRegistration:
 
+    @pytest.mark.parametrize(
+        ("before", "given", "kept"),
+        [
+            (None, {}, "continue_when_ready"),
+            (None, {"autonomy": "manual"}, "manual"),
+            # A change that leaves it out does not turn a goal into the other kind.
+            ({"autonomy": "manual"}, {}, "manual"),
+            ({"autonomy": "continue_when_ready"}, {}, "continue_when_ready"),
+            # Stored before the field was written down: one turn per wake.
+            ({}, {}, "manual"),
+            ({}, {"autonomy": "continue_when_ready"}, "continue_when_ready"),
+        ],
+    )
+    def test_a_stored_goal_says_whether_it_goes_on(self, before, given, kept):
+        spec = GoalDriveRegistration().fill_spec({"objective": "x", **given}, before)
+        assert spec == {"objective": "x", "autonomy": kept}
+
     def test_readiness_honors_autonomy(self):
         reg = GoalDriveRegistration()
         manual = reg.readiness(_record(autonomy="manual"), {}, None)

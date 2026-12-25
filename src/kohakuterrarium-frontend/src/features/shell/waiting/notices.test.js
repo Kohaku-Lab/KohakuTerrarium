@@ -91,6 +91,23 @@ it("tells of a new question in a session nobody opened, once, and leads there", 
   expect(told[2].summary).toBe(i18n.t("touch.ask.do.write", { what: "notes.md" }))
 })
 
+it("tells of one restart once, however many sessions it cut off, and leads to the list", async () => {
+  const cut = (id) => ({
+    ...row(id),
+    cut_off: [{ id: "cut_off:b1", creatures: ["ada", "bob"], at: 5 }],
+  })
+  await list(row("g1"), row("g2"), row("g3"))
+  await list(cut("g1"), cut("g2"), row("g3"))
+  await list(cut("g1"), cut("g2"), cut("g3"))
+  expect(told.map((edge) => edge.eventId)).toEqual(["cut_off:b1"])
+  expect(told[0].body).toBe(useI18n().t("node.cutOff.toldMany", { n: 2 }))
+  // It is over when the last of them goes on.
+  await list(row("g1"), cut("g2"), row("g3"))
+  expect(useWaiting().isOver("cut_off:b1", "g1")).toBe(false)
+  await list(row("g1"), row("g2"), row("g3"))
+  expect(useWaiting().isOver("cut_off:b1", "g1")).toBe(true)
+})
+
 it("has what an agent that manages KT from outside asks, tells of it and leads to its page", async () => {
   const asked = (...ids) => {
     const questions = ids.map((id) => ({

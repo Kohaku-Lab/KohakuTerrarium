@@ -26,8 +26,8 @@
           <div class="flex flex-col gap-1">
             <label class="kt-text-body text-warm-500">{{ t("edit.autonomy") }}</label>
             <el-select :aria-label="t('edit.autonomy')" v-model="goal.autonomy" size="small" class="w-full" data-testid="goal-autonomy">
-              <el-option value="manual" :label="t('edit.autonomy.manual')" />
               <el-option value="continue_when_ready" :label="t('edit.autonomy.continue_when_ready')" />
+              <el-option value="manual" :label="t('edit.autonomy.manual')" />
             </el-select>
           </div>
           <div class="flex flex-col gap-1">
@@ -151,7 +151,7 @@ const goal = reactive({
   objective: "",
   criteriaText: "",
   constraintsText: "",
-  autonomy: "manual",
+  autonomy: "continue_when_ready",
   completion_policy: "self_propose",
   max_turns: null,
   max_tool_calls: null,
@@ -224,7 +224,7 @@ function loadGoal(spec) {
   goal.objective = s.objective || ""
   goal.criteriaText = (s.success_criteria || []).join("\n")
   goal.constraintsText = (s.constraints || []).join("\n")
-  goal.autonomy = s.autonomy || "manual"
+  goal.autonomy = s.autonomy || (spec ? "manual" : "continue_when_ready")
   goal.completion_policy = s.completion_policy || "self_propose"
   goal.max_turns = budgets.max_turns ?? null
   goal.max_tool_calls = budgets.max_tool_calls ?? null

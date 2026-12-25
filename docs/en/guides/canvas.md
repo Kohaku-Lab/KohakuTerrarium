@@ -19,17 +19,17 @@ version, and you can go back to any of them.
 |---|---|---|---|
 | Open the canvas | A pearl's card in the chat, or the canvas button with the number above the composer | | |
 | Have something made | Ask for it in the chat | Ask for it in the chat | |
-| Find what was made in any session | The page **Pearls**, after History in the sidebar | | |
-| Open a pearl without the chat of its session | Its card on the page **Pearls**, or **Open by itself** at the top of the canvas | | |
+| Find what was made in any session | The page **Pearls**, after History in the sidebar | `/pearls` | |
+| Open a pearl without the chat of its session | Its card on the page **Pearls**, or **Open by itself** at the top of the canvas | `/pearls` → the pearl: its text; `b` opens it in the browser | |
 | Change a pearl yourself | The pencil on the canvas (**Edit**) | | |
-| Delete a pearl | **More** → **Delete** on the canvas, or the bin on its card on the page **Pearls** | | |
+| Delete a pearl | **More** → **Delete** on the canvas, or the bin on its card on the page **Pearls** | `/pearls` → the pearl → `d` | |
 | Put a code block on it | **Open in canvas** on the block | | |
 | Switch it off or on for a running creature | `/plugin disable ui.apps` in its chat | the same | |
 | Give it to a creature in every client | **Studio** → the creature → **What it can do** | | `canvas` under `tools:` in its config |
 
 It is on by default. The creatures of `kt-biome` can also make pearls while you talk to them in the
-terminal; ktui does not draw them; the line of the call says where to see them: the address of the
-KT server, or `kt serve` and then the page **Pearls**.
+terminal. In ktui, `/pearls` lists those of every session: a document or code is read there, with its
+older versions, and `b` opens a page or a drawing in the browser.
 
 ## What a pearl can be
 

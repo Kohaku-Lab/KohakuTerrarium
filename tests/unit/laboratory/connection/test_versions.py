@@ -54,7 +54,6 @@ ASKED_OF_HOSTS = {
     "1.1": {
         "studio.identity": "get_api_key get_codex_token get_compact_model"
         " get_default_model get_profile get_session_summary",
-        "studio.settings": "ask_again",
         "terrarium.broadcast": "heard_in hears hears_less inject subscribe"
         " unsubscribe",
         "terrarium.group": "act call_off drives files is_awaited machines parts"
