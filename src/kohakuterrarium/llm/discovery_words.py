@@ -66,8 +66,8 @@ WORDS: Table = {
     REFUSED: (
         "供應商拒絕給出模型清單。檢查它的位址和設定。",
         "供应商拒绝给出模型列表。检查它的地址和设置。",
-        "プロバイダーがモデル一覧を拒否しました。アドレスと設定を確かめてください。",
-        "제공자가 모델 목록을 거부했습니다. 주소와 설정을 확인하세요.",
+        "プロバイダーがモデル一覧の提供を拒否しました。アドレスと設定を確かめてください。",
+        "제공자가 모델 목록 제공을 거부했습니다. 주소와 설정을 확인하세요.",
         "Der Anbieter hat seine Modellliste verweigert. Prüfe seine Adresse und seine Einstellungen.",
     ),
     UNREADABLE: (

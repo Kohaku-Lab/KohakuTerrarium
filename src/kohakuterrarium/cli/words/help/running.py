@@ -204,12 +204,14 @@ WORDS: dict[str, tuple[str, ...]] = {
         "KT 서버 주소(기본값: kt serve의 서버)",
         "Adresse des KT-Servers (Standard: der von kt serve)",
     ),
-    "Address of a KT server whose sessions are shown too": (
-        "另一個 KT 伺服器的位址，它的工作階段也會列出來",
-        "另一个 KT 服务器的地址，它的会话也会列出来",
-        "一覧にセッションを加える KT サーバーのアドレス",
-        "세션을 함께 보여 줄 KT 서버의 주소",
-        "Adresse eines KT-Servers, dessen Sitzungen auch gezeigt werden",
+    "Address of a KT server whose sessions are shown too; with --daemon the one that "
+    "runs the session": (
+        "另一個 KT 伺服器的位址，它的工作階段也會列出來；加上 --daemon 時，工作階段在那裡執行",
+        "另一个 KT 服务器的地址，它的会话也会列出来；加上 --daemon 时，会话在那里运行",
+        "一覧にセッションを加える KT サーバーのアドレス。--daemon と一緒なら、セッションを動かすサーバー",
+        "세션을 함께 보여 줄 KT 서버의 주소. --daemon과 함께 쓰면 세션을 실행할 서버",
+        "Adresse eines KT-Servers, dessen Sitzungen auch gezeigt werden; mit --daemon "
+        "der, der die Sitzung ausführt",
     ),
     "Show this creature first": (
         "先顯示這隻生物",

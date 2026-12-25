@@ -40,6 +40,7 @@ def give(args: argparse.Namespace) -> int:
             GIVER,
             writer=_writer_of(path),
             files=along.files,
+            places=along.places,
         )
         tell(user, made, GIVER)
     except KTError as exc:

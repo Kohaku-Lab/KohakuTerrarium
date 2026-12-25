@@ -5,7 +5,7 @@ A pearl by itself is given in :mod:`kohakuterrarium.api.routes.persistence.pearl
 
 from dataclasses import replace
 
-from fastapi import Depends, HTTPException
+from fastapi import Depends, HTTPException, Request
 
 from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.auth.dependencies import get_current_user
@@ -55,6 +55,7 @@ async def look_before_giving(
 async def give_session_copy(
     session_name: str,
     body: GiveRequest,
+    request: Request,
     user: User = Depends(get_current_user),
     folders: SessionFolders = Depends(get_session_folders),
     service: TerrariumService = Depends(get_service),
@@ -77,12 +78,15 @@ async def give_session_copy(
 
     def give() -> GiveAnswer:
         into = folders_of(person, user)
-        made = give_session(path, into, user.username, files=along.files)
+        coming = {"files": along.files, "places": along.places}
+        made = give_session(path, into, user.username, **coming)
         made = replace(made, pictures=tuple(along.missing), away=along.away)
         tell(person, made, user.username)
         return answer(person, made)
 
-    return await run_in_io_executor(give)
+    made = await run_in_io_executor(give)
+    request.app.state.push.wake(person.id)
+    return made
 
 
 __all__ = ["router"]

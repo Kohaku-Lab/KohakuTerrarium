@@ -619,7 +619,7 @@ tags:
 | Route | Purpose | Takes |
 |---|---|---|
 | `GET /api/push` | The key a browser subscribes with, the devices that get notifications and the ids of those that were switched off. |  |
-| `PUT /api/push/devices` | Send notifications to the browser that asks, also while no page is open. | `{endpoint*, keys*, key*, words, waiting, ended, told, preview, was}` |
+| `PUT /api/push/devices` | Send notifications to the browser that asks, also while no page is open. | `{endpoint*, keys*, key*, words, waiting, ended, told, given, preview, was}` |
 | `DELETE /api/push/devices/{device_id}` | Send a device of the caller nothing any more. |  |
 | `POST /api/push/devices/{device_id}/try` | Send a device a notification now; `trouble` says why that did not work. |  |
 

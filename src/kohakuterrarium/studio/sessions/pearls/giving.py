@@ -29,6 +29,7 @@ from kohakuterrarium.studio.persistence.giving.copies import (
     being_made,
     put_into,
 )
+from kohakuterrarium.studio.persistence.giving.files import data_with_places
 from kohakuterrarium.studio.sessions.giving.along import Taken
 from kohakuterrarium.studio.sessions.giving.reach import Reach
 from kohakuterrarium.studio.sessions.pearls.reading import bytes_of, source_of
@@ -54,6 +55,7 @@ async def give_pearl(
     found, pearl, version = await asyncio.to_thread(_newest, path, creature, pearl_id)
     content = await bytes_of(await source_of(service, path, version))
     names, files, taken = set(), {}, Taken(service, path, reach)
+    data = version.get("data")
     if pearl["kind"] not in PICTURES:
         text = content.decode("utf-8", "ignore")
         for name, artifact in addresses_in(text):
@@ -65,8 +67,9 @@ async def give_pearl(
                 source = None
             if source is not None:
                 files[artifact] = await bytes_of(source)
-        said = pearl["kind"], content, version.get("data")
-        content = await taken.pearl(found["creature"], *said)
+        content = await taken.pearl(found["creature"], pearl["kind"], content, data)
+        if places := taken.along.places.get(found["creature"]):
+            data = data_with_places(data, places)
     artifact = version["artifact"]
     if not own_file(artifact):
         artifact = f"{_PICTURES}/{PurePosixPath(artifact).name}"
@@ -81,7 +84,7 @@ async def give_pearl(
         size=len(content),
         made_by=version["made_by"],
         by=version.get("by") or "",
-        data=version.get("data"),
+        data=data,
         allowed_hosts=version.get("allowed_hosts"),
         surface=pearl["surface"],
     )

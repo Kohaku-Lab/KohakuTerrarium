@@ -32,7 +32,7 @@ tags:
 
 只想用自己的用户运行 worker 时，这些都不需要：不加 `sudo` 运行 `kt service install --client`，就会装一个[登录时启动](laboratory.md#登录时启动工作节点)的 worker。
 
-KohakuTerrarium 也可以装在你自己的家目录里，例如用一行命令安装时就是这样。这时 `sudo` 找不到它，请写完整路径：`sudo ~/.local/bin/kt service install …`。别的用户读不到你的家目录，所以这样装的服务会用你的身分运行，没有自己的用户。
+KohakuTerrarium 也可以装在你自己的家目录里，例如用一行命令安装时就是这样。这时 `sudo` 找不到它，请写完整路径：`sudo ~/.local/bin/kt service install …`。别的用户读不到你的家目录，所以这样装的服务会用你的身份运行，没有自己的用户。
 
 <a id="三种部署模式"></a>
 

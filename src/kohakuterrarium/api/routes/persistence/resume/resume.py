@@ -652,9 +652,14 @@ def _folder_of(service: TerrariumService, path: Path) -> Path:
 
 @opens_for_managers
 async def _open_for_manager(
-    service: TerrariumService, path: Path, node: str | None, work: WorkFolders
+    service: TerrariumService,
+    path: Path,
+    node: str | None,
+    work: WorkFolders,
+    folder: str,
 ) -> None:
     """Resume a saved session on ``node``, or with its team where that was."""
+    wanted = ResumeRequest(on_node=node, **({"pwd": folder} if folder else {}))
     session_dir = _folder_of(service, path)
     path = await when_open(
         lambda: asyncio.to_thread(canonical_resume_path, path, session_dir)
@@ -663,7 +668,7 @@ async def _open_for_manager(
         lambda: _resume_session(
             normalize_session_stem(path),
             object(),
-            ResumeRequest(on_node=node),
+            wanted,
             path,
             session_dir,
             lambda: service,

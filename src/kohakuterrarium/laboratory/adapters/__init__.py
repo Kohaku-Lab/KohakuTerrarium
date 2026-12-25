@@ -5,6 +5,10 @@ and studio code does not depend on Laboratory. They translate APP messages at
 the transport boundary and intentionally contain no subsystem business logic.
 """
 
+from kohakuterrarium.laboratory.adapters.studio.asked_again import (
+    AskAgainEar,
+    AskAgainLink,
+)
 from kohakuterrarium.laboratory.adapters.studio.catalog import (
     StudioCatalogAdapter,
 )
@@ -52,6 +56,8 @@ from kohakuterrarium.laboratory.adapters.terrarium.team_notes import (
 )
 
 __all__ = [
+    "AskAgainEar",
+    "AskAgainLink",
     "StudioCatalogAdapter",
     "StudioDeployAdapter",
     "StudioIdentityAdapter",

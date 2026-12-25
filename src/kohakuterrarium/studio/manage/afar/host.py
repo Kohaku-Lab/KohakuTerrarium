@@ -2,6 +2,7 @@
 
 import asyncio
 from collections.abc import Awaitable, Callable, Collection, Mapping
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -28,9 +29,14 @@ from kohakuterrarium.studio.node.sessions.here import (
     is_session_here,
     paths_here,
 )
+from kohakuterrarium.studio.persistence.ended import end_saved
+from kohakuterrarium.studio.persistence.one_resume import one_end
 from kohakuterrarium.studio.persistence.projects.paths import normalize_node
 from kohakuterrarium.studio.persistence.running import ask_workers, where_running
-from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
+from kohakuterrarium.studio.persistence.viewer.paths import (
+    normalize_session_stem,
+    resolve_session_path,
+)
 from kohakuterrarium.studio.sessions import lifecycle, topology
 from kohakuterrarium.studio.sessions.owner import record_owner
 from kohakuterrarium.studio.sessions.registry import meta_for
@@ -59,8 +65,9 @@ TELL_SECONDS = 10.0
 _BEGINS = "processing_start"
 _TOLD = frozenset({"processing_end", "processing_error", "widget", SESSION_ENDED})
 
-# Resumes the saved session of a file: on the machine that is named, or with its team.
-OpenSaved = Callable[[Any, Path, str | None], Awaitable[None]]
+# Resumes the saved session of a file: on the machine that is named, or with its team;
+# in the folder of that name, if there is one.
+OpenSaved = Callable[[Any, Path, str | None, str], Awaitable[None]]
 # Installs on a machine the packages that a creature, or with True a team, lacks there.
 Bring = Callable[[Any, str, str, bool], Awaitable[list[str]]]
 
@@ -297,6 +304,16 @@ class ManagedAfar:
         except (NodeLostError, RequestAbortedError, RequestTimeoutError) as exc:
             raise ConflictError(lost(node)) from exc
 
+    async def _must_take(self, machine: str) -> None:
+        """Raise unless ``machine`` can take a session of this account now."""
+        open_to_it = await self.machines()
+        if machine in open_to_it:
+            return
+        away = {one["node_id"] for one in record_of(self._service).absent_workers()}
+        what = "is away now" if machine in away else "is no machine that can take it"
+        there = ", ".join(open_to_it) or "none"
+        raise ConflictError(f"{machine} {what}. Others that can take it: {there}")
+
     async def start(
         self,
         *,
@@ -317,14 +334,7 @@ class ManagedAfar:
         and what was ``installed``.
         """
         service = self._service
-        open_to_it = await self.machines()
-        if machine not in open_to_it:
-            away = {one["node_id"] for one in record_of(service).absent_workers()}
-            what = (
-                "is away now" if machine in away else "is no machine kt_start can use"
-            )
-            there = ", ".join(open_to_it) or "none"
-            raise ConflictError(f"{machine} {what}. Others that can take it: {there}")
+        await self._must_take(machine)
         rights = await service.group.spawns.account_rights()
         if folder:
             look = {"root": folder, "depth": 1, "private_closed": False}
@@ -429,19 +439,25 @@ class ManagedAfar:
             if self._asked_for([path], team):
                 await self._there(node, "manage.ungate", graph_id=graph, mark=mark)
 
-    async def resume(self, *, path: str, here: bool = False) -> None:
-        """Resume a saved session on its machine, or on this computer with ``here``.
+    async def end_saved(self, *, path: str) -> None:
+        """End a session that does not run, with its team."""
+        file = Path(path)
+        find = partial(resolve_session_path, session_dir=file.parent, partial=False)
+        async with one_end(file, how="ended"):
+            names = await asyncio.to_thread(end_saved, file, find)
+        settled = {normalize_session_stem(file), *names}
+        record_of(self._service).returns.settle_graphs(settled)
 
-        One that runs already stays as it is, but for ``here``: then it stops first.
+    async def resume(self, *, path: str, on: str = "", folder: str = "") -> None:
+        """Resume a saved session on its machine, or on the machine ``on``.
+
+        One that runs already stays as it is, but where ``on`` is another machine:
+        then it stops first, and runs again where it was if it does not start there.
         """
         file, service = Path(path), self._service
         name = normalize_session_stem(file)
-        if here:
-            await ask_workers(service)
-            running = await where_running(service, file)
-            if running is not None and running[1] != HOST_NODE:
-                await lifecycle.stop_session(service, running[0])
-            await self._open_saved(service, file, HOST_NODE)
+        if on:
+            await self._bring_to(on, file, folder)
             return
         keys = ("on_node", TEAM_KEY)
         meta = await once_open(
@@ -454,7 +470,25 @@ class ManagedAfar:
                 f"again once {owner} is back. The user can also open it from the "
                 "history and choose to go on with it on this computer"
             )
-        await self._open_saved(service, file, None if meta.get(TEAM_KEY) else owner)
+        await self._open_saved(service, file, None if meta.get(TEAM_KEY) else owner, "")
+
+    async def _bring_to(self, machine: str, file: Path, folder: str) -> None:
+        """Have a session run on ``machine``, wherever it runs now."""
+        service = self._service
+        if machine != HOST_NODE:
+            await self._must_take(machine)
+        await ask_workers(service)
+        running = await where_running(service, file)
+        if running is not None:
+            if running[1] == machine:
+                return
+            await lifecycle.stop_session(service, running[0])
+        try:
+            await self._open_saved(service, file, machine, folder)
+        except Exception:
+            if running is not None:
+                await self._open_saved(service, file, running[1], "")
+            raise
 
     # What is told to the managers
 
@@ -529,6 +563,7 @@ _ANSWERS: dict[str, Callable[..., Awaitable[Any]]] = {
     "changed": ManagedAfar.changed,
     "channel": ManagedAfar.channel,
     "coming": ManagedAfar.coming,
+    "end_saved": ManagedAfar.end_saved,
     "machines": ManagedAfar.machines,
     "resume": ManagedAfar.resume,
     "say": ManagedAfar.say,

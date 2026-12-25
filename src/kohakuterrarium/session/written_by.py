@@ -12,10 +12,12 @@ from kohakuterrarium.core.memory.model import CREATURE, USER
 from kohakuterrarium.session.given import WRITTEN_BY
 from kohakuterrarium.session.history.speaker import USER_NAMES
 from kohakuterrarium.session.pearls.record import EVENT_TYPE, is_deletion
+from kohakuterrarium.session.store.events.tally import event_failed
 from kohakuterrarium.session.vault.io import key_text, read_prefix, write_rows
 
 _TYPED = frozenset({"user_input", "user_message", "user_input_injected"})
 _STOP = "activity:interrupt"
+_CALL_ENDS = frozenset({"tool_result", "subagent_result", "subagent_tool"})
 
 
 def sign(store: Any, name: str) -> dict[str, dict[str, Any]]:
@@ -49,6 +51,8 @@ def named_event(event: dict[str, Any], name: str) -> dict[str, Any]:
     match event.get("type"):
         case kind if kind in _TYPED or (kind == _STOP and event.get("stopped_by")):
             return {**event, WRITTEN_BY: event.get(WRITTEN_BY) or name}
+        case kind if kind in _CALL_ENDS and _failed(event):
+            return {**event, WRITTEN_BY: event.get(WRITTEN_BY) or name}
         case kind if kind == EVENT_TYPE:
             if event.get("made_by") != "user" or is_deletion(event):
                 return event
@@ -60,6 +64,11 @@ def named_event(event: dict[str, Any], name: str) -> dict[str, Any]:
         case _ if event.get("channel"):
             return _message_by(event, name)
     return event
+
+
+def _failed(event: dict[str, Any]) -> bool:
+    """Whether a call ended otherwise than it should; the user may have refused it."""
+    return event_failed(event) or event.get("activity") == "tool_error"
 
 
 def _message_by(message: dict[str, Any], name: str) -> dict[str, Any]:

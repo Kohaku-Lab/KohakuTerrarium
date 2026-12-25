@@ -60,7 +60,7 @@ Positional：
 | `--session` | path | 自动 | 要写入的会话文件；相对路径从当前文件夹算起。不给路径时，在会话文件夹里建一个新文件。 |
 | `--no-session` | flag | （无） | 完全不做持久化。 |
 | `--llm` | str |（无）| 这次用哪个模型，配方里的每只生物都适用（例如 `codex/gpt-6.2-sol`、`anthropic/claude-opus-5.6`）。可以连选项一起写，见[配置文件参考](configuration.md#variation-selector)。 |
-| `--mode` | `cli\|plain\|tui\|ktui\|none` | 配置的 I/O | `cli`：在滚动区里的 rich CLI。`tui`：全屏 TUI，recipe 的每只生物与每条频道各有一个标签页。`ktui`：`kt ui` 的前端。`plain`：输入一行行的文字、输出纯文本，不管配置写什么输入与输出；recipe 则由 root（或第一只生物）对话。不给这个选项或给 `none` 时不挂任何界面，由生物自己配置的输入与输出驱动，bot 与监听器需要这样。recipe 里的生物同样使用自己配置的输入，读终端的输入除外。不给选项、在终端里、且没有任何成员带触发器、启动提示或这样的输入时，由 root（或第一只生物）接收输入的文字，除非它自己的 `input` 不是终端类；要看整个团队就给模式。`none` 从不读终端。在终端里，`/exit` 或输入结束会结束运行；没有终端时见下文。 |
+| `--mode` | `cli\|plain\|tui\|ktui\|none` | 配置的 I/O | `cli`：在滚动区里的 rich CLI。`tui`：全屏 TUI，recipe 的每只生物与每条频道各有一个标签页。`ktui`：`kt ui` 的前端。`plain`：输入一行行的文字、输出纯文本，不管配置写什么输入与输出；工具调用前的询问，或队友提出的问题，由下一行回答；recipe 则由 root（或第一只生物）对话。不给这个选项或给 `none` 时不挂任何界面，由生物自己配置的输入与输出驱动，bot 与监听器需要这样。recipe 里的生物同样使用自己配置的输入，读终端的输入除外。不给选项、在终端里、且没有任何成员带触发器、启动提示或这样的输入时，由 root（或第一只生物）接收输入的文字，除非它自己的 `input` 不是终端类；要看整个团队就给模式。`none` 从不读终端。在终端里，`/exit` 或输入结束会结束运行；没有终端时见下文。 |
 | `--add` | 路径或包参照 | （无） | 在同一个图里多加一只生物；和用户加入的其他生物一样是特权。可重复。 |
 | `--channel` | str | （无） | 创建共享频道，图里每只生物都监听也都能发送。可重复。 |
 | `--task` | str | （无） | 让一只生物（或 recipe 的 root）处理这段输入，工作完成后退出。见下文与[在脚本里使用 KT](../guides/scripts.md)。 |
@@ -153,8 +153,8 @@ Positional：
 - 工作节点上的会话也在列表里，并写出它的机器（`在 bay 上`）。它由这台电脑上运行中的 KT（`kt serve`
   或应用）在那个工作节点上恢复，并像 `kt attach` 一样显示在 ktui 里：离开 ktui 后它会继续运行。
   `cli` 与 `plain` 以行内布局开 ktui，`tui` 开全屏；任务和标准输入的每一行也在那里做。`--pwd` 是工作节点上的文件夹。
-  工作节点离线或没有运行 KT 时，会用一句话说明，exit code 为 1。
-- 这台电脑上的 KT 开着的会话，`--task` 或标准输入的每一行会交给那个 KT 做，输出和 exit code 与 `kt run` 相同。
+  工作节点离线或没有运行 KT 时，会用一句话说明，退出码为 `1`。
+- 这台电脑上的 KT 开着的会话，`--task` 或标准输入的每一行会交给那个 KT 做，输出和退出码与 `kt run` 相同。
   会话会继续开着；按 Ctrl+C 会停下这件工作。
 
 ### `kt list`
@@ -195,7 +195,7 @@ kt ui attach [session] [flags]
 |---|---|---|
 | `--llm`、`--log-level`、`--log-stderr` | 启动、`resume` | 同 `kt run`。 |
 | `--session`、`--no-session`、`--add`、`--channel` | 启动 | 同 `kt run`。 |
-| `--daemon` | 启动 | 在这台电脑后台的 KT server 里运行会话。`/exit` 只会离开，会话继续；用 `kt ui attach` 回来。必须给生物或 recipe，不接受 `--add` 与 `--channel`，并忽略 `--session`、`--no-session` 与 `--url`。为此启动的 server 在没有人使用两分钟后会自己停止。 |
+| `--daemon` | 启动 | 在这台电脑后台的 KT server 里运行会话。`/exit` 只会离开，会话继续；用 `kt ui attach` 回来。必须给生物或 recipe，不接受 `--add` 与 `--channel`，并忽略 `--session` 与 `--no-session`。加上 `--url` 时，会话在那个 server 里运行；server 要求登录时会先问你。为此启动的 server 在没有人使用两分钟后会自己停止。 |
 | `--url` | 启动、`attach` | 启动器也会列出它的会话、或 `attach` 要连接的 KT server。默认是 `KT_SERVER_URL`，没有则是这台电脑上的 server。 |
 | `--pwd`、`--last`、`--here`、`--missing-images` | `resume` | 同 `kt resume`。 |
 | `--creature` | `attach` | 先聚焦的生物（没有指定时：root，否则特权生物，否则第一只）。 |
@@ -433,7 +433,7 @@ kt config edit [name]
 
 #### `kt config provider list`
 
-列出每个供应商的名称、类型、身分、自带的工具和地址（Base URL）。
+列出每个供应商的名称、类型、身份、自带的工具和地址（Base URL）。
 
 #### `kt config provider models`
 
@@ -441,7 +441,7 @@ kt config edit [name]
 
 #### `kt config provider add`
 
-会一项一项问：类型、地址（Base URL）、`api_key_env`、供应商的身分，以及要让生物使用哪些供应商自带的工具。类型有 `openai`、`anthropic`、`codex`、`grok-subscription`，以及已安装的包带来的。
+会一项一项问：类型、地址（Base URL）、`api_key_env`、供应商的身份，以及要让生物使用哪些供应商自带的工具。类型有 `openai`、`anthropic`、`codex`、`grok-subscription`，以及已安装的包带来的。
 
 ```
 kt config provider add [name]

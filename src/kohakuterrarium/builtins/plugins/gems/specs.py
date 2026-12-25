@@ -33,7 +33,7 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
                 ),
                 "last": {
                     "type": "integer",
-                    "description": "Exchanges (3) or channel messages (10) to read.",
+                    "description": "Exchanges (3) or channel messages (10).",
                 },
             },
         },
@@ -93,8 +93,8 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
     {
         "name": "kt_change",
         "description": (
-            "Change a session or its graph. Use it when work must stop or change "
-            "shape. Arguments per action: info('gems:change')."
+            "Change a session, its graph or when creatures wake. Use it when work "
+            "must stop, repeat or move. More: info('gems:change')."
         ),
         "parameters": {
             "type": "object",
@@ -108,6 +108,9 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
                         "rename",
                         "model",
                         "switch",
+                        "times",
+                        "move",
+                        "hide",
                         "add_creature",
                         "remove_creature",
                         "channel",
@@ -171,14 +174,14 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
         "parameters": {
             "type": "object",
             "properties": {
-                "item": _text("Id of an entry; empty: a new one."),
+                "item": _text("Id; empty: a new one."),
                 "what": _text("In one sentence."),
                 "state": {
                     "type": "string",
                     "enum": ["idea", "open", "waiting", "done", "dropped"],
                 },
-                "note": _text("Where it stands, or what came out."),
-                "session": _text("Session that works on it; you hear from it."),
+                "note": _text("Where it stands or what came out."),
+                "session": _text("Session working on it; you hear from it."),
                 "wake": _text(
                     "'in 40m', '2026-12-24 09:00', 'tomorrow 09:00', 'daily 08:30', "
                     "'weekdays 08:30', 'weekly mon thu 08:30', 'monthly 5 last 09:00', "
@@ -203,16 +206,25 @@ TOPICS = {
 |---|---|---|
 | interrupt | | ends the turn the creature is in; it keeps its messages |
 | stop | | saves the session and unloads it; a message brings it back |
-| end | | finishes the conversation; it stays in the history |
+| end | | finishes the conversation, also of a saved one; it stays in the history |
+| hide | on? | puts a session away: the lists of the user leave it out; `on: false` brings it back |
+| move | machine, folder? | runs the session on that machine from now on ('this computer' too), saved or not; folder: a full path there, if its own is not there |
 | rename | name | the title the user reads |
 | model | model | the model of that creature |
 | switch | name, on? | a tool, plugin or sub-agent of that creature on or off; permgate makes it ask before it changes something |
+| times | daily_at or hourly_at or every_minutes, days?, prompt, name? | the creature wakes by itself at these times and reads the prompt, such as daily_at "09:00", days "mon thu"; the same name replaces one |
+| times | remove | takes the time with that name away; kt_look at its session names them |
 | add_creature | with, name?, listen?, send? | a creature from the catalog joins the session |
 | remove_creature | with_its_team? | it leaves; with its team if true |
 | channel | name, do?, description?, listen?, send? | creates (or `do: "remove"`) a channel; lists of creatures that listen and send |
 | wire | to, remove? | every answer of the creature goes to another creature of the session |
 
 A creature that joins has no task yet. Write to it with kt_send.
+
+"Make me a creature that does X every morning" is two calls: kt_start with a creature of
+the catalog and X as its task, then times. It wakes as long as its session runs: do not
+stop or end that. An action on a saved session has it run again, but for end, hide and move.
+Deleting a session for good is the user's: hide it, or show where with kt_point.
 """,
     "life": """\
 # How your life runs

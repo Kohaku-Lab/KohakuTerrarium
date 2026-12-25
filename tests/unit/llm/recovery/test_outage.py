@@ -1,5 +1,7 @@
 """Unit tests for :mod:`kohakuterrarium.llm.recovery.outage`: which faults pass, and when."""
 
+from email.utils import formatdate
+
 import httpx
 import pytest
 
@@ -47,6 +49,15 @@ PASSES = {
     "Retry-After": (_Refused(429, headers={"retry-after": "7200"}), 7200),
     "quota, back at a time": (
         _Refused(429, "usage limit reached", resets_at=NOW + 600),
+        600,
+    ),
+    "quota, back at a time of a clock that is an hour behind": (
+        _Refused(
+            429,
+            "usage limit reached",
+            headers={"date": formatdate(NOW - 3600, usegmt=True)},
+            resets_at=NOW - 3000,
+        ),
         600,
     ),
     "quota, back in words": (
