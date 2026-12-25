@@ -665,6 +665,10 @@ async def set_look(
         )
         # The host gives nobody else in the team this look.
         await service.list_creatures(nodes={service.home_of(creature_id)})
+        if chosen and (place := given.get("made_of")) and runs_here(service):
+            # What it is made of may be of this computer, where Studio shows it.
+            kept = {"place": place, "name": given["name"], "look": given["look"]}
+            await ask_here(service, "raising.picked_there", **kept)
         return given
 
 

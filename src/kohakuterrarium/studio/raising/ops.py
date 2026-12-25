@@ -12,7 +12,11 @@ from kohakuterrarium.core.config.load import find_config_file
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.packages.resolve import resolve_any_path
 from kohakuterrarium.studio.raising import sessions
-from kohakuterrarium.studio.raising.faces import faces_given, records_of
+from kohakuterrarium.studio.raising.faces import (
+    faces_given,
+    picked_there,
+    records_of,
+)
 from kohakuterrarium.studio.raising.sessions import KEEPER, TRIAL, Raising
 from kohakuterrarium.terrarium.service.node.registry import node_op
 
@@ -205,16 +209,34 @@ async def back_to_one(
     return {**await raising.look(), "folder": str(raising.folder)}
 
 
+@node_op("raising.went_out")
+async def went_out(service: Any, *, ref: str, folder: str) -> None:
+    """The creature or the team at ``ref`` was sent to another machine, into a folder of
+    the name ``folder``."""
+    source = await asyncio.to_thread(_folder_of, ref)
+    records = await records_of(service.engine)
+    if records.went_out(source, folder):
+        await asyncio.to_thread(records.save)
+
+
+@node_op("raising.picked_there")
+async def picked(service: Any, *, place: str, name: str, look: str) -> None:
+    """The user chose a picture for the creature ``name`` of another machine, which is
+    made of ``place`` there."""
+    await picked_there(service.engine, place, name, look)
+
+
+def _folder_of(ref: str) -> Path:
+    found = resolve_any_path(ref)
+    return found.parent if found.is_file() else found
+
+
 @node_op("raising.faces")
 async def faces(service: Any, *, ref: str) -> dict[str, str]:
     """The pictures of the creature or the team whose config or recipe is at ``ref``, by
     name, "" for a creature; none when Studio never showed it."""
 
-    def folder() -> Path:
-        found = resolve_any_path(ref)
-        return found.parent if found.is_file() else found
-
-    return await Raising(service, await asyncio.to_thread(folder)).faces()
+    return await Raising(service, await asyncio.to_thread(_folder_of, ref)).faces()
 
 
 @node_op("raising.looks")
