@@ -89,7 +89,7 @@ def read_subagent_conversation(
                     if user_side
                     else subagent.is_running
                 ),
-                messages=subagent.conversation.to_messages(),
+                messages=subagent.conversation.to_messages(preserve_pending_tail=True),
                 meta=manager.side_conversation(job_id)[1] if user_side else None,
             )
         fallback = _read_persisted_by_job_id(agent, creature_id, session_id, job_id)
