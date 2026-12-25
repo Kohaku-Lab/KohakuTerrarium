@@ -17,7 +17,7 @@ from kohakuterrarium.builtins.ktui.format import size_text
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
 from kohakuterrarium.core.given.part import part_of
 from kohakuterrarium.llm.message import ImagePart
-from kohakuterrarium.session.machines import HOST_NODE
+from kohakuterrarium.session.machines.holder import HOST_NODE
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.remote_proxies import RemoteAgent

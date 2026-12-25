@@ -21,7 +21,7 @@ from kohakuterrarium.session.store.records.artifacts import (
     resolve_artifact_file,
     was_deleted,
 )
-from kohakuterrarium.utils.file.path import coerce_fs_path
+from kohakuterrarium.utils.file.path import file_reference_path
 from kohakuterrarium.utils.limits import require_open
 from kohakuterrarium.utils.logging import get_logger
 
@@ -89,19 +89,6 @@ def artifact_reference(url: str) -> tuple[str, str] | None:
     ):
         raise ValueError("Invalid artifact session namespace")
     return namespace, unquote(match.group("path"))
-
-
-def file_reference_path(url: str) -> Path | None:
-    """Return the path of a local file URL, excluding files of other computers."""
-    if not isinstance(url, str) or not url.startswith("file://"):
-        return None
-    try:
-        if urlparse(url).netloc.lower() not in ("", "localhost"):
-            return None
-        path = coerce_fs_path(url)
-    except ValueError:
-        return None
-    return None if str(path).startswith(("\\\\", "//")) else path
 
 
 def open_file_path(url: str) -> Path | None:

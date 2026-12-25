@@ -2496,6 +2496,8 @@ const _chatStoreOptions = {
      * @type {Object<string, boolean>}
      */
     processingByTab: {},
+    /** @type {Object<string, boolean>} Whether the last turn of each creature was stopped before its end */
+    stoppedByTab: {},
     modelRecoveryByTab: {},
     // Tab -> the wait for a model's service that does not answer, `{service, at, try, of, who}`.
     outageByTab: {},
@@ -4072,6 +4074,7 @@ const _chatStoreOptions = {
       } else if (data.type === "processing_start") {
         if (source) {
           this.processingByTab[source] = true
+          delete this.stoppedByTab[source]
           delete this._queuedFollowUpByTab[source]
         }
         // Update the streaming-branch target whenever the backend
@@ -4688,6 +4691,7 @@ const _chatStoreOptions = {
       }
 
       if (at === "interrupt") {
+        if (source) this.stoppedByTab[source] = true
         // The agent's controller was cancelled mid-turn (user clicked
         // interrupt, or the backend's flush-after-interrupt promoted
         // buffered events into fresh turns). The FE's queue MUST clear

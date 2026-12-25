@@ -26,7 +26,13 @@ For each function call, return a json object with function name and arguments wi
 <tool_call></tool_call> XML tags:
 <tool_call>
 {{"name": <function-name>, "arguments": <args-json-object>}}
-</tool_call>"""
+</tool_call>
+
+Answer in plain words when that is enough. When you need to {uses} these functions are \
+for, answer with the call alone: it is run at once, and its result is the next message. \
+Never make up a result."""
+# What a small model says it cannot do unless it is told.
+_USES = {"read": "read a file", "bash": "run a command"}
 _RESULT = "<tool_response>\n{}\n</tool_response>"
 _NAME = re.compile(r'"name"\s*:\s*"([^"\\]+)"')
 _ARGUMENTS = re.compile(r'"(?:arguments|parameters)"\s*:\s*')
@@ -46,7 +52,7 @@ def with_calls_in_text(messages: _Messages, tools: list[dict[str, Any]]) -> _Mes
     if not tools and not any(_about_a_call(message) for message in messages):
         return messages
     listed = "\n".join(json.dumps(tool, ensure_ascii=False) for tool in tools)
-    told = _HOW.format(tools=listed)
+    told = _HOW.format(tools=listed, uses=_uses(tools))
     changed: _Messages = []
     for message in messages:
         role = message.get("role")
@@ -69,6 +75,12 @@ def with_calls_in_text(messages: _Messages, tools: list[dict[str, Any]]) -> _Mes
         changed[0] = {**changed[0], "content": _behind(changed[0], first, "")}
         return changed
     return [{"role": "system", "content": told}, *changed]
+
+
+def _uses(tools: list[dict[str, Any]]) -> str:
+    names = {(tool.get("function") or {}).get("name") for tool in tools}
+    known = [use for name, use in _USES.items() if name in names]
+    return " or ".join([*known, "do anything else" if known else "do anything"])
 
 
 def _about_a_call(message: dict[str, Any]) -> bool:

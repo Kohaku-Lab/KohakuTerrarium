@@ -40,12 +40,12 @@ export function provideConversationFiles(ctx, who, { inSide = false } = {}) {
   provideFileMedia(() => fileScope(ctx, who()))
 }
 
-/** Wraps one channel message, so its paths resolve for the creature that sent it. */
+/** Wraps the one row of a channel message, so its paths resolve for the creature that sent it. */
 export const SenderFiles = defineComponent({
   name: "SenderFiles",
   props: { sender: { type: String, default: "" } },
   setup(props, { slots }) {
     provideConversationFiles(useSessionV2(), () => props.sender)
-    return () => slots.default?.()
+    return () => [slots.default?.()].flat()[0]
   },
 })

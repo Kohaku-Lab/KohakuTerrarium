@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it } from "vitest"
 import {
   attentionForScope,
   attentionOverview,
-  waitingAttentionTargets,
   clearAttentionRegistry,
   createAttentionState,
   markAttentionRead,
@@ -13,7 +12,6 @@ import {
   removeAttentionScope,
   restoreAttentionFromHistory,
   subscribeAttentionEdges,
-  totalAttention,
   workForScope,
 } from "./attention"
 
@@ -350,7 +348,7 @@ describe("chat attention", () => {
     publishAttention("graph-b", "root", { ...createAttentionState(), completed: 1 })
 
     expect(attentionForScope("graph-a")).toEqual({ pending: 1, completed: 2 })
-    expect(totalAttention()).toEqual({ pending: 1, completed: 3 })
+    expect(attentionOverview().finished).toBe(3)
 
     let root = createAttentionState()
     let worker = createAttentionState()
@@ -396,7 +394,7 @@ describe("chat attention", () => {
       started: 0,
       completed: 0,
     })
-    expect(totalAttention()).toEqual({ pending: 0, completed: 1 })
+    expect(attentionOverview().finished).toBe(1)
   })
 
   it("rebaselines settled outcomes on restored work without replaying live starts", () => {
@@ -512,10 +510,8 @@ describe("chat attention", () => {
       errors: 1,
     })
     publishAttention("graph-b", "root", { ...createAttentionState(), processing: true })
-    expect(attentionOverview()).toEqual({ waiting: 2, failed: 1, running: 2, finished: 2 })
-    expect(waitingAttentionTargets()).toEqual([{ scope: "graph-a", tab: "helper", pending: 2 }])
+    expect(attentionOverview()).toEqual({ failed: 1, running: 2, finished: 2 })
     clearAttentionRegistry()
-    expect(attentionOverview()).toEqual({ waiting: 0, failed: 0, running: 0, finished: 0 })
-    expect(waitingAttentionTargets()).toEqual([])
+    expect(attentionOverview()).toEqual({ failed: 0, running: 0, finished: 0 })
   })
 })

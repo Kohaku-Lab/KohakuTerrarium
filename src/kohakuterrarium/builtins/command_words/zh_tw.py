@@ -51,8 +51,8 @@ WORDS = {
     "Fork the current session into a new file": "將目前工作階段分支到新檔案",
     "Show available commands": "顯示可用指令",
     "List running jobs for the focused creature": "列出目前這隻生物正在執行的工作",
-    "Show or change the memory: [name] | set <name> <text> | share <name> | keep <name> | delete <name> | clear | from <project>": (
-        "顯示或修改記憶：[名稱] | set <名稱> <內容> | share <名稱> | keep <名稱> | delete <名稱> | clear | from <專案>"
+    "Show or change the memory: [name] | set <name> <text> | share <name> | keep <name> | delete <name> | before <name> | back <name> [number] | clear | from <project>": (
+        "顯示或修改記憶：[名稱] | set <名稱> <內容> | share <名稱> | keep <名稱> | delete <名稱> | before <名稱> | back <名稱> [編號] | clear | from <專案>"
     ),
     "<name>": "<名稱>",
     "<text>": "<內容>",
@@ -256,6 +256,10 @@ WORDS = {
     ),
     # /memory
     "The memory is empty": "記憶是空的",
+    "'{words}' still stands in '{name}'": "「{words}」還出現在「{name}」",
+    "Deleted: {names}. /memory back <name> brings one back": "已刪除：{names}。/memory back <名稱> 可以找回",
+    "Nothing is known of what '{name}' said before": "不知道「{name}」以前寫了什麼",
+    "/memory back {name} [number] saves one of them again": "/memory back {name} [編號] 會重新存入其中一份",
     "There is no former project '{name}' here": "這裡沒有以前的專案「{name}」",
     "{name} had {n} kept notes, and its folder is gone. If it is this project "
     "under its former name: /memory from {name}": (

@@ -51,18 +51,112 @@ it("lets the hands go on and rest, and the event of the quiet loop happens only 
   expect(Math.max(...holds)).toBeGreaterThan(800)
 })
 
-it("takes no place among those that move for a loop of one picture, and gives its own back", () => {
-  const places = []
+it("shows one asleep without a place too, but only one with a place breathes", () => {
+  let free = false
+  let given = 0
   const tempo = createTempo(
-    { work: loop, sleep: { ms: [60_000] } },
-    { may: (name) => places.push(name) > 0, done: () => places.push("back") },
+    { work: loop, sleep: { ms: [1000] } },
+    { may: () => free, done: () => given++ },
   )
+  const poses = (from) =>
+    new Set(Array.from({ length: 50 }, (_, at) => tempo.at(from + at * 100)).map((at) => at.pose))
+  tempo.want("sleep", 0)
+  expect(tempo.at(0)).toMatchObject({ action: "sleep", frame: 0 })
+  expect(poses(0)).toEqual(new Set([""]))
+  free = true
+  expect(poses(10_000).size).toBeGreaterThan(5)
+  tempo.want("idle", 20_000)
+  tempo.at(20_000)
+  expect(given).toBe(1)
+})
+
+it("breathes while it does nothing else, also without a place, and asks for its next pose", () => {
+  const tempo = createTempo({ work: loop }, { breath: 3000, may: () => false, random: () => 0.5 })
   tempo.want("busy", 0)
-  expect(tempo.at(0).action).toBe("work")
-  tempo.want("sleep", 500)
-  tempo.want("sleep", 10_000)
-  expect(tempo.at(10_000)).toEqual({ action: "sleep", frame: 0 })
-  expect(places).toEqual(["work", "back"])
+  const poses = []
+  for (let now = 0; now < 9000; now = tempo.next(now)) poses.push(tempo.at(now))
+  expect(new Set(poses.map((at) => at.action))).toEqual(new Set([""]))
+  expect(new Set(poses.map((at) => at.pose)).size).toBeGreaterThan(8)
+  // Eight poses a second, and one try a second for a place.
+  expect(poses.length).toBeLessThan(90)
+})
+
+const ACTS = { tea: { mood: "glad" }, cry: { mood: "sorry" }, read: { mood: "idle" } }
+const picture = { ms: [1000] }
+const HERS = { work: loop, sleep: picture, tea: picture, cry: picture, read: picture }
+const alive = (loops = HERS) =>
+  createTempo(loops, { acts: ACTS, nature: ["nod", "sway"], random: () => 0 })
+/** What `tempo` shows between two seconds, each thing once in its order; "~" before a move. */
+function shows(tempo, from, to) {
+  const seen = []
+  for (let now = from * 1000; now < to * 1000; now += STEP) {
+    const at = tempo.at(now)
+    const name = at ? at.action || `~${at.move}` : ""
+    if (name && name !== seen.at(-1)) seen.push(name)
+  }
+  return seen
+}
+
+it.each([
+  ["long work is done", 30, "idle", {}, HERS, "tea"],
+  ["short work is done", 5, "idle", {}, HERS, "~nod"],
+  ["the user stopped it", 30, "idle", { done: false }, HERS, undefined],
+  ["it failed", 5, "fail", {}, HERS, "cry"],
+  ["it failed and she has no act for that", 5, "fail", {}, { work: loop }, "~slump"],
+  ["long work is done and she has no act for that", 30, "idle", {}, { work: loop }, "~bob"],
+])("answers when %s", (_, worked, next, how, loops, first) => {
+  const tempo = alive(loops)
+  tempo.want("busy", 0)
+  tempo.at(0)
+  // It stops for a moment before that counts.
+  tempo.want(next, worked * 1000, how)
+  tempo.want(next, worked * 1000 + 800, how)
+  expect(shows(tempo, worked + 0.8, worked + 10)[0]).toBe(first)
+})
+
+it("does things of its own when idle, never the same twice in a row", () => {
+  const tempo = alive()
+  tempo.want("idle", 0)
+  const seen = shows(tempo, 0, 200)
+  expect(new Set(seen)).toEqual(new Set(["read", "~nod"]))
+  expect(seen.length).toBeGreaterThan(5)
+})
+
+it("holds what it has chosen while nothing happens, and works, sleeps and greets all the same", () => {
+  const tempo = alive()
+  tempo.hold("tea")
+  tempo.want("idle", 0)
+  expect(shows(tempo, 0, 60)).toEqual(["tea"])
+  tempo.greet(60_000)
+  expect(shows(tempo, 60, 90)).toEqual(["work", "tea"])
+  tempo.want("busy", 90_000)
+  expect(shows(tempo, 90, 95)).toEqual(["work"])
+  tempo.want("sleep", 95_000)
+  tempo.want("sleep", 96_000)
+  expect(shows(tempo, 96, 99)).toEqual(["sleep"])
+  tempo.hold("an act of another look")
+  tempo.want("idle", 99_000)
+  expect(shows(tempo, 99, 110)).toEqual([])
+})
+
+it("greets the user who is back, also out of its sleep, but not at work", () => {
+  const tempo = alive()
+  tempo.want("sleep", 0)
+  tempo.at(0)
+  tempo.welcome(1000)
+  tempo.want("idle", 1000)
+  expect(shows(tempo, 1, 5)).toEqual(["tea"])
+  tempo.want("busy", 5000)
+  tempo.welcome(6000)
+  expect(shows(tempo, 6, 9)).toEqual(["work"])
+})
+
+it("works and calls with small moves when nothing is drawn for that", () => {
+  const tempo = alive({})
+  tempo.want("busy", 0)
+  expect(shows(tempo, 0, 5)).toEqual(["~busy"])
+  tempo.want("wait", 5000)
+  expect(shows(tempo, 5, 30)).toEqual(["~call"])
 })
 
 it("calls the user at once, in the middle of a loop, and later less often", () => {
@@ -84,15 +178,14 @@ it("stands still for long when idle and stops working when the work ends", () =>
     ],
     40,
   )
-  expect(times(seen, "idle")).toEqual([18.4, 34.4])
+  const [first, second] = times(seen, "idle")
+  expect(first).toBeGreaterThan(18)
+  expect(second - first).toBeGreaterThanOrEqual(16)
   expect(Math.max(...times(seen, "work"))).toBeLessThan(4)
 })
 
-it.each([
-  ["wait", { work: loop }],
-  ["sleep", { work: loop, busy: loop }],
-])("stands still for %s when it has no loop for that", (situation, loops) => {
-  expect(begins([[0, situation]], 30, loops)).toEqual([])
+it("stands still when it is to sleep and has no picture for that", () => {
+  expect(begins([[0, "sleep"]], 30, { work: loop, busy: loop })).toEqual([])
 })
 
 it.each([

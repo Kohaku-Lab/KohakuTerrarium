@@ -76,8 +76,10 @@ class Managers:
         """Look for questions and messages until it is cancelled."""
         await self.shell.mounted.wait()
         while True:
-            symbionts, gems = await asyncio.gather(
-                self._read(SYMBIONTS), self._read(GEMS)
+            symbionts, gems, _ = await asyncio.gather(
+                self._read(SYMBIONTS),
+                self._read(GEMS),
+                self.shell.elsewhere.look(self.session),
             )
             if symbionts is not None:
                 rows = [one for one in symbionts["symbionts"] if not one["left"]]

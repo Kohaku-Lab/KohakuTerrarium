@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 from tests.e2e._kt import Kt
-from tests.helpers.look_files import EXAMPLE
+from tests.helpers.look_files import EXAMPLE, drawing
 from tests.helpers.waiting import wait_until_sync
 
 pytestmark = pytest.mark.timeout(240)
@@ -113,6 +113,10 @@ def test_creatures_get_the_looks_their_user_chooses(tmp_path, browser):
         page.get_by_role("menuitem", name="Change look").click()
         page.locator("[data-test=look-choice-own]").click()
         page.locator("[data-test=look-zip-file]").set_input_files(EXAMPLE)
+        page.locator("[data-test=look-preview] [data-playing=work]").wait_for()
+        waves = {"name": "wave.png", "mimeType": "image/png", "buffer": drawing()}
+        page.locator("[data-test=look-act-files]").set_input_files(waves)
+        page.locator("[data-test=look-act-act-1]").click()
         page.locator("[data-test=look-preview] [data-playing=work]").wait_for()
         page.locator("[data-test=look-name]").fill("Pip")
         page.locator("[data-test=look-keep]").click()

@@ -22,7 +22,7 @@ from kohakuterrarium.computer.session import ComputerSession
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.ui_owner import UICallContext
 from kohakuterrarium.session.history import paging
-from kohakuterrarium.session.parts import PART_KEY
+from kohakuterrarium.session.machines.parts import PART_KEY
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.sessions import index_hooks
 from kohakuterrarium.studio.sessions.summary.record import read_summary
@@ -274,7 +274,13 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
         await asyncio.sleep(0.05)
     told = await ask("attach.read_line", **read)
     assert (told["code"], "from the user" in told["text"]) == (0, True)
-    assert await ask("attach.stop_line", **{**line, "line_id": "another"}) is False
+    # The stop may arrive before its line, which is not started then.
+    line["line_id"] = "another"
+    assert await ask("attach.stop_line", **line) is False
+    await ask("attach.run_line", **line, line="mkdir started")
+    told = await ask("attach.read_line", **line, after=0)
+    assert (told["running"], told["stopped"]) == (False, True)
+    assert not (root / "work" / "started").exists()
 
     # What it leaves open.
     left_open = await ask("audit.look")
@@ -288,6 +294,8 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     await ask("memory.write", **{**note, "text": "black"}, base="")
     kept = await ask("memory.read", creature_id=alice)
     assert [(n["name"], n["text"]) for n in kept["notes"]] == [("tea", "green")]
+    before = await ask("memory.earlier", creature_id=alice, name="tea")
+    assert before == {"texts": []}
     await ask("memory.take_over", creature_id=alice, folder=str(root / "before"))
     assert "No kept notes" in script.answers[-1][1]
     shared = {"note": "cup", "text": "blue", "by": "user", "ts": 1.0}
@@ -560,12 +568,11 @@ async def _fetch_nothing(chromium: bool) -> None:
 
 def _own(name: str) -> bool:
     """Whether only the host asks this, of its own process (test_node_process.py)."""
-    own = ("gems.", "manage.", "node.", "raising.", "symbionts.", "tutorial.")
+    own = ("gems.", "manage.", "node.", "symbionts.", "tutorial.")
     return name.startswith(own) or name in {
         "package.call",
         "sessions.bring_one_back",
         "sessions.brought_back",
-        "sessions.reread",
         "sessions.resume",
     }
 
