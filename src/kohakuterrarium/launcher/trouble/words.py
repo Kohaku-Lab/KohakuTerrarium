@@ -44,7 +44,9 @@ BUSY = (
     "try again."
 )
 ONLY_MANAGER = "KohakuTerrarium was installed by {manager}. Use: {command}"
-UNPACKING = "Unpacking {version}, once. This may take a minute or two."
+CHECKING = "Looking for a newer KohakuTerrarium"
+DOWNLOADING = "Downloading KohakuTerrarium {version}: {size}"
+UNPACKING = "Unpacking version {version}, only this once; the next start takes seconds."
 TRYING = "Trying it out"
 INSTALLED = "KohakuTerrarium {version} is installed"
 FIRST_START = "Starting. The first time takes a little longer."
@@ -163,12 +165,28 @@ WORDS: dict[str, tuple[str, ...]] = {
         "KohakuTerrarium은 {manager}(으)로 설치되었습니다. 다음을 사용하세요: {command}",
         "KohakuTerrarium wurde mit {manager} installiert. Benutze: {command}",
     ),
+    CHECKING: (
+        "正在看有沒有新版的 KohakuTerrarium",
+        "正在看有没有新版的 KohakuTerrarium",
+        "KohakuTerrarium の新しい版を探しています",
+        "KohakuTerrarium 새 버전을 찾는 중",
+        "Suche nach einem neueren KohakuTerrarium",
+    ),
+    DOWNLOADING: (
+        "正在下載 KohakuTerrarium {version}：{size}",
+        "正在下载 KohakuTerrarium {version}：{size}",
+        "KohakuTerrarium {version} をダウンロードしています: {size}",
+        "KohakuTerrarium {version} 다운로드 중: {size}",
+        "KohakuTerrarium {version} wird heruntergeladen: {size}",
+    ),
     UNPACKING: (
-        "正在解開 {version}，只需要做一次，可能要一兩分鐘。",
-        "正在解压 {version}，只需要做一次，可能要一两分钟。",
-        "{version} を展開しています。最初の一度だけで、1～2 分かかることがあります。",
-        "{version}의 압축을 푸는 중입니다. 한 번만 하면 되며 1~2분 걸릴 수 있습니다.",
-        "{version} wird entpackt, nur dieses eine Mal. Das kann ein, zwei Minuten dauern.",
+        "正在解開 {version} 版，只需要這一次，下次幾秒就能啟動。",
+        "正在解压 {version} 版，只需要这一次，下次几秒就能启动。",
+        "バージョン {version} を展開しています。この一度だけで、次は数秒で起動します。",
+        "버전 {version}의 압축을 푸는 중입니다. 이번 한 번뿐이며 다음에는 몇 초 만에 "
+        "시작합니다.",
+        "Version {version} wird entpackt, nur dieses eine Mal; der nächste Start dauert "
+        "Sekunden.",
     ),
     TRYING: (
         "正在試用",

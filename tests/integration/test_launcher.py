@@ -190,10 +190,10 @@ class TestLauncherJourney:
             with monkeypatch.context() as refused:
                 refused.setattr(_feeds, "opened", no_network)
 
-                def extract(*_, number=number, **__):
+                def refuse(*_, number=number, **__):
                     raise OSError(number, "refused")
 
-                refused.setattr(tarfile.TarFile, "extract", extract)
+                refused.setattr(_dl.os, "utime", refuse)
                 assert in_chinese(sentence) in read_by_the_person()
         with UpdateLock(_paths.lock_path()):
             assert in_chinese(_words.BUSY) in read_by_the_person()
@@ -300,7 +300,11 @@ class TestLauncherJourney:
         assert frames[-1]["status"] == "ok", frames[-1]
         assert frames[-1]["version"] == "2.0.0"
         phases = [f["phase"] for f in frames[:-1]]
-        assert list(dict.fromkeys(phases)) == ["resolve", "download", "smoke", "done"]
+        assert list(dict.fromkeys(phases)) == [
+            *("resolve", "download", "extract", "smoke", "done")
+        ]
+        percents = [f["percent"] for f in frames]
+        assert percents == sorted(percents)
         assert _tree.read_active_pointer().version == "2.0.0"
         assert _paths.version_dir("1.0.0").is_dir()  # prior preserved
         assert _paths.version_dir("2.0.0").is_dir()
