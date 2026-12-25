@@ -493,13 +493,11 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
             "show": {
                 "type": "array",
                 "items": {"type": "string"},
-                "description": (
-                    "Files, pearl ids, links, or `git diff main` for a branch"
-                ),
+                "description": ("Files, pearl ids, links, `git diff main`"),
             },
             "options": {
                 "type": "array",
-                "description": "Alternatives to pick from, not yes and no",
+                "description": "Alternatives, not yes and no",
                 "items": {
                     "type": "object",
                     "properties": {
@@ -517,6 +515,10 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
                     "as a message"
                 ),
             },
+            "folder": {
+                "type": "boolean",
+                "description": "The answer is a folder they pick",
+            },
             "yes": {
                 "type": "string",
                 "description": "What a yes does, in plain words",
@@ -532,17 +534,17 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
             "ran": {
                 "type": "array",
                 "items": {"type": "string"},
-                "description": "Commands you ran that prove it, as you ran them",
+                "description": "Commands that prove it, as you ran them",
             },
-            "undo": {"type": "string", "description": "How to undo it, if you can"},
-            "until": {"type": "string", "description": "When it is too late to answer"},
+            "undo": {"type": "string", "description": "How to undo it"},
+            "until": {"type": "string", "description": "Latest time to answer"},
             "id": {
                 "type": "string",
-                "description": "An earlier question: this is its next version",
+                "description": "An earlier question that this renews",
             },
             "close": {
                 "type": "string",
-                "description": ("Ends id: their answer in the chat, or why it is over"),
+                "description": ("Ends id: their answer, or why"),
             },
         },
     },

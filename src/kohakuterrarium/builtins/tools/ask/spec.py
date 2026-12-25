@@ -118,6 +118,8 @@ async def _spec(
             name: text for name in _TEXTS if (text := str(args.get(name) or "").strip())
         },
     }
+    if bool_arg(args, "folder"):
+        spec["folder"] = True
     shown = _entries(args.get("show"))
     handed_in = is_proposal({"show": shown, "options": options})
     if handed_in and not (then or spec.get("yes")):

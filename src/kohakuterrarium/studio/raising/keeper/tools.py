@@ -130,6 +130,19 @@ class TryTool(KeeperTool):
         return await desk.use_tool(str(args.get("tool") or ""), given)
 
 
+class WorkIn(KeeperTool):
+    name = "work_in"
+    about = (
+        "Have the trial work in a folder of the user. Use it as soon as they named or "
+        "picked the folder it is for."
+    )
+    properties = {"folder": {"type": "string", "description": "Its whole path"}}
+    required = ("folder",)
+
+    async def use(self, desk: KeeperDesk, args: dict[str, Any]) -> str:
+        return await desk.work_in(str(args.get("folder") or ""))
+
+
 class NameCreature(KeeperTool):
     name = "name_creature"
     about = (
@@ -185,4 +198,5 @@ __all__ = [
     "ReadGuide",
     "TryCreature",
     "TryTool",
+    "WorkIn",
 ]
