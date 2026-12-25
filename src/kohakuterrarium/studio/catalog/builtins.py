@@ -22,6 +22,7 @@ from kohakuterrarium.builtins.tool_catalog import get_builtin_tool, list_builtin
 from kohakuterrarium.modules.plugin.listing import SAID, place_in_lists
 from kohakuterrarium.modules.trigger.universal import list_universal_trigger_classes
 from kohakuterrarium.packages.walk import get_package_modules, is_shown, list_packages
+from kohakuterrarium.studio.catalog.plugin_steps import steps_in_source
 from kohakuterrarium.studio.editors.codegen.module_class import (
     class_constants,
     class_description,
@@ -130,6 +131,7 @@ def _plugin_entries() -> tuple[dict, ...]:
                 "module": None,
                 "class_name": None,
                 **place_in_lists(class_constants(source, spec["class"], SAID)),
+                **steps_in_source(spec["module"], spec["class"]),
             }
         )
     return tuple(out)

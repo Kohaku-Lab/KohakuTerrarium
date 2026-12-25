@@ -104,6 +104,10 @@ class Records:
             one = self._known.get(_key(moved)) or Raised(moved)
         return one
 
+    def is_of(self, folder: str | Path, creature: str | Path) -> bool:
+        """Whether the creature that ``folder`` was of has its files in ``creature`` now."""
+        return _key(self.now(folder).folder) == _key(creature)
+
     def under(self, folder: str | Path) -> list[Raised]:
         """The records of the creatures whose folders are in ``folder``."""
         home = _key(folder)
