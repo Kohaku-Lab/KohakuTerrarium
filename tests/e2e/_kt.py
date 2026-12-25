@@ -117,6 +117,18 @@ class Kt:
                 continue
         return found
 
+    def power_off(self) -> None:
+        """End everything of this KT in one moment, what its creatures started too."""
+        found = {psutil.Process(pid) for pid in self._processes()}
+        for process in list(found):
+            found.update(process.children(recursive=True))
+        for process in found:
+            try:
+                process.kill()
+            except psutil.NoSuchProcess:
+                continue
+        psutil.wait_procs(found, 20)
+
     def run(
         self, *args: str, limit: float = 120, lines: str = ""
     ) -> subprocess.CompletedProcess:

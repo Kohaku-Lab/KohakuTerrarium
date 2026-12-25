@@ -97,13 +97,14 @@ async def _inject_with_capture(agent: Any, message: Any, reply: ReplyCapture) ->
 
 @dataclass(frozen=True)
 class CutOff:
-    """What tells a creature to go on; ``on_sent`` runs once it was told."""
+    """What tells a creature to go on; clients show ``shown`` when it says more."""
 
     text: str
-    on_sent: Callable[[], Awaitable[None]] | None = None
+    shown: str = ""
 
     def event(self) -> TriggerEvent:
-        return go_on_event(RESTARTED, self.text, "the server restarted")
+        detail = "the server restarted"
+        return go_on_event(RESTARTED, self.text, detail, shown=self.shown)
 
 
 @dataclass
@@ -286,12 +287,15 @@ class Creature:
         if self.on_turn is not None:
             self.on_turn(self, False)
 
-    def go_on(self) -> bool:
-        """Have it go on with what was cut off; whether there was something."""
+    def go_on(self, unless: Callable[[], Awaitable[bool]] | None = None) -> bool:
+        """Have it go on with what was cut off; whether there was something.
+
+        When ``unless`` comes true its work comes back to it in another way.
+        """
         cut_off, self.cut_off = self.cut_off, None
         observer = self._turn_observer
         if cut_off is not None:
-            told = self._tell_to_go_on(cut_off.event(), cut_off.on_sent)
+            told = self._tell_to_go_on(cut_off.event(), unless)
         elif observer is not None and observer.service_failed:
             observer.service_failed = False
             told = self._tell_to_go_on(service_back_event())
@@ -303,15 +307,15 @@ class Creature:
     async def _tell_to_go_on(
         self,
         event: TriggerEvent,
-        on_sent: Callable[[], Awaitable[None]] | None = None,
+        unless: Callable[[], Awaitable[bool]] | None = None,
     ) -> None:
         try:
             await self.wait_restoration_ready()
+            if unless is not None and await unless():
+                return
             if not self.agent.is_running:
                 raise AgentNotRunningError(f"{self.name!r} is not running")
             await self.agent.inject_event(event)
-            if on_sent is not None:
-                await on_sent()
         except Exception as exc:
             logger.warning(
                 "a creature was not told to go on", creature=self.name, error=str(exc)

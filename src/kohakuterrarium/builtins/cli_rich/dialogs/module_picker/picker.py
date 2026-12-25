@@ -292,7 +292,7 @@ class ModulePicker:
         except Exception as e:
             self._flash = f"Toggle failed: {e}"
         else:
-            state = "on" if result["enabled"] else "off"
+            state = "on" if result["enabled"] else "off, for its sub-agents too"
             self._flash = " ".join(
                 part
                 for part in (f"Tool {entry.name!r} turned {state}.", result["warning"])
