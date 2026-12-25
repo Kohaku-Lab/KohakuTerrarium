@@ -13,6 +13,7 @@ from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
 from kohakuterrarium.builtins.ktui.room.lines import by_user
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.studio.node.sessions import rooms as here
+from kohakuterrarium.studio.sessions.rooms import stop_team
 from kohakuterrarium.terrarium.events import EventFilter, EventKind
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.utils.logging import get_logger
@@ -172,6 +173,17 @@ class Rooms:
             return
         service, args = self._args(name)
         await here.read_up_to(service, **args)
+
+    async def stop(self, name: str) -> None:
+        """Stop everybody who works in a channel."""
+        if self._server() is None:
+            service = LocalTerrariumService(self.shell.engine)
+            await stop_team(service, self._graph, name)
+            return
+        try:
+            await self._server().post(self._path(name, "stop"), {})
+        except RemoteError as exc:
+            self.shell.app.notify(str(exc), "error")
 
     async def decisions(self, name: str) -> list[dict[str, Any]]:
         """The messages that settled something, newest first."""

@@ -79,7 +79,7 @@ than 15 minutes.
 | `ctrl+g` | Write the message in `$EDITOR`. |
 | `alt+t`, `alt+x` | While the service of a model does not answer: ask it now, or stop trying. |
 | `esc` | One step back: close, leave a page, clear the draft. |
-| `esc` `esc` | Stop what runs last: the creature you see, or your `!` command. |
+| `esc` `esc` | Stop what you see: the creature, the whole team of a channel, or your `!` command that runs last. |
 | `ctrl+l` | Draw the screen again. |
 | `ctrl+z` | On Linux and macOS: put KT aside; `fg` brings it back. |
 | `ctrl+c` | Clear the draft, otherwise stop at once, otherwise close the open dialog. Twice when there is nothing of that: leave. |
@@ -130,7 +130,7 @@ Every creature has a conversation, a draft and a queue of its own.
 - `@name message` sends one message to another creature and keeps you where you are.
 - In a channel, what you write is sent to it as `human`. `ctrl+↑` picks a message: `r` answers it, `d` marks it as a
   decision or takes the mark away, `c` copies it. `/find` shows what was decided and finds messages by their words or writer.
-- `ctrl+k` and **Stop …** beside a channel stops one creature that works; the others go on.
+- `ctrl+k` and **Stop …** beside a channel stops one creature that works; the others go on. `esc` twice stops everybody who works there.
 - `ctrl+b` lists creatures, sub-agents, jobs and approvals.
 
 On the Graph page, the arrow keys move over the creatures, the channels and where they cross:

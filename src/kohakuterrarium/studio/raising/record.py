@@ -2,6 +2,8 @@
 
 import hashlib
 import os
+import shutil
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 
@@ -46,13 +48,16 @@ class Records:
 
     home: Path
     _known: dict[str, Raised] = field(default_factory=dict)
+    # Other folders with trials, of an account whose creatures these were before.
+    _trials: list[str] = field(default_factory=list)
 
     @classmethod
     def at(cls, session_dir: str | Path) -> "Records":
         """The records of the account whose sessions are in ``session_dir``."""
         home = studio_folder(session_dir)
         saved = read_json(home / FILE)
-        rows = saved.get("creatures") if isinstance(saved, dict) else None
+        saved = saved if isinstance(saved, dict) else {}
+        rows = saved.get("creatures")
         kinds = {one.name: type(one.default) for one in fields(Raised)}
         kinds["folder"] = str
         known = [
@@ -60,7 +65,8 @@ class Records:
             for row in rows or []
             if isinstance(row, dict) and row.get("folder")
         ]
-        return cls(home, {_key(one.folder): one for one in known})
+        trials = [str(one) for one in saved.get("trials") or []]
+        return cls(home, {_key(one.folder): one for one in known}, trials)
 
     def of(self, folder: str | Path) -> Raised:
         return self._known.setdefault(_key(folder), Raised(str(folder)))
@@ -93,6 +99,26 @@ class Records:
     def forget(self, folder: str | Path) -> None:
         self._known.pop(_key(folder), None)
 
+    def keys(self) -> list[str]:
+        """What tells the creatures apart."""
+        return list(self._known)
+
+    def take_over(self, others: "Records", join: Callable[..., dict]) -> None:
+        """Have the creatures of ``others`` here as well, and save that.
+
+        ``join`` gets the records of both by their keys, and gives those to keep.
+        Folders of trials stay where they are.
+        """
+        ours, self._known = self._known, join(self._known, others._known)
+        for key, one in self._known.items():
+            if one.before_in and one is not ours.get(key):
+                _copy(others.home / "before" / one.before_in, self.home / "before")
+        trials = [*self._trials, str(others.home / "trials"), *others._trials]
+        own = str(self.home / "trials")
+        self._trials = [one for one in dict.fromkeys(trials) if one != own]
+        if self._known:
+            self.save()
+
     def save(self) -> None:
         self.home.mkdir(parents=True, exist_ok=True)
         rows = [
@@ -100,7 +126,8 @@ class Records:
             for one in self._known.values()
         ]
         kept = [row for row in rows if len(row) > 1]
-        write_json(self.home / FILE, {"creatures": kept})
+        more = {"trials": self._trials} if self._trials else {}
+        write_json(self.home / FILE, {"creatures": kept, **more})
 
     def work_folder(self, folder: str | Path) -> Path:
         """A folder of its own for the trial of a creature.
@@ -122,7 +149,16 @@ class Records:
 
     def is_work_folder(self, folder: str | Path) -> bool:
         """Whether ``folder`` is one that was made for a trial."""
-        return Path(folder).parent == self.home / "trials"
+        homes = [str(self.home / "trials"), *self._trials]
+        return _key(Path(folder).parent) in map(_key, homes)
+
+
+def _copy(file: Path, folder: Path) -> None:
+    """Bring a file, and what is held for it, into ``folder``."""
+    for one in (file, file.with_suffix(".held.json")):
+        if one.is_file():
+            folder.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(one, folder / one.name)
 
 
 def _key(folder: str | Path) -> str:

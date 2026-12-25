@@ -71,6 +71,7 @@ export default {
   "common.resume": "繼續",
   "common.retry": "重試",
   "common.rootAgent": "Root 生物",
+  "common.fact": "{label}：{value}",
   "common.save": "儲存",
   "common.settings": "設定",
   "common.status.running": "執行中",

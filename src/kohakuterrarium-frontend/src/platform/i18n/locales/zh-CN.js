@@ -84,6 +84,7 @@ export default {
   "common.resume": "继续",
   "common.retry": "重试",
   "common.rootAgent": "Root 生物",
+  "common.fact": "{label}：{value}",
   "common.save": "保存",
   "common.settings": "设置",
   "common.status.running": "运行中",

@@ -271,7 +271,7 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
 | `ctrl+t` | full screen on, off |
 | `ctrl+o` | open every folded call |
 | `esc` | one step back; it also clears the draft (↑ returns it) |
-| `esc esc` | stop what runs last: the creature you see or your ! command |
+| `esc esc` | stop what you see: the creature, the team of a channel, or your ! command that runs last |
 | `ctrl+k` | go to anything: a creature, channel, command, model, setting |
 | `ctrl+c` | clear the draft, else stop at once; twice when idle: leave |
 | `ctrl+d` | leave (in an empty input) |

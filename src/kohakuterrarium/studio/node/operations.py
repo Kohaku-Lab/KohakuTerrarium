@@ -231,6 +231,7 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
             "rooms.find",
             "rooms.read",
             "rooms.states",
+            "rooms.stop",
         ),
         (),
     ),

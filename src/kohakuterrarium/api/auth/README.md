@@ -24,6 +24,9 @@ shared folders and belong to the first active administrator: `api/boot_restore.p
 in the list of what runs which node brings a session back (only in `required` mode; in
 `optional` the sessions stay with callers without a login), `api/managers/keeper.py` and
 `api/link/door.py` do the same for the others. With accounts off, all is as before.
+`carry_over.py` copies the projects, marks, preferences and the records of Studio to where they
+are used when that changes (at the start of the server, at a switch, when the administrator is made),
+and notes in `users/carried_over.json` who has them and what went along.
 
 `login_tries.py` makes the next login with a name wait after five wrong passwords in a
 row, longer each time up to a minute. It counts by name, whether the account exists or

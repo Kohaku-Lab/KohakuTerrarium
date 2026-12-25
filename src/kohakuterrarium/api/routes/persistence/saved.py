@@ -9,8 +9,9 @@ Queries use FTS5 BM25 ranking. Exact-match facets such as ``status``,
 ``config_type``, ``node_id``, and ``project`` filter the FTS hit set without
 changing its relevance scores. Every row carries ``project`` (``{"id",
 "name"}`` or ``None``) and ``kept_by`` (``{"kind", "id"}`` of the Gem whose own
-session it is, or ``None``). The listing covers the folders the caller may open
-sessions of (``SessionFolders``): an L4 user sees their own sessions, operators
+session it is, or ``None``). ``studio`` names the creature that Studio raised in it
+(``raised_in`` of ``lists/kept.py``). The listing covers the folders the caller may
+open sessions of (``SessionFolders``): an L4 user sees their own sessions, operators
 also the shared ones, and a user of a lab host those shared ones they started.
 
 ``refresh=true`` incrementally reconciles only files whose ``(mtime, size)``
@@ -42,7 +43,7 @@ from kohakuterrarium.api.routes.persistence._executor import (
 from kohakuterrarium.api.gems.coming import say_gems_coming
 from kohakuterrarium.api.link.keys import LinkKeys
 from kohakuterrarium.api.routes.persistence.lists.coming_rows import say_coming
-from kohakuterrarium.api.routes.persistence.lists.kept import kept_names
+from kohakuterrarium.api.routes.persistence.lists.kept import kept_names, raised_in
 from kohakuterrarium.api.routes.persistence.lists.open_sessions import running_names
 from kohakuterrarium.api.routes.persistence.projects_call import user_id_of
 from kohakuterrarium.api.routes.persistence.resume.coordinator import detachable
@@ -317,6 +318,7 @@ def _list_via_index(
     for row in result.get("sessions", []):
         row.pop("owners", None)
         row["kept_by"] = kept.get(row["name"])
+        row["studio"] = raised_in(row.get("studio"), row["kept_by"])
         if row.get("node_id"):
             continue
         pwd = row.get("pwd") or ""

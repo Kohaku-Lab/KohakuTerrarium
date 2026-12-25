@@ -22,6 +22,7 @@ from kohakuterrarium import __version__
 from kohakuterrarium.api.auth.account_changes import account_changes
 from kohakuterrarium.api.auth.account_space import account_space
 from kohakuterrarium.api.auth.caller import is_at_the_computer
+from kohakuterrarium.api.auth.carry_over import carry_over
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.config_write import write_auth_section
 from kohakuterrarium.api.auth.db import connection
@@ -454,6 +455,7 @@ def make_first_admin(
             raise name_refused(e, req.username) from e
         except users_db.AdminExistsError as e:
             raise HTTPException(404, _HAS_ADMIN) from e
+        carry_over(auth_config)
         answer = start_session(
             conn, request, response, user, req.client_kind, auth_config
         )
