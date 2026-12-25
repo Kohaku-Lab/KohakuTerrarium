@@ -41,6 +41,16 @@ its own last message there or before it left the channel. `will_join` notes what
 one that wires it knows; the host sends a machine the messages of the others with it
 (`multi_node/earlier.py`).
 
+## Somebody waits for it
+
+A creature whose creator still waits for its answer has nothing else to do between two
+turns: what waits for it then is read at once (`reads_later.is_awaited`). When its last turn
+was itself opened to read what waited, the usual time holds, so that two such creatures do
+not answer each other for ever. What it writes on a channel without a name is for its
+creator at once while it owes that one an answer; a message that names somebody else is
+not, and does not count as a word to the creator. What *others* have yet to read does not keep the creator waiting
+(`spawn/answer.py`).
+
 ## Reading later
 
 The event carries `later` in its context and waits in the inbox of the agent like any

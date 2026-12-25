@@ -34,7 +34,7 @@ saved state; engine-level terrarium resume lives in `terrarium/resume/resume.py`
 | `machines/`         | A session that several machines went on with: `holder` (which one has it now), `told` (what its machine last told of the metadata, settings and shown branches: after a crash the copy takes what was not changed in it since), `unanswered`, `words`, `parts`. A part is what a machine recorded of a session after another one went on with it: its id, its folder, its marks. The conversations of its sub-agents are a part of their own, sent after it |
 | `run_state.py`      | Crash-tolerant run records per process boot                                                                                  |
 | `given_answers.py`  | Answers of the user to questions that no turn has taken yet                                                                  |
-| `channel_activity.py` | In which turns a creature last wrote in each channel; a fork forgets it |
+| `store/records/channel_activity.py` | In which turns a creature last wrote in each channel; a fork forgets it |
 | `unread_mail.py`    | What other creatures and channels sent and no turn has taken yet                                                             |
 | `job_reaper.py`     | Finds jobs a server restart killed                                                                                           |
 | `building.py`       | A session file on its way: made under a hidden name, then put in its place                                                    |

@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, Any
 from kohakuterrarium.core.agent.turn.later import AT_ONCE, Pace
 from kohakuterrarium.core.host_resources import engine_of
 from kohakuterrarium.terrarium.attention.rule import pace_of, reads_at_once, rule_of
+from kohakuterrarium.terrarium.spawn.answer import is_expected
 
 if TYPE_CHECKING:
     from kohakuterrarium.modules.trigger.channel import ChannelTrigger
@@ -38,7 +39,12 @@ def follow_rule(agent: Any, trigger: "ChannelTrigger") -> None:
             return False
         return not reads_at_once(engine, creature, trigger.channel_name, message)
 
+    def is_awaited() -> bool:
+        _engine, creature = _creature_of(agent)
+        return creature is not None and agent.turn_over and is_expected(creature)
+
     desk.pace_of = pace
+    desk.is_awaited = is_awaited
     trigger.reads_later = is_for_later
 
 

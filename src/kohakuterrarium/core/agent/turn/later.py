@@ -3,7 +3,8 @@
 They wait in the event inbox without opening a turn. A turn that runs takes them at its
 next boundary, and one that anything else opens takes them along. Otherwise a channel is
 read once it has been quiet for a while or enough has come in, with a pause between two
-such readings of one creature.
+such readings of one creature. A creature that somebody waits for and that has nothing
+else to do reads at once, unless its last turn was opened by such a reading too.
 """
 
 import asyncio
@@ -73,10 +74,15 @@ class ReadsLater:
         self.pace_of: Callable[[str], Pace] = lambda _channel: AT_ONCE
         # Set for an agent that wakes at times of its own: whether it rests now.
         self.is_resting: Callable[[], bool] | None = None
+        # Whether somebody waits for the agent now while it is in no turn.
+        self.is_awaited: Callable[[], bool] = lambda: False
         self._read_at = -math.inf
         self._rests = False
         self._comes_again = False
         self._timer: asyncio.TimerHandle | None = None
+        # Whether the next turn, and whether the last one, was opened to read what waited.
+        self._opens_to_read = False
+        self._opened_to_read = False
         self.turns = 0
         # Channel -> the number of the last turn in which the agent wrote there.
         self.wrote: dict[str, int] = {}
@@ -118,9 +124,13 @@ class ReadsLater:
         due = {name: self._due_at(name, envs) for name, envs in waiting.items()}
         now = time.monotonic()
         ready = {name for name, at in due.items() if at <= now}
-        if ready:
+        soon = {name for name, at in due.items() if at < math.inf} - ready
+        hurries = bool(soon) and not self._opened_to_read and self.is_awaited()
+        if ready or hurries:
             if any(self.pace_of(name) != AT_ONCE for name in ready):
                 self._read_at = now
+            ready |= soon if hurries else set()
+            self._opens_to_read = True
             logger.debug("Waiting channel messages are read", channels=sorted(ready))
             # Announces itself, which looks again.
             self.read_now(ready)
@@ -194,6 +204,7 @@ class ReadsLater:
     def turn_began(self) -> None:
         self.turns += 1
         self._rests = False
+        self._opened_to_read, self._opens_to_read = self._opens_to_read, False
         if self.wrote:
             self._tell()
 

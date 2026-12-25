@@ -16,7 +16,7 @@ from contextlib import nullcontext
 from functools import partial
 from typing import Any, Callable
 
-import kohakuterrarium.session.channel_activity as channel_activity
+import kohakuterrarium.session.store.records.channel_activity as channel_activity
 import kohakuterrarium.session.unread_mail as unread_mail
 from kohakuterrarium.core.incoming.startup_output import output_turn
 from kohakuterrarium.llm.cost import cost_fields

@@ -4,7 +4,7 @@ from collections.abc import Iterable, Iterator
 from typing import Any
 
 from kohakuterrarium.llm.cost import add_cost
-from kohakuterrarium.session.channel_activity import ACTIVITY_KEY
+from kohakuterrarium.session.store.records.channel_activity import ACTIVITY_KEY
 from kohakuterrarium.session.store.team.latecomers import joins_with
 from kohakuterrarium.session.store.protocol import SessionStoreLike
 from kohakuterrarium.session.vault.io import (

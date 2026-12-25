@@ -62,9 +62,14 @@ def note_answer(engine: Any, creature: Any, reached: str) -> bool:
     return owed
 
 
-def note_said(engine: Any, creature: Any, listeners: set[str]) -> None:
-    """``creature`` wrote on a channel that ``listeners`` hear."""
-    if _is_creator(engine, creature, listeners):
+def note_said(
+    engine: Any, creature: Any, listeners: set[str], at_once: set[str]
+) -> None:
+    """``creature`` writes on a channel that ``listeners`` hear, and ``at_once`` read now.
+
+    What its creator reads only later is no word to it.
+    """
+    if _is_creator(engine, creature, at_once):
         creature.duty.speaks = True
     for one in map(engine._creatures.get, listeners):
         if getattr(one, "parent_creature_id", None) == creature.creature_id:
@@ -78,10 +83,17 @@ def _is_written_to(creature: Any) -> None:
     _change(creature, heard=heard)
 
 
-def _is_creator(engine: Any, creature: Any, reached: set[str]) -> bool:
+def creator_ids(engine: Any, creature: Any) -> set[str]:
+    """What the creator of ``creature`` is called, here and on another machine."""
     creator = getattr(creature, "parent_creature_id", None)
+    if not creator:
+        return set()
     elsewhere = kin_elsewhere(engine, creature.creature_id).get("creator")
-    return bool(creator and {creator, elsewhere} & reached)
+    return {creator, elsewhere} - {None}
+
+
+def _is_creator(engine: Any, creature: Any, reached: set[str]) -> bool:
+    return not creator_ids(engine, creature).isdisjoint(reached)
 
 
 def note_answered(creature: Any) -> None:
@@ -168,6 +180,8 @@ async def settled(
 def _is_still_held(engine: Any, creature: Any) -> bool:
     if creature.duty.asleep or _may_go_on(creature):
         return True
+    if creature.is_running and creature.agent.reads_later.will_read:
+        return True
     return _may_be_written_to(engine, creature)
 
 
@@ -220,11 +234,14 @@ async def stands_still(engine: Any, creature: Any) -> bool:
 
 def _has_more_to_do(creature: Any) -> bool:
     """Whether something waits for its turn, or it for the answer of the user."""
+    return creature.agent.reads_later.will_read or _will_have_a_turn(creature)
+
+
+def _will_have_a_turn(creature: Any) -> bool:
+    """Like :func:`_has_more_to_do`, without the channel messages it reads later."""
     agent = creature.agent
     asks = agent.output_router.widgets.questions.listed
-    return bool(
-        agent.has_pending_mid_turn_inputs or agent.reads_later.will_read or asks
-    )
+    return bool(agent.has_pending_mid_turn_inputs or asks)
 
 
 def _team_works(engine: Any, creature: Any) -> bool:
@@ -268,7 +285,7 @@ def _may_go_on(creature: Any) -> bool:
     if is_working(creature):
         return True
     waits = _is_cut_off(creature) or creature.begins_to_go_on
-    return creature.is_running and (waits or _has_more_to_do(creature))
+    return creature.is_running and (waits or _will_have_a_turn(creature))
 
 
 def _is_cut_off(creature: Any) -> bool:
@@ -278,12 +295,13 @@ def _is_cut_off(creature: Any) -> bool:
 
 
 def is_working(creature: Any) -> bool:
-    """Whether a creature is in a turn that is not over, or has something to read."""
+    """Whether a creature is in a turn that is not over, or one opens now.
+
+    Channel messages that it reads later do not count.
+    """
     agent = creature.agent
     return creature.is_running and (
-        not agent.turn_over
-        or agent.has_pending_mid_turn_inputs
-        or agent.reads_later.will_read
+        not agent.turn_over or agent.has_pending_mid_turn_inputs
     )
 
 
@@ -313,6 +331,7 @@ __all__ = [
     "SPAWN_KIND",
     "UNANSWERED",
     "UNANSWERED_SILENT",
+    "creator_ids",
     "is_expected",
     "is_told_now",
     "is_working",
