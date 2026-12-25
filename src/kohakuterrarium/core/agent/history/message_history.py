@@ -24,6 +24,7 @@ from kohakuterrarium.core.conversation.snapshot import (
     replayed_compact_state,
 )
 from kohakuterrarium.core.known_files.record import read_known_files
+from kohakuterrarium.session.command_answers import COMMAND_ANSWERS
 from kohakuterrarium.session.history.replay import (
     compact_covered_event_ids,
     index_parent_paths,
@@ -456,6 +457,7 @@ def include_settled_tool_results(
                 "assistant_round_start",
                 "assistant_message",
                 "plugin_hook_timing",
+                *COMMAND_ANSWERS,
                 "processing_start",
                 "processing_end",
                 "background_result",

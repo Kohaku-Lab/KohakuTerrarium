@@ -4,6 +4,9 @@ import {
   bindLocalCommandResultContexts,
   buildLocalCommandResultMessage,
   commandResultViewKey,
+  inOrderGiven,
+  isLocalAnswer,
+  loggedAnswer,
   mergeLocalCommandResults,
   normalizeCommandResultBranchSelection,
   registerLocalCommandResultContext,
@@ -74,6 +77,31 @@ describe("local chat command results", () => {
     expect(
       mergeLocalCommandResults(canonical, [result], new Map()).map((message) => message.id),
     ).toEqual(["one", "command-1", "two", "three"])
+  })
+
+  it("shows an answer once when the log tells it too, in the row that was there", () => {
+    const local = commandResult(null, { response: { output: "Goals", answer_id: "a1" } })
+    const other = commandResult(null, { id: "command-2", response: { output: "Later" } })
+    const evt = { type: "activity:command_result", command: "/goal list", detail: "Goals" }
+    const logged = loggedAnswer({ ...evt, answer_id: "a1" }, "cmd_7")
+    const rows = [{ role: "user", id: "u1" }, logged, { role: "user", id: "u2" }]
+    const merged = mergeLocalCommandResults(rows, [local, other])
+    expect(merged.map((row) => row.id)).toEqual(["u1", "command-2", "command-1", "u2"])
+    expect(merged.filter(isLocalAnswer).map((row) => row.id)).toEqual(["command-2"])
+    expect(loggedAnswer({ ...evt, type: "activity:command_error" }, "cmd_8")).toMatchObject({
+      content: "",
+      error: "Goals",
+    })
+  })
+
+  it("puts a logged answer before what its command did", () => {
+    const events = [
+      { type: "text", ts: 10 },
+      { type: "compact_start", ts: 21 },
+      { type: "activity:command_result", ts: 22, given_at: 20 },
+      { type: "compact_complete", ts: 30 },
+    ]
+    expect(inOrderGiven(events).map((evt) => evt.ts)).toEqual([10, 22, 21, 30])
   })
 
   it("binds a pending context only to a later user message on its dispatch branch", () => {
