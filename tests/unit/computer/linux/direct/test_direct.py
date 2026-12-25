@@ -60,13 +60,20 @@ def linux(monkeypatch):
 
 
 def has(
-    monkeypatch, platform="linux", machine="x86_64", libc=("glibc", "2.36"), bits=64
+    monkeypatch,
+    platform="linux",
+    machine="x86_64",
+    libc=("glibc", "2.36"),
+    bits=64,
+    macos="",
 ):
     """Make this look like another computer to what chooses the runtime."""
     size = 2 ** (bits - 1) - 1
     here = SimpleNamespace(platform=platform, version_info=(3, 13), maxsize=size)
     monkeypatch.setattr(reader_package, "sys", here)
-    known = SimpleNamespace(machine=lambda: machine, libc_ver=lambda: libc)
+    known = SimpleNamespace(
+        machine=lambda: machine, libc_ver=lambda: libc, mac_ver=lambda: (macos,)
+    )
     monkeypatch.setattr(reader_package, "platform", known)
 
 
@@ -140,7 +147,12 @@ async def test_it_cannot_work_before_its_hand_is_there(
         ({"libc": ("glibc", "2.27")}, None),
         ({"libc": ("", "")}, None),
         ({"machine": "aarch64", "bits": 32}, None),
-        ({"platform": "darwin", "machine": "arm64"}, None),
+        (
+            {"platform": "darwin", "machine": "arm64", "macos": "14.5"},
+            "cp313-cp313-macosx_14_0_arm64",
+        ),
+        ({"platform": "darwin", "machine": "arm64", "macos": "13.6"}, None),
+        ({"platform": "darwin", "machine": "x86_64", "macos": "14.5"}, None),
     ],
 )
 def test_only_a_runtime_that_starts_here_is_fetched(monkeypatch, computer, wheel):

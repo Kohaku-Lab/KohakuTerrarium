@@ -547,7 +547,7 @@ async def _of_a_limited_account(shop, helper, there):
         assert "w2 is no machine" in said, said
         outside = there.parent / "jewel"
         said = await shop.gem("kt_start", **task, machine="w1", project=outside)
-        assert "not open to your account" in said, said
+        assert "our account cannot use this folder" in said, said
         assert shop.there.list_graphs() == []
         word = _word(await shop.gem("kt_start", **task, machine="w1"))
         assert shop.folder_there() == there

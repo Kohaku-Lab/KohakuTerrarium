@@ -15,13 +15,20 @@ FCITX = ("fcitx5-remote", "fcitx-remote")
 
 
 class InputMethod:
-    """While it is entered, the input method leaves the keys to the program."""
+    """While it is entered, the input method leaves the keys to the program.
+
+    It can be entered again inside, and comes back at the last exit.
+    """
 
     def __init__(self, display) -> None:
         self._display = display
         self._back: list[str] = []
+        self._entered = 0
 
     def __enter__(self) -> "InputMethod":
+        self._entered += 1
+        if self._entered > 1:
+            return self
         if self._runs("fcitx"):
             self._leave_fcitx()
         elif self._runs("ibus"):
@@ -29,7 +36,8 @@ class InputMethod:
         return self
 
     def __exit__(self, *_exc) -> None:
-        if self._back:
+        self._entered -= 1
+        if self._back and not self._entered:
             time.sleep(TAKEN_S)
             _said(*self._back)
             self._back = []

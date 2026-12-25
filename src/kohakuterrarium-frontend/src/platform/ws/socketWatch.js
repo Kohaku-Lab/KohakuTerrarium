@@ -5,7 +5,8 @@
  * to the server may have changed. A socket that then stays quiet is lost.
  */
 
-import { effectScope, watch } from "vue"
+import { effectScope } from "vue"
+import { lastingWatch } from "@/platform/reactivity/lastingWatch"
 
 import {
   heardServer,
@@ -106,10 +107,10 @@ export function watchSocket(socket, { lost, busy }) {
     if (seen() && busy() && Date.now() - heardAt >= BUSY_MS) ask()
   }, BUSY_MS)
   scope.run(() => {
-    watch(linkChecks, review)
-    watch(newerAnswers, overtaken)
+    lastingWatch(linkChecks, review)
+    lastingWatch(newerAnswers, overtaken)
     // One that outlived a silence of the server may be dead without telling.
-    watch(serverSilent, (silent) => silent || end(false))
+    lastingWatch(serverSilent, (silent) => silent || end(false))
   })
 
   function stop() {

@@ -186,6 +186,11 @@ def forget(session: str | Path) -> None:
         file.unlink(missing_ok=True)
 
 
+def waits_for(session: str | Path) -> bool:
+    """Whether something is kept aside for ``session``."""
+    return bool(_files_of(session))
+
+
 def lost_here() -> list[str]:
     """The sessions whose latest messages no place took when this process closed them."""
     return list(_lost)
@@ -204,4 +209,12 @@ def kept_aside(since: float = 0.0) -> list[KeptAside]:
     return found
 
 
-__all__ = ["KeptAside", "forget", "keep_aside", "kept_aside", "lost_here", "take_in"]
+__all__ = [
+    "KeptAside",
+    "forget",
+    "keep_aside",
+    "kept_aside",
+    "lost_here",
+    "take_in",
+    "waits_for",
+]

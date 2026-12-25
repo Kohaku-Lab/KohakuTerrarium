@@ -143,59 +143,6 @@ class TestAgentLifecycle:
         gate.set()
         await task
 
-    @pytest.mark.parametrize("job_type", [JobType.TOOL, JobType.SUBAGENT])
-    @pytest.mark.parametrize("retained_meta", [False, True])
-    def test_stop_emits_promoted_terminal(self, job_type, retained_meta):
-        a = _build_lifecycle_agent()
-        store = JobStore()
-        status = JobStatus("promoted", job_type, "worker", state=JobState.RUNNING)
-        store.register(status)
-        a.output_router.notify_activity = MagicMock()
-        manager = a.executor if job_type == JobType.TOOL else a.subagent_manager
-        manager.job_store = store
-        manager.get_status, manager.get_result = store.get_status, store.get_result
-        manager.get_running_jobs = lambda: [status] if status.is_running else []
-        a._active_handles = {"promoted": types.SimpleNamespace(promoted=True)}
-        conversation = Conversation()
-        conversation.append(
-            "assistant",
-            "",
-            tool_calls=[
-                {
-                    "id": "native_promoted",
-                    "type": "function",
-                    "function": {"name": "worker", "arguments": "{}"},
-                }
-            ],
-        )
-        conversation.append("tool", "pending", tool_call_id="native_promoted")
-        a.controller = types.SimpleNamespace(conversation=conversation)
-        a._direct_job_meta = (
-            {
-                "promoted": {
-                    "background": True,
-                    "interruptible": False,
-                    "tool_call_id": "native_promoted",
-                }
-            }
-            if retained_meta
-            else {}
-        )
-        a._start_interrupt_finalizer = MagicMock()
-        a._finalize_inflight_jobs_for_stop()
-        a._finalize_inflight_jobs_for_stop()
-        a._start_interrupt_finalizer.assert_not_called()
-        a.output_router.notify_activity.assert_called_once()
-        call = a.output_router.notify_activity.call_args
-        assert call.args[0] == (
-            "tool_error" if job_type == JobType.TOOL else "subagent_error"
-        )
-        assert call.kwargs["metadata"]["final_state"] == "interrupted"
-        assert status.state == JobState.CANCELLED
-        assert [m.content for m in conversation.get_messages() if m.role == "tool"] == [
-            "pending"
-        ]
-
     @pytest.mark.parametrize("first", ["collector", "stop"])
     @pytest.mark.parametrize(
         "slot", ["unannounced", "open", "pending", "final", "closed", "stale_owner"]
@@ -204,7 +151,7 @@ class TestAgentLifecycle:
         a = _build_lifecycle_agent()
         a.plugins = None
         a.output_router.notify_activity = MagicMock()
-        store = a.executor.job_store = JobStore()
+        store = a.executor.job_store = a.subagent_manager.job_store = JobStore()
         a.executor.background_note = lambda job_id: ""
         status = JobStatus("job", JobType.TOOL, "work", state=JobState.RUNNING)
         store.register(status)
@@ -252,18 +199,11 @@ class TestAgentLifecycle:
         expected = ["previous occurrence"]
         if slot in ("pending", "final"):
             expected.append(slot)
-        # PR3: the promotion ack is definitive — when the call's slot is
-        # still open, promotion closes it with the background ack instead
-        # of leaving a pending placeholder for a later completion to pair
-        # into. A stop that settles the slot first wins (open+stop → the
-        # stop message); when the stop's own pairing check fails on a
-        # stale owner, promotion still closes the slot (stale_owner → ack
-        # in both orders).
-        if slot == "stale_owner":
+        # Whoever comes first answers a call whose slot is open. The stop leaves one
+        # alone that an earlier call of the same id answered.
+        if slot == "stale_owner" or (first, slot) == ("collector", "open"):
             expected.append(goes_on("work", "job"))
-        elif first == "collector" and slot == "open":
-            expected.append(goes_on("work", "job"))
-        elif first == "stop" and slot == "open":
+        elif slot == "open":
             expected.append(f"Interrupted: {AGENT_STOPPED}")
         assert replies == expected
 

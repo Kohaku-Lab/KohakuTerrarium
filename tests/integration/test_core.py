@@ -875,8 +875,8 @@ async def _exercise_user_attachment_history(tmp_path):
         assert kept == [
             [first, picture, a, between, b, after]
             for a, b in (
-                ("CHANGED_DERIVED_FILE", "FILE_B"),
-                ("CHANGED_DERIVED_FILE", "FILE_B"),
+                ("FILE_A", "FILE_B"),
+                ("FILE_A", "FILE_B"),
                 ("FILE_A", "FILE_C"),
             )
         ]
@@ -3366,8 +3366,8 @@ class TestCoreIntegration:
                 promoted.run("launch", timeout=5, raise_on_error=False)
             )
             await asyncio.wait_for(promoted_tool.started.wait(), 5)
-            job_id, handle = next(iter(promoted_agent._active_handles.items()))
-            assert handle.promote()
+            job_id = next(iter(promoted_agent._active_handles))
+            assert promoted_agent._promote_handle(job_id)
             await promoted_agent.stop()
             await turn
             paired = [
@@ -3376,7 +3376,7 @@ class TestCoreIntegration:
                 if m.get("tool_call_id") == "promoted_call"
             ]
             assert len(paired) == 1
-            assert "Agent stopped" in paired[0]["content"]
+            assert "running in background" in paired[0]["content"]
             results = [
                 event
                 for event in promoted_agent.session_store.get_events("promoted_stop")
@@ -5733,7 +5733,7 @@ class TestCoreIntegration:
 
             # --- multimodal user input through inject_input ------------
             # ``inject_input`` accepts a list of ContentParts; the
-            # controller's ``_format_events_for_context`` keeps the text
+            # controller's ``format_events_for_context`` keeps the text
             # part and threads image parts through as multimodal content.
             mm_llm = ScriptedLLM(
                 [ScriptEntry("saw the picture", match="describe-this")]

@@ -164,7 +164,7 @@ class ManifestCheck:
                 SpecifierSet(constraint)
             except InvalidSpecifier:
                 self.tell(
-                    f"`framework` is no range of versions: {constraint}; write for "
+                    f"`framework` is not a range of versions: {constraint}; write for "
                     "example `>=3.0,<4.0`",
                     "framework",
                 )

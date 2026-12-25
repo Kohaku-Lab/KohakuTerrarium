@@ -183,7 +183,6 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
         if meta is None or meta.get("background"):
             return
         meta["background"] = True
-        meta["interruptible"] = False
         if self._should_notify_controller_on_background_complete(job_id):
             self._expect_background_report(job_id)
         logger.info("Task promoted to background", job_id=job_id)
@@ -289,7 +288,6 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
         kind: str,
         name: str,
         tool_call_id: str | None = None,
-        notify_controller_on_background_complete: bool = True,
     ) -> None:
         """Track a direct job so interrupt/cancel can finalize it reliably."""
         self._direct_job_meta[job_id] = {
@@ -302,9 +300,7 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
                 else None
             ),
             "background": False,
-            "interruptible": True,
             "settlement_owner": "collector",
-            "notify_controller_on_background_complete": notify_controller_on_background_complete,
             # Monotonic time avoids wall-clock adjustments corrupting durations.
             "started_at": time.monotonic(),
         }
@@ -384,35 +380,19 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
         ):
             return
 
+        runner = self.subagent_manager if meta["kind"] == "subagent" else self.executor
         if result is None:
-            kind = meta.get("kind", "tool")
-            if kind == "subagent":
-                result = self.subagent_manager.get_result(job_id)
-            else:
-                result = self.executor.get_result(job_id)
-
+            result = runner.get_result(job_id)
         if result is None:
-            stop_requested = bool(meta.get("stop_requested"))
-            result = JobResult(
-                job_id=job_id,
-                error=(AGENT_STOPPED if stop_requested else USER_STOPPED),
-                cancelled=True,
-            )
-            store = (
-                getattr(self.subagent_manager, "job_store", None)
-                if kind == "subagent"
-                else getattr(self.executor, "job_store", None)
-            )
-            if store is not None:
-                store.update_status(
-                    job_id,
-                    state=JobState.CANCELLED,
-                    error=result.error,
-                )
+            stopped = AGENT_STOPPED if meta.get("stop_requested") else USER_STOPPED
+            result = JobResult(job_id=job_id, error=stopped, cancelled=True)
+            if (store := getattr(runner, "job_store", None)) is not None:
+                store.update_status(job_id, state=JobState.CANCELLED, error=stopped)
                 store.store_result(result)
 
         ending = ending_of(job_id, result)
         if ending.stopped:
+            # It was not the call that somebody stopped, but the turn around it.
             ending = ending.interrupted()
         self._tell_ended(ending)
         self._answer_stopped_call(meta, ending)

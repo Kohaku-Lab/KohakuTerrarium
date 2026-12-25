@@ -7,6 +7,7 @@ import pytest
 
 from kohakuterrarium.builtins.tools.files.write import WriteTool
 from kohakuterrarium.core.given.part import given_rules, not_given
+from kohakuterrarium.llm.media.sounds import without_sounds
 from kohakuterrarium.llm.message import FilePart
 from kohakuterrarium.testing.agent import TestAgentBuilder
 from kohakuterrarium.utils.file.guard import FileReadState, PathBoundaryGuard
@@ -17,7 +18,9 @@ def _env():
 
 
 def _said(parts) -> str:
-    return "\n".join(part["text"] for part in parts if part["type"] == "text")
+    [message] = without_sounds([{"content": parts}], frozenset())
+    texts = [part["text"] for part in message["content"] if part["type"] == "text"]
+    return "\n".join(texts)
 
 
 def _place(parts) -> Path:

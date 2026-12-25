@@ -22,7 +22,7 @@ WORDS = {
         "圖片和聲音",
         "图片和声音",
         "画像と音声",
-        "그림과 소리",
+        "이미지와 소리",
         "Bilder und Töne",
     ),
     "nothing yet": (
@@ -42,7 +42,7 @@ WORDS = {
     "What runs, waits for your answer, is planned or is finished is listed here.": (
         "執行中、等你回答、計畫中和已完成的項目都列在這裡。",
         "运行中、等你回答、计划中和已完成的项目都列在这里。",
-        "実行中のもの、あなたの答えを待つもの、予定、完了したものがここに並びます。",
+        "実行中のもの、回答待ちのもの、予定、完了したものがここに並びます。",
         "실행 중인 것, 답변을 기다리는 것, 예정된 것, 끝난 것이 여기에 나옵니다.",
         "Hier steht, was läuft, auf deine Antwort wartet, geplant oder fertig ist.",
     ),
@@ -139,7 +139,7 @@ WORDS = {
         "算完成了",
         "算完成了",
         "完了とする",
-        "끝난 것으로 하기",
+        "완료로 표시",
         "ist erledigt",
     ),
     "How many more runs": (
@@ -184,15 +184,15 @@ WORDS = {
         "由{who}繼續",
         "由{who}继续",
         "{who}が再開",
-        "계속함: {who}",
+        "재개함: {who}",
         "Fortgesetzt von {who}",
     ),
     "Blocked by {who}": (
         "由{who}標為卡住",
         "由{who}标为卡住",
-        "{who}が停滞に設定",
+        "{who}が停滞と記録",
         "막힘으로 표시함: {who}",
-        "Als blockiert markiert von {who}",
+        "Als blockiert gemeldet von {who}",
     ),
     "Retired by {who}": (
         "由{who}封存",
@@ -246,7 +246,7 @@ WORDS = {
         "das Ziel bearbeiten",
     ),
     "assign to…": ("交給…", "交给…", "担当を決める…", "맡기기…", "geben an…"),
-    "unassign": ("收回", "收回", "担当を外す", "맡긴 것 거두기", "zurücknehmen"),
+    "unassign": ("收回", "收回", "担当を外す", "담당 해제", "zurücknehmen"),
     "replay the failed delivery · {why}": (
         "重送失敗的遞送 · {why}",
         "重发失败的投递 · {why}",
@@ -279,8 +279,8 @@ WORDS = {
         "現在不能暫停也不能恢復",
         "现在不能暂停也不能恢复",
         "今は一時停止も再開もできません",
-        "지금은 일시정지도 재개도 할 수 없습니다",
-        "es lässt sich jetzt weder pausieren noch fortsetzen",
+        "지금은 일시 중지도 재개도 할 수 없습니다",
+        "er lässt sich jetzt weder pausieren noch fortsetzen",
     ),
     "Progress to record": (
         "要記下的進度",
@@ -328,7 +328,7 @@ WORDS = {
         "驅力：已收回",
         "驱力：已收回",
         "ドライブ：担当を外しました",
-        "드라이브: 맡긴 것 거둠",
+        "드라이브: 담당 해제됨",
         "Drive: zurückgenommen",
     ),
     "drive: woken": (
@@ -382,7 +382,7 @@ WORDS = {
     ),
     "ready now": ("現在就可以", "现在就可以", "今すぐ", "지금 바로", "jetzt gleich"),
     "in {n}s": ("{n} 秒後", "{n} 秒后", "{n} 秒後", "{n}초 후", "in {n} s"),
-    "in {n}m": ("{n} 分鐘後", "{n} 分钟后", "{n} 分後", "{n}분 후", "in {n} min"),
+    "in {n}m": ("{n} 分鐘後", "{n} 分钟后", "{n} 分後", "{n}분 후", "in {n} Min."),
     "in {n}h": ("{n} 小時後", "{n} 小时后", "{n} 時間後", "{n}시간 후", "in {n} Std."),
     "in {n}d": ("{n} 天後", "{n} 天后", "{n} 日後", "{n}일 후", "in {n} T."),
     "drive not read: {why}": (
@@ -503,14 +503,14 @@ WORDS = {
         "你同時在別處改了它：{text}",
         "你同时在别处改了它：{text}",
         "その間に別の場所で変更されています：{text}",
-        "그 사이 다른 곳에서 바꾸셨습니다: {text}",
+        "그사이 다른 곳에서 직접 변경함: {text}",
         "du hast sie inzwischen woanders geändert: {text}",
     ),
     "{who} changed it meanwhile: {text}": (
         "同時被改動了（{who}）：{text}",
         "同时被改动了（{who}）：{text}",
         "その間に変更されました（{who}）：{text}",
-        "그 사이 변경됨({who}): {text}",
+        "그사이 변경됨({who}): {text}",
         "inzwischen geändert ({who}): {text}",
     ),
     "delete it anyway": (
