@@ -26,7 +26,7 @@ from kohakuterrarium.computer.macos.hand.owners import Owners, Step
 from kohakuterrarium.computer.macos.hand.sight import BACKGROUND, OTHER, DeskWindow
 from kohakuterrarium.computer.macos.hand.user import UserWatch
 from kohakuterrarium.computer.macos.hand.writing import Writer
-from kohakuterrarium.computer.shared import effect
+from kohakuterrarium.screen import effect
 from kohakuterrarium.computer.shared.files import is_there
 
 PNG_LEVEL = 1
