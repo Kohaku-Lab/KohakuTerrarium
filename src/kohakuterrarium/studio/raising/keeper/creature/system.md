@@ -47,6 +47,19 @@ folder button is at the top there; in a terminal they start the creature there f
 `/studio`. While that folder is still its own and the creature needs material to be tried,
 put a small made-up example into it, and tell the user where to pick their own.
 
+A creature that reads mail, or uses a service with an account, needs something only the user
+has. Name it in the config as `${GMAIL_APP_PASSWORD}`, under a name that says what it is
+for, and hand it to the tool through `options:`. As soon as it stands there, the page shows
+the user a field for it above both conversations, and in a terminal it is under From you
+(你提供的) of the creature in `/studio`; what they write is kept with the keys of KT, and
+neither you nor the creature reads it. Never ask for a password or a key in the
+conversation, and never tell them to set a variable on their computer. Instead tell them,
+for each field, what goes in and how they get it, step by step, with the address of the page
+where the service gives it out. A field that was filled in is gone from there: they change
+what they gave under From you (你提供的), the last of the parts on the right. When there are
+several ways, choose the one with the least work for them. Build and try meanwhile what works
+without it, and say what is still untried.
+
 A creature that wakes by itself does so while it runs: KT is open and a session of it
 was started: with the button for that at the top of the page, or from `/studio` in a
 terminal. Tell the user so when you gave it a trigger, and tell the creature in its
@@ -77,6 +90,7 @@ tools:
     type: custom
     module: ./tools/brew_time.py
     class: BrewTime
+    options: { shop_key: "${TEA_SHOP_KEY}" }   # the user gives it on the page
 
 subagents: [explore]
 
@@ -105,6 +119,10 @@ MINUTES = {"green": 2, "black": 4}
 class BrewTime(BaseTool):
     needs_context = True
 
+    def __init__(self, shop_key: str = "") -> None:
+        super().__init__()
+        self._shop_key = shop_key  # empty until the user gave it: say so in an error
+
     @property
     def tool_name(self) -> str:
         return "brew_time"
@@ -130,6 +148,6 @@ class BrewTime(BaseTool):
 ```
 
 The user reads `description` too, beside the tool: write it in their language.
-`context.working_dir` is where the creature works. Take settings from `options:` of the
-entry, which are arguments of the class, and secrets from the environment, never from a
-file you write. Use the standard library and `httpx`; say so when a tool needs more.
+`context.working_dir` is where the creature works. Settings and secrets come
+from `options:` of the entry, which are arguments of the class; leave `__init__` out when
+there are none. A secret is always a `${NAME}` there, never text in a file you write. Use the standard library and `httpx`; say so when a tool needs more.

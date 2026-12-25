@@ -9,15 +9,7 @@ import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { defineComponent, h, reactive, ref } from "vue"
 
-const raise = vi.hoisted(() => ({ creatureFrom: null }))
-vi.mock("@/features/studio/api/api", async (original) => {
-  const api = await original()
-  return {
-    ...api,
-    raiseAPI: { ...api.raiseAPI, creatureFrom: (...of) => raise.creatureFrom(...of) },
-  }
-})
-
+import { openStudioWith } from "@/features/shell/rail/studioDoor"
 import { _resetWaitingForTests } from "@/features/shell/waiting/useWaiting"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import RemoveCreature from "@/features/session/status/RemoveCreature.vue"
@@ -105,7 +97,8 @@ describe("ConversationRail busy marks", () => {
     wrapper.unmount()
   })
   it("makes a creature of the one in the row, but not of a guest", async () => {
-    raise.creatureFrom = vi.fn().mockRejectedValue(new Error("enough"))
+    const makeCreature = vi.fn()
+    openStudioWith({ makeCreature })
     const creatures = [
       { name: "alice", creature_id: "a", running: true },
       { name: "claude", creature_id: "c", running: true, guest: true },
@@ -119,7 +112,7 @@ describe("ConversationRail busy marks", () => {
     }
     expect(await offers("claude")).toEqual([])
     ;(await offers("alice"))[0].click()
-    await vi.waitFor(() => expect(raise.creatureFrom).toHaveBeenCalledExactlyOnceWith("g1", "a"))
+    expect(makeCreature).toHaveBeenCalledExactlyOnceWith("g1", "a")
     wrapper.unmount()
   })
   it("marks an agent busy while its turn waits on its own background jobs", () => {

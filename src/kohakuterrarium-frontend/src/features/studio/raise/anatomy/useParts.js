@@ -21,6 +21,7 @@ export function useParts() {
     return describe({
       t,
       path: creature.saved?.path,
+      described: inWords(ws.creatures.find((one) => one.path === creature.saved?.path)),
       config,
       prompt: prompts?.[config.system_prompt_file] ?? config.system_prompt ?? "",
       effective: withDraft(creature.effective, creature.saved?.config, config),

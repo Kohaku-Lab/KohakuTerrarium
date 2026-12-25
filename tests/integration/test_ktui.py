@@ -864,7 +864,10 @@ async def _first_run(monkeypatch, tmp_path) -> None:
             await _until(lambda: "F2 to answer" in screen(), "the waiting line")
             await _type(app, "who are you")
             await _until(lambda: "queued · who are you" in screen(), "the held message")
-            assert "waits here" in _seen(app) or "waits here" in screen()
+            await _until(
+                lambda: "waits here" in _seen(app) or "waits here" in screen(),
+                "the reason it is held",
+            )
             assert server.requests == []
 
             await _settled()

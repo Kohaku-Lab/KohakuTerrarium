@@ -18,7 +18,7 @@ from kohakuterrarium.looks.own import look_names, small_picture
 from kohakuterrarium.terrarium.creature.looks import give_look
 
 if TYPE_CHECKING:
-    from kohakuterrarium.builtins.ktui.shell import KtuiShell
+    from kohakuterrarium.builtins.ktui.shell import Entry, KtuiShell
 
 LOOKS = "/api/looks"
 # Below this height the words need the rows of the picture beside them.
@@ -139,9 +139,9 @@ async def choose_look(
                 return None
 
 
-async def change_look(shell: "KtuiShell") -> None:
-    """Another picture for the creature of the conversation."""
-    creature = shell.focused.creature
+async def change_look(shell: "KtuiShell", entry: "Entry | None" = None) -> None:
+    """Another picture for the creature of ``entry``, else for that of the conversation."""
+    creature = (entry or shell.focused).creature
     if (away := absence_of(creature)) is not None:
         shell.app.notify(say("{machine} is away", machine=away.machine), "warning")
         return

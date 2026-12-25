@@ -17,11 +17,11 @@ from kohakuterrarium.builtins.ktui.words import (
     debug,
     dialogs,
     engine,
-    files,
     gems,
     graph,
     keys,
     providers,
+    saving,
     server,
     settings,
     states,
@@ -29,6 +29,7 @@ from kohakuterrarium.builtins.ktui.words import (
 )
 from kohakuterrarium.builtins.ktui.words.older import drives, talk
 from kohakuterrarium.builtins.ktui.words.older import settings as older_settings
+from kohakuterrarium.builtins.plain_words import TABLES as PLAIN
 from kohakuterrarium.core.config import words as config_words
 from kohakuterrarium.laboratory.node.apart import words as node_words
 from kohakuterrarium.packages.installed import newer_words
@@ -49,6 +50,7 @@ TABLES = (
     gems,
     changed,
     usage_words,
+    *PLAIN,
     asked,
     states,
     keys,
@@ -61,7 +63,7 @@ TABLES = (
     settings,
     blocks,
     engine,
-    files,
+    saving,
     server,
     talk,
     drives,

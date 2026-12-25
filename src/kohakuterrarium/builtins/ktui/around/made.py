@@ -6,6 +6,7 @@ from uuid import uuid4
 
 from kohakutui.ui import Picker, Prompt
 
+from kohakuterrarium.builtins.ktui.around.from_you import ask_for, needs_line
 from kohakuterrarium.builtins.ktui.around.kt import named
 from kohakuterrarium.builtins.ktui.around.reading import read
 from kohakuterrarium.builtins.ktui.palette.entry import Entry
@@ -112,6 +113,7 @@ class Made:
                 text = say("It does not start any more. Please mend it.")
                 await self._talk(folder, "keeper", f"{text}\n\n{fault}")
             return
+        needs = (await shell.kt.get(f"{RAISE}/creatures/{named(folder)}"))["needs"]
         rows = [
             ("start", "Start it", "in a session of its own"),
             (
@@ -126,11 +128,18 @@ class Made:
             {"value": value, "label": say(label), "detail": say(about) or None}
             for value, label, about in rows
         ]
+        if needs:
+            theirs = {"value": "needs", "label": say("From you")}
+            lacks = any(not one["given"] for one in needs)
+            at = 0 if lacks else len(items)
+            items.insert(at, {**theirs, "detail": needs_line(needs)})
         match await shell.panel(Picker(items=items, title=folder)):
             case "start":
                 await shell.starting.start(f"creature:{ref}")
             case "keeper" | "trial" as kind:
                 await self._talk(folder, str(kind))
+            case "needs":
+                await ask_for(shell, folder, needs)
             case "name":
                 asked = Prompt(question=say("Its name"), value=folder, marked=True)
                 name = str(await shell.panel(asked) or "").strip()

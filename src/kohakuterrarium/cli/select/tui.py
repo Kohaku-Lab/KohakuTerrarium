@@ -14,7 +14,7 @@ from textual.app import App, ComposeResult
 from textual.widgets import Footer, Header, Input, Tree
 
 from kohakuterrarium.cli.select.select import RunnableGroup, _matches
-from kohakuterrarium.cli.words import say
+from kohakuterrarium.cli.select.words import say
 
 
 def _leaf_label(runnable) -> str:

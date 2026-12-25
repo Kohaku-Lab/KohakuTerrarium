@@ -2,6 +2,83 @@
 machines, and what is only on the web page."""
 
 WORDS = {
+    "Change": (
+        "更換",
+        "更换",
+        "変更",
+        "변경",
+        "Ändern",
+    ),
+    "Forget": (
+        "移除",
+        "移除",
+        "削除",
+        "삭제",
+        "Entfernen",
+    ),
+    "From you": (
+        "你提供的",
+        "你提供的",
+        "あなたが入力するもの",
+        "직접 입력하는 것",
+        "Von dir",
+    ),
+    "What {name} needs from you": (
+        "{name} 需要你提供的",
+        "{name} 需要你提供的",
+        "{name} に入力するもの",
+        "{name}에 직접 입력할 것",
+        "Was {name} von dir braucht",
+    ),
+    "not given yet": (
+        "還沒提供",
+        "还没提供",
+        "未入力",
+        "아직 없음",
+        "fehlt noch",
+    ),
+    "given": (
+        "已提供",
+        "已提供",
+        "入力済み",
+        "입력됨",
+        "eingetragen",
+    ),
+    "set on this computer": (
+        "這台電腦已設定",
+        "这台电脑已设置",
+        "このコンピューターで設定済み",
+        "이 컴퓨터에 설정됨",
+        "auf diesem Computer gesetzt",
+    ),
+    "Kept on this computer with your API keys. It is not written into the files of the creature and is not shown in the conversation.": (
+        "和你的 API 金鑰一起存在這台電腦，不會寫進它的檔案，也不會出現在對話裡。",
+        "和你的 API 密钥一起存在这台电脑，不会写进它的文件，也不会出现在对话里。",
+        "API キーと一緒にこのコンピューターに保存されます。クリーチャーのファイルには書かれず、会話にも出ません。",
+        "API 키와 함께 이 컴퓨터에 보관됩니다. 크리처의 파일에 쓰이지 않고 대화에도 나오지 않습니다.",
+        "Wird mit deinen API-Schlüsseln auf diesem Computer aufbewahrt. Es steht nicht in den Dateien der Kreatur und erscheint nicht im Gespräch.",
+    ),
+    "It has everything it needs from you.": (
+        "需要你提供的都有了。",
+        "需要你提供的都有了。",
+        "必要なものはすべてそろいました。",
+        "필요한 것을 모두 받았습니다.",
+        "Sie hat jetzt alles, was sie von dir braucht.",
+    ),
+    "another picture for the creature": (
+        "換生物的形象",
+        "换生物的形象",
+        "クリーチャーの絵を変える",
+        "크리처의 그림 바꾸기",
+        "ein anderes Bild für die Kreatur",
+    ),
+    "picture": (
+        "形象",
+        "形象",
+        "絵",
+        "그림",
+        "Bild",
+    ),
     "opened in the browser: {url}": (
         "已在瀏覽器開啟：{url}",
         "已在浏览器打开：{url}",

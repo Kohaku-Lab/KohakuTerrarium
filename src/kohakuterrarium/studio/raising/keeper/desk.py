@@ -14,6 +14,7 @@ from kohakuterrarium.modules.tool.base import ToolContext, ToolResult
 from kohakuterrarium.studio.editors.creature_files import own_files
 from kohakuterrarium.studio.manage.know import guide
 from kohakuterrarium.studio.raising.keeper.offers import offers
+from kohakuterrarium.studio.raising.needs import needs_of
 
 DESK_KEY = "raising.keeper"
 SECTION = "raising.keeper"
@@ -26,6 +27,10 @@ _TRIED = "[What the user tried with the creature since, and what it answered:]"
 _WENT_BACK = (
     "[The user compared and went back to an earlier state of the creature, made for: "
     "{why}\nRead its files again before you change them.]"
+)
+_LACKS = (
+    "[The user has not given {names} yet. The page shows them a field for it above "
+    "both conversations; in a terminal it is in `/studio`, at this creature.]"
 )
 _IN_USE = (
     "The creature is answering the user right now, and takes changed files when it is "
@@ -104,9 +109,21 @@ class KeeperDesk:
         lines.append(
             _listed("Triggers", [one.name or one.type for one in config.triggers])
         )
+        if needs := await asyncio.to_thread(needs_of, self.folder):
+            told = [
+                f"{one['name']} ({'given' if one['given'] else 'not given yet'})"
+                for one in needs
+            ]
+            lines.append(f"It needs from the user: {', '.join(told)}")
         notes = [f"- {one}" for one in agent.config_notes]
         said = ["What KT could not use:", *notes] if notes else ["Nothing is wrong."]
         return "\n".join([*lines, "", *said])
+
+    async def _lacks(self) -> str:
+        """A line for the values the user has not given yet, or nothing."""
+        needs = await asyncio.to_thread(needs_of, self.folder)
+        lacking = ", ".join(one["name"] for one in needs if not one["given"])
+        return _LACKS.format(names=lacking) if lacking else ""
 
     async def _trial_agent(self) -> Any:
         record = await self._raising.record()
@@ -139,6 +156,8 @@ class KeeperDesk:
         lines.append(result.text.strip() or "(it said nothing)")
         if not result.ok:
             lines.append(f"The turn ended with {result.status}: {result.error or ''}")
+        if lacks := await self._lacks():
+            lines.append(lacks)
         return ToolResult(output="\n".join(lines), exit_code=0 if result.ok else 1)
 
     async def use_tool(self, name: str, args: dict[str, Any]) -> ToolResult:
@@ -151,9 +170,12 @@ class KeeperDesk:
                 f"The config has no own tool {name!r}. It has: {', '.join(own) or 'none'}"
             )
         works_in = (await self._raising.look())["trial"]["works_in"]
-        return await asyncio.to_thread(
+        result = await asyncio.to_thread(
             _use, self.folder, entry, args, Path(works_in), config.name
         )
+        if result.error and (lacks := await self._lacks()):
+            result.error = f"{result.error}\n{lacks}"
+        return result
 
     # ── its name ─────────────────────────────────────────────────
 
