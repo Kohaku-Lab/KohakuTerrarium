@@ -1,0 +1,15 @@
+{
+  "on": "2026-12-25",
+  "rows": [
+    { "what": "first", "unit": "s", "before": 0.91, "now": 0.43 },
+    { "what": "loaded", "unit": "MB", "before": 11.0, "now": 1.1 },
+    { "what": "memory", "unit": "MB", "before": 863, "now": 439 },
+    { "what": "back", "unit": "s", "before": 22.7, "now": 0.9 },
+    { "what": "open", "unit": "s", "before": 1.66, "now": 0.23 },
+    { "what": "search", "unit": "s", "before": 24.6, "now": 2.0 },
+    { "what": "letter", "unit": "ms", "before": 144, "now": 7 },
+    { "what": "letter-phone", "unit": "ms", "before": 4603, "now": 39 },
+    { "what": "eight", "unit": "s", "before": 0.5, "now": 2.3 },
+    { "what": "eight-phone", "unit": "ms", "before": 51, "now": 332 }
+  ]
+}

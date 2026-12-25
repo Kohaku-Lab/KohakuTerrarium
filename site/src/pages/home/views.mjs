@@ -5,7 +5,7 @@ import { scenesOf } from '../screens/scene.mjs'
 const VIEWS = {
   talk: { pages: ['guides/getting-started'], at: 0.485, tablet: 0.45 },
   ask: { pages: ['guides/proposals'], at: 0.75, tablet: 0.45 },
-  studio: { pages: ['guides/raising-creatures', 'tutorials/first-package-in-studio'], at: 1 },
+  studio: { pages: ['guides/raising-creatures', 'tutorials/first-package-in-studio'], at: 0.43, tablet: 0.32, phone: 'see.alt.studio-phone' },
   screen: { pages: ['guides/browser', 'guides/computer-use'], at: 0.75, tablet: 0.45 },
   machines: { pages: ['guides/laboratory'], at: 0.3, tablet: 0.57, phone: 'see.alt.machines-phone' },
   outside: { pages: ['guides/use-from-outside'], at: 0.5, tablet: 0.5, beside: 'phone' },

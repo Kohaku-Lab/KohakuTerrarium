@@ -1,3 +1,4 @@
+import measured from '../data/measured.json' with { type: 'json' }
 import screens from '../data/terminal.json' with { type: 'json' }
 import { NEWS, RELEASE } from '../menu.mjs'
 import { plain, wordsFor } from '../words/index.mjs'
@@ -16,7 +17,7 @@ const WORDS = { 'zh-TW': zhTW }
 const SCENES = {
   gems: [{ folder: 'views', name: 'gems', at: 0.36, tablet: 0.45 }],
   teams: [{ folder: 'session', name: 'graph', at: 0.3, tablet: 0.55, size: [1360, 700] }, { folder: 'views', name: 'room', at: 0.4, tablet: 0.6 }],
-  studio: [{ folder: 'views', name: 'studio', at: 1 }],
+  studio: [{ folder: 'views', name: 'studio', at: 0.43, tablet: 0.32, phone: true }],
   agents: [{ folder: 'views', name: 'connect', at: 0.52, tablet: 0.75 }],
   anywhere: [{ folder: 'views', name: 'outside', at: 0.5, tablet: 0.5, beside: 'phone' }, { folder: 'views', name: 'machines', at: 0.3, tablet: 0.57, phone: true }],
   screen: [{ folder: 'views', name: 'screen', at: 0.75, tablet: 0.45 }],
@@ -58,7 +59,10 @@ ${first}${second ? `<div class="said more"><div>${paragraphs(area.second)}${how}
   const small = words.lists.map(({ id, h, items }) => `<section id="${id}"><h3>${h}</h3><dl>${items.map(([place, name, , text, page]) => `<div id="${place}"><dt>${markup(name, code)}</dt><dd>${markup(text, code)}${page ? ` ${guide([page, words.guides])}` : ''}</dd></div>`).join('')}</dl></section>`)
 
   const { speed, gone } = words
-  const table = `<section class="speed" id="speed" aria-labelledby="speed-h"><h2 id="speed-h">${speed.h}</h2><table><thead><tr><th scope="col">${speed.what}</th><th scope="col">2.2.7</th><th scope="col">3.0</th></tr></thead><tbody>${speed.rows.map(([what, before, now]) => `<tr><th scope="row">${what}</th><td>${before}</td><td>${now}</td></tr>`).join('')}</tbody></table><p class="small">${speed.p}</p></section>`
+  const amount = (value, { unit, before, now }) => `${value.toLocaleString(code, { minimumFractionDigits: Math.max(...[before, now].map((one) => String(one).split('.')[1]?.length ?? 0)) })} ${speed.units[unit]}`
+  const date = new Date(measured.on).toLocaleDateString(code, { dateStyle: 'long', timeZone: 'UTC' })
+  const slower = measured.rows.some(({ before, now }) => now > before) ? speed.slower : ''
+  const table = `<section class="speed" id="speed" aria-labelledby="speed-h"><h2 id="speed-h">${speed.h}</h2><table><thead><tr><th scope="col">${speed.what}</th><th scope="col">2.2.7</th><th scope="col">3.0</th></tr></thead><tbody>${measured.rows.map((row) => `<tr><th scope="row">${speed.rows[row.what]}</th><td>${amount(row.before, row)}</td><td>${amount(row.now, row)}</td></tr>`).join('')}</tbody></table><p class="small">${speed.p.replace('{date}', date)}${slower}</p></section>`
   const changed = `<section class="gone" id="gone" aria-labelledby="gone-h"><h2 id="gone-h">${gone.h}</h2><ul>${gone.items.map((item) => `<li>${say(item)}</li>`).join('')}</ul><p>${say(gone.more).replace('{notes}', `<a href="${RELEASE}">${gone.notes}</a>`)}</p><p class="small">${words.note}</p></section>`
 
   const html = `<div class="site whats-new">${overview}

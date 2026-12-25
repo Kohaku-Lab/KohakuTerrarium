@@ -101,9 +101,9 @@ export default {
   ],
   'see.studio': ['Raise a new one in Studio', '在 Studio 養出新的一隻', '在 Studio 养出新的一只'],
   'see.studio.p': [
-    'Studio is the workshop. Tell the keeper what you need, and the creature takes shape as you talk: who it is, what it can do, when it wakes. Say what is wrong, and you see it before and after the change.',
-    'Studio 是做生物的工坊。跟飼育員說你需要什麼，新的生物就一邊聊一邊成形：它是誰、會做什麼、什麼時候醒來。哪裡不對直接說，改動前後都看得到。',
-    'Studio 是做生物的工坊。跟饲育员说你需要什么，新的生物就一边聊一边成形：它是谁、会做什么、什么时候醒来。哪里不对直接说，改动前后都看得到。',
+    'Studio is the workshop. Tell the keeper what you need, and the creature takes shape as you talk: who it is, what it can do, when it wakes. Say what is wrong: what it changes is marked, and you can take it back.',
+    'Studio 是做生物的工坊。跟飼育員說你需要什麼，新的生物就一邊聊一邊成形：它是誰、會做什麼、什麼時候醒來。哪裡不對直接說，它改的地方會標出來，也改得回來。',
+    'Studio 是做生物的工坊。跟饲育员说你需要什么，新的生物就一边聊一边成形：它是谁、会做什么、什么时候醒来。哪里不对直接说，它改的地方会标出来，也改得回来。',
   ],
   'see.screen': ['It has a browser and a desktop of its own', '它有自己的瀏覽器和桌面', '它有自己的浏览器和桌面'],
   'see.screen.p': [
@@ -144,9 +144,14 @@ export default {
     '聊天里有三只生物。root 照着要求改了蕨类的养护卡，也把问题交给 researcher，researcher 正在工作。下面是 root 的样子和输入消息的地方。',
   ],
   'see.alt.studio': [
-    'Studio: the user asked the keeper for a creature that says which plants need water, and then to leave the cacti out in winter. Beside the conversation stand the parts of the creature water-watch, and the sentence that changed, before and after.',
-    'Studio：使用者請飼育員做一隻會說明天該澆哪些植物的生物，又說冬天不用管仙人掌。對話旁邊是 water-watch 的各個部分，還有改動的那句話，前後對照。',
-    'Studio：用户请饲育员做一只会说明天该浇哪些植物的生物，又说冬天不用管仙人掌。对话旁边是 water-watch 的各个部分，还有改动的那句话，前后对照。',
+    'Studio: the user asked the keeper for a creature that says which plants need water, and then to leave the cacti out in winter. In the middle the creature water-watch, with what wakes it and where its result goes; the sentence the keeper just added is marked.',
+    'Studio：使用者請飼育員做一隻會說明天該澆哪些植物的生物，又說冬天不用管仙人掌。中間是生物 water-watch，還有什麼叫醒它、做完交給誰，飼育員剛加的那句話標了出來。',
+    'Studio：用户请饲育员做一只会说明天该浇哪些植物的生物，又说冬天不用管仙人掌。中间是生物 water-watch，还有什么叫醒它、做完交给谁，饲育员刚加的那句话标了出来。',
+  ],
+  'see.alt.studio-phone': [
+    'The same creature on a phone, with the tabs Design, Keeper and Try below.',
+    '手機上的同一隻生物，下方有設計、飼育員和試用三個分頁。',
+    '手机上的同一只生物，下方有设计、饲育员和试用三个标签页。',
   ],
   'see.alt.ask': [
     'swe asks whether to push free shipping. Beside it the changed lines, one of them marked, with the remark: Exactly 100 is free too.',

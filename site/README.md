@@ -23,6 +23,7 @@ the same pages without their dates and says so.
 | `src/data/replays.mjs` | what the examples play of the recordings: fewer steps, shorter sentences, the recorded order |
 | `src/data/family.mjs` | the family tree: what each creature has and what is its own |
 | `src/snippets/`, `src/data/printed.json` | the code on the build page, and what it prints |
+| `src/data/measured.json` | the numbers of the table on the page about what is new, and their day |
 | `src/data/terminal.json`, `src/assets/session/` | recorded screens: terminal cells, and pictures of a computer and a phone |
 | `src/assets/views/` | recorded screens of the front page: `NAME-THEME-LANGUAGE`, with `-phone` or `-tablet` after the name for these devices |
 | `src/client/`, `src/styles/` | browser scripts and styles, one of each for a page; `site.css` is shared |

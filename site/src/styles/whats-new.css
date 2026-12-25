@@ -51,6 +51,11 @@
   padding-bottom: calc(var(--row) * 1.25);
 }
 
+/* A command is one piece: it never breaks inside `--`. */
+.whats-new code {
+  white-space: nowrap;
+}
+
 /* A heading breaks after its punctuation, not inside a word. */
 .area h2 {
   font-size: clamp(1.7rem, 1.4rem + 0.9vw, 2.2rem);
