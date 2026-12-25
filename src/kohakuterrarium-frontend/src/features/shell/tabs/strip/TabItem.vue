@@ -21,7 +21,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue"
 
 import LookPair from "@/features/looks/figure/LookPair.vue"
-import { looksShown } from "@/features/looks/store/shown"
+import { facesShown } from "@/features/looks/store/shown"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import InlineName from "@/design/InlineName.vue"
 import { useSessionTitle } from "@/features/shell/store/useSessionTitle"
@@ -71,7 +71,7 @@ const talksToGem = computed(() => isSession.value && sessionTitle.keptBy.value?.
 const gemTab = computed(() => (props.tab.kind === "gem" ? props.tab.id : talksToGem.value ? `gem:${sessionTitle.keptBy.value.id}` : ""))
 // The chat of a session shows who is in it.
 const faces = computed(() => {
-  if (props.tab.kind !== "attach" || !looksShown.value) return []
+  if (props.tab.kind !== "attach" || !facesShown.value) return []
   const row = useConversationsStore().rows.find((one) => one.runtime_id === props.tab.target)
   return (row?.creatures || []).filter((one) => one.look)
 })

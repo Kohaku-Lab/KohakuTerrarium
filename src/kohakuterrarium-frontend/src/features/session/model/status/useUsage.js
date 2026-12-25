@@ -34,9 +34,9 @@ export function useContextFill(ctx, tabKey = () => ctx.chat.activeTab) {
 }
 
 /**
- * `totals` with their `cost`, `rows` for the conversations and `subagentTokens`
- * beside them. `anyUsed` and `subagentsUsed` are also true for pictures and
- * videos, which have no tokens.
+ * `totals` with their `cost`, `rows` for the conversations, `left` for those of creatures
+ * that left, and `subagentTokens` beside them. `anyUsed` and `subagentsUsed` are also true
+ * for pictures and videos, which have no tokens.
  */
 export function useUsage(ctx, wanted = () => true) {
   const chat = ctx.chat
@@ -45,11 +45,12 @@ export function useUsage(ctx, wanted = () => true) {
   const totalTokens = computed(
     () => totals.value.total || totals.value.prompt + totals.value.completion,
   )
-  const rows = computed(() => usageRows(chat.tokenUsage || {}))
+  const rows = computed(() => usageRows(chat.presentUsage || chat.tokenUsage || {}))
+  const left = computed(() => [...(chat.leftUsage || [])].sort((a, b) => b.total - a.total))
   const subagentTokens = computed(() => chat.subagentUsage?.total || 0)
   const anyUsed = computed(() => totalTokens.value + madeMedia(totals.value.cost) > 0)
   const subagentsUsed = computed(
     () => subagentTokens.value + madeMedia(chat.subagentUsage?.cost) > 0,
   )
-  return { totals, totalTokens, rows, subagentTokens, anyUsed, subagentsUsed }
+  return { totals, totalTokens, rows, left, subagentTokens, anyUsed, subagentsUsed }
 }

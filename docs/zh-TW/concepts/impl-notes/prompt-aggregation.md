@@ -66,7 +66,7 @@ tools:
 | 5 | `## Tool guidance` | 有工具回傳 `prompt_contribution()` |
 | 6 | 外掛貢獻 | 已註冊的外掛回傳內容 |
 | 7 | `## Skills` | 技能 registry 不是空的 |
-| 8 | `## Working with the group` | 生物所在的圖有頻道或 wire |
+| 8 | `## Working with the group` | 生物與其他生物同在一張圖，或有頻道或 wire |
 | 9 | `## Your place in the group` | 同 8：它的名字、頻道與輸出 wire |
 | 10 | `## Your team` | 生物與其他生物同在一張圖 |
 | 11 | `## Untrusted content` | `include_hints_in_prompt` |
