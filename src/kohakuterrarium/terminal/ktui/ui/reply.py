@@ -13,7 +13,6 @@ only start at a line start); each segment gets a view in the reply's cell, in or
 """
 
 import re
-
 from collections.abc import Callable
 from typing import Any
 

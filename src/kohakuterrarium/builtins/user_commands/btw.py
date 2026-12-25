@@ -1,7 +1,6 @@
 """Ask a private side question without interrupting the main conversation."""
 
 import re
-
 from typing import Any
 
 from kohakuterrarium.builtins.command_words import Say
