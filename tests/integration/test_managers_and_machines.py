@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 
 from kohakuterrarium.modules.output.event import UIReply
+from kohakuterrarium.modules.trigger import SchedulerTrigger
 from kohakuterrarium.session.pearls.record import new_version
 from kohakuterrarium.studio.gems.host.host import GemHost
 from kohakuterrarium.studio.manage.caller import Reach
@@ -73,6 +74,11 @@ class _Shop:
     def far(self, name: str = ""):
         """The first creature of the worker, or the one called ``name``."""
         return [c for c in self.there.list_creatures() if name in ("", c.name)][0]
+
+    def beside(self):
+        """The creature of this computer that is not the Gems."""
+        home = self.life.ruby.session.id
+        return next(c for c in self.here.list_creatures() if c.graph_id != home)
 
     def folder_there(self) -> Path:
         """Where the session of the worker works."""
@@ -150,6 +156,8 @@ async def test_a_session_on_a_worker_is_managed_like_one_here(
         try:
             await _written_to(shop, word)
             await _changed(shop, word, helper)
+            await _at_its_times(shop, word)
+            await _cleaned_up_here(shop, tmp_path)
             await _files_there(shop)
             await _outside_agent(shop, word)
             await _machine_away(shop, word)
@@ -240,6 +248,81 @@ async def _changed(shop, word, helper):
     assert 'now called "Counting"' in said, said
     assert f'{word} "Counting"' in await shop.gem("kt_look")
     shop.only_there(word)
+
+
+async def _at_its_times(shop, word):
+    """It wakes by the clock on whatever machine it is moved to, and only while it runs."""
+    at = {"action": "times", "at": f"{word}/helper"}
+    assert "daily_at" in await shop.gem("kt_change", **at, args='{"prompt": "x"}')
+    args = '{"daily_at": "09:00", "days": "mon thu", "prompt": "Look", "name": "news"}'
+    said = await shop.gem("kt_change", **at, args=args)
+    assert "wakes daily at 09:00 on mon, thu by itself now" in said, said
+    assert "Wakes daily at 09:00" in await shop.gem("kt_look", at=word)
+
+    move = {"action": "move", "at": word}
+    said = await shop.gem("kt_change", **move, args='{"machine": "w9"}')
+    assert "w9 is no machine that can take it" in said, said
+    shop.only_there(word)
+    here = {"with": word, "machine": "this computer"}
+    said = await shop.gem("kt_start", **here, task="go on", title="Counting")
+    assert "continued" in said and "wakes daily at 09:00" in said, said
+    assert shop.there.list_graphs() == []
+    assert word in [g.graph_id for g in shop.here.list_graphs()]
+    await shop.gem("kt_change", action="stop", at=word)
+    said = await shop.gem("kt_look", at=word)
+    assert "only while it runs, so not now (news): Look" in said, said
+    said = await shop.gem("kt_change", action="stop", at=word)
+    assert "nothing to stop" in said, said
+    said = await shop.gem("kt_change", **move, args='{"machine": "w1"}')
+    assert f"{word} runs on w1 now" in said, said
+    shop.only_there(word)
+    assert _times(shop.far()) == ["09:00"]
+    said = await shop.gem("kt_change", **at, args='{"remove": "news"}')
+    assert "no longer wakes daily at 09:00" in said, said
+    assert _times(shop.far()) == []
+    await shop.gem("kt_send", to=word, text="go on")
+    await wait_until(lambda: shop.far().turn_status()["state"] == "completed")
+
+
+def _times(creature) -> list[str]:
+    triggers = creature.agent.trigger_manager.iter_triggers()
+    return [one.daily_at for one in triggers if isinstance(one, SchedulerTrigger)]
+
+
+async def _cleaned_up_here(shop, folder):
+    """A time that its config names stays away once it is taken; what is over is put away."""
+    nightly = folder / "nightly"
+    nightly.mkdir()
+    times = "triggers:\n  - {type: schedule, daily_at: '03:00', prompt: Report}\n"
+    (nightly / "config.yaml").write_text(CREATURE.format(name="nightly") + times)
+    wanted = {"with": str(nightly), "task": "Every night", "title": "Night"}
+    said = await shop.gem("kt_start", **wanted)
+    assert "wakes daily at 03:00 by itself" in said, said
+    word = re.search(r'(\S+) "[^"]+" started', said)[1]
+    creature = shop.beside()
+    await wait_until(lambda: creature.turn_status()["state"] == "completed")
+    args = '{"remove": "schedule_builtin"}'
+    said = await shop.gem("kt_change", action="times", at=word, args=args)
+    assert "no longer wakes" in said, said
+    await shop.gem("kt_change", action="stop", at=word)
+    assert "Wakes" not in await shop.gem("kt_look", at=word)
+    args = '{"name": "Nights"}'
+    said = await shop.gem("kt_change", action="rename", at=word, args=args)
+    assert "was only saved and runs again" in said, said
+    creature = shop.beside()
+    await wait_until(lambda: creature.is_running)
+    await wait_until(lambda: _times(creature) == [])
+    await shop.gem("kt_change", action="stop", at=word)
+
+    said = await shop.gem("kt_change", action="end", at=word)
+    assert "is finished and stays in the history" in said, said
+    assert word in await shop.gem("kt_look", at="recent")
+    said = await shop.gem("kt_change", action="hide", at=word)
+    assert "is hidden" in said, said
+    recent = await shop.gem("kt_look", at="recent")
+    assert word not in recent and "1 more that the user put away" in recent, recent
+    await shop.gem("kt_change", action="hide", at=word, args='{"on": false}')
+    assert word in await shop.gem("kt_look", at="recent")
 
 
 async def _files_there(shop):

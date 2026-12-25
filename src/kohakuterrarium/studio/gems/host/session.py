@@ -14,7 +14,7 @@ from kohakuterrarium.errors import (
     SessionNotResumableError,
 )
 from kohakuterrarium.session.files import lasting_path, same_session
-from kohakuterrarium.session.machines.holder import is_of_worker
+from kohakuterrarium.session.machines.holder import HOST_NODE, is_of_worker
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.target import current_file
 from kohakuterrarium.session.vault.apart.program import is_corruption
@@ -282,7 +282,7 @@ class GemSession:
         view = with_file(await sessions(self._service, sure=True), saved)
         if view is not None and view.far and not view.is_away:
             seconds, path = link.RESUME_SECONDS, str(saved)
-            await link.ask(self._engine, "resume", seconds, path=path, here=True)
+            await link.ask(self._engine, "resume", seconds, path=path, on=HOST_NODE)
 
     async def _enter(self, session_id: str) -> None:
         """Find its creature in a session that was just loaded."""

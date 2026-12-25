@@ -4,10 +4,12 @@ import json
 from difflib import get_close_matches
 from typing import Any
 
-from kohakuterrarium.errors import NotFoundError
+from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.studio.manage.change.subject import Action, Subject
+from kohakuterrarium.studio.manage.clock import minute
 from kohakuterrarium.studio.manage.unattended import GATE
 from kohakuterrarium.studio.sessions import lifecycle
+from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
 
 # Options of the gate that say what it asks about.
 _ASKED_ABOUT = ("gated_tools", "allowlist", "skip_unchanging")
@@ -85,6 +87,31 @@ async def switch(service: Any, subject: Subject, args: dict[str, Any]) -> str:
     return f"{name} of {subject.creature} is {'on' if on else 'off'} now.{does} Back: {back}"
 
 
+async def times(service: Any, subject: Subject, args: dict[str, Any]) -> str:
+    """Set a time by which a creature wakes by itself, or take one from it."""
+    who = {"creature_id": subject.creature_id}
+    gone = args.get("remove")
+    operation = "creatures.drop_time" if gone else "creatures.set_time"
+    more = {"name": gone} if gone else args
+    try:
+        row = await service.node_call(
+            operation, {**who, **more}, creature=subject.creature_id
+        )
+    except NodeOperationError as exc:
+        raise InvalidRequestError(
+            f"The KT on the machine of {subject.creature} cannot set times yet; it has "
+            "to be updated first"
+        ) from exc
+    if gone:
+        return f"{subject.creature} no longer wakes {row['when']}."
+    back = _call(subject, "times", {"remove": row["id"]})
+    return (
+        f"{subject.creature} wakes {row['when']} by itself now, next {minute(row['at'])}. "
+        f"It does so as long as {subject.session} runs: while that is stopped, and after "
+        f"KT was closed until somebody opens it again, it does not wake. Back: {back}"
+    )
+
+
 def _call(subject: Subject, action: str, args: dict[str, Any]) -> str:
     """The call that takes a change back."""
     at = f"{subject.session}/{subject.creature}"
@@ -99,6 +126,7 @@ ACTIONS: dict[str, Action] = {
     "rename": rename,
     "model": model,
     "switch": switch,
+    "times": times,
 }
 
 __all__ = ["ACTIONS"]

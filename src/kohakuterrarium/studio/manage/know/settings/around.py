@@ -31,8 +31,8 @@ from kohakuterrarium.studio.symbionts.saved import saved_symbionts, symbionts_fo
 
 LINE = 200
 SESSIONS = (
-    f"{NOTHING} kt_change renames a session, stops it or ends it; deleting one is done on "
-    "the page."
+    f"{NOTHING} kt_change renames, stops, ends, hides or moves a session; deleting one for "
+    "good is done on the page."
 )
 KINDS = {
     "creatures": "creatures",

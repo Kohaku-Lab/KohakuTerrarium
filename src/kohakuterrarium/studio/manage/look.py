@@ -12,7 +12,12 @@ from kohakuterrarium.errors import ConflictError, KTError, NotFoundError
 from kohakuterrarium.session.repair.damage import damage_told
 from kohakuterrarium.session.repair.words import ROWS
 from kohakuterrarium.session.resume.target import current_file
-from kohakuterrarium.session.run_state import STOP_AWAY, STOP_CRASH, STOP_SHUTDOWN
+from kohakuterrarium.session.run_state import (
+    STOP_AWAY,
+    STOP_CRASH,
+    STOP_SHUTDOWN,
+    read_lifecycle,
+)
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.manage import letters
@@ -22,6 +27,8 @@ from kohakuterrarium.studio.manage.caller import Book, Caller, Outcome, Reach
 from kohakuterrarium.studio.manage.catalog import projects, saved_sessions, startables
 from kohakuterrarium.studio.manage.clock import minute
 from kohakuterrarium.studio.manage.know.look import know, place_of
+from kohakuterrarium.studio.manage.know.settings.entry import Here
+from kohakuterrarium.studio.manage.know.settings.show import visible
 from kohakuterrarium.studio.manage.point.point import look_at_page
 from kohakuterrarium.studio.manage.targets import (
     saved_file,
@@ -36,6 +43,7 @@ from kohakuterrarium.studio.manage.views import (
     read_again,
     sessions,
 )
+from kohakuterrarium.studio.node.creature.times import saved_times
 from kohakuterrarium.studio.persistence.projects import (
     marks_now,
     out_of_sight,
@@ -68,8 +76,17 @@ _ENDED = {
 async def look(
     service: Any, reach: Reach, caller: Caller, book: Book, args: dict[str, Any]
 ) -> Outcome:
-    """List or read what the arguments name."""
+    """List or read what the arguments name; several places stand in lines of ``at``."""
     at = str(args.get("at") or "").strip()
+    if len(places := at.split("\n")) > 1:
+        told = []
+        for place in filter(None, map(str.strip, places)):
+            try:
+                one = await look(service, reach, caller, book, {**args, "at": place})
+                told.append(f"== {place}\n{one.text}")
+            except KTError as exc:
+                told.append(f"== {place}\n{exc}")
+        return Outcome("\n\n".join(told))
     search = str(args.get("search") or "").strip()
     last = max(1, min(int(args.get("last") or 3), 20))
     own = session_name(service, caller.home) if caller.home else ""
@@ -113,6 +130,8 @@ async def look(
     project = await asyncio.to_thread(_project_id, reach, at, live)
     if project is not None:
         return Outcome(await asyncio.to_thread(_saved, reach, "", project, own))
+    if any(at == entry.id for entry in visible(Here(service, reach))):
+        return Outcome(await know(service, reach, "settings", at, ""))
     raise NotFoundError(
         f"Nothing is called {at!r}. kt_look without arguments lists what runs, "
         "at='recent' what is saved"
@@ -173,6 +192,8 @@ def _asks(question: Question) -> str:
 def member_line(member: Member) -> str:
     """A creature, the other machine it is on, and what it does."""
     state = creature_state(member)
+    if member.times and not member.away:
+        state += f"; wakes {' and '.join(one['when'] for one in member.times)}"
     if not member.machine:
         return f"{member.name} {state}"
     if not member.away:
@@ -277,6 +298,11 @@ async def _session(book: Book, view: SessionView, rest: str, last: int) -> str:
         screens = ", ".join(member.screens)
         works = f"; its screen: {screens}" if screens else ""
         lines.append(f"\n{member.name}{place}: {creature_state(member)}{works}")
+        lines += [
+            f"Wakes {one['when']} by itself as long as it runs ({one['id']}), next "
+            f"{minute(one['at'])}: {cut(one['prompt'])}"
+            for one in member.times
+        ]
         said = await member.timed_exchanges(last)
         lines += _exchange_lines(said) + _made(await member.made())
     book.saw(view, [one.name for one in wanted if not one.away])
@@ -361,6 +387,8 @@ def _exchanges(
             payload = build_exchanges_payload(store, name, agent=agent, limit=last)
             agent = payload["agent"]
             payload["exchanges"] = with_times(store, agent, payload["exchanges"])
+            payload["times"] = saved_times(store, agent)
+            payload["until"] = read_lifecycle(store).get("updated_at")
             return payload, _made(newest_pearls(store, agent))
         finally:
             store.close(update_status=False)
@@ -370,10 +398,18 @@ def _file(path: Path, rest: str, last: int) -> str:
     name = normalize_session_stem(path)
     payload, made = _exchanges(path, rest or None, last)
     ended = _ENDED.get(payload["stop_reason"])
-    state = "saved, not running" + (f": {ended}" if ended else "")
+    since = f" since {minute(payload['until'])}" if payload["until"] else ""
+    state = f"saved, not running{since}" + (f": {ended}" if ended else "")
     lines = [f'{name} "{payload["title"]}" ({state}), {payload["agent"]}']
     if payload["summary"]:
         lines.append(cut(payload["summary"], EXCHANGE))
+    lines += [
+        f"Wakes {one['when']} only while it runs, so not now ({one['id']}): "
+        f"{cut(one['prompt'])}"
+        for one in payload["times"]
+    ]
+    if payload["times"]:
+        lines.append(f"It runs again with kt_start or kt_send to {name}")
     return "\n".join(lines + _exchange_lines(payload["exchanges"]) + made)
 
 

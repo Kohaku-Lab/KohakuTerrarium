@@ -8,7 +8,12 @@ from kohakuterrarium.studio.manage.afar import link
 from kohakuterrarium.studio.manage.caller import Book, Caller, Outcome, Reach
 from kohakuterrarium.studio.manage.change.actions import ACTIONS, Subject
 from kohakuterrarium.studio.manage.change.arguments import facts_of, prepared
-from kohakuterrarium.studio.manage.targets import Targets, split_address
+from kohakuterrarium.studio.manage.change.whole import of_whole
+from kohakuterrarium.studio.manage.targets import (
+    Targets,
+    saved_file,
+    split_address,
+)
 from kohakuterrarium.studio.manage.views import (
     Member,
     SessionView,
@@ -17,7 +22,11 @@ from kohakuterrarium.studio.manage.views import (
 
 # Bringing a saved session back only to stop it makes no sense.
 RUNNING_ONLY = frozenset({"interrupt", "stop", "end"})
-OF_A_CREATURE = frozenset({"interrupt", "model", "switch", "remove_creature", "wire"})
+# Those that need no creature of it.
+OF_THE_WHOLE = frozenset({"hide", "move"})
+OF_A_CREATURE = frozenset(
+    {"interrupt", "model", "switch", "times", "remove_creature", "wire"}
+)
 # What the host keeps for a machine that is away and does once it is back.
 KEPT = frozenset({"stop", "end", "remove_creature"})
 
@@ -32,25 +41,30 @@ async def change(
 ) -> Outcome:
     """Carry out one action on the session or creature ``at``."""
     name, at = (str(args.get(key) or "").strip() for key in ("action", "at"))
-    if name not in ACTIONS:
-        raise InvalidRequestError(
-            f"No action {name!r}. There are: {', '.join(ACTIONS)}"
-        )
+    known = (*ACTIONS, *sorted(OF_THE_WHOLE))
+    if name not in known:
+        raise InvalidRequestError(f"No action {name!r}. There are: {', '.join(known)}")
     if not at:
         raise InvalidRequestError("'at' names the session or creature to change")
     more = args.get("args") or {}
     if not isinstance(more, dict):
         raise InvalidRequestError("'args' is an object; see info('gems:change')")
-    if name in RUNNING_ONLY:
-        session, _ = split_address(at)
-        if await find_running(service, session) is None:
-            raise NotFoundError(f"{session!r} is not running")
+    session, _ = split_address(at)
+    runs = await find_running(service, session)
+    if runs is not None and caller.home and caller.home in runs.graphs:
+        raise InvalidRequestError("That is your own session")
+    if name in OF_THE_WHOLE or name == "end" and runs is None:
+        return await of_whole(service, reach, name, session, runs, more)
+    if name in RUNNING_ONLY and runs is None:
+        if await saved_file(reach, session) is None:
+            raise NotFoundError(f"No session is called {session!r}")
+        raise ConflictError(
+            f"{session} is saved and does not run, so there is nothing to {name}"
+        )
     target = await targets.resolve(at)
     member, view = target.member, target.view
     if member is None:
         raise InvalidRequestError("'at' is a session or session/creature")
-    if caller.home and caller.home in view.graphs:
-        raise InvalidRequestError("That is your own session")
     if member.away and name not in KEPT:
         raise ConflictError(
             f"{member.name} is on {member.machine}, which is away now, so nothing was "
@@ -72,6 +86,11 @@ async def change(
         )
     else:
         text = await ACTIONS[name](service, subject, ready)
+    if runs is None:
+        stop = f"kt_change(action='stop', at={view.word!r})"
+        text += (
+            f" {view.word} was only saved and runs again for this; {stop} ends that."
+        )
     did = {"do": name, "session": view.word, "title": view.title, "at": at}
     if name in OF_A_CREATURE:
         did["creature"] = member.name

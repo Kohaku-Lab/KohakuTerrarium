@@ -2,6 +2,7 @@
 
 import asyncio
 from collections.abc import Sequence
+from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.errors import InvalidRequestError
@@ -15,6 +16,7 @@ from kohakuterrarium.studio.manage.catalog import (
     find_folder,
     find_startable,
 )
+from kohakuterrarium.studio.manage.change.whole import move, named_machine
 from kohakuterrarium.studio.manage.know.settings.entry import Here
 from kohakuterrarium.studio.manage.send import speak, waits_for
 from kohakuterrarium.studio.manage.targets import Targets, saved_file
@@ -54,6 +56,8 @@ async def start(
             return Outcome(f"This call has already started {view.word}.")
     kind = str(args.get("with") or "").strip()
     if kind and await _is_saved_session(reach, views, kind):
+        if machine := str(args.get("machine") or "").strip():
+            await _move(service, reach, caller, views, kind, machine, args)
         view = await targets.bring_back(kind)
         deed, installed = "continued", []
     else:
@@ -66,14 +70,37 @@ async def start(
     said = await speak(service, caller, view, lead, task, kind="kt_start")
     where = f" on {' and '.join(view.machines)}" if view.machines else ""
     text = f'{view.word} "{title}" {deed} with {lead.name}{where}. '
-    if deed == "continued" and str(args.get("machine") or "").strip():
-        text += "A saved session goes on where it was. "
     if installed:
         text += f"{' and '.join(installed)} was installed there for it. "
+    for member in view.members:
+        for one in member.times:
+            text += f"{member.name} wakes {one['when']} by itself while this runs. "
     if said.held_for:
         text += f"{lead.name} {waits_for(said.held_for)} "
     text += "You are woken when it ends its turn, fails or asks something."
     return Outcome(text, did={"do": deed, "session": view.word, "title": title})
+
+
+async def _move(
+    service: Any,
+    reach: Reach,
+    caller: Caller,
+    views: Sequence[SessionView],
+    name: str,
+    machine: str,
+    args: dict[str, Any],
+) -> None:
+    """Bring a session to ``machine`` first, if it is not there."""
+    view = meant(views, name)
+    path = Path(view.path) if view and view.path else await saved_file(reach, name)
+    if path is None or (caller.home and view and caller.home in view.graphs):
+        return
+    if named_machine(machine) == HOST_NODE and not link.reaches_others(
+        as_engine(service)
+    ):
+        return
+    folder = str(args.get("project") or "").strip()
+    await move(service, reach, path, named_machine(machine), folder)
 
 
 async def _is_saved_session(
@@ -100,8 +127,7 @@ async def _new_session(
     project, machine, model = (
         str(args.get(key) or "").strip() for key in ("project", "machine", "model")
     )
-    if machine.casefold() == "this computer":
-        machine = HOST_NODE
+    machine = named_machine(machine)
     folder = ""
     if project:
         live = places_elsewhere(await sessions(service))

@@ -177,8 +177,14 @@ _WHOLE_KT = """\
 - You hear when the user or a creature writes to you, and when a session you started,
   wrote to or listen to ends its turn, fails or asks something.
 - `kt-link tools` lists the rest, `kt-link call TOOL "NAME=VALUE"` runs one: kt_look finds saved sessions, projects and creatures to
-  start, kt_change stops sessions and changes their graph, kt_set changes a setting,
-  kt_point shows the user where to click, kt_work keeps your list.
+  start, kt_change stops, ends, moves or hides sessions, sets when a creature wakes
+  and changes the graph, kt_set changes a setting, kt_point shows the user where to click,
+  kt_work keeps your list.
+- An order you carry out yourself, to its end, and look whether it holds. "Make me a
+  creature that does X every morning" is a session you start and a time you give it:
+    kt-link spawn CONFIG "X, and what to know for it" --name "TITLE" --project FOLDER
+    kt-link call kt_change "action=times" "at=SESSION" "args.daily_at=09:00" \\
+        "args.prompt=Do X now"
 - `kt-link read` without a session is your own record, also of what you missed.
 - A question about KT ("what is a creature?", "why does it ask me first?", "what does this
   cost?", "where are my sessions?") is about KT and its creatures, not about you. The user speaks with you in
@@ -1541,7 +1547,10 @@ def call_cmd(args: argparse.Namespace) -> None:
 
 
 def _named_values(words: list[str], schema: dict[str, Any]) -> dict[str, Any]:
-    """``NAME=VALUE`` and ``NAME.INNER=VALUE`` as arguments of the declared types."""
+    """``NAME=VALUE`` and ``NAME.INNER=VALUE`` as arguments of the declared types.
+
+    A text that is given more than once has a line for each.
+    """
     values: dict[str, Any] = {}
     for word in words:
         name, equals, text = word.partition("=")
@@ -1555,7 +1564,7 @@ def _named_values(words: list[str], schema: dict[str, Any]) -> dict[str, Any]:
             if not isinstance(into, dict):
                 raise LinkError(f"{part!r} is given both as a value and with parts")
         kind = about.get("properties", {}).get(last, {}).get("type")
-        value: Any = text
+        value: Any = f"{into[last]}\n{text}" if last in into else text
         if kind != "string":
             try:
                 value = json.loads(text)
