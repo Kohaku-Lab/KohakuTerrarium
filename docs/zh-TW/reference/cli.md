@@ -84,13 +84,10 @@ printf 'What changed?\nWrite it down.\n' | kt run @kt-biome/creatures/general > 
 ```
 
 - 原本由人輸入文字的地方，改讀標準輸入的每一行：一行是一個 turn，空白行略過，`/` 指令照樣可用。
-- 讀完之後，進行中的 turn 與背景工作會做完（和 `--task` 一樣，只等請求的伺服器除外），然後結束：`0`，或在有 turn
-  失敗、輸入無法讀取時為 `1`。`/exit` 會在它前面的 turn 之後立刻結束。
-- 還會被觸發器喚醒的生物，或另有自己輸入來源的團隊，會繼續執行到你停止為止；
-  除非那些行裡有 `/exit`。
+- 讀完之後，進行中的 turn 與背景工作會做完（和 `--task` 一樣，只等請求的伺服器除外），然後結束：`0`，或在有 turn 失敗、輸入無法讀取時為 `1`。`/exit` 會在它前面的 turn 之後立刻結束。
+- 還會被觸發器喚醒的生物，或另有自己輸入來源的團隊，會繼續執行到你停止為止；除非那些行裡有 `/exit`。
 - 模型的服務沒有回應時，turn 會失敗，除非設定要它[等待](configuration.md#服務沒有回應時)。
-- 答案寫到 stdout；錯誤與對話提示寫到 stderr。`ask` 的問題會得到「沒有人在」
-  的回覆；`permgate` 的問題會等待，stderr 會寫出是哪一個。
+- 答案寫到 stdout；錯誤與對話提示寫到 stderr。`ask` 的問題會得到「沒有人在」的回覆；`permgate` 的問題會等待，stderr 會寫出是哪一個。
 
 執行一個任務後結束（`--task` / `--task-file`）：
 
@@ -99,26 +96,15 @@ kt run @kt-biome/creatures/swe --llm anthropic/claude-sonnet-5.6 \
   --no-session --task-file task.md > result.md
 ```
 
-- 生物把輸入當作一輪執行（包含工具與 sub-agent）。仍在執行的背景工作會讓
-  process 繼續等待：工作的結果會開啟新的輪次，沒有這類工作後 process 才結束。只剩背景
-  工作在執行時，stderr 會列出它們的名字，之後每小時再列一次。
-- 生物啟動的伺服器（例如開發伺服器）不會讓 process 一直等：其他工作都結束後，它連續一分鐘
-  只在連接埠上等候、沒有人連上、什麼都沒輸出，stderr 就會寫出它的名字，執行以 `0` 結束，伺服器也一起結束。
-  加上 `--task-background-wait inf` 就連它也等，直到你停下它。其他不會自己結束的指令
-  （例如監看檔案的）一律會等。
+- 生物把輸入當作一輪執行（包含工具與 sub-agent）。仍在執行的背景工作會讓 process 繼續等待：工作的結果會開啟新的輪次，沒有這類工作後 process 才結束。只剩背景工作在執行時，stderr 會列出它們的名字，之後每小時再列一次。
+- 生物啟動的伺服器（例如開發伺服器）不會讓 process 一直等：其他工作都結束後，它連續一分鐘只在連接埠上等候、沒有人連上、什麼都沒輸出，stderr 就會寫出它的名字，執行以 `0` 結束，伺服器也一起結束。加上 `--task-background-wait inf` 就連它也等，直到你停下它。其他不會自己結束的指令（例如監看檔案的）一律會等。
 - 以 `/` 開頭的 `--task` 是指令或 skill，和聊天裡一樣：`--task "/release 1.2"`。指令的輸出寫到 stdout。在 Git Bash 裡要先設 `MSYS_NO_PATHCONV=1`，否則 `/release` 會被改成路徑。`--task-file` 的文字不會變成指令。
-- stdout 只輸出最後一段有內容的回覆。錯誤、沒有人能回答的問題與對話提示輸出到 stderr。
-  生物設定的輸入與預設輸出不會掛載。
-- recipe 也能執行：root 接下任務，沒有成員還在工作時執行就結束，root 的最後一段回覆就是答案。
-  各項時限算在 root 上，`--task-timeout` 則算整個團隊。
-- exit code：`0` 執行完成；`1` 執行失敗（或生物無法啟動，包括模型沒有憑證）；
-  `124` `--task-timeout` 或 `--task-background-wait` 逾時；`130` 被中斷；
-  `143`、`129` 被 `SIGTERM`、`SIGHUP` 結束；`2` 參數不可用。
-- 模型的服務沒有回應時，以 `1` 結束。要改成[等待](configuration.md#服務沒有回應時)，執行
-  `kt config provider outage NAME on`，或在生物設定的 `controller:` 下寫 `outage: true`。
+- stdout 只輸出最後一段有內容的回覆。錯誤、沒有人能回答的問題與對話提示輸出到 stderr。生物設定的輸入與預設輸出不會掛載。
+- recipe 也能執行：root 接下任務，沒有成員還在工作時執行就結束，root 的最後一段回覆就是答案。各項時限算在 root 上，`--task-timeout` 則算整個團隊。
+- exit code：`0` 執行完成；`1` 執行失敗（或生物無法啟動，包括模型沒有憑證）；`124` `--task-timeout` 或 `--task-background-wait` 逾時；`130` 被中斷；`143`、`129` 被 `SIGTERM`、`SIGHUP` 結束；`2` 參數不可用。
+- 模型的服務沒有回應時，以 `1` 結束。要改成[等待](configuration.md#服務沒有回應時)，執行 `kt config provider outage NAME on`，或在生物設定的 `controller:` 下寫 `outage: true`。
 - 不能與 `--mode cli|tui|ktui` 一起使用。
-- 超過時限時，或以 `--task-background-wait 0` 結束執行時，仍在執行的背景工作會
-  隨 process 一起停止。
+- 超過時限時，或以 `--task-background-wait 0` 結束執行時，仍在執行的背景工作會隨 process 一起停止。
 
 ### `kt resume`
 
@@ -151,12 +137,8 @@ Positional：
 
 - `.kohakutr` 與舊的 `.kt` 副檔名都接受、會自動去掉。
 - 有好幾個符合時（例如兩個同名的），會全部列出來讓你選。
-- worker 上的對話也在清單裡，並寫出它的電腦（`在 bay 上`）。它由這台電腦上執行中的 KT（`kt serve`
-  或應用程式）在那個 worker 上恢復，並像 `kt attach` 一樣顯示在 ktui 裡：離開 ktui 後它會繼續執行。
-  `cli` 與 `plain` 以行內版面開 ktui，`tui` 開全螢幕；任務和標準輸入的每一行也在那裡做。`--pwd` 是 worker 上的資料夾。
-  worker 離線或沒有執行 KT 時，會用一句話說明，exit code 為 `1`。
-- 這台電腦上的 KT 開著的對話，`--task` 或標準輸入的每一行會交給那個 KT 做，輸出和 exit code 與 `kt run` 相同。
-  對話會繼續開著；按 Ctrl+C 會停下這件工作。
+- worker 上的對話也在清單裡，並寫出它的電腦（`在 bay 上`）。它由這台電腦上執行中的 KT（`kt serve` 或應用程式）在那個 worker 上恢復，並像 `kt attach` 一樣顯示在 ktui 裡：離開 ktui 後它會繼續執行。`cli` 與 `plain` 以行內版面開 ktui，`tui` 開全螢幕；任務和標準輸入的每一行也在那裡做。`--pwd` 是 worker 上的資料夾。worker 離線或沒有執行 KT 時，會用一句話說明，exit code 為 `1`。
+- 這台電腦上的 KT 開著的對話，`--task` 或標準輸入的每一行會交給那個 KT 做，輸出和 exit code 與 `kt run` 相同。對話會繼續開著；按 Ctrl+C 會停下這件工作。
 
 ### `kt list`
 
@@ -240,8 +222,7 @@ kt setup --check [--json]
 - `--provider`：key 屬於哪一家公司。
 - `--key-env NAME`：放著 key 的環境變數。`key` 會把它複製進 KT；`env` 每次讀取變數，不複製。
 - `--url`：模型伺服器的位址，或清單裡沒有的供應商的位址；它的 key 從 `--key-env` 取得。
-- `--api`：`--url` 後面是哪一種 API：`openai`（chat completions）、`responses` 或
-  `anthropic`。不寫時從位址判斷，大多數是 `openai`。
+- `--api`：`--url` 後面是哪一種 API：`openai`（chat completions）、`responses` 或 `anthropic`。不寫時從位址判斷，大多數是 `openai`。
 - `--model`：要用的模型。伺服器有好幾個模型時必填。
 - `--start`：`ready` 用 kt-biome 的生物開始，`own` 建立一隻你自己的簡單生物。
 - `--approvals`：`ask` 或 `free`，生物改東西之前是否先詢問；見[改東西前先詢問](../guides/asking-before-changes.md)。
@@ -312,8 +293,7 @@ kt link remove NAME [--session NAME | --kt] [--url URL] [--home-dir PATH]
 - `--url`：要詢問的 KT 伺服器；預設是這台電腦上 `kt serve` 啟動的那個。
 - `--home-dir`: 伺服器的資料夾，如果它啟動時另外指定了（`--home-dir` 或 `KT_CONFIG_DIR`）。
 
-agent 自己用的是 `kt-link`（`kt link` 後面接 `join`、`who`、`send`、`ask`、`wait`、`read` 等是同一個程式）；
-`kt-link --help` 列出它的指令。
+agent 自己用的是 `kt-link`（`kt link` 後面接 `join`、`who`、`send`、`ask`、`wait`、`read` 等是同一個程式）；`kt-link --help` 列出它的指令。
 
 ### `kt shims`
 
@@ -564,8 +544,7 @@ kt config key delete <provider>
 
 ### `kt config spawn`
 
-顯示或設定整個 KT 的[生成上限](configuration.md#生成上限)：由其他生物衍生的生物，底下
-可以活著多少生物。執行中的 KT 從下一次生成起就照新的值。
+顯示或設定整個 KT 的[生成上限](configuration.md#生成上限)：由其他生物衍生的生物，底下可以活著多少生物。執行中的 KT 從下一次生成起就照新的值。
 
 ```
 kt config spawn {show | set first <數字|unlimited|default> | set ratio <0-1|default>}
@@ -573,20 +552,17 @@ kt config spawn {show | set first <數字|unlimited|default> | set ratio <0-1|de
 
 ### `kt config attention`
 
-顯示或設定整個 KT 裡，生物什麼時候讀頻道的訊息
-（[頻道訊息什麼時候讀](configuration.md#頻道訊息什麼時候讀)）。執行中的 KT 從下一則訊息起就照新的值。
+顯示或設定整個 KT 裡，生物什麼時候讀頻道的訊息（[頻道訊息什麼時候讀](configuration.md#頻道訊息什麼時候讀)）。執行中的 KT 從下一則訊息起就照新的值。
 
 ```
 kt config attention {show | set <欄位> <值|default>}
 ```
 
-`<欄位>` 是 `mode`（`addressed`、`everyone`、`named`）、`quiet_seconds`、`messages`、
-`pause_seconds` 或 `active_turns`。
+`<欄位>` 是 `mode`（`addressed`、`everyone`、`named`）、`quiet_seconds`、`messages`、`pause_seconds` 或 `active_turns`。
 
 ### `kt config node`
 
-顯示或選擇伺服器的生物在哪裡執行（[節點 process](configuration.md#節點-process-nodejson)）。
-伺服器在啟動時讀取。`idle_minutes 0` 表示 process 永不結束。
+顯示或選擇伺服器的生物在哪裡執行（[節點 process](configuration.md#節點-process-nodejson)）。伺服器在啟動時讀取。`idle_minutes 0` 表示 process 永不結束。
 
 ```
 kt config node {show | set process <same|separate|default> | set idle_minutes <分鐘|default>}
@@ -629,9 +605,7 @@ kt config moved [<舊資料夾> <新資料夾>]
 
 ### `kt config drive`
 
-透過 Studio 的設定介面管理 [Drive 執行期設定](configuration.md#drive-設定-drive-settingsyaml)
-（`~/.kohakuterrarium/drive-settings.yaml`）。儲存與套用是分離的——純
-CLI 沒有執行中的引擎，所以 `apply` 報告有效性，而不是一次活替換。
+透過 Studio 的設定介面管理 [Drive 執行期設定](configuration.md#drive-設定-drive-settingsyaml)（`~/.kohakuterrarium/drive-settings.yaml`）。儲存與套用是分離的——純 CLI 沒有執行中的引擎，所以 `apply` 報告有效性，而不是一次活替換。
 
 ```
 kt config drive {show | registrations | set <field> <value> | apply}
@@ -639,13 +613,8 @@ kt config drive {show | registrations | set <field> <value> | apply}
 
 - `show`：執行期 enabled 狀態 + tuning + 每個註冊項的 enabled 狀態。
 - `registrations`：列出已安裝的 Drive 註冊項及其 enabled / 載入狀態。
-- `set <field> <value>`：設一個執行期欄位或切換一個註冊項，然後儲存
-  （CAS 檢查）。欄位形式：執行期欄位（`enabled true`、
-  `max_active_per_creature 8`、`retry.max_attempts 3`）或
-  `registration:<name> on|off`（例如 `registration:generic on`）。不存在的名稱會報錯，
-  並列出可用的名稱。
-- `apply`：校驗已儲存設定能否解析；報告
-  `restart_required` / `rejected`（執行中的伺服器在重啟時，或在設定頁按**套用**後，才拾取有效檔案）。
+- `set <field> <value>`：設一個執行期欄位或切換一個註冊項，然後儲存（CAS 檢查）。欄位形式：執行期欄位（`enabled true`、`max_active_per_creature 8`、`retry.max_attempts 3`）或 `registration:<name> on|off`（例如 `registration:generic on`）。不存在的名稱會報錯，並列出可用的名稱。
+- `apply`：校驗已儲存設定能否解析；報告 `restart_required` / `rejected`（執行中的伺服器在重啟時，或在設定頁按**套用**後，才拾取有效檔案）。
 
 ---
 
@@ -687,8 +656,7 @@ kt model show <name>
 kt usage [days]
 ```
 
-這台電腦的對話最近幾天（預設 7 天，包含今天）用了多少 token、花了多少錢：總計，以及依日期、模型、用途、
-生物與對話分開。下面列出 KT 已登入的訂閱還剩多少。見[費用](../guides/cost.md)。
+這台電腦的對話最近幾天（預設 7 天，包含今天）用了多少 token、花了多少錢：總計，以及依日期、模型、用途、生物與對話分開。下面列出 KT 已登入的訂閱還剩多少。見[費用](../guides/cost.md)。
 
 ---
 
@@ -742,10 +710,7 @@ kt search <session> <query> [flags]
 
 ## Drive 記錄：`kt drive`
 
-`kt drive` 非互動式地管理一個已保存對話裡的
-[Drive](../concepts/multi-agent/drive.md) 記錄——它經 Studio resume 該
-對話（Studio 解析該節點的 Drive 設定）、跑一個操作、印出穩定表格或
-`--json`，然後關停。
+`kt drive` 非互動式地管理一個已保存對話裡的 [Drive](../concepts/multi-agent/drive.md) 記錄——它經 Studio resume 該對話（Studio 解析該節點的 Drive 設定）、跑一個操作、印出穩定表格或 `--json`，然後關停。
 
 ```
 kt drive --session <id> [--json] {list | show | create | assign | transition | deliveries | replay}
@@ -770,8 +735,7 @@ kt drive --session <id> [--json] {list | show | create | assign | transition | d
 
 ## Gems：`kt gems`
 
-[Gems](../guides/gems.md) 是照看你整個 KT、會自己醒來的生物。Gems 住在 KT server
-裡：每個指令都向執行中的 server 發出，沒有就在背景啟動一個。舊名 `kt gem` 仍可使用。
+[Gems](../guides/gems.md) 是照看你整個 KT、會自己醒來的生物。Gems 住在 KT server 裡：每個指令都向執行中的 server 發出，沒有就在背景啟動一個。舊名 `kt gem` 仍可使用。
 
 ```
 kt gems [--json] {list | new | show | open | wake | rest | diary | work | connect | chat | set | remove}
@@ -800,8 +764,7 @@ kt gems [--json] {list | new | show | open | wake | rest | diary | work | connec
 
 ### `kt web`
 
-在終端機裡執行網頁伺服器，直到你按 Ctrl+C。這台電腦上已經有你的 KT 在執行時，在終端機裡不加 `--host`、`--port`、`--dev` 的
-`kt web` 會說出它在哪裡、打開它的頁面，然後結束。
+在終端機裡執行網頁伺服器，直到你按 Ctrl+C。這台電腦上已經有你的 KT 在執行時，在終端機裡不加 `--host`、`--port`、`--dev` 的 `kt web` 會說出它在哪裡、打開它的頁面，然後結束。
 
 ```
 kt web [flags]
@@ -894,9 +857,7 @@ kt serve status [--home-dir PATH]
 kt serve at-login [on | off | status] [start 的旗標]
 ```
 
-選項和 `start` 相同，但沒有 `--dev`、`--foreground` 與 `--lab-token`。`on` 會記住它們，以及說明 KT 的檔案在哪裡、誰能連進來的 `KT_*` 變數。不加字時說明目前的狀態。
-它只屬於這位使用者，不需要管理員權限：在 Windows 是名為 **KohakuTerrarium** 的啟動應用程式，在 macOS 是 launch agent，
-在 Linux 是使用者的 systemd unit。當機後伺服器會再次啟動；`kt serve stop` 之後則停到下次登入。
+選項和 `start` 相同，但沒有 `--dev`、`--foreground` 與 `--lab-token`。`on` 會記住它們，以及說明 KT 的檔案在哪裡、誰能連進來的 `KT_*` 變數。不加字時說明目前的狀態。它只屬於這位使用者，不需要管理員權限：在 Windows 是名為 **KohakuTerrarium** 的啟動應用程式，在 macOS 是 launch agent，在 Linux 是使用者的 systemd unit。當機後伺服器會再次啟動；`kt serve stop` 之後則停到下次登入。
 
 #### `kt serve logs`
 
@@ -1196,9 +1157,7 @@ kt mcp logout <name> [--agent <path>]
 
 ### 不用旗標的伺服器設定
 
-`kt serve start`、`kt lab-client` 與 container 用的 `kt-aio` 也從環境變數與 YAML 檔讀取設定。選項優先於變數，變數優先於檔案。
-檔案依序是（後面的優先於前面的）：`/etc/kohakuterrarium/<role>.yaml`、設定目錄裡的 `<role>.yaml`，以及 `KT_CONFIG_FILE` 指定的檔案。
-`<role>` 對 `kt serve start` 是 `host`，對 `kt lab-client` 是 `client`，對 `kt-aio` 是 `all`。
+`kt serve start`、`kt lab-client` 與 container 用的 `kt-aio` 也從環境變數與 YAML 檔讀取設定。選項優先於變數，變數優先於檔案。檔案依序是（後面的優先於前面的）：`/etc/kohakuterrarium/<role>.yaml`、設定目錄裡的 `<role>.yaml`，以及 `KT_CONFIG_FILE` 指定的檔案。`<role>` 對 `kt serve start` 是 `host`，對 `kt lab-client` 是 `client`，對 `kt-aio` 是 `all`。
 
 | 變數 | 鍵 | 設定 |
 |---|---|---|
@@ -1222,8 +1181,7 @@ kt mcp logout <name> [--agent <path>]
 - `2`：引數錯誤或缺少引數。
 - `kt run --task` 另有 `124` 與 `130`；見 [`kt run`](#kt-run)。
 - `kt edit` 和 `kt config edit`：編輯器的 exit code。
-- `kt drive` 用一套擴充碼好讓腳本分支：`0` ok、`1` 錯誤、`2` 用法、
-  `3` 衝突（revision 變了——重新拉取）、`4` 未找到、`5` 權限拒絕。
+- `kt drive` 用一套擴充碼好讓腳本分支：`0` ok、`1` 錯誤、`2` 用法、`3` 衝突（revision 變了——重新拉取）、`4` 未找到、`5` 權限拒絕。
 
 ## 互動式 prompt
 

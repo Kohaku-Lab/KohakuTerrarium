@@ -45,10 +45,7 @@ LLM 可以帶參數呼叫的具名能力。shell 指令、檔案編輯、網頁�
 
 ## Channel / 頻道
 
-具名的廣播管道。每一個訂閱者都會收到任何送出的訊息；
-[圖](#graph--圖)層級沒有 queue / consume 的語意。頻道活在生物的私有
-對話或圖的共用 environment 裡。一個 `send_channel` 工具加上
-`ChannelTrigger` 就是跨生物通訊的方式。完整說明：[頻道](modules/channel.md)。
+具名的廣播管道。每一個訂閱者都會收到任何送出的訊息；[圖](#graph--圖)層級沒有 queue / consume 的語意。頻道活在生物的私有對話或圖的共用 environment 裡。一個 `send_channel` 工具加上 `ChannelTrigger` 就是跨生物通訊的方式。完整說明：[頻道](modules/channel.md)。
 
 ## Output wiring / 輸出接線
 
@@ -97,93 +94,43 @@ LLM 在一輪中可以發出的行內指示，用來和框架溝通而不發動�
 
 ## Studio
 
-[Terrarium](#terrarium--生態瓶) 引擎之上的管理框架。一個 Python class
-（`kohakuterrarium.Studio`），透過六個命名空間（`catalog`、`identity`、
-`sessions`、`persistence`、`editors`、`attach`）暴露每個 UI 與自動化腳
-本本來都得自己重做的事：套件搜尋、LLM 設定檔與 API key、執行中對話
-的生命週期、存下的對話的恢復 / fork / export、工作區生物 / 模組
-CRUD、attach policy 公告。網頁介面、桌面 app、`kt` CLI 與你自己的
-Python 程式碼全都委派給 Studio，而不是各自重新實作。Studio **不是** UI；
-網頁介面是它眾多 adapter 之一。完整說明：[Studio](studio.md)。
+[Terrarium](#terrarium--生態瓶) 引擎之上的管理框架。一個 Python class（`kohakuterrarium.Studio`），透過六個命名空間（`catalog`、`identity`、`sessions`、`persistence`、`editors`、`attach`）暴露每個 UI 與自動化腳本本來都得自己重做的事：套件搜尋、LLM 設定檔與 API key、執行中對話的生命週期、存下的對話的恢復 / fork / export、工作區生物 / 模組 CRUD、attach policy 公告。網頁介面、桌面 app、`kt` CLI 與你自己的 Python 程式碼全都委派給 Studio，而不是各自重新實作。Studio **不是** UI；網頁介面是它眾多 adapter 之一。完整說明：[Studio](studio.md)。
 
 ## Terrarium / 生態瓶
 
-托管 process 內所有執行中生物的執行期引擎。一隻獨立 agent 就是引擎裡的
-只有一隻生物的[圖](#graph--圖)；多生物團隊則是用頻道連起來的連通圖。引擎
-擁有生物 CRUD、channel CRUD、輸出接線、[熱插拔](#hot-plug--熱插拔)、
-以及在圖變更時跟著走的拓樸 + 對話記帳（[自動分裂 / 自動合併](#auto-split--auto-merge--自動分裂--自動合併)）。
-它**不**執行 LLM、也沒有自己的推理迴圈，那些都活在生物裡。它**真正
-決定**的是結構：哪些生物共享一個連通分量、哪段對話儲存撐住哪個
-圖、每一輪結束的輸出該送往何處。生物不知道自己在生態瓶裡；同樣的設
-定仍然可以獨立執行。完整說明：[生態瓶](multi-agent/terrarium.md)。
+托管 process 內所有執行中生物的執行期引擎。一隻獨立 agent 就是引擎裡的只有一隻生物的[圖](#graph--圖)；多生物團隊則是用頻道連起來的連通圖。引擎擁有生物 CRUD、channel CRUD、輸出接線、[熱插拔](#hot-plug--熱插拔)、以及在圖變更時跟著走的拓樸 + 對話記帳（[自動分裂 / 自動合併](#auto-split--auto-merge--自動分裂--自動合併)）。它**不**執行 LLM、也沒有自己的推理迴圈，那些都活在生物裡。它**真正決定**的是結構：哪些生物共享一個連通分量、哪段對話儲存撐住哪個圖、每一輪結束的輸出該送往何處。生物不知道自己在生態瓶裡；同樣的設定仍然可以獨立執行。完整說明：[生態瓶](multi-agent/terrarium.md)。
 
 ## Recipe / 配方
 
-把一個全新的 [Terrarium](#terrarium--生態瓶) 引擎填入特定多生物設定的
-YAML 設定檔。引擎本身永遠存在；配方只是「加入這些生物、宣告這些頻道、
-接好這些邊、可選地把一隻提升為 [root](#root--root-關鍵字)」的指令序列。
-存下的對話有自己的圖與設定：恢復時不會重新讀取配方，所以配方的
-修改只影響新對話。
+把一個全新的 [Terrarium](#terrarium--生態瓶) 引擎填入特定多生物設定的 YAML 設定檔。引擎本身永遠存在；配方只是「加入這些生物、宣告這些頻道、接好這些邊、可選地把一隻提升為 [root](#root--root-關鍵字)」的指令序列。存下的對話有自己的圖與設定：恢復時不會重新讀取配方，所以配方的修改只影響新對話。
 
 ## Graph / 圖
 
-[Terrarium](#terrarium--生態瓶) 引擎裡的一個連通分量：透過頻道連起來
-的一組生物。兩隻無關的生物各自處於不同的圖；在它們之間畫一條頻道會把
-兩個圖合併（並合併兩邊的對話歷史）。把兩半之間最後一條頻道拔掉
-則會把圖分裂（並把歷史複製到兩邊）。圖是對話的單位：同一個圖裡
-的生物共用同一個 `.kohakutr` 檔案。完整說明：[生態瓶](multi-agent/terrarium.md)。
+[Terrarium](#terrarium--生態瓶) 引擎裡的一個連通分量：透過頻道連起來的一組生物。兩隻無關的生物各自處於不同的圖；在它們之間畫一條頻道會把兩個圖合併（並合併兩邊的對話歷史）。把兩半之間最後一條頻道拔掉則會把圖分裂（並把歷史複製到兩邊）。圖是對話的單位：同一個圖裡的生物共用同一個 `.kohakutr` 檔案。完整說明：[生態瓶](multi-agent/terrarium.md)。
 
 ## Root / Root 關鍵字
 
-生態瓶配方裡的 `root:` 關鍵字，用來指明哪一個節點是圖中代表使用者
-的[特權節點](#privileged-node--特權節點)。配方載入器會把它標記為特
-權、開啟一條 `report_to_root` 頻道（其他每隻生物都被接線為可送往該頻
-道）、讓它監聽其他每一條頻道，並把它掛載為面向使用者的介面（TUI / CLI /
-網頁）。「root」是設定上的慣例，不是另一種執行期型別；在執行期它就
-是一隻帶有標準面向使用者接線的特權節點。完整說明：[特權節點](multi-agent/privileged-node.md)。
+生態瓶配方裡的 `root:` 關鍵字，用來指明哪一個節點是圖中代表使用者的[特權節點](#privileged-node--特權節點)。配方載入器會把它標記為特權、開啟一條 `report_to_root` 頻道（其他每隻生物都被接線為可送往該頻道）、讓它監聽其他每一條頻道，並把它掛載為面向使用者的介面（TUI / CLI / 網頁）。「root」是設定上的慣例，不是另一種執行期型別；在執行期它就是一隻帶有標準面向使用者接線的特權節點。完整說明：[特權節點](multi-agent/privileged-node.md)。
 
 ## Privileged node / 特權節點
 
-可以用[群組工具](#group-tools--群組工具)變更整張[圖](#graph--圖)的生物：每一隻
-本身不是特權的生物，以及每一條頻道。一般生物只能變更自己底下的團隊，也就是它生成的
-生物與它們再衍生的生物。使用者加入的生物是特權；由另一隻生物生成的不是，並且有
-生成額度；配方中 [`root:`](#root--root-關鍵字) 節點與標記 `privileged: true` 的成員
-是特權。特權是執行期生物 handle 的屬性，與底層 agent 設定無關：同一份設定可以在
-某個生態瓶裡以特權身份執行、在另一個裡以非特權身份執行。完整說明：
-[特權節點](multi-agent/privileged-node.md)。
+可以用[群組工具](#group-tools--群組工具)變更整張[圖](#graph--圖)的生物：每一隻本身不是特權的生物，以及每一條頻道。一般生物只能變更自己底下的團隊，也就是它生成的生物與它們再衍生的生物。使用者加入的生物是特權；由另一隻生物生成的不是，並且有生成額度；配方中 [`root:`](#root--root-關鍵字) 節點與標記 `privileged: true` 的成員是特權。特權是執行期生物 handle 的屬性，與底層 agent 設定無關：同一份設定可以在某個生態瓶裡以特權身份執行、在另一個裡以非特權身份執行。完整說明：[特權節點](multi-agent/privileged-node.md)。
 
 ## Group tools / 群組工具
 
-從內部檢查或變更一個[圖](#graph--圖)的內建工具：`group_status`、`group_send`、
-`group_add_node`、`group_remove_node`、`group_control_node`、`group_channel`、
-`group_wire`。每隻生物都有，用在自己的團隊上；
-[特權節點](#privileged-node--特權節點)則用在整張圖上。底下不能有生物的生物沒有
-`group_add_node`。每一次變更都會發出 `EngineEvent`，讓 observer 與執行期提示詞保持
-同步。完整說明：[builtins 參考](../reference/builtins.md)。
+從內部檢查或變更一個[圖](#graph--圖)的內建工具：`group_status`、`group_send`、`group_add_node`、`group_remove_node`、`group_control_node`、`group_channel`、`group_wire`。每隻生物都有，用在自己的團隊上；[特權節點](#privileged-node--特權節點)則用在整張圖上。底下不能有生物的生物沒有 `group_add_node`。每一次變更都會發出 `EngineEvent`，讓 observer 與執行期提示詞保持同步。完整說明：[builtins 參考](../reference/builtins.md)。
 
 ## Hot-plug / 熱插拔
 
-在執行中的 [生態瓶](#terrarium--生態瓶) 裡加入或移除生物、頻道、
-接線邊，**不需要重啟**。引擎處理記帳：新成員的觸發器注入與持久化綁定；
-被移除的成員的觸發器拆除以及任何
-[自動分裂](#auto-split--auto-merge--自動分裂--自動合併)。可以透過指令
-式 API（`Terrarium.add_creature`、`connect`、`disconnect`）或由生物
-呼叫的[群組工具](#group-tools--群組工具)使用。
+在執行中的 [生態瓶](#terrarium--生態瓶) 裡加入或移除生物、頻道、接線邊，**不需要重啟**。引擎處理記帳：新成員的觸發器注入與持久化綁定；被移除的成員的觸發器拆除以及任何[自動分裂](#auto-split--auto-merge--自動分裂--自動合併)。可以透過指令式 API（`Terrarium.add_creature`、`connect`、`disconnect`）或由生物呼叫的[群組工具](#group-tools--群組工具)使用。
 
 ## Bud / 芽體
 
-在同一個[圖](#graph--圖)裡，從另一隻生物分化出來的生物。它有那隻到那一刻為止的對話、設定和筆記，之後自己往下走。
-完整說明：[一隻生物分化成兩隻](../guides/become-two.md)。
+在同一個[圖](#graph--圖)裡，從另一隻生物分化出來的生物。它有那隻到那一刻為止的對話、設定和筆記，之後自己往下走。完整說明：[一隻生物分化成兩隻](../guides/become-two.md)。
 
 ## Auto-split / Auto-merge / 自動分裂 / 自動合併
 
-引擎對會影響連通性的拓樸變更的反應。當一次 connect 跨越兩個圖時，引擎
-會合併它們：聯集 environment、把兩個對話儲存複製到一個合併後
-的 store（meta 裡的 `parent_session_ids` 記下血脈）。當一次 disconnect
-或生物 / 頻道的移除切斷了兩半之間的唯一路徑時，引擎會分裂圖，為每
-一邊分配新的 environment、把頻道觸發器對著新的 env 重新注入、把
-對話儲存複製到每一邊。所有記帳都自動完成；observer 在
-`EngineEvent` 裡看到新的圖 id 出現。
+引擎對會影響連通性的拓樸變更的反應。當一次 connect 跨越兩個圖時，引擎會合併它們：聯集 environment、把兩個對話儲存複製到一個合併後的 store（meta 裡的 `parent_session_ids` 記下血脈）。當一次 disconnect 或生物 / 頻道的移除切斷了兩半之間的唯一路徑時，引擎會分裂圖，為每一邊分配新的 environment、把頻道觸發器對著新的 env 重新注入、把對話儲存複製到每一邊。所有記帳都自動完成；observer 在 `EngineEvent` 裡看到新的圖 id 出現。
 
 ## Package / 套件
 
@@ -207,48 +154,31 @@ Model Context Protocol，一個把工具提供給 LLM 的外部協定。KohakuTe
 
 ## Laboratory (Lab)
 
-位於 Studio 與 Terrarium 之間的網路層，讓一個主機協調遠端 worker
-上的生物。基於 WebSocket，搭配自訂的二進位 envelope 讓檔案 blob
-與對話事件能以原始形式承載。Studio 與 Terrarium 設計上不會
-察覺 Lab 的存在。完整說明：[多台電腦怎麼連在一起](laboratory.md)。
+位於 Studio 與 Terrarium 之間的網路層，讓一個主機協調遠端 worker 上的生物。基於 WebSocket，搭配自訂的二進位 envelope 讓檔案 blob 與對話事件能以原始形式承載。Studio 與 Terrarium 設計上不會察覺 Lab 的存在。完整說明：[多台電腦怎麼連在一起](laboratory.md)。
 
 ## Host / 主機
 
-執行 `kt serve start --mode lab-host` 的 process。擁有 Studio + HostEngine
-（Lab 的伺服器側）。接受 worker 連線，自己也執行生物：它就是節點
-`_host`。其他伺服器也是主機，只是沒有供 worker 連線的位址。
+執行 `kt serve start --mode lab-host` 的 process。擁有 Studio + HostEngine（Lab 的伺服器側）。接受 worker 連線，自己也執行生物：它就是節點 `_host`。其他伺服器也是主機，只是沒有供 worker 連線的位址。
 
 ## Worker / 工作節點
 
-執行 `kt lab-client` 的 process。承載生物，透過 Lab adapter 把它們
-提供給主機。有自己的檔案系統、自己的設定目錄、最好還有自己的
-憑證儲存。
+執行 `kt lab-client` 的 process。承載生物，透過 Lab adapter 把它們提供給主機。有自己的檔案系統、自己的設定目錄、最好還有自己的憑證儲存。
 
 ## Node / 節點
 
-主機或 worker：任何說 Lab 協定的 process。以 `node_id` 定址
-（主機是 `_host`，worker 是 client 的 `--name`）。
+主機或 worker：任何說 Lab 協定的 process。以 `node_id` 定址（主機是 `_host`，worker 是 client 的 `--name`）。
 
 ## Adapter / 轉接器
 
-註冊在節點上、處理一個或多個 APP namespace 的 class。每個 Lab
-功能的 worker 側都是一個 adapter：`TerrariumRuntimeAdapter`
-（引擎操作）、`TerrariumSessionAdapter`（歷史 + 恢復）、
-`TerrariumFilesAdapter`（檔案 IO）、`StudioIdentityAdapter`
-（每節點憑證）、…
+註冊在節點上、處理一個或多個 APP namespace 的 class。每個 Lab 功能的 worker 側都是一個 adapter：`TerrariumRuntimeAdapter`（引擎操作）、`TerrariumSessionAdapter`（歷史 + 恢復）、`TerrariumFilesAdapter`（檔案 IO）、`StudioIdentityAdapter`（每節點憑證）、…
 
 ## Cluster / 叢集
 
-一組跨節點連線的圖，形成一個邏輯的多生物圖。記錄在
-`MultiNodeTerrariumService._cluster_links`。從使用者觀點看，
-列舉、歷史、chat、恢復都把 cluster 摺疊成單一對話。
+一組跨節點連線的圖，形成一個邏輯的多生物圖。記錄在 `MultiNodeTerrariumService._cluster_links`。從使用者觀點看，列舉、歷史、chat、恢復都把 cluster 摺疊成單一對話。
 
 ## Mirror / 鏡像
 
-主機側的 worker session 檔案複本。由 worker 上的
-`SessionEventTee` 透過 `terrarium.session.sync` APP namespace
-推送 meta + 事件，由主機的 `SessionMirrorWriter` 寫入。每個
-Studio 讀取 API 都從鏡像出餐。
+主機側的 worker session 檔案複本。由 worker 上的 `SessionEventTee` 透過 `terrarium.session.sync` APP namespace 推送 meta + 事件，由主機的 `SessionMirrorWriter` 寫入。每個 Studio 讀取 API 都從鏡像出餐。
 
 ## 延伸閱讀
 

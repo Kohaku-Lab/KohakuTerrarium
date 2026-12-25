@@ -243,7 +243,7 @@ registration = "invite_only"
 
 **把副本送給別人。** 在**歷史**裡對話的選單，或珍珠上按**把副本送給…**，可以送給同一伺服器的人。副本從此是對方的，在對方資料夾工作，兩人之間不留任何通道。每個有帳號的人在這看得到其他人名稱。哪些過去、哪些留下：[把副本送給別人](give-a-copy.md)。API 是 ``POST /api/sessions/<name>/give``，內容 ``{"to": "name"}``；回應的 ``left``、``pictures``、``away`` 說缺什麼。
 
-**每個帳號的 worker。** 接受 worker 的主機上（設定 → **電腦**，或 ``kt serve start --mode lab-host``），每個 worker 屬於一個帳號，只有那人看得到它和上面的生物、對話。屬於誰看它用哪個 token 加入：主 token（``--lab-token``）屬於最早的管理員。替別人加電腦時管理員在設定 → **電腦**的**名稱與啟動…**複製那人的指令，或用 ``POST /api/lab/pairing-tokens/rotate?account=<user_id>`` 建 token，存在 ``users/<user_id>/worker-token``。建新 token 不會讓連著的 worker 斷線。``GET /api/lab/status`` 和 ``/api/lab/clients/…`` 也能加 ``?account=<user_id>``，管理員能看、中斷、封鎖每個人的 worker。
+**每個帳號的 worker。** 接受 worker 的主機上（設定 → **電腦**，或 ``kt serve start --mode lab-host``），每個 worker 屬於一個帳號，只有那人看得到它和上面的生物、對話。屬於誰看它用哪個 token 加入：主 token（``--lab-token``）屬於最早的管理員。替別人加電腦時管理員在設定 → **電腦**的**名稱與啟動…** 複製那人的指令，或用 ``POST /api/lab/pairing-tokens/rotate?account=<user_id>`` 建 token，存在 ``users/<user_id>/worker-token``。建新 token 不會讓連著的 worker 斷線。``GET /api/lab/status`` 和 ``/api/lab/clients/…`` 也能加 ``?account=<user_id>``，管理員能看、中斷、封鎖每個人的 worker。
 
 **不能碰的資料夾。** 有帳號時管理員以外的人不能讀寫 ``<config_dir>``、對話資料夾和帳號資料庫，也不能在裡面啟動生物（403 ``host_path_refused``）。可用的是自己的 ``users/<user_id>/``、本機專案、預設工作資料夾，也能讀裝好的套件。電腦其他地方信任帳號都能用。
 

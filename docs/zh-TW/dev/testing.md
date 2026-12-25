@@ -8,21 +8,15 @@ tags:
 
 # 測試
 
-測試套件在 `tests/` 底下，分成**三個層級**
-（`tests/unit/`、`tests/integration/`、`tests/e2e/`），見下方
-[三層級紀律](#三層級紀律)。`src/kohakuterrarium/testing/`（與
-`tests/e2e/machines/_lab_harness.py`）底下有一套可重用的 harness，
-涵蓋假 LLM、真實 lab worker 與 journey scaffolding。
+測試套件在 `tests/` 底下，分成**三個層級**（`tests/unit/`、`tests/integration/`、`tests/e2e/`），見下方[三層級紀律](#三層級紀律)。`src/kohakuterrarium/testing/`（與 `tests/e2e/machines/_lab_harness.py`）底下有一套可重用的 harness，涵蓋假 LLM、真實 lab worker 與 journey scaffolding。
 
 ## 三層級紀律
 
-層級劃分由 [CLAUDE.md](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/CLAUDE.md) 的測試慣例強制。
-完整規格見 `tests/README.md`；摘要：
+層級劃分由 [CLAUDE.md](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/CLAUDE.md) 的測試慣例強制。完整規格見 `tests/README.md`；摘要：
 
 ### `tests/e2e/`：從外面看使用者的一整段操作
 
-透過 HTTP、WebSocket、`kt` 指令或真正的頁面。使用者看得到的新功能，
-先加進這裡或 integration 的 journey。
+透過 HTTP、WebSocket、`kt` 指令或真正的頁面。使用者看得到的新功能，先加進這裡或 integration 的 journey。
 
 ### `tests/integration/`：一個資料夾的一個工作流程
 
@@ -30,29 +24,18 @@ tags:
 
 ### `tests/unit/`：只給 journey 不容易測到的地方
 
-情況很多的邏輯、可能遺失的資料、安全性、傳輸格式、競爭條件。沒有
-覆蓋率目標，也不要求每個原始檔都有一個測試檔。寫測試之前，先說出它能
-抓到 KT 的哪一種錯誤；說不出來就不要寫。
+情況很多的邏輯、可能遺失的資料、安全性、傳輸格式、競爭條件。沒有覆蓋率目標，也不要求每個原始檔都有一個測試檔。寫測試之前，先說出它能抓到 KT 的哪一種錯誤；說不出來就不要寫。
 
 ### 層級規則
 
 - **檢查行為，不是檢查格式。** 每個改東西的測試都看實際造成的結果，不只看回傳值長什麼樣。
-- **用真的元件，不用 mock。** 唯一換掉的是 LLM：
-  `tests/conftest.py` 對每個測試套用 `kohakuterrarium.testing.llm_seam`，
-  所有取得供應商的途徑（`LLM_FACTORY_TARGETS`）都給出 `ScriptedLLM`。
-  能傳 `llm=` 就傳；測試供應商類別本身的測試標上
-  `@pytest.mark.real_llm_provider`。其他一切都是真的（對話儲存、
-  引擎、lab client）。
-- **同一個故事的下一步，加進它的 journey。** 不同的故事就寫成另一個
-  測試，這樣一處失敗不會蓋住其他的。
-- **三個層級都在 CI 上執行**：unit 與 integration 在 Linux、Windows 與
-  macOS（Python 3.12+），e2e 在兩個 Linux 工作裡。
+- **用真的元件，不用 mock。** 唯一換掉的是 LLM：`tests/conftest.py` 對每個測試套用 `kohakuterrarium.testing.llm_seam`，所有取得供應商的途徑（`LLM_FACTORY_TARGETS`）都給出 `ScriptedLLM`。能傳 `llm=` 就傳；測試供應商類別本身的測試標上 `@pytest.mark.real_llm_provider`。其他一切都是真的（對話儲存、引擎、lab client）。
+- **同一個故事的下一步，加進它的 journey。** 不同的故事就寫成另一個測試，這樣一處失敗不會蓋住其他的。
+- **三個層級都在 CI 上執行**：unit 與 integration 在 Linux、Windows 與 macOS（Python 3.12+），e2e 在兩個 Linux 工作裡。
 
 ## Audit loop（多步驟實作必做）
 
-任何大於一個檔案的變更，測試通過都還不是結束：把 journey 往下寫、跑受影響的
-測試、讀完整份 diff 找錯；找到一個錯，就先讓一個測試因它失敗，再修。反覆進行，
-直到讀不出錯為止。步驟寫在 [CLAUDE.md](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/CLAUDE.md)。
+任何大於一個檔案的變更，測試通過都還不是結束：把 journey 往下寫、跑受影響的測試、讀完整份 diff 找錯；找到一個錯，就先讓一個測試因它失敗，再修。反覆進行，直到讀不出錯為止。步驟寫在 [CLAUDE.md](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/CLAUDE.md)。
 
 ## 跑測試
 
@@ -66,24 +49,14 @@ pytest -x                                 # 第一個失敗就停
 pytest --no-header -q                     # 安靜一點
 ```
 
-`async def test_…` 不需要標記：`pyproject.toml` 設了
-`asyncio_mode = "auto"`。別在測試裡自己呼叫 `asyncio.run()`，
-讓 pytest 的外掛管 event loop。
+`async def test_…` 不需要標記：`pyproject.toml` 設了 `asyncio_mode = "auto"`。別在測試裡自己呼叫 `asyncio.run()`，讓 pytest 的外掛管 event loop。
 
 ## 需要瀏覽器的測試
 
-大多數瀏覽器測試不需要瀏覽器：session 由一個實作真實 driver 協定的 scripted
-driver（`tests/helpers/browser/driver.py`）驅動。少數幾個會透過 Playwright
-跑真正的 Chromium，對象是 loopback 上的 fixture 站台
-（`tests/helpers/browser/site.py`，頁面在 `tests/fixtures/browser/site/`）：
+大多數瀏覽器測試不需要瀏覽器：session 由一個實作真實 driver 協定的 scripted driver（`tests/helpers/browser/driver.py`）驅動。少數幾個會透過 Playwright 跑真正的 Chromium，對象是 loopback 上的 fixture 站台（`tests/helpers/browser/site.py`，頁面在 `tests/fixtures/browser/site/`）：
 
-- `tests/integration/screen/test_browser.py`：`browser/` 的工作流程。一個掛著 `browser`
-  外掛與 scripted LLM 的真實 agent，依序導覽、快照、成批動作、回答對話框、在新分頁
-  裡操作、上傳、下載、截圖、執行腳本、撞上網路政策、在動作途中被中斷、在執行期間
-  停用再啟用，最後停止；測試檢查 fixture 伺服器的狀態、磁碟上的檔案，以及沒有任何
-  Chromium process 殘留。
-- `tests/unit/browser/driver/test_driver.py`：真實對話背後的 Playwright driver。
-  `browser/driver/playwright.py` 的覆蓋率來自這裡。
+- `tests/integration/screen/test_browser.py`：`browser/` 的工作流程。一個掛著 `browser` 外掛與 scripted LLM 的真實 agent，依序導覽、快照、成批動作、回答對話框、在新分頁裡操作、上傳、下載、截圖、執行腳本、撞上網路政策、在動作途中被中斷、在執行期間停用再啟用，最後停止；測試檢查 fixture 伺服器的狀態、磁碟上的檔案，以及沒有任何 Chromium process 殘留。
+- `tests/unit/browser/driver/test_driver.py`：真實對話背後的 Playwright driver。`browser/driver/playwright.py` 的覆蓋率來自這裡。
 - `tests/unit/browser/page/test_hidden.py`：在真實頁面裡跑隱藏文字偵測。
 
 它們需要 Playwright 與它的 Chromium：
@@ -93,15 +66,9 @@ uv pip install -e ".[dev,browser-use]"
 playwright install chromium
 ```
 
-缺任一個就會 skip；其他啟動失敗則會讓測試失敗。CI 的
-`test-browser` job 會安裝這兩者，一旦 skip 就算失敗；其他 CI job 會 skip，
-`browser/driver/playwright.py` 屬於覆蓋率例外。雖然測試套件會重導 `HOME`，
-這些測試仍會到操作者真正的 home 底下找 Playwright 的瀏覽器快取；要用別的快取請設
-`PLAYWRIGHT_BROWSERS_PATH`，要用特定執行檔（頁面偵測 fixture）請設
-`KT_CHROMIUM_PATH`。
+缺任一個就會 skip；其他啟動失敗則會讓測試失敗。CI 的 `test-browser` job 會安裝這兩者，一旦 skip 就算失敗；其他 CI job 會 skip，`browser/driver/playwright.py` 屬於覆蓋率例外。雖然測試套件會重導 `HOME`，這些測試仍會到操作者真正的 home 底下找 Playwright 的瀏覽器快取；要用別的快取請設 `PLAYWRIGHT_BROWSERS_PATH`，要用特定執行檔（頁面偵測 fixture）請設 `KT_CHROMIUM_PATH`。
 
-整合工作流程、`test_driver.py` 以及 `test_hidden.py` 裡的 Chromium 測試都帶有 `@pytest.mark.xdist_group("browser")`，
-平行執行時會被排到同一個 worker 上依序跑。
+整合工作流程、`test_driver.py` 以及 `test_hidden.py` 裡的 Chromium 測試都帶有 `@pytest.mark.xdist_group("browser")`，平行執行時會被排到同一個 worker 上依序跑。
 
 ```bash
 pytest tests/integration/screen/test_browser.py tests/unit/browser/driver/test_driver.py -n 0
@@ -122,8 +89,7 @@ from kohakuterrarium.testing import (
 
 ### ScriptedLLM：每次回答都固定的假 LLM
 
-`testing/llm.py`。實作 `LLMProvider` 協定，不需要真的打 API。
-餵它一串回應，它會照順序吐出來。
+`testing/llm.py`。實作 `LLMProvider` 協定，不需要真的打 API。餵它一串回應，它會照順序吐出來。
 
 ```python
 # 最簡單：直接給字串
@@ -142,16 +108,13 @@ llm = ScriptedLLM([
 `ScriptEntry` (`testing/llm.py`) 的欄位：
 
 - `response: str`：完整文字，可以放框架格式的工具呼叫。
-- `match: str | None`：有設的話，只有最後一則 user message
-  含這個 substring 時才選用；否則跳過。
+- `match: str | None`：有設的話，只有最後一則 user message 含這個 substring 時才選用；否則跳過。
 - `delay_per_chunk: float`：每個 chunk 之間的延遲秒數。
 - `breaks: bool`：說完這段回答後連線中斷。
 - `chunk_size: int`：每次 yield 的字元數（預設 10）。
-- `calls`：模型呼叫的工具，`("name", {"argument": value})`；給使用原生工具呼叫的
-  agent。
+- `calls`：模型呼叫的工具，`("name", {"argument": value})`；給使用原生工具呼叫的 agent。
 - `usage: dict | None`：這次呼叫回報的 token 數。
-- `find: str | None`：一個 pattern；它的 group 在最後一則使用者訊息裡找到的內容，
-  會取代回覆裡的 `{found}`。
+- `find: str | None`：一個 pattern；它的 group 在最後一則使用者訊息裡找到的內容，會取代回覆裡的 `{found}`。
 
 跑完後可以檢查：
 
@@ -159,15 +122,11 @@ llm = ScriptedLLM([
 - `llm.call_log`：每次呼叫看到的 message list
 - `llm.last_user_message`：方便抽取
 
-如果只需要一個非串流的回應，呼叫
-`await llm.chat_complete(messages)`（回傳 `ChatResponse`）。
+如果只需要一個非串流的回應，呼叫 `await llm.chat_complete(messages)`（回傳 `ChatResponse`）。
 
 ### TestAgentBuilder：輕量的 agent 組裝
 
-`testing/agent.py`。建一組 `Controller` + `Executor` +
-`OutputRouter`，不需要載 YAML config、也不跑完整的
-`Agent.start()` bootstrap。用來單獨測控制器迴圈與工具派發很
-方便。
+`testing/agent.py`。建一組 `Controller` + `Executor` + `OutputRouter`，不需要載 YAML config、也不跑完整的 `Agent.start()` bootstrap。用來單獨測控制器迴圈與工具派發很方便。
 
 ```python
 from kohakuterrarium.testing import TestAgentBuilder
@@ -188,13 +147,7 @@ results = await env.executor.wait_all()
 assert "hi" in next(iter(results.values())).get_text_output()
 ```
 
-`env` 是一個 `TestAgentEnv`，暴露 `llm`、`output`、`controller`、
-`executor`、`registry`、`router`、`session`。`env.inject(text)`
-會呼叫模型一次：推一個 user-input 事件進去、從 scripted LLM
-串流、剖析 tool/command 事件、透過 executor 啟動工具、
-其餘的 route 到 `OutputRouter`。工具的結果不會送回模型；要跑完整一輪，用
-`Agent.build(config, llm=ScriptedLLM([...]))`。要用原始事件就用
-`env.inject_event(TriggerEvent(...))`。
+`env` 是一個 `TestAgentEnv`，暴露 `llm`、`output`、`controller`、`executor`、`registry`、`router`、`session`。`env.inject(text)` 會呼叫模型一次：推一個 user-input 事件進去、從 scripted LLM 串流、剖析 tool/command 事件、透過 executor 啟動工具、其餘的 route 到 `OutputRouter`。工具的結果不會送回模型；要跑完整一輪，用 `Agent.build(config, llm=ScriptedLLM([...]))`。要用原始事件就用 `env.inject_event(TriggerEvent(...))`。
 
 Builder 方法（見 `testing/agent.py`）：
 
@@ -209,8 +162,7 @@ Builder 方法（見 `testing/agent.py`）：
 
 ### OutputRecorder：蒐集輸出做 assertion
 
-`testing/output.py`。一個 `BaseOutputModule` 子類別，會記下
-每一次 write、stream chunk、activity 通知。
+`testing/output.py`。一個 `BaseOutputModule` 子類別，會記下每一次 write、stream chunk、activity 通知。
 
 ```python
 recorder = OutputRecorder()
@@ -226,18 +178,13 @@ recorder.assert_text_contains("chunk1")
 recorder.assert_activity_count("tool_start", 1)
 ```
 
-狀態分開存：`writes`、`streams`、`activities`、
-`processing_starts`、`processing_ends`。`reset()` 在輪次之間
-清掉 writes 與 streams（`OutputRouter` 會呼叫這個）；
-`clear_all()` 連同 activities 與生命週期計數一起清掉。
+狀態分開存：`writes`、`streams`、`activities`、`processing_starts`、`processing_ends`。`reset()` 在輪次之間清掉 writes 與 streams（`OutputRouter` 會呼叫這個）；`clear_all()` 連同 activities 與生命週期計數一起清掉。
 
-Assertion helper：`assert_no_text`、`assert_text_contains`、
-`assert_activity_count`。
+Assertion helper：`assert_no_text`、`assert_text_contains`、`assert_activity_count`。
 
 ### EventRecorder：時序與順序
 
-`testing/events.py`。以 monotonic 時間戳加上 source 標籤
-追蹤事件。
+`testing/events.py`。以 monotonic 時間戳加上 source 標籤追蹤事件。
 
 ```python
 er = EventRecorder()
@@ -253,19 +200,10 @@ er.assert_before("tool_complete", "channel_message")
 
 ## 慣例
 
-- **用 `ScriptedLLM`，別用供應商層的 mock。** 不要
-  monkey-patch `httpx` 或 OpenAI SDK。Scripted LLM 接在
-  `LLMProvider` 協定這一層，控制器正是在這裡跟模型打交道。
-- **測試裡不要用對話儲存，除非你就是在測持久化。**
-  預設 harness 會跳過 `SessionStore`。如果是 CLI integration
-  test 要呼叫 `kt run`，加 `--no-session`（或對應選項）。
-- **清乾淨。** Pytest fixture 應該每個測試建一隻 agent 然後拆掉。
-  `TestAgentBuilder.build()` 會呼叫 `set_session`，寫入一個
-  module-level registry；如果測試間會漏 session key，請用
-  不同的 `with_session(...)` key，或在 `yield` 風格的 fixture
-  裡清掉。
-- **不碰真的網路。** `tests/conftest.py` 會擋住這台電腦以外的所有位址。
-  HTTP 請求請用 loopback 上的伺服器，或 client 的 transport 來回答。
+- **用 `ScriptedLLM`，別用供應商層的 mock。** 不要 monkey-patch `httpx` 或 OpenAI SDK。Scripted LLM 接在 `LLMProvider` 協定這一層，控制器正是在這裡跟模型打交道。
+- **測試裡不要用對話儲存，除非你就是在測持久化**。預設 harness 會跳過 `SessionStore`。如果是 CLI integration test 要呼叫 `kt run`，加 `--no-session`（或對應選項）。
+- **清乾淨。** Pytest fixture 應該每個測試建一隻 agent 然後拆掉。`TestAgentBuilder.build()` 會呼叫 `set_session`，寫入一個 module-level registry；如果測試間會漏 session key，請用不同的 `with_session(...)` key，或在 `yield` 風格的 fixture 裡清掉。
+- **不碰真的網路。** `tests/conftest.py` 會擋住這台電腦以外的所有位址。HTTP 請求請用 loopback 上的伺服器，或 client 的 transport 來回答。
 
 ## 測試放在哪
 
@@ -281,17 +219,12 @@ er.assert_before("tool_complete", "channel_message")
 | `session/store/` | `tests/unit/session/store/` |
 | `terrarium/engine/` | `tests/unit/terrarium/engine/` |
 
-每個核心資料夾在 `tests/integration/` 有一個工作流程檔，例如 `tests/integration/creature/test_core.py`、
-`tests/integration/sessions/test_session.py` 和 `tests/integration/teams/test_terrarium.py`。同一個流程的下一步，加進原本的函式。
+每個核心資料夾在 `tests/integration/` 有一個工作流程檔，例如 `tests/integration/creature/test_core.py`、`tests/integration/sessions/test_session.py` 和 `tests/integration/teams/test_terrarium.py`。同一個流程的下一步，加進原本的函式。
 
 完整的使用者 journey 放在 `tests/e2e/`：一個 journey 一個很長的函式。範例：
 
-- `tests/e2e/machines/test_journey.py`：`{programmatic, HTTP+WS} ×
-  多節點`，驅動兩個真實的 lab worker（透過 `RealLabWorker`
-  在 process 內）跑完整個網頁介面：衍生、chat、跨節點
-  connect、熱插拔、close、列舉 saved、恢復、cluster resume。
-- `tests/e2e/python/test_studio.py`、`tests/e2e/python/test_terrarium.py`：直接驅動
-  Studio + Terrarium API 的程式化 journey。
+- `tests/e2e/machines/test_journey.py`：`{programmatic, HTTP+WS} × 多節點`，驅動兩個真實的 lab worker（透過 `RealLabWorker` 在 process 內）跑完整個網頁介面：衍生、chat、跨節點 connect、熱插拔、close、列舉 saved、恢復、cluster resume。
+- `tests/e2e/python/test_studio.py`、`tests/e2e/python/test_terrarium.py`：直接驅動 Studio + Terrarium API 的程式化 journey。
 - `tests/e2e/page/test_page.py`：在真實伺服器上，用 Chromium 開啟真正的頁面。
 - `tests/e2e/command/test_kt_command.py`：`kt` 指令，從市集一路到得到回答。
 - `tests/e2e/machines/test_host_killed.py`：真正的主機與 worker process，途中主機被強制結束。
@@ -299,57 +232,33 @@ er.assert_before("tool_complete", "channel_message")
 
 ## 測試多節點程式碼
 
-多節點程式碼（Lab adapter、`MultiNodeTerrariumService`、
-對話同步、cluster fold）至少需要一個 worker 才有意義。
-三種 pattern：
+多節點程式碼（Lab adapter、`MultiNodeTerrariumService`、對話同步、cluster fold）至少需要一個 worker 才有意義。三種 pattern：
 
 ### Unit：`_FakeNode` / `_RecordingNode`
 
-要測 worker 側 adapter 或 `IdentityCache` 時，用實作了
-`LabSender` / `LabRegistrar` 的小 fake。範例：
-`tests/unit/machines/test_worker_session_snapshot.py` 用 `_RecordingNode`
-代替連到 host 的線路，直接驅動真正引擎的 attacher。
+要測 worker 側 adapter 或 `IdentityCache` 時，用實作了 `LabSender` / `LabRegistrar` 的小 fake。範例：`tests/unit/machines/test_worker_session_snapshot.py` 用 `_RecordingNode` 代替連到 host 的線路，直接驅動真正引擎的 attacher。
 
 ### Integration：`InProcTransport`
 
-對於橫跨實際 Lab dispatch 邏輯的工作流程（handshake → APP
-request → response），用 `laboratory/_internal/transport/inproc.py`
-的 `InProcTransport`。它實作和 WebSocket transport 同一個
-`Transport` Protocol，但所有東西都留在同一個 event loop
-裡。標準設定 helper 見
-`tests/unit/laboratory/wire/test_client_host.py::_start_host`。
+對於橫跨實際 Lab dispatch 邏輯的工作流程（handshake → APP request → response），用 `laboratory/_internal/transport/inproc.py` 的 `InProcTransport`。它實作和 WebSocket transport 同一個 `Transport` Protocol，但所有東西都留在同一個 event loop 裡。標準設定 helper 見 `tests/unit/laboratory/wire/test_client_host.py::_start_host`。
 
 ### E2E：`RealLabWorker`
 
-Journey 層級使用 `tests/e2e/machines/_lab_harness.RealLabWorker`。它就是
-`kt lab-client` 的 worker，帶著全部的 adapter，透過真正的 WebSocket
-transport 連到真正的 `HostEngine`。
-雖說「真的 lab」，但它共用測試的 event loop，所以 breakpoint
-仍然會中。
+Journey 層級使用 `tests/e2e/machines/_lab_harness.RealLabWorker`。它就是 `kt lab-client` 的 worker，帶著全部的 adapter，透過真正的 WebSocket transport 連到真正的 `HostEngine`。雖說「真的 lab」，但它共用測試的 event loop，所以 breakpoint 仍然會中。
 
-要做完全生產級的隔離（獨立 process），`_lab_harness.py` 也有
-subprocess 啟動的變體，multinode journey 用它來驗證 Win32
-process 邊界與 signal handling。
+要做完全生產級的隔離（獨立 process），`_lab_harness.py` 也有 subprocess 啟動的變體，multinode journey 用它來驗證 Win32 process 邊界與 signal handling。
 
 慣例：
 
-- 啟動 worker 時，`--home-dir` 指向 `tmp_path` 的子目錄，
-  讓每個測試都有自己的憑證儲存。
-- 對應該在一次執行中回報多個失敗、而不是在第一個 red assertion
-  就放棄的 journey，使用 `_BugLog` fail-accumulator pattern
-  （見 `tests/e2e/machines/test_journey.py`）。
-- 多節點測試與單節點測試放在一起。用具描述性的測試函式名標記
-  （`test_full_creature_session_on_inprocess_workers`）。
+- 啟動 worker 時，`--home-dir` 指向 `tmp_path` 的子目錄，讓每個測試都有自己的憑證儲存。
+- 對應該在一次執行中回報多個失敗、而不是在第一個 red assertion 就放棄的 journey，使用 `_BugLog` fail-accumulator pattern（見 `tests/e2e/machines/test_journey.py`）。
+- 多節點測試與單節點測試放在一起。用具描述性的測試函式名標記（`test_full_creature_session_on_inprocess_workers`）。
 
 ## Fast vs integration
 
-- **Fast unit tests** 應該用 `TestAgentBuilder`（不碰檔案 I/O、
-  不打真的 LLM），每個都要遠低於一秒。大部分測試都應該長這樣。
-- **Integration tests** 同時跑兩個以上的子系統，例如控制器
-  的回饋迴圈配上真的 executor 與真的工具。可以碰檔案系統、用
-  真的對話儲存，但還是該在個位數秒內跑完。
-- **測量**與打真實服務的執行不屬於測試套件，它們是 `tests/manual/`
-  裡的腳本。
+- **Fast unit tests** 應該用 `TestAgentBuilder`（不碰檔案 I/O、不打真的 LLM），每個都要遠低於一秒。大部分測試都應該長這樣。
+- **Integration tests** 同時跑兩個以上的子系統，例如控制器的回饋迴圈配上真的 executor 與真的工具。可以碰檔案系統、用真的對話儲存，但還是該在個位數秒內跑完。
+- **測量**與打真實服務的執行不屬於測試套件，它們是 `tests/manual/` 裡的腳本。
 
 ## Lint 與格式化
 
@@ -361,15 +270,11 @@ python -m ruff check src/ tests/
 python -m isort src/ tests/
 ```
 
-Ruff 設定在 `pyproject.toml`。`[dev]` extra 會一起裝這三個工具。
-Import 順序遵循 [CLAUDE.md](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/CLAUDE.md)：內建 → 第三方 →
-`kohakuterrarium.*`，每組內按字母排序，`import` 在 `from`
-前面，點數少的路徑排在前面。
+Ruff 設定在 `pyproject.toml`。`[dev]` extra 會一起裝這三個工具。Import 順序遵循 [CLAUDE.md](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/CLAUDE.md)：內建 → 第三方 → `kohakuterrarium.*`，每組內按字母排序，`import` 在 `from` 前面，點數少的路徑排在前面。
 
 ## 測量啟動時間
 
-設定 `KT_STARTUP_TRACE=<檔案>.jsonl` 之後，KT 的每個 process 都會把啟動過程中的各個時間點寫進自己的檔案
-（`<檔案>.<pid>.jsonl`），每行一筆 JSON。沒有設定時什麼都不寫；寫入出錯也不會影響啟動。
+設定 `KT_STARTUP_TRACE=<檔案>.jsonl` 之後，KT 的每個 process 都會把啟動過程中的各個時間點寫進自己的檔案（`<檔案>.<pid>.jsonl`），每行一筆 JSON。沒有設定時什麼都不寫；寫入出錯也不會影響啟動。
 
 ```powershell
 $env:KT_STARTUP_TRACE = "$PWD\startup.jsonl"
@@ -377,18 +282,13 @@ $env:KT_STARTUP_ORIGIN_NS = python -c "import time; print(time.time_ns())"
 kt web
 ```
 
-每行包含 `event`、`surface`、`pid`、`ppid`、同一次啟動的所有 process 共用的 `run_id`，以及
-`startup_ms`，也就是從 `KT_STARTUP_ORIGIN_NS` 起算的時間。沒有這個變數時，會從第一個 process 載入
-追蹤模組時起算，不包含 Python 本身的啟動時間。請看該介面的最後一個時間點，例如
-`api_lifespan_ready` 或 `desktop_server_ready`，不要只看 `parser_ready`：移到解析參數之後的
-import 仍然要花時間。只有在同一台電腦、相同設定下的結果才能互相比較。
+每行包含 `event`、`surface`、`pid`、`ppid`、同一次啟動的所有 process 共用的 `run_id`，以及 `startup_ms`，也就是從 `KT_STARTUP_ORIGIN_NS` 起算的時間。沒有這個變數時，會從第一個 process 載入追蹤模組時起算，不包含 Python 本身的啟動時間。請看該介面的最後一個時間點，例如 `api_lifespan_ready` 或 `desktop_server_ready`，不要只看 `parser_ready`：移到解析參數之後的 import 仍然要花時間。只有在同一台電腦、相同設定下的結果才能互相比較。
 
 ## 實作後檢查清單
 
 對照 [CLAUDE.md](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/CLAUDE.md) §Post-impl tasks：
 
-1. 沒有 in-function import（除非是選用相依，或為了處理
-   init-order 故意延後）。
+1. 沒有 in-function import（除非是選用相依，或為了處理 init-order 故意延後）。
 2. Black + ruff + isort 乾淨。
 3. 用到新行為的 journey 會測到它。
 4. Commit 依邏輯切開。除非被要求，草稿別 push。

@@ -13,11 +13,8 @@ tags:
 
 這裡其實是兩套互相有關的東西：
 
-- **歷史。** `.kohakutr` 紀錄檔既用來保存執行狀態，也是可以搜尋的知識庫。
-  每個事件都會建索引做全文搜尋（FTS5），也可以另外建向量搜尋。
-  agent 可以用 `search_history` 工具自己查。
-- **壓縮。** 跑很久的生物總有一天會塞滿 context 視窗。自動壓縮在背景
-  把舊的輪次寫成摘要，控制器不用停，agent 一邊做事，一邊把過去的內容縮短。
+- **歷史。** `.kohakutr` 紀錄檔既用來保存執行狀態，也是可以搜尋的知識庫。每個事件都會建索引做全文搜尋（FTS5），也可以另外建向量搜尋。agent 可以用 `search_history` 工具自己查。
+- **壓縮。** 跑很久的生物總有一天會塞滿 context 視窗。自動壓縮在背景把舊的輪次寫成摘要，控制器不用停，agent 一邊做事，一邊把過去的內容縮短。
 
 兩者其實是同一個問題的兩面：*生物累積下來的歷史要怎麼處理？*
 
@@ -25,9 +22,7 @@ tags:
 
 ### 歷史
 
-大多數 agent 框架把歷史當成暫時的東西：只給當下的 LLM 呼叫用，
-最多為了恢復而存下來，其他時候就丟了。這樣丟掉很多有用的資訊。
-同一份事件紀錄其實可以同時用在：
+大多數 agent 框架把歷史當成暫時的東西：只給當下的 LLM 呼叫用，最多為了恢復而存下來，其他時候就丟了。這樣丟掉很多有用的資訊。同一份事件紀錄其實可以同時用在：
 
 - `kt resume`（做到一半的 agent 重建回來）、
 - `kt search`（人查看發生過什麼）、
@@ -37,10 +32,7 @@ tags:
 
 ### 壓縮
 
-context 視窗雖然越來越大，但永遠追不上需求。沒有壓縮的話，跑了幾小時
-的生物一定會撞牆。最直接的壓縮方式是摘要期間讓 agent 停下來，
-等於「控制器卡住，等 50k token 濃縮成 2k」。
-對一直在背景工作的 agent 來說，這不能接受。
+context 視窗雖然越來越大，但永遠追不上需求。沒有壓縮的話，跑了幾小時的生物一定會撞牆。最直接的壓縮方式是摘要期間讓 agent 停下來，等於「控制器卡住，等 50k token 濃縮成 2k」。對一直在背景工作的 agent 來說，這不能接受。
 
 不卡住生物的壓縮，是在背景 task 裡寫摘要，寫好後一次換上去。控制器不用停。
 
@@ -58,37 +50,19 @@ context 視窗雖然越來越大，但永遠追不上需求。沒有壓縮的話
 - `subagents`：sub-agent 的對話快照
 - `jobs`：工具 / sub-agent 執行紀錄
 
-事件的搜尋索引是對話旁邊 `.kt-search` 裡單獨的檔案：文字部分由第一次搜尋建立，向量在
-建立 embeddings 時才有。
+事件的搜尋索引是對話旁邊 `.kt-search` 裡單獨的檔案：文字部分由第一次搜尋建立，向量在建立 embeddings 時才有。
 
 ### 壓縮的規則
 
-生物有一個 `compact` 設定區塊，包含：`enabled`、`max_tokens`
-（或自動推導）、`threshold`（到達多少預算百分比時開始壓縮）、
-`target`（壓縮後降到多少百分比）、`keep_recent_turns`
-（最近這幾輪永遠不摘要），以及可選的 `compact_model`
-（由誰摘要；沒有寫時用設定裡的壓縮模型，再沒有就用生物自己的模型）。
+生物有一個 `compact` 設定區塊，包含：`enabled`、`max_tokens`（或自動推導）、`threshold`（到達多少預算百分比時開始壓縮）、`target`（壓縮後降到多少百分比）、`keep_recent_turns`（最近這幾輪永遠不摘要），以及可選的 `compact_model`（由誰摘要；沒有寫時用設定裡的壓縮模型，再沒有就用生物自己的模型）。
 
-每一輪結束時，如果 `prompt_tokens >= threshold * max_tokens`，
-compact manager 就會啟動一個背景 task。`at_most` 是一個 token 數，可以讓它
-比視窗的這個比例更早開始。如果壓縮後剩下的仍超過 `at_most` 的三分之二，
-要等 context 再長一半才會有下一次。
+每一輪結束時，如果 `prompt_tokens >= threshold * max_tokens`，compact manager 就會啟動一個背景 task。`at_most` 是一個 token 數，可以讓它比視窗的這個比例更早開始。如果壓縮後剩下的仍超過 `at_most` 的三分之二，要等 context 再長一半才會有下一次。
 
-`when_idle` 是一個 token 數，預設關閉：在生物閒置時、供應商的快取快到期前，
-把對話壓縮一次。摘要是以同一段對話的下一則訊息來要求的，所以供應商幾乎整個
-請求都從快取讀取；只在比回到整段對話便宜時才開始。其他的壓縮如果這樣問
-比把較舊的部分當成文字送出便宜，也用同樣的方式。見
-[閒置時壓縮](../../guides/sessions.md#閒置時壓縮)。
+`when_idle` 是一個 token 數，預設關閉：在生物閒置時、供應商的快取快到期前，把對話壓縮一次。摘要是以同一段對話的下一則訊息來要求的，所以供應商幾乎整個請求都從快取讀取；只在比回到整段對話便宜時才開始。其他的壓縮如果這樣問比把較舊的部分當成文字送出便宜，也用同樣的方式。見[閒置時壓縮](../../guides/sessions.md#閒置時壓縮)。
 
-每次請求之前，compact manager 還會檢查 context 是否放得進 `max_tokens`。
-編輯、重跑、切換分支、恢復或換用視窗更小的模型之後，重建的歷史可能比
-上次測得的提示詞更大；這時會先壓縮，請求等摘要完成後再送出。如果系統
-提示詞、釘選內容和最新的使用者訊息本身就超過視窗，請求會原樣送出，由
-供應商的溢位復原處理。`enabled: false` 也會關閉這項檢查。
+每次請求之前，compact manager 還會檢查 context 是否放得進 `max_tokens`。編輯、重跑、切換分支、恢復或換用視窗更小的模型之後，重建的歷史可能比上次測得的提示詞更大；這時會先壓縮，請求等摘要完成後再送出。如果系統提示詞、釘選內容和最新的使用者訊息本身就超過視窗，請求會原樣送出，由供應商的溢位復原處理。`enabled: false` 也會關閉這項檢查。
 
-每次派出的壓縮都有一個結束事件，還沒開始就取消的也有。`compact_complete` 表示記憶體裡已經
-換上摘要；存檔在它之後，可能還沒寫完。取消、重試與輪次編號見
-[取消與結束事件](../impl-notes/non-blocking-compaction.md)。
+每次派出的壓縮都有一個結束事件，還沒開始就取消的也有。`compact_complete` 表示記憶體裡已經換上摘要；存檔在它之後，可能還沒寫完。取消、重試與輪次編號見[取消與結束事件](../impl-notes/non-blocking-compaction.md)。
 
 ### 生物的記憶
 
@@ -128,38 +102,27 @@ compact manager 就會啟動一個背景 task。`at_most` 是一個 token 數，
 - `session/output/output.py`：負責寫入事件的 output consumer。
 - `session/resume/resume.py`：把資料重播進新建好的 agent。
 - `session/search/index.py`：FTS5 查詢與向量搜尋。
-- `session/search/models/embedding.py`：model2vec / sentence-transformer / API
-  供應商的 embeddings。
-- `core/memory/`：記憶的筆記、它們怎麼回來，以及有改動時怎麼告訴模型；`core/slips/` 與
-  `core/conversation/slips.py` 放置只有模型讀得到的文字。
-- `core/compact/manager.py`：`CompactManager`，摘要寫好後一次換上。
-  見 [非阻塞壓縮](../impl-notes/non-blocking-compaction.md)。
+- `session/search/models/embedding.py`：model2vec / sentence-transformer / API 供應商的 embeddings。
+- `core/memory/`：記憶的筆記、它們怎麼回來，以及有改動時怎麼告訴模型；`core/slips/` 與 `core/conversation/slips.py` 放置只有模型讀得到的文字。
+- `core/compact/manager.py`：`CompactManager`，摘要寫好後一次換上。見 [非阻塞壓縮](../impl-notes/non-blocking-compaction.md)。
 
 Embedding provider（`kt embedding`）：
 
-- **model2vec**（預設，不需要 torch；預設集包含 `@tiny`、
-  `@best`、`@multilingual-best` 等）
+- **model2vec**（預設，不需要 torch；預設集包含 `@tiny`、`@best`、`@multilingual-best` 等）
 - **sentence-transformer**（需要 torch）
 - **api**（外部 embedding endpoint，例如 jina-v5-nano）
 
 ## 所以你可以做什麼
 
-- **從任何地方恢復。** `kt resume` / `kt resume --last` 可以接回數小時前
-  被中斷的對話。
-- **搜尋對話。** `kt search <session> <query>`：支援 FTS、語意、
-  hybrid 或自動偵測模式。
-- **agent 端 RAG。** agent 在一輪中呼叫 `search_history`，取回相關過去事件，
-  然後帶著這些 context 繼續。
-- **長時間在背景跑。** 連跑好幾天的生物不會撞上 context 上限：壓縮讓
-  持續更新的摘要接在最近 N 輪之前。
-- **跨對話歷史。** 更進階的設定可以從 config 拉出對話儲存路徑，
-  讓相關生物共用同一份儲存。
+- **從任何地方恢復。** `kt resume` / `kt resume --last` 可以接回數小時前被中斷的對話。
+- **搜尋對話。** `kt search <session> <query>`：支援 FTS、語意、hybrid 或自動偵測模式。
+- **agent 端 RAG。** agent 在一輪中呼叫 `search_history`，取回相關過去事件，然後帶著這些 context 繼續。
+- **長時間在背景跑。** 連跑好幾天的生物不會撞上 context 上限：壓縮讓持續更新的摘要接在最近 N 輪之前。
+- **跨對話歷史。** 更進階的設定可以從 config 拉出對話儲存路徑，讓相關生物共用同一份儲存。
 
 ## 不用被它限制住
 
-對話保存預設開啟（`--no-session` 關掉），embeddings 預設關閉，
-壓縮是每隻生物各自可以關掉。這些功能生物可以全都不用：歷史搜尋只是方便，
-不是必要。
+對話保存預設開啟（`--no-session` 關掉），embeddings 預設關閉，壓縮是每隻生物各自可以關掉。這些功能生物可以全都不用：歷史搜尋只是方便，不是必要。
 
 ## 延伸閱讀
 

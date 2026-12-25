@@ -14,22 +14,16 @@ KohakuTerrarium 隨附的所有內建工具、sub-agent、輸入、輸出、使�
 
 ## 工具
 
-內建工具類別位於
-`src/kohakuterrarium/builtins/tools/`。在生物設定中的 `tools:`
-底下，只寫名稱就可以註冊。
+內建工具類別位於 `src/kohakuterrarium/builtins/tools/`。在生物設定中的 `tools:` 底下，只寫名稱就可以註冊。
 
 ### Shell 與腳本
 
 **`bash`**：執行 shell 指令。所有平台預設使用 `bash`（Windows 上使用 Git Bash）。可透過 `type="..."` 選擇其他 shell：`bash`、`zsh`、`sh`、`fish`、`pwsh` 或 `powershell`。會擷取 stdout 與 stderr；超過 32 KB 時給出開頭、結尾，以及存有完整輸出的檔案（用 `max_output` 可改大小）。直接執行。
 
 - 參數：`command`（必填）、`type`（shell，預設 `bash`）、`timeout`（秒）。
-- 沒給 `timeout` 時，執行超過 60 秒的指令會轉到背景繼續跑，結果在之後的輪次送達；給了
-  `timeout` 則到時結束。sub-agent、`background_jobs: false`、外部 agent 與 `kt mcp-serve`
-  沒有背景可轉，這種指令在 60 秒後結束。
-- `run_in_background=true` 用來啟動伺服器或耗時的指令：約三秒後輪次繼續，並得到它目前的輸出、
-  輸出檔案與工作 id。`python` 也一樣。
-- 同一次回答裡的 `bash`、`write`、`edit`、`multi_edit`、`notebook_edit` 和 `browser_*` 按寫下的順序執行；等待不算進
-  `timeout`，期間網頁與終端介面會顯示在等哪個工作。在背景執行的不會擋住其他呼叫。
+- 沒給 `timeout` 時，執行超過 60 秒的指令會轉到背景繼續跑，結果在之後的輪次送達；給了 `timeout` 則到時結束。sub-agent、`background_jobs: false`、外部 agent 與 `kt mcp-serve` 沒有背景可轉，這種指令在 60 秒後結束。
+- `run_in_background=true` 用來啟動伺服器或耗時的指令：約三秒後輪次繼續，並得到它目前的輸出、輸出檔案與工作 id。`python` 也一樣。
+- 同一次回答裡的 `bash`、`write`、`edit`、`multi_edit`、`notebook_edit` 和 `browser_*` 按寫下的順序執行；等待不算進 `timeout`，期間網頁與終端介面會顯示在等哪個工作。在背景執行的不會擋住其他呼叫。
 
 **`python`**：執行 Python 子程序。在生物的工作資料夾執行。直接執行。
 
@@ -37,8 +31,7 @@ KohakuTerrarium 隨附的所有內建工具、sub-agent、輸入、輸出、使�
 
 ### 檔案操作
 
-**`read`**：讀取文字、圖片、PDF、聲音或影片。會記錄每個檔案的讀取狀態。圖片會以 `base64` data URL 回傳。PDF 支援需要
-`pymupdf`。聲音和影片會直接給聽得懂、看得懂的模型；其他模型收到長度、響度和頻譜圖，影片則有從中擷取的圖片（[說明](../guides/giving-files.md)）。直接執行。
+**`read`**：讀取文字、圖片、PDF、聲音或影片。會記錄每個檔案的讀取狀態。圖片會以 `base64` data URL 回傳。PDF 支援需要 `pymupdf`。聲音和影片會直接給聽得懂、看得懂的模型；其他模型收到長度、響度和頻譜圖，影片則有從中擷取的圖片（[說明](../guides/giving-files.md)）。直接執行。
 
 - 參數：`path`（str）、`offset`（int，可選）、`limit`（int，可選）：行數、PDF 的頁數，或錄音與影片的秒數。
 
@@ -48,109 +41,69 @@ KohakuTerrarium 隨附的所有內建工具、sub-agent、輸入、輸出、使�
 
 **`edit`**：自動偵測 unified diff（`@@`）或搜尋／取代形式。不接受二進位檔案。直接執行。
 
-- 參數：`path`（必填）、`old`、`new`、`replace_all`（預設 false），
-  或改用 `diff`（unified diff）。
+- 參數：`path`（必填）、`old`、`new`、`replace_all`（預設 false），或改用 `diff`（unified diff）。
 
 **`multi_edit`**：對單一檔案依序套用一串編輯。以檔案為單位保持原子性。`strict`（預設）要每個編輯都成功才寫入；`strict=false` 寫入第一個失敗之前的編輯；`best_effort` 略過失敗項目。直接執行。
 
-- 參數：`path`（必填）、`edits`（必填，`{old, new, replace_all}` 清單）、
-  `strict`（預設 true）、`best_effort`（需要 `strict=false`）。
+- 參數：`path`（必填）、`edits`（必填，`{old, new, replace_all}` 清單）、`strict`（預設 true）、`best_effort`（需要 `strict=false`）。
 
 **`glob`**：依修改時間排序的 glob。遵守 `.gitignore`。會提早終止。直接執行。
 
-- 參數：`pattern`（必填）、`path`、`limit`（預設 100）、
-  `gitignore`（預設 true）。
-- 輸出：從工作資料夾開始的路徑，在它之外則是絕對路徑；`grep` 也一樣。來自同一個
-  很深的資料夾的長列表只寫一次該資料夾（`.../ = src/deep/`），每條路徑以 `.../` 開頭。
+- 參數：`pattern`（必填）、`path`、`limit`（預設 100）、`gitignore`（預設 true）。
+- 輸出：從工作資料夾開始的路徑，在它之外則是絕對路徑；`grep` 也一樣。來自同一個很深的資料夾的長列表只寫一次該資料夾（`.../ = src/deep/`），每條路徑以 `.../` 開頭。
 
 **`grep`**：跨檔案進行正規表示式搜尋。支援 `ignore_case`。會略過二進位檔案。直接執行。
 
-- 參數：`pattern`（必填）、`path`、`glob`（限定檔案）、`limit`（預設 50）、
-  `ignore_case`、`gitignore`（預設 true）。
+- 參數：`pattern`（必填）、`path`、`glob`（限定檔案）、`limit`（預設 50）、`ignore_case`、`gitignore`（預設 true）。
 
 **`tree`**：目錄列表，並為 markdown 檔案附上 YAML frontmatter 摘要。直接執行。
 
-- 參數：`path`、`depth`（預設 3）、`limit`（預設 100）、`hidden`、
-  `gitignore`（預設 true）。
+- 參數：`path`、`depth`（預設 3）、`limit`（預設 100）、`hidden`、`gitignore`（預設 true）。
 
 **`notebook_read`**：將 Jupyter notebook (`.ipynb`) 讀成精簡 Markdown 摘要、指定 cell 或原始 JSON。直接執行。
 
-- 參數：`path`（必填）、`cell_id`、`offset`、`limit`、
-  `include_outputs`（`none`、`summary` 或 `all`）、`include_metadata`、
-  `max_source_chars`、`max_output_chars`。
+- 參數：`path`（必填）、`cell_id`、`offset`、`limit`、`include_outputs`（`none`、`summary` 或 `all`）、`include_metadata`、`max_source_chars`、`max_output_chars`。
 
 **`notebook_edit`**：替換、插入、刪除或追加 Jupyter notebook cell，並保留 notebook metadata。直接執行。
 
-- 參數：`path`（必填）、`cell_id`、`new_source`、`cell_type`、
-  `edit_mode`（`replace`、`insert` 或 `delete`）、`insert_location`、
-  `clear_outputs`、`edits`（一次多個編輯）、`strict`、`best_effort`。
+- 參數：`path`（必填）、`cell_id`、`new_source`、`cell_type`、`edit_mode`（`replace`、`insert` 或 `delete`）、`insert_location`、`clear_outputs`、`edits`（一次多個編輯）、`strict`、`best_effort`。
 
 ### Web
 
-**`web_fetch`**：將 URL 擷取為 Markdown。預設 `backend: auto` 依序嘗試
-頁面本身 → 空的瀏覽器（頁面不用瀏覽器時文字太少，而且有瀏覽器可用）→ Jina → 整頁內容（含選單）；
-`backend: deepseek` 使用直連 Fetch，`fallback: auto` 明確允許暫時故障後回退。
+**`web_fetch`**：將 URL 擷取為 Markdown。預設 `backend: auto` 依序嘗試頁面本身 → 空的瀏覽器（頁面不用瀏覽器時文字太少，而且有瀏覽器可用）→ Jina → 整頁內容（含選單）；`backend: deepseek` 使用直連 Fetch，`fallback: auto` 明確允許暫時故障後回退。
 
 - 參數：`url`、`max_length`（1–100000，預設 100000）。
 
-**`web_search`**：預設 DuckDuckGo，可選 `codex`、`deepseek_api`（直連 Search）
-和 `deepseek`（舊 Responses，僅 Pro）。DeepSeek Key 透過 `kt config key set deepseek`
-設定。`fallback: duckduckgo` 僅處理暫時故障。後端獨立於生物主模型。
-直連結果保留來源 URL，不標記為模型驗證過的引用。
+**`web_search`**：預設 DuckDuckGo，可選 `codex`、`deepseek_api`（直連 Search）和 `deepseek`（舊 Responses，僅 Pro）。DeepSeek Key 透過 `kt config key set deepseek` 設定。`fallback: duckduckgo` 僅處理暫時故障。後端獨立於生物主模型。直連結果保留來源 URL，不標記為模型驗證過的引用。
 
-- 參數：`query`（必填）、`max_results`（相容 `limit`）；直連另支援
-  `need_content`、`ori_question`。
+- 參數：`query`（必填）、`max_results`（相容 `limit`）；直連另支援 `need_content`、`ori_question`。
 - 直連 query 為 1–128 字元，結果數為 1–50；`localization` 執行時設定填寫 IP。
 
 ### Browser
 
-由 [`browser` 外掛](builtin-plugins.md#browser)提供，不必列在 `tools:` 底下：
-啟用外掛就會加入全部六個，停用則會移除。它們共用每隻生物（及其 sub-agent）的一個
-Chromium，頁面來的文字會包在標記為不受信任的 `page_content` 元素裡回傳。除了
-`browser_tabs` 以外，每個工具都接受選用的 `tab`（預設為使用中分頁）。每個選用
-參數也接受空值（`""`、`0`、`false`、`[]`），代表沒有提供，給必須填滿每個參數的
-模型使用。見 [瀏覽器](../guides/browser.md)。
+由 [`browser` 外掛](builtin-plugins.md#browser)提供，不必列在 `tools:` 底下：啟用外掛就會加入全部六個，停用則會移除。它們共用每隻生物（及其 sub-agent）的一個 Chromium，頁面來的文字會包在標記為不受信任的 `page_content` 元素裡回傳。除了 `browser_tabs` 以外，每個工具都接受選用的 `tab`（預設為使用中分頁）。每個選用參數也接受空值（`""`、`0`、`false`、`[]`），代表沒有提供，給必須填滿每個參數的模型使用。見 [瀏覽器](../guides/browser.md)。
 
-**`browser_navigate`**：開啟 URL，或上一頁、下一頁、重新載入。回傳頁首行（分頁 id
-與 URL）以及帶 ref 的頁面文字；頁面超過 8000 個字元時顯示開著的對話框、主要內容的開頭與控制項。PDF 會逐頁顯示文字。網路政策拒絕的 URL 會回傳指出原因的錯誤。
+**`browser_navigate`**：開啟 URL，或上一頁、下一頁、重新載入。回傳頁首行（分頁 id 與 URL）以及帶 ref 的頁面文字；頁面超過 8000 個字元時顯示開著的對話框、主要內容的開頭與控制項。PDF 會逐頁顯示文字。網路政策拒絕的 URL 會回傳指出原因的錯誤。
 
-- 參數：`url`（http 或 https）、`action`（預設 `goto`，另有 `back`、`forward`、
-  `reload`；後三者會忽略 `url`）。
+- 參數：`url`（http 或 https）、`action`（預設 `goto`，另有 `back`、`forward`、`reload`；後三者會忽略 `url`）。
 
-**`browser_snapshot`**：以帶元素 ref（`e12`；分頁載入新頁面後或 frame 內為 `f1e12` / `f2e12`）的無障礙樹呈現
-目前頁面；ref 標在可互動元素、frame、對話框、表格、列、article 與有名稱的 container 上，frame 的來源與頁面不同時寫在它那一行；隱藏文字會丟掉，密碼與密鑰的值會遮蔽，長度上限為外掛的
-`snapshot_max_chars`。沒有瀏覽器在跑時會啟動它。
+**`browser_snapshot`**：以帶元素 ref（`e12`；分頁載入新頁面後或 frame 內為 `f1e12` / `f2e12`）的無障礙樹呈現目前頁面；ref 標在可互動元素、frame、對話框、表格、列、article 與有名稱的 container 上，frame 的來源與頁面不同時寫在它那一行；隱藏文字會丟掉，密碼與密鑰的值會遮蔽，長度上限為外掛的 `snapshot_max_chars`。沒有瀏覽器在跑時會啟動它。
 
-- 參數：`ref`（單一子樹）、`depth`（0 表示不限）、`query`（符合的行與其祖先，標題帶出它底下的內容）、`interactive`
-  （只列控制項）、`start`（從第幾行開始）、`boxes`（元素在 viewport 中的像素位置）。
+- 參數：`ref`（單一子樹）、`depth`（0 表示不限）、`query`（符合的行與其祖先，標題帶出它底下的內容）、`interactive`（只列控制項）、`start`（從第幾行開始）、`boxes`（元素在 viewport 中的像素位置）。
 
-**`browser_act`**：在單一分頁上依序執行一批動作，遇到第一個失敗就停。每個動作回傳
-一行狀態，加上頁面的變化（新增或變更的行、消失的部分、標成 `(moved)` 的元素、導覽、新開的
-分頁及其文字、對話框、下載、被擋下的請求）；載入了新頁面、或變化會藏住的比顯示的多時，改為顯示整個頁面。導向被擋下頁面的動作會回報為失敗並結束這批動作；卡住的動作（預設超過 60 秒）也會結束這批動作。動作數量不限，一批最多執行 10 分鐘。`click`、
-`hover`、`drag`、`scroll`、`upload` 也接受 viewport 座標（`x` / `y`、`to_x` / `to_y`）；非空的 `ref`
-優先於座標。
+**`browser_act`**：在單一分頁上依序執行一批動作，遇到第一個失敗就停。每個動作回傳一行狀態，加上頁面的變化（新增或變更的行、消失的部分、標成 `(moved)` 的元素、導覽、新開的分頁及其文字、對話框、下載、被擋下的請求）；載入了新頁面、或變化會藏住的比顯示的多時，改為顯示整個頁面。導向被擋下頁面的動作會回報為失敗並結束這批動作；卡住的動作（預設超過 60 秒）也會結束這批動作。動作數量不限，一批最多執行 10 分鐘。`click`、`hover`、`drag`、`scroll`、`upload` 也接受 viewport 座標（`x` / `y`、`to_x` / `to_y`）；非空的 `ref` 優先於座標。
 
-- 參數：`actions`（動作物件清單：`click`、`type`、`select`、`check`、`press`、
-  `hover`、`scroll`、`drag`、`upload`、`wait`、`dialog`）、`files`（`upload`
-  動作索引用的路徑）。
+- 參數：`actions`（動作物件清單：`click`、`type`、`select`、`check`、`press`、`hover`、`scroll`、`drag`、`upload`、`wait`、`dialog`）、`files`（`upload` 動作索引用的路徑）。
 
-**`browser_screenshot`**：把 viewport、單一元素或整頁擷取成 CSS 像素的圖片（PNG；
-超過約 500 KB 時改用 JPEG，仍然太大時縮小；整頁與元素最高 8000 px）。使用原生工具呼叫時圖片會送到模型；
-文字型的工具呼叫格式只會送出文字那一行。沒有瀏覽器在跑時會啟動它。
+**`browser_screenshot`**：把 viewport、單一元素或整頁擷取成 CSS 像素的圖片（PNG；超過約 500 KB 時改用 JPEG，仍然太大時縮小；整頁與元素最高 8000 px）。使用原生工具呼叫時圖片會送到模型；文字型的工具呼叫格式只會送出文字那一行。沒有瀏覽器在跑時會啟動它。
 
-- 參數：`ref`（優先於 `full_page`）、`full_page`、`path`（另外把圖片寫入該檔案；
-  sandbox 把它當成檔案寫入來檢查）。
+- 參數：`ref`（優先於 `full_page`）、`full_page`、`path`（另外把圖片寫入該檔案；sandbox 把它當成檔案寫入來檢查）。
 
-**`browser_tabs`**：列出、開啟、選取或關閉分頁，或關閉瀏覽器（下一次呼叫會啟動
-新的）。`list` 不會啟動瀏覽器；帶 `url` 的 `new` 會開啟該頁面，和 `browser_navigate` 一樣。最多 20 個分頁；超出後 `new` 會被拒絕。
+**`browser_tabs`**：列出、開啟、選取或關閉分頁，或關閉瀏覽器（下一次呼叫會啟動新的）。`list` 不會啟動瀏覽器；帶 `url` 的 `new` 會開啟該頁面，和 `browser_navigate` 一樣。最多 20 個分頁；超出後 `new` 會被拒絕。
 
-- 參數：`action`（預設 `list`，另有 `new`、`select`、`close`、`close_browser`）、
-  `tab`（`select` / `close` 用）、`url`（`new` 用）。
+- 參數：`action`（預設 `list`，另有 `new`、`select`、`close`、`close_browser`）、`tab`（`select` / `close` 用）、`url`（`new` 用）。
 
-**`browser_eval`**：在頁面中執行 JavaScript 運算式或函式（可接收一個元素），回傳
-JSON 結果（在 10000 個字元處截斷；`path` 把完整結果寫入檔案）。腳本以頁面的權限執行：它看得到頁面持有的一切，包括輸入過的密鑰，
-也能改變頁面，並經由瀏覽器的 proxy 發出請求。想在沒有它的情況下使用外掛，就關掉這個工具
-（`/module disable browser_eval`）。
+**`browser_eval`**：在頁面中執行 JavaScript 運算式或函式（可接收一個元素），回傳 JSON 結果（在 10000 個字元處截斷；`path` 把完整結果寫入檔案）。腳本以頁面的權限執行：它看得到頁面持有的一切，包括輸入過的密鑰，也能改變頁面，並經由瀏覽器的 proxy 發出請求。想在沒有它的情況下使用外掛，就關掉這個工具（`/module disable browser_eval`）。
 
 - 參數：`expression`、`ref`、`path`。
 
@@ -184,10 +137,7 @@ JSON 結果（在 10000 個字元處截斷；`path` 把完整結果寫入檔案�
 
 **`search_history`**：搜尋本對話先前說過、做過的事。每個命中都附帶前後的事件；工具事件各佔一行。`search_memory` 是它的舊名，在設定與呼叫中仍然有效。
 
-- 參數：`query` 或 `anchor`；過濾條件 `types`、`tool`、`rounds`、`agent`；
-  `before` / `after`（預設 1，使用 anchor 時為 3）、`full`、`offset`、
-  `scope`（`selected` 或 `raw`）、
-  `mode`（`auto`、`fts`、`semantic` 或 `hybrid`）、`k`（預設 5）。
+- 參數：`query` 或 `anchor`；過濾條件 `types`、`tool`、`rounds`、`agent`；`before` / `after`（預設 1，使用 anchor 時為 3）、`full`、`offset`、`scope`（`selected` 或 `raw`）、`mode`（`auto`、`fts`、`semantic` 或 `hybrid`）、`k`（預設 5）。
 
 ### 通訊
 
@@ -197,8 +147,7 @@ JSON 結果（在 10000 個字元處截斷；`path` 把完整結果寫入檔案�
 
 ### 內省
 
-**`info`**：按需載入任一工具或 sub-agent 的文件。會委派到
-`src/kohakuterrarium/builtin_skills/` 底下的 skill manifest，以及各 agent 的覆寫設定。直接執行。
+**`info`**：按需載入任一工具或 sub-agent 的文件。會委派到 `src/kohakuterrarium/builtin_skills/` 底下的 skill manifest，以及各 agent 的覆寫設定。直接執行。
 
 - 參數：`name`（必填，工具或 sub-agent 名稱）。
 
@@ -212,11 +161,7 @@ JSON 結果（在 10000 個字元處截斷；`path` 把完整結果寫入檔案�
 
 ### 可安裝的 trigger（以 `type: trigger` 形式暴露為工具）
 
-每個通用觸發器類別都會透過
-`modules/trigger/callable.py:CallableTriggerTool` 包裝成各自的工具。生物可以在 `tools:`
-底下列出觸發器的 `setup_tool_name`，並指定
-`type: trigger` 來選擇啟用。這三個工具都會立即回傳已安裝的 trigger id；觸發器本身則在背景中執行。
-計時器和排程每次觸發時，生物會收到 `[Trigger <id> fired]` 這一行和下面的 prompt；用這個 id 呼叫 `delete_trigger` 就會結束。
+每個通用觸發器類別都會透過 `modules/trigger/callable.py:CallableTriggerTool` 包裝成各自的工具。生物可以在 `tools:` 底下列出觸發器的 `setup_tool_name`，並指定 `type: trigger` 來選擇啟用。這三個工具都會立即回傳已安裝的 trigger id；觸發器本身則在背景中執行。計時器和排程每次觸發時，生物會收到 `[Trigger <id> fired]` 這一行和下面的 prompt；用這個 id 呼叫 `delete_trigger` 就會結束。
 
 **`add_timer`**（包裝 `TimerTrigger`）：安裝週期性計時器。
 
@@ -233,54 +178,22 @@ JSON 結果（在 10000 個字元處截斷；`path` 把完整結果寫入檔案�
 
 ### 群組工具（圖編輯器）
 
-這些工具檢查或變更呼叫者所在的[圖](../concepts/glossary.md#graph--圖)。生態瓶
-的每隻生物都有，會造成變更的那些用在自己的團隊上：自己、它衍生的生物，以及它們再
-衍生的生物。[特權節點](../concepts/glossary.md#privileged-node--特權節點)則用在整張
-圖上，其他特權節點除外。完整規則見
-[特權節點](../concepts/multi-agent/privileged-node.md#誰可以做什麼)。其他電腦上的成員
-也適用。電腦離線時，仍可移除它的成員和頻道，也可停止、暫停或強制停止成員，等它回來就會執行；在那之前，啟動或繼續可以取消。其他變更不會做。
+這些工具檢查或變更呼叫者所在的[圖](../concepts/glossary.md#graph--圖)。生態瓶的每隻生物都有，會造成變更的那些用在自己的團隊上：自己、它衍生的生物，以及它們再衍生的生物。[特權節點](../concepts/glossary.md#privileged-node--特權節點)則用在整張圖上，其他特權節點除外。完整規則見[特權節點](../concepts/multi-agent/privileged-node.md#誰可以做什麼)。其他電腦上的成員也適用。電腦離線時，仍可移除它的成員和頻道，也可停止、暫停或強制停止成員，等它回來就會執行；在那之前，啟動或繼續可以取消。其他變更不會做。
 
-- **`send_channel`**：把訊息廣播到呼叫者已接線為 send 的頻道。特權生物能在群組的每一條
-  頻道上傳送，包括只有其他電腦上的生物在用的頻道。
-  參數：`channel`（必填）、`message`（必填）、`reply_to`、`decision`、`metadata`。
-- **`group_send`**：繞過頻道，直接送訊息給一隻生物：呼叫者的建立者、自己的團隊或
-  特權節點，在其他電腦上也可以。那台電腦離線時訊息會等待（`held_for`）。
-  參數：`to`（必填）、`message`（必填）。
-- **`group_status`**：成員（狀態、由誰生成、底下可以有多少）、頻道（監聽者、發送者、由誰
-  建立、是否關閉）、輸出接線、還能生成多少，以及可衍生的生物。列出所有電腦上的
-  成員，以及電腦從何時起離線。
-  參數：`include_history`、`history_limit`、`include_spawnable`。
-- **`group_add_node`**：生成一隻生物作為呼叫者的孩子，可附上第一件任務。呼叫者底下
-  不能有生物時沒有這個工具。設定檔中的 `group_spawn_child` 是同一個工具。
-  參數：`config_path`（必填；路徑或 `@pkg/creatures/<name>`）、`name`、`task`、
-  `channels`、`spawn_limit`、`llm`、`pwd`；主機連接多台電腦時還有 `machine`：孩子在
-  那台電腦上執行，它的資料夾會一起送去。用 `bud_of` 代替 `config_path` 時，孩子是從那隻生物
-  [分化](../guides/become-two.md)出來的，知道它知道的一切；`pwd` 填那隻生物的資料夾，兩隻就在同一個資料夾工作。
-- **`group_remove_node`**：移除一隻生物。它的孩子與頻道交給它的建立者，除非
-  `subtree` 為 true。會把圖切成兩半的變更留給特權節點，此時圖會
-  [自動分裂](../concepts/glossary.md#auto-split--auto-merge--自動分裂--自動合併)。
-  參數：`creature_id`（必填）、`subtree`。
-- **`group_control_node`**：在不移除的前提下，改變一隻生物是否工作。
-  `pause` 讓它做完這一輪、不再開始新的，`resume` 讓它繼續；`stop` 取消它的工作，
-  `start` 讓它回來；`kill` 停止卡住的生物，並標示為已終止。
-  參數：`creature_id`（必填）、`action`（必填：`pause`、`resume`、`stop`、
-  `start` 或 `kill`）。
-- **`group_channel`**：建立、變更或刪除頻道，加入或離開頻道，讀取較早的訊息。
-  參數：`action`（必填：`create`、`update`、`delete`、`wire` 或 `unwire`）、
-  `channel`（必填）、`description`、`closed`、`creature_id`、`creature_ids`、
-  `direction`（`send`、`listen` 或 `both`）。
-- **`group_wire`**：加入或移除一條輸出接線。
-  參數：`action`（必填：`add` 或 `remove`）、`from`（預設為呼叫者）、`to`、
-  `edge_id`（`remove` 用）、`with_content`、`prompt`、`prompt_format`、
-  `allow_self_trigger`。
+- **`send_channel`**：把訊息廣播到呼叫者已接線為 send 的頻道。特權生物能在群組的每一條頻道上傳送，包括只有其他電腦上的生物在用的頻道。參數：`channel`（必填）、`message`（必填）、`reply_to`、`decision`、`metadata`。
+- **`group_send`**：繞過頻道，直接送訊息給一隻生物：呼叫者的建立者、自己的團隊或特權節點，在其他電腦上也可以。那台電腦離線時訊息會等待（`held_for`）。參數：`to`（必填）、`message`（必填）。
+- **`group_status`**：成員（狀態、由誰生成、底下可以有多少）、頻道（監聽者、發送者、由誰建立、是否關閉）、輸出接線、還能生成多少，以及可衍生的生物。列出所有電腦上的成員，以及電腦從何時起離線。參數：`include_history`、`history_limit`、`include_spawnable`。
+- **`group_add_node`**：生成一隻生物作為呼叫者的孩子，可附上第一件任務。呼叫者底下不能有生物時沒有這個工具。設定檔中的 `group_spawn_child` 是同一個工具。參數：`config_path`（必填；路徑或 `@pkg/creatures/<name>`）、`name`、`task`、`channels`、`spawn_limit`、`llm`、`pwd`；主機連接多台電腦時還有 `machine`：孩子在那台電腦上執行，它的資料夾會一起送去。用 `bud_of` 代替 `config_path` 時，孩子是從那隻生物[分化](../guides/become-two.md)出來的，知道它知道的一切；`pwd` 填那隻生物的資料夾，兩隻就在同一個資料夾工作。
+- **`group_remove_node`**：移除一隻生物。它的孩子與頻道交給它的建立者，除非 `subtree` 為 true。會把圖切成兩半的變更留給特權節點，此時圖會[自動分裂](../concepts/glossary.md#auto-split--auto-merge--自動分裂--自動合併)。參數：`creature_id`（必填）、`subtree`。
+- **`group_control_node`**：在不移除的前提下，改變一隻生物是否工作。`pause` 讓它做完這一輪、不再開始新的，`resume` 讓它繼續；`stop` 取消它的工作，`start` 讓它回來；`kill` 停止卡住的生物，並標示為已終止。參數：`creature_id`（必填）、`action`（必填：`pause`、`resume`、`stop`、`start` 或 `kill`）。
+- **`group_channel`**：建立、變更或刪除頻道，加入或離開頻道，讀取較早的訊息。參數：`action`（必填：`create`、`update`、`delete`、`wire` 或 `unwire`）、`channel`（必填）、`description`、`closed`、`creature_id`、`creature_ids`、`direction`（`send`、`listen` 或 `both`）。
+- **`group_wire`**：加入或移除一條輸出接線。參數：`action`（必填：`add` 或 `remove`）、`from`（預設為呼叫者）、`to`、`edge_id`（`remove` 用）、`with_content`、`prompt`、`prompt_format`、`allow_self_trigger`。
 
 ---
 
 ## sub-agent
 
-隨附的 sub-agent 設定位於
-`src/kohakuterrarium/builtins/subagents/`。在生物設定中的 `subagents:`
-底下，以名稱引用就可以。
+隨附的 sub-agent 設定位於 `src/kohakuterrarium/builtins/subagents/`。在生物設定中的 `subagents:` 底下，以名稱引用就可以。
 
 內建的 `worker`、`plan`、`research`、`coordinator`、`response` 已移除：舊設定引用它們時，會記一則警告並跳過，嚴格啟動也一樣。請更新 kt-biome 或該設定；自訂 sub-agent 仍可使用。
 
@@ -343,12 +256,9 @@ JSON 結果（在 10000 個字元處截斷；`path` 把完整結果寫入檔案�
 
 ## 使用者命令
 
-Slash 指令位於 `src/kohakuterrarium/builtins/user_commands/`，作用於你正在對話的生物。外掛與套件會加入更多，
-例如 [`/goal`](../guides/goal.md)；[ktui](../guides/ktui.md#指令) 也有自己的指令。
+Slash 指令位於 `src/kohakuterrarium/builtins/user_commands/`，作用於你正在對話的生物。外掛與套件會加入更多，例如 [`/goal`](../guides/goal.md)；[ktui](../guides/ktui.md#指令) 也有自己的指令。
 
-指令以網頁介面的語言回答；在終端裡則用電腦的語言：英文、繁體中文、簡體中文、日文、德文或韓文。
-先看 `LC_ALL`、`LC_MESSAGES`、`LANG`，再看 Windows 或 macOS 的顯示語言；顯示語言不在這六種之內時，
-看地區設定的語言，都沒有就用英文。設定 `LC_ALL=en_US.UTF-8` 就會以英文回答。
+指令以網頁介面的語言回答；在終端裡則用電腦的語言：英文、繁體中文、簡體中文、日文、德文或韓文。先看 `LC_ALL`、`LC_MESSAGES`、`LANG`，再看 Windows 或 macOS 的顯示語言；顯示語言不在這六種之內時，看地區設定的語言，都沒有就用英文。設定 `LC_ALL=en_US.UTF-8` 就會以英文回答。
 
 | 指令 | 別名 | 用途 |
 |---|---|---|
@@ -393,8 +303,7 @@ Slash 指令位於 `src/kohakuterrarium/builtins/user_commands/`，作用於你�
 
 ## 框架命令
 
-LLM 可輸出的內嵌指令，可取代工具呼叫。它們會直接與框架溝通（不經過工具往返）。定義於
-`src/kohakuterrarium/commands/`。
+LLM 可輸出的內嵌指令，可取代工具呼叫。它們會直接與框架溝通（不經過工具往返）。定義於 `src/kohakuterrarium/commands/`。
 
 框架指令使用與工具呼叫**同一語法家族**：它們存在於文字形式的 `tool_format`（bracket / XML）；`native` 的生物用的是 `info` 與 `skill` 工具。bracket 形式如下，要填的地方直接寫識別字：
 
@@ -429,11 +338,9 @@ LLM 可輸出的內嵌指令，可取代工具呼叫。它們會直接與框架�
 
 ## LLM presets
 
-位於 `src/kohakuterrarium/llm/presets/`，那裡的 README 寫明每個數值出自哪個官方頁面。在 `llm:` 或
-`--llm` 裡寫成 `provider/name`。沒有選擇模型時，KT 用該供應商的第一個；`kt model list --all` 列出全部。
+位於 `src/kohakuterrarium/llm/presets/`，那裡的 README 寫明每個數值出自哪個官方頁面。在 `llm:` 或 `--llm` 裡寫成 `provider/name`。沒有選擇模型時，KT 用該供應商的第一個；`kt model list --all` 列出全部。
 
-有預設的，是 KT 推薦的模型，或 KT 替它多設了什麼（思考強度、快取、速度）。供應商的其他模型來自它自己的清單：
-在設定 → **模型**、ktui，或用 `kt config llm add` 新增。
+有預設的，是 KT 推薦的模型，或 KT 替它多設了什麼（思考強度、快取、速度）。供應商的其他模型來自它自己的清單：在設定 → **模型**、ktui，或用 `kt config llm add` 新增。
 
 ### ChatGPT 登入（`codex`）
 
@@ -489,9 +396,7 @@ LLM 可輸出的內嵌指令，可取代工具呼叫。它們會直接與框架�
 | `claude-fable-5.2` (`claude-fable`, `fable`) | 1M | `low`, `medium`, **`high`**, `xhigh`, `max` | `cache` |
 | `claude-haiku-5.5` (`claude-haiku`, `haiku`) | 1M | `low`, **`medium`**, `high`, `xhigh`, `max` | `cache` |
 
-`claude-opus-5.6` 要求 Anthropic 組織或工作區的資料保留期為 30 天，標準保留的組織已經符合。零資料保留的組織會收到
-「your organization or workspace must have data retention enabled」，除非 Anthropic 特別開放。這時請用
-`anthropic/claude-opus-5.5`；它和 `claude-sonnet-5.6` 沒有這個要求。
+`claude-opus-5.6` 要求 Anthropic 組織或工作區的資料保留期為 30 天，標準保留的組織已經符合。零資料保留的組織會收到「your organization or workspace must have data retention enabled」，除非 Anthropic 特別開放。這時請用 `anthropic/claude-opus-5.5`；它和 `claude-sonnet-5.6` 沒有這個要求。
 
 ### OpenAI API（`openai`）
 
@@ -571,26 +476,18 @@ LLM 可輸出的內嵌指令，可取代工具呼叫。它們會直接與框架�
 
 - **較早的模型**：供應商還在提供的，預設會保留，寫了它的設定就執行那個模型。清單把它們放在「更多」後面，旁邊寫著較新的。
 - **已經停用的模型**：它的名稱會執行同一供應商的後繼模型，並在 log 裡寫一行。後繼模型沒有的選項會略去。
-- **帶路線的名稱**（`claude-opus-5.6-or`、`gpt-5.5-api`、`gemini-3.8-flash-direct`、`or-gpt-5.4`）指
-  `openrouter`、`openai` 或廠商自己 API 的預設。
-- **短名**（`opus`、`sol`、`gemini`）跟著一個系列最新的模型走：生物設定、`--llm` 或 `default_model` 寫
-  `opus`，就執行已安裝的 KT 所對應的模型。執行中選定模型的對話會保留那個模型。要固定用一個模型，寫全名：
-  `anthropic/claude-opus-5.5`。
+- **帶路線的名稱**（`claude-opus-5.6-or`、`gpt-5.5-api`、`gemini-3.8-flash-direct`、`or-gpt-5.4`）指 `openrouter`、`openai` 或廠商自己 API 的預設。
+- **短名**（`opus`、`sol`、`gemini`）跟著一個系列最新的模型走：生物設定、`--llm` 或 `default_model` 寫 `opus`，就執行已安裝的 KT 所對應的模型。執行中選定模型的對話會保留那個模型。要固定用一個模型，寫全名：`anthropic/claude-opus-5.5`。
 
 同名的使用者預設始終優先。
 
-每個預設各有自己的 token 視窗（`max_context` / `max_output`），`kt model show <name>` 會顯示。
-`controller.max_tokens` 會覆蓋 `max_output`；要調整壓縮視窗，請設定 `compact.max_tokens`。
+每個預設各有自己的 token 視窗（`max_context` / `max_output`），`kt model show <name>` 會顯示。`controller.max_tokens` 會覆蓋 `max_output`；要調整壓縮視窗，請設定 `compact.max_tokens`。
 
-已安裝的套件所提供的 `llm_presets` 也會併入內建預設；見
-[configuration.md 的 Package manifest](configuration.md#套件-manifest-kohakuyaml)。
+已安裝的套件所提供的 `llm_presets` 也會併入內建預設；見 [configuration.md 的 Package manifest](configuration.md#套件-manifest-kohakuyaml)。
 
 ## Variation groups
 
-variation group 讓一個預設提供多個可調的選項，不必複製整個條目。在 `llm:` / `--llm` 裡用 `preset@group=option`，
-或用 `controller.variation_selections` 選擇；見
-[configuration reference 的 Variation selector](configuration.md#variation-selector)。
-上面的表列出每個預設的思考強度；`kt model show <name>` 顯示全部 group。
+variation group 讓一個預設提供多個可調的選項，不必複製整個條目。在 `llm:` / `--llm` 裡用 `preset@group=option`，或用 `controller.variation_selections` 選擇；見 [configuration reference 的 Variation selector](configuration.md#variation-selector)。上面的表列出每個預設的思考強度；`kt model show <name>` 顯示全部 group。
 
 | Group | 選項 | 改變什麼 |
 |---|---|---|
@@ -599,10 +496,7 @@ variation group 讓一個預設提供多個可調的選項，不必複製整個�
 | `mode` | `standard`、`pro` | 部分 GPT 模型的 `reasoning.mode` |
 | `cache` | `5m`、`1h` | Claude 把請求開頭保留多久 |
 
-強度寫在哪裡：`reasoning_effort`（ChatGPT 登入）、`extra_body.reasoning.effort`（OpenAI、OpenRouter）、
-`extra_body.output_config.effort`（Anthropic、Kimi Code）、`extra_body.reasoning_effort`（DeepSeek、Qwen、MiniMax）、
-`extra_body.extra_body.google.thinking_config.thinking_level`（Gemini；它的 OpenAI 相容 endpoint 只讀請求內文裡
-`extra_body` 物件中的 `google`）。
+強度寫在哪裡：`reasoning_effort`（ChatGPT 登入）、`extra_body.reasoning.effort`（OpenAI、OpenRouter）、`extra_body.output_config.effort`（Anthropic、Kimi Code）、`extra_body.reasoning_effort`（DeepSeek、Qwen、MiniMax）、`extra_body.extra_body.google.thinking_config.thinking_level`（Gemini；它的 OpenAI 相容 endpoint 只讀請求內文裡 `extra_body` 物件中的 `google`）。
 
 ---
 

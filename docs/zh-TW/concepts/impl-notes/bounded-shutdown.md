@@ -65,8 +65,7 @@ tags:
 
 ## 程式碼中的位置
 
-- `src/kohakuterrarium/core/agent/shutdown.py`: `ShutdownDeadline`,
-  `ShutdownState`, `ShutdownReport`.
+- `src/kohakuterrarium/core/agent/shutdown.py`: `ShutdownDeadline`, `ShutdownState`, `ShutdownReport`.
 - `src/kohakuterrarium/core/agent/lifecycle.py`: `stop()`與它的各個階段.
 - `src/kohakuterrarium/modules/output/router/router.py`: `revoke` / `restore`.
 - `src/kohakuterrarium/core/conversation/conversation.py`: `seal` / `unseal`.
