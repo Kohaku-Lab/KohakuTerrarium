@@ -87,6 +87,14 @@ def test_the_proxy_of_a_linux_desktop_is_read():
             "git.example",
         ),
         (
+            "fatal: unable to access 'https://git.example/x/': server verification "
+            "failed: certificate signer not trusted. (CAfile: /etc/ssl/certs/x.crt "
+            "CRLfile: none)",
+            "",
+            "untrusted",
+            "git.example",
+        ),
+        (
             "error: Request failed\n  Caused by: invalid peer certificate: UnknownIssuer",
             "http://p.example:3128",
             "untrusted",

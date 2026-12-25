@@ -47,8 +47,7 @@ def openai_lifetime(model: str | None, extra: dict[str, Any]) -> float:
     if version < OPENAI_SINCE:
         chosen = str(extra.get("prompt_cache_retention"))
         return OPENAI_EARLIER.get(chosen, OPENAI_EARLIER[OPENAI_EARLIER_DEFAULT])
-    options = extra.get("prompt_cache_options")
-    chosen = str(options.get("ttl")) if isinstance(options, dict) else ""
+    chosen = _ttl(extra.get("prompt_cache_options"))
     return OPENAI.get(chosen, OPENAI[OPENAI_DEFAULT])
 
 
@@ -65,6 +64,20 @@ def openai_promise(model: str | None, extra: dict[str, Any]) -> float | None:
     if version is None or version < OPENAI_SINCE:
         return None
     return openai_lifetime(model, extra)
+
+
+def chose_longer(model: str | None, extra: dict[str, Any]) -> bool:
+    """Whether the settings ask for the longer lifetime, which costs more to write."""
+    if gpt_version(model) is not None:
+        chosen = _ttl(extra.get("prompt_cache_options"))
+        return OPENAI.get(chosen, 0) > OPENAI[OPENAI_DEFAULT]
+    usual = ANTHROPIC[ANTHROPIC_DEFAULT]
+    chosen = (str(extra.get("prompt_cache_ttl")), _ttl(extra.get("cache_control")))
+    return any(ANTHROPIC.get(ttl, 0) > usual for ttl in chosen)
+
+
+def _ttl(options: Any) -> str:
+    return str(options.get("ttl")) if isinstance(options, dict) else ""
 
 
 def _thinks(extra: dict[str, Any]) -> bool:

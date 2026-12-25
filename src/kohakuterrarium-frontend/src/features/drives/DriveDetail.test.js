@@ -179,3 +179,29 @@ describe("DriveDetail — assignee", () => {
     expect(mountDetail({ record }).text()).toMatch(/coder\s*· orphaned/)
   })
 })
+
+describe("DriveDetail - what is stored", () => {
+  it("shows the proof and the changes as they are stored after one press, and in words again", async () => {
+    const proof = { summary: "All jars counted", checked: true }
+    const audit = [
+      {
+        audit_id: "a1",
+        operation: "operator_grant",
+        actor: "user:alice",
+        created_at: "2026-07-01T00:00:00+00:00",
+        details: { grants: ["drive.admin"] },
+      },
+    ]
+    const w = mountDetail({
+      record: _rec({ status: "completed", terminal_evidence: proof }),
+      detail: { audit },
+    })
+    expect(w.text()).not.toContain("operator_grant")
+    const presses = w.findAll("[data-test=drive-raw]")
+    for (const press of presses) await press.trigger("click")
+    expect(w.findAll("pre").map((one) => JSON.parse(one.text()))).toEqual([proof, audit])
+    for (const press of presses) await press.trigger("click")
+    expect(w.find("pre").exists()).toBe(false)
+    expect(w.text()).toContain("All jars counted")
+  })
+})

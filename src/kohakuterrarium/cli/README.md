@@ -16,7 +16,7 @@ constants, its handler in a module here, and one line in `COMMANDS`.
 | `__init__.py`    | `main()`: `kt` alone, `--version`, the terminal front doors, and every command of the table                               |
 | `commands.py`    | `COMMANDS` (name, options, handler) and `build_parser()`                                                                 |
 | `parser/`        | The options and help texts of all commands, by topic                                                                     |
-| `words/`         | What the commands say in the six languages: `say`, `reason` for the errors of others, `help/` for the help texts, `layout.py` for tables |
+| `words/`         | What the commands say in the six languages: `say`, `reason` for the errors of others, `help/` for the help texts, `serving/` for the commands that run or reach a server, `layout.py` for tables |
 | `editor.py`      | Opens a file for a command in the editor of the user                                                                     |
 | `run.py`         | `kt run`: launch a creature or recipe through the Terrarium engine (rich CLI / TUI modes)                               |
 | `piped_input.py` | `kt run` / `kt resume` without a terminal: lines of standard input in, answers out, exit code                             |

@@ -122,7 +122,7 @@ What was tried:
 | File Explorer | clicks, shortcuts, renaming |
 | Windows Terminal | typing, Enter, arrow keys, Ctrl+C |
 | Calculator | its buttons; no keys |
-| MuseScore | clicks, notes by their letters; sometimes no keys until you click into it once |
+| MuseScore | clicks, notes by their letters, text, menus, dialogs |
 | Blender | clicks and menus; no keys, as it hears only the real keyboard |
 | Discord, Slack, Microsoft Office | not tested |
 

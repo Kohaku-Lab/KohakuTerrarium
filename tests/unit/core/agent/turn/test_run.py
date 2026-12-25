@@ -793,6 +793,55 @@ async def test_run_until_settled_returns_the_reply_to_the_background_result(tmp_
         await agent.stop()
 
 
+async def test_a_result_that_joins_the_turn_of_a_user_is_the_answer(tmp_path):
+    """Fault: a user spoke when the work was done, and the task had no answer."""
+    script = [BACKGROUND_CALL, "Hello to you.", "it said released", "unused"]
+    llm = _GatedLLM(gate_request=2, script=script)
+    agent = await _build(tmp_path, llm)
+    tool = _BlockingTool()
+    agent.add_tool(tool)
+    settled = asyncio.create_task(agent.run_until_settled("GO"))
+    try:
+        await asyncio.wait_for(tool.entered.wait(), 10)
+        await _first_turn_over(agent, llm, 1)
+        agent.post_event(create_user_input_event("HELLO"))
+        await asyncio.wait_for(llm.entered.wait(), 10)
+        tool.release.set()
+        await wait_until(lambda: agent.has_pending_mid_turn_inputs, what="the result")
+        llm.release.set()
+        result = await asyncio.wait_for(settled, 10)
+        assert (result.status, llm.call_count) == ("ok", 3)
+        assert result.text.endswith("it said released")
+        assert any(a.kind == "tool_done" for a in result.activities)
+    finally:
+        tool.release.set()
+        llm.release.set()
+        await asyncio.gather(settled, return_exceptions=True)
+        await agent.stop()
+
+
+async def test_what_a_user_is_told_meanwhile_is_not_the_answer(tmp_path):
+    llm = ScriptedLLM([BACKGROUND_CALL, "Hello to you.", "unused"])
+    agent = await _build(tmp_path, llm)
+    tool = _BlockingTool()
+    agent.add_tool(tool)
+    settled = asyncio.create_task(
+        agent.run_until_settled("GO", idle_timeout=0.3, raise_on_error=False)
+    )
+    try:
+        await asyncio.wait_for(tool.entered.wait(), 10)
+        await _first_turn_over(agent, llm, 1)
+        agent.post_event(create_user_input_event("HELLO"))
+        result = await asyncio.wait_for(settled, 10)
+        assert (result.status, llm.call_count) == ("timeout", 2)
+        assert result.text.strip() == "Started it."
+        assert [a.kind for a in result.activities].count("processing_start") == 1
+    finally:
+        tool.release.set()
+        await asyncio.gather(settled, return_exceptions=True)
+        await agent.stop()
+
+
 async def test_run_returns_with_the_first_turn_while_the_job_still_runs(tmp_path):
     llm = ScriptedLLM([BACKGROUND_CALL, "unused"])
     agent = await _build(tmp_path, llm)
