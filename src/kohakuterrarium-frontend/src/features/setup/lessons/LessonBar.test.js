@@ -219,7 +219,9 @@ describe("LessonBar", () => {
     useGemsStore().missing = true
     useSymbiontsStore().missing = true
     await flushPromises()
-    expect(named()).toHaveLength(4)
+    // Without a manager an agent can still work in a team or come into a session.
+    expect(named()).toHaveLength(5)
+    expect(at(bar, "lesson-after-agents").exists()).toBe(true)
     expect(at(bar, "lesson-way-gems").exists()).toBe(false)
   })
 

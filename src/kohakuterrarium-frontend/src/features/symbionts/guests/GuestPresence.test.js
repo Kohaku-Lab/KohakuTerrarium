@@ -39,7 +39,7 @@ it("says whether a message is heard now, since when not, and what then becomes o
   const wrapper = mount(Chat)
   await flushPromises()
   expect(guestsAPI.list).toHaveBeenCalledWith("s1")
-  expect(wrapper.text()).toBe("Symbiont · waiting for messages")
+  expect(wrapper.text()).toBe("outside KT · waiting for messages")
 
   const later = async (changed) => {
     guest = { ...guest, ...changed }
@@ -50,7 +50,7 @@ it("says whether a message is heard now, since when not, and what then becomes o
   const since = NOW / 1000
   // Nothing was written to it, so there is nothing to say about a message.
   expect(await later({ waiting: false, deaf_since: since })).toMatch(
-    /^Symbiont · not listening since .*2:02/,
+    /^outside KT · not listening since .*2:02/,
   )
   expect(await later({ unheard: since })).toMatch(
     /^claude has not been listening since .*2:02.*its own program/,
@@ -59,7 +59,7 @@ it("says whether a message is heard now, since when not, and what then becomes o
   expect(busy).toMatch(/^claude has been busy since .*2:02.*when it is done/)
   expect(busy).not.toContain("its own program")
   // It listens and has it in a moment.
-  expect(await later({ waiting: true })).toBe("Symbiont · waiting for messages")
+  expect(await later({ waiting: true })).toBe("outside KT · waiting for messages")
   expect(await later({ here: false, waiting: false, unheard: null })).toContain("away")
 
   // A server that does not answer for a moment changes nothing.

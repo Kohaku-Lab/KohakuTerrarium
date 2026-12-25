@@ -287,13 +287,18 @@ def _still_asks(creature: Any, jobs: list[dict]) -> str:
 
 
 def _is_of_a_drive(store: Any, agent: str) -> bool:
-    """Whether a Drive opened the last turn of ``agent``: it is delivered again by itself."""
+    """Whether a Drive opened the last turn of ``agent``, alone or with what was read
+    beside it: it is delivered again by itself."""
     began = False
     for event in store.iter_events_reversed(agent):
-        if event.get("type") == "processing_start":
+        kind = event.get("type")
+        if began and kind in ("processing_start", "processing_end"):
+            return False
+        if kind == "processing_start":
             began = True
-        elif began and event.get("type") in _OPENERS:
-            return str(event.get("event_type")).startswith("drive_")
+        elif began and kind in _OPENERS:
+            if str(event.get("event_type")).startswith("drive_"):
+                return True
     return False
 
 

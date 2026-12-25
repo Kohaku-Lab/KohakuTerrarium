@@ -33,6 +33,7 @@ class _View(AtLimit):
         self.jobs = {name: Job(name, name, "tool") for name in names}
         self.rendered = []
         self.unread = 0
+        self.more = False
         self.usage = Usage()
 
     def end_job(self, job_id, status, output=""):

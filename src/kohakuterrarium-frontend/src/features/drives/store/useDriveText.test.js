@@ -26,6 +26,7 @@ describe("useDriveText", () => {
 
   // Catches a drive that rests for its team and reads as if it were at work, or stopped.
   it("names what a drive waits for, all commands as one, and counts what is over three", () => {
+    useLocaleStore().apply()
     const words = useDriveText()
     const line = (...waits) =>
       words.standing({

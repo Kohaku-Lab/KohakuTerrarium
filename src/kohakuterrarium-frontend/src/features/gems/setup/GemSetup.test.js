@@ -186,6 +186,7 @@ it("shows the way to an agent from outside, on the first step only", async () =>
     kind: "symbiont",
     id: "symbiont",
     start: "manage",
+    program: "",
   })
   await step(2)
   expect(part("gem-invite-agent").exists()).toBe(false)

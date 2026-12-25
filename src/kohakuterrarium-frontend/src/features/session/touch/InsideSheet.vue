@@ -154,7 +154,7 @@ function doing(row) {
   if (row.waits) return [t("touch.ask.waits"), absent].filter(Boolean).join(" · ")
   if (row.status === "stopped") return t("touch.session.stopped")
   if (absent) return absent
-  if (row.mark === "asked") return t("question.list")
+  if (row.mark === "asked") return [t("question.list"), row.detail].filter(Boolean).join(" · ")
   const job = shownJob(Object.fromEntries(Object.entries(chat.runningJobs || {}).filter(([, j]) => j.tab === row.key)))
   if (row.busy === "outage") return t("outage.state")
   return [job?.name || t(row.busy ? "touch.session.busy" : "touch.session.idle"), row.detail].filter(Boolean).join(" · ")

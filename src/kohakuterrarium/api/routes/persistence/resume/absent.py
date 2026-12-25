@@ -151,7 +151,8 @@ async def without_ended(
     """Those of a team to resume when the session of ``asked`` is opened.
 
     A member that was ended comes back only when it is asked for itself, or with a team
-    that rests and whose session of ``asked`` was ended too.
+    that rests and whose session of ``asked`` was ended too, or is away while all of
+    ``there`` were ended.
     """
     if not running and await _has_ended(asked):
         return list(there)
@@ -161,7 +162,7 @@ async def without_ended(
         own = path is None or same_session(path, asked)
         if own or one.sid in running or not await _has_ended(path):
             left.append(one)
-    return left
+    return left or list(there)
 
 
 def rejoins_teams(function: Rejoin) -> Rejoin:

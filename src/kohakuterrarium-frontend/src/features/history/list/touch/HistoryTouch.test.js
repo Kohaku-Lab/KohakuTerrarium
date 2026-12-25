@@ -94,6 +94,7 @@ beforeEach(() => {
   tab = tabs.byId["saved-sessions"]
   vi.spyOn(useInstancesStore(), "fetchAll").mockResolvedValue()
   api.list.mockResolvedValue({ sessions: [session("one")], total: 1 })
+  api.delete.mockResolvedValue({ joined: [] })
 })
 afterEach(() => {
   w?.unmount()

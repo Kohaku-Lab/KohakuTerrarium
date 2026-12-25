@@ -247,6 +247,7 @@ async def _resume_reserved_manifest(
             creature.unsettled = item.unsettled
             creature.look = item.look or creature.look
             creature.follows_team = item.follows_team
+            creature.left_channels = dict(item.left_channels)
             if item.output_log_size is not None:
                 creature.keep_output_log(item.output_log_size)
             created.append(creature)

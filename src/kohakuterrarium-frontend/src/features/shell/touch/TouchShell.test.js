@@ -20,6 +20,9 @@ vi.mock("@/platform/api/api", () => ({ sessionAPI: { listOpen: vi.fn(async () =>
 const stubs = { TabContent: true, StudioApp: true, StudioRailNav: true }
 let wrapper
 
+/** A finger is what a phone and a tablet are used with. */
+const byFinger = () => vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener() {} }))
+
 function start(width, height) {
   window.innerWidth = width
   window.innerHeight = height

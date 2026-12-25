@@ -37,7 +37,7 @@ const auth = useAuthStore()
 function wayOf(what, [model]) {
   if (what !== "cost_price" || !model || !auth.mayChangeHost) return null
   const go = () => openSettingsSection("models", { anchor: pricePlace(model) })
-  return { label: t("settings.models.ownPrice.give"), go }
+  return { label: t("cost.givePrice"), go }
 }
 
 const lines = computed(() =>

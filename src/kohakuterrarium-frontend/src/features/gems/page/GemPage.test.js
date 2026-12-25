@@ -1,7 +1,7 @@
 import { flushPromises, mount } from "@vue/test-utils"
 import ElementPlus, { ElMessageBox } from "element-plus"
 import { createPinia, setActivePinia } from "pinia"
-import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import { afterAll, afterEach, beforeEach, expect, it, vi } from "vitest"
 
 const { gems, files } = vi.hoisted(() => ({
   gems: {},
@@ -56,6 +56,8 @@ afterEach(() => {
   wrapper.unmount()
   _resetWaitingForTests()
 })
+// A part that the last test asked for is still on its way.
+afterAll(() => vi.dynamicImportSettled())
 
 it("says that it lives in another KT, and shows it once it came here", async () => {
   const here = gems.get

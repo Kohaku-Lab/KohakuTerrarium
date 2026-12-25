@@ -1,7 +1,7 @@
 """Versioned reconstruction manifests for live Terrarium graphs."""
 
 from collections.abc import Iterable, Mapping
-from dataclasses import asdict, astuple, dataclass, replace
+from dataclasses import asdict, astuple, dataclass, field, replace
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
@@ -84,6 +84,8 @@ class ManifestCreature:
     output_log_size: int | None = None
     # Whether it listens to every channel to follow the team.
     follows_team: bool = False
+    # Channel -> when it stopped to listen there; it knows what was said before.
+    left_channels: dict[str, float] = field(default_factory=dict)
 
     def unpack_config(self) -> AgentConfig:
         """The agent config stored in this record, with its secrets (blocking)."""
@@ -173,6 +175,13 @@ def _optional_count(value: object, field: str) -> int | None:
     raise _error("expected a non-negative integer", field)
 
 
+def _times(value: object, field: str) -> dict[str, float]:
+    times = dict(_mapping({} if value is None else value, field))
+    if any(type(ts) not in (int, float) for ts in times.values()):
+        raise _error("expected times", field)
+    return times
+
+
 def _parse_creature(value: object, index: int) -> ManifestCreature:
     prefix = f"creatures[{index}]"
     data = _mapping(value, prefix)
@@ -238,6 +247,7 @@ def _parse_creature(value: object, index: int) -> ManifestCreature:
             data.get("output_log_size"), f"{prefix}.output_log_size"
         ),
         follows_team=data.get("follows_team") is True,
+        left_channels=_times(data.get("left_channels"), f"{prefix}.left_channels"),
     )
 
 
@@ -342,6 +352,8 @@ def _creature_dict(creature: ManifestCreature) -> dict[str, Any]:
         out["output_log_size"] = creature.output_log_size
     if creature.follows_team:
         out["follows_team"] = True
+    if creature.left_channels:
+        out["left_channels"] = creature.left_channels
     return out
 
 
@@ -601,6 +613,7 @@ def capture_manifest(
                 "unsettled": getattr(creature, "unsettled", None),
                 "look": getattr(creature, "look", "") or None,
                 "follows_team": getattr(creature, "follows_team", False),
+                "left_channels": dict(getattr(creature, "left_channels", ())),
                 "output_log_size": getattr(
                     getattr(creature, "output_log", None), "max_entries", None
                 ),
