@@ -40,6 +40,7 @@
           <button type="button" class="kt-tap-around shrink-0 border-0 bg-transparent p-0 text-warm-500 hover:text-coral cursor-pointer" :aria-label="t('common.delete')" @click="dropRemark(i)"><span class="i-carbon-close" /></button>
         </li>
       </ol>
+      <p v-if="open && awayAt" class="m-0 kt-text-caption text-warm-500" data-test="question-later">{{ t("interaction.getsLater", { machine: awayAt }) }}</p>
       <QuestionAnswer v-if="open" :id="message.eventId" :key="message.eventId" :spec="spec" @answer="(action, values) => $emit('answer', action, values)" />
       <AnswerGiven v-else :spec="spec" :resolution="resolution" />
     </footer>
@@ -70,6 +71,8 @@ const props = defineProps({
   message: { type: Object, required: true },
   versions: { type: Array, default: () => [] },
   show: { type: String, default: "" },
+  // The machine of its creature while that is away: it gets the answer later.
+  awayAt: { type: String, default: "" },
 })
 const emit = defineEmits(["answer", "pearl"])
 

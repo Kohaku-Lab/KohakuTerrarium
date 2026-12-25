@@ -3,7 +3,7 @@
     <span class="shrink-0" :class="mark" />
     <span class="min-w-0 truncate" :class="resolution.waits ? 'max-w-1/4' : 'max-w-1/2'">{{ spec.title }}</span>
     <span class="min-w-0 flex-1 truncate text-warm-800 dark:text-warm-100" data-test="question-end"><span aria-hidden="true">→ </span>{{ ending }}</span>
-    <span v-if="resolution.waits" class="shrink-0 kt-text-caption text-warm-500" data-test="question-unsent">{{ t("chat.awaitsLink") }}</span>
+    <span v-if="resolution.waits" class="shrink-0 kt-text-caption text-warm-500" data-test="question-unsent">{{ answerAwaits(resolution.waitsFor, t) }}</span>
     <span class="i-carbon-chevron-down shrink-0" />
   </button>
   <article v-else :aria-labelledby="titleId" class="kt-question kt-v2-card" :class="{ 'is-waiting': !ending && spec.wait !== false, 'is-over': ending }" :data-test="`question-${widget.id}`">
@@ -16,7 +16,7 @@
     </header>
     <p class="m-0 mt-0.5 mb-2 ml-6 kt-text-caption" :class="!ending && spec.wait !== false ? 'text-amber-shadow dark:text-amber-light' : 'text-warm-500'" data-test="question-state">{{ state }}</p>
     <QuestionText :spec="spec"><ShownList :items="ending ? shown : shown.filter((item) => !item.option)" @open="open" /></QuestionText>
-    <QuestionAnswer v-if="!ending && !away && !page?.reading" :id="widget.id" class="mt-3" pictures :spec="spec" @open="open" @answer="(action, values) => props.host.send(action, values)" />
+    <QuestionAnswer v-if="!ending && !page?.reading" :id="widget.id" class="mt-3" pictures :spec="spec" @open="open" @answer="(action, values) => props.host.send(action, values)" />
     <AnswerGiven v-else-if="ending" class="mt-3" :spec="spec" :resolution="resolution" />
   </article>
 </template>
@@ -27,6 +27,7 @@ import { computed, ref, useId } from "vue"
 import AnswerGiven from "@/features/questions/AnswerGiven.vue"
 import QuestionAnswer from "@/features/questions/QuestionAnswer.vue"
 import QuestionText from "@/features/questions/QuestionText.vue"
+import { answerAwaits } from "@/features/questions/answerGiven"
 import { allShown, endOf } from "@/features/questions/model"
 import { useQuestionHost } from "@/features/questions/questionHost"
 import ShownList from "@/features/questions/shown/ShownList.vue"
@@ -55,9 +56,9 @@ const mark = computed(() => {
   return repliedActionId === "no" ? "i-carbon-close text-warm-500" : "i-carbon-checkmark text-sage"
 })
 const state = computed(() => {
-  if (ending.value) return t(resolution.value.waits ? "chat.awaitsLink" : "interaction.answered")
-  if (away.value) return t("interaction.whenBack", { machine: away.value })
+  if (ending.value) return resolution.value.waits ? answerAwaits(resolution.value.waitsFor, t) : t("interaction.answered")
   if (page?.reading) return t("question.reading")
+  if (away.value) return t("interaction.getsLater", { machine: away.value })
   return t(spec.value.wait === false ? "question.goesOn" : "question.waits")
 })
 

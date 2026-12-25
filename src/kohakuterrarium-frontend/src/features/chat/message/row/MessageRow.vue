@@ -453,7 +453,7 @@ const screensHere = computed(() =>
 // whose backend can edit its conversation history; read-only branch
 // navigation below stays visible either way.
 const historyEditSupported = computed(() => chat.historyEditSupported?.(messageTab.value) ?? true)
-// The machine that the creature of this conversation is on, while that is away: nothing reruns or is answered then.
+// The machine that the creature of this conversation is on, while that is away: nothing reruns then.
 const awayAt = computed(() => chat.machineAwayAt?.(messageTab.value) || "")
 const canRerun = computed(() => historyEditSupported.value && !awayAt.value)
 const apart = inject(CONTINUE_APART, null)

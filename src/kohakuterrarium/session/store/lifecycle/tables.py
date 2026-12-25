@@ -1,5 +1,6 @@
 """Open the native tables backing a ``SessionStore``."""
 
+from collections.abc import Iterable
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -18,6 +19,7 @@ from kohakuterrarium.session.vault.lenient import LenientTable
 from kohakuterrarium.session.vault.library import KVault
 from kohakuterrarium.session.vault.pages import SESSION_PAGE_SIZE
 from kohakuterrarium.session.vault.read import open_read_table_or_absent
+from kohakuterrarium.session.vault.watched import WatchedTable
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -45,6 +47,11 @@ _WRITTEN_FIRST = ("event_paths", "events", "conversation", "messages")
 
 def _never() -> bool:
     return False
+
+
+def _tell_state(store: Any, keys: Iterable[Any]) -> None:
+    store.tell_state(keys)
+    store.tell_marks(keys)
 
 
 def new_table(path: str, name: str, policy: dict[str, TablePolicy]) -> KVault:
@@ -89,8 +96,8 @@ def open_store_tables(
             )
             setattr(store, name, table)
     store.meta = SettingsTable(store.meta)
-    store.state = WatchedSettingsTable(store.state, store.tell_state)
-    store.messages = LenientTable(store.messages)
+    store.state = WatchedSettingsTable(store.state, partial(_tell_state, store))
+    store.messages = WatchedTable(store.messages, store.tell_conversation)
     store.events = coded_events(
         store.events,
         store.event_paths,

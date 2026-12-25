@@ -764,7 +764,7 @@ class KtuiShell(ShellInput):
         }
         if away != self._away:
             self._away = away
-            self.interactions.machines_changed()
+            self.interactions.redraw()
             for entry in self.entries.values():
                 entry.output.follow_machine()
         for entry in self.entries.values():

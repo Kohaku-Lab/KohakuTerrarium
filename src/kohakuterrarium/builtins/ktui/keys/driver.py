@@ -74,7 +74,7 @@ class Keys:
             command=command.title if command else "",
             outage=not on_channel and bool(entry.view.outage),
             chats=len(chrome.conversations()),
-            waiting=shell.interactions.answerable,
+            waiting=shell.interactions.count,
             stopped=len(shell.elsewhere.stopped()),
             elsewhere=shell.elsewhere.count,
             queued=entry.view.cancellable,

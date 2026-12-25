@@ -194,8 +194,10 @@ update, update the host first. On the host, Settings > **Machines** names a
 machine that could not join for this reason. `GET /api/lab/status` gives `lab_version` and
 `kt_version` of the host and of each connected worker.
 
-The machines may have different clocks. What a session did carries the time of the machine it
-runs on, so with a clock that is wrong there it stands too early or too late in the lists.
+The machines may have different clocks. The host measures how far the clock of each worker is from its
+own, and the lists of sessions go by the time of the host. When it is a minute or more off, Settings >
+**Machines** says so at that machine, and `clock_ahead` in `GET /api/lab/status` gives the seconds. The
+records inside a session keep the time of the machine that wrote them.
 
 A worker that still runs KohakuTerrarium 2 connects and its sessions can be
 read, but its creatures do not answer until KohakuTerrarium is updated there.
@@ -681,8 +683,9 @@ lost. A note says that the message waits, and it arrives once, in order, when th
 worker answers again or is back, also when you have closed the page. While the
 worker is away the chat shows its creatures as `away`, and your message above
 the text box, where you can take it back. An answer you gave to a question before the
-worker was known to be away waits in the same way and counts before what you wrote after it; a question
-that is still open can be answered once the worker is back. When the session goes on on another
+worker was known to be away waits in the same way and counts before what you wrote after it. A question
+that is still open can be answered at once, in the browser and in a terminal: the host keeps the answer, the
+question says that it waits, and you can take it back until the worker is there. When the session goes on on another
 worker, the message arrives there. It waits at the host for as long as it takes,
 also over a restart of the host, and the chat shows since when. It is sent with
 the rights your account has when it goes out, and it is gone when you delete the session. On a worker with an older

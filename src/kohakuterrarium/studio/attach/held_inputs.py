@@ -104,6 +104,20 @@ def inputs_of_session(service: Any, session_id: str) -> list[dict[str, Any]]:
     return [_shown(service, message) for message in waiting]
 
 
+def held_answers(service: Any, creature_id: str) -> list[dict[str, Any]]:
+    """The answers to questions that wait for a creature's machine, alone or with an input."""
+    return [
+        {
+            "event_id": one.get("event_id"),
+            "action_id": one.get("action_id") or one.get("name") or "",
+            "values": one.get("values") or one.get("data") or {},
+            "machine": service.messages.home_of(message),
+        }
+        for message in _held(service, creature_id)
+        for one in answers_before(message.body["frame"])
+    ]
+
+
 def addressee(service: Any, session_id: str, called: str) -> tuple[str, str] | None:
     """The creature id and machine of an input that waits, by the names it was sent to.
 
@@ -162,6 +176,7 @@ __all__ = [
     "addressee",
     "answers_alone",
     "confirmed_as",
+    "held_answers",
     "input_message",
     "inputs_of_session",
     "saved_addressee",

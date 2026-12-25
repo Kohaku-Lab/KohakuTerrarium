@@ -149,9 +149,10 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 |---|---|
 | `POST {creature}/chat` | 发送消息并等待完整的回答。内容：[`AgentChat`](#agentchat)。返回 `{"response"}`。 |
 | `POST {creature}/input` | 交出消息，不等回答：`{content, event_id, branch_view?, answers?}`。`answers` 是在这条消息之前给的回答，也就是 `ui_reply` 与 `widget_msg` 帧，会先于消息生效。生物的机器离线时，回答里会有 `waiting`。 |
-| `GET {creature}/input`、`GET /api/sessions/{session_id}/input` | 正在等机器回来的消息，一只生物的或整个会话的。 |
+| `POST {creature}/input/answers` | 只交出对问题的回答，不带消息，生物的机器离线时也可以：`{answers}`，帧与上面相同。`waiting` 列出正在等机器的回答：`{event_id, action_id, values, machine, ...}`。 |
+| `GET {creature}/input`、`GET /api/sessions/{session_id}/input` | 正在等机器回来的内容，一只生物的或整个会话的：`inputs` 是消息，`answers` 是对问题的回答。 |
 | `DELETE {creature}/input/{event_id}` | 收回一条。已经发送时 `withdrawn` 是 false。 |
-| `DELETE {creature}/input/answers/{event_id}` | 从等待中的消息里拿掉对问题 `event_id` 的回答。 |
+| `DELETE {creature}/input/answers/{event_id}` | 收回正在等待的、对问题 `event_id` 的回答。 |
 | `POST {creature}/command` | 运行 [slash 命令](builtins.md#用户命令)。内容：[`SlashCommand`](#slashcommand)。 |
 | `GET {creature}/command-inventory` | 这只生物有的命令与 skill，描述也有其他语言（`description_i18n`）。 |
 | `POST {creature}/interrupt` | 停止当前这一轮，生物仍在。写上 `{"send_now": true}` 表示这一轮让给用户的消息，模型会知道哪些请求被中断；把 `true` 换成一条排队消息的 `event_id`，只发送那一条，其他继续排队。返回 `{"status": "interrupted"}`。 |

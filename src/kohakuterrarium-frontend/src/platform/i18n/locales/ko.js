@@ -1375,7 +1375,7 @@ export default {
   "shell.tab.suffix.workspace": "작업 공간",
   "shell.stats.title": "통계",
   "shell.stats.subtitle":
-    "프로세스 전체 상태를 한눈에 봅니다. 이 탭이 열려 있는 동안 숫자가 갱신됩니다.",
+    "다른 컴퓨터까지 포함한 KT 전체 상태를 한눈에 봅니다. 이 탭이 열려 있는 동안 숫자가 갱신됩니다.",
   "shell.stats.refresh": "새로고침",
   "shell.stats.storage": "저장 공간",
   "shell.stats.savedSessions": "저장된 세션",

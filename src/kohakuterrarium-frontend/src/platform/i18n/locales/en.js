@@ -1184,7 +1184,7 @@ export default {
   // Stats tab
   "shell.stats.title": "Stats",
   "shell.stats.subtitle":
-    "Process-wide state at a glance. Live numbers refresh while this tab is open.",
+    "The state of KT at a glance, its machines included. Live numbers refresh while this tab is open.",
   "shell.stats.refresh": "Refresh",
   "shell.stats.storage": "Storage",
   "shell.stats.savedSessions": "Saved sessions",

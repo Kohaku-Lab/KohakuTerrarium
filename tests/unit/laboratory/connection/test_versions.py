@@ -59,9 +59,9 @@ ASKED_OF_HOSTS = {
         "terrarium.group": "act call_off drives files is_awaited machines parts"
         " release reserve send spawn",
         "terrarium.output_wire": "inject",
-        "terrarium.session.sync": "artifact_end artifact_piece artifacts channel drives"
-        " drives_piece ends event meta part_done run_piece runs state state_piece"
-        " withdraw",
+        "terrarium.session.sync": "artifact_end artifact_piece artifacts channel conversation"
+        " conversation_piece drives drives_piece ends event meta part_done run_piece"
+        " runs state state_piece withdraw",
         "terrarium.stream": "frame",
         "terrarium.team": "changed",
     }

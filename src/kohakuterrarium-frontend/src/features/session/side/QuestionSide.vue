@@ -1,5 +1,5 @@
 <template>
-  <QuestionView v-if="found" :key="payload.id" class="h-full" :message="found.message" :versions="found.versions" :show="payload.show || ''" @answer="answer" @pearl="questions.openPearl" />
+  <QuestionView v-if="found" :key="payload.id" class="h-full" :message="found.message" :versions="found.versions" :show="payload.show || ''" :away-at="ctx.chat.machineAwayAt?.(found.tab) || ''" @answer="answer" @pearl="questions.openPearl" />
   <p v-else class="m-0 p-6 text-center kt-text-body text-warm-500">{{ t("question.notHere") }}</p>
 </template>
 

@@ -81,6 +81,7 @@ class HostNode:
             self.laboratory,
             self.session_dir / "mirror",
             is_here=lambda session_id: self.service.is_here(graph_id=session_id),
+            clock_ahead=self.laboratory.clock_ahead,
         )
         self._shelf = MessageShelf(self.session_dir / HOST_SHELF)
         self.service.messages.keep_on(self._shelf.line("typed"))

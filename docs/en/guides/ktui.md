@@ -155,7 +155,7 @@ While a machine is away, its creatures stay in the list with a `–`:
 
 - What you write to one waits at the server and arrives when the machine is back.
 - A call or a `!` command that ran there says that it waits for the machine. It may go on there meanwhile.
-- A question stays, and can be answered once the machine is back.
+- A question stays and can be answered at once. The answer waits at the server and arrives when the machine is back.
 - A `!` command that you type now is not kept: it says that it was not run.
 
 If a machine comes back but a creature cannot go on there, for example because its folder is gone, the Graph
