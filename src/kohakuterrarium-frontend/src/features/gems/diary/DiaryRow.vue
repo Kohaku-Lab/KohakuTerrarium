@@ -4,7 +4,7 @@
     <QuietRow v-if="quiet" :row="quiet" :class="many ? 'col-span-2' : ''" />
     <div v-else class="min-w-0 kt-text-body leading-[1.3125rem] text-warm-800 dark:text-warm-100 break-words">
       <template v-if="entry.outcome === 'done'">
-        <div v-for="one in done.told" :key="one.result" class="font-medium" data-test="diary-told">
+        <div v-for="one in [...done.told, ...done.asked]" :key="one.result" class="font-medium" :data-test="`diary-${one.do}`">
           <span v-if="unopened.has(one.result)" class="float-left mr-1.5 px-1.5 rounded-full kt-text-caption font-medium text-sage-ink bg-sage/15">{{ t("gems.diary.new") }}</span>
           <MarkdownRenderer :content="one.text" breaks :can-pin="false" />
         </div>
@@ -78,13 +78,14 @@ const files = computed(() => [...new Set(done.value.told.flatMap((one) => one.fi
 const why = computed(() => props.entry.why.map((one) => whyText(one, t)).join(t("gems.diary.and")))
 const others = computed(() => [...new Set(done.value.others.map(deedText))])
 /** Whether its small deeds are all there is to show. */
-const bare = computed(() => props.entry.outcome === "done" && !props.entry.said && !["told", "sessions", "set"].some((kind) => done.value[kind].length))
+const bare = computed(() => props.entry.outcome === "done" && !props.entry.said && !["told", "asked", "sessions", "set"].some((kind) => done.value[kind].length))
 const many = computed(() => props.quiet?.quiet.length > 1)
 
-const KNOWN = ["noted", "finished", "wrote", "answered", "point"]
+const KNOWN = ["noted", "dropped", "finished", "wrote", "answered", "point"]
 function deedText(one) {
   const where = one.title || one.session || ""
-  if (KNOWN.includes(one.do)) return t(`gems.did.${one.do}`, { what: one.text || "", where })
+  const kind = one.do === "noted" && one.state === "dropped" ? "dropped" : one.do
+  if (KNOWN.includes(kind)) return t(`gems.did.${kind}`, { what: one.text || "", where })
   if (changeKey(one)) {
     const what = t(`symbionts.${changeKey(one)}`, { ...one, who: one.creature || "" })
     return where === one.creature ? what : `${where} · ${what}`

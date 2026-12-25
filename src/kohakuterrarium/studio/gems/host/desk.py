@@ -1,5 +1,6 @@
 """What the plugin of a Gem works with: its words, its list, and the whole KT."""
 
+import asyncio
 from datetime import datetime
 from functools import partial
 from pathlib import Path
@@ -21,6 +22,7 @@ from kohakuterrarium.studio.gems.rhythm.times import (
 )
 from kohakuterrarium.studio.gems.talk.prompt import prompt
 from kohakuterrarium.studio.gems.talk.reasons import ASKED
+from kohakuterrarium.studio.identity.ui_prefs import language_of
 from kohakuterrarium.studio.manage import letters
 from kohakuterrarium.studio.manage.caller import Caller, Outcome, Post
 from kohakuterrarium.studio.manage.clock import clock_of
@@ -146,10 +148,13 @@ class Desk:
                 letters_to.setdefault(manager.casefold(), []).append(self._now())
             if place := did.pop("at", ""):
                 did["place"] = place
-            self.did = [*self.did, {**did, "at": self._now()}][-DID_KEPT:]
-            self._did_in(output_turn(self.agent)[0] or 0)
+            self._note_did(did)
         self._changed()
         return outcome
+
+    def _note_did(self, did: dict[str, Any]) -> None:
+        self.did = [*self.did, {**did, "at": self._now()}][-DID_KEPT:]
+        self._did_in(output_turn(self.agent)[0] or 0)
 
     def _did_in(self, turn: int) -> None:
         """Remember the turn of a deed, so that its cost can be told with it."""
@@ -171,6 +176,10 @@ class Desk:
             logger.warning("What goes on in KT is not known", error=str(exc))
             return "", ""
 
+    async def language(self) -> str:
+        """The language in which KT speaks to the user."""
+        return await asyncio.to_thread(language_of, self._manage.reach.user_id)
+
     async def changed(self, since: float) -> list[str]:
         """What was committed and written in the projects after ``since``, line by line."""
         try:
@@ -188,9 +197,14 @@ class Desk:
 
     # The book
 
-    def ask(self, text: str, version: str) -> None:
-        """Ring with a question that stands in its own session; the chat apps get it too."""
-        self._ring(text, [], question=version)
+    def ask(self, version: str, title: str, text: str, renews: str) -> None:
+        """Ring with a question that stands in its own session; the chat apps get it too.
+
+        ``renews`` is the unanswered version it takes the place of, without a ring.
+        """
+        if not (renews and self._folder.results.renew(renews, version, text)):
+            result = self._ring(text, [], question=version)
+            self._note_did({"do": "asked", "result": result["id"], "text": title})
         self._changed()
 
     def is_over(self, result: dict[str, Any]) -> bool:
@@ -269,8 +283,11 @@ class Desk:
             return self._choose_wake(given)
         values = self._values(given, session)
         list_, now = self._folder.work, self._now()
+        before = None
         if item_id:
-            item = list_.change(str(item_id).strip(), now=now, by="gem", **values)
+            name = str(item_id).strip()
+            before = next((one.state for one in list_ if one.id == name), None)
+            item = list_.change(name, now=now, by="gem", **values)
         else:
             item = list_.add(values.pop("what"), now=now, by="gem", **values)
         self._listen(item, session)
@@ -278,7 +295,8 @@ class Desk:
         if item.wake and item.is_open:
             zone = zone_of(self._gem.settings.timezone)
             text += f" It wakes you {say_rule(item.wake, zone)}."
-        return Outcome(text, did=noted(item))
+        # A new note or time of an entry is no deed.
+        return Outcome(text, did=noted(item) if item.state != before else None)
 
     def show(self) -> str:
         """The open entries as the Gem reads them."""
