@@ -1,6 +1,13 @@
 """What is said of a terrarium recipe, beside what is said of any config."""
 
 WORDS: dict[str, tuple[str, ...]] = {
+    "{path} is larger than {most} KB and cannot be sent to another machine.": (
+        "{path} 超過 {most} KB，沒辦法送到另一台機器。",
+        "{path} 超过 {most} KB，没办法送到另一台机器。",
+        "{path} は {most} KB より大きいため、別のマシンに送れません。",
+        "{path}은(는) {most}KB보다 커서 다른 컴퓨터로 보낼 수 없습니다.",
+        "{path} ist größer als {most} KB und kann nicht an eine andere Maschine geschickt werden.",
+    ),
     "`{where}` names the channel '{name}', which the recipe does not declare": (
         "`{where}` 寫了頻道「{name}」，但這份配方沒有宣告它",
         "`{where}` 写了频道“{name}”，但这份配方没有声明它",

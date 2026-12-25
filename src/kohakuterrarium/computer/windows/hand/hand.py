@@ -36,6 +36,7 @@ from kohakuterrarium.computer.windows.hand.menus import MenuError, Menus
 from kohakuterrarium.computer.windows.hand.opening.opener import Opener, OpenError
 from kohakuterrarium.computer.windows.hand.own.keyboard import Keyboard
 from kohakuterrarium.computer.windows.hand.own.mouse import Mouse
+from kohakuterrarium.computer.windows.hand.own.pointer import BorrowedPointer
 from kohakuterrarium.computer.windows.hand.own.pages import ScrolledPages
 from kohakuterrarium.computer.windows.hand.own.popups import Popups
 from kohakuterrarium.computer.windows.hand.scrolling import Scrolling
@@ -46,7 +47,7 @@ PNG_LEVEL = 1
 # The user typed this short a time ago: a key held for the creature could meet theirs.
 TYPES_S = 1.0
 CLEAR_WITHIN_S, SCROLLED_WITHIN_S, ASK_EVERY_S = 1.5, 0.4, 0.1
-OPENED_WITHIN_S = 8.0
+OPENED_WITHIN_S, LISTENS_WITHIN_S = 8.0, 0.3
 # The pointer moved further than this between press and release: a drag.
 STILL_PIXELS = 4
 # Scrolling changes more of a picture than a caret that blinks.
@@ -100,6 +101,7 @@ class Hand:
         scrolling: Scrolling,
         keyboard: Keyboard,
         mouse: Mouse,
+        pointer: BorrowedPointer,
         popups: Popups,
         pages: ScrolledPages,
         entrances: Entrances,
@@ -117,6 +119,7 @@ class Hand:
         self._scrolling = scrolling
         self._keyboard = keyboard
         self._mouse = mouse
+        self._pointer = pointer
         self._popups = popups
         self._pages = pages
         # menus and lists that the driver does not show
@@ -173,6 +176,8 @@ class Hand:
                 return {}
             case "step":
                 self._at_work = None
+                while not self._desk.is_whole():
+                    await asyncio.sleep(effect.LOOK_EVERY_S)
                 said = {"note": await self._looked_at(request["step"])}
                 if self._at_work is not None:
                     said["window"] = _named(self._at_work)
@@ -296,8 +301,8 @@ class Hand:
         ):
             return
         otherwise = None
+        spot = self._desk.on_screen(window, x, y)
         if not held:
-            spot = self._desk.on_screen(window, x, y)
             in_qt = self._desk.is_drawn_by_qt(window.id, spot)
             click = self._mouse.click_in_qt if in_qt else self._mouse.click
             told = partial(click, window.id, spot, button, count)
@@ -311,7 +316,7 @@ class Hand:
             if self._desk.press(window, x, y):
                 self._fresh.clear()
                 return
-        await self._act("click", "click", window, otherwise, **values)
+        await self._act("click", "click", window, otherwise, spot, **values)
 
     async def _release(self, step: dict[str, Any]) -> None:
         """A press and a release of the user are one click or one drag here."""
@@ -489,6 +494,16 @@ class Hand:
         self._desk.documents.after(main)
         return True
 
+    async def _listens(self, window: int) -> bool:
+        """Whether a window takes keys; one that gives up the front just now may only
+        do so a moment later."""
+        until = asyncio.get_running_loop().time() + LISTENS_WITHIN_S
+        while not await asyncio.to_thread(self._desk.listening.again, window):
+            if asyncio.get_running_loop().time() > until:
+                return False
+            await asyncio.sleep(ASK_EVERY_S)
+        return True
+
     def _begin(self, window: DeskWindow) -> None:
         if self._user.works_in(window.id):
             raise UserWorksError(window.title)
@@ -500,18 +515,18 @@ class Hand:
         tool: str,
         window: DeskWindow,
         otherwise: Callable[[], Awaitable[bool]] | None = None,
+        spot: tuple[int, int] | None = None,
         **values: Any,
     ) -> None:
-        """Let the driver do it, and ``otherwise`` when it refuses.
+        """Let the driver do it, and ``otherwise`` when it refuses; it may take the
+        pointer to ``spot`` for a moment.
 
         Keys and text go the other way first, as the driver calls lost ones sent.
         """
         self._begin(window)
         self._desk.listening.note(window.id)
         with_keys = kind in ("key", "type")
-        if with_keys and not await asyncio.to_thread(
-            self._desk.listening.again, window.id
-        ):
+        if with_keys and not await self._listens(window.id):
             raise HandError(NOBODY_LISTENS)
         before = self._shape()
         shown = self._pictures.get(window.id) if window.id in self._fresh else None
@@ -521,7 +536,10 @@ class Hand:
         with self._desk.acting_on(main):
             done, said = with_keys and await otherwise(), None
             if not done:
-                said = await self._driver.act(tool, window.process, window.id, **values)
+                async with self._pointer.clicking(spot):
+                    said = await self._driver.act(
+                        tool, window.process, window.id, **values
+                    )
             if said is not None and said.refused and otherwise and not with_keys:
                 done = await otherwise()
         self._desk.documents.after(main)

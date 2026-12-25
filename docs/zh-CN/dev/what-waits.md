@@ -19,7 +19,7 @@ tags:
 2. **引擎会说出来。** `Creature._turn_changed` 比较所有未回答的 id，每次变化都是一个 `CREATURE_TURN` 事件。
    `SessionNews`（`studio/node/sessions/news.py`）从服务器自己的进程、节点进程和每一台工作机器听到它，
    机器离开或回来时也会听到。
-3. **服务器有一份列表。** `GET /api/sessions/open` 为每个会话给出 `waiting`、`asks`、`questions`、`stopped_drives`，
+3. **服务器有一份列表。** `GET /api/sessions/open` 为每个会话给出 `waiting`、`asks`、`questions`、`stopped_drives`、`cut_off`，
    以及总数 `to_decide`。KT 外面的 Agent 不在任何会话里问的，在 `GET /api/symbionts`。一个问题在各处的 id 都一样。
 4. **`/ws/changes` 说它变了**（`open_sessions`、`symbionts`），一秒最多两次。没有引擎事件的（共生者的问题、在睡着的
    会话里回绝的问题）用 `tell_asked(service)` 说。为不在的机器保存的回答，或把它收回，另外以 `held` 这一类说出：打开着的聊天
@@ -74,6 +74,12 @@ Studio 的会话以它所做的生物称呼，不叫饲养者：服务器把名�
   （`lists/without_process.py`），所以这期间回绝的问题不会再列出来。
 - **KT 重启之后**，`ask` 的未回答问题会从会话里回来。许可属于被中断的那次调用，跟着它一起没了。
 - **“永不再问”**在一个进程里选了，节点进程一秒内会跟上（`studio/node/process.py`），每台工作机器也是（`studio/sessions/cluster/host_settings.py`）。
+
+- **被重启中断的轮次**（崩溃、更新、节点进程结束），只有 KT 不会自己接着做时才算在等。`cut_off` 每次重启一条，
+  `{id, creatures, at}`：一个团队是一行，`id` 指的是那次重启，所以在每个会话里都一样。通知按 id 来：一次重启一条，
+  写明有几个会话。`POST /api/sessions/{session_id}/go-on` 让它们全部接着做，被生出来的先于等它的。接着做了、有了下一条消息
+  或生物被停止时就结束。文件里的运行记录保存着它（`session/run_state.py` 的 `cut_by`），所以睡着的会话也还有；哪些算数由
+  `lists/cut_off.py` 决定。手动停止的、KT 结束时没有开着的，以及 Studio 和 Gems 保管的会话都没有。
 
 ## 新的位置
 

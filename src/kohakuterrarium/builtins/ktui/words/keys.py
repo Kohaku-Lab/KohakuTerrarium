@@ -23,6 +23,7 @@ WORDS = {
         "enter 또는 F2로 답하기",
         "enter oder F2 zum Antworten",
     ),
+    "continue": ("繼續", "继续", "続ける", "계속하기", "Fortsetzen"),
     "actions": ("操作", "操作", "操作", "메뉴", "Aktionen"),
     "add creature": (
         "新增生物",

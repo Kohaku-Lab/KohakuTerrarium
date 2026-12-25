@@ -6,6 +6,8 @@ picks from the choices beside the picture instead.
 
 from typing import Any
 
+from kohakuterrarium.browser.masked import MASKED_JS
+
 MAX_CHOICES = 500
 MAX_CHOICE_CHARS = 200
 
@@ -13,9 +15,9 @@ _DEEP = """
   let at = document.activeElement
   while (at && at.shadowRoot && at.shadowRoot.activeElement) at = at.shadowRoot.activeElement
 """
-FOCUS_JS = "() => {" + _DEEP + f"""
+FOCUS_JS = "() => {" + _DEEP + MASKED_JS + f"""
   if (!at) return null
-  if (at.tagName === "INPUT" && at.type === "password") return {{ kind: "password" }}
+  if (masked(at)) return {{ kind: "password" }}
   if (at.tagName !== "SELECT" || at.multiple || at.size > 1 || at.disabled) return null
   const choices = [...at.options].slice(0, {MAX_CHOICES})
   return {{
@@ -27,12 +29,12 @@ FOCUS_JS = "() => {" + _DEEP + f"""
 _PRIVATE_JS = """
   const fields = [...document.querySelectorAll("input, textarea")]
   const named = (one) => /password/i.test(one.getAttribute("autocomplete") || "")
-  const asks = !!at && at.tagName === "INPUT" && (at.type === "password" || named(at))
-    || fields.some((one) => one.value && one.type !== "password" && named(one))
+  const asks = !!at && at.tagName === "INPUT" && (masked(at) || named(at))
+    || fields.some((one) => one.value && !masked(one) && named(one))
 """
 _TEXT = """[
     document.body ? document.body.innerText : "",
-    ...fields.filter((one) => one.type !== "password").map((one) => one.value),
+    ...fields.filter((one) => !masked(one)).map((one) => one.value),
   ].join(" ")"""
 _CHOOSE_JS = """
   if (!at || at.tagName !== "SELECT" || !at.options[INDEX]) return false
@@ -50,7 +52,13 @@ def private_js(with_text: bool) -> str:
     what the page says, to look for secrets in.
     """
     text = _TEXT if with_text else '""'
-    return "() => {" + _DEEP + _PRIVATE_JS + f"return {{ asks, text: {text} }} }}"
+    return (
+        "() => {"
+        + _DEEP
+        + MASKED_JS
+        + _PRIVATE_JS
+        + f"return {{ asks, text: {text} }} }}"
+    )
 
 
 def choose_js(index: int) -> str:

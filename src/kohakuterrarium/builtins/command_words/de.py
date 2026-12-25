@@ -588,6 +588,9 @@ WORDS = {
     "autonomy=manual: one turn now; /goal resume wakes the next": (
         "autonomy=manual: jetzt eine Runde; die nächste weckt /goal resume"
     ),
+    "goes on by itself until it is reached; /goal pause holds it": (
+        "macht von selbst weiter, bis es erreicht ist; /goal pause hält es an"
+    ),
     "(+{n} more)": "(und {n} weitere)",
     "{n} other live drive stays assigned here: {drives}; pause or cancel it with /goal pause|cancel <id>": "{n} weiterer offener Drive bleibt hier: {drives}; pausieren oder abbrechen mit /goal pause|cancel <id>",
     "{n} other live drives stay assigned here: {drives}; pause or cancel them with /goal pause|cancel <id>": "{n} weitere offene Drives bleiben hier: {drives}; pausieren oder abbrechen mit /goal pause|cancel <id>",
