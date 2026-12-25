@@ -624,7 +624,9 @@ def _needs_at_top(
 ) -> dict[str, tuple[str, list[str]]]:
     """Modules whose import ends where one of ``may_miss`` is missing, and the way to it."""
     at_top = [
-        one for one in facts if one["in_function"] is None and not one["try_import_error"]
+        one
+        for one in facts
+        if one["in_function"] is None and not one["try_import_error"]
     ]
     users: dict[str, set[str]] = defaultdict(set)
     needs: dict[str, tuple[str, list[str]]] = {}
