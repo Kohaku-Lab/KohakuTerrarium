@@ -236,7 +236,7 @@ Without a creature, the launcher opens.
 |---|---|---|
 | `--llm`, `--log-level`, `--log-stderr` | start, `resume` | As `kt run`. |
 | `--session`, `--no-session`, `--add`, `--channel` | start | As `kt run`. |
-| `--daemon` | start | Run the session in the background KT server of this computer. `/exit` detaches and the session goes on; `kt ui attach` comes back to it. Needs a creature or recipe, takes no `--add` or `--channel`, and ignores `--session`, `--no-session` and `--url`. A server that was started for it stops by itself two minutes after nobody uses it any more. |
+| `--daemon` | start | Run the session in the background KT server of this computer. `/exit` detaches and the session goes on; `kt ui attach` comes back to it. Needs a creature or recipe, takes no `--add` or `--channel`, and ignores `--session` and `--no-session`. With `--url` the session runs in that server; one that asks who you are is signed in to first. A server that was started for it stops by itself two minutes after nobody uses it any more. |
 | `--url` | start, `attach` | The KT server whose sessions the launcher lists too, or that `attach` connects to. Default: `KT_SERVER_URL`, else the servers of this computer. |
 | `--pwd`, `--last`, `--here`, `--missing-images` | `resume` | As `kt resume`. |
 | `--creature` | `attach` | Creature to focus first. Without it: root, else the privileged creature, else the first. |

@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any, Protocol
 from kohakutui import Event
 from kohakutui.ui import Composer, Node, Text, Tree
 
+from kohakuterrarium.builtins.ktui.asked.elsewhere import Next
 from kohakuterrarium.builtins.ktui.keys.stack import CHAT, DETAIL, Place
 from kohakuterrarium.builtins.ktui.pages.graph.graph import GRAPH, NAME
 from kohakuterrarium.builtins.ktui.palette.entry import COMMAND, Entry, row
@@ -347,6 +348,8 @@ class Palette:
                 shell.chrome.open(entry.action)
             case "job" | "trace":
                 shell.chrome.choose(entry.action)
+            case "session" if (before := shell.came_from) is not None:
+                shell.leave_for(Next(before.session_id, before.creature))
             case "stop" if which in shell.entries:
                 shell.entries[which].agent.interrupt()
             case "add" if which == "channel":
