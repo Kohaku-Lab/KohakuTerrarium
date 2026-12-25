@@ -43,6 +43,17 @@ export function useGem(id) {
     gems.drop(id)
   }
 
+  /** Whether it lives in another KT on this computer, of which only its row is known. */
+  async function isElsewhere(err) {
+    if (err?.response?.status !== 409) return false
+    await gems.load()
+    const row = gems.byId(id)
+    if (row?.state !== "elsewhere") return false
+    gem.value = row
+    error.value = ""
+    return true
+  }
+
   async function load() {
     if (leaving || gone.value) return undefined
     try {
@@ -64,7 +75,7 @@ export function useGem(id) {
       return true
     } catch (err) {
       if (!leaving && err?.response?.status === 404) lost()
-      else if (!leaving) failed(err)
+      else if (!leaving && !(await isElsewhere(err))) failed(err)
       return false
     } finally {
       loaded.value = true
@@ -125,7 +136,7 @@ export function useGem(id) {
     () => gems.byId(id)?.state,
     (now, before) => {
       if (!before || now === before) return
-      if (!now) load()
+      if (!now || before === "elsewhere") load()
       if (before === "working") count()
     },
   )
