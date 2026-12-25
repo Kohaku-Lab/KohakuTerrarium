@@ -26,12 +26,13 @@ from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.core.loader import ModuleLoader
 from kohakuterrarium.laboratory._internal.door import Door
 from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
-from kohakuterrarium.laboratory.node.parts import NodeParts
 from kohakuterrarium.llm.base import NativeToolCall
+from kohakuterrarium.machines.node.parts import NodeParts
 from kohakuterrarium.modules.output.event import UIReply
 from kohakuterrarium.packages.locations import write_link
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.terrarium import EventFilter, EventKind, Terrarium
+from kohakuterrarium.terrarium.spawn.answer import UNANSWERED
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.llm_seam import install_llm_seam
 
@@ -249,8 +250,9 @@ async def test_a_living_graph_has_a_team_for_the_job_and_none_after_it(monkeypat
         ),
         ("edge_id", _call("group_send", to="writer", message="Start.")),
         ("Start.", "Moss drinks with its leaves."),
-        ("with its leaves", _call("group_send", to="root", message="It is right.")),
         ("It is right.", _call("group_remove_node", creature_id="writer")),
+        (UNANSWERED, "I wait for the checker."),
+        ("with its leaves", _call("group_send", to="root", message="It is right.")),
         ('"removed"', _call("group_remove_node", creature_id="checker")),
         ('"removed"', "It is ready."),
         "OK.",
