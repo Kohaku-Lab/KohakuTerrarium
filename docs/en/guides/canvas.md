@@ -75,6 +75,11 @@ The line at the top of the canvas holds:
 | **Open by itself** | [Shows the pearl on a tab of its own](#open-one-by-itself). |
 | **More** → **Delete** | [Deletes the pearl](#delete-one) with all its versions. |
 
+A picture is shown whole at first. The wheel, or two fingers, makes it larger at the place you point at;
+a click or a double tap switches between the whole picture and a large one, and a larger one is moved by dragging.
+Below it are **Fit** and **Original size**. The keys: `+` and `-`, `0` for the whole picture, `1` for
+its original size, and the arrows. Pictures of the chat, of files and of questions work the same way.
+
 A page cannot reach the rest of KT, and it asks the internet for data only where you allow it. Of your files it shows only pictures from the
 creature's working folder that it names itself; a download takes them along.
 When a page asks for something that will not load, the creature is told so as it makes the page. Links open

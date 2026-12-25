@@ -435,7 +435,6 @@ export default {
   "chat.inlineUi.rate": "{max}점 중 {n}점",
   "chat.inlineUi.pros": "장점",
   "chat.inlineUi.cons": "단점",
-  "chat.inlineUi.closeImage": "닫기",
   "chat.subagent.conversation": "대화",
   "chat.subagent.empty": "(메시지 없음)",
   "chat.subagent.readOnly": "읽기 전용 — 이 하위 에이전트 실행은 끝났습니다.",

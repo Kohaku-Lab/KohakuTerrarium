@@ -1,18 +1,19 @@
 <template>
-  <div class="h-full overflow-auto flex p-3 bg-warm-100 dark:bg-warm-950" data-test="shown-picture">
+  <PictureView ref="view" :src="src" :name="name" :drawing="/\.svg$/i.test(name)" :markable="markable" data-test="shown-image">
     <!-- The place is a part of the picture itself, so it holds at every size. -->
-    <div ref="frame" class="relative m-auto max-w-full select-none touch-pan-y" :class="markable ? 'cursor-crosshair' : ''" @pointerdown="start" @pointermove="move" @pointerup="end" @pointercancel="from = null">
-      <img :src="src" :alt="name" class="block max-w-full rounded shadow-sm" draggable="false" data-test="shown-image" />
+    <div class="absolute inset-0" :class="[markable ? 'cursor-crosshair' : '', view?.shown.larger ? '' : 'touch-pan-y']" @pointerdown="start" @pointermove="move" @pointerup="end" @pointercancel="from = null">
       <span v-for="(mark, i) in marks" :key="i" class="kt-area" :style="boxOf(mark.at)"
         ><b class="kt-area-number">{{ mark.number }}</b></span
       >
       <span v-if="area" class="kt-area" :style="boxOf(area)" />
     </div>
-  </div>
+  </PictureView>
 </template>
 
 <script setup>
 import { computed, ref } from "vue"
+
+import PictureView from "@/features/pictures/PictureView.vue"
 
 /** A picture; with `markable` a drag over it, or a click, emits `pick` with the area in percent, `{x, y, w, h}`. */
 const props = defineProps({
@@ -25,7 +26,7 @@ const emit = defineEmits(["pick"])
 
 // A press that hardly moves means the spot, shown as a small square.
 const SPOT = 4
-const frame = ref(null)
+const view = ref(null)
 const from = ref(null)
 const to = ref(null)
 
@@ -37,15 +38,17 @@ const area = computed(() => {
 const boxOf = ({ x, y, w, h }) => ({ left: `${x}%`, top: `${y}%`, width: `${w}%`, height: `${h}%` })
 
 function at(event) {
-  const box = frame.value.getBoundingClientRect()
+  const box = view.value.frame.getBoundingClientRect()
   const part = (now, start, size) => Math.round(Math.max(0, Math.min(100, ((now - start) / size) * 100)))
   return { x: part(event.clientX, box.left, box.width), y: part(event.clientY, box.top, box.height) }
 }
 
 function start(event) {
-  if (!props.markable || event.button) return
+  // The second finger of a pinch marks nothing.
+  if (!event.isPrimary) from.value = null
+  if (!props.markable || event.button || !event.isPrimary) return
   from.value = to.value = at(event)
-  if (event.pointerType === "mouse") frame.value.setPointerCapture?.(event.pointerId)
+  if (event.pointerType === "mouse") event.currentTarget.setPointerCapture?.(event.pointerId)
 }
 
 function move(event) {

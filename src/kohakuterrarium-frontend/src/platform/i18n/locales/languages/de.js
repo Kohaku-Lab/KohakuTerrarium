@@ -943,7 +943,6 @@ export default {
   "chat.inlineUi.rate": "{n} von {max} geben",
   "chat.inlineUi.pros": "Vorteile",
   "chat.inlineUi.cons": "Nachteile",
-  "chat.inlineUi.closeImage": "Schließen",
   "chat.subagent.conversation": "Gespräch",
   "chat.subagent.empty": "(keine Nachrichten)",
   "chat.subagent.readOnly": "Nur lesen – dieser Lauf des Sub-Agenten ist beendet.",

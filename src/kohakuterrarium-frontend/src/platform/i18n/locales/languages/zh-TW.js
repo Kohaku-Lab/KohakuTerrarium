@@ -531,7 +531,6 @@ export default {
   "chat.inlineUi.rate": "評分 {n}/{max}",
   "chat.inlineUi.pros": "優點",
   "chat.inlineUi.cons": "缺點",
-  "chat.inlineUi.closeImage": "關閉",
   "chat.subagent.conversation": "對話",
   "chat.subagent.empty": "（沒有訊息）",
   "chat.subagent.readOnly": "唯讀 — 這次子代理執行已結束。",
