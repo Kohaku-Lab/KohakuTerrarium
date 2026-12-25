@@ -8,6 +8,7 @@
       <PathText v-if="isPath" class="font-mono kt-text-body leading-[1.125rem] text-warm-600 dark:text-warm-400" :path="line" />
       <span v-if="item.drive" class="block truncate kt-text-caption text-warm-500">{{ stoppedLine(item.drive) }}</span>
       <span v-else-if="line && !isPath" class="kt-text-body leading-[1.125rem] text-warm-600 dark:text-warm-400" :class="ask?.tool ? 'block truncate font-mono !kt-text-body' : 'line-clamp-2'">{{ line }}</span>
+      <span v-if="item.awayAt" class="block kt-text-caption text-warm-500" data-test="waiting-later">{{ t("interaction.getsLater", { machine: item.awayAt }) }}</span>
       <SinceAsked v-if="now" :now="now" />
     </span>
     <span v-if="more" class="shrink-0 kt-text-body font-semibold text-amber-shadow dark:text-amber-light" :aria-label="t('touch.waiting.open', { n: more + 1 })" data-test="waiting-more">+{{ more }}</span>

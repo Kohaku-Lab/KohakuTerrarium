@@ -70,6 +70,7 @@ from kohakuterrarium.api.routes.symbionts import get_symbionts, symbiont_rows
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.errors import KTError
 from kohakuterrarium.packages.walk import packages_fingerprint
+from kohakuterrarium.studio.attach.held_inputs import held_now
 from kohakuterrarium.studio.identity.changed import settings_stamp
 from kohakuterrarium.studio.identity.ui_prefs import load_prefs, set_everywhere
 from kohakuterrarium.studio.node.sessions.news import SessionNews
@@ -160,6 +161,10 @@ async def _session(caller: Caller, session_id: str) -> Any:
         return await active_session_row(caller.service(), session_id)
     except KeyError:
         return None
+
+
+async def _held(caller: Caller, _: str) -> Any:
+    return held_now(caller.service())
 
 
 async def _rooms(caller: Caller, _: str) -> Any:
@@ -329,6 +334,8 @@ KINDS: dict[str, Kind] = {
     "active_sessions": Kind(_active_sessions, news=True),
     "open_sessions": Kind(_open_sessions, news=True, turns=True),
     "session": Kind(_session, of_one=True, news=True, turns=True),
+    # The messages and answers that wait at the server for a machine that is away.
+    "held": Kind(_held, turns=True),
     # The last message, and what is new and decided, of every room of a running session.
     "rooms": Kind(_rooms, news=True, turns=True),
     # ``pearl:<session>/<creature>/<pearl>``, each part encoded like in a URL.

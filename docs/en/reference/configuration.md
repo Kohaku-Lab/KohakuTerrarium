@@ -923,6 +923,8 @@ creatures) and in [`kt config spawn`](cli.md#kt-config-spawn), stored in
 { "first": 16, "ratio": 0.5 }
 ```
 
+Creatures on [workers](../guides/laboratory.md#settings-that-hold-on-every-machine) follow the values of the host.
+
 Of a spawned creature's config only `limit` counts, and it can only lower what
 the rule gives. See
 [privileged node](../concepts/multi-agent/privileged-node.md#how-far-a-team-may-grow).

@@ -74,13 +74,16 @@ function create() {
   const unsent = computed(() =>
     chats.value.filter(({ chat }) => Object.keys(chat.answersOut || {}).length),
   )
-  // Who has an answer of this page that waits for a connection or a machine.
+  // What has an answer of this page that waits for a connection or a machine: the questions,
+  // and who asked them, for the lists that do not name the question.
   const answered = computed(() => {
     const keys = new Set()
     for (const { sessionId, chat } of unsent.value) {
-      const waits = Object.values(chat.answersOut).filter((answer) => !answer.ended)
-      for (const { tab } of waits)
+      for (const [id, { tab, ended }] of Object.entries(chat.answersOut)) {
+        if (ended) continue
+        keys.add(id)
         keys.add(waiterKey(sessionId, creatureNameFor(tab, chat._rootSourceName)))
+      }
     }
     return keys
   })
@@ -100,7 +103,7 @@ function create() {
       rows,
       chatOf: chatStoreOf,
       settledAt: (key) => settled.get(key) || 0,
-      answered: (key) => answered.value.has(key),
+      answered: (item) => answered.value.has(askedId(item) || waiterKey(item.sessionId, item.who)),
     })
   // An agent that manages KT from outside asks on its own page, in no session.
   const outside = computed(() =>

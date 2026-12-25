@@ -151,12 +151,6 @@ export const useClusterStore = defineStore("cluster", () => {
     return connected.value.includes(nodeId)
   }
 
-  /** The one machine all of `nodeIds` name, when it is there; "" for several or one away. */
-  function oneThere(nodeIds) {
-    const [first, ...others] = new Set(nodeIds.map((node) => node || HOST_SITE_ID))
-    return !others.length && first && isThere(first) ? first : ""
-  }
-
   /** What an open conversation that does not run waits for, as `awayOf` tells it, or null. */
   function waitsFor(row) {
     if (row.is_live) return null
@@ -385,7 +379,6 @@ export const useClusterStore = defineStore("cluster", () => {
     // actions
     awayOf,
     isThere,
-    oneThere,
     waitsFor,
     isRemoved,
     stoppingOf,

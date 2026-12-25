@@ -442,21 +442,23 @@ def perform_fork(
     mutate: Callable[[dict[str, Any]], dict[str, Any]] | None = None,
     name: str | None = None,
     pending_job_ids: set[str] | None = None,
+    may_be_empty: bool = False,
 ) -> SessionStoreLike:
     """Fork a session through one event, optionally rewriting that event.
 
     The child receives independent metadata, events, state, artifacts, and
     lineage, and the saved conversations up to the fork point, without any Drive
-    commitment. It has its name once it is complete.
+    commitment. It has its name once it is complete. With ``may_be_empty`` 0 stands for
+    the place before the first event.
     """
-    if at_event_id < 1:
+    if at_event_id < (0 if may_be_empty else 1):
         raise ValueError(
             f"at_event_id must be >= 1 (event_ids start at 1, got {at_event_id})"
         )
 
     source.flush()
     in_range, fork_point_event = _collect_copy_range(source, at_event_id)
-    if not in_range:
+    if not in_range and not may_be_empty:
         raise ValueError(
             f"No events found with event_id <= {at_event_id}; refusing to fork"
         )

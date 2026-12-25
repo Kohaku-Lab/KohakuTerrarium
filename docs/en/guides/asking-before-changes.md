@@ -56,8 +56,8 @@ question, with the answers **Yes, ask me first** and **No, never ask**.
   goes on as it began; switch `permgate` on in it, or ask your Gems to.
 - **Off**, the same as **Allow everything, never ask again** on a question, holds for every creature at once, running ones and those whose own config lists
   `permgate` too, and lets through what is being asked right now. To be asked again, turn
-  it on, or switch `permgate` on in a creature. Given on a question of a creature
-  on [another machine](laboratory.md), this answer holds for the creatures of that machine.
+  it on, or switch `permgate` on in a creature. Both hold for the creatures
+  on [other machines](laboratory.md#settings-that-hold-on-every-machine) too, wherever the question came from.
 
 With accounts on, "Allow everything, never ask again" on a question of an ordinary user's creature applies to that
 user's creatures only. The answer is stored in `approvals.json` in the config directory.

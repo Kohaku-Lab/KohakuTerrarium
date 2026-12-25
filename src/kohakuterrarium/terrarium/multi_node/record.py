@@ -507,6 +507,22 @@ class TeamKeeper(Protocol):
         """Save what there is, and nothing after that."""
 
 
+class SettingsKeeper(Protocol):
+    """Has the settings for the whole KT hold on every machine."""
+
+    async def tell(self, node: str) -> None:
+        """Tell a worker that joined."""
+
+    async def follow(self, node: str) -> None:
+        """Tell a worker every change from then on."""
+
+    def heed(self, node: str, answer: Mapping[str, Any]) -> None:
+        """Look at an answer of the user to a creature of ``node``."""
+
+    def ask_again(self) -> None:
+        """Somebody had the creatures of a worker ask again."""
+
+
 def teams_changed(service: object) -> None:
     """Have the files of sessions follow, where somebody keeps the teams in them."""
     teams = getattr(service, "saved_teams", None)
@@ -679,6 +695,7 @@ __all__ = [
     "HostRecord",
     "Resumed",
     "Subscription",
+    "SettingsKeeper",
     "TeamKeeper",
     "awaited_graphs",
     "cut_off_on",

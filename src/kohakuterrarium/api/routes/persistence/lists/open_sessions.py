@@ -18,6 +18,9 @@ from kohakuterrarium.api.routes.persistence._executor import (
 )
 from kohakuterrarium.api.routes.persistence.lists.coming_rows import say_coming
 from kohakuterrarium.api.routes.persistence.lists.kept import kept_names
+from kohakuterrarium.api.routes.persistence.lists.of_away import (
+    say_what_is_asked_away,
+)
 from kohakuterrarium.api.routes.persistence.lists.open_list import (
     OpenList,
     open_list_of,
@@ -567,13 +570,14 @@ def _fold_turn(turns: list[dict | None]) -> dict | None:
 
 async def _node_turns(
     service: TerrariumService, node: str | None = None
-) -> dict[str, list]:
+) -> dict[str, list] | None:
+    """By graph the turns of its creatures; None when the machine does not answer."""
     by_graph: dict[str, list] = {}
     try:
         worker = service if node is None else service.service_for(node)
         creatures = await asyncio.wait_for(worker.list_creatures(), 1.0)
     except Exception:
-        return by_graph
+        return None
     ahead = clock_ahead(service, node) if node else 0.0
     for creature in creatures:
         turn = creature.turn
@@ -592,14 +596,16 @@ async def _node_turns(
     return by_graph
 
 
-async def _attach_turns(service: TerrariumService, rows: list[dict]) -> None:
+async def _attach_turns(service: TerrariumService, rows: list[dict]) -> dict[str, str]:
     """Add each live row's ``turn``, the creatures ``waiting`` for a person, what
     they ask (``asks``), all open ``questions`` of the tool ``ask``, the
     ``stopped_drives`` that need the user and when a person last asked one of the
-    creatures for something (``asked_at``)."""
+    creatures for something (``asked_at``). Returns the graphs of other machines that
+    did not answer, each with its machine."""
     live = [row for row in rows if row["is_live"]]
+    silent: dict[str, str] = {}
     if not live:
-        return
+        return silent
     if callable(getattr(service, "service_for", None)):
         groups = cluster_groups(service)
         locations = {
@@ -621,12 +627,18 @@ async def _attach_turns(service: TerrariumService, rows: list[dict]) -> None:
             [
                 turn
                 for graph in group
-                for turn in snapshots[locations[graph]].get(graph, [None])
+                for turn in (snapshots[locations[graph]] or {}).get(graph, [None])
             ]
             for group in members
         ]
+        silent = {
+            graph: normalize_node(locations[graph])
+            for group in members
+            for graph in group
+            if snapshots[locations[graph]] is None and normalize_node(locations[graph])
+        }
     else:
-        snapshot = await _node_turns(service)
+        snapshot = await _node_turns(service) or {}
         by_row = [snapshot.get(row["runtime_id"], []) for row in live]
     now = datetime.now(timezone.utc).isoformat()
     for row, turns in zip(live, by_row):
@@ -654,6 +666,7 @@ async def _attach_turns(service: TerrariumService, rows: list[dict]) -> None:
         if row["turn"] is not None:
             for key in ("ask", "questions", "stopped_drives", "asked_at"):
                 row["turn"].pop(key, None)
+    return silent
 
 
 async def _say_what_waits(
@@ -661,8 +674,8 @@ async def _say_what_waits(
 ) -> None:
     """Judge the ``stop_reason`` of the rows that do not run as the saved list does.
 
-    One that did not come back gets ``return_failed`` too. One whose machine is away
-    (``is_away``), also one that its user stopped, has nothing for the user to decide.
+    One that did not come back gets ``return_failed`` too, one whose machine is away
+    ``is_away``.
     """
     waiting = [row for row in rows if not row["is_live"]]
     judged = [
@@ -684,15 +697,7 @@ async def _say_what_waits(
         node = normalize_node(row["node_id"])
         row["is_away"] = bool(node) and node not in listed
         if row["is_away"]:
-            # Nothing there can be answered or decided until its machine is back.
-            row["questions"], row["stopped_drives"] = [], []
-
-
-def _leave_out_absent(service: TerrariumService, rows: list[dict]) -> None:
-    """What was asked on a machine that is away can be answered only once it is back."""
-    here = record_of(service).listed
-    for row in rows:
-        if not row["is_live"] and row["node_id"] not in ("_host", *here):
+            # Its questions come from the copy of its session; no Drive is decided there now.
             row["questions"], row["stopped_drives"] = [], []
 
 
@@ -717,9 +722,9 @@ async def open_session_rows(
         user_id,
     )
     await _say_what_waits(app, service, folders, rows)
-    _leave_out_absent(service, rows)
+    silent: dict[str, str] = {}
     try:
-        await _attach_turns(service, rows)
+        silent = await _attach_turns(service, rows)
     except Exception:
         logger.warning("Failed to attach open session turns", exc_info=True)
         for row in rows:
@@ -727,6 +732,7 @@ async def open_session_rows(
                 row["turn"], row["waiting"], row["asks"] = None, [], []
                 row["questions"], row["stopped_drives"] = [], []
                 row["asked_at"] = None
+    await say_what_is_asked_away(service, rows, silent)
     for row in rows:
         row["to_decide"] = _to_decide(row)
     return rows

@@ -60,7 +60,8 @@ terrarium/
 │   ├── modules.py         plugins, native tools and tools of a creature, as settings
 │   ├── settling.py        what a creature is given when it is added, before it may work
 │   ├── ops.py             pure agent-touching helpers shared with studio.sessions
-│   └── host_resources.py  host-resources flag read from inside a creature
+│   ├── host_resources.py  host-resources flag read from inside a creature
+│   └── host_settings.py  what the host set for the creatures of its workers
 ├── graph/                 graph model
 │   ├── topology.py        pure-data graph / channel model, merge and split deltas
 │   ├── snapshot.py        runtime snapshot and replay (+ leftovers.py)
