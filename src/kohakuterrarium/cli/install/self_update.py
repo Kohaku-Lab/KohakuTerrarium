@@ -43,9 +43,9 @@ from kohakuterrarium.launcher.update_runner import (
     rollback,
     run_update,
 )
-from kohakuterrarium.utils.platform.container import in_container
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.platform.container import in_container
 
 load_auth_config = deferred("kohakuterrarium.api.auth.config:load_auth_config")
 limited_accounts = deferred(
