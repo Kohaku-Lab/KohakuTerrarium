@@ -40,6 +40,10 @@ export HTTPS_PROXY=http://name:password@proxy.example:3128
 $env:HTTPS_PROXY = "http://name:password@proxy.example:3128"
 ```
 
+A variable set like this holds for this terminal only. For new ones, put the line into the file your shell
+reads at its start (`~/.profile`, `~/.zshrc`), or on Windows into the environment variables of your account.
+The one-line install says which of them are not kept yet.
+
 The one-line install takes the same variable. On Windows it also signs in at the proxy of the system with
 your Windows account.
 
@@ -60,8 +64,21 @@ system's store:
 | Fedora | Copy it to `/etc/pki/ca-trust/source/anchors/`, then `sudo update-ca-trust` |
 
 Without the right to do that, `SSL_CERT_FILE` names one file with all certificates to accept. KT then accepts
-only those, and tells the programs it starts to do the same. The file therefore has to hold the public
+only those, and tells the programs it starts to do the same. The file has to be in PEM form: text that begins
+with `-----BEGIN CERTIFICATE-----`. The file therefore has to hold the public
 certificates as well, unless the network opens every connection.
+
+## Addresses that the network blocks
+
+Many networks show a page of their own in place of a site they do not allow. KT then says "This network does
+not let KT to …". Whoever runs the network can allow the address:
+
+| Address | What needs it |
+|---|---|
+| `github.com`, `*.githubusercontent.com` | The install, updates, the library of packages and the packages themselves |
+| `pypi.org`, `files.pythonhosted.org` | Python packages that a package of KT needs |
+| The address of your provider, such as `api.openai.com` | The model |
+| `auth.openai.com`, `chatgpt.com` | Signing in with ChatGPT, and its models |
 
 ## Mirrors, and no direct internet
 
@@ -77,6 +94,8 @@ Where only addresses inside the network can be reached, KT takes everything from
 | [Stickers](stickers.md) | `KT_STICKERS_URL` |
 | Programs installed with npm | npm's own `registry` setting |
 | A model inside the network | A provider with its own address: see [Models and keys](models-and-keys.md). `NO_PROXY` has to name its host when a proxy is set |
+
+`kt doctor` asks the mirrors that you set, not the addresses they stand for.
 
 git's `insteadOf`, for example:
 

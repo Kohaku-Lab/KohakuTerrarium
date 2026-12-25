@@ -5,12 +5,12 @@ import os
 import secrets
 import socket
 import threading
-import webbrowser
 from contextlib import suppress
 from urllib.parse import parse_qs, urlsplit
 from weakref import finalize
 
 from kohakuterrarium.errors import MCPConfigError
+from kohakuterrarium.utils.browser_page import shown_in_browser
 from kohakuterrarium.utils.work_clock import waiting_for_person
 
 _LOOPBACK = frozenset({"127.0.0.1", "::1", "localhost"})
@@ -153,7 +153,7 @@ class BrowserCallback:
         self, url: str, loop: asyncio.AbstractEventLoop, result: asyncio.Future
     ) -> None:
         try:
-            opened = webbrowser.open(url)
+            opened = shown_in_browser(url)
         except Exception:
             opened = False
         if not opened:

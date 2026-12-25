@@ -13,6 +13,8 @@
       <p v-if="!found.length" class="m-0 px-3 py-3 kt-text-body text-warm-500">{{ t("give.nobody") }}</p>
     </div>
     <p class="m-0 text-warm-600 dark:text-warm-300" :class="touch ? 'kt-text-body' : 'kt-text-caption'" data-test="give-stays">{{ t(`give.stays.${what.kind}`) }}</p>
+    <p v-if="!outside" class="m-0 text-warm-500" :class="touch ? 'kt-text-body' : 'kt-text-caption'" data-test="give-looking">{{ t("give.looking") }}</p>
+    <p v-else-if="outside.length" class="m-0 max-h-32 overflow-y-auto font-medium text-warm-800 dark:text-warm-100 [overflow-wrap:anywhere]" :class="touch ? 'kt-text-body' : 'kt-text-caption'" data-test="give-outside">{{ t("give.outside", { names: outside.join(", ") }) }}</p>
     <p v-if="fault" class="m-0 kt-text-body text-coral-shadow dark:text-coral-light break-words" role="alert" data-test="give-fault">{{ fault }}</p>
   </div>
 </template>
@@ -23,10 +25,12 @@ import { computed, ref } from "vue"
 import { useGivenStore } from "@/features/accounts/giving/given"
 import { useI18n } from "@/platform/i18n/i18n"
 
-/** The accounts to choose one from, by name, and what comes along with the copy of `what`. */
+/** The accounts to choose one from, by name, and what comes along with the copy of `what`: `outside` names
+ *  that from outside the folder, null while it is looked for. */
 defineProps({
   modelValue: { type: String, default: "" },
   what: { type: Object, required: true },
+  outside: { type: Array, default: null },
   fault: { type: String, default: "" },
   touch: { type: Boolean, default: false },
 })

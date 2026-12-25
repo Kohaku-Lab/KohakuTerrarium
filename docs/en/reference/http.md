@@ -379,6 +379,7 @@ Copy a session up to one place into a new one.
 - Response: `{"session_id", "fork_point", "path", "name", "on_node"}`; the new session is opened by
   `name`, on the machine `on_node` (empty for this one).
 - A team on several machines is copied as a whole: each part on its machine, up to the same moment.
+- A creature that joined after that place is not in the new session, nor are the channels it made.
   `at_event_id` counts in the session that is asked. The answer is about the copy of that one.
 - Status codes: `201`, `400` (no such place), `404`, `409` (a job runs across that place, or what
   another machine wrote last has not arrived here yet).
