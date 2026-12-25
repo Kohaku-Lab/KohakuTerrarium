@@ -131,7 +131,10 @@ describe("ComputerSection", () => {
     // it is switched on in Windows already, so it can be switched off
     expect(row("windows.seat").find("[data-action='clear']").exists()).toBe(true)
     const locked = "Windows does not let this account back into its seat, which is still signed in"
-    Object.assign(seat, { detail: locked, controls: { open: true, muted: false, cards: [] } })
+    await row("windows.seat").find("[data-action='set-up']").trigger("click")
+    await flushPromises()
+    Object.assign(seat, { status: "can_set_up", reason: "seat_closed", detail: locked })
+    Object.assign(seat, { controls: { open: true, muted: false, cards: [] } })
     await vi.advanceTimersByTimeAsync(2100)
     expect(text()).toContain("Sign the seat out and open it anew")
     expect(row("windows.seat").find("[data-control='seat.sign-out']").exists()).toBe(true)
