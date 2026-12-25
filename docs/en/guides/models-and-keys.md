@@ -74,7 +74,8 @@ computer by itself. For another computer enter its address there, such as `http:
   KT asks the server how much there really is, which for Ollama is often far less than the model can take,
   and the chat says so. With less than 100,000 tokens a creature gets shorter tool results and shorter
   instructions, and with little room only the tools it needs most: it knows the names of the others and
-  fetches one with `info`. There is nothing to set.
+  fetches one with `info`. There is nothing to set. Ollama leaves out a part of a request that is too long
+  without an error; the chat says when that happened. A long text is better kept in a file.
 - **Tools.** When the server takes no tools for a model, KT has it write its calls as text, which works
   less well, and the chat says so. llama.cpp: `--jinja`. vLLM: `--enable-auto-tool-choice`
   with the `--tool-call-parser` of the model. Ollama: a model marked with *tools*.

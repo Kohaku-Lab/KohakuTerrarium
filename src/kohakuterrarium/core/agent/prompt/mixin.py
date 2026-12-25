@@ -195,6 +195,7 @@ class AgentPromptMixin:
             self.compact_manager.follow_room(self.llm)
         if room.small or before.small:
             self.refresh_system_prompt()
+        self._publish_session_info()
 
     def _recall_room(self, record: SentPrompt | None) -> None:
         """Take the context that a silent server told in a refusal before KT was started."""

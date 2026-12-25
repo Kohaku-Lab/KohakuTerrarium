@@ -131,6 +131,9 @@ async def test_a_creature_works_within_the_context_of(
             saved, name = store.path, host.agent.config.name
             events = store.get_events(name)
             notes = {e["kind"]: e for e in events if e["type"] == FILE_NOTE}
+            # What the displays measure the conversation against.
+            told = [e for e in events if e["type"] == "activity:session_info"]
+            assert told[-1]["max_context"] == room
             lost = [seen.lost for seen in server.seen]
 
             if kind == "ollama":
