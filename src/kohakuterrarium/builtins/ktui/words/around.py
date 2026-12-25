@@ -933,13 +933,6 @@ WORDS = {
         "주소",
         "Adresse",
     ),
-    "no": (
-        "否",
-        "否",
-        "いいえ",
-        "아니요",
-        "nein",
-    ),
     "[cut: {part} of {size} KB shown]": (
         "[已截斷：顯示 {size} KB 中的 {part} KB]",
         "[已截断：显示 {size} KB 中的 {part} KB]",

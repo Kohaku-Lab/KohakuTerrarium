@@ -202,20 +202,21 @@ def _plain(text: str) -> str:
 
 
 def without(current: str, entries: list[SavedEntry]) -> list[SavedEntry]:
-    """``entries`` but the one with the session at ``current``, if there is one. Blocking."""
+    """``entries`` but the one of the session at ``current``, if there is one. Blocking."""
     if not current:
         return entries
     named = normalize_session_stem(session_key(current))
 
-    def holds(one: SavedEntry) -> bool:
-        first = Path(one.action)
-        return any(
-            os.path.normcase(normalize_session_stem(path)) == named
-            and same_session(path, current)
-            for path in (first, *(first.with_name(file) for file in one.files))
-        )
+    def is_current(path: str) -> bool:
+        named_so = os.path.normcase(normalize_session_stem(path)) == named
+        return named_so and same_session(path, current)
 
-    return [one for one in entries if not holds(one)]
+    # a team has a file for each of its parts
+    return [
+        one
+        for one in entries
+        if not any(is_current(str(path)) for path in {one.action, *one.files})
+    ]
 
 
 def damage_in(path: str) -> str:
@@ -291,8 +292,8 @@ class Sessions:
         return next(rows, None)
 
     async def _here(self) -> list[SavedEntry]:
-        path = str(getattr(self._store(), "path", None) or "")
-        return await asyncio.to_thread(lambda: without(path, saved_sessions()))
+        current = str(getattr(self._store(), "path", None) or "")
+        return await asyncio.to_thread(lambda: without(current, saved_sessions()))
 
     async def _listed_there(self, there: Any) -> list[SavedEntry]:
         rows, own = await asyncio.gather(

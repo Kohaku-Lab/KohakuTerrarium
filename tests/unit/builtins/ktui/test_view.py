@@ -427,6 +427,15 @@ def test_a_recorded_stop_of_the_user_stands_behind_what_was_done_until_then(app)
         {"type": "tool_result", "name": "bash", "call_id": "c", "output": "a.txt"},
         {"type": "processing_end"},
         {"type": "user_input", "content": "fourth"},
+        {
+            "type": "tool_call",
+            "name": "bash",
+            "call_id": "d",
+            "args": {"command": "pwd"},
+        },
+        {"type": "activity:interrupt", "stopped_by": "user"},
+        {"type": "processing_end"},
+        {"type": "tool_result", "name": "bash", "call_id": "d", "output": "/late"},
     ]
     replay(lines.view, events, dividers=False)
     first, _, rest = lines.screen().partition("second")
@@ -435,6 +444,9 @@ def test_a_recorded_stop_of_the_user_stands_behind_what_was_done_until_then(app)
     assert "Cut by a machine" in second and "Stopped by you" not in second
     stopped, _, after = third.partition("Stopped by you")
     assert "a.txt" in stopped and "fourth" in after
+    # A call may end after the turn that it belonged to.
+    late, _, _ = after.partition("Stopped by you")
+    assert "/late" in late and "Stopped by you" in after
 
 
 def test_a_told_line_stays_in_the_chat_and_never_cuts_a_running_reply(app):

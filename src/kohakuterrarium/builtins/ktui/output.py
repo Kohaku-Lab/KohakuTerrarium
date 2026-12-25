@@ -537,10 +537,14 @@ class KtuiOutput(BaseOutputModule):
                     self._waits(md["waiting"] or [])
                 if "outage" in md:
                     view.render("outage", md["outage"])
+                if "silence" in md:
+                    view.render("silence", md["silence"])
                 view.usage.model = model_shown(md) or view.usage.model
                 view.usage.take_sizes(md)
             case "service_outage":
                 view.render("outage", md["outage"])
+            case "service_silence":
+                view.render("silence", md["silence"])
             case "compact_start":
                 view.render("compact_start", int(md.get("round", 0) or 0))
             case "compact_complete" | "compact_skipped":

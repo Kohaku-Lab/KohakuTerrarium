@@ -384,11 +384,15 @@ async def _cut_at_bad_times(road: Road, session_id: str) -> None:
     session.on_connect = reads
     session.on_link = lambda level, text: said.append(text)
     await session.open()
+    road.cut()
     run = asyncio.create_task(session.run())
     try:
         await _hears(said, "connection lost", since=0)
+        before = len(said)
         road.mend()
-        await _hears(said, "reconnected", since=0)
+        await _hears(said, "connection lost", since=before)
+        road.mend()
+        await _hears(said, "reconnected", since=before)
         await wait_until(lambda: False in read, what="the conversation")
         close, session.drop = session.drop, closes
         before = len(said)

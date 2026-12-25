@@ -1,6 +1,6 @@
 <template>
-  <div v-if="text" class="flex items-center gap-2 min-w-0 kt-text-caption text-amber-shadow dark:text-amber-light" data-testid="tool-waiting">
-    <span class="truncate min-w-0 flex-1" :title="text">{{ text }}</span>
+  <div v-if="text" class="flex items-center gap-2 min-w-0 kt-text-caption" :class="waits ? 'text-amber-shadow dark:text-amber-light' : 'text-warm-500 dark:text-warm-400'" data-testid="tool-waiting">
+    <span class="min-w-0 flex-1" :class="{ truncate: waits }" :title="text">{{ text }}</span>
     <span v-if="failed" class="shrink-0 max-w-[50%] truncate text-coral" role="alert" :title="failed">{{ failed }}</span>
     <button v-if="holder" type="button" class="kt-tap-around shrink-0 px-2 rounded bg-coral/10 text-coral-shadow dark:text-coral-light hover:bg-coral/20 disabled:opacity-50" :class="isCompact ? 'h-7 px-3' : 'h-6 [@media(pointer:coarse)]:h-7 [@media(pointer:coarse)]:px-3'" :disabled="holder.cancelling" :title="t('chat.call.stopHolder', { name: holder.name })" data-testid="tool-waiting-stop" @click.stop="stop">{{ t("chat.call.stopIt") }}</button>
   </div>
@@ -15,8 +15,9 @@ import { terrariumAPI } from "@/platform/api/api"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useI18n } from "@/platform/i18n/i18n"
 import { waitingText } from "@/features/chat/tools/jobWaiting"
+import { silenceOf, silenceText } from "@/features/chat/tools/silence"
 
-/** What the call `jobId` waits for, with a button that stops that other job, or the call itself when it waits for the user. */
+/** What the call `jobId` waits for, or that the service of a sub-agent has not begun to answer, with a button that stops that other job, or the call itself when it waits for the user. */
 const props = defineProps({ jobId: { type: String, required: true } })
 
 const chat = inject("chatStore", null) || useChatStore()
@@ -25,7 +26,9 @@ const { isCompact } = useDensity()
 const failed = ref("")
 
 const job = computed(() => chat.runningJobs[props.jobId])
-const text = computed(() => waitingText(job.value, t))
+const waits = computed(() => waitingText(job.value, t))
+// `_jobTick` is the chat store's 1 s clock while jobs run.
+const text = computed(() => waits.value || (void chat._jobTick, silenceText(silenceOf(chat, job.value?.tab, props.jobId), t)))
 const holderId = computed(() => (job.value?.waitingFor?.id === "user" ? props.jobId : job.value?.waitingFor?.id))
 // The VS Code view has no way to stop a single job.
 const holder = computed(() => terrariumAPI.stopCreatureTask && chat.runningJobs[holderId.value])

@@ -69,6 +69,7 @@ from kohakuterrarium.llm.recovery.errors import (
 from kohakuterrarium.llm.recovery.outcome import declined_by_error
 from kohakuterrarium.llm.responses.ws import ResponsesWSError, ResponsesWSSession
 from kohakuterrarium.llm.stream.replay import ReplayFilter
+from kohakuterrarium.llm.stream.signs import sign_hooks
 from kohakuterrarium.llm.responses.ws_recovery import (
     STATUS_EVENTS,
     WSRecovery,
@@ -231,7 +232,7 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
 
         # A response hook keeps rate-limit capture identical across request modes.
         http_client = async_client(
-            event_hooks={"response": [_capture_rate_limit_headers]},
+            event_hooks=sign_hooks(response=[_capture_rate_limit_headers]),
             timeout=self.timeout,
         )
         self._client = client_class(

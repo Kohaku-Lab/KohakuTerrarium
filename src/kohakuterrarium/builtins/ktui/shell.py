@@ -345,11 +345,13 @@ class KtuiShell(ShellInput):
         self.refresh()
 
     async def _tick(self) -> None:
-        """Once a second: what stands over the creatures, and in full screen the chrome's
-        clocks and log tail."""
+        """Once a second: what stands over the creatures and the times on screen; in full
+        screen the chrome's clocks and log tail too."""
         while True:
             self.standing.look()
             await asyncio.sleep(1.0)
+            for entry in self.entries.values():
+                entry.view.time_passes()
             if self.mode == "fullscreen":
                 self.refresh()
 

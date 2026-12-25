@@ -105,6 +105,18 @@ COMMANDS = {
         "neue bauen ändern password login account key secret 密碼 帳號 登入 金鑰 密码 账号 登录 密钥 "
         "パスワード ログイン 비밀번호 로그인 passwort anmeldung schlüssel"
     ),
+    "logout": (
+        "sign out leave account forget token password 登出 忘記 密碼 帳號 退出登录 忘记 密码 账号 ログアウト サインアウト "
+        "忘れる 로그아웃 잊기 계정 abmelden vergessen konto"
+    ),
+    "sticker": (
+        "picture emoji fun gif 貼圖 圖片 表情 贴纸 贴图 图片 スタンプ 絵文字 스티커 이모티콘 aufkleber bild"
+    ),
+    "parts": (
+        "left out missing plugin tool copy foreign trust use all 部分 略過 缺少 外掛 工具 別人 外來 信任 "
+        "跳过 插件 别人 外来 使われていない 部品 プラグイン ツール 信頼 제외 부분 플러그인 도구 신뢰 ausgelassen "
+        "teile fehlt werkzeug vertrauen"
+    ),
     "give": (
         "share send copy colleague account person user 給 送 分享 傳給 別人 同事 副本 帳號 给 "
         "传给 别人 账号 渡す 共有 送る コピー 同僚 アカウント 주기 공유 보내기 사본 동료 계정 geben teilen "
