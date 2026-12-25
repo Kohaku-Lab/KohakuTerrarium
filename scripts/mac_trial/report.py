@@ -17,6 +17,11 @@ def only_on_a_runner() -> None:
         sys.exit("This changes the Mac it runs on; it is for a runner of GitHub alone.")
 
 
+def is_in_front() -> bool:
+    """Whether the desktop of this account is the one on the monitor."""
+    return os.stat("/dev/console").st_uid == os.getuid()
+
+
 class Report:
     """The checks of one run, in ``folder/report.json`` after each of them."""
 
