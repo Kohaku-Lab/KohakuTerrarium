@@ -110,7 +110,7 @@ export function createRowsAround({ messages, rows, view, end, ahead, slow, moved
     counted = 0
     if (frame !== null) cancelAnimationFrame(frame)
     if (waiting !== null) notWhenIdle(waiting)
-    clearTimeout(resting)
+    if (resting !== null) clearTimeout(resting)
     frame = waiting = resting = null
   }
 

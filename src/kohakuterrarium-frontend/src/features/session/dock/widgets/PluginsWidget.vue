@@ -16,7 +16,7 @@
           <div class="px-3 py-1 kt-text-micro uppercase tracking-wider text-warm-400">{{ typeLabel(g.type) }} · {{ moduleEntries(g.items).filter((entry) => !entry.held).length }}</div>
           <div v-for="entry in moduleEntries(g.items)" :key="entry.key">
             <ModuleGroupHead v-if="entry.group" :entry="entry" narrow class="px-3 pt-1.5" />
-            <HeldHead v-if="entry.held" v-model:open="unfolded[entry.held]" :entry="entry" :modules="modules" :home="home" class="-mx-1" />
+            <HeldHead v-if="entry.held" v-model:open="unfolded[entry.held]" :entry="entry" :modules="modules" :home="home" narrow />
             <div v-for="m in entry.held && !unfolded[entry.held] ? [] : entry.modules" :key="`${m.type}:${m.name}`" class="flex items-center gap-2 px-3 py-1.5 hover:bg-warm-200/60 dark:hover:bg-warm-800/60" :class="(entry.group || entry.held) && 'pl-6'">
               <div class="min-w-0 flex-1">
                 <div class="kt-text-body text-warm-800 dark:text-warm-100 truncate" :class="entry.group ? '' : 'font-mono'">{{ partName(m, it) }}</div>

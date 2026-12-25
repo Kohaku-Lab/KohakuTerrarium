@@ -115,9 +115,12 @@ id 来存。
   一行需要从列表得知的事经过 `perMessage`（`features/chat/transcript/places.js`），只有这条消息的答案变了才会通知这一行。
 - 只在指针下出现的部分（`useLaterParts`）等各行静止之后才画；指针或键盘到了那一行则立刻画。
 - 列表每次绘制时要向每一行问的事经过 `rowFacts`，一条消息在变化之前只读一次。
-- 两帧之间只挂载一批行，慢的电脑一批更少。读者往上滚动时，上方来了新的行，下方离得远的行就离开；停下来时，两边离得远的行每帧离开几行。
+- 两帧之间只挂载一批行，慢的电脑一批更少。读者往上滚动时，上方来了新的行，下方离得远的行就离开，慢的电脑上在自己的一帧里离开；停下来时，两边离得远的行每帧离开几行。
 - 较早的一页在显示之前先重放（`readyOlderHistory`），分成几段，段与段之间可以画一帧。结果只对当时的记录与分支有效：之后有变化，放入这一页时会重新重放。
 - 每一行自成一个布局范围（`.kt-conversation-row`），上方加入行时只会移动它。行里会盖住整页的部分要写进那条规则。
+
+会随文字长高的输入框用 `field-sizing: content`，不认得它的浏览器用 `platform/keyboard/fitToText.js`。绝不要为了量高度先把输入框缩小：
+上方的对话会在那一刻变高，浏览器移动它，对话就以为读者往上滚动而不再跟着回答。
 
 ## 文件放哪里
 
@@ -127,6 +130,12 @@ id 来存。
 所有文件夹排成一个顺序，写在 `src/structure.json`。一个文件夹只 import 自己的文件，和排在它前面的文件夹，所以不会有两个
 feature 互相 import。如果要显示排在后面的 feature 的某个部分，由调用它的地方传进来，或由外框在启动时交给它。一个文件夹最多
 20 个文件（不算测试）。`src/structure.test.js` 会检查这两件事，消息里会说 import 错了该怎么改。
+
+## 不停的小动画
+
+转动的圈或呼吸的线，每画一次就要花整个窗口画一次的代价。所以它们每秒都变 30 次，而且在同样的时刻变：`platform/device/inStep.js`
+让每一个都从 1/30 秒的拍子上开始。新的动画用 `steps()`，时长里每 1/30 秒一步（1 秒：`steps(30)`）；有快有慢的，把曲线写在
+keyframes 里。由 JavaScript 移动的东西也在拍子上要帧（`features/looks/figure/clock.js`）。
 
 ## 文字大小
 
@@ -199,7 +208,8 @@ python scripts/page_lines/measure.py http://127.0.0.1:8001 --size 390 --click "[
 
 ### Chat（`/ws/sessions/{session_id}/creatures/{creature_id}/chat`）
 
-由 `features/chat/store/chat.js` 管理。流式传输文字 chunk、工具的开始与结束、Token 用量、session info 与压缩事件。
+由 `features/chat/store/chat.js` 管理。流式传输文字 chunk、工具的开始与结束、Token 用量、session info 与压缩事件。页面以 `?groups=1` 打开它：同时准备好的 frame 合成一条消息 `{type: "frames", frames: [...]}`，
+一个接一个处理（`_takeFrame`）。
 
 上游模型的恢复以暂时的 `type: "model_recovery"` frame 表示，带有 `source`、`turn_index`、`branch_id`、`request_id`、`request_started_at`、`sequence` 与 `phase`（`"waiting"`、`"reconnecting"` 或 `null`）。本机与远程接上时，`session_info.model_recovery` 字段带有当前的快照。`features/chat/store/sending/recovery.js` 拒绝过时的 request / sequence 标记，并在一轮结束时清除；chat store 只在所看的分支上显示。这些 frame 不进入会话的对话记录。它们描述的是与模型的连接，与浏览器的 `wsStatus` 无关。
 

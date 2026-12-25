@@ -116,9 +116,12 @@ id 來存。
   一列需要從清單得知的事經過 `perMessage`（`features/chat/transcript/places.js`），只有這則訊息的答案變了才會通知這一列。
 - 只在指標下出現的部分（`useLaterParts`）等各列靜止之後才畫；指標或鍵盤到了那一列則立刻畫。
 - 清單每次繪製時要向每一列問的事經過 `rowFacts`，一則訊息在變化之前只讀一次。
-- 兩個影格之間只掛載一批列，慢的電腦一批更少。讀者往上捲動時，上方來了新的列，下方離得遠的列就離開；停下來時，兩邊離得遠的列每個影格離開幾列。
+- 兩個影格之間只掛載一批列，慢的電腦一批更少。讀者往上捲動時，上方來了新的列，下方離得遠的列就離開，慢的電腦上在自己的一個影格裡離開；停下來時，兩邊離得遠的列每個影格離開幾列。
 - 較早的一頁在顯示之前先重放（`readyOlderHistory`），分成幾段，段與段之間可以畫一個影格。結果只對當時的記錄與分支有效：之後有變化，放入這一頁時會重新重放。
 - 每一列自成一個版面範圍（`.kt-conversation-row`），上方加入列時只會移動它。列裡會蓋住整頁的部分要寫進那條規則。
+
+會隨文字長高的輸入框用 `field-sizing: content`，不認得它的瀏覽器用 `platform/keyboard/fitToText.js`。絕不要為了量高度先把輸入框縮小：
+上方的對話會在那一刻變高，瀏覽器移動它，對話就以為讀者往上捲動而不再跟著回答。
 
 ## 檔案放哪裡
 
@@ -128,6 +131,12 @@ id 來存。
 所有資料夾排成一個順序，寫在 `src/structure.json`。一個資料夾只 import 自己的檔案，和排在它前面的資料夾，所以不會有兩個
 feature 互相 import。如果要顯示排在後面的 feature 的某個部分，由呼叫它的地方傳進來，或由外框在啟動時交給它。一個資料夾最多
 20 個檔案（不算測試）。`src/structure.test.js` 會檢查這兩件事，訊息裡會說 import 錯了該怎麼改。
+
+## 不停的小動畫
+
+轉動的圈或呼吸的線，每畫一次就要花整個視窗畫一次的代價。所以它們每秒都變 30 次，而且在同樣的時刻變：`platform/device/inStep.js`
+讓每一個都從 1/30 秒的拍子上開始。新的動畫用 `steps()`，時長裡每 1/30 秒一步（1 秒：`steps(30)`）；有快有慢的，把曲線寫在
+keyframes 裡。由 JavaScript 移動的東西也在拍子上要影格（`features/looks/figure/clock.js`）。
 
 ## 文字大小
 
@@ -200,7 +209,8 @@ python scripts/page_lines/measure.py http://127.0.0.1:8001 --size 390 --click "[
 
 ### Chat (`/ws/sessions/{session_id}/creatures/{creature_id}/chat`)
 
-由 `features/chat/store/chat.js` 管理。串流文字 chunk、工具的開始與結束、Token 用量、session info 與壓縮事件。
+由 `features/chat/store/chat.js` 管理。串流文字 chunk、工具的開始與結束、Token 用量、session info 與壓縮事件。頁面以 `?groups=1` 開啟它：同時準備好的 frame 合成一則訊息 `{type: "frames", frames: [...]}`，
+一個接一個處理（`_takeFrame`）。
 
 上游模型的恢復以暫時的 `type: "model_recovery"` frame 表示，帶有 `source`、`turn_index`、`branch_id`、`request_id`、`request_started_at`、`sequence` 與 `phase`（`"waiting"`、`"reconnecting"` 或 `null`）。本機與遠端接上時，`session_info.model_recovery` 欄位帶有目前的快照。`features/chat/store/sending/recovery.js` 拒絕過時的 request / sequence 標記，並在一輪結束時清除；chat store 只在所看的分支上顯示。這些 frame 不進入工作階段的對話記錄。它們描述的是與模型的連線，與瀏覽器的 `wsStatus` 無關。
 

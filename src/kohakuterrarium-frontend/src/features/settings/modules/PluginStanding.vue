@@ -1,5 +1,5 @@
 <template>
-  <p v-if="text" class="px-4 pb-3 -mt-1 kt-text-caption text-warm-600 dark:text-warm-300" data-test="standing">
+  <p v-if="text" class="pb-3 -mt-1 kt-text-caption text-warm-600 dark:text-warm-300" :class="narrow ? 'px-3' : 'px-4'" data-test="standing">
     {{ text }}
     <button v-if="auth.mayChangeHost && toTurnOn && place && (holds || !module.group)" type="button" class="text-iolite hover:underline" data-action="open-settings" @click="openSettingsSection(place.section, { anchor: place.anchor })">{{ t("settings.modules.standing.open") }}</button>
   </p>
@@ -21,6 +21,8 @@ const props = defineProps({
   home: { type: String, required: true },
   /** It stands beside tools that the plugin keeps back now. */
   holds: Boolean,
+  /** A list with little room. */
+  narrow: Boolean,
 })
 
 const { t } = useI18n()
