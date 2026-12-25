@@ -53,11 +53,7 @@ _SIZES = {
 _LEAD = ("event_paths", "events", "conversation", "messages")
 # ``meta`` refers to none. First, it is not at the end of a new file, which a download
 # that breaks off lacks: no session opens without its folder.
-_WRITE_ORDER = (
-    "meta",
-    *_LEAD,
-    *(name for name in TABLE_NAMES if name not in ("meta", *_LEAD)),
-)
+_FIRST = ("meta", *_LEAD)
 
 
 def _never() -> bool:
@@ -99,7 +95,8 @@ def open_store_tables(
         with opening_database(path):
             store._vault = open_file(path)
             writes.open(store._vault)
-            for name in _WRITE_ORDER:
+            rest = [name for name in TABLE_NAMES if name not in _FIRST]
+            for name in (*_FIRST, *rest):
                 table = writes.table(
                     name, buffers=name == "events", leads=name in _LEAD
                 )
