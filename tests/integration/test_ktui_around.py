@@ -72,7 +72,7 @@ async def _story(url: str, folder: Path, monkeypatch) -> None:
             await _figures(terminal)
             await _a_picture(terminal, http, here)
             await _one_that_is_broken(terminal, http)
-            await wait_until(lambda: len(apps) > 1, what="the keeper")
+            await wait_until(lambda: len(apps) > 1 or run.done(), what="the keeper")
             keeper = Terminal(apps[1])
             await keeper.shows("It does not start any more", "config.yaml")
             await keeper.line("/exit")
@@ -118,7 +118,7 @@ async def _a_gems(terminal: Terminal, http: httpx.AsyncClient) -> None:
 
 async def _figures(terminal: Terminal) -> None:
     for word, command, seen in (
-        ("subscriptions", "/usage", "Used"),
+        ("subscriptions", "/usage", "Usage · 7 days"),
         ("rubbish", "/space", "Disk space used"),
         ("other computers", "/machines", "Machines"),
     ):
@@ -144,7 +144,7 @@ async def _one_that_is_broken(terminal: Terminal, http: httpx.AsyncClient) -> No
     folder = Path(opened.json()["root"]) / "creatures" / "gull"
     folder.mkdir(parents=True)
     (folder / "config.yaml").write_text("name: gull\n  - oops: [", encoding="utf-8")
-    await _found(terminal, "new creature", "/studio")
+    await _found(terminal, "own creatures", "/studio")
     await terminal.shows("! gull", "Its files cannot be read.")
     terminal.keys("enter")
     await terminal.shows("let the keeper mend it")

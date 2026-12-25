@@ -1,6 +1,6 @@
 """Slash commands in ktui: the shell's own (``LOCAL_COMMANDS``; ``args``: what follows its
-name, ``<needed>`` or ``[optional]``) and the focused creature's registry, listed in the palette and run for the focused
-creature."""
+name, ``<needed>`` or ``[optional]``) and the focused creature's registry, listed in the palette
+and run for the focused creature."""
 
 import asyncio
 from typing import Any
@@ -8,9 +8,9 @@ from typing import Any
 from kohakutui.ui import Confirm, Picker
 
 from kohakuterrarium.builtins.command_words.turn_error import said_reason
-from kohakuterrarium.builtins.ktui.around.saved import manage_sessions
 from kohakuterrarium.builtins.ktui.around.looks import change_look
 from kohakuterrarium.builtins.ktui.around.machines import show_machines
+from kohakuterrarium.builtins.ktui.around.saved import manage_sessions
 from kohakuterrarium.builtins.ktui.around.space import show_space
 from kohakuterrarium.builtins.ktui.around.usage import show_usage
 from kohakuterrarium.builtins.ktui.format import one_line

@@ -1839,7 +1839,9 @@ class TestKtuiWorkflow:
             app.inject({"text": "gem"})
             await _until(lambda: "›   /gems " in screen(), "the command found first")
             app.inject({"key": "enter"})
-            await _until(lambda: "KT has no room here" in screen(), "why there is no list")
+            await _until(
+                lambda: "KT has no room here" in screen(), "why there is no list"
+            )
             await _until(lambda: "message solo" in screen(), "the input box again")
 
             # bare /model opens the picker (not a printed list); esc leaves the model alone

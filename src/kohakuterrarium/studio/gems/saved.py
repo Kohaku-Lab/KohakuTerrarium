@@ -21,7 +21,7 @@ def saved_gems(root: Path) -> list[Path]:
 
 
 def gem_of(session: Path) -> str:
-    """The name of the Gem whose own session is the file ``session``, else ""."""
+    """The name of the Gems whose own session is the file ``session``, else ""."""
     for folder in saved_gems(gems_folder(session.parent)):
         gem = read_json(folder / GEM_FILE)
         state = gem.get("state") if isinstance(gem, dict) else None

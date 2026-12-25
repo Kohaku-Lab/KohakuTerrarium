@@ -8,6 +8,7 @@ from urllib.parse import quote
 
 import httpx
 
+from kohakuterrarium.builtins.ktui.asked.elsewhere import Next
 from kohakuterrarium.builtins.ktui.format import reason_line
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
 from kohakuterrarium.builtins.ktui.server_login import sign_in
@@ -129,9 +130,9 @@ class Kt:
             self._is_here()
             return
         if self.session is not None:
-            shell.next_attach = (session_id, creature, "")
-        else:
-            shell.next_there = (await self.url(), session_id, creature)
+            shell.leave_for(Next(session_id, creature))
+            return
+        shell.next_there = (await self.url(), session_id, creature)
         shell.exit()
 
     async def open_saved(self, name: str) -> None:

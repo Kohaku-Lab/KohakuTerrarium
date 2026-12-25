@@ -265,7 +265,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "{name} 是 Gems，活在 KT 服务器里，所以对话会在那里打开。",
         "{name} は Gems で、KT サーバーの中で生きています。会話はそこで開きます。",
         "{name}은(는) Gems이며 KT 서버에서 살고 있으므로 대화는 그곳에서 열립니다.",
-        "{name} ist eine Gems und lebt im KT-Server, also öffnet sich ihr Gespräch dort.",
+        "{name} ist ein Gems und lebt im KT-Server, also öffnet sich sein Gespräch dort.",
     ),
     "The session goes on in the KT server…": (
         "工作階段會在 KT 伺服器裡繼續…",
