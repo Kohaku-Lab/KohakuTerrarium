@@ -16,7 +16,7 @@ with what the sidecar has, until there is room.
 import time
 from collections.abc import Collection, Iterable, Iterator, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
-from contextlib import suppress
+from contextlib import contextmanager, suppress
 from dataclasses import asdict, dataclass, replace
 from functools import cache
 from pathlib import Path
@@ -38,10 +38,14 @@ from kohakuterrarium.session.vault.io import (
     scan_keys,
     write_rows,
 )
-from kohakuterrarium.session.vault.library import KVault, TextVault
+from kohakuterrarium.session.vault.library import KVault, Vault
 from kohakuterrarium.session.vault.pages import PAGE_SIZE, shrink_pages
 from kohakuterrarium.session.vault.read import open_read_table_or_absent
-from kohakuterrarium.session.search.query import searched_words, typing_expressions
+from kohakuterrarium.session.search.query import (
+    WORDS,
+    searched_words,
+    typing_expressions,
+)
 from kohakuterrarium.studio.persistence.session_index.entry import (
     SCHEMA_VERSION,
     SHOWN_FIELDS,
@@ -168,8 +172,8 @@ class SessionIndex:
 
     def __init__(self, sidecar_path: Path, session_dir: Path | None = None) -> None:
         self.session_dir = session_dir or sidecar_path.parent
-        # One entry update spans both native tables. Hook and reconcile
-        # workers must not create competing FTS rows for the same filename.
+        # Hook and reconcile workers must not create competing FTS rows for the
+        # same filename.
         self._write_lock = RLock()
         self._writer_lock = RLock()
         self._close_lock = RLock()
@@ -185,6 +189,7 @@ class SessionIndex:
         self._clear_revision = 0
         self._writer: ThreadPoolExecutor | None = None
         self._path = str(sidecar_path)
+        self._file: Vault | None = None
         sidecar_path.parent.mkdir(parents=True, exist_ok=True)
         # Whether a write failed since the file was last known to be reached.
         self._doubted = False
@@ -207,6 +212,7 @@ class SessionIndex:
             self._take_over(older)
             self._in_memory = False
         except Exception as error:
+            let_go(self._file)
             self._hold.close()
             if not unreadable_for_room(error, sidecar_path.parent):
                 raise
@@ -226,23 +232,15 @@ class SessionIndex:
         self._hold.take()
 
     def _open_tables(self, path: str) -> None:
-        self._entries = KVault(path, table="entries", page_size=PAGE_SIZE)
-        self._entries.enable_auto_pack()
-        self._search = TextVault(
-            path,
-            table="search",
-            columns=list(SEARCH_COLUMNS),
-        )
+        self._file = Vault(path, page_size=PAGE_SIZE)
+        self._entries = self._rows("entries")
+        self._search = self._file.text("search", list(SEARCH_COLUMNS), words=WORDS)
         self._search.enable_auto_pack()
-        self._meta = KVault(path, table="meta", page_size=PAGE_SIZE)
-        self._meta.enable_auto_pack()
-        self._pearls = KVault(path, table="pearls", page_size=PAGE_SIZE)
-        self._pearls.enable_auto_pack()
-        self._pearl_texts = KVault(path, table="pearl_texts", page_size=PAGE_SIZE)
-        self._pearl_texts.enable_auto_pack()
-        self._use = KVault(path, table="token_use", page_size=PAGE_SIZE)
-        self._use.enable_auto_pack()
-        self._said = SaidTable(path)
+        self._meta = self._rows("meta")
+        self._pearls = self._rows("pearls")
+        self._pearl_texts = self._rows("pearl_texts")
+        self._use = self._rows("token_use")
+        self._said = SaidTable(self._file)
         self._mark, self._writes = _WRITER + uuid4().hex.encode(), 0
         # The marks of the other indexes when ``_known`` was read.
         self._others: dict[bytes, int] = {}
@@ -256,6 +254,27 @@ class SessionIndex:
         self._stamped: tuple[int, int] | None = None
         self._stamp_schema()
         self._drop_marks()
+
+    def _rows(self, table: str) -> KVault:
+        rows = self._file.kv(table)
+        rows.enable_auto_pack()
+        return rows
+
+    @contextmanager
+    def _as_one(self) -> Iterator[None]:
+        """What is written inside is committed together, or nothing of it.
+
+        A write that may fail alone is in a batch of its own within.
+        """
+        with self._write_lock:
+            try:
+                with self._file.batch():
+                    yield
+            except BaseException:
+                self._known = None
+                self._said.read_again()
+                self._revision += 1
+                raise
 
     def _begin_with(self, sidecar_path: Path) -> None:
         """Take what the sidecar has into the index in memory; the rest is read anew.
@@ -297,16 +316,17 @@ class SessionIndex:
         if not older:
             return
         try:
-            ids = self._search.insert_many(
-                [(entry.to_search_columns(), entry.filename) for entry in older]
-            )
+            with self._as_one():
+                ids = self._search.insert_many(
+                    [(entry.to_search_columns(), entry.filename) for entry in older]
+                )
+                for entry, rowid in zip(older, ids):
+                    entry._search_rowid = int(rowid)
+                rows = [(one.filename, asdict(one)) for one in older]
+                write_rows(self._entries, rows)
+                self._meta.put(_OLDER_ROWS, True)
         except Exception as error:  # noqa: BLE001 - the list waits for the files then
             logger.warning("Older rows not taken over", error=str(error))
-            return
-        for entry, rowid in zip(older, ids):
-            entry._search_rowid = int(rowid)
-        write_rows(self._entries, [(one.filename, asdict(one)) for one in older])
-        self._meta.put(_OLDER_ROWS, True)
 
     @property
     def has_older_rows(self) -> bool:
@@ -316,18 +336,6 @@ class SessionIndex:
     def all_read(self) -> None:
         """Every row is now one of this version."""
         self._meta.delete(_OLDER_ROWS)
-
-    @property
-    def _tables(self) -> tuple[Any, ...]:
-        return (
-            self._entries,
-            self._search,
-            self._meta,
-            self._pearls,
-            self._pearl_texts,
-            self._use,
-            *self._said.tables,
-        )
 
     def ready(self) -> None:
         """Be open on the file that is there now; raises while its folder is away.
@@ -348,8 +356,7 @@ class SessionIndex:
             # What changed meanwhile is found by looking at the files again.
             self._startup_reconciled = False
             self._doubted = True
-            for table in self._tables:
-                let_go(table)
+            let_go(self._file)
             with suppress(OSError):
                 self._hold.release()
             self._hold.close()
@@ -477,8 +484,9 @@ class SessionIndex:
         with self._write_lock:
             self.ready()
             try:
-                self._upsert(entry)
-                self._leave_mark()
+                with self._as_one():
+                    self._upsert(entry)
+                    self._leave_mark()
             except Exception as error:
                 self._doubted = is_cut_off(error, self._path)
                 raise
@@ -491,7 +499,8 @@ class SessionIndex:
         if rowid:
             try:
                 if self._search.get_by_id(rowid)[0] != cols:
-                    self._search.update(rowid, cols, entry.filename)
+                    with self._file.batch():
+                        self._search.update(rowid, cols, entry.filename)
                 entry._search_rowid = rowid
             except Exception as exc:  # noqa: BLE001
                 logger.warning(
@@ -528,7 +537,7 @@ class SessionIndex:
             logger.info("marks of the session index stay", error=str(exc))
 
     def _leave_mark(self) -> None:
-        """Tell the indexes of other processes that rows changed; after the write."""
+        """Tell the indexes of other processes that rows changed."""
         self._writes += 1
         self._meta.put(self._mark, self._writes)
 
@@ -603,7 +612,7 @@ class SessionIndex:
         Returns ``True`` when something was removed, ``False`` when
         the filename was already absent.
         """
-        with self._write_lock:
+        with self._as_one():
             self._mark_changed(filename)
             self._pearls.delete(filename)
             self._pearl_texts.delete(filename)
@@ -616,7 +625,8 @@ class SessionIndex:
             rowid = int((existing or {}).get("_search_rowid", 0))
             if rowid:
                 try:
-                    self._search.delete(rowid)
+                    with self._file.batch():
+                        self._search.delete(rowid)
                 except Exception as exc:  # noqa: BLE001
                     logger.warning(
                         "FTS row already gone",
@@ -630,30 +640,17 @@ class SessionIndex:
 
     def clear(self) -> None:
         """Wipe every table — used on schema bumps and explicit rebuild."""
-        with self._write_lock:
+        with self._as_one():
             self._revision += 1
             self._clear_revision = self._revision
             self._entry_revisions.clear()
             self._known = None
-            try:
-                self._entries.clear()
-            except Exception as exc:  # noqa: BLE001
-                logger.warning("clear entries failed", error=str(exc), exc_info=True)
-            try:
-                self._search.clear()
-            except Exception as exc:  # noqa: BLE001
-                logger.warning("clear search failed", error=str(exc), exc_info=True)
-            try:
-                self._pearls.clear()
-                self._pearl_texts.clear()
-                self._use.clear()
-                self._said.clear()
-            except Exception as exc:  # noqa: BLE001
-                logger.warning(
-                    "clear pearls, token use and words failed",
-                    error=str(exc),
-                    exc_info=True,
-                )
+            self._entries.clear()
+            self._search.clear()
+            self._pearls.clear()
+            self._pearl_texts.clear()
+            self._use.clear()
+            self._said.clear()
             self._leave_mark()
 
     def get(self, filename: str) -> dict[str, Any] | None:
@@ -944,7 +941,7 @@ class SessionIndex:
 
         The texts of pearls that are not in it any more go.
         """
-        with self._write_lock:
+        with self._as_one():
             if self._entries.get(filename) is None:
                 return
             self._pearls.put(filename, record)
@@ -999,14 +996,13 @@ class SessionIndex:
         with self._write_lock:
             self._see_others()
             if filename in self._kept() and self._said.state(filename) == before:
-                self._said.add(filename, stamp, said)
-                self._leave_mark()
+                with self._as_one():
+                    self._said.add(filename, stamp, said)
+                    self._leave_mark()
 
     def close(self) -> None:
         """Release native SQLite handles immediately.
 
-        Explicitly deleting native wrappers forces refcount-driven cleanup,
-        which prevents lingering Windows handles from blocking later opens.
         A look at the session files that still runs ends early.
         """
         self._ending.set()
@@ -1026,11 +1022,10 @@ class SessionIndex:
     def _close_tables(self) -> None:
         """Dispose native handles after the shared writer has drained."""
         self._hold.release()
-        for table in self._tables:
-            try:
-                dispose(table)
-            except Exception as exc:  # noqa: BLE001
-                logger.warning("close table failed", error=str(exc), exc_info=True)
+        try:
+            dispose(self._file)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("close index failed", error=str(exc), exc_info=True)
         self._hold.close()
 
     @property

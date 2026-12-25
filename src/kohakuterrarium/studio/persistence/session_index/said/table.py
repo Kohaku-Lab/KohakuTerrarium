@@ -4,10 +4,9 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from kohakuterrarium.session.search.query import join_words, split_words
+from kohakuterrarium.session.search.query import WORDS, storable
 from kohakuterrarium.session.vault.io import key_text, read_prefix
-from kohakuterrarium.session.vault.library import KVault, TextVault
-from kohakuterrarium.session.vault.pages import PAGE_SIZE
+from kohakuterrarium.session.vault.library import Vault
 from kohakuterrarium.studio.persistence.session_index.said.blocks import (
     SaidBlock,
     SaidSince,
@@ -31,19 +30,16 @@ class SaidHit:
 class SaidTable:
     """Blocks of words by row id, and for each session file how far it was read.
 
-    Only its :class:`SessionIndex` writes here, under its write lock.
+    Only its :class:`SessionIndex` writes here, under its write lock and in a batch of
+    its ``file``.
     """
 
-    def __init__(self, path: str) -> None:
-        self._texts = TextVault(path, table="said", columns=["text"])
+    def __init__(self, file: Vault) -> None:
+        self._texts = file.text("said", ["text"], words=WORDS)
         self._texts.enable_auto_pack()
-        self._state = KVault(path, table="said_state", page_size=PAGE_SIZE)
+        self._state = file.kv("said_state")
         self._state.enable_auto_pack()
         self._known: dict[str, dict[str, Any]] | None = None
-
-    @property
-    def tables(self) -> tuple[Any, ...]:
-        return (self._texts, self._state)
 
     def state(self, filename: str) -> dict[str, Any] | None:
         """How far ``filename`` was read: its ``stamp``, ``after`` and ``rows``."""
@@ -73,7 +69,7 @@ class SaidTable:
 
     def _insert(self, filename: str, blocks: Iterable[SaidBlock]) -> list[int]:
         return self._texts.insert_many(
-            (split_words(one.text), [filename, one.agent, one.turns]) for one in blocks
+            (storable(one.text), [filename, one.agent, one.turns]) for one in blocks
         )
 
     def delete(self, filename: str) -> None:
@@ -108,7 +104,7 @@ class SaidTable:
     def block(self, row: int) -> SaidBlock:
         """The words kept in ``row``."""
         text, (_filename, agent, turns) = self._texts.get_by_id(row)
-        return SaidBlock(agent, join_words(text), [tuple(one) for one in turns])
+        return SaidBlock(agent, text, [tuple(one) for one in turns])
 
 
 __all__ = ["SAID_VERSION", "SaidHit", "SaidTable"]

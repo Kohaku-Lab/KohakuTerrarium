@@ -3,34 +3,17 @@
 import pytest
 
 from kohakuterrarium.session.search.query import (
-    join_words,
     keyword_expressions,
     match_position,
     same_text,
-    split_words,
+    storable,
 )
-
-
-@pytest.mark.parametrize(
-    "text",
-    [
-        "plain words",
-        "琥珀生態瓶的搜尋",
-        "mixed 搜尋 text",
-        "かなカナ 한국어",
-        "é ünï",
-        "",
-    ],
-)
-def test_index_form_reads_back_unchanged(text):
-    assert join_words(split_words(text)) == text
-    assert same_text(text, split_words(text))
 
 
 def test_a_text_that_cannot_be_stored_gets_a_storable_form():
     broken = "half \ud83d pair"
-    split_words(broken).encode("utf-8")
-    assert same_text(broken, join_words(split_words(broken)))
+    storable(broken).encode("utf-8")
+    assert same_text(broken, storable(broken))
     assert not same_text("one", "two")
 
 
@@ -50,8 +33,8 @@ def test_quotes_keep_words_together_and_do_not_leak_into_the_syntax():
 
 def test_a_cjk_run_is_also_asked_for_in_pairs():
     whole, pairs = keyword_expressions("搜尋功能")
-    assert join_words(whole) == '"搜尋功能"'
-    assert join_words(pairs) == '"搜尋" OR "尋功" OR "功能"'
+    assert whole == '"搜尋功能"'
+    assert pairs == '"搜尋" OR "尋功" OR "功能"'
 
 
 @pytest.mark.parametrize("query", ["", "   ", "?!", "* - ()"])
