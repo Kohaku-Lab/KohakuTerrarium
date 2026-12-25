@@ -25,6 +25,13 @@ class GiveRequest(BaseModel):
     to: str = Field(..., min_length=1, max_length=64)
 
 
+class GiveLook(BaseModel):
+    """What a giver has to know before: ``outside`` names the pictures and videos that
+    go along although they are not from the working folder."""
+
+    outside: list[str]
+
+
 class GiveAnswer(BaseModel):
     """What was given: ``to`` is how the person writes their name.
 
@@ -109,6 +116,7 @@ def reach_of(paths: HostPaths) -> Reach:
 
 __all__ = [
     "GiveAnswer",
+    "GiveLook",
     "GiveRequest",
     "answer",
     "folders_of",

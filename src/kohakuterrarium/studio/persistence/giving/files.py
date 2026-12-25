@@ -1,5 +1,7 @@
 """Where a picture that a Pearl names lies in the working folder of its creature."""
 
+import ntpath
+import posixpath
 from collections.abc import Mapping
 from pathlib import PurePath, PurePosixPath, PureWindowsPath
 from typing import Any
@@ -16,6 +18,16 @@ def place_below(folder: str, name: str) -> str | None:
         path = kind(path).relative_to(folder).as_posix()
     parts = [part for part in path.split("/") if part not in ("", ".")]
     return None if not parts or ".." in parts else "/".join(parts)
+
+
+def leads_out(folder: str, name: str) -> bool:
+    """Whether the path ``name``, from ``folder`` on, is of a file that is not in it."""
+    name = unquote(name)
+    if not folder or name.startswith("~"):
+        return True
+    kind = path_kind(folder)
+    plain = (ntpath if kind is PureWindowsPath else posixpath).normpath
+    return not kind(plain(kind(folder) / name)).is_relative_to(plain(folder))
 
 
 def path_kind(folder: str) -> type[PurePath]:
@@ -44,4 +56,4 @@ def data_with_places(data: Any, places: Mapping[str, str]) -> Any:
     return data
 
 
-__all__ = ["data_with_places", "path_kind", "place_below", "with_place"]
+__all__ = ["data_with_places", "leads_out", "path_kind", "place_below", "with_place"]
