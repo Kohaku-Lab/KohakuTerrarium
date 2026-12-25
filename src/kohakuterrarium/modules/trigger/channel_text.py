@@ -36,6 +36,11 @@ def read_now_too(names: list[str]) -> str:
     return f"({', '.join(names[:-1])} and {names[-1]} read this now too.)"
 
 
+def without_earlier(note: str) -> str:
+    """The lines under a message without the one about what was said before it."""
+    return _EARLIER.sub("", note).strip()
+
+
 def channel_senders(text: str) -> list[str]:
     """Who sent the channel messages ``text`` consists of; empty for any other text."""
     text = text.lstrip()
