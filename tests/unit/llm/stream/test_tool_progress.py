@@ -17,8 +17,8 @@ from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.session.output.output import SessionOutput
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.node.attach.event_stream import StreamOutput
-from tests.helpers.anthropic_stream import anthropic_provider
-from tests.helpers.chat_answers import attach_transport, sse
+from tests.helpers.models.anthropic_stream import anthropic_provider
+from tests.helpers.models.chat_answers import attach_transport, sse
 
 pytestmark = pytest.mark.real_llm_provider
 

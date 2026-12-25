@@ -9,14 +9,17 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from kohakuterrarium.api.auth import User, get_optional_user
+from kohakuterrarium.api.caller.session_folders import (
+    SessionFolders,
+    get_session_folders,
+)
+from kohakuterrarium.api.caller.work_folders import WorkFolders, get_work_folders
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.persistence.lists.open_sessions import (
     build_open_session_rows,
     cluster_groups,
 )
 from kohakuterrarium.api.routing import Router
-from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
-from kohakuterrarium.api.work_folders import WorkFolders, get_work_folders
 from kohakuterrarium.errors import NotFoundError, WorkspaceMoveError
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence import workspace_move as move

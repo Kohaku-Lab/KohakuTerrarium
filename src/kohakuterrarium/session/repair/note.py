@@ -2,8 +2,8 @@
 
 from typing import Any
 
-from kohakuterrarium.session.file_note import FILE_NOTE, UNREADABLE
-from kohakuterrarium.session.store.records.snapshot import unreadable_rows
+from kohakuterrarium.core.conversation.file_note import FILE_NOTE, UNREADABLE
+from kohakuterrarium.session.store.records.conversation.snapshot import unreadable_rows
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)

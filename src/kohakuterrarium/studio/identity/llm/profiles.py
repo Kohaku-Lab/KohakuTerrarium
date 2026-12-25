@@ -8,7 +8,7 @@ canonical profile identity is ``(provider, name)``.
 from typing import Any
 
 from kohakuterrarium.llm.dialect import configured_api_dialect
-from kohakuterrarium.llm.discovery import DiscoveredModel
+from kohakuterrarium.llm.discovery.discovery import DiscoveredModel
 from kohakuterrarium.llm.profiles.backend_registry import exclusive_to
 from kohakuterrarium.llm.profiles.backends import (
     check_profiles_readable,

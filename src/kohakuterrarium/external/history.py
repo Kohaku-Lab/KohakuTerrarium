@@ -9,13 +9,13 @@ harness hears of a new prompt when that is built anew.
 import asyncio
 from typing import Any
 
-from kohakuterrarium.core.conversation.continuation import (
-    live_branch_path,
-    normalize_branch_view,
-)
 from kohakuterrarium.core.conversation.sent_prompt import SentPrompt
 from kohakuterrarium.errors import ExternalCreatureUnsupportedError
 from kohakuterrarium.prompt.sections import Section, compose
+from kohakuterrarium.session.conversation.continuation import (
+    live_branch_path,
+    normalize_branch_view,
+)
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)

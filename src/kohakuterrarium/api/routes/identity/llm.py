@@ -11,9 +11,9 @@ from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.deps import all_session_dirs
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.errors import ConfigError
-from kohakuterrarium.llm import discovery_words
-from kohakuterrarium.llm.discovery import ModelDiscoveryError
-from kohakuterrarium.llm.profiles.compact_model import get_compact_model
+from kohakuterrarium.llm.discovery import words as discovery_words
+from kohakuterrarium.llm.discovery.discovery import ModelDiscoveryError
+from kohakuterrarium.llm.profiles.compaction.model import get_compact_model
 from kohakuterrarium.llm.profiles.outage import save_outage
 from kohakuterrarium.llm.profiles.resolve import PresetAlreadyExists
 from kohakuterrarium.studio.identity.llm.backends import (

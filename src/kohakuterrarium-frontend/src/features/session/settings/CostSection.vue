@@ -28,12 +28,12 @@
 <script setup>
 import { computed } from "vue"
 
-import { tabLabel } from "@/features/session/model/creatureKeys"
-import { formatTokens } from "@/features/session/model/settings/settingsModel"
+import { tabLabel } from "@/state/sessions/members/creatureKeys"
+import { formatTokens } from "@/features/session/settings/settingsModel"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useUsage } from "@/features/session/model/status/useUsage"
-import { useV2T } from "@/features/session/model/v2Strings"
-import SectionShell from "@/features/session/settings/SectionShell.vue"
+import { useV2T } from "@/platform/i18n/sessionTexts"
+import SectionShell from "@/design/settings/SectionShell.vue"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
 import { noCost } from "@/platform/cost/cost"

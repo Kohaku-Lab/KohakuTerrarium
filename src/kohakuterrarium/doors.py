@@ -54,7 +54,7 @@ cli = told_of_install(deferred("kohakuterrarium.cli.entry.cli:main"))
 tui = told_of_install(deferred("kohakuterrarium.cli.entry.tui:main"))
 legacy_cli = told_of_install(deferred("kohakuterrarium.cli.entry.cli:legacy_main"))
 legacy_tui = told_of_install(deferred("kohakuterrarium.cli.entry.tui:legacy_main"))
-aio = told_of_install(deferred("kohakuterrarium.cli._aio_entrypoint:run"))
+aio = told_of_install(deferred("kohakuterrarium.cli.worker.aio:run"))
 
 
 def main() -> int:

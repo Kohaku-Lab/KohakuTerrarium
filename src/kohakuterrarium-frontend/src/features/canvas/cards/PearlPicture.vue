@@ -9,7 +9,7 @@ import { onBeforeUnmount, ref, watch } from "vue"
 
 import { useNearView } from "@/design/dom/useNearView"
 import { pearlsAPI, savedPicture } from "@/features/canvas/store/pearlsApi"
-import { useMediaResolver } from "@/features/chat/markdown/mediaResolver"
+import { useMediaResolver } from "@/features/markdown/media/mediaResolver"
 
 /**
  * An image pearl, read once it is near the screen: the version `versionId`, or the latest one.

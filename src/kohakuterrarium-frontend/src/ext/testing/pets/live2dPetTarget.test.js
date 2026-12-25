@@ -11,7 +11,7 @@ import { settingsFor } from "../../../../../../examples/packages/live2d_pet/ui/s
 
 vi.mock("@kohakuterrarium/ui-sdk", async (original) => ({
   ...(await original()),
-  useWorkContext: (await import("@/ext/host/workContext")).useWorkContext,
+  useWorkContext: (await import("@/ext/host/work/workContext")).useWorkContext,
 }))
 
 afterEach(() => {

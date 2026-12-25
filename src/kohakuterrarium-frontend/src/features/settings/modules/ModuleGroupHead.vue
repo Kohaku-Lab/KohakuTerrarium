@@ -13,7 +13,7 @@ import { computed } from "vue"
 
 import KButton from "@/design/ActionButton.vue"
 import { groupAbout, groupName, settingsPlace } from "@/features/settings/modules/moduleEntries"
-import { openSettingsSection } from "@/features/settings/store/settingsNav"
+import { openSettingsSection } from "@/state/settings/settingsNav"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useI18n } from "@/platform/i18n/i18n"
 

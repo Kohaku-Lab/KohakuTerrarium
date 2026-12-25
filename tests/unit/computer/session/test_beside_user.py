@@ -8,7 +8,7 @@ from kohakuterrarium.computer.places.protocol import AtWork, Desk
 from kohakuterrarium.computer.session.session import ComputerSession
 from kohakuterrarium.computer.steps import beside, run
 from kohakuterrarium.computer.steps.beside import Tell
-from tests.helpers.fake_computer import FakeDesktop, FakePlace
+from tests.helpers.computer.fake_computer import FakeDesktop, FakePlace
 
 CLICK = {"do": "click", "x": 50, "y": 50}
 

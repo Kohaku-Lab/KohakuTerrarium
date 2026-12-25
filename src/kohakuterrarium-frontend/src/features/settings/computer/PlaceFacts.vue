@@ -8,7 +8,7 @@
 </template>
 
 <script setup>
-import FoldSummary from "@/design/text/FoldSummary.vue"
+import FoldSummary from "@/design/FoldSummary.vue"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** What to know about one place before using it, folded away. */

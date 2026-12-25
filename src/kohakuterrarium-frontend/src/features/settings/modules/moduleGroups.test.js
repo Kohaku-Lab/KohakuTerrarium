@@ -5,7 +5,7 @@ import { beforeEach, expect, it, vi } from "vitest"
 import "@/platform/i18n/settingsTexts"
 import ModuleSettings from "./ModuleSettings.vue"
 import { moduleEntries, settingsPlace } from "./moduleEntries"
-import { activeSection } from "@/features/settings/store/settingsNav"
+import { activeSection } from "@/state/settings/settingsNav"
 import { moduleDefaultsAPI } from "@/platform/api/api"
 
 vi.mock("@/platform/api/api", () => ({

@@ -20,7 +20,7 @@
 <script setup>
 import { ref, useId } from "vue"
 
-import { useLayer } from "@/design/layer/useLayer"
+import { useLayer } from "@/design/dom/useLayer"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useWindowBack } from "@/platform/navigation/windowBack"
 

@@ -8,8 +8,8 @@ follows the size of the live context, not the age of the session.
 from typing import Any, Callable, NamedTuple
 
 from kohakuterrarium.core.compact.branch import compact_rule_from_event
-from kohakuterrarium.core.conversation.continuation import load_persisted_branch_view
-from kohakuterrarium.core.conversation.snapshot import prepare_snapshot
+from kohakuterrarium.session.conversation.continuation import load_persisted_branch_view
+from kohakuterrarium.session.conversation.snapshot import prepare_snapshot
 from kohakuterrarium.session.history.prefix_window import StandInNeededError
 from kohakuterrarium.session.history.replay import REWOUND_EVENT, index_parent_paths
 from kohakuterrarium.session.store.events.digest import (
@@ -18,7 +18,7 @@ from kohakuterrarium.session.store.events.digest import (
     STUB_FLAG,
     job_of,
 )
-from kohakuterrarium.session.store.records.snapshot import load_records
+from kohakuterrarium.session.store.records.conversation.snapshot import load_records
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)

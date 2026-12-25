@@ -16,7 +16,7 @@ from kohakuterrarium.computer.errors import PlaceUnavailableError
 from kohakuterrarium.computer.places import known
 from kohakuterrarium.computer.places.protocol import Desk
 from kohakuterrarium.computer.session import ComputerSession
-from tests.helpers.fake_computer import FakePlace
+from tests.helpers.computer.fake_computer import FakePlace
 
 
 @pytest.fixture

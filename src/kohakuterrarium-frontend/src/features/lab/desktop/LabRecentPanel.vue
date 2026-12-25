@@ -33,7 +33,7 @@
 <script setup>
 import { computed, ref } from "vue"
 
-import { useIndexReading } from "@/features/history/list/useIndexReading"
+import { useIndexReading } from "@/state/sessions/saved/useIndexReading"
 import LabRecentRow from "@/features/lab/desktop/LabRecentRow.vue"
 import LabStatsLine from "@/features/lab/desktop/LabStatsLine.vue"
 import { useResizableWidth } from "@/design/split/useResizableWidth"

@@ -26,7 +26,7 @@ vi.mock("@/platform/api/api", () => ({
 }))
 
 import { sessionAPI, terrariumAPI, wiringAPI } from "@/platform/api/api"
-import { useNotificationsStore } from "@/features/attention/store/notifications"
+import { useNotificationsStore } from "@/state/attention/notifications"
 
 import { connectionIntent, useGraphActions } from "./useGraphActions"
 

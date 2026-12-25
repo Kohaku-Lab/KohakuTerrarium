@@ -11,6 +11,11 @@ from another machine. The user is told with the first turn that began anew.
 import asyncio
 from typing import Any, ClassVar
 
+from kohakuterrarium.core.conversation.file_note import (
+    FILE_NOTE,
+    NEW_CONVERSATION,
+    file_note_text,
+)
 from kohakuterrarium.errors import ExternalCreatureUnsupportedError
 from kohakuterrarium.external.types import ExternalInput
 from kohakuterrarium.external.unasked import (
@@ -20,11 +25,6 @@ from kohakuterrarium.external.unasked import (
     unpacked,
 )
 from kohakuterrarium.laboratory.machine_id import machine_id
-from kohakuterrarium.session.file_note import (
-    FILE_NOTE,
-    NEW_CONVERSATION,
-    file_note_text,
-)
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)

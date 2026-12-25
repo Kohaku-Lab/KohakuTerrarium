@@ -12,7 +12,7 @@
 <script setup>
 import { onMounted, ref } from "vue"
 
-import { HINT, LABEL } from "@/features/gems/setup/words"
+import { HINT, LABEL } from "@/design/settings/formText"
 import WithComputer from "@/features/gems/stay/WithComputer.vue"
 import { getAutostart, quitApp } from "@/platform/desktop/hostBridge"
 import { useI18n } from "@/platform/i18n/i18n"

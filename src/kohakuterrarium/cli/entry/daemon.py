@@ -17,20 +17,20 @@ from urllib.parse import urlsplit
 
 import httpx
 
-from kohakuterrarium.builtins.ktui import servers as _servers
-from kohakuterrarium.cli.serve import serve_stop_cli
-from kohakuterrarium.cli.serve_on_demand import ensure_server
-from kohakuterrarium.cli.version import get_package_version
+from kohakuterrarium.cli.serve.on_demand import ensure_server
+from kohakuterrarium.cli.serve.serve import serve_stop_cli
 from kohakuterrarium.cli.words import reason, say
+from kohakuterrarium.hosting.installs.version import get_package_version
 from kohakuterrarium.packages.resolve import resolve_package_path
+from kohakuterrarium.terminal.ktui.remote import servers as _servers
 from kohakuterrarium.terrarium.config import is_recipe
 from kohakuterrarium.utils.console import is_terminal
 from kohakuterrarium.utils.deferred import deferred
-from kohakuterrarium.utils.host_api import is_loopback
+from kohakuterrarium.utils.network.host_api import is_loopback
 
 # both need kohakutui, which is optional
-sign_in = deferred("kohakuterrarium.builtins.ktui.server_login:sign_in")
-attach_cli = deferred("kohakuterrarium.terrarium.engine.cli.ktui_remote:attach_cli")
+sign_in = deferred("kohakuterrarium.terminal.ktui.remote.server_login:sign_in")
+attach_cli = deferred("kohakuterrarium.terminal.launch.ktui_remote:attach_cli")
 
 START_SECONDS = 120
 

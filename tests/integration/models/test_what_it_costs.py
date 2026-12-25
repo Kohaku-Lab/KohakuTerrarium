@@ -1,0 +1,668 @@
+"""Integration test for what KT spends without being asked, and what it tells of it.
+
+The models are scripted and write down what every call took, also one that breaks. What
+the session, its report and ``kt usage`` say is held against that bill.
+"""
+
+import argparse
+import asyncio
+import re
+from dataclasses import fields
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import pytest
+import yaml
+from fastapi import FastAPI, Request
+
+from kohakuterrarium.cli.usage import usage_cli
+from kohakuterrarium.core.output_wiring import OutputWiringEntry
+from kohakuterrarium.errors import KTError
+from kohakuterrarium.llm.cost import paid_usd
+from kohakuterrarium.llm.profiles.resolve import save_backend
+from kohakuterrarium.llm.profiles.types import LLMBackend
+from kohakuterrarium.session.readonly.metadata import read_session_meta
+from kohakuterrarium.session.store.records.questions import stopped_drives_in
+from kohakuterrarium.studio.identity.llm.profiles import save_profile_record
+from kohakuterrarium.studio.identity.session_summary import save_settings
+from kohakuterrarium.studio.persistence.session_index import close_session_index
+from kohakuterrarium.studio.sessions.drives.decide import finish_record, go_on_record
+from kohakuterrarium.studio.sessions.search.build import build_index
+from kohakuterrarium.studio.sessions.search.search import search_session_history
+from kohakuterrarium.studio.sessions.summary import tracking
+from kohakuterrarium.studio.usage.spent import spent, used_since
+from kohakuterrarium.terrarium import Terrarium
+from kohakuterrarium.terrarium.drive.goal import build_goal_spec
+from kohakuterrarium.terrarium.drive.models import ActorRef, DriveStatus
+from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest, DrivePatch
+from kohakuterrarium.terrarium.drive.service.calls import create_record
+from kohakuterrarium.terrarium.drive.standing import Stop, stop_text
+from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+from kohakuterrarium.testing.clock import FakeClock
+from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
+from kohakuterrarium.testing.llm_seam import install_llm_seam
+from tests.helpers.logins.fake_chatgpt import PIXEL
+from tests.helpers.managers.gem_life import call
+from tests.helpers.network.local_server import serving
+from tests.helpers.waiting import wait_until
+
+pytestmark = pytest.mark.timeout(120)
+
+USER = ActorRef("user", "alice")
+
+
+class Bill:
+    """What all scripted models answer, and the tokens each call took."""
+
+    def __init__(self) -> None:
+        self.calls: list[tuple[int, int]] = []
+        # What is answered to a message that holds the words.
+        self.answers: dict[str, str] = {}
+        # So many calls from now on break after their answer.
+        self.breaks = 0
+
+    @property
+    def tokens(self) -> int:
+        return sum(map(sum, self.calls))
+
+    def entry(self, last: str) -> ScriptEntry:
+        text = next((a for words, a in self.answers.items() if words in last), "Fine.")
+        sent, got = 1000 + 7 * len(self.calls), 10
+        self.calls.append((sent, got))
+        broken = self.breaks > 0
+        self.breaks -= broken
+        usage = {"prompt_tokens": sent, "completion_tokens": got}
+        usage["total_tokens"] = sent + got
+        return ScriptEntry(text, usage=usage, breaks=broken)
+
+
+class Mind(ScriptedLLM):
+    provider_name, model = "openai", "gpt-6-sol"
+
+    def __init__(self, bill: Bill) -> None:
+        super().__init__()
+        self._bill = bill
+
+    def _find_entry(self, messages: list[dict]) -> ScriptEntry:
+        return self._bill.entry(self._last_user(messages))
+
+
+@pytest.fixture
+def bill(monkeypatch):
+    bill = Bill()
+    install_llm_seam(monkeypatch, lambda: Mind(bill))
+    yield bill
+    close_session_index()
+
+
+def _creature(folder: Path, name: str, **more) -> str:
+    config = {
+        "name": name,
+        "system_prompt": f"You are {name}.",
+        "tool_format": "bracket",
+        "input": {"type": "none"},
+        "output": {"type": "none"},
+        **more,
+    }
+    (folder / name).mkdir()
+    (folder / name / "config.yaml").write_text(yaml.safe_dump(config), "utf-8")
+    return str(folder / name)
+
+
+async def test_every_call_of_a_session_counts_once(bill, tmp_path, monkeypatch, capsys):
+    sessions = tmp_path / "sessions"
+    monkeypatch.setenv("KT_SESSION_DIR", str(sessions))
+    monkeypatch.setenv("KT_SESSION_SUMMARY_SOURCE", "llm")
+    save_settings({"model": "openai/gpt-6-sol"})
+    explore = [{"name": "explore", "type": "builtin"}]
+    compact = {"keep_recent_turns": 1}
+    config = _creature(tmp_path, "ann", subagents=explore, compact=compact)
+    async with Terrarium(session_dir=str(sessions)) as engine:
+        tracking.track(engine)
+        ann = await engine.add_creature(config, pwd=str(tmp_path))
+        clock = ann.agent.outage.clock = FakeClock(1_700_000_000.0)
+        hook = tracking.hook_of(ann.agent.session_store)
+
+        # The model breaks off in its answer, and is asked again.
+        bill.breaks = 1
+        turn = asyncio.create_task(ann.agent.run("hello"))
+        await wait_until(lambda: (ann.turn_status() or {}).get("outage"), timeout=20)
+
+        async def settled() -> None:
+            await asyncio.sleep(0.02)
+            await wait_until(lambda: clock.waiters or turn.done(), timeout=20)
+
+        await clock.advance(300, settled)
+        assert (await turn).ok
+        assert len(bill.calls) >= 2
+
+        # A sub-agent works for it.
+        look = call("explore", "count the files", run_in_background="false")
+        bill.answers = {"look around": look}
+        assert (await ann.agent.run("look around")).ok
+
+        # Its conversation is compacted; the first try breaks.
+        bill.answers = {}
+        await hook.idle()
+        bill.breaks = 1
+        for _ in range(2):
+            assert ann.agent.compact_manager.trigger_compact()
+            await ann.agent.compact_manager.wait_for_current()
+        assert (await ann.agent.run("and now?")).ok
+        await hook.idle()
+
+    now = datetime.now().astimezone()
+    found = spent([sessions], now)
+    assert found.total().tokens == bill.tokens
+    assert found.total().cost["cost_usd"] > 0
+    what = dict(found.by(lambda _, used: used.what))
+    assert what.keys() == {"", "explore", "compaction", "session_summary"}
+
+    # Of what came since a moment, each session has its part and the sum is the same.
+    folders = [(sessions, None)]
+    since = used_since(folders, now - timedelta(hours=1), now, 366)
+    assert since["tokens"] == bill.tokens == since["sessions"][0]["tokens"]
+    assert since["cost_usd"] == found.total().cost["cost_usd"]
+    later = used_since(folders, now + timedelta(seconds=1), now, 366)
+    assert later["tokens"] == 0 and later["sessions"] == []
+    stranger = used_since([(sessions, "bob")], now - timedelta(hours=1), now, 366)
+    assert stranger["sessions"] == []
+
+    async def asked(days: str) -> int:
+        return await asyncio.to_thread(usage_cli, argparse.Namespace(days=days))
+
+    assert await asked("") == 0
+    page = capsys.readouterr().out
+    assert re.search(r"^- session summaries: \S+ in", page, re.M)
+    assert re.search(r"^- sub-agent explore: \S+ in", page, re.M)
+    assert await asked("zebra") == 2
+
+
+async def test_a_session_stops_at_its_money_limit_until_the_user_allows_more(
+    bill, tmp_path, monkeypatch
+):
+    """What sub-agents cost and what was paid before a resume count; nothing is lost."""
+    sessions = tmp_path / "sessions"
+    monkeypatch.setenv("KT_SESSION_DIR", str(sessions))
+    monkeypatch.setenv("KT_SESSION_SUMMARY_SOURCE", "off")
+    explore = [{"name": "explore", "type": "builtin"}]
+    budget = [{"name": "budget", "options": {}}]
+    config = _creature(tmp_path, "ann", subagents=explore, plugins=budget)
+
+    async def paid(agent) -> float:
+        return paid_usd(await agent.whole_cost())
+
+    async with Terrarium(session_dir=str(sessions)) as engine:
+        ann = (await engine.add_creature(config, pwd=str(tmp_path))).agent
+        assert (await ann.run("hello")).ok
+        one = await paid(ann)
+        assert one > 0
+        # What was spent before the limit is in it. Three requests are above it.
+        limit = {"cost_budget": {"soft": one * 1.5, "hard": one * 2.5}}
+        ann.plugin_options.set("budget", limit)
+        look = call("explore", "count the files", run_in_background="false")
+        bill.answers = {"look around": look}
+        ended = await ann.run("look around")
+        assert ended.status == "stopped" and "sub-agents included" in ended.error
+        assert len(bill.calls) == 3
+        assert await paid(ann) == pytest.approx(3 * one, rel=0.1)
+        assert (await ann.run("what did you find?")).status == "stopped"
+        assert len(bill.calls) == 3
+        [file] = [ann.session_store.path]
+
+    async with Terrarium(session_dir=str(sessions)) as engine:
+        await engine.adopt_session(file)
+        [ann] = [creature.agent for creature in engine.list_creatures()]
+        assert await paid(ann) == pytest.approx(3 * one, rel=0.1)
+        assert (await ann.run("and now?")).status == "stopped"
+        assert len(bill.calls) == 3
+        assert ann.allow_more()
+        await wait_until(lambda: len(bill.calls) == 4, timeout=20)
+        await wait_until(lambda: not ann.is_processing, timeout=20)
+        assert not ann.allow_more()
+        said = [str(row) for row in ann.controller.conversation.to_messages()]
+        for words in ("what did you find?", "and now?"):
+            assert any(words in row for row in said)
+
+
+async def test_a_price_of_the_users_counts_from_the_limit_to_the_report(
+    bill, tmp_path, monkeypatch, capsys
+):
+    """What was recorded before the price was given is worked out with it too."""
+    sessions = tmp_path / "sessions"
+    monkeypatch.setenv("KT_SESSION_DIR", str(sessions))
+    monkeypatch.setenv("KT_SESSION_SUMMARY_SOURCE", "off")
+    monkeypatch.setattr(Mind, "provider_name", "my-server")
+    monkeypatch.setattr(Mind, "model", "big-one-70b")
+    server = LLMBackend("my-server", "openai", base_url="http://127.0.0.1:1/v1")
+    save_backend(server)
+    model = ("big-one", "big-one-70b", "my-server")
+    save_profile_record(*model)
+    limit = {"cost_budget": {"soft": 1.5, "hard": 2.5}}
+    budget = [{"name": "budget", "options": limit}]
+    config = _creature(tmp_path, "ann", plugins=budget)
+    async with Terrarium(session_dir=str(sessions)) as engine:
+        ann = (await engine.add_creature(config, pwd=str(tmp_path))).agent
+
+        def gaps() -> list[str]:
+            [about] = [p for p in ann.plugins.list_plugins() if p["name"] == "budget"]
+            return [gap["what"] for gap in about.get("gaps") or ()]
+
+        for _ in range(3):
+            assert (await ann.run("hello")).ok
+        assert gaps() == ["cost_price"]
+        assert paid_usd(await ann.whole_cost()) == 0
+
+        # A thousand tokens and a little for a dollar.
+        price = {"input": 1000.0, "output": 0.0}
+        save_profile_record(*model, price=price)
+        assert gaps() == []
+        for _ in range(3):
+            ended = await ann.run("and now?")
+        assert ended.status == "stopped"
+        assert len(bill.calls) == 6
+
+    now = datetime.now().astimezone()
+    dollars = sum(sent for sent, _got in bill.calls) / 1000
+    assert spent([sessions], now).total().cost["cost_usd"] == pytest.approx(dollars)
+    asked = argparse.Namespace(days="")
+    assert await asyncio.to_thread(usage_cli, asked) == 0
+    assert re.search(
+        r"^- my-server/\S+ \(your price\): ", capsys.readouterr().out, re.M
+    )
+
+
+async def test_a_team_shares_the_limit_of_the_one_that_spawned_it(
+    bill, tmp_path, monkeypatch
+):
+    """Whoever is spawned must not be a way past the limit, and nobody is left behind."""
+    sessions = tmp_path / "sessions"
+    monkeypatch.setenv("KT_SESSION_DIR", str(sessions))
+    monkeypatch.setenv("KT_SESSION_SUMMARY_SOURCE", "off")
+    config = _creature(tmp_path, "ann", plugins=[{"name": "budget", "options": {}}])
+    async with Terrarium(session_dir=str(sessions)) as engine:
+        ann = await engine.add_creature(config, pwd=str(tmp_path))
+
+        async def spawn(name: str, parent, **more):
+            place = _creature(tmp_path, name)
+            graph, above = ann.graph_id, parent.creature_id
+            return await engine.add_creature(
+                place, pwd=str(tmp_path), graph=graph, parent_creature_id=above, **more
+            )
+
+        ben = await spawn("ben", ann)
+        cid = await spawn("cid", ben)
+        eva = await spawn("eva", ann, is_privileged=True)
+        assert (await ann.agent.run("hello")).ok
+        one = paid_usd(await ann.agent.whole_cost())
+        limit = {"cost_budget": {"hard": one * 2.5}}
+        ann.agent.plugin_options.set("budget", limit)
+
+        assert (await eva.agent.run("hello")).ok
+        assert (await ben.agent.run("hello")).ok
+        assert (await cid.agent.run("hello")).ok
+        assert len(bill.calls) == 4
+        # Three of them are above the limit, and that of the user's own is not in it.
+        for held in (ben, cid):
+            await held.agent.run("and now?")
+        assert len(bill.calls) == 4
+        assert (await eva.agent.run("and now?")).ok
+
+        # What is removed was paid all the same.
+        await engine.remove_creature(cid.creature_id)
+        team = {n: paid_usd(c) for n, c in await ann.agent.team_money.costs()}
+        assert team == {name: pytest.approx(one, rel=0.1) for name in ("ben", "cid")}
+        said = (await ann.agent.run("and now?")).error
+        assert re.search(r"it spawned \((ben|cid) \$[\d.]+, (ben|cid) \$", str(said))
+        [file] = [ann.agent.session_store.path]
+
+    before = len(bill.calls)
+    async with Terrarium(session_dir=str(sessions)) as engine:
+        await engine.adopt_session(file)
+        team = {one.name: one.agent for one in engine.list_creatures()}
+        assert (await team["ann"].run("and now?")).status == "stopped"
+        assert len(bill.calls) == before
+        assert team["ann"].allow_more()
+        await wait_until(lambda: len(bill.calls) == before + 2, timeout=20)
+        for name in ("ann", "ben"):
+            await wait_until(lambda: not team[name].is_processing, timeout=20)
+            said = str(team[name].controller.conversation.to_messages())
+            assert "beyond it" in said
+        # A fork has all of them too, and none of what they spent.
+        store, copy = team["ann"].session_store, str(tmp_path / "copy.kohakutr")
+        cut = {"at_event_id": store.global_max_event_id, "moment": float("inf")}
+        await store.run(lambda: store.fork(copy, **cut).close())
+
+    before = len(bill.calls)
+    async with Terrarium(session_dir=str(sessions)) as engine:
+        await engine.adopt_session(copy)
+        team = {one.name: one.agent for one in engine.list_creatures()}
+        assert paid_usd(await team["ann"].whole_cost()) == 0
+        assert not team["ann"].allow_more()
+        assert (await team["ann"].run("and here?")).ok
+        assert (await team["ben"].run("and here?")).ok
+        assert (await team["ben"].run("and there?")).ok
+        assert (await team["ann"].run("and then?")).status == "stopped"
+        assert len(bill.calls) == before + 3
+
+
+def _service() -> FastAPI:
+    """Draws pictures and makes vectors, and counts tokens for both."""
+    app = FastAPI()
+
+    @app.post("/images/generations")
+    async def draw(request: Request):
+        picture = {"b64_json": PIXEL, "generation_id": "g"}
+        parts = {"text_tokens": 100, "image_tokens": 0}
+        usage = {"input_tokens": 100, "input_tokens_details": parts}
+        return {"data": [picture], "usage": {**usage, "output_tokens": 1000}}
+
+    @app.post("/embeddings")
+    async def embed(request: Request):
+        texts = (await request.json())["input"]
+        rows = [{"index": i, "embedding": [1.0, i + 1.0]} for i in range(len(texts))]
+        return {"data": rows, "usage": {"prompt_tokens": 1000 * len(texts)}}
+
+    return app
+
+
+async def test_pictures_and_embeddings_are_told_beside_the_tokens(
+    bill, tmp_path, monkeypatch, capsys
+):
+    sessions = tmp_path / "sessions"
+    monkeypatch.setenv("KT_SESSION_DIR", str(sessions))
+    with serving(_service()) as url:
+        monkeypatch.setenv("EMBED_KEY", "k")
+        search = {
+            "provider": "api",
+            "api_key": "written-in-the-config",
+            "api_key_env": "EMBED_KEY",
+            "base_url": url,
+            "dimensions": 2,
+        }
+        config = _creature(
+            tmp_path,
+            "ann",
+            tools=[{"name": "image_gen"}],
+            history={"embedding": search},
+        )
+        async with Terrarium(session_dir=str(sessions)) as engine:
+            ann = await engine.add_creature(config, pwd=str(tmp_path))
+            # The user's own key pays for the pictures.
+            ann.agent.llm.image_endpoint = (url, "k")
+            tool = ann.agent.registry.get_tool("image_gen")
+            for model in ("gpt-image-2.5-flare", "a-new-painter"):
+                tool.refresh_runtime_options({"model": model})
+                bill.answers = {"draw": call("image_gen", prompt="a red fish")}
+                assert (await ann.agent.run("draw a fish")).ok
+
+            path = Path(ann.agent.session_store.path)
+
+            async def by_meaning(engine: Terrarium | None) -> int:
+                """Searches once; the tokens of all searches so far."""
+                found = await search_session_history(
+                    path, q="aquarium", mode="semantic", engine=engine
+                )
+                assert found["results"] and not found.get("warning"), found
+                rows = _by_purpose(sessions)
+                return rows["embedding"].tokens_in
+
+            first = await by_meaning(engine)
+            assert first >= 2000 and first % 1000 == 0
+            assert await by_meaning(engine) == first + 1000
+        assert await by_meaning(None) == first + 2000
+        await asyncio.to_thread(build_index, path, provider="api", force=True)
+        assert _by_purpose(sessions)["embedding"].tokens_in >= first + 4000
+
+    index = b"".join(one.read_bytes() for one in (sessions / ".kt-search").iterdir())
+    assert index and b"written-in-the-config" not in index
+
+    drawn = _by_purpose(sessions)["image_gen"]
+    assert drawn.tokens == 0
+    assert (drawn.cost["pictures"], drawn.cost["unpriced_media"]) == (2, 1)
+    price = (100 * 5 + 1000 * 30) / 1_000_000
+    assert drawn.cost["cost_usd"] == pytest.approx(price)
+    assert drawn.cost["covered_media"] == 0
+
+    assert await asyncio.to_thread(usage_cli, argparse.Namespace(days="")) == 0
+    page = capsys.readouterr().out
+    assert re.search(r"^- \S+/gpt-image-2.5-flare, 1x1: 1 picture: \$0.03$", page, re.M)
+    assert re.search(r"^- \S+/a-new-painter, 1x1: 1 picture: no price", page, re.M)
+
+
+def _by_purpose(sessions: Path) -> dict:
+    found = spent([sessions], datetime.now().astimezone())
+    return dict(found.by(lambda _, used: used.what))
+
+
+async def test_creatures_wired_in_a_circle_come_to_rest(bill, tmp_path):
+    async with Terrarium(session_dir=str(tmp_path / "sessions")) as engine:
+        ann = await engine.add_creature(_creature(tmp_path, "ann"))
+        bob = await engine.add_creature(_creature(tmp_path, "bob"), graph=ann.graph_id)
+        await engine.wire_output(ann, OutputWiringEntry(to=bob.creature_id))
+        await engine.wire_output(bob, OutputWiringEntry(to=ann.creature_id))
+
+        async def rested() -> int:
+            """How often the model was asked once nobody wakes anybody any more."""
+            for _ in range(60):
+                asked = len(bill.calls)
+                await asyncio.sleep(0.3)
+                if len(bill.calls) == asked:
+                    return asked
+            raise AssertionError("they go on waking each other")
+
+        # Both only say that all is fine, again and again.
+        await ann.agent.run("start")
+        asked = await rested()
+        assert 5 <= asked <= 8
+        # Work that goes on is not cut off: each answer says something new.
+        numbers = iter(range(100))
+        bill.entry_of, bill.entry = bill.entry, lambda last: _counting(
+            bill, last, numbers
+        )
+        await ann.agent.run("again")
+        await wait_until(lambda: len(bill.calls) >= asked + 14, timeout=20)
+        bill.entry = lambda last: _silent(bill, last)
+        await rested()
+
+
+def _counting(bill: Bill, last: str, numbers) -> ScriptEntry:
+    entry = bill.entry_of(last)
+    entry.response = f"Step {next(numbers)} is done."
+    return entry
+
+
+def _silent(bill: Bill, last: str) -> ScriptEntry:
+    entry = bill.entry_of(last)
+    entry.response = ""
+    return entry
+
+
+async def test_a_goal_that_stopped_says_so_until_the_user_decides(
+    bill, tmp_path, monkeypatch
+):
+    monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "sessions"))
+    bill.answers = {"watch": "I looked.\n\n**Nothing new** in the `log` today."}
+    async with Terrarium(session_dir=str(tmp_path / "sessions")) as engine:
+        service = LocalTerrariumService(engine)
+        ann = await engine.add_creature(_creature(tmp_path, "ann"))
+        path = Path(ann.agent.session_store.path)
+        spec = build_goal_spec(
+            "watch the log",
+            autonomy="continue_when_ready",
+            completion_policy="user_confirm",
+            budgets={"max_turns": 1},
+        )
+        made = await create_record(
+            service,
+            graph_id=ann.graph_id,
+            actor=USER,
+            body={
+                "kind": "goal",
+                "title": "Watch the log",
+                "scope_type": "graph",
+                "spec": spec,
+                "assignee_creature_id": ann.creature_id,
+            },
+            is_privileged=True,
+            operator=True,
+        )
+        goal, who = made["drive_id"], {"actor": USER, "is_privileged": True}
+
+        async def told(reason: str | None, used: int | None = None) -> dict:
+            """What the lists of sessions say of it, once that is so."""
+
+            def is_so() -> bool:
+                found = [(row["reason"], row["used"]) for row in ann.stopped_drives]
+                return found == ([(reason, used)] if reason else [])
+
+            await wait_until(is_so, timeout=20)
+            return ann.stopped_drives[0] if ann.stopped_drives else {}
+
+        stopped = await told("turns", 1)
+        assert (stopped["limit"], stopped["drive_id"]) == (1, goal)
+        assert stopped["last"] == "Nothing new in the log today."
+        view = await service.get_drive(goal, **who)
+        assert view.stopped == stopped_of(stopped)
+        assert stop_text(view.stopped) == "stopped: 1 of 1 runs used"
+
+        # More of a used-up budget is needed, then as many turns follow.
+        with pytest.raises(KTError):
+            await go_on_record(service, goal, **who)
+        await go_on_record(service, goal, more=2, **who)
+        stopped = await told("turns", 3)
+        assert stopped["limit"] == 3
+        assert len(bill.calls) == 3
+
+        # After a restart the saved session still says it.
+        def saved() -> list[dict]:
+            return stopped_drives_in(read_session_meta(path))
+
+        await wait_until(lambda: saved() and saved()[0]["used"] == 3, timeout=20)
+        assert saved()[0]["creature"] == "ann"
+
+        # What the user blocked is no news to them; what the creature blocked is.
+        async def blocked_by(actor: ActorRef) -> None:
+            seen = await service.get_drive(goal, **who)
+            await service.transition_drive(
+                goal,
+                DriveStatus.BLOCKED,
+                status_reason="no access",
+                expected_revision=seen.record.revision,
+                actor=actor,
+                is_privileged=True,
+            )
+
+        await go_on_record(service, goal, more=9, **who)
+        await blocked_by(ActorRef("creature", ann.creature_id))
+        assert (await told("blocked"))["text"] == "no access"
+        await go_on_record(service, goal, **who)
+        await told(None)
+        await blocked_by(USER)
+        seen = await service.get_drive(goal, **who)
+        assert seen.stopped["reason"] == "blocked" and not seen.stopped["asks"]
+
+        # The user says it is done, although nobody proposed it.
+        await finish_record(service, goal, **who)
+        done = await service.get_drive(goal, **who)
+        assert done.record.status is DriveStatus.COMPLETED and done.stopped is None
+        await wait_until(lambda: not saved(), timeout=20)
+
+
+def stopped_of(row: dict) -> dict:
+    """The stop in a row of a list, as the view of the Drive has it."""
+    return {k: v for k, v in row.items() if k in {f.name for f in fields(Stop)}}
+
+
+async def test_a_goal_without_work_waits_and_the_user_ends_it(bill, tmp_path):
+    async with Terrarium(session_dir=str(tmp_path / "sessions")) as engine:
+        service = LocalTerrariumService(engine)
+        ann = await engine.add_creature(_creature(tmp_path, "ann"))
+        made = await service.create_drive(
+            CreateDriveRequest(
+                kind="goal",
+                title="Watch the build",
+                scope_type="graph",
+                scope_id=ann.graph_id,
+                owner=USER,
+                owner_scope="actor",
+                created_by=USER,
+                spec=build_goal_spec(
+                    "Watch the build",
+                    autonomy="continue_when_ready",
+                    completion_policy="user_confirm",
+                ),
+                assignee_creature_id=ann.creature_id,
+            ),
+            graph_id=ann.graph_id,
+            actor=USER,
+            operator=True,
+        )
+        goal = made.record.drive_id
+
+        async def view():
+            return await service.get_drive(goal, actor=USER, is_privileged=True)
+
+        async def turns() -> int:
+            rows = await service.list_drive_deliveries(goal)
+            return sum(row.state == "acknowledged" for row in rows)
+
+        async def rests_after(least: int) -> int:
+            """The number of its turns once it waits for a time."""
+            for _ in range(600):
+                seen = await view()
+                if seen.goes_on_at and await turns() >= least:
+                    break
+                await asyncio.sleep(0.02)
+            assert seen.goes_on_at, "it does not rest"
+            wait = datetime.fromisoformat(seen.goes_on_at) - datetime.now(timezone.utc)
+            assert timedelta(seconds=30) < wait <= timedelta(seconds=60)
+            return await turns()
+
+        # Two turns with nothing done, then it waits; the user's message rouses it.
+        assert await rests_after(2) == 2
+        assert (await ann.agent.run("the build is red")).ok
+        assert await rests_after(4) == 4
+
+        # The creature says it is done: the goal waits for the user, without turns.
+        bill.answers = {
+            "finish it": call(
+                "drive_transition", drive_id=goal, status="completed", reason="green"
+            )
+        }
+
+        async def proposed():
+            assert (await ann.agent.run("finish it")).ok
+            for _ in range(600):
+                # A turn of its own may just be ending.
+                if (seen := await view()).stopped:
+                    break
+                await asyncio.sleep(0.02)
+            before = await turns()
+            assert seen.pending_proposal_id
+            assert seen.record.status is DriveStatus.ACTIVE
+            assert seen.stopped["reason"] == "proposed" and seen.goes_on_at is None
+            await asyncio.sleep(0.2)
+            assert await turns() == before
+            return seen
+
+        # The user wants more of it, so it goes on.
+        record, before = (await proposed()).record, await turns()
+        await service.update_drive(
+            goal,
+            DrivePatch(title="Watch the next build too"),
+            expected_revision=record.revision,
+            actor=USER,
+            is_privileged=True,
+        )
+        assert await rests_after(before + 2) == before + 2
+        seen = await proposed()
+        creature = ActorRef("creature", ann.creature_id)
+        with pytest.raises(KTError):
+            await service.approve_drive_proposal(
+                seen.pending_proposal_id, actor=creature, is_privileged=True
+            )
+        done = await service.approve_drive_proposal(
+            seen.pending_proposal_id, actor=USER, is_privileged=True
+        )
+        assert done.record.status is DriveStatus.COMPLETED

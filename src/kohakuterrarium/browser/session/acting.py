@@ -10,8 +10,8 @@ from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
-from kohakuterrarium.browser import results as fmt
-from kohakuterrarium.browser import snapshot as snap
+from kohakuterrarium.browser.page import results as fmt
+from kohakuterrarium.browser.page import snapshot as snap
 from kohakuterrarium.browser.actions.cover import COVER_JS, told_cover
 from kohakuterrarium.browser.actions.effect import Watch, watching
 from kohakuterrarium.browser.actions.find import Look, find_again
@@ -39,11 +39,11 @@ from kohakuterrarium.browser.errors import (
     PageNavigatingError,
     RefGoneError,
 )
-from kohakuterrarium.browser.observe import Observation, blocked_reason, origin_of
+from kohakuterrarium.browser.page.observe import Observation, blocked_reason, origin_of
 from kohakuterrarium.browser.options import BrowserOptions
-from kohakuterrarium.browser.refs import RefBook
+from kohakuterrarium.browser.page.refs import RefBook
 from kohakuterrarium.browser.secrets import SecretStore, web_origin
-from kohakuterrarium.browser.proxy import EgressRecord
+from kohakuterrarium.browser.network.proxy import EgressRecord
 from kohakuterrarium.browser.session.live import OVERTAKEN, TAKEN_OVER
 from kohakuterrarium.browser.session.navigation import endpoint_of
 from kohakuterrarium.browser.session.types import (

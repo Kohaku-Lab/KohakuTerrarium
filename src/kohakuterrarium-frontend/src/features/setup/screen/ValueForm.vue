@@ -13,7 +13,7 @@
 <script setup>
 import { onMounted, ref, useId } from "vue"
 
-import SecretInput from "@/design/text/SecretInput.vue"
+import SecretInput from "@/design/settings/SecretInput.vue"
 import { HINT, INPUT, LABEL, PRIMARY } from "@/features/accounts/hosts/fields/styles"
 import { useI18n } from "@/platform/i18n/i18n"
 

@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from kohakuterrarium.session.file_note import AT_EACH_START
+from kohakuterrarium.core.conversation.file_note import AT_EACH_START
 from kohakuterrarium.session.typed_inputs import TYPED_PREFIX
 from kohakuterrarium.session.vault.io import scan_keys
 

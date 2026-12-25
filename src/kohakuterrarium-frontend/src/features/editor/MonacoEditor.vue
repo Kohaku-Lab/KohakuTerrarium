@@ -14,7 +14,7 @@ import { suggestionOptions } from "@/features/editor/suggestions"
 import { useChangeMarks } from "@/features/editor/useChangeMarks"
 import { useLineMark } from "@/features/editor/useLineMark"
 import { useI18n } from "@/platform/i18n/i18n"
-import { useThemeStore } from "@/platform/theme/theme"
+import { useThemeStore } from "@/platform/prefs/theme"
 
 /**
  * The text editor. `mark` tells which lines the user marked, `{from, to, quote}` with

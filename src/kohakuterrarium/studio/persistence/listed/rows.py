@@ -24,9 +24,9 @@ from kohakuterrarium.session.machines.holder import (
     workers_of,
 )
 from kohakuterrarium.session.readonly.metadata import read_session_meta
+from kohakuterrarium.session.readonly.target import SUCCESSOR_KEY, merged_into
 from kohakuterrarium.session.resume.joined import home_of
-from kohakuterrarium.session.resume.target import SUCCESSOR_KEY, merged_into
-from kohakuterrarium.studio.persistence.teams import Named, named_by, team_of
+from kohakuterrarium.studio.persistence.teams.teams import Named, named_by, team_of
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.moment import moment
 

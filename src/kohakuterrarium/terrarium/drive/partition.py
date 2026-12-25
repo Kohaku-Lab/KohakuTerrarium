@@ -20,7 +20,7 @@ from weakref import WeakValueDictionary
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.drive.config import DriveRuntimeConfig
 from kohakuterrarium.terrarium.drive.manager.manager import DriveManager
-from kohakuterrarium.terrarium.drive.memory import MemoryDriveRepository
+from kohakuterrarium.terrarium.drive.repository.memory import MemoryDriveRepository
 from kohakuterrarium.terrarium.drive.sink import DriveDeliverySink, DriveObserver
 from kohakuterrarium.terrarium.drive.snapshot.snapshot import EnabledRegistrySnapshot
 from kohakuterrarium.terrarium.drive.store.store import open_session_drive_repository

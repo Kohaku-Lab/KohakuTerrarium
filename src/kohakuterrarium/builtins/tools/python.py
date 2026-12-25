@@ -27,10 +27,10 @@ from kohakuterrarium.builtins.tools.subprocess.shell_utils import (
 )
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.modules.tool.folder import command_place
-from kohakuterrarium.utils.interpreter import python_command
-from kohakuterrarium.utils.timeouts import resolve_timeout_arg
+from kohakuterrarium.utils.process.interpreter import python_command
+from kohakuterrarium.utils.timing.timeouts import resolve_timeout_arg
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.mobile_sandbox import is_mobile_profile
+from kohakuterrarium.utils.platform.mobile_sandbox import is_mobile_profile
 
 logger = get_logger(__name__)
 

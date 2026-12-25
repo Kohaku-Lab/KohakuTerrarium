@@ -1,0 +1,17 @@
+# hosting
+
+What KohakuTerrarium needs from the computer it is installed on. `terrarium/`,
+`studio/`, `api/`, `serving/` and `cli/` use it; it imports none of them.
+
+| Path | Description |
+| --- | --- |
+| `installs/` | Which KTs are installed and which one `kt` starts (`installs.py`), the commands on PATH (`shims.py`), the version and where it came from (`version.py`). Facts only: the sentences are in `cli/install/`. |
+| `at_login/` | Workers and the KT server that start when their user logs in: what Windows and macOS start (`entries.py`), one worker's start (`worker.py`), the server's (`server.py`), the worker of this process (`here.py`), and the program that keeps it running, copied into the worker's folder (`keeper.py`). |
+| `tunnel/` | The tunnel programs of `api/remote_access`: fingerprints, start, end with KT. |
+| `ending.py` | How long the end of a server may take: open requests, then the sessions; the desktop shells wait as long. |
+| `interpreter.py` | GIL switch interval and garbage-collection thresholds of the server processes. |
+| `loop_watchdog.py` | Logs where the event loop thread is when the loop stops responding. |
+| `process_metrics.py` | Process-wide metrics aggregator: the canonical subscriber to the metrics hook. |
+| `running_server.py` | How this server was started, and with that the switch of its start at login on the web page. |
+| `records.py` | JSON records on disk, and starting or stopping what they name one at a time. |
+| `desktop_launch.py` | Names and addresses that a desktop shell shares with the server it starts. |

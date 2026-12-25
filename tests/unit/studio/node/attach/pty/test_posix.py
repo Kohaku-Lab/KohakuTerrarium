@@ -48,7 +48,7 @@ def test_real_terminal_shutdown_preserves_event_loop(tmp_path, mode, loop_kind):
         [
             sys.executable,
             "-m",
-            "tests.helpers.pty_lifecycle_probe",
+            "tests.helpers.terminal.pty_lifecycle_probe",
             mode,
             str(tmp_path),
             loop_kind,

@@ -4,7 +4,7 @@ import pytest
 
 from kohakuterrarium.llm.cost import no_cost, paid_usd
 from kohakuterrarium.terrarium.spawn.money import Spender, Team
-from tests.helpers.two_workers import team_of_two, two_workers
+from tests.helpers.machines.two_workers import team_of_two, two_workers
 
 
 def _team(*rows) -> Team:

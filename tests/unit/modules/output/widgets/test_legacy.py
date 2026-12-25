@@ -15,7 +15,7 @@ from kohakuterrarium.modules.output.widgets.service import WidgetMessage, Widget
 from kohakuterrarium.studio.node.attach.event_stream import StreamOutput
 from kohakuterrarium.studio.node.attach.widget_frames import handle_widget_msg
 from kohakuterrarium.testing.output import OutputRecorder
-from kohakuterrarium.utils.work_clock import WorkClock, counting
+from kohakuterrarium.utils.timing.work_clock import WorkClock, counting
 
 CARD = {"title": "Deploy?", "actions": [{"id": "yes", "label": "Yes"}]}
 

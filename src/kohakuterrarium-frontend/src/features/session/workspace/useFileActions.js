@@ -1,18 +1,18 @@
 import { ElMessage, ElMessageBox } from "element-plus"
 import { computed, ref } from "vue"
 
-import { baseName } from "@/features/session/model/workspace/languageOf"
+import { baseName } from "@/features/files/languageOf"
 import {
   folderOf,
   isAtOrBelow,
   isFileName,
   joinPath,
 } from "@/features/session/model/workspace/filePaths"
-import { useV2T } from "@/features/session/model/v2Strings"
+import { useV2T } from "@/platform/i18n/sessionTexts"
 import { formatBytes } from "@/features/chat/composer/chatAttachments"
-import { useEditorStore } from "@/features/editor/store/editor"
+import { useEditorStore } from "@/features/editor/editor"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
-import { filesAt } from "@/features/session/model/files/filesAt"
+import { filesAt } from "@/features/files/filesAt"
 
 /**
  * What a person can do with the files of a tree: create, upload, download,

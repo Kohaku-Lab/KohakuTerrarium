@@ -12,9 +12,10 @@ import psutil
 import pytest
 
 from kohakuterrarium.laboratory._internal.client import RequestFailedError
-from kohakuterrarium.laboratory.adapters._worker_session import WorkerSessionAttacher
+from kohakuterrarium.machines.answers._worker_session import WorkerSessionAttacher
 from kohakuterrarium.modules.plugin.base import PluginContext
-from kohakuterrarium.session import left_open, sync
+from kohakuterrarium.session import sync
+from kohakuterrarium.session.mirror import left_open
 from kohakuterrarium.session.state_sync.values import MOST_BYTES, digest
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.tables import TABLE_NAMES
@@ -22,7 +23,7 @@ from kohakuterrarium.session.store.records.state_rows import rows_for_copy
 from kohakuterrarium.session.sync import NAMESPACE, SessionMirrorWriter
 from kohakuterrarium.session.vault.io import key_text
 from kohakuterrarium.terrarium import Terrarium
-from tests.helpers.lab_sockets import Wire, join, laboratory
+from tests.helpers.machines.lab_sockets import Wire, join, laboratory
 from tests.helpers.waiting import wait_until
 from tests.unit.laboratory.connection.test_artifacts import running
 

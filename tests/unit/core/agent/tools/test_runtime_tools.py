@@ -10,7 +10,7 @@ from kohakuterrarium.core.agent.turn.event_loop import AgentEventLoopMixin
 from kohakuterrarium.core.agent.tools.dispatch import (
     AgentToolsMixin,
 )
-from kohakuterrarium.core.event_inbox import EventInbox
+from kohakuterrarium.core.incoming.inbox import EventInbox
 from kohakuterrarium.core.events import EventType, TriggerEvent
 from kohakuterrarium.core.jobs.job import JobStore
 from kohakuterrarium.llm.cost import no_cost

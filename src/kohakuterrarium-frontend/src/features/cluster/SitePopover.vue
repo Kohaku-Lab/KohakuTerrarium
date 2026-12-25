@@ -28,10 +28,10 @@
 </template>
 
 <script setup>
-import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
-import { machineName } from "@/features/cluster/machineName"
-import { machineStatus } from "@/features/cluster/machineStatus"
-import { useClusterStore } from "@/features/cluster/store/cluster"
+import { useMachineTexts } from "@/state/machines/useMachineTexts"
+import { machineName } from "@/state/machines/machineName"
+import { machineStatus } from "@/state/machines/machineStatus"
+import { useClusterStore } from "@/state/machines/cluster"
 import { useI18n } from "@/platform/i18n/i18n"
 
 defineProps({

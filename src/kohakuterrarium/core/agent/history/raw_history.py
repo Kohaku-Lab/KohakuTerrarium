@@ -3,7 +3,7 @@
 from copy import deepcopy
 from typing import Any, Protocol
 
-from kohakuterrarium.core.agent.history.message_history import (
+from kohakuterrarium.session.conversation.message_history import (
     replay_with_settled_tools,
     snapshot_needs_settled_tool_replay,
 )
@@ -13,11 +13,11 @@ from kohakuterrarium.core.conversation.locator import (
     is_summary_message,
     is_user_turn_message,
 )
-from kohakuterrarium.core.conversation.source import (
+from kohakuterrarium.session.conversation.source import (
     PreparedHistorySource,
     copy_conversation,
 )
-from kohakuterrarium.core.conversation.snapshot import (
+from kohakuterrarium.session.conversation.snapshot import (
     prepare_snapshot,
     replayed_compact_state,
 )

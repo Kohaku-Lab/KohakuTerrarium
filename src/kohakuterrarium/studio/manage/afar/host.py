@@ -30,9 +30,9 @@ from kohakuterrarium.studio.node.sessions.here import (
     paths_here,
 )
 from kohakuterrarium.studio.persistence.ended import end_saved
-from kohakuterrarium.studio.persistence.one_resume import one_end
 from kohakuterrarium.studio.persistence.projects.paths import normalize_node
-from kohakuterrarium.studio.persistence.running import ask_workers, where_running
+from kohakuterrarium.studio.persistence.resume.one_at_a_time import one_end
+from kohakuterrarium.studio.persistence.resume.running import ask_workers, where_running
 from kohakuterrarium.studio.persistence.viewer.paths import (
     normalize_session_stem,
     resolve_session_path,

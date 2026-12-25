@@ -16,7 +16,7 @@ import { Unicode11Addon } from "@xterm/addon-unicode11"
 import { WebLinksAddon } from "@xterm/addon-web-links"
 import "@xterm/xterm/css/xterm.css"
 
-import { useThemeStore } from "@/platform/theme/theme"
+import { useThemeStore } from "@/platform/prefs/theme"
 import { useShellKind } from "@/platform/device/useShellKind"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useTakesKeys } from "@/platform/keyboard/keys/useTakesKeys"

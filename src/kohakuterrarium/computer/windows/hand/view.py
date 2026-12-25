@@ -11,7 +11,7 @@ from typing import Any
 from PIL import Image, ImageChops
 
 from kohakuterrarium.computer.shared.picture import for_a_person
-from kohakuterrarium.computer.windows.hand.desk import DeskWindow
+from kohakuterrarium.computer.windows.hand.desk.desk import DeskWindow
 from kohakuterrarium.computer.windows.hand.hand import BACKGROUND
 
 # How often it looks while something moves, and on a desk that stands still.

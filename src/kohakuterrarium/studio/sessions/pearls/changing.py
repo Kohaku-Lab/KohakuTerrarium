@@ -7,8 +7,8 @@ from typing import Any
 from kohakuterrarium.errors import InvalidRequestError, WorkspaceFileError
 from kohakuterrarium.studio.node.sessions.open_store import SessionNotLiveError
 from kohakuterrarium.studio.persistence.deletion import worker_copies
-from kohakuterrarium.studio.persistence.one_resume import one_resume
-from kohakuterrarium.studio.persistence.running import where_running
+from kohakuterrarium.studio.persistence.resume.one_at_a_time import one_resume
+from kohakuterrarium.studio.persistence.resume.running import where_running
 from kohakuterrarium.studio.sessions.deleting import is_connected, mirror_of
 from kohakuterrarium.studio.sessions.pearls.copies import owner_of, writer_of
 from kohakuterrarium.studio.sessions.summary.edit import reindex

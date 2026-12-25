@@ -20,7 +20,7 @@ from typing import Any
 
 import yaml
 
-from kohakuterrarium.llm.catalog_endpoints import (
+from kohakuterrarium.llm.discovery.endpoints import (
     CATALOG_ENDPOINTS,
     CATALOG_KEY_ENVS,
     MIMO_ENDPOINT,

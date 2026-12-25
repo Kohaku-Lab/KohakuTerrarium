@@ -7,9 +7,9 @@
 import { computed, ref, watch } from "vue"
 import { ElMessage } from "element-plus"
 
-import { isOpenQuestion } from "@/features/chat/widgets/widgetModel"
+import { isOpenQuestion } from "@/state/message/widgetModel"
 import QuestionView from "@/features/questions/QuestionView.vue"
-import { useQuestionHost } from "@/features/questions/questionHost"
+import { useQuestionHost } from "@/state/waiting/questionHost"
 import { findQuestion, openQuestions } from "@/features/session/model/questions"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useI18n } from "@/platform/i18n/i18n"

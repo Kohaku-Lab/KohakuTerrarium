@@ -9,7 +9,7 @@ import { computed } from "vue"
 
 import ActingFigure from "@/features/looks/figure/ActingFigure.vue"
 import LookFace from "@/features/looks/figure/LookFace.vue"
-import { figureOfGem } from "@/features/gems/face/ofCreature"
+import { figureOfGem } from "@/state/gems/ofCreature"
 import { situationOf } from "@/features/looks/play/situation"
 import { useSleep } from "@/features/looks/play/useSleep"
 import { lookOf } from "@/features/looks/store/catalog"

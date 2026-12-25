@@ -4,8 +4,8 @@ from dataclasses import replace
 from difflib import get_close_matches
 from typing import Any
 
-from kohakuterrarium.llm.catalog_cache import invalidate_discovery
-from kohakuterrarium.llm.discovery import supports_discovery
+from kohakuterrarium.llm.discovery.cache import invalidate_discovery
+from kohakuterrarium.llm.discovery.discovery import supports_discovery
 from kohakuterrarium.llm.profiles.api_keys import NO_KEY, backend_api_key
 from kohakuterrarium.llm.profiles.backends import is_builtin_backend, load_backends
 from kohakuterrarium.llm.profiles.resolve import save_backend

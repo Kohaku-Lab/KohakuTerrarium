@@ -16,7 +16,7 @@ import { useHostWords } from "@/features/accounts/hosts/hostWords"
 import HostList from "@/features/accounts/hosts/list/HostList.vue"
 import { useHostAnswers } from "@/features/accounts/hosts/useHostAnswers"
 import { useConnectIntent } from "@/features/accounts/hosts/useConnectIntent"
-import { settleDeletions } from "@/features/attention/deleteWithUndo"
+import { settleDeletions } from "@/state/attention/deleteWithUndo"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { useI18n } from "@/platform/i18n/i18n"
 

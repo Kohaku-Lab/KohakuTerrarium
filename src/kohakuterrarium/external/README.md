@@ -16,7 +16,6 @@ external/
 ├── types.py      INTERFACES, ExternalInput, ExternalTool, ExternalToolResult,
 │                 HookDecision, ApprovalOption, check_interfaces
 ├── binding.py    which class a config + model selection builds (used by Agent.__new__)
-├── access.py     which models a creature may select (exclusive_models / locked_creature)
 ├── handle.py     ExternalModelHandle: identity-only agent.llm; every model call refuses
 ├── harness.py    ExternalHarnessMixin  hook defaults; open/close; harness state save/restore
 ├── turn.py       ExternalTurnMixin     run_turn instead of the controller loop; steer; interrupt
@@ -38,7 +37,7 @@ external/
    `Agent.__init__`.
 2. Every override keeps the agent method's contract (return value, raised
    types), so callers outside this package need no change.
-3. `binding.py`, `access.py` and `types.py` never import `assembly`;
+3. `binding.py`, `llm/profiles/access.py` (which models a creature may select) and `types.py` never import `assembly`;
    `core/agent/assembly` imports `binding` to choose the class, and every
    `switch_model` calls `access.check_model_selection`.
 4. Tests mirror the tree under `tests/unit/external/`; the reusable fake is

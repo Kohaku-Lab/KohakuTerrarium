@@ -9,7 +9,7 @@ from kohakuterrarium.api.routes.metrics import read_metrics
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM
-from tests.helpers.node_link import node_under_test
+from tests.helpers.machines.node_link import node_under_test
 
 
 @pytest.mark.parametrize("way", ("local", "cluster"))

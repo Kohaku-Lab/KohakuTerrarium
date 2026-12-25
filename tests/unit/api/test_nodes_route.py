@@ -7,7 +7,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from kohakuterrarium.api.deps import get_service
-from kohakuterrarium.api.routes import nodes as nodes_mod
+from kohakuterrarium.api.routes.machines import nodes as nodes_mod
 from kohakuterrarium.studio.deploy import DeployError
 
 

@@ -16,10 +16,10 @@
 import { computed } from "vue"
 
 import { ASKS_SIGN } from "@/design/signs"
-import { whenLabel } from "@/features/history/list/historyRows"
-import { askOf } from "@/features/shell/waiting/approval"
-import { askedAt } from "@/features/shell/waiting/model"
-import { useWaiting } from "@/features/shell/waiting/useWaiting"
+import { whenLabel } from "@/state/sessions/saved/historyRows"
+import { askOf } from "@/state/waiting/approval"
+import { askedAt } from "@/features/waiting/model"
+import { useWaiting } from "@/features/waiting/useWaiting"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** What a Gem asked its user and still waits for; each row opens the whole card. */

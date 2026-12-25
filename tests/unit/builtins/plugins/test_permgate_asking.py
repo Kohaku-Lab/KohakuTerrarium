@@ -16,9 +16,9 @@ from kohakuterrarium.builtins.tools.browser.tabs import BrowserTabsTool
 from kohakuterrarium.builtins.tools.computer.do import ComputerDoTool
 from kohakuterrarium.builtins.tools.computer.look import ComputerLookTool
 from kohakuterrarium.core.environment import Environment
+from kohakuterrarium.core.host_resources import TERRARIUM_ENGINE_KEY
 from kohakuterrarium.modules.plugin.base import PluginBlockError, PluginContext
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
-from kohakuterrarium.terrarium.creature.host_resources import TERRARIUM_ENGINE_KEY
 
 
 class _Router:

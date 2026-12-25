@@ -53,7 +53,7 @@ from kohakuterrarium.llm.profiles.backends import (
 )
 from kohakuterrarium.llm.codex.auth import CodexTokens
 from kohakuterrarium.llm.grok.auth import GrokTokens
-from kohakuterrarium.llm.discovery import DiscoveredModel
+from kohakuterrarium.llm.discovery.discovery import DiscoveredModel
 from kohakuterrarium.llm.presets.drafts import (
     backfill_reasoning_groups,
     draft_kind,

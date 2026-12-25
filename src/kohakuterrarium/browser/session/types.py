@@ -4,9 +4,9 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from kohakuterrarium.browser.profiles import ProfileClaim
-    from kohakuterrarium.browser.protocol import BrowserDriver, LaunchedProcesses
-    from kohakuterrarium.browser.proxy import FilteringProxy
+    from kohakuterrarium.browser.driver.profiles import ProfileClaim
+    from kohakuterrarium.browser.driver.protocol import BrowserDriver, LaunchedProcesses
+    from kohakuterrarium.browser.network.proxy import FilteringProxy
     from kohakuterrarium.browser.tabs import Tab
 
 

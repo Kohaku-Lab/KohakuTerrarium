@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from kohakuterrarium.session.store.records.artifacts import resolve_artifact_file
+from kohakuterrarium.llm.media.stored import resolve_artifact_file
 from kohakuterrarium.studio.manage.hosts import Hosts
 from kohakuterrarium.studio.symbionts import view
 from kohakuterrarium.studio.symbionts.host import SymbiontHost

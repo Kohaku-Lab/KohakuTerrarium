@@ -18,12 +18,12 @@ from typing import Any
 from uuid import uuid4
 
 import kohakuterrarium.builtins.plugins.permgate.own_word as own_word
-from kohakuterrarium.modules.output.event import UIReply
-from kohakuterrarium.terrarium.creature.host_resources import (
+from kohakuterrarium.core.host_resources import (
     engine_of,
     host_resources_allowed,
     settings_of_host,
 )
+from kohakuterrarium.modules.output.event import UIReply
 from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.file.atomic import replace_file
 from kohakuterrarium.utils.logging import get_logger

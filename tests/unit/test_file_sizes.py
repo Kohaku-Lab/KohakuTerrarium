@@ -1,16 +1,19 @@
-"""Guard: source files stay under 1000 statements (hard); over 500 (soft) warns."""
+"""Guard: the size of source files, in statements, and of the folders of tests."""
 
 import ast
 import warnings
+from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "src" / "kohakuterrarium"
+TESTS = ROOT / "tests"
 VSCODE = ROOT / "extensions" / "vscode"
 
 SOFT_CAP_STATEMENTS = 500
 HARD_CAP_STATEMENTS = 1000
 VSCODE_CAP_LINES = 600
+TEST_FOLDER_CAP_FILES = 20
 
 
 def count_statements(source: str) -> int:
@@ -65,6 +68,13 @@ def test_no_file_of_the_extension_is_over_the_cap_of_lines():
     }
     assert lines
     assert {name: n for name, n in lines.items() if n > VSCODE_CAP_LINES} == {}
+
+
+def test_folders_of_tests_under_file_cap():
+    files = [p for p in TESTS.rglob("*.py") if p.name != "__init__.py"]
+    sizes = Counter(p.parent.relative_to(ROOT).as_posix() for p in files)
+    large = {name: n for name, n in sizes.items() if n > TEST_FOLDER_CAP_FILES}
+    assert not large, "sort these by what they are about"
 
 
 def test_statement_counter_ignores_docstrings_imports_and_formatting():

@@ -3,7 +3,7 @@
  * Those that follow each other were taken (or will be) at one step: one row shows them.
  */
 
-import { extractTextPreview } from "@/features/chat/message/multimodal"
+import { extractTextPreview } from "@/state/message/multimodal"
 
 /** The name the user has in a channel. */
 const USER = "human"

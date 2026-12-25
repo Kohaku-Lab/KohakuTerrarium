@@ -31,7 +31,7 @@ import { computed, ref } from "vue"
 
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useStanding } from "@/features/session/model/useStanding"
-import { useV2T } from "@/features/session/model/v2Strings"
+import { useV2T } from "@/platform/i18n/sessionTexts"
 import { moduleAPI, sessionAPI } from "@/platform/api/api"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 

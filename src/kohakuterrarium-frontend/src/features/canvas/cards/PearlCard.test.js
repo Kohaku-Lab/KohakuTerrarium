@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { defineComponent, h, ref } from "vue"
 
 import { pearlsAPI } from "@/features/canvas/store/pearlsApi"
-import { provideMediaResolver } from "@/features/chat/markdown/mediaResolver"
+import { provideMediaResolver } from "@/features/markdown/media/mediaResolver"
 
 import PearlCard from "./PearlCard.vue"
 import { providePearlHost } from "./pearlHost.js"

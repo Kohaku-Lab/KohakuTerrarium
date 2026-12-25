@@ -12,6 +12,13 @@ import time
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.hosting.desktop_launch import (
+    LAUNCH_ENV,
+    home_url,
+    launch_url,
+    new_launch_token,
+)
+from kohakuterrarium.hosting.ending import END_SECONDS
 from kohakuterrarium.serving.desktop.attention import expose_desktop_attention
 from kohakuterrarium.serving.desktop.chrome import configure_desktop_chrome
 from kohakuterrarium.serving.desktop.links import AppLinks
@@ -28,23 +35,16 @@ from kohakuterrarium.serving.desktop.webview_probe import (
     INSTALL_HINT,
     native_window_available,
 )
-from kohakuterrarium.serving.ending import END_SECONDS
 from kohakuterrarium.utils.browser_page import shown_in_browser
 from kohakuterrarium.utils.config_dir import config_dir
-from kohakuterrarium.utils.desktop_launch import (
-    LAUNCH_ENV,
-    home_url,
-    launch_url,
-    new_launch_token,
-)
 from kohakuterrarium.utils.file.atomic import remove_file
-from kohakuterrarium.utils.interpreter import (
+from kohakuterrarium.utils.logging import configure_utf8_stdio, get_logger
+from kohakuterrarium.utils.process.interpreter import (
     is_briefcase_runtime as _is_briefcase_runtime,
 )
-from kohakuterrarium.utils.interpreter import python_command
-from kohakuterrarium.utils.logging import configure_utf8_stdio, get_logger
-from kohakuterrarium.utils.process_limits import lift_process_limits
-from kohakuterrarium.utils.startup_trace import mark as mark_startup
+from kohakuterrarium.utils.process.interpreter import python_command
+from kohakuterrarium.utils.process.limits import lift_process_limits
+from kohakuterrarium.utils.process.startup_trace import mark as mark_startup
 
 # The first start after an install also writes Python's compiled caches.
 _START_SECONDS = 180.0

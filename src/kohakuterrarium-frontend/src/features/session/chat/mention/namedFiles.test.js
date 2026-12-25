@@ -8,12 +8,12 @@ vi.mock("@/platform/api/api", async (importOriginal) => ({
   filesAPI: { findFiles: vi.fn(), at: vi.fn() },
 }))
 
-import { pointedFile } from "@/features/canvas/pointing/fileReference"
-import { useEditorStore } from "@/features/editor/store/editor"
-import RoomComposer from "@/features/room/composer/RoomComposer.vue"
-import { mountInRoom } from "@/features/room/testing/roomHost"
+import { pointedFile } from "@/features/files/reference/fileReference"
+import { useEditorStore } from "@/features/editor/editor"
+import RoomComposer from "@/features/session/room/RoomComposer.vue"
+import { mountInRoom } from "@/features/session/testing/roomHost"
 import { useNamedFiles } from "@/features/session/chat/mention/useNamedFiles"
-import ChatComposerBar from "@/features/session/chat/ChatComposerBar.vue"
+import ChatComposerBar from "@/features/session/chat/composer/ChatComposerBar.vue"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { filesAPI } from "@/platform/api/api"
 

@@ -18,7 +18,7 @@ from typing import Any
 from kohakuterrarium.packages.locations import get_package_root
 from kohakuterrarium.packages.resolve import declared_by
 from kohakuterrarium.utils.file.parsed import ParsedFile
-from kohakuterrarium.utils.language import LANGUAGES, other_languages
+from kohakuterrarium.utils.wording.language import LANGUAGES, other_languages
 
 FOLDER = "module_words"
 # The type of a module, and the list of the manifest it stands in.

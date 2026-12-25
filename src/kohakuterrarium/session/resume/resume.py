@@ -11,10 +11,12 @@ from kohakuterrarium.builtins.inputs import create_builtin_input
 from kohakuterrarium.builtins.outputs import create_builtin_output
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.agent.history.compact import stage_resume_compact_state
-from kohakuterrarium.core.agent.history.message_history import replay_with_settled_tools
+from kohakuterrarium.session.conversation.message_history import (
+    replay_with_settled_tools,
+)
 from kohakuterrarium.core.agent.history.selection import restore_selections
-from kohakuterrarium.core.agent.history.settings import OPTION_ROWS
-from kohakuterrarium.core.conversation.continuation import load_persisted_branch_view
+from kohakuterrarium.core.config.settings import OPTION_ROWS
+from kohakuterrarium.session.conversation.continuation import load_persisted_branch_view
 from kohakuterrarium.core.config.foreign.parts import option_parts, trigger_parts
 from kohakuterrarium.core.config.load import AgentConfig, load_agent_config
 from kohakuterrarium.core.config.saved import saved_agent_config
@@ -28,7 +30,7 @@ from kohakuterrarium.modules.input.base import InputModule
 from kohakuterrarium.modules.output.base import OutputModule
 from kohakuterrarium.packages.resolve import resolve_any_path
 from kohakuterrarium.packages.walk import package_snapshot
-from kohakuterrarium.session.file_note import is_over
+from kohakuterrarium.core.conversation.file_note import is_over
 from kohakuterrarium.session.own.allowed import hold_allowed
 from kohakuterrarium.session.own.parts import vouch
 from kohakuterrarium.session.own.resuming import (
@@ -69,10 +71,10 @@ from kohakuterrarium.session.resume.branch import (
     snapshot_mismatches_path,
     snapshot_needs_settled_tool_replay,
 )
-from kohakuterrarium.session.resume.build import (
+from kohakuterrarium.session.conversation.build import (
     build_conversation as _build_conversation,
 )
-from kohakuterrarium.session.resume.checkpoint import prepare_clean_checkpoint
+from kohakuterrarium.session.output.checkpoint import prepare_clean_checkpoint
 from kohakuterrarium.session.resume.prompt import (
     rebuild_system_prompt,
     with_system_prompt,
@@ -80,7 +82,7 @@ from kohakuterrarium.session.resume.prompt import (
 from kohakuterrarium.session.resume.skills import restore_skill_toggles
 from kohakuterrarium.session.resume.window import ResumeWindow, read_resume_window
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.records.snapshot import (
+from kohakuterrarium.session.store.records.conversation.snapshot import (
     holds_checkpoints,
     load_records,
     saved_through,

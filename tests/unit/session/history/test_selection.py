@@ -13,7 +13,7 @@ from kohakuterrarium.session.history.replay import (
     select_live_event_ids,
 )
 from kohakuterrarium.session.history.selection import SelectionCompatibility
-from tests.helpers.log_rows import exchange, row
+from tests.helpers.sessions.log_rows import exchange, row
 
 
 def live_one_by_one(events, view, paths):

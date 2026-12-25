@@ -13,10 +13,10 @@ from contextlib import suppress
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.core.conversation.file_note import LIMIT_ABOVE
 from kohakuterrarium.core.money_limit import dollars
 from kohakuterrarium.llm.cost import add_cost, cost_fields, no_cost, paid_usd
 from kohakuterrarium.modules.plugin.calls import StopTurn
-from kohakuterrarium.session.file_note import LIMIT_ABOVE
 from kohakuterrarium.terrarium.graph.ownership import kin_elsewhere
 from kohakuterrarium.utils.logging import get_logger
 

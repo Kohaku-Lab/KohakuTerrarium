@@ -13,13 +13,13 @@ from kohakuterrarium.launcher.outside.trust import trust_as_the_system_does
 from kohakuterrarium.utils.console import is_terminal
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.computer import computer_refusal
-from kohakuterrarium.utils.interpreter import executable_is_stub
 from kohakuterrarium.utils.logging import configure_utf8_stdio, get_logger
-from kohakuterrarium.utils.math_threads import import_numpy
 from kohakuterrarium.utils.moved import note_place
-from kohakuterrarium.utils.process_limits import lift_process_limits
-from kohakuterrarium.utils.server_on_demand import start_servers_with
-from kohakuterrarium.utils.startup_trace import mark as mark_startup
+from kohakuterrarium.utils.network.on_demand import start_servers_with
+from kohakuterrarium.utils.platform.math_threads import import_numpy
+from kohakuterrarium.utils.process.interpreter import executable_is_stub
+from kohakuterrarium.utils.process.limits import lift_process_limits
+from kohakuterrarium.utils.process.startup_trace import mark as mark_startup
 
 logger = get_logger(__name__)
 
@@ -43,13 +43,13 @@ RUNS_CREATURES = frozenset({"run", *TERMINAL_DOORS})
 # Commands that work in the folder of ``--home-dir``. Others look for a server with it.
 WORKS_IN_HOME_DIR = frozenset({"admin", "config", "doctor", "login", "setup"})
 
-ready_libraries = deferred("kohakuterrarium.cli.libraries:ready_libraries")
+ready_libraries = deferred("kohakuterrarium.cli.install.libraries:ready_libraries")
 format_version_report = deferred(
     "kohakuterrarium.cli.install.told:format_version_report"
 )
 start_cli = deferred("kohakuterrarium.cli.entry.start:main")
 guest_side = deferred("kohakuterrarium.link.client:main")
-start_servers_with(deferred("kohakuterrarium.cli.serve_on_demand:ensure_server"))
+start_servers_with(deferred("kohakuterrarium.cli.serve.on_demand:ensure_server"))
 
 
 def _opened_as_app() -> bool:

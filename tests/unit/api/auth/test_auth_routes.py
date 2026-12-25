@@ -5,6 +5,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from kohakuterrarium.api.auth import router as auth_router
+from kohakuterrarium.api.auth.accounts.users import create_user
 from kohakuterrarium.api.auth.config import AuthConfig, load_auth_config
 from kohakuterrarium.api.auth.db import (
     _reset_migration_state_for_tests,
@@ -12,7 +13,6 @@ from kohakuterrarium.api.auth.db import (
     ensure_migrated,
 )
 from kohakuterrarium.api.auth.login_routes import router as login_router
-from kohakuterrarium.api.auth.users import create_user
 
 ANN = {"username": "ann", "password": "x"}
 BOSS = {"username": "boss", "password": "x"}

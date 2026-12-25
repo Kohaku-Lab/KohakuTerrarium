@@ -10,7 +10,7 @@ import GemFace from "@/features/gems/face/GemFace.vue"
 import SettingsPage from "@/features/settings/SettingsPage.vue"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { invalidateProviderModels } from "@/platform/api/providerModels"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useTabsStore } from "@/state/tabs/tabs"
 
 defineProps({ tab: { type: Object, required: true } })
 const tabs = useTabsStore()

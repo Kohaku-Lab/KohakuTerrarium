@@ -11,7 +11,7 @@ from kohakuterrarium.core.events import EventType, TriggerEvent
 from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.modules.output.base import BaseOutputModule
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
-from tests.helpers.fed_llm import FedLLM
+from tests.helpers.models.fed_llm import FedLLM
 from tests.helpers.waiting import wait_until
 
 

@@ -4,7 +4,7 @@ import { beforeEach, expect, it } from "vitest"
 
 import "@/platform/i18n/settingsTexts"
 import PluginGaps from "./PluginGaps.vue"
-import { askedAnchor } from "@/features/settings/store/settingsNav"
+import { askedAnchor } from "@/state/settings/settingsNav"
 
 beforeEach(() => setActivePinia(createPinia()))
 

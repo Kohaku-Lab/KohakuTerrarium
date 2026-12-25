@@ -12,9 +12,9 @@ import { registerViewWidgetRenderer } from "./register.js"
 import { resetViewController } from "./viewController.js"
 import { registerView, resetViews } from "./views.js"
 import WidgetBlock from "@/features/chat/widgets/WidgetBlock.vue"
-import { widgetFromMessage } from "@/features/chat/widgets/widgetModel.js"
+import { widgetFromMessage } from "@/state/message/widgetModel.js"
 import { _replayEvents, useChatStore } from "@/features/chat/store/chat"
-import { unregisterWidgetRenderer } from "@/ext/kinds/widgets"
+import { unregisterWidgetRenderer } from "@/ext/kinds/chat/widgets"
 
 function chat(scope = "alice") {
   const store = useChatStore(scope)

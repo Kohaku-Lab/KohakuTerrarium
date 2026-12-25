@@ -14,8 +14,8 @@ import pytest
 
 from kohakuterrarium.llm.client_slot import ClientSlot, prepare_in_background
 from kohakuterrarium.llm.openai.provider import OpenAIProvider
-from tests.helpers.anthropic_stream import anthropic_provider
-from tests.helpers.chat_answers import answer
+from tests.helpers.models.anthropic_stream import anthropic_provider
+from tests.helpers.models.chat_answers import answer
 
 pytestmark = pytest.mark.real_llm_provider
 

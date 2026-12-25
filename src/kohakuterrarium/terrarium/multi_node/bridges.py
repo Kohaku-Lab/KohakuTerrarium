@@ -8,19 +8,19 @@ the record joins the team when all its members run.
 from collections.abc import Collection, Iterable, Mapping
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.terrarium.multi_node.away.left_behind import carry_out
+from kohakuterrarium.terrarium.multi_node.channels.hearing import hearing, note_hearing
+from kohakuterrarium.terrarium.multi_node.channels.replication import (
+    local_broadcast_adapter,
+    unsubscribe,
+)
 from kohakuterrarium.terrarium.multi_node.group.returned import settle_told
-from kohakuterrarium.terrarium.multi_node.hearing import hearing, note_hearing
-from kohakuterrarium.terrarium.multi_node.left_behind import carry_out
 from kohakuterrarium.terrarium.multi_node.names import graph_homes, is_here
 from kohakuterrarium.terrarium.multi_node.record import (
     HOST_NODE,
     Bridge,
     Link,
     record_of,
-)
-from kohakuterrarium.terrarium.multi_node.replication import (
-    local_broadcast_adapter,
-    unsubscribe,
 )
 from kohakuterrarium.utils.logging import get_logger
 

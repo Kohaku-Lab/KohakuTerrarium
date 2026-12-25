@@ -11,8 +11,8 @@ race where a completed job's queued follow-up still owns the emission.
 from dataclasses import dataclass
 from typing import Any
 
-from kohakuterrarium.core.agent.turn.startup_output import output_turn
 from kohakuterrarium.core.events import EventType, TriggerEvent
+from kohakuterrarium.core.incoming.startup_output import output_turn
 from kohakuterrarium.core.output_wiring import CIRCLE_ROUNDS
 from kohakuterrarium.modules.tool.base import BaseTool
 from kohakuterrarium.session.history.inbound import RESTARTED

@@ -18,10 +18,10 @@ import { computed, ref } from "vue"
 
 import { buttonMenuAnchor, useFloatingMenu } from "@/design/menu/useFloatingMenu"
 import AskingChoices from "@/features/session/asking/AskingChoices.vue"
-import { nowKeys, useAsking } from "@/features/session/model/asking/useAsking"
-import { creatureOfTab } from "@/features/session/model/creatures"
+import { nowKeys, useAsking } from "@/features/session/model/useAsking"
+import { creatureOfTab } from "@/state/sessions/members/creatures"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { useV2T } from "@/features/session/model/v2Strings"
+import { useV2T } from "@/platform/i18n/sessionTexts"
 
 /** Beside the model of the open conversation: whether its creature asks before it changes something. A click offers to change that; nothing shows for a creature that cannot ask. */
 const props = defineProps({ tabKey: { type: String, default: null } })

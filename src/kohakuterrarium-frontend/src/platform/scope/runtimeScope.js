@@ -3,7 +3,7 @@ import { effectScope } from "vue"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { lastAccountOf } from "@/platform/hosts/lastAccount"
-import { lastingWatch } from "@/platform/reactivity/lastingWatch"
+import { lastingWatch } from "@/platform/ws/lastingWatch"
 
 const SAME_ORIGIN_SCOPE = "_same_origin"
 

@@ -7,7 +7,7 @@
 <script setup>
 import { ref, useId } from "vue"
 
-import { useLayer } from "@/design/layer/useLayer"
+import { useLayer } from "@/design/dom/useLayer"
 import { useWindowBack } from "@/platform/navigation/windowBack"
 
 /** What stands in for a dialog that is still loading or could not load. */

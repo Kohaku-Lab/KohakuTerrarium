@@ -9,15 +9,15 @@ from kohakuterrarium.cli.entry.server_terminal import ServerTerminal
 from kohakuterrarium.cli.kept_aside import tell_unsaved
 from kohakuterrarium.cli.task.given import Task, TaskUnusable, UnreadInput, task_from
 from kohakuterrarium.cli.words import reason, say
-from kohakuterrarium.terrarium.engine.cli.ktui_support import ktui_unavailable
+from kohakuterrarium.terminal.launch.ktui_support import ktui_unavailable
 from kohakuterrarium.utils.console import is_terminal
 from kohakuterrarium.utils.deferred import deferred
 
-run_agent_cli = deferred("kohakuterrarium.cli.run:run_agent_cli")
+run_agent_cli = deferred("kohakuterrarium.cli.run.run:run_agent_cli")
 run_and_follow = deferred("kohakuterrarium.cli.entry.follow:run_and_follow")
-resume_cli = deferred("kohakuterrarium.cli.resume:resume_cli")
-attach_cli = deferred("kohakuterrarium.terrarium.engine.cli.ktui_remote:attach_cli")
-forget_cli = deferred("kohakuterrarium.terrarium.engine.cli.ktui_remote:forget_cli")
+resume_cli = deferred("kohakuterrarium.cli.resume.resume:resume_cli")
+attach_cli = deferred("kohakuterrarium.terminal.launch.ktui_remote:attach_cli")
+forget_cli = deferred("kohakuterrarium.terminal.launch.ktui_remote:forget_cli")
 opened_running = deferred("kohakuterrarium.cli.entry.beside:opened_running")
 run_web_server = deferred("kohakuterrarium.serving.web:run_web_server")
 native_window_available = deferred(
