@@ -202,8 +202,10 @@ export const answerActions = {
   async takeAnswerBack(eventId) {
     const entry = this._answers?.get(eventId)
     if (!entry) return
-    // A message that waits at the server may carry it.
-    if (!entry.answer.ended && this.queuedMessagesByTab[entry.tab]?.some((row) => row.waitsFor)) {
+    // The server may hold it for a machine, by itself or with a message that waits.
+    const elsewhere = entry.waited && !!this.machineOfTab(entry.tab)
+    const carried = this.queuedMessagesByTab[entry.tab]?.some((row) => row.waitsFor)
+    if (!entry.answer.ended && (elsewhere || carried)) {
       try {
         await terrariumAPI.withdrawAnswer(this._instanceGraphId, entry.tab, eventId)
       } catch (err) {

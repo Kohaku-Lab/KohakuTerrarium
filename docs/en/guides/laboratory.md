@@ -680,8 +680,9 @@ What you send to a creature or channel on a worker that hangs or is away is not
 lost. A note says that the message waits, and it arrives once, in order, when the
 worker answers again or is back, also when you have closed the page. While the
 worker is away the chat shows its creatures as `away`, and your message above
-the text box, where you can take it back. An answer you give to a question meanwhile waits in the
-same way and counts before what you wrote after it. When the session goes on on another
+the text box, where you can take it back. An answer you gave to a question before the
+worker was known to be away waits in the same way and counts before what you wrote after it; a question
+that is still open can be answered once the worker is back. When the session goes on on another
 worker, the message arrives there. It waits at the host for as long as it takes,
 also over a restart of the host, and the chat shows since when. It is sent with
 the rights your account has when it goes out, and it is gone when you delete the session. On a worker with an older
