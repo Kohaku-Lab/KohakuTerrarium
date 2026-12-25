@@ -156,7 +156,7 @@ kt-link ask user --id q_1a2b3c --close "take the blue one"
 - 它加进来的生物在它离开后仍然留着。
 - KT 不统计也不限制共生者和生物之间的消息数。两个有消息就回的 Agent 能一直互相忙下去，告诉它们什么时候停。
 
-要移出某个共生者，用**连接 Claude Code、Codex、agy…**下面的列表、ktui 的 `/invite`，或 `kt link list` 加 `kt link remove NAME`。之后它的密钥再也打不开任何东西。
+要移出某个共生者，用**连接 Claude Code、Codex、agy…** 下面的列表、ktui 的 `/invite`，或 `kt link list` 加 `kt link remove NAME`。之后它的密钥再也打不开任何东西。
 
 ## 做客结束了，或看起来结束了
 
