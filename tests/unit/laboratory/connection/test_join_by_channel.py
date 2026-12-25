@@ -195,6 +195,13 @@ async def test_two_sessions_of_one_machine_hear_the_same_channel_of_another():
                 assert read_by(one).count(text) == 1
             whole = {tom.graph_id, lea.graph_id, out.graph_id}
             assert record_of(service).team_of(service, tom.graph_id) == whole
+            # The page names the team by any of its parts.
+            for part in (lea, out):
+                said = f"{text}, by {part.name}"
+                await service.send_channel_message(part.graph_id, "plan", said)
+                for one in (lea, out):
+                    await wait_until(lambda: said in read_by(one), timeout=10)
+                    assert read_by(one).count(said) == 1
 
         await both_hear("in two sessions")
         kim = await engines["w1"].add_creature(AgentConfig(name="kim"))
@@ -216,7 +223,8 @@ async def test_two_sessions_of_one_machine_hear_the_same_channel_of_another():
         rest = whole - {lea.graph_id}
         assert record_of(service).team_of(service, tom.graph_id) == rest
         await service.send_channel_message(tom.graph_id, "plan", "to one")
-        await wait_until(lambda: "to one" in read_by(out), timeout=10)
+        await service.send_channel_message(out.graph_id, "plan", "to one again")
+        await wait_until(lambda: "to one again" in read_by(out), timeout=10)
         assert "to one" not in read_by(lea)
 
         await service.disconnect(tim.creature_id, out.creature_id, channel="plan")
