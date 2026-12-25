@@ -15,7 +15,7 @@ TOLD_APART = frozenset("button link combobox textbox tab".split())
 WHOLE = frozenset("button link checkbox radio switch menuitem option".split())
 # Going into one of these is told with its name; an article is read from its own beginning.
 AROUND = frozenset(
-    "region group form dialog radiogroup toolbar tabpanel navigation".split()
+    "region group form dialog document radiogroup toolbar tabpanel navigation".split()
 )
 
 
