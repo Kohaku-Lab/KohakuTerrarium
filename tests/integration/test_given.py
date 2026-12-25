@@ -191,6 +191,38 @@ async def test_what_a_creature_changes_is_its_own_copy(tmp_path):
     assert places(2) == [again], "a repeated turn says the same"
 
 
+async def test_a_fork_works_on_a_copy_of_its_own(tmp_path):
+    """Its model is told the place in the session it comes from, as before the fork."""
+    llm, sessions = ScriptedLLM(["Yes."]), tmp_path / "sessions"
+    config, work = _config("asked"), tmp_path / "work"
+    work.mkdir()
+    config.pwd_guard = "block"
+    config.tools = [ToolConfigItem(name=name) for name in ("read", "write", "bash")]
+    async with Terrarium(session_dir=str(sessions)) as engine:
+        one = await engine.add_creature(config, llm=llm, pwd=str(work))
+        await one.agent.run([{"type": "text", "text": "Work on it."}, _file("birds")])
+        store = one.agent.session_store
+        await store.run(store.checkpoint)
+        [told] = (Path(store.artifacts_dir) / "given_copies").rglob("list.txt")
+        last = store.get_events("asked")[-1]["event_id"]
+        child = sessions / "again.kohakutr"
+        store.fork(str(child), at_event_id=last).close()
+    calls = [
+        f"[/read]\n@@path={told}\n[read/]",
+        f"[/write]\n@@path={told.as_posix()}\nfish\n[write/]",
+        f"[/bash]\n@@command=echo and more >> '{told.as_posix()}'\n[bash/]",
+    ]
+    llm = ScriptedLLM([ScriptEntry(one) for one in (*calls, "Done.")])
+    async with await Terrarium.resume(str(child), llm=llm) as engine:
+        [again] = engine.list_creatures()
+        await again.agent.run("Go on.")
+        own = Path(again.agent.session_store.artifacts_dir)
+    assert json.dumps(str(told))[1:-1] in json.dumps(llm.call_log[0])
+    assert told.read_text() == "birds"
+    [changed] = (own / "given_copies").rglob("list.txt")
+    assert changed.read_text().split() == ["fish", "and", "more"]
+
+
 async def test_a_model_that_hears_gets_a_sound_until_its_service_refuses(
     tmp_path, monkeypatch
 ):
