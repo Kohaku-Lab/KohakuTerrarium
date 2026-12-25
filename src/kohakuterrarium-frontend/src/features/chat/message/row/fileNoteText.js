@@ -22,7 +22,8 @@ export function fileNoteText(t, note) {
   if (note.kind === "picture_left_out") {
     const named = { service: note.service, count: note.count, agent: note.subagent }
     const by = note.side ? "Side" : note.subagent ? "By" : ""
-    const left = t(`chat.fileNote.pictureLeftOut${by}`, named)
+    const key = note.sound ? "soundLeftOut" : `pictureLeftOut${by}`
+    const left = t(`chat.fileNote.${key}`, named)
     return [left, refusalReason(t, note)].filter(Boolean).join(" ")
   }
   if (note.kind === "mcp_missing") {
@@ -47,6 +48,10 @@ export function fileNoteText(t, note) {
       ...note,
       ...sizes,
     })
+  }
+  if (note.kind === "request_cut") {
+    const sizes = { size: note.size.toLocaleString(), room: note.room.toLocaleString() }
+    return t("chat.fileNote.requestCut", { ...note, ...sizes })
   }
   if (note.kind === "calls_as_text") return t("chat.fileNote.callsAsText", { model: note.model })
   if (note.kind === "folder_gone") return t("chat.fileNote.folderGone", { folder: note.folder })

@@ -261,6 +261,8 @@ Query 參數：
 | `creature` | str |（無）| 只列有這個名字的生物的工作階段。 |
 | `gems` | bool | `true` | `false` 會略過 Gems 自己住的工作階段。 |
 | `refresh` | bool | `false` | 強制重建索引。 |
+| `hidden` | bool | `true` | `false` 會略過使用者隱藏、而且沒有在執行也沒有在提問的工作階段。 |
+| `pinned_first` | bool | `false` | 釘選的工作階段排在前面，其中的順序照要求的排序。 |
 | `project` | str | （無） | 只列這個專案 id 的工作階段（見 [專案](#專案-projects)）；`none` = 沒有工作資料夾的工作階段。 |
 
 Response：
@@ -289,6 +291,14 @@ Side effect：索引在第一次請求或 30 秒過後會重建。
 或 `null`。啟用多使用者驗證時，列表只讀取目前使用者自己的工作階段目錄。
 
 有 `search` 時，回應帶有 `unread`：還有幾個工作階段說過的話沒有讀過；用 `read=true` 再問，直到它是 0。因為說過的話而找到的列帶有 `said`：`{"text", "agent", "turn"}`，也就是那個地方，否則是 `null`。
+
+`hidden=false` 時，回應帶有 `hidden`：因此略過了幾個工作階段。
+
+### `GET`、`PUT /api/sessions/marks`
+
+目前使用者釘選與隱藏的工作階段，以名稱表示：`{"pinned": [str, ...], "hidden": [str, ...]}`。兩者都回傳它。
+
+- `PUT` 的 Body：`{"names": [str, ...], "pinned": bool, "hidden": bool}`。只會改變有送出的欄位。分布在多台機器上的工作階段，要給出所有部分的名稱。
 
 ### `GET /api/sessions/choices`
 
@@ -475,7 +485,7 @@ Side effect：未建索引的事件會索引起來 (冪等)；代理執行中會
 
 #### `GET` / `PUT /api/sessions/{session_id}/creatures/{creature_id}/memory`
 
-生物記憶裡的筆記，新的在前：`{"notes": [{"name", "text", "where", "by", "at", "change_id", "secret", "after_web"}]}`。`by` 是 `creature`、`user`，或舊工作階段留下的 `earlier`；團隊與保留的筆記還可能是 `creature:<name>`，保留的檔案被手動編輯過則是 `outside`；`secret` 是 `masked`（金鑰已被遮住）或 `maybe`（文字裡可能有密碼），`after_web` 表示寫下它之前讀過網路內容。`where` 是 `session`、`team` 或 `kept`。筆記之外，`kept` 說明誰共用保留的筆記、放在哪個資料夾：`{"kind": "project" | "creature" | "folder", "name", "path", "unread", "former"}`，不能保留時為 `null`。`unread` 是讀不了的檔名，`former`（`[{"name", "folder", "notes"}]`）是旁邊資料夾已經不在的專案（只在這個專案沒有保留的筆記時），`POST .../memory/take-over` 帶 `{"folder"}` 就接過它的筆記；`team` 為 true 表示圖裡有其他生物會看到團隊筆記。
+生物記憶裡的筆記，新的在前：`{"notes": [{"name", "text", "where", "by", "at", "change_id", "secret", "after_web", "earlier"}]}`。`by` 是 `creature`、`user`，或舊工作階段留下的 `earlier`；團隊與保留的筆記還可能是 `creature:<name>`，保留的檔案被手動編輯過則是 `outside`；`secret` 是 `masked`（金鑰已被遮住）或 `maybe`（文字裡可能有密碼），`after_web` 表示寫下它之前讀過網路內容。`where` 是 `session`、`team` 或 `kept`。筆記之外，`kept` 說明誰共用保留的筆記、放在哪個資料夾：`{"kind": "project" | "creature" | "folder", "name", "path", "unread", "former"}`，不能保留時為 `null`。`unread` 是讀不了的檔名，`former`（`[{"name", "folder", "notes"}]`）是旁邊資料夾已經不在的專案（只在這個專案沒有保留的筆記時），`POST .../memory/take-over` 帶 `{"folder"}` 就接過它的筆記；`team` 為 true 表示圖裡有其他生物會看到團隊筆記。`earlier` 為 true 表示筆記以前寫過別的內容，`gone`（`[{"name", "where", "by", "at"}]`）是已刪除的筆記；`GET .../memory/earlier?name=&where=` 取得兩者以前的內容，新的在前：`{"texts": [...]}`。`PUT` 的回答裡，`stale`（`[{"words", "name", "where"}]`）是還寫著被換掉內容的其他筆記。
 
 `PUT` 接受 `{"name", "text", "base", "where"}` 並回傳筆記；工作階段的筆記以 `"where": "team"` 或 `"kept"` 儲存就會移過去；`text: null` 刪除該筆記。帶上 `base`（你編輯的那一版的 `change_id`，新筆記用 `""`）時，若筆記在那之後改過就不動它，並放在 `conflict` 回傳；不帶則一律儲存。不能用的名字回 400。`GET` / `PATCH .../scratchpad` 仍以 `{key: value}` 的形式可用。
 

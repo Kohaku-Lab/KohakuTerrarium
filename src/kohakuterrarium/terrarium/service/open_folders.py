@@ -116,7 +116,7 @@ def closed_message(folders: Sequence[str], where: str = "this server") -> str:
     """What to tell a caller whose folder is not open; ``folders`` are the open ones."""
     if folders:
         choice = ", ".join(folders)
-        what = f"This folder is not open to your account. Choose one of these: {choice}"
+        what = f"Your account cannot use this folder. Choose one of these: {choice}"
     else:
         what = f"No folder on {where} is open to your account"
     return f"{what}. An administrator can name more folders in the account list."

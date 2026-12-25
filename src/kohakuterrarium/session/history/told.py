@@ -50,7 +50,8 @@ def told_message(event: dict[str, Any], include_metadata: bool) -> dict[str, Any
     return message
 
 
-def _job(event: dict[str, Any]) -> str:
+def job_of(event: dict[str, Any]) -> str:
+    """The job a recorded event is about; empty for one that is about none."""
     return str(event.get("call_id") or event.get("job_id") or "")
 
 
@@ -88,7 +89,9 @@ def told_once(
     if not rows:
         return events
     ended = ended_jobs(rows)
-    returned = {_job(e) for e in events if e.get("type") == "tool_result" and counts(e)}
+    returned = {
+        job_of(e) for e in events if e.get("type") == "tool_result" and counts(e)
+    }
     untold = returned - ended
     told = {job for row in rows for job in (*row["jobs"], *row["running"])}
     # Calls written in the text of an answer have no message of their own.
@@ -99,14 +102,15 @@ def told_once(
         for job in (*row["jobs"], *row["running"])
     }
     in_text = {
-        str(event.get("tool_call_id") or _job(event))
+        str(event.get("tool_call_id") or job_of(event))
         for event in events
-        if event.get("type") == "tool_call" and _job(event) in told - untold - answered
+        if event.get("type") == "tool_call"
+        and job_of(event) in told - untold - answered
     }
     kept = []
     for event in events:
         kind = event.get("type")
-        if kind == "tool_result" and _job(event) in ended:
+        if kind == "tool_result" and job_of(event) in ended:
             continue
         if (
             kind == JOB_TOLD
@@ -158,6 +162,7 @@ __all__ = [
     "JOB_TOLD",
     "ended_jobs",
     "in_call_order",
+    "job_of",
     "place_ahead",
     "running_words",
     "told_message",

@@ -7,7 +7,7 @@ Function signatures supply names, descriptions, schemas, and optional tool conte
 import asyncio
 import inspect
 from collections.abc import Iterable
-from typing import Any, Callable, get_type_hints
+from typing import Any, Callable, Mapping, get_type_hints
 
 from pydantic import PydanticSchemaGenerationError, PydanticUserError, TypeAdapter
 
@@ -75,8 +75,12 @@ class FunctionTool(BaseTool):
         url_arguments: Iterable[str] = (),
         network_hosts: Iterable[str] = (),
         network_access: bool = False,
+        path_arguments: Mapping[str, str] | None = None,
+        touches: Callable[[dict[str, Any]], Iterable[tuple[str, Any]]] | None = None,
     ) -> None:
         super().__init__()
+        self.path_arguments = dict(path_arguments or {})
+        self._touches = touches
         self.url_arguments = _names(url_arguments)
         self.network_hosts = _names(network_hosts)
         self.network_access = bool(network_access)
@@ -93,6 +97,16 @@ class FunctionTool(BaseTool):
     @property
     def tool_name(self) -> str:
         return self._name
+
+    @property
+    def says_more(self) -> bool:
+        """Whether ``touches`` was given for the function."""
+        return self._touches is not None
+
+    def touches(
+        self, args: dict[str, Any], context: ToolContext | None = None
+    ) -> Iterable[tuple[str, Any]]:
+        return self._touches(args) if self._touches is not None else ()
 
     @property
     def description(self) -> str:
@@ -155,11 +169,14 @@ def tool(
     url_arguments: Iterable[str] = (),
     network_hosts: Iterable[str] = (),
     network_access: bool = False,
+    path_arguments: Mapping[str, str] | None = None,
+    touches: Callable[[dict[str, Any]], Iterable[tuple[str, Any]]] | None = None,
 ) -> "FunctionTool | Callable[[Callable[..., Any]], FunctionTool]":
     """Return a function-backed tool through decorator or direct-call syntax.
 
-    ``url_arguments`` / ``network_hosts`` / ``network_access`` declare the
-    tool's network use, as the same-named :class:`BaseTool` attributes do.
+    ``path_arguments``, ``url_arguments``, ``network_hosts`` and ``network_access``
+    declare what the tool reaches, as the same-named :class:`BaseTool` attributes do;
+    ``touches`` is given the arguments and answers as :meth:`BaseTool.touches`.
     """
 
     def _wrap(f: Callable[..., Any]) -> FunctionTool:
@@ -171,6 +188,8 @@ def tool(
             url_arguments=url_arguments,
             network_hosts=network_hosts,
             network_access=network_access,
+            path_arguments=path_arguments,
+            touches=touches,
         )
 
     if fn is not None:

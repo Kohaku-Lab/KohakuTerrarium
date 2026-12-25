@@ -9,6 +9,8 @@ import yaml
 
 from kohakuterrarium.builtins.inputs.cli import CLIInput
 from kohakuterrarium.cli import run
+from kohakuterrarium.cli.task.given import Task
+from kohakuterrarium.cli.task.work import TaskRun
 
 pytest.importorskip("kohakutui")
 
@@ -253,12 +255,13 @@ async def test_a_screen_that_shows_questions_asks_and_a_task_does_not(
         for member in engine.list_creatures():
             gates[member.name] = member.agent.plugins.is_enabled("permgate")
 
-    async def task(agent, *_args):
-        gates["task"] = agent.plugins.is_enabled("permgate")
-        return 0
+    class Watched(TaskRun):
+        def __init__(self, engine, focus, task):
+            super().__init__(engine, focus, task)
+            gates["task"] = focus.agent.plugins.is_enabled("permgate")
 
     monkeypatch.setattr(ktui, "run_engine_with_ktui", screen)
-    monkeypatch.setattr(run, "_run_task", task)
+    monkeypatch.setattr(run, "TaskRun", Watched)
     team = _recipe(tmp_path / "team", root={}, worker={"triggers": TIMER})
     solo = tmp_path / "solo"
     solo.mkdir()
@@ -266,5 +269,5 @@ async def test_a_screen_that_shows_questions_asks_and_a_task_does_not(
 
     assert await _run(team, io_mode="ktui") == 0
     assert await _run(str(solo), io_mode="ktui", extra=[str(solo)]) == 0
-    assert await _run(str(solo), task="work") == 0
+    assert await _run(str(solo), task=Task("work")) == 0
     assert gates == {"root": True, "worker": True, "solo": True, "task": False}

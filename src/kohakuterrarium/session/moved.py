@@ -3,7 +3,7 @@
 from collections.abc import Mapping
 from typing import Any
 
-from kohakuterrarium.session.machines import NODE_KEY, is_of_worker
+from kohakuterrarium.session.machines.holder import NODE_KEY, is_of_worker
 from kohakuterrarium.utils.moved import follow, has_moved
 
 

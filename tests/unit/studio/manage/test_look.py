@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 
 from kohakuterrarium.session.pearls.record import new_version
 from kohakuterrarium.studio.identity.ui_prefs import save_prefs
+from kohakuterrarium.studio.manage.caller import Caller
 from kohakuterrarium.terrarium.service.direct import question_of
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from tests.helpers.waiting import wait_until
@@ -19,6 +20,10 @@ class _Refuses(ScriptedLLM):
         yield
 
 
+# The start of a day as KT writes it, also when midnight passes during a test.
+_TODAY = r"\d{4}-\d\d-\d\d"
+
+
 async def test_running_sessions_and_their_exchanges(desk):
     assert (await desk("kt_look")).text == "No session is running."
     creature = await desk.life.creature("helper", "My work")
@@ -29,7 +34,7 @@ async def test_running_sessions_and_their_exchanges(desk):
     assert listed.startswith(f'{desk.life.file_of(creature)} "My work" in ')
     assert "My work ready" in listed and "Ruby" not in listed
     one = (await desk("kt_look", at="My work")).text
-    assert "> hello\nAll done." in one
+    assert re.search(rf"> \[{_TODAY} \d\d:\d\d\] hello\nAll done\.", one)
     assert (await desk("kt_look", at=f"{creature.graph_id}/ghost")).failed
 
 
@@ -46,12 +51,19 @@ async def test_a_saved_session_is_read_without_running_it(desk):
     assert made in (await desk("kt_look", at=session_id)).text
     await desk("kt_change", action="stop", at=session_id)
     text = (await desk("kt_look", at=session_id)).text
-    assert "(saved, not running)" in text and "> hello\nAll done." in text
+    assert "(saved, not running)" in text
+    assert re.search(rf"> \[{_TODAY} \d\d:\d\d\] hello\nAll done\.", text)
     assert made in text
     assert desk.life.engine._session_stores == {}
     assert session_id in (await desk("kt_look", at="recent")).text
     assert session_id in (await desk("kt_look", search="hello")).text
     assert (await desk("kt_look", search="zebra")).text == "No saved session fits."
+    # What a Gems is told when it wakes: only what something happened in since.
+    caller, now = Caller("gem", "ruby", "Ruby"), datetime.now().timestamp()
+    for since, listed in ((now - 3600, True), (now + 3600, False)):
+        runs, new = await desk.manage.glance(caller, since)
+        assert runs == "No session is running."
+        assert session_id in new if listed else new == "- none"
 
 
 async def test_saved_sessions_are_listed_without_its_own_and_in_local_time(desk):

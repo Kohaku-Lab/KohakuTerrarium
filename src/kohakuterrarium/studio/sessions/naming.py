@@ -49,6 +49,8 @@ def persist_session_name(
     store = getattr(engine, "_session_stores", {}).get(session_id)
     if store is None:
         store = stores_for(service).get(session_id)
+    if store is None:
+        store = getattr(engine, "_restoring_stores", {}).get(session_id)
     if store is None or getattr(store, "_readonly", False):
         return
     try:
@@ -61,7 +63,20 @@ async def mark_name_chosen(
     service: "TerrariumService", session_id: str, node: str
 ) -> None:
     """Note on its machine that a person gave a session the name it has."""
-    args = {"session_id": session_id}
+    await _note_name(service, session_id, node)
+
+
+async def keep_suggested_name(
+    service: "TerrariumService", session_id: str, node: str
+) -> None:
+    """Write the name a session has, which nobody typed, into its file on a worker."""
+    await _note_name(service, session_id, node, chosen=False)
+
+
+async def _note_name(
+    service: "TerrariumService", session_id: str, node: str, **said: bool
+) -> None:
+    args = {"session_id": session_id, **said}
     try:
         if node == HOST_NODE:
             await ask_here(service, "sessions.name_chosen", **args)

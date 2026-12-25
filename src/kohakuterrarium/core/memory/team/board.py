@@ -56,6 +56,16 @@ class TeamBoard:
         record = self._records.get(name)
         return record.change if record is not None else None
 
+    def deleted(self) -> list[NoteChange]:
+        """The deletions of the notes that are gone."""
+        changes = [record.change for record in self._records.values()]
+        return [change for change in changes if change.text is None]
+
+    def was_changed(self, name: str) -> bool:
+        """Whether a note said something else before."""
+        record = self._records.get(name)
+        return record is not None and bool(record.after)
+
     def rows(self) -> list[dict[str, Any]]:
         """Everything another board needs to :meth:`join` this one."""
         return [record.to_row() for record in self._records.values()]

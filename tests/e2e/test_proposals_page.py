@@ -72,6 +72,11 @@ SCRIPT = [
         "response": _ask(title="Which pot?", options=["Clay", "Tin"], wait=True),
     },
     {"match": 'picked "Clay"', "response": "Clay holds it."},
+    {
+        "match": "Pick a lid",
+        "response": _ask(title="Which lid?", options=["Cork", "Glass"], wait=True),
+    },
+    {"match": 'picked "Cork"', "response": "Cork fits."},
     {"response": "I am ready."},
 ]
 CREATURE = """name: maple
@@ -204,9 +209,13 @@ def test_a_person_changes_and_takes_what_a_creature_hands_in(tmp_path, browser):
     with kt.serve(port=port) as server:
         page = look()
         whole = page.locator("[data-test=question-view]")
-        page.goto(f"{server.url}/?open=waiting")
-        page.get_by_text("Which name?").first.click(timeout=SHOWN)
+        # What a notification opens: that very question. The tab says how many there are.
+        [row] = [row for row in server.get("/api/sessions/open") if row["to_decide"]]
+        [asked] = row["questions"]
+        page.goto(f"{server.url}/?open=waiting/{asked['id']}/{row['id']}")
         whole.locator("[data-test=question-option-2]").wait_for(timeout=SHOWN)
+        titled = lambda: page.title().partition(")")[0]  # noqa: E731
+        assert (row["to_decide"], titled()) == (1, "(?1")
         phone = browser.new_page(
             viewport={"width": 390, "height": 844},
             locale="en-US",
@@ -219,6 +228,19 @@ def test_a_person_changes_and_takes_what_a_creature_hands_in(tmp_path, browser):
         page.locator("[data-test=rail-nav-waiting]").wait_for(
             state="detached", timeout=SHOWN
         )
+        assert "?" not in titled() and "!" not in titled()
+
+        # One that holds the creature up is led to where the conversation asks it, once.
+        composer = page.locator("[data-test=v2-composer-area] textarea")
+        composer.fill("Pick a lid")
+        composer.press("Enter")
+        page.locator("[data-test=rail-nav-lab]").click()
+        page.locator("[data-test=rail-nav-waiting]").click(timeout=SHOWN)
+        cork = page.locator("[data-test=question-option-1]:visible")
+        cork.wait_for(timeout=SHOWN)
+        assert cork.count() == 1
+        _press(cork)
+        page.get_by_text("Cork fits.").first.wait_for(timeout=SHOWN)
         assert errors == []
 
 

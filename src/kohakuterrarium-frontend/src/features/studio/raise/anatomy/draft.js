@@ -1,18 +1,23 @@
 /** What a creature comes to while its page holds changes that are not saved. */
 
+import { SCHEDULE } from "./schedule"
+
 const named = (list) => (list || []).map((one) => (typeof one === "string" ? one : one?.name))
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
 const isWaker = (tool) => tool?.type === "trigger"
 const isOn = (block) => block !== false && block?.enabled !== false
 
 const triggerFacts = (one) => {
-  const { interval, channel } = { ...one, ...(one.options || {}) }
+  const given = { ...one, ...(one.options || {}) }
+  const { interval, channel } = given
+  const times = SCHEDULE.filter((key) => given[key] != null).map((key) => [key, given[key]])
   return {
     type: one.type || "",
     name: one.name || "",
     interval: interval ?? null,
     channel: channel ?? null,
     prompt: one.prompt || "",
+    ...Object.fromEntries(times),
   }
 }
 

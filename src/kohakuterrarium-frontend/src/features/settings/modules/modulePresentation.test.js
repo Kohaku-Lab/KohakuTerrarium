@@ -88,6 +88,11 @@ describe("module settings translations", () => {
       expect(words, name).toBeTruthy()
       expect(moduleDescription({ type, name, description: "English" }, tFor("zh-CN"))).toBe(words)
     }
+    // A project may call its own sub-agent as a built-in one is called.
+    const critic = { type: "subagent", name: "critic", description: "Checks our recipes" }
+    const from = (kind) => moduleDescription({ ...critic, origin: { kind } }, tFor("zh-CN"))
+    expect(from("builtin")).toBe(messages["zh-CN"]["settings.moduleInfo.subagent.critic"])
+    expect(from("project")).toBe(critic.description)
     expect(layout.fields.backend).toMatchObject({
       label: "Author's label",
       doc: "Author's help",

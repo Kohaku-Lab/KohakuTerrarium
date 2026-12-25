@@ -11,7 +11,12 @@ import { workForScope } from "@/features/attention/store/attention"
 
 vi.mock("@/platform/api/api", async (original) => {
   const actual = await original()
-  const input = { sendInput: vi.fn(), waitingInput: vi.fn(), withdrawInput: vi.fn() }
+  const input = {
+    sendInput: vi.fn(),
+    waitingInput: vi.fn(),
+    withdrawInput: vi.fn(),
+    withdrawAnswer: vi.fn(),
+  }
   return { ...actual, terrariumAPI: { ...actual.terrariumAPI, ...input } }
 })
 import { terrariumAPI } from "@/platform/api/api"
@@ -266,6 +271,7 @@ describe("a session while its machine is away", () => {
       return { waiting }
     })
     terrariumAPI.waitingInput.mockReset().mockImplementation(async () => ({ inputs: [...held] }))
+    terrariumAPI.withdrawAnswer.mockReset().mockResolvedValue({ withdrawn: true })
     terrariumAPI.withdrawInput.mockReset().mockResolvedValue({ withdrawn: true })
     chat.tabs = ["alice"]
     chat.activeTab = "alice"
@@ -341,6 +347,38 @@ describe("a session while its machine is away", () => {
     frame({ type: "user_input", content: "Go on with this", pending_id: input.event_id })
     expect(queue()).toEqual([])
     expect(texts().at(-1)).toBe("Go on with this")
+  })
+
+  it("gives a message the answer before it to carry, until that is taken back", async () => {
+    chat._instanceGraphId = "graph_1"
+    connect()
+    last().onopen()
+    const asked = { role: "ui_event", eventId: "ev_1", interactive: true, viaWidget: true }
+    chat.messagesByTab.alice = [{ id: "w1", ...asked, payload: { prompt: "Which colour?" } }]
+    chat.submitUIReply("alice", "ev_1", "submit", { text: "Green" })
+    const [sent] = last()
+      .send.mock.calls.map(([one]) => JSON.parse(one))
+      .slice(-1)
+    last().onclose(LOST)
+    cluster.$patch(AWAY)
+    await flush()
+
+    await chat.send("and a boat", { tab: "alice" })
+    const [, , input] = terrariumAPI.sendInput.mock.calls.at(-1)
+    // Under the id it went out with, so that the machine takes it once.
+    expect(input.answers).toMatchObject([
+      { type: "widget_msg", event_id: "ev_1", data: { text: "Green" }, confirm: sent.confirm },
+    ])
+    expect(sent.confirm).toBeTruthy()
+
+    terrariumAPI.withdrawAnswer.mockRejectedValueOnce(new Error("no connection"))
+    await chat.takeAnswerBack("ev_1")
+    expect(Object.keys(chat.answersOut)).toEqual(["ev_1"])
+    await chat.takeAnswerBack("ev_1")
+    expect(terrariumAPI.withdrawAnswer).toHaveBeenLastCalledWith("graph_1", "alice", "ev_1")
+    expect(chat.answersOut).toEqual({})
+    await chat.send("more", { tab: "alice" })
+    expect(terrariumAPI.sendInput.mock.calls.at(-1)[2].answers).toBeUndefined()
   })
 
   it("shows a message once that was sent again after its answer was lost", async () => {

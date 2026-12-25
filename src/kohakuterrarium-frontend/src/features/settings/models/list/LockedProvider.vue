@@ -5,7 +5,7 @@
         <span class="kt-text-body text-warm-700 dark:text-warm-200 [overflow-wrap:anywhere]">{{ group.label }}</span>
         <span v-if="group.models.length" class="inline-flex items-center gap-1 kt-text-caption text-warm-500">{{ t("settings.models.howMany", { count: group.models.length }) }}<span :class="open ? 'i-carbon-chevron-up' : 'i-carbon-chevron-down'" /></span>
       </component>
-      <KButton size="sm" data-connect @click="emit('configure', group.name)">{{ t(group.signIn ? "settings.models.signIn" : "settings.models.addKey") }}</KButton>
+      <KButton size="sm" :aria-label="`${t(group.signIn ? 'settings.models.signIn' : 'settings.models.addKey')}: ${group.label}`" data-connect @click="emit('configure', group.name)">{{ t(group.signIn ? "settings.models.signIn" : "settings.models.addKey") }}</KButton>
     </div>
     <OlderPackage v-if="group.newer" :provider="group" class="px-4 pb-2" />
     <div v-if="open" class="border-t border-[var(--v2-line)] divide-y divide-[var(--v2-line)]">

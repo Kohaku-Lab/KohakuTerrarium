@@ -2,9 +2,9 @@
  * Vite plugin that keeps the icons the first screen does not draw out of its stylesheet.
  *
  * Every icon is a picture inside the utilities sheet. Those whose class no script of the
- * first screen names go to a sheet `icons-…`. `index.html` names it as one that is needed
- * later, right before the utilities, and `platform/pageVersion/laterIcons.js` loads it.
- * Scripts that name the utilities get the name of the smaller sheet.
+ * first screen names go to a sheet `icons-…`. `index.html` only names it, right before the
+ * utilities, and `platform/pageVersion/laterIcons.js` loads it. Scripts that name the
+ * utilities get the name of the smaller sheet.
  */
 
 import { posix } from "node:path"
@@ -58,7 +58,7 @@ function firstCode(bundle) {
 export function namePage(html, old, first, later) {
   const link = new RegExp(`<link[^>]*href="([^"]*)${old}"[^>]*>`)
   return html.replace(link, (tag, base) => {
-    const hint = `<link rel="prefetch" as="style" crossorigin data-later href="${base}${later}">`
+    const hint = `<link rel="later" crossorigin data-later href="${base}${later}">`
     return `${hint}\n    ${tag.replace(old, first)}`
   })
 }

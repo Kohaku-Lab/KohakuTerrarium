@@ -24,6 +24,14 @@ def test_what_the_user_set_is_in_it_and_nothing_empty():
     assert set(RHYTHM) == set(RHYTHMS)
 
 
+def test_other_gems_are_named_only_where_there_are_some():
+    gem = Gem(id="ruby", name="Ruby")
+    assert "Other Gems" not in prompt(gem, "")
+    assert "look after this KT too: Jade, Opal." in prompt(
+        gem, "", others=["Jade", "Opal"]
+    )
+
+
 def test_it_is_the_same_at_every_wake():
     gem = Gem(id="ruby", name="Ruby")
     before = prompt(gem, "C:/own")

@@ -35,7 +35,7 @@ from kohakuterrarium.session.history.prefix_window import (
 )
 from kohakuterrarium.session.history.raw import select_raw_history_prefix
 from kohakuterrarium.session.history.subagent_calls import as_function_calls
-from kohakuterrarium.session.history.told import JOB_TOLD
+from kohakuterrarium.session.history.told import JOB_TOLD, job_of
 
 
 def summary_tells_answer(
@@ -233,14 +233,14 @@ def prepare_before_last_answer(
         or _is(e, JOB_TOLD)
         and (e.get("ahead") or e["metadata"].get("delivered"))
     }
-    calls = {_job(e) for e in events if _is(e, "tool_call") and e["event_id"] < start}
+    calls = {job_of(e) for e in events if _is(e, "tool_call") and e["event_id"] < start}
     before = [
         event
         for event in events
         if event.get("event_id", 0) < start
         or event.get("event_id") in joined
         or _is(event, "tool_result")
-        and _job(event) in calls
+        and job_of(event) in calls
     ]
     messages = replay_context(
         before, view, source.cutoff, None, refuse_stand_ins(replay_with_settled_tools)
@@ -281,7 +281,3 @@ def prepare_before_last_answer(
 
 def _is(event: dict, kind: str) -> bool:
     return event.get("type") == kind and type(event.get("event_id")) is int
-
-
-def _job(event: dict) -> str:
-    return str(event.get("call_id") or event.get("job_id") or "")

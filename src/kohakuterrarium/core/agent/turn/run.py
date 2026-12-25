@@ -17,9 +17,15 @@ from kohakuterrarium.errors import (
     WrongLoopError,
 )
 from kohakuterrarium.core.event_inbox import EventEnvelope, TurnOutcome
-from kohakuterrarium.core.events import TriggerEvent, create_user_input_event
+from kohakuterrarium.core.events import (
+    EventType,
+    TriggerEvent,
+    create_user_input_event,
+)
+from kohakuterrarium.core.outage import go_on_event
 from kohakuterrarium.core.turn import (
     FollowUpCapture,
+    ReplyCapture,
     TurnCapture,
     TurnEnded,
     TurnEvent,
@@ -34,6 +40,8 @@ logger = get_logger(__name__)
 _INTERRUPT_GRACE_S = 10.0
 # How often a waiting caller is asked whether it has waited enough.
 _ASK_EVERY_S = 5.0
+# The trigger that has a message answered whose turn was stopped for another request.
+STILL_WAITS = "still_waits"
 
 
 def _event_correlation(event: TriggerEvent) -> str | None:
@@ -397,11 +405,55 @@ class AgentTurnMixin:
                     continue
         return None
 
-    async def _interrupt_follow_up_turn(self) -> None:
-        """Interrupt the turn now running, if any, and let it unwind."""
-        if self._consumer_quiescent.is_set():
-            return
+    def _stop_for(self, request: EventEnvelope | None) -> bool:
+        """Stop the running turn for ``request``, or for work that followed from one.
+
+        What others said to that turn is answered in the next one. False when the turn
+        is all theirs: then it goes on.
+        """
+        run = self._active_event_run or []
+        others = [
+            env
+            for env in run
+            if env is not request
+            and not env.withdrawn
+            and env.event.type != EventType.TOOL_COMPLETE
+        ]
+        if run and len(others) == len(run):
+            return False
+        done = {id(env) for env in run[: self._answered_events]}
+        self._event_inbox.put_front(
+            [
+                self._still_waits(env, request)
+                for env in others
+                if id(env) not in done and self._running
+            ]
+        )
         self._interrupt_active_turn()
+        return True
+
+    def _still_waits(
+        self, env: EventEnvelope, request: EventEnvelope | None
+    ) -> EventEnvelope:
+        """What has the model answer ``env``, whose turn is stopped for ``request``."""
+        asked = self._quote_event(request.event) if request else ""
+        gone = f' "{asked}"' if asked else ""
+        said = self._quote_event(env.event)
+        text = f"[The request{gone} is no longer waited for and was stopped. "
+        text += "Do not return to it. Answer what was said meanwhile"
+        text += f': "{said}"]' if said else ".]"
+        capture = env.capture if isinstance(env.capture, ReplyCapture) else None
+        if capture is not None:
+            capture.mark_queued()
+        event = go_on_event(
+            STILL_WAITS, text, "a message that joined a stopped request is answered"
+        )
+        return EventEnvelope(event, capture=capture)
+
+    async def _interrupt_follow_up_turn(self) -> None:
+        """Interrupt the turn now running, if it is of this work, and let it unwind."""
+        if self._consumer_quiescent.is_set() or not self._stop_for(None):
+            return
         try:
             await asyncio.wait_for(self._consumer_quiescent.wait(), _INTERRUPT_GRACE_S)
         except asyncio.TimeoutError:
@@ -441,9 +493,9 @@ class AgentTurnMixin:
                     f"Agent {self.config.name!r} is not running — "
                     "start() it before injecting input"
                 )
-            future.set_result(TurnOutcome(status="rejected", was_primary=False))
+            env.resolve("rejected")
         elif getattr(self, "_paused", False):
-            future.set_result(TurnOutcome(status="rejected", was_primary=False))
+            env.resolve("rejected")
         else:
             self._put_in_inbox(env)
         return env
@@ -456,9 +508,9 @@ class AgentTurnMixin:
         self._event_inbox.withdraw(env)
         active = getattr(self, "_active_event_run", None) or []
         if not any(item is env for item in active):
-            env.future.set_result(TurnOutcome(status="interrupted", was_primary=False))
+            env.resolve("interrupted")
             return
-        self._interrupt_active_turn()
+        self._stop_for(env)
 
         async def finish():
             try:

@@ -72,10 +72,39 @@ src/kohakuterrarium-frontend/src/
 `provideSessionV2` 把会话的 context (`features/session/model/sessionContext.js`) 交给每个部分：instance、当前页面，以及打开
 小工具或侧边视图的函数。
 
+## 对话只有一个栏位组件
+
+所有显示对话的地方都用 `features/chat/column/ChatTranscript.vue` 画消息，旁边的 `useConversation.js` 负责加载消息、较早的页面和记录的
+细节。消息的显示、加载或滚动要修，只在这里修一次。
+
+| 部分 | 用途 |
+| --- | --- |
+| `ChatColumn.vue` | 打开的会话：对话、问题、队列和输入框。会话页面、两栏聊天、工作区、图上的节点、Studio 的对话、手机和 VS Code 都用它 |
+| `SavedConversation.vue` | 历史里的会话，只能阅读，桌面和手机共用 |
+| `features/session/side/ConversationPeekSide.vue` | 在聊天旁边看另一段对话 |
+
+`features/chat/transcript/` 决定挂载哪些行、怎么跟着结尾、读到哪里，以及怎么加载较早的消息。某一处的行需要不同的样子时，传入
+`draw(row, message, context)`，不加开关。会话的输入框是 `features/session/chat/ChatComposer.vue`。
+
 ## 文件放哪里
 
 文件放在它所属主题的 feature 里。`design/` 放没有主题的部件，`platform/` 放每个 feature 都需要、但不认识任何 feature 的东西。
 `platform` 只 import `platform`；`design` 只 import `design` 与 `platform`。一个文件夹大约最多 25 个文件，超过前先按主题拆开。
+
+## 屏幕阅读器听到什么
+
+`platform/announce/` 会主动说出发生的事，其他的靠名称。`tests/helpers/ears.py` 读取浏览器的无障碍树，列出说不清楚的地方；
+`tests/e2e/` 里网页和手机的流程每到一站都会调用它，预期什么都没有。
+
+- 每个按钮、输入框、标签页、图片和对话框都有页面语言的名称。同一处的两个同类元素要有两个名称：行里的按钮要说是哪一行的
+  （`aria-describedby`，或把那个东西的名称放进自己的名称）。
+- 先说名称，再说它是什么、状态如何、有什么新的：`design/stateWords.js` 的 `rowWords`。
+- 有意义的颜色、圆点或图标也要有文字。纯装饰的加 `aria-hidden`；`ElIcon` 会自动隐藏（`platform/announce/heardParts.js`）。
+- 和名称相同的提示文字不会再读一次，由同一个文件处理。
+- `platform/announce/say.js` 的 `say(text)` 会排队等候，`{ urgent: true }` 会打断：只用在问题、批准和拒绝。
+- 进行中的回答按整段说出，长段落分成句子，代码和表格一次说完（`features/session/chat/spokenPieces.js`）。一直没有内容时，
+  偶尔会说仍在进行。
+- 一个页面只有一个 `main`。叠在上面的东西打开时取得焦点，关闭时交还。
 
 ## 文字大小
 

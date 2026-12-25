@@ -43,10 +43,11 @@ More for a step, seldom needed: "unless", a control or a list of them: when one 
 the control of the step is not, it is left out. "done", what ends it, when it is not what
 stands behind the name: click, filled, gone (something was chosen and it went away), next (a button on the note)."""
 _SHOW = (
-    "## The user has KT open now\n\nWhen they ask how to do something, show it before you "
-    "answer: call kt_point with steps, each a control of these and a text of yours in "
-    "{language}, which calls the control what stands on it (the words in quotes behind "
-    "its name), one for each thing they press or fill in, until what they want "
+    "## The user has KT open now\n\nWhen they want something here, or ask how to do it, "
+    "and kt_set does not do it, only they can press it: do not describe it or offer to do "
+    "it, show it before you answer. Call kt_point with steps, each a control of these and "
+    "a text of yours in {language}, which calls the control what stands on it (the words "
+    "in quotes behind its name), one for each thing they press or fill in, until what they want "
     "works and not only to the first save. It frames them one after the other in their "
     "page, across parts of it too. Then one sentence that it is there is enough; "
     "without the call nothing is marked, so do not say it is."
@@ -77,6 +78,8 @@ _NOT_OPEN = (
     "there say the steps in words, with the names the page has."
 )
 
+
+_NOTHING_YET = "Nothing is marked yet: call kt_point again with all steps"
 
 _LINKED = re.compile(r"/\?open=([\w/-]*\w)")
 _BESIDE = (
@@ -122,9 +125,22 @@ def _steps(here: Here, given: Any) -> list[dict[str, Any]]:
     steps: list[dict[str, Any]] = []
     for number, step in enumerate(given, 1):
         if isinstance(step, Mapping):
-            step = {**step, "control": _whose(str(step.get("control") or ""), steps)}
+            name = _with_colon(str(step.get("control") or ""))
+            step = {**step, "control": _whose(name, steps)}
         steps.append(_step(here, number, step))
     return steps
+
+
+def _with_colon(name: str) -> str:
+    """``way.open.home`` as ``way.open:home``, when there is such a control."""
+    if name in controls():
+        return name
+    fitting = [
+        one for one in controls() if one.endswith(":") and name.startswith(one[:-1])
+    ]
+    one = max(fitting, key=len, default="")
+    behind = name[len(one) :] if one and name[len(one) - 1 :][:1] == "." else ""
+    return one + behind if behind else name
 
 
 def _whose(name: str, before: list[dict[str, Any]]) -> str:
@@ -193,7 +209,8 @@ def _named(here: Here, number: int, name: Any) -> Control:
     control = parts.get(name) if parts else control_of(name)
     if control is None and (whose := controls().get(f"{name.rstrip(':')}:")):
         raise InvalidRequestError(
-            f"Step {number}: {whose.name} needs a name behind it. {whose.what}"
+            f"Step {number}: {whose.name} needs a name behind it, written "
+            f"{whose.name}NAME. {whose.what}"
         )
     if control is None:
         known = [*parts, *(c.name for c in controls().values())]
@@ -214,7 +231,10 @@ def _named(here: Here, number: int, name: Any) -> Control:
 async def point(service: Any, reach: Reach, args: dict[str, Any]) -> Outcome:
     """Show the user where to do something, in the page they have open."""
     here = Here(service, reach)
-    steps = await asyncio.to_thread(_steps, here, args.get("steps"))
+    try:
+        steps = await asyncio.to_thread(_steps, here, args.get("steps"))
+    except InvalidRequestError as exc:
+        raise InvalidRequestError(f"{str(exc).rstrip('.')}. {_NOTHING_YET}") from exc
     pages = pages_of(as_engine(service))
     page = pages.front()
     shown = await pages.show(steps)
@@ -238,6 +258,12 @@ def _link(guide: Guide) -> str:
 def has_page(service: Any) -> bool:
     """Whether the user has a page of KT open."""
     return service is not None and pages_of(as_engine(service)).front() is not None
+
+
+def page_language(service: Any) -> str:
+    """The language of the page the user has open; empty without one."""
+    page = service and pages_of(as_engine(service)).front()
+    return page.language if page else ""
 
 
 async def ways_to_show(here: Here, entries: list[Entry]) -> str:
@@ -402,4 +428,11 @@ def _last(guide: Guide | None) -> list[str]:
     return [f"The last guide you showed: {state}"]
 
 
-__all__ = ["beside_a_link", "has_page", "look_at_page", "point", "ways_to_show"]
+__all__ = [
+    "beside_a_link",
+    "has_page",
+    "look_at_page",
+    "page_language",
+    "point",
+    "ways_to_show",
+]

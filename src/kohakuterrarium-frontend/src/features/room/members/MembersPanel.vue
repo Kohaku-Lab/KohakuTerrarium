@@ -12,7 +12,7 @@
       <MemberList :channel="channel" :people="people" @options="(name, event) => (menu = { name, anchor: buttonMenuAnchor(event) })" />
     </RoomFinder>
     <div v-if="menu" ref="backdropEl" class="fixed inset-0 z-[60]" @click.stop="close" @contextmenu.prevent.stop="close">
-      <div ref="menuEl" class="kt-v2-float kt-v2-edge absolute min-w-48 max-w-72 p-1 rounded-xl border shadow-lg kt-text-body" role="menu" data-test="member-menu" @click.stop @contextmenu.prevent.stop>
+      <div ref="menuEl" class="kt-v2-float kt-v2-edge absolute min-w-48 max-w-72 p-1 rounded-xl border shadow-lg kt-text-body" :aria-label="menu.name" role="menu" data-test="member-menu" @click.stop @contextmenu.prevent.stop>
         <template v-for="action in actions" :key="action.id">
           <div v-if="action.line" class="kt-v2-line border-t my-1" />
           <button type="button" role="menuitem" class="w-full min-h-8 flex items-center gap-2.5 px-2.5 rounded-lg border-0 bg-transparent text-left hover:bg-warm-200/60 dark:hover:bg-warm-800" :class="action.danger ? 'text-coral-shadow dark:text-coral-light' : 'text-warm-800 dark:text-warm-100'" :data-test="`member-act-${action.id}`" @click="run(action)">

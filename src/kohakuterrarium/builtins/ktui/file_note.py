@@ -31,6 +31,7 @@ LEFT_OUT_SIDE = (
     "{service} refused {n} picture, so the side question goes on without it.",
     "{service} refused {n} pictures, so the side question goes on without them.",
 )
+SOUND_LEFT_OUT = "{service} refused the sound, so the work goes on without it."
 ALONE = (
     "{machine} went on by itself from {since} to {until}: {n} message.",
     "{machine} went on by itself from {since} to {until}: {n} messages.",
@@ -39,6 +40,8 @@ ALONE = (
 LITTLE_ROOM = "{program} gives {model} only {room} tokens of context. KT leaves out what does not fit, so the creature knows less at a time. This gives it more: {setting}"
 LESS_ROOM = "{program} gives {model} only {room} of the {most} tokens of context it can have. KT leaves out what does not fit, so the creature knows less at a time. This gives it more: {setting}"
 AS_TEXT = "{model} takes no tool calls where it runs, so KT has it write them as text. That works less well than with a model that takes them."
+
+REQUEST_CUT = "The last request was about {size} tokens, and {program} gives {model} only {room}. It leaves out the rest without saying so, so the model has not read everything. A long text is better kept in a file, which the creature reads in parts."
 
 
 def _away(note: Mapping[str, Any]) -> Iterator[str]:
@@ -94,7 +97,9 @@ def _without_key(note: dict) -> str:
 
 def _left_out(note: Mapping[str, Any]) -> Iterator[str]:
     service, reason = note["service"], note.get("said")
-    if note.get("side"):
+    if note.get("sound"):
+        yield say(SOUND_LEFT_OUT, service=service)
+    elif note.get("side"):
         yield many(note["count"], *LEFT_OUT_SIDE, service=service)
     elif agent := note.get("subagent"):
         yield many(note["count"], *LEFT_OUT_BY, service=service, agent=agent)
@@ -189,6 +194,10 @@ def file_note_line(note: Mapping[str, Any]) -> str:
             ]
         case "little_room":
             said = [_little_room(note)]
+        case "request_cut":
+            sizes = {key: f"{note[key]:,}" for key in ("size", "room")}
+            named = {key: note[key] for key in ("program", "model")}
+            said = [say(REQUEST_CUT, **named, **sizes)]
         case "calls_as_text":
             said = [say(AS_TEXT, model=note["model"])]
         case "key_missing":

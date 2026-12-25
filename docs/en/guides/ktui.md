@@ -108,6 +108,11 @@ The Work page shows the whole question, such as a long command or a diff, and is
 [proposal](proposals.md) that nobody stands still for waits. Options are picked with their number, and
 your own words are always an answer.
 
+Attached to a server, the last line also says how much waits in its other sessions, and the
+title of the terminal counts everything. The Work page lists it under **needs you in other
+sessions**. `F2` with nothing left to answer here, or `enter` on one there, goes on in that
+session with the question open.
+
 After your answer the oldest question that a creature stands still for opens by itself, again on declining, and says which
 one it is, such as `2 of 3`. What you press in its first 0.3 seconds counts for nothing. A question
 that arrives within 2 seconds of your answer opens in the same way, unless you pressed something since.

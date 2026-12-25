@@ -21,7 +21,7 @@ from kohakuterrarium.builtins.outputs.none import NoneOutput, leave_terminal
 from kohakuterrarium.core.config.serde import pack_agent_config
 from kohakuterrarium.session.file_note import GOES_ON_HERE
 from kohakuterrarium.session.last_run import leave_open_turns
-from kohakuterrarium.session.machines import (
+from kohakuterrarium.session.machines.holder import (
     HOST_NODE,
     is_of_worker,
     take_from_worker,
@@ -32,6 +32,7 @@ from kohakuterrarium.session.resume.images import (
     MissingImagesPolicy,
     apply_resume_image_policy,
 )
+from kohakuterrarium.session.resume.kept import bring_up_to_date
 from kohakuterrarium.session.resume.target import (
     active_resume_graph,
     resolve_resume_path,
@@ -55,7 +56,7 @@ from kohakuterrarium.session.store.workspace_move import (
     read_resume_workspace_meta,
     settle_stopped_path,
 )
-from kohakuterrarium.session.unanswered import cut_short, note_unanswered
+from kohakuterrarium.session.machines.unanswered import cut_short, note_unanswered
 from kohakuterrarium.terrarium.config import load_terrarium_config
 from kohakuterrarium.terrarium.creature.host import (
     Creature,
@@ -274,6 +275,8 @@ async def resume_into_engine(
         "missing_images": missing_images,
         "image_repair_confirmation": image_repair_confirmation,
     }
+    # It may change the team, which is read next.
+    await asyncio.to_thread(bring_up_to_date, path)
     meta = await asyncio.to_thread(read_session_meta, path)
     if meta.get(PENDING_KEY):
         await settle_stopped_path(path, settle_saved_move)

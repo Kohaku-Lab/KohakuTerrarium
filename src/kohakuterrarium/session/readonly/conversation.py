@@ -2,7 +2,7 @@
 
 from kohakuterrarium.core.conversation.continuation import load_persisted_branch_view
 from kohakuterrarium.session.history.replay import replay_conversation
-from kohakuterrarium.session.machines import recorded_by_workers, workers_of
+from kohakuterrarium.session.machines.holder import recorded_by_workers, workers_of
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.joined.names import is_fork_of_2_x
 

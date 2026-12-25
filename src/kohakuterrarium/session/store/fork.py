@@ -15,7 +15,7 @@ from kohakuterrarium.session.building import (
     fold_in,
     place,
 )
-from kohakuterrarium.session.pearls.record import is_deletion
+from kohakuterrarium.session.pearls.record import is_by_others, is_deletion
 from kohakuterrarium.session.repair.mark import SOURCE_KEY
 from kohakuterrarium.session.store.records.artifacts import is_incoming
 from kohakuterrarium.session.store.records.forked import carry_checkpoints
@@ -39,12 +39,13 @@ from kohakuterrarium.session.history.replay import (
 )
 from kohakuterrarium.session.store.cut import Cut
 from kohakuterrarium.session.store.identity import CACHE_KEY, new_conversation_id
-from kohakuterrarium.session.machines import HEARD_BY_KEY, TEAM_KEY
+from kohakuterrarium.session.machines.holder import HEARD_BY_KEY, TEAM_KEY
 from kohakuterrarium.session.run_state import LIFECYCLE_KEY, RUN_PREFIX
 from kohakuterrarium.session.store.joined.names import JOINED_KEY, MANIFEST_KEY
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.session.store.protocol import SessionStoreLike
 from kohakuterrarium.session.typed_inputs import TYPED_PREFIX
+from kohakuterrarium.session.unread_mail import MAIL_PREFIX
 from kohakuterrarium.session.vault.io import (
     copy_rows,
     read_prefix,
@@ -378,8 +379,8 @@ def _fill_child(
                 fork_point_key = key
                 break
 
-    if any(is_deletion(evt) for _, evt in in_range):
-        dest.note_pearls_deleted(True)
+    if any(is_by_others(evt) for _, evt in in_range):
+        dest.note_pearls_by_others(True)
     if mutate is None or fork_point_event is None:
         write_rows(dest.events, in_range, what="event")
     else:
@@ -408,7 +409,7 @@ def _fill_child(
         and not k.endswith(":branch_view")
         and not stays_when_forked(k)
         # What waits for its turn waits in the parent, and only that one runs.
-        and not k.startswith((TYPED_PREFIX, RUN_PREFIX))
+        and not k.startswith((TYPED_PREFIX, MAIL_PREFIX, RUN_PREFIX))
     ]
     _copy_table(source.state, dest.state, keys=state_keys)
     for agent in saved_agents(source):

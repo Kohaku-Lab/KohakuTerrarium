@@ -55,6 +55,34 @@ describe("mermaid rendering", () => {
     })
   })
 
+  it("a diagram of a conversation is drawn once a reader comes near it", async () => {
+    let come
+    const watched = new Set()
+    class Near {
+      constructor(run) {
+        come = (target) => run([{ target, isIntersecting: true }])
+      }
+      observe = (element) => watched.add(element)
+      unobserve() {}
+    }
+    vi.stubGlobal("IntersectionObserver", Near)
+    const row = document.createElement("div")
+    row.dataset.messageKey = "m1"
+    document.body.append(row)
+    const content = "```mermaid\ngraph LR; N1 --> N2\n```\n\n```mermaid\ngraph LR; N3 --> N4\n```"
+    const wrapper = mount(MarkdownRenderer, { props: { content }, attachTo: row })
+    await vi.waitFor(() => expect(watched.size).toBe(2))
+    await flushPromises()
+    expect(wrapper.findAll(".kt-mermaid svg")).toHaveLength(0)
+    expect(wrapper.text()).toContain("graph LR; N1 --> N2")
+    come([...watched][1])
+    await vi.waitFor(() => expect(wrapper.findAll(".kt-mermaid svg")).toHaveLength(1))
+    expect(wrapper.text()).toContain("graph LR; N1 --> N2")
+    wrapper.unmount()
+    row.remove()
+    vi.unstubAllGlobals()
+  })
+
   it("a diagram on the page is drawn again when the page changes its theme", async () => {
     const wrapper = mount(MarkdownRenderer, {
       props: { content: "```mermaid\ngraph LR; T1 --> T2\n```" },

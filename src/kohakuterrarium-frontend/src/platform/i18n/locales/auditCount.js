@@ -18,6 +18,6 @@ export default {
   },
   de: {
     "audit.fresh": ({ n }) =>
-      `${n === 1 ? "1 Ding wurde" : `${n} Dinge wurden`} seit dem letzten Blick geöffnet`,
+      `${n === 1 ? "1 Punkt wurde" : `${n} Punkte wurden`} seit deinem letzten Besuch geöffnet`,
   },
 }

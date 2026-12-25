@@ -1,7 +1,7 @@
 /**
  * Places of the app that a link names: `/?open=settings/models`,
  * `/?open=settings/setup/approvals`, `/?open=library/installed`, `/?open=guide/cost`,
- * `/?open=session/<id>`, `/?open=history/<saved name>`,
+ * `/?open=session/<id>`, `/?open=history/<saved name>`, `/?open=waiting/<question>/<session>`,
  * `/?open=pearl/<session>/<creature>/<pearl>`, which is also the address while that is shown.
  *
  * A click on such a link in the app goes there without loading the page again; opened in
@@ -17,6 +17,7 @@ import { openSaved } from "@/features/history/list/openSaved"
 import { openSettingsPage, openSettingsSection } from "@/features/settings/store/settingsNav"
 import { setAppMode } from "@/features/shell/rail/useAppMode"
 import { oldPlace } from "@/features/shell/places/oldAddresses"
+import { useWaiting } from "@/features/shell/waiting/useWaiting"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { parseTabId } from "@/features/shell/tabs/store/tabsUrl"
 import { useLocaleStore } from "@/platform/i18n/locale"
@@ -28,7 +29,7 @@ const POINT = "point"
 const PLAIN = /^[a-z0-9][a-z0-9.-]{0,63}$/
 // The id of a session or the name it is saved under.
 const NAME = /^(?!\.+$)[^/\\?#%\p{Cc}]{1,200}$/u
-const NAMED = ["session", "history"]
+const NAMED = { session: 2, history: 2, waiting: 3 }
 const LIBRARY = ["browse", "installed", "modules"]
 
 const pearlAt = ([, ...names]) => readPearlTab(`pearl:${names.join("/")}`)
@@ -44,7 +45,8 @@ export function placeOf(href, base = window.location.href) {
   if (url.origin !== new URL(base).origin || url.pathname !== "/") return null
   const parts = (url.searchParams.get(PARAM) || "").split("/")
   if (parts[0] === "pearl") return pearlAt(parts) && parts
-  if (NAMED.includes(parts[0]) && parts.length === 2) return NAME.test(parts[1]) ? parts : null
+  if (parts.length === NAMED[parts[0]])
+    return parts.slice(1).every((part) => NAME.test(part)) ? parts : null
   return parts.every((part) => PLAIN.test(part)) ? parts : null
 }
 
@@ -90,13 +92,18 @@ const PLACES = {
     }
   },
   pearls: (tabs) => tabs.openTab({ kind: "pearls", id: "pearls" }),
-  waiting: (tabs) => tabs.openTab({ kind: "waiting", id: "waiting" }),
+  /** With a question that one; its session once it is over. */
+  waiting: (tabs, question, session) =>
+    question
+      ? useWaiting().openQuestion(question, session)
+      : tabs.openTab({ kind: "waiting", id: "waiting" }),
   /** One pearl by itself, by the parts of its tab. */
   pearl: (tabs, ...names) => {
     const { kind, id } = pearlAt(["pearl", ...names])
     tabs.openTab({ kind, id })
   },
-  gems: () => useGemsStore().openFirst(),
+  /** With an id that one, else the first. */
+  gems: (tabs, id) => (id ? tabs.openTab(parseTabId(`gem:${id}`)) : useGemsStore().openFirst()),
   symbionts: (tabs) => tabs.openTab({ kind: "symbiont", id: "symbiont" }),
   admin: (tabs) => tabs.openTab({ kind: "admin", id: "admin" }),
   studio: () => {},

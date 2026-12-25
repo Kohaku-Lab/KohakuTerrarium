@@ -51,6 +51,7 @@ def test_tool_feedback_keeps_label_and_structured_parts():
     text = "\n".join(part.text for part in out if isinstance(part, TextPart))
     assert text.startswith("[Tool bash_x completed]")
     assert "tool output" in text
+    assert "payload" not in text
     assert any(isinstance(part, ImagePart) and part.url == image.url for part in out)
     assert any(isinstance(part, FilePart) and part.name == "result.txt" for part in out)
 

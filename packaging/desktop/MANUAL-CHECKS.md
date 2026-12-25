@@ -23,6 +23,17 @@ macOS (Apple silicon):
 - Install a newer build over it: the session is there and nothing is asked twice.
 - In a terminal: `codesign --verify --deep --strict /Applications/KohakuTerrarium.app` and `spctl -a -vv /Applications/KohakuTerrarium.app`, once after the install and once after a day of use. The first prints nothing both times.
 
+`.github/workflows/mac-trial.yml` does install, update, start at login and removal on GitHub's Macs, started by hand; the first start with its question of Gatekeeper needs a person.
+
+## Mac programs in the background
+On a Mac somebody works at, with Settings -> Computer and browser -> Mac programs in the background:
+- Set up: macOS asks, System Settings opens at Accessibility, the row names the app that stands in the list, and "Not allowed yet" turns to "Allowed" by itself within a few seconds. The same for Screen & System Audio Recording.
+- Ask a creature to write a note in TextEdit while you type in another window with Zhuyin or Pinyin: your text has none of its letters, its text none of yours, and your input method is the same afterwards.
+- Have a letter open in TextEdit and ask for a new one: a second TextEdit appears behind yours. Stop the session: yours stays, an unsaved one of the creature asks you.
+- Ask it to change your open letter, and type in it meanwhile: it waits, and says so in the chat.
+- Turn Stage Manager on, put a window on another Space, and cover VS Code or Slack completely: note what the creature still sees.
+- Install a newer unsigned build: the row says "Not allowed yet"; removing the app from the list with − and pressing the button again brings it back.
+
 ## Native dialogs (M1)
 - New session -> Browse...: the operating system's folder dialog opens, starts in the path typed in the field, and the chosen folder lands in the field.
 - Cancelling the dialog leaves the field unchanged and shows no second picker.

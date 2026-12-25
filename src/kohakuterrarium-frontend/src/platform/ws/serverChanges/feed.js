@@ -5,12 +5,14 @@
  * `watching` (changes are seen from here on; `true` when the list is as this page was
  * last told), `changed`, and `down` (changes go unseen). The socket is open only while
  * the page is visible and something is watched. It carries no content, only a stamp of
- * each list, by which a list that did not change during a gap is known.
+ * each list, by which a list that did not change during a gap is known. The page says over
+ * it where the user is, for notifications on other devices (`tellHere`).
  */
 
-import { effectScope, watch } from "vue"
+import { effectScope } from "vue"
 
 import { SERVER_BACK } from "@/platform/pageVersion/pageVersion"
+import { lastingWatch } from "@/platform/reactivity/lastingWatch"
 import { lastingSocket } from "@/platform/ws/lastingSocket"
 import {
   checkLinks,
@@ -47,6 +49,10 @@ let silenceTimer = null
 let heardAt = 0
 let sendQueued = false
 let linkWatch = null
+/** Tells where the user is; null while nobody can. */
+let whereNow = null
+/** Whether the server knows it, and so has to hear of changes. */
+let saidWhere = false
 
 const line = lastingSocket(() => openSocket(PATH), {
   rests: true,
@@ -54,6 +60,7 @@ const line = lastingSocket(() => openSocket(PATH), {
     unspoken = true
     trustServer()
     sendWatched()
+    if (saidWhere) sayHere()
     armSilenceTimer()
   },
   message: ({ data }) => onMessage(data),
@@ -123,7 +130,22 @@ function onMessage(raw) {
   } else if (message?.type === "changed") {
     for (const kind of kinds) takeStamp(kind, message.stamps)
     tell(kinds, "changed")
+  } else if (message?.type === "here") {
+    sayHere(message.ask)
   }
+}
+
+/** Say where the user is, when that changed or as the answer to question `ask`. */
+export async function sayHere(ask) {
+  if (!whereNow) return
+  saidWhere = true
+  const here = await whereNow()
+  line.send({ here: { ...here, ...(ask === undefined ? {} : { answer: ask }) } })
+}
+
+/** Have `read()` tell `{device, front, sessions, idle}` once the server asks for it. */
+export function tellHere(read) {
+  whereNow = read
 }
 
 const sendWatched = () => line.send({ watch: [...subscribers.keys()] })
@@ -159,7 +181,7 @@ export function watchKind(kind, subscriber) {
     window.addEventListener("offline", onNetwork)
     window.addEventListener("online", onNetwork)
     linkWatch = effectScope(true)
-    linkWatch.run(() => watch(linkChecks, onLinkCheck, { flush: "sync" }))
+    linkWatch.run(() => lastingWatch(linkChecks, onLinkCheck, { flush: "sync" }))
   }
   const known = subscribers.get(kind)
   if (known) known.add(subscriber)

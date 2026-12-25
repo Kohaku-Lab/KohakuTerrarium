@@ -6,10 +6,12 @@ from typing import Any
 from fastapi import Depends, HTTPException
 from pydantic import BaseModel
 
+from kohakuterrarium.api.auth import User, get_optional_user
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.persistence._executor import (
     run_in_persistence_executor,
 )
+from kohakuterrarium.api.routes.persistence.projects_call import user_id_of
 from kohakuterrarium.api.routes.persistence.resume.coordinator import detachable
 from kohakuterrarium.api.routes.persistence.saved import delete_named, session_names
 from kohakuterrarium.api.routing import Router
@@ -71,6 +73,7 @@ async def delete_sessions(
     req: DeleteSeveralRequest,
     service: Any = Depends(get_service),
     folders: SessionFolders = Depends(get_session_folders),
+    user: User | None = Depends(get_optional_user),
 ):
     """Delete these sessions one after the other, as ``DELETE /{session_name}`` does.
 
@@ -86,7 +89,15 @@ async def delete_sessions(
         report_progress("deleting", len(done) + len(failed), len(teams))
         try:
             done.append(
-                await delete_named(name, members, folder, service, req.artifacts, kept)
+                await delete_named(
+                    name,
+                    members,
+                    folder,
+                    service,
+                    req.artifacts,
+                    kept,
+                    user_id=user_id_of(user),
+                )
             )
         except HTTPException as exc:
             if exc.status_code == 404:

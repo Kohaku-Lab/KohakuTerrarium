@@ -41,6 +41,7 @@ def _inventory_plugins(
             "enabled": entry.get("enabled", True),
             "priority": entry.get("priority"),
             "standing": entry.get("standing", ""),
+            "gaps": entry.get("gaps", []),
         }
         for entry in creature_plugins.plugin_inventory(engine, session_id, creature_id)
     ]

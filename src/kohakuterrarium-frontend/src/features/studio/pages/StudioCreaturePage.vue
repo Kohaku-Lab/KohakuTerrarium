@@ -78,6 +78,8 @@ async function rename(to) {
     ElMessage.error(err?.message || String(err))
     return false
   }
+  // Also when the page was left meanwhile.
+  void ws.refresh().catch(() => {})
   await raised.look()
 }
 

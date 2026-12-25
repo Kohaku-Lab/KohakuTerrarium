@@ -16,7 +16,7 @@ from kohakuterrarium.modules.output.questions.model import (
     answer_message,
     split_version_id,
 )
-from kohakuterrarium.session.machines import MIRROR_FOLDER
+from kohakuterrarium.session.machines.holder import MIRROR_FOLDER
 from kohakuterrarium.session.store import SessionStore
 
 

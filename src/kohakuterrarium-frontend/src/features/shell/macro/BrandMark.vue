@@ -7,7 +7,7 @@
 <script setup>
 import { ref } from "vue"
 
-import iconSrc from "@/features/shell/macro/kohaku-icon.png"
+import iconSrc from "@/features/shell/macro/kohaku-icon.webp"
 
 /** The mark of KT; its colours stand in for a picture that does not load. */
 const showImg = ref(true)

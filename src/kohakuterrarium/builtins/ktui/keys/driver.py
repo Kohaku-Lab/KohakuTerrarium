@@ -75,6 +75,8 @@ class Keys:
             outage=not on_channel and bool(entry.view.outage),
             chats=len(chrome.conversations()),
             waiting=shell.interactions.answerable,
+            stopped=len(shell.elsewhere.stopped()),
+            elsewhere=shell.elsewhere.count,
             queued=entry.view.cancellable,
             active=len(shell.board.segments()) if shell.mode == "inline" else 0,
             can=chrome.pages.can(),

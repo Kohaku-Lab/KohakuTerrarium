@@ -172,7 +172,7 @@ it("shows the way to an agent from outside, on the first step only", async () =>
 it("offers to start KT with the computer in the app, and does it only for a Gem that was made", async () => {
   await open()
   await step(3)
-  expect(wrapper.text()).toContain("Notifications need KT to be open")
+  expect(wrapper.text()).toContain("Notifications come while KT is open")
   expect(part("gem-with-computer").exists()).toBe(false)
   wrapper.unmount()
 
@@ -235,7 +235,7 @@ it("has the server start at login when the user takes that offer", async () => {
   await open()
   await step(3)
   await flushPromises()
-  expect(wrapper.text()).toContain("Notifications need KT to be open")
+  expect(wrapper.text()).toContain("Notifications come while KT is open")
   // On a phone it says which computer is meant.
   expect(wrapper.text()).toContain("KT on tower starts when its user logs in there")
   await part("gem-with-computer").trigger("click")
@@ -255,7 +255,7 @@ it("says in an app without a tray that KT goes on without its window", async () 
   await step(3)
   await flushPromises()
   expect(part("gem-app-stays").text()).toContain("KT keeps running, and your Gems")
-  expect(wrapper.text()).not.toContain("Notifications need KT to be open")
+  expect(wrapper.text()).not.toContain("Notifications come while KT is open")
   // Nothing lives yet that would go on.
   expect(part("gem-quit-app").exists()).toBe(false)
   expect(part("gem-with-computer").exists()).toBe(false)
@@ -294,7 +294,7 @@ it("asks last how it tells: no notifications, a chat app next", async () => {
   expect(part("gem-device-notices").exists()).toBe(true)
   await part("gem-app-notices").trigger("click")
   expect(part("gem-device-notices").exists()).toBe(false)
-  expect(wrapper.text()).toContain("From 22:00 to 08:00 nothing rings")
+  expect(wrapper.text()).toContain("Between 22:00 and 08:00 you get no notifications")
   await part("gem-wants-chat").trigger("click")
   await part("gem-start").trigger("click")
   await flushPromises()

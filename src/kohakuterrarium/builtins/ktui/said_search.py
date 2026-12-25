@@ -1,7 +1,7 @@
 """What was said in the saved sessions, looked for while the user types in a list of them."""
 
 import asyncio
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -24,17 +24,43 @@ class SavedEntry(Entry):
     """A saved session in a list; ``files`` names every file that the row stands for."""
 
     files: tuple[str, ...] = ()
+    pinned: bool = False
+
+    @property
+    def marks(self) -> str:
+        """What the user marked it with, in words; "" for nothing."""
+        words = (("pinned", self.pinned), ("hidden", self.apart))
+        return " · ".join(say(word) for word, on in words if on)
+
+    def telling(self, about: str) -> "SavedEntry":
+        """The row with ``about`` behind its marks."""
+        return replace(self, about=" · ".join(filter(None, (self.marks, about))))
+
+
+# Answers where some words were said, again and again until every session is read.
+Look = Callable[[str], AsyncIterator[SaidPlaces]]
+
+
+def said_in(folder: Path) -> Look:
+    """What was said in the sessions in ``folder``."""
+
+    async def look(query: str) -> AsyncIterator[SaidPlaces]:
+        answers = find_said(folder, query)
+        while (answer := await asyncio.to_thread(next, answers, None)) is not None:
+            yield answer
+
+    return look
 
 
 class SaidSearch:
-    """The ``rows`` of a list of the sessions in ``folder``, and where what is typed was said.
+    """The ``rows`` of a list of sessions, and where what is typed was said, by ``look``.
 
     ``changed`` is called when :attr:`entries` or :attr:`still` says something new.
     """
 
-    def __init__(self, folder: Path, changed: Callable[[], None]) -> None:
+    def __init__(self, look: Look, changed: Callable[[], None]) -> None:
         self.rows: list[SavedEntry] = []
-        self._folder = folder
+        self._answers = look
         self._changed = changed
         self._query = ""
         self._found = SaidPlaces()
@@ -63,8 +89,9 @@ class SaidSearch:
         if not parts:
             return row
         part = next(filter(None, parts), "")
-        about = one_line(part, PART_CELLS) or row.about
-        return replace(row, about=about, words=f"{row.words} {part} {self._query}")
+        if about := one_line(part, PART_CELLS):
+            row = row.telling(about)
+        return replace(row, words=f"{row.words} {part} {self._query}")
 
     @property
     def last_row(self) -> list[Entry]:
@@ -86,8 +113,8 @@ class SaidSearch:
 
     async def _look(self, query: str) -> None:
         await asyncio.sleep(PAUSE_SECONDS)
-        answers, before = find_said(self._folder, query), None
-        while (answer := await asyncio.to_thread(next, answers, None)) is not None:
+        before = None
+        async for answer in self._answers(query):
             if answer != before:
                 self._found = before = answer
                 self._changed()

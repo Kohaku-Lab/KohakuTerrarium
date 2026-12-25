@@ -45,7 +45,7 @@ function deepEqual(a, b) {
   return ak.every((k) => Object.prototype.hasOwnProperty.call(b, k) && deepEqual(a[k], b[k]))
 }
 
-/** Pull the `{detail}` message + HTTP status out of an axios error. */
+/** Pull the `{detail}` message + HTTP status out of a failed request. */
 function errInfo(err) {
   return {
     status: err?.response?.status ?? 0,

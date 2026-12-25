@@ -11,6 +11,7 @@ from kohakuterrarium.computer.windows.hand.view import DeskView
 from tests.helpers.fake_windows import FakeApi, FakeDriver, FakePrint, desk_of
 
 RED, BLUE, GREEN = (255, 0, 0), (0, 0, 255), (0, 128, 0)
+GRAY = (128, 128, 128)
 CLICK = {"op": "step", "step": {"do": "click"}}
 SCRIPT = {"op": "step", "step": {"do": "run"}}
 
@@ -133,7 +134,7 @@ async def test_a_window_that_stays_old_after_a_step_is_seen_through(view, api):
 async def test_a_covered_window_that_only_the_driver_has_drawn_anew_keeps_moving(
     api, monkeypatch
 ):
-    monkeypatch.setattr(module, "DOUBTS_FOR_S", 5.0)
+    monkeypatch.setattr(module, "DOUBTS_FOR_S", 60.0)
     woken = set()
 
     class Waking(FakeDriver):
@@ -148,8 +149,12 @@ async def test_a_covered_window_that_only_the_driver_has_drawn_anew_keeps_moving
         api,
     )
     seen, _ = await look(view)
+    # Windows draws it once more after the driver looked: that is over now.
+    woken.clear()
     with view.beside(CLICK):
-        pass
+        api.there[1].colour = "gray"
+    seen, image = await look(view, seen)
+    assert near(image, (100, 100), GRAY)
     for name, colour in (("red", RED), ("green", GREEN), ("blue", BLUE)) * 3:
         api.there[1].colour = name
         seen, image = await look(view, seen)

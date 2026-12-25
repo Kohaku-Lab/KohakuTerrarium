@@ -5,31 +5,35 @@
       <span class="flex-1 min-w-0">
         <span class="text-[15.5px] leading-[21px] text-warm-800 dark:text-warm-100 line-clamp-2 break-words" data-test="lab-headline">{{ digest?.summary || name }}</span>
         <RoomLine v-if="room" :room="room" class="block truncate text-[13px] leading-[18px]" :class="count ? 'text-warm-800 dark:text-warm-100' : 'text-warm-600 dark:text-warm-400'" />
-        <span class="mt-px flex items-center gap-1.5 min-w-0 text-[13px] leading-[18px] text-warm-600 dark:text-warm-400">
-          <template v-if="digest?.summary"
-            ><span class="min-w-0 truncate">{{ beside }}</span
-            ><span>·</span></template
-          >
-          <template v-if="waits.length"
-            ><span class="i-carbon-warning-alt text-amber shrink-0" /><span class="shrink-0 font-medium text-amber-shadow dark:text-amber-light" data-test="lab-waits">{{ t("question.list") }}</span></template
-          >
-          <template v-else-if="silent"
-            ><CreatureMark state="outage" /><span class="min-w-0 truncate" data-test="lab-outage">{{ [silent.who, t("outage.state")].filter(Boolean).join(" ") }}</span></template
-          >
-          <template v-else-if="busy"
-            ><span class="i-carbon-circle-dash animate-spin text-aquamarine shrink-0" /><span class="min-w-0 truncate" data-test="lab-doing">{{ doing }}</span></template
-          >
-          <span v-else-if="state === 'failed'" class="shrink-0 text-coral-shadow dark:text-coral-light" data-test="lab-failed">{{ [t("touch.lab.failed"), rested].filter(Boolean).join(" · ") }}</span>
-          <template v-else-if="asks.length"
-            ><span class="i-carbon-help shrink-0" /><span class="shrink-0" data-test="lab-asked">{{ t("question.list") }}</span></template
-          >
-          <span v-else class="shrink-0" data-test="lab-rested">{{ rested || t("touch.lab.idle") }}</span>
-          <template v-if="machine"
-            ><span>·</span><span class="min-w-0 truncate" data-test="lab-machine">{{ machine }}</span></template
-          >
-          <template v-if="row?.started_by"
-            ><span>·</span><span class="min-w-0 truncate" data-test="lab-started-by">{{ t("symbionts.startedBy", { name: row.started_by }) }}</span></template
-          >
+        <span class="mt-px block [container-type:inline-size] text-[13px] leading-[18px] text-warm-600 dark:text-warm-400">
+          <span class="flex flex-wrap gap-x-1.5 h-[18px] overflow-hidden">
+            <span class="max-w-full flex items-center gap-1.5">
+              <template v-if="digest?.summary"
+                ><span class="[max-width:50cqi] truncate" :class="busy && !waits.length ? 'shrink-0' : 'min-w-0'" data-test="lab-beside">{{ beside }}</span
+                ><span>·</span></template
+              >
+              <template v-if="waits.length"
+                ><span class="i-carbon-warning-alt text-amber shrink-0" /><span class="shrink-0 font-medium text-amber-shadow dark:text-amber-light" data-test="lab-waits">{{ t("question.list") }}</span></template
+              >
+              <template v-else-if="silent"
+                ><CreatureMark state="outage" /><span class="min-w-0 truncate" data-test="lab-outage">{{ [silent.who, t("outage.state")].filter(Boolean).join(" ") }}</span></template
+              >
+              <template v-else-if="busy"
+                ><span class="i-carbon-circle-dash animate-spin text-aquamarine shrink-0" /><span class="min-w-0 truncate" data-test="lab-doing">{{ doing }}</span></template
+              >
+              <span v-else-if="state === 'failed'" class="shrink-0 text-coral-shadow dark:text-coral-light" data-test="lab-failed">{{ [t("touch.lab.failed"), rested].filter(Boolean).join(" · ") }}</span>
+              <template v-else-if="asks.length"
+                ><span class="i-carbon-help shrink-0" /><span class="shrink-0" data-test="lab-asked">{{ t("question.list") }}</span></template
+              >
+              <span v-else class="shrink-0" data-test="lab-rested">{{ rested || t("touch.lab.idle") }}</span>
+            </span>
+            <span v-if="machine" class="max-w-full truncate"
+              >· <span data-test="lab-machine">{{ machine }}</span></span
+            >
+            <span v-if="row?.started_by" class="max-w-full truncate"
+              >· <span data-test="lab-started-by">{{ t("symbionts.startedBy", { name: row.started_by }) }}</span></span
+            >
+          </span>
         </span>
       </span>
       <span v-if="count" class="shrink-0 min-w-5 px-1.5 rounded-full bg-amber-shadow text-white text-xs leading-5 font-bold text-center" :aria-label="t(room ? 'touch.lab.newInRooms' : 'touch.lab.unseen', { n: count })" data-test="lab-new-count">{{ count }}</span>

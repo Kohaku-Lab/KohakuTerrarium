@@ -3,8 +3,8 @@
 from dataclasses import dataclass, field
 from typing import Any
 
+from kohakuterrarium.core.config.mcp_shapes import known_entry
 from kohakuterrarium.errors import MCPConfigError
-from kohakuterrarium.mcp.entry.shapes import known_entry
 from kohakuterrarium.utils.env_interp import interpolate_env_vars, unset_env_vars
 
 _EXPANDED_FIELDS = ("command", "args", "env", "url", "headers", "cwd")

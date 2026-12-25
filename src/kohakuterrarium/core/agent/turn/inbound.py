@@ -85,6 +85,8 @@ def inbound_row(agent: Any, event: TriggerEvent, content: Any = None) -> dict | 
         # Like the rest of what happens before the first user message.
         turn_index = branch_id = None
     payload = inbound_payload(event, content)
+    if pending_id := pending_id_of(event):
+        payload["pending_id"] = pending_id
     return _joined_row(INBOUND_EVENT, payload, turn_index, branch_id, path)
 
 

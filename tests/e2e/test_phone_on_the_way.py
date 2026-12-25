@@ -162,8 +162,8 @@ def test_a_question_answered_in_the_lift(tmp_path, browser):
             page.clock.fast_forward(2_100)
             page.clock.fast_forward(4_100)
             part("answer-out").wait_for(timeout=SHOWN)
-            page.clock.fast_forward(100)
-            page.clock.fast_forward(5_100)
+            # The looks at the server use up what the browser holds of dead connections.
+            page.clock.run_for(5_200)
             part("server-silent-unsent").wait_for(timeout=SHOWN)
 
         def open_again() -> None:

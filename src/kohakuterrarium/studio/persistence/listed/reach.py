@@ -1,10 +1,8 @@
 """Whether the machines of a saved session can be reached, and the sentence when not."""
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime
 from typing import Any
-
-from kohakuterrarium.studio.persistence.listed.rows import Row
 
 
 def left_at(since: float) -> str:
@@ -16,24 +14,27 @@ def left_at(since: float) -> str:
     return f"{left:%H:%M}" if today else f"{left:%m-%d %H:%M}"
 
 
-def out_of_reach(row: Row, status: Mapping[str, Any]) -> tuple[str, float] | None:
-    """The machines of ``row`` and when they left (0: unknown), when nobody has a part now.
+def out_of_reach(
+    machines: Sequence[str], status: Mapping[str, Any]
+) -> tuple[str, float] | None:
+    """The ``machines`` that have a session and when they left (0: unknown), when none of
+    them is connected.
 
     ``status`` is what a KT says of its machines (``/api/lab/status``).
     """
     there = {one["node_id"] for one in status.get("clients") or ()}
-    if row.here is not None or there.intersection(row.machines):
+    if there.intersection(machines):
         return None
     left = {
         one["node_id"]: float(one.get("last_seen") or 0)
         for one in status.get("away") or ()
     }
-    return ", ".join(row.machines), max(left.get(one, 0.0) for one in row.machines)
+    return ", ".join(machines), max(left.get(one, 0.0) for one in machines)
 
 
 def away_words(say: Callable[..., str], session: str, away: tuple[str, float]) -> str:
     """The sentence about a session that waits for its machine; ``say`` knows the words of
-    ``session.machine_words``."""
+    ``session.machines.words``."""
     machine, since = away
     if left := left_at(since):
         return say(

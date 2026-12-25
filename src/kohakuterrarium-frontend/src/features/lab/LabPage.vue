@@ -3,7 +3,7 @@
     <template #projects><RailProjects /></template>
   </LabTouch>
   <LabDesktop v-else :bench="bench" :recent="recent" :actions="actions" @new="openNew" />
-  <NewSession v-if="start" :key="start.key" :mode="start.kind" :initial-config="start.configPath" :initial-pwd="start.pwd" @close="start = null" />
+  <NewSession v-if="start" :key="start.key" :mode="start.kind" :initial-config="start.configPath" :initial-pwd="start.pwd" :initial-node="start.node" @close="start = null" />
 </template>
 
 <script setup>
@@ -34,6 +34,6 @@ let opened = 0
 
 function openNew(quick) {
   opened += 1
-  start.value = { key: opened, kind: quick?.kind || "creature", configPath: quick?.configPath || "", pwd: quick?.pwd || "" }
+  start.value = { key: opened, kind: quick?.kind || "creature", configPath: quick?.configPath || "", pwd: quick?.pwd || "", node: quick?.node || "_host" }
 }
 </script>

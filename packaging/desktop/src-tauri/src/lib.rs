@@ -142,6 +142,7 @@ pub fn run() {
             commands::open_sandbox_file,
             commands::show_notification,
             notify::show_action_notification,
+            notify::hide_action_notification,
             commands::get_autostart,
             commands::set_autostart,
             commands::set_desktop_theme,

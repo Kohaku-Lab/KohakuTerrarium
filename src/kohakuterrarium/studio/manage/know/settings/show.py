@@ -151,9 +151,9 @@ def _to_write(here: Here, entry: Entry) -> list[str]:
     ]
 
 
-def where(language: str, page: str) -> str:
+def where(language: str, page: str, page_only: bool = False) -> str:
     """The table of a page that says where its things are set, or the page alone."""
-    table = guide.where_to_set(language, page)
+    table = guide.where_to_set(language, page, page_only=page_only)
     if not table:
         return f"Guide: guide/{page}"
     return f"Where a person sets it (from guide/{page}):\n{table}"

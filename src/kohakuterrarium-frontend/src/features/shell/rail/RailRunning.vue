@@ -16,15 +16,17 @@ import { computed } from "vue"
 
 import { useIndexReading } from "@/features/history/list/useIndexReading"
 import RailItem from "@/features/shell/rail/RailItem.vue"
+import { useShownMarks } from "@/features/shell/rail/useShownMarks"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useI18n } from "@/platform/i18n/i18n"
 
-/** The sessions that run, and in their place those whose machine is away. */
+/** The sessions that run, and in their place those that wait for their machine and that the user did not put away. */
 
 const conversations = useConversationsStore()
 const cluster = useClusterStore()
+const marks = useShownMarks()
 const { t } = useI18n()
 const { counting, line } = useIndexReading(() => !conversations.asked && conversations.loading)
-const rows = computed(() => conversations.ownRows.filter((row) => row.is_live || cluster.awayOf(row.saved_name)))
+const rows = computed(() => conversations.ownRows.filter((row) => row.is_live || (cluster.waitsFor(row) && (marks.value.showHidden || !marks.value.isHidden(row.saved_name)))))
 </script>

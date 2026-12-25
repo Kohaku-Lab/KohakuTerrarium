@@ -4,6 +4,7 @@ A host and a worker over real WebSockets, driven through the routes of the serve
 """
 
 import asyncio
+import os
 import shutil
 import time
 from pathlib import Path
@@ -16,7 +17,7 @@ from kohakuterrarium.computer.places import known
 from kohakuterrarium.computer.places.protocol import Desk
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.laboratory.adapters.terrarium.files import TerrariumFilesAdapter
-from kohakuterrarium.session.machines import given_to
+from kohakuterrarium.session.machines.holder import given_to
 from kohakuterrarium.session.path_list import PathList
 from kohakuterrarium.session.resume.staged import staged_path
 from kohakuterrarium.session.store import SessionStore
@@ -356,7 +357,8 @@ async def test_an_older_worker_deletes_it_by_its_files(
         monkeypatch.setattr(TerrariumFilesAdapter, "_op_delete", deleted_while_read)
         answer = await one.http.delete(f"/sessions/{sid}?artifacts={artifacts}")
         assert (answer.json()["node"], answer.json()["node_waits"]) == ("w1", False)
-        assert len(asked) == 2
+        # Windows does not let go of a file that is read; elsewhere it goes at once.
+        assert len(asked) == (2 if os.name == "nt" else 1)
         assert waiting_copies(one.sessions) == []
         assert not one.engine.list_graphs()
         for path in (there, *copies):

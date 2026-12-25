@@ -116,7 +116,7 @@ describe("ExtensionContribution", () => {
       owner: "package:alpha",
       isolation: "frame",
     })
-    await flushPromises()
+    await vi.waitFor(() => expect(wrapper.find("[data-test=ext-frame]").exists()).toBe(true))
     const frame = wrapper.find("[data-test=ext-frame]")
     expect(frame.attributes("sandbox")).toBe("allow-scripts")
     expect(frame.attributes("srcdoc")).toContain("hi")
