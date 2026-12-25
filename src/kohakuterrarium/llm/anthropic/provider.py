@@ -70,6 +70,7 @@ from kohakuterrarium.llm.stream.segments import inject_anthropic_segments
 from kohakuterrarium.utils.config_dir import to_run
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.outside.clients import sdk_client
 
 AsyncAnthropic = deferred("anthropic:AsyncAnthropic")
 Omit = deferred("anthropic:Omit")
@@ -177,6 +178,7 @@ class AnthropicProvider(SdkClientMixin, BaseLLMProvider):
             timeout=self._timeout,
             max_retries=self._max_retries,
             default_headers=default_headers,
+            http_client=sdk_client("anthropic", timeout=self._timeout),
         )
 
     def stop_retrying(self) -> None:

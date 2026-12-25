@@ -17,6 +17,7 @@ from kohakuterrarium.session.search.index_files import model_of
 from kohakuterrarium.session.search.torch_openmp import load_torch_openmp
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.outside.clients import client
 from kohakuterrarium.utils.refusal import Refusal
 
 httpx = deferred_module("httpx")
@@ -185,7 +186,7 @@ class APIEmbedder(BaseEmbedder):
         base_url: str = DEFAULT_API_URL,
         dimensions: int | None = None,
     ):
-        self._client = httpx.Client(
+        self._client = client(
             base_url=base_url,
             headers={"Authorization": f"Bearer {api_key}"},
             timeout=30.0,

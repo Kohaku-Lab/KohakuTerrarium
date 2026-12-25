@@ -16,6 +16,7 @@ from kohakuterrarium.errors import (
     ResponseStreamError,
     UnusableResponseError,
 )
+from kohakuterrarium.launcher.outside.proxies import proxy_for
 from kohakuterrarium.llm.responses import ws_options
 from kohakuterrarium.llm.base import (
     BaseLLMProvider,
@@ -78,6 +79,7 @@ from kohakuterrarium.modules.tool.request_replay import tool_request_replay
 from kohakuterrarium.utils.config_dir import to_run
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.outside.clients import async_client
 
 logger = get_logger(__name__)
 
@@ -127,6 +129,7 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
         self._retry_policy = RetryPolicy.from_value(retry_policy)
         self._api_key = api_key
         self._base_url = base_url
+        self._address = base_url or CODEX_BASE_URL
         self._request_image_limit: int | None = None
         self.extra_body = dict(extra_body or {})
         self._ws_connection_options = ws_options.build_websocket_connection_options(
@@ -225,13 +228,13 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
             ) from exc
 
         # A response hook keeps rate-limit capture identical across request modes.
-        http_client = httpx.AsyncClient(
+        http_client = async_client(
             event_hooks={"response": [_capture_rate_limit_headers]},
             timeout=self.timeout,
         )
         self._client = client_class(
             api_key=key,
-            base_url=self._base_url or CODEX_BASE_URL,
+            base_url=self._address,
             timeout=self.timeout,
             max_retries=self.max_retries,
             http_client=http_client,
@@ -561,6 +564,7 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
 
         recovery = kwargs.get("_ws_recovery")
         if self._websocket_mode and not (recovery and recovery.http):
+            await asyncio.to_thread(proxy_for, self._address)
             session = self._ws_session_for_turn(session_headers)
             if session is not None:
                 base_event: dict[str, Any] = {

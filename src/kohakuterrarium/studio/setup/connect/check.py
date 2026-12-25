@@ -33,6 +33,7 @@ from kohakuterrarium.studio.setup.problems import (
     problem,
 )
 from kohakuterrarium.utils.deferred import deferred, deferred_module
+from kohakuterrarium.utils.outside.clients import async_client
 
 httpx = deferred_module("httpx")
 
@@ -224,7 +225,7 @@ async def _loaded_context(base_url: str, model: str) -> int:
         (f"{root}/api/ps", "models", "name", "context_length"),
         (f"{root}/api/v0/models", "data", "id", "loaded_context_length"),
     )
-    async with httpx.AsyncClient(timeout=2) as client:
+    async with async_client(timeout=2) as client:
         for url, rows, name, size in asked:
             try:
                 response = await client.get(url)

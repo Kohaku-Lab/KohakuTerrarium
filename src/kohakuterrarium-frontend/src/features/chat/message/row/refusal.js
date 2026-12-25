@@ -7,6 +7,9 @@ const TITLE = "chat.refused.title."
 /** Injected by a conversation: `{model(), compact()}`, the ways out that its creature has. */
 export const AFTER_REFUSAL = Symbol("after-refusal")
 
+/** Kinds where an address was not reached, whoever is there. */
+export const ON_THE_WAY = ["unreached", "untrusted", "proxy", "proxy_sign_in"]
+
 const FIXED_IN_SETTINGS = ["key", "sign_in", "expired", "address"]
 
 /** Whether this page has words for the refusal. */
@@ -55,7 +58,7 @@ export function refusalInResult(result) {
 }
 
 // Kinds that this computer noticed: the reason is not the words of the service.
-const NOTICED_HERE = ["unreached", "program", "ended"]
+const NOTICED_HERE = [...ON_THE_WAY, "program", "ended"]
 
 /** The service's own words, or the reason that KT found; "" without one. */
 export function refusalReason(t, { kind, service, said }) {

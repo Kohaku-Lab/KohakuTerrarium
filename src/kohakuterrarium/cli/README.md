@@ -23,6 +23,7 @@ constants, its handler in a module here, and one line in `COMMANDS`.
 | `session_file.py` | Which session file `kt resume`, `kt history` and `kt drive` mean: by path, name, part of a name, or picked from a list |
 | `entry/command.py` | `kt run` / `resume` / `attach` / `web` / `app` as called from the table; `kt attach`: ktui on a session running in a KT server (`terrarium/engine/cli/ktui_remote.py`)                       |
 | `doctor.py`      | `kt doctor`: pre-flight environment + config validation (wraps `kohakuterrarium.validate`)                              |
+| `way_out.py`     | The part of `kt doctor` about the way to the internet: proxy, certificates, what is out of reach |
 | `auth.py`        | `kt login`: API key / Codex OAuth flow for a backend                                                                    |
 | `setup/`         | `kt setup`: connect a model by questions (`dialog.py`) or flags (`headless.py`), then start (`command.py`)             |
 | `packages.py`    | `kt list` / `kt info` / `kt install` / `kt uninstall` / `kt update` / `kt edit`                                          |

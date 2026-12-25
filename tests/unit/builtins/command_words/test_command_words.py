@@ -40,6 +40,8 @@ SOURCES = [
     ROOT / "terrarium/drive/status_change.py",
     ROOT / "terrarium/engine/cli/ktui_support.py",
     ROOT / "utils/refusal.py",
+    ROOT / "utils/outside/words.py",
+    ROOT / "launcher/outside/told.py",
     ROOT / "core/memory/render.py",
     ROOT / "core/memory/model.py",
 ]

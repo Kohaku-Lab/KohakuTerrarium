@@ -16,6 +16,7 @@ from kohakuterrarium.cli.install.shims import shims_summary
 from kohakuterrarium.cli.install.told import several_lines
 from kohakuterrarium.cli.open_things import open_things_lines
 from kohakuterrarium.cli.validate import fault_line, summary
+from kohakuterrarium.cli.way_out import PLACES, out_of_reach, way_out
 from kohakuterrarium.cli.words import WORDS, say, told
 from kohakuterrarium.cli.words.layout import cells
 from kohakuterrarium.errors import KTError, PackageError
@@ -39,6 +40,8 @@ from kohakuterrarium.studio.persistence.moved import note_home
 from kohakuterrarium.terrarium.config import is_recipe
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.cpp_runtime import missing_cpp_runtime
+from kohakuterrarium.utils.file.computer import check_locks
+from kohakuterrarium.utils.file.share import on_share
 from kohakuterrarium.utils.install.health import faults
 from kohakuterrarium.utils.install.words import say as say_install
 from kohakuterrarium.utils.install.trouble import fault_lines, repair_lines
@@ -110,10 +113,11 @@ def _package_libraries() -> None:
         raise PackageError("; ".join(f"{name}: {why}" for name, why in failed.items()))
 
 
-def _packages_behind() -> list[str]:
-    """A line for every installed package that is behind."""
+def _packages_behind(ask: bool) -> list[str]:
+    """A line for every installed package that is behind; ``ask`` anew who knows."""
     try:
-        asyncio.run(asyncio.wait_for(look(), LOOK_SECONDS))
+        if ask:
+            asyncio.run(asyncio.wait_for(look(), LOOK_SECONDS))
     except Exception as error:  # Nobody answers: what is known already is told.
         logger.debug("nobody told which packages are behind", error=str(error))
     return [
@@ -176,7 +180,8 @@ def doctor_cli(
         probe = d / ".kt-doctor-probe"
         probe.write_text("ok", encoding="utf-8")
         probe.unlink()
-        return d
+        check_locks(d)
+        return say("{path}, on a network share", path=d) if on_share(d) else d
 
     run(say("config dir writable"), _config_dir)
 
@@ -192,6 +197,7 @@ def doctor_cli(
     run(say("terminal shims"), shims_summary)
     run(say("desktop window"), lambda: WINDOW if installed_app() else describe())
     run(say("compiled packages"), _compiled_packages)
+    run(say("way to the internet"), way_out)
 
     selector = llm or get_default_model() or None
     if selector or llm is None:
@@ -269,7 +275,11 @@ def doctor_cli(
         print(f" ! {told(warning, WORDS, say)}")
     for line in in_package:
         print(f" ! {line}")
-    for line in _packages_behind():
+    closed = out_of_reach()
+    for text in closed:
+        first, *more = text.splitlines()
+        print("\n".join([f" ! {first}", *(f"     {one}" for one in more)]))
+    for line in _packages_behind(ask=len(closed) < len(PLACES)):
         print(f" ! {line}")
 
     if several := several_lines():

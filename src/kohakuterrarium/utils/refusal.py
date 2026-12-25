@@ -8,6 +8,8 @@ import re
 from dataclasses import asdict, dataclass, fields
 from typing import Any
 
+from kohakuterrarium.launcher.outside import told
+
 TITLES = {
     # the service of a model
     "key": "{service} does not accept the key",
@@ -29,7 +31,6 @@ TITLES = {
     # what tools, packages and searches ask
     "no_key": "No key for {service} is saved",
     "no_sign_in": "Nobody is signed in to {service}",
-    "unreached": "{service} cannot be reached",
     "gone": "{service} has no such page",
     "blocked": "{service} does not let KT read this page",
     "empty": "The page of {service} has nothing that KT can read",
@@ -39,6 +40,8 @@ TITLES = {
     "starting": "{service} has not answered yet",
     "no_server": "What answers at the address of {service} is not an MCP server",
     "repository": "{service} has no such repository, or it is private",
+    # what stands in the way to any address
+    **told.TITLES,
 }
 # What a turn can end with; the others are only met by tools, packages and searches.
 OF_A_MODEL = (
@@ -54,9 +57,13 @@ OF_A_MODEL = (
         "away",
         "refused",
     ),
+    *told.TITLES,
 )
 # Kinds that this computer noticed: the reason is not the words of the service.
-NOTICED_HERE = ("unreached", "program", "ended")
+NOTICED_HERE = (*told.TITLES, "program", "ended")
+
+# The end of the name of an MCP server.
+MCP = " (MCP)"
 
 _SAID = "It said: "
 _REASON = "The reason: "
@@ -120,4 +127,4 @@ def told_apart(line: str) -> tuple[Refusal, str] | None:
     return None
 
 
-__all__ = ["NOTICED_HERE", "OF_A_MODEL", "TITLES", "Refusal", "told_apart"]
+__all__ = ["MCP", "NOTICED_HERE", "OF_A_MODEL", "TITLES", "Refusal", "told_apart"]

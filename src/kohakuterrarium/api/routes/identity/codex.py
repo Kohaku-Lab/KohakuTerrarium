@@ -19,6 +19,7 @@ from kohakuterrarium.api.routes.identity.node_routing import (
     is_host_target,
 )
 from kohakuterrarium.api.routing import Router
+from kohakuterrarium.core.config.words import in_all_languages
 from kohakuterrarium.errors import KTError
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.deferred import deferred, deferred_module
@@ -135,7 +136,9 @@ async def codex_login_stream(
                 }
             )
         except Exception as exc:
-            await queue.put({"event": "error", "message": _said(exc)})
+            message = _said(exc)
+            said = in_all_languages(message)
+            await queue.put({"event": "error", "message": message, "said": said})
         finally:
             # A sentinel closes the consumer after every terminal outcome.
             await queue.put(None)

@@ -8,7 +8,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from kohakuterrarium.launcher.trust import trust_as_windows_does
+from kohakuterrarium.launcher.outside.trust import trust_as_the_system_does
 from kohakuterrarium.serving.desktop.shell_process import ShellProcess
 from kohakuterrarium.serving.desktop.stay.server import StayingServer
 from kohakuterrarium.serving.ending import wait_ended
@@ -90,7 +90,7 @@ def start_desktop_server(port: int, log_level: str, *, source: bool = False):
     """Start the desktop FastAPI server and return its server and bound port."""
     configure_utf8_stdio(log=True)
     raise_fd_limit(log=True)
-    trust_as_windows_does()
+    trust_as_the_system_does()
     os.environ["KT_STARTUP_SURFACE"] = "desktop"
     set_process_name(APP)
     enable_file_logging()

@@ -10,13 +10,14 @@ from collections import OrderedDict
 from collections.abc import Awaitable, Callable
 from typing import Any
 from urllib.parse import SplitResult, urlsplit, urlunsplit
-from urllib.request import getproxies
 
 import httpx
 from mcp.shared.auth import InvalidRedirectUriError, OAuthClientInformationFull
 from pydantic import AnyUrl, ValidationError
 
+from kohakuterrarium.launcher.outside.proxies import proxy_for
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.outside.clients import async_client
 
 logger = get_logger(__name__)
 
@@ -119,14 +120,14 @@ async def fetch_document(url: str) -> bytes:
     if parts is None:
         raise NoDocumentError("not an address of a document")
     target, headers, extensions = url, {"Accept": "application/json"}, {}
-    if not getproxies().get("https"):
+    if not await asyncio.to_thread(proxy_for, url):
         # The address that was looked at is the one that is asked.
         address = await _public_address(parts.hostname)
         netloc = f"[{address}]" if ":" in address else address
         target = urlunsplit(parts._replace(netloc=netloc))
         headers["Host"] = parts.hostname
         extensions = {"sni_hostname": parts.hostname}
-    async with httpx.AsyncClient(timeout=_FETCH_SECONDS) as http:
+    async with async_client(timeout=_FETCH_SECONDS) as http:
         async with http.stream(
             "GET", target, headers=headers, extensions=extensions
         ) as answer:

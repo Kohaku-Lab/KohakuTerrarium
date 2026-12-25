@@ -29,6 +29,7 @@ from dataclasses import dataclass
 from kohakuterrarium import __version__
 from kohakuterrarium.utils.config_dir import config_subdir
 from kohakuterrarium.utils.deferred import deferred_module
+from kohakuterrarium.utils.outside.clients import async_client
 
 httpx = deferred_module("httpx")
 
@@ -588,7 +589,7 @@ async def _check(transport: "httpx.AsyncBaseTransport | None") -> None:
         headers = {}
         if _cache.etag:
             headers["If-None-Match"] = _cache.etag
-        async with httpx.AsyncClient(
+        async with async_client(
             timeout=httpx.Timeout(20.0, connect=5.0),
             follow_redirects=False,
             headers={"User-Agent": f"KohakuTerrarium/{__version__}"},

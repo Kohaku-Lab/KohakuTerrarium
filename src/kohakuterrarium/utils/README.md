@@ -29,9 +29,11 @@ tasks and blocking calls.
 | `steps/words.py`, `steps/conditions.py` | The words of `browser_act` and `computer_do` in one table, each read by the other, and conditions read as they are meant |
 | `gitview/` | What changed in a working tree since its last commit, read without running anything the repository names (see `gitview/README.md`) |
 | `file/hold.py` | `FileHold`: keeps an open SQLite file with a write-ahead log locked for its readers, whatever else this process closes (Linux only) |
+| `file/share.py` | `on_share`, `journal_mode`, `can_lock`, `on_this_computer`: databases on a network share go without a write-ahead log, and what can be made again is kept on this computer |
 | `file/private.py` | `write_private_text`, `restrict_to_owner`, `ensure_private_file`: secret files only their owner can read (POSIX) |
 | `process_identity.py` | Whether a recorded process id still names the process it was recorded for (`identity`, `match`): ids are reused |
 | `process_job.py` | Windows. `join_own_job`: what this process starts, and what that leaves behind, ends with it. `resume_in_job`: a command in a job of its own, which ends all of it; a program that asks to leave its job (`CREATE_BREAKAWAY_FROM_JOB`) may, and is still ended, but behind Git's shell it is refused when KT computes without a pause in the moment it asks |
+| `outside/` | The way to the internet of `launcher/outside/` for the libraries of KT: httpx (`clients`), websockets (`sockets`), dulwich (`dulwich_way`), git, pip and uv (`running`), and the `Refusal` for an address that was not reached (`refused`). Every connection that leaves this computer is made with one of them |
 | `fetching/` | Programs of others that KT fetches: `files` (downloads that go on after a break, checked by SHA-256), `wheels` (Python packages beside KT), `once.SetUp` (one set-up at a time, with its stage and its fault) |
 | `file/guard.py`, `file/lock.py`, `file/path.py` | Read-before-write guard, file locks, filesystem path coercion |
 

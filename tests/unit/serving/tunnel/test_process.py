@@ -115,5 +115,7 @@ def test_a_crash_of_kt_ends_the_program(tmp_path):
 
 @pytest.mark.parametrize("name", ["Path", "SystemRoot", "HTTPS_PROXY", "https_proxy"])
 def test_what_a_program_needs_is_passed(name):
-    env = {name: "x", "KT_HOST_TOKEN": "secret", "NO_TLS_VERIFY": "1"}
-    assert passed_environment(env) == {name: "x"}
+    env = {name: "http://x", "KT_HOST_TOKEN": "secret", "NO_TLS_VERIFY": "1"}
+    passed = passed_environment(env)
+    assert passed[name] == "http://x"
+    assert {key.upper() for key in passed} <= {name.upper(), "NO_PROXY"}

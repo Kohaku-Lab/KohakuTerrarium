@@ -58,6 +58,7 @@ from kohakuterrarium.modules.plugin.usage import record_usage
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.outside.clients import async_client
 
 httpx = deferred_module("httpx")
 
@@ -161,7 +162,7 @@ class DeepSeekSearchBackend:
         }
         headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
         try:
-            async with httpx.AsyncClient(timeout=60.0) as client:
+            async with async_client(timeout=60.0) as client:
                 response = await client.post(
                     DEEPSEEK_RESPONSES_URL, headers=headers, json=payload
                 )

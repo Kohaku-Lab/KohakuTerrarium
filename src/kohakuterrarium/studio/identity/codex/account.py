@@ -19,6 +19,7 @@ from kohakuterrarium.llm.codex.claims import account_id_from_id_token
 from kohakuterrarium.llm.codex.rate_limits import snapshots_from_usage_body
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.outside.clients import async_client
 
 httpx = deferred_module("httpx")
 
@@ -112,7 +113,7 @@ async def fetch_usage(
     The usage response's ``available_count`` is suitable as the fallback for
     :func:`list_reset_credits` when the detail endpoint fails.
     """
-    async with httpx.AsyncClient(transport=transport, timeout=timeout) as client:
+    async with async_client(transport=transport, timeout=timeout) as client:
         resp = await client.get(USAGE_URL, headers=_headers(tokens))
         resp.raise_for_status()
         body = resp.json()
@@ -143,7 +144,7 @@ async def list_reset_credits(
     credit list, preserving the usage response as the degraded source of truth.
     """
     try:
-        async with httpx.AsyncClient(transport=transport, timeout=timeout) as client:
+        async with async_client(transport=transport, timeout=timeout) as client:
             resp = await client.get(RESET_CREDITS_URL, headers=_headers(tokens))
             resp.raise_for_status()
             body = resp.json()
@@ -194,7 +195,7 @@ async def consume_reset_credit(
     payload: dict[str, str] = {"redeem_request_id": idempotency_key}
     if credit_id:
         payload["credit_id"] = credit_id
-    async with httpx.AsyncClient(transport=transport, timeout=timeout) as client:
+    async with async_client(transport=transport, timeout=timeout) as client:
         resp = await client.post(CONSUME_URL, headers=_headers(tokens), json=payload)
         resp.raise_for_status()
         body = resp.json()

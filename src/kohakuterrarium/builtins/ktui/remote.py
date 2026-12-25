@@ -67,6 +67,8 @@ from kohakuterrarium.session.machines import HOST_NODE
 from kohakuterrarium.studio.attach.io import TEAM_CHANGED
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.outside.clients import async_client
+from kohakuterrarium.utils.outside.sockets import to_socket
 
 logger = get_logger(__name__)
 
@@ -130,7 +132,7 @@ class RemoteSession(FrameDispatch):
         self.on_refused: Callable[[str], Any] = lambda pending_id: None
 
     def _client(self) -> httpx.AsyncClient:
-        return httpx.AsyncClient(
+        return async_client(
             base_url=self.base_url,
             headers=self._way.headers,
             timeout=30,
@@ -607,9 +609,10 @@ class RemoteSession(FrameDispatch):
         scheme = "wss" if self.base_url.startswith("https") else "ws"
         return f"{scheme}://{self.base_url.split('://', 1)[-1]}{path}"
 
-    def socket_options(self) -> dict[str, Any]:
+    async def socket_options(self) -> dict[str, Any]:
         """What a socket of the server is opened with."""
         return {
+            **await to_socket(self.base_url),
             "subprotocols": self._way.protocols,
             "additional_headers": {**self._way.cookies, **self._app.headers},
             # leaving does not wait long for a server that is out of reach
@@ -639,7 +642,7 @@ class RemoteSession(FrameDispatch):
                         raise RemoteError(say("the session has no creatures left"))
                     async with ws_connect(
                         self._chat_url(),
-                        **self.socket_options(),
+                        **await self.socket_options(),
                         max_size=None,
                         max_queue=None,
                         open_timeout=TRY_SECONDS,

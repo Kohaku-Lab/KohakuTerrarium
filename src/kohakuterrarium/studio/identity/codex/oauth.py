@@ -11,6 +11,7 @@ import time
 import uuid
 from typing import Any
 
+from kohakuterrarium.core.config.words import translated
 from kohakuterrarium.llm.catalog_cache import invalidate_discovery
 from kohakuterrarium.llm.codex.auth import (
     CodexTokens,
@@ -98,7 +99,7 @@ def run_login_blocking(way: str = "") -> int:
         print("\nCancelled")
         return 0
     except Exception as e:
-        print(f"Not signed in: {e}")
+        print(f"Not signed in: {translated(str(e))}")
         return 1
 
 

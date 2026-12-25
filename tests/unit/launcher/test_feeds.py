@@ -1,6 +1,6 @@
 """Feed resolution: manifest fetch + release/artifact picking + caching.
 
-Network is monkeypatched at the ``urllib.request.urlopen`` boundary —
+Network is monkeypatched at the ``opened`` boundary —
 no loopback server, no thread. Keeps the test deterministic across
 every OS / CI sandbox.
 """
@@ -141,22 +141,22 @@ class _FakeResponse:
         return False
 
 
-def _patch_urlopen(monkeypatch, body: bytes, *, code: int = 200):
+def _patch_opened(monkeypatch, body: bytes, *, code: int = 200):
     def fake(req, *_, **__):
         return _FakeResponse(body, code=code)
 
-    monkeypatch.setattr(_f.urllib.request, "urlopen", fake)
+    monkeypatch.setattr(_f, "opened", fake)
 
 
-def _patch_urlopen_raises(monkeypatch, exc: Exception):
+def _patch_opened_raises(monkeypatch, exc: Exception):
     def boom(*_, **__):
         raise exc
 
-    monkeypatch.setattr(_f.urllib.request, "urlopen", boom)
+    monkeypatch.setattr(_f, "opened", boom)
 
 
 def test_fetch_manifest_writes_cache(monkeypatch, cfg_home):
-    _patch_urlopen(monkeypatch, json.dumps(_manifest()).encode("utf-8"))
+    _patch_opened(monkeypatch, json.dumps(_manifest()).encode("utf-8"))
     s = _s.AppSettings(channel="stable")
     data = _f.fetch_manifest(s)
     assert data["releases"][0]["version"] == "1.5.1"
@@ -167,14 +167,14 @@ def test_fetch_manifest_uses_cache_on_network_error(monkeypatch, cfg_home):
     cached_path = cfg_home / "runtime" / "manifest-cache" / "stable.json"
     cached_path.parent.mkdir(parents=True, exist_ok=True)
     cached_path.write_text(json.dumps(_manifest(version="1.0.0")), encoding="utf-8")
-    _patch_urlopen_raises(monkeypatch, _f.urllib.error.URLError("dns-bombed"))
+    _patch_opened_raises(monkeypatch, _f.urllib.error.URLError("dns-bombed"))
     s = _s.AppSettings(channel="stable")
     data = _f.fetch_manifest(s)
     assert data["releases"][0]["version"] == "1.0.0"
 
 
 def test_resolve_feed_end_to_end(monkeypatch, cfg_home):
-    _patch_urlopen(monkeypatch, json.dumps(_manifest()).encode("utf-8"))
+    _patch_opened(monkeypatch, json.dumps(_manifest()).encode("utf-8"))
     s = _s.AppSettings(channel="stable")
     target = _f.resolve_feed(s, platform_tag="linux-x64", py_abi_tag="cp313")
     assert target.version == "1.5.1"

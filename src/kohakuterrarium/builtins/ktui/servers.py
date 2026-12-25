@@ -16,6 +16,7 @@ from kohakuterrarium.utils.config_dir import server_run_dir
 from kohakuterrarium.utils.deferred import deferred, deferred_module
 from kohakuterrarium.utils.host_api import is_loopback, ports
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.outside.clients import async_client, client
 
 httpx = deferred_module("httpx")
 AppPass = deferred("kohakuterrarium.builtins.ktui.app_pass:AppPass")
@@ -240,19 +241,18 @@ def _given(url: str, seconds: float | None = 5) -> dict[str, Any]:
         "headers": way_in(url).headers,
         "timeout": httpx.Timeout(seconds, connect=_LOOPBACK_CONNECT_S if here else 5),
         "auth": AppPass(url),
-        "trust_env": not here,
     }
 
 
 def client_of(url: str) -> "httpx.AsyncClient":
     """A client of the server at ``url`` for one or a few calls."""
-    return httpx.AsyncClient(**_given(url))
+    return async_client(**_given(url))
 
 
 def ask(url: str, seconds: float | None = 5) -> "httpx.Client":
     """A client of the server at ``url`` that waits ``seconds`` for an answer; None: for
     as long as it takes."""
-    return httpx.Client(**_given(url, seconds))
+    return client(**_given(url, seconds))
 
 
 async def rename_session(url: str, session_id: str, title: str) -> str | None:

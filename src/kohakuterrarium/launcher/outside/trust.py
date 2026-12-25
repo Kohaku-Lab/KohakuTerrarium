@@ -1,21 +1,74 @@
-"""Which certificates the connections of a KT process accept on Windows."""
+"""Which certificates the connections of KT accept: those that the system accepts."""
 
+import importlib.util
 import os
 import ssl
 import sys
+from pathlib import Path
+from typing import Any
+
+_NAMED = ("SSL_CERT_FILE", "SSL_CERT_DIR")
+# Conda marks with this that it set the variable itself, to the public ones.
+_BY_CONDA = "__CONDA_OPENSSL_{name}_SET"
+# Where Linux systems keep the certificates of the system in one file.
+_BUNDLES = (
+    "/etc/ssl/certs/ca-certificates.crt",
+    "/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem",
+    "/etc/pki/tls/certs/ca-bundle.crt",
+    "/etc/ssl/ca-bundle.pem",
+    "/etc/ssl/cert.pem",
+)
+
+_python_context = ssl.create_default_context
 
 
-def windows_context() -> type[ssl.SSLContext] | None:
-    """The kind of context with which Windows checks a server, where that is wanted.
+def named_file() -> str:
+    """The file of certificates that the user named for every program, or ``""``."""
+    return _named("SSL_CERT_FILE")
 
-    A new Windows holds few root certificates and fetches the others when it checks
-    itself; Python alone reads only those already there. ``SSL_CERT_FILE`` and
-    ``SSL_CERT_DIR`` keep their meaning.
+
+def _named(variable: str) -> str:
+    marker = _BY_CONDA.format(name=variable.removeprefix("SSL_"))
+    return "" if os.environ.get(marker) else os.environ.get(variable, "")
+
+
+def system_file() -> str:
+    """The certificates of a Linux system in one file, or ``""``."""
+    if not sys.platform.startswith("linux"):
+        return ""
+    return next((file for file in _BUNDLES if os.path.isfile(file)), "")
+
+
+def trusted() -> ssl.SSLContext:
+    """A context for a client: the certificates of the system and the public ones.
+
+    ``SSL_CERT_FILE`` and ``SSL_CERT_DIR`` keep their meaning: only those then.
     """
-    if sys.platform != "win32":
-        return None
-    if os.environ.get("SSL_CERT_FILE") or os.environ.get("SSL_CERT_DIR"):
-        return None
+    named = any(map(_named, _NAMED))
+    public = "" if named else _public_file()
+    # Python reads neither the keychain of macOS nor, without a list of public ones,
+    # what Windows fetches at the first use.
+    if not named and (sys.platform == "darwin" or sys.platform == "win32"):
+        kind = _checked_by_system()
+        if kind is not None and (sys.platform == "darwin" or not public):
+            return kind(ssl.PROTOCOL_TLS_CLIENT)
+    context = _python_context()
+    for file in () if named else (system_file(), public):
+        if file:
+            _add(context, file)
+    # A certificate that a company made often lacks what the strict check asks for.
+    context.verify_flags &= ~getattr(ssl, "VERIFY_X509_STRICT", 0)
+    return context
+
+
+def _add(context: ssl.SSLContext, file: str) -> None:
+    try:
+        context.load_verify_locations(file)
+    except (OSError, ssl.SSLError):
+        return
+
+
+def _checked_by_system() -> type[ssl.SSLContext] | None:
     try:
         import truststore  # noqa: PLC0415 - a runtime may lack it
     except ImportError:
@@ -23,25 +76,36 @@ def windows_context() -> type[ssl.SSLContext] | None:
     return truststore.SSLContext
 
 
-_python_context = ssl.create_default_context
+def _public_file() -> str:
+    found = importlib.util.find_spec("certifi")
+    if found is None or not found.origin:
+        return ""
+    file = Path(found.origin).with_name("cacert.pem")
+    return str(file) if file.is_file() else ""
 
 
 def _default_context(
-    purpose: ssl.Purpose = ssl.Purpose.SERVER_AUTH, **given
+    purpose: ssl.Purpose = ssl.Purpose.SERVER_AUTH,
+    *,
+    cafile: Any = None,
+    capath: Any = None,
+    cadata: Any = None,
 ) -> ssl.SSLContext:
-    """As Python makes it, unless it is for a client that names no certificates."""
-    kind = windows_context() if purpose == ssl.Purpose.SERVER_AUTH else None
-    if kind is None or any(given.values()):
-        return _python_context(purpose, **given)
-    return kind(ssl.PROTOCOL_TLS_CLIENT)
+    """As Python makes it, unless it is for a client that names no certificates.
+
+    Many libraries name the public ones, which counts as none.
+    """
+    public = cafile is not None and Path(cafile).parent.name == "certifi"
+    if purpose != ssl.Purpose.SERVER_AUTH or capath or cadata or cafile and not public:
+        return _python_context(purpose, cafile=cafile, capath=capath, cadata=cadata)
+    return trusted()
 
 
-def trust_as_windows_does() -> None:
-    """Let Windows check the servers this process connects to with default settings."""
-    if windows_context() is not None:
-        ssl.create_default_context = _default_context
-        # What urllib and http.client call.
-        ssl._create_default_https_context = _default_context
+def trust_as_the_system_does() -> None:
+    """Let every library of this process accept what :func:`trusted` accepts."""
+    ssl.create_default_context = _default_context
+    # What urllib and http.client call.
+    ssl._create_default_https_context = _default_context
 
 
-__all__ = ["trust_as_windows_does", "windows_context"]
+__all__ = ["named_file", "system_file", "trust_as_the_system_does", "trusted"]

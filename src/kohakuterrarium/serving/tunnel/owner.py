@@ -8,6 +8,7 @@ import json
 import os
 import sys
 
+from kohakuterrarium.launcher.outside.programs import program_environment
 from kohakuterrarium.utils.owned_child import run_owned
 
 OWNER = "kohakuterrarium.serving.tunnel.owner"
@@ -54,7 +55,8 @@ _PASSED = frozenset(
 
 def passed_environment(env: dict[str, str]) -> dict[str, str]:
     """The part of KT's environment a tunnel program gets, and what KT set for it."""
-    passed = {key: value for key, value in env.items() if key.upper() in _PASSED}
+    known = program_environment(env=env)
+    passed = {key: value for key, value in known.items() if key.upper() in _PASSED}
     return {**passed, **json.loads(env.get(GIVEN) or "{}")}
 
 

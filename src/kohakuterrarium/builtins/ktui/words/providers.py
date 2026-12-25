@@ -843,13 +843,6 @@ WORDS = {
         "Mach nur weiter, wenn du diese Anmeldung selbst in KohakuTerrarium begonnen hast. Hast du den Code von einer Website oder einer anderen Person, brich ab.",
     ),
     # why a provider's list could not be read (``llm/discovery.py``)
-    "Could not reach the provider. Try again.": (
-        "連不到供應商，請再試一次。",
-        "连不上供应商，请再试一次。",
-        "プロバイダーに接続できません。もう一度試してください。",
-        "제공자에 연결할 수 없습니다. 다시 시도하세요.",
-        "Der Anbieter ist nicht erreichbar. Versuch es noch einmal.",
-    ),
     "Nothing answers at the address of this provider. Start its model server, then try again.": (
         "這個供應商的位址沒有回應。請先啟動它的模型伺服器，再試一次。",
         "这个供应商的地址没有回应。请先启动它的模型服务器，再试一次。",

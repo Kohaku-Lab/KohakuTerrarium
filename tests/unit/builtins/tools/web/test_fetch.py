@@ -30,7 +30,7 @@ def fetch_http(monkeypatch):
         monkeypatch.setattr(
             deepseek_web.httpx,
             "AsyncClient",
-            lambda **kw: original(transport=httpx.MockTransport(handler), **kw),
+            lambda **kw: original(**kw | {"transport": httpx.MockTransport(handler)}),
         )
 
     return install
@@ -256,7 +256,7 @@ def redirecting_site(monkeypatch):
     monkeypatch.setattr(
         httpx,
         "AsyncClient",
-        lambda **kw: original(transport=httpx.MockTransport(handler), **kw),
+        lambda **kw: original(**kw | {"transport": httpx.MockTransport(handler)}),
     )
 
 

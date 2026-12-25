@@ -25,6 +25,7 @@ from kohakuterrarium.packages.manifest import (
     _validate_package,
     get_package_framework_hints,
 )
+from tests.helpers.programs import answer_programs
 
 
 class TestLoadManifest:
@@ -105,9 +106,9 @@ class TestInstallPythonDeps:
             "name: p\npython_dependencies:\n  - requests\n  - httpx"
         )
         calls = []
-        monkeypatch.setattr(
-            man_mod.subprocess,
-            "run",
+        answer_programs(
+            monkeypatch,
+            man_mod,
             lambda cmd, **kw: calls.append(cmd) or subprocess.CompletedProcess(cmd, 0),
         )
         _install_python_deps(tmp_path)
@@ -118,9 +119,9 @@ class TestInstallPythonDeps:
     def test_requirements_txt_invokes_pip(self, tmp_path, monkeypatch):
         (tmp_path / "requirements.txt").write_text("rich\n")
         calls = []
-        monkeypatch.setattr(
-            man_mod.subprocess,
-            "run",
+        answer_programs(
+            monkeypatch,
+            man_mod,
             lambda cmd, **kw: calls.append(cmd) or subprocess.CompletedProcess(cmd, 0),
         )
         _install_python_deps(tmp_path)
@@ -136,9 +137,7 @@ class TestInstallPythonDeps:
     def test_no_deps_no_subprocess(self, tmp_path, monkeypatch):
         (tmp_path / "kohaku.yaml").write_text("name: p")
         called = []
-        monkeypatch.setattr(
-            man_mod.subprocess, "run", lambda *a, **kw: called.append(a)
-        )
+        answer_programs(monkeypatch, man_mod, lambda *a, **kw: called.append(a))
         _install_python_deps(tmp_path)
         # No deps, no requirements.txt → pip never invoked.
         assert called == []
@@ -147,9 +146,7 @@ class TestInstallPythonDeps:
         (tmp_path / "kohaku.yaml").write_text("name: p\npython_dependencies:\n  - x")
         (tmp_path / "requirements.txt").write_text("y\n")
         called = []
-        monkeypatch.setattr(
-            man_mod.subprocess, "run", lambda *a, **kw: called.append(a)
-        )
+        answer_programs(monkeypatch, man_mod, lambda *a, **kw: called.append(a))
         _install_python_deps(tmp_path, deps="never")
         # Declared deps present, but the policy says hands off.
         assert called == []
@@ -157,9 +154,7 @@ class TestInstallPythonDeps:
     def test_unknown_policy_raises_before_pip(self, tmp_path, monkeypatch):
         (tmp_path / "kohaku.yaml").write_text("name: p\npython_dependencies:\n  - x")
         called = []
-        monkeypatch.setattr(
-            man_mod.subprocess, "run", lambda *a, **kw: called.append(a)
-        )
+        answer_programs(monkeypatch, man_mod, lambda *a, **kw: called.append(a))
         with pytest.raises(PackageError, match="deps policy"):
             _install_python_deps(tmp_path, deps="ask")
         assert called == []
@@ -170,7 +165,7 @@ class TestInstallPythonDeps:
         def boom(cmd, **kw):
             raise subprocess.CalledProcessError(1, cmd, stderr=b"boom")
 
-        monkeypatch.setattr(man_mod.subprocess, "run", boom)
+        answer_programs(monkeypatch, man_mod, boom)
         # Failures used to downgrade to a warning — the package looked
         # installed but its imports exploded later. Now it's typed +
         # actionable, with pip's stderr included.
@@ -197,7 +192,7 @@ class TestInstallPythonDeps:
                 )
             return subprocess.CompletedProcess(cmd, 0)
 
-        monkeypatch.setattr(man_mod.subprocess, "run", run)
+        answer_programs(monkeypatch, man_mod, run)
         return calls
 
     def test_pipless_interpreter_installs_through_uv(self, tmp_path, monkeypatch):
@@ -227,7 +222,7 @@ class TestInstallPythonDeps:
             calls.append(cmd)
             raise subprocess.CalledProcessError(1, cmd, stderr=b"resolver failed")
 
-        monkeypatch.setattr(man_mod.subprocess, "run", boom)
+        answer_programs(monkeypatch, man_mod, boom)
         with pytest.raises(PackageError, match="resolver failed"):
             _install_python_deps(tmp_path)
         assert len(calls) == 1
@@ -238,7 +233,7 @@ class TestInstallPythonDeps:
         def boom(cmd, **kw):
             raise subprocess.CalledProcessError(1, cmd, stderr=b"reqfail")
 
-        monkeypatch.setattr(man_mod.subprocess, "run", boom)
+        answer_programs(monkeypatch, man_mod, boom)
         with pytest.raises(PackageError, match="reqfail"):
             _install_python_deps(tmp_path)
 
@@ -261,7 +256,7 @@ class TestInstallPythonDeps:
             return subprocess.CompletedProcess(cmd, 0)
 
         monkeypatch.setattr(man_mod, "is_launcher_install", lambda: False)
-        monkeypatch.setattr(man_mod.subprocess, "run", run)
+        answer_programs(monkeypatch, man_mod, run)
         errors = []
 
         def worker():
@@ -349,7 +344,7 @@ class TestRedirectedInstall:
                 )
             return subprocess.CompletedProcess(cmd, 0)
 
-        monkeypatch.setattr(man_mod.subprocess, "run", run)
+        answer_programs(monkeypatch, man_mod, run)
         return calls, constraints
 
     def test_non_launcher_keeps_todays_command(self, tmp_path, monkeypatch):
@@ -488,7 +483,7 @@ class TestRedirectedInstall:
         def run(cmd, **kw):
             raise subprocess.CalledProcessError(1, cmd, stderr=stderr)
 
-        monkeypatch.setattr(man_mod.subprocess, "run", run)
+        answer_programs(monkeypatch, man_mod, run)
         with pytest.raises(PackageError) as caught:
             _install_python_deps(tmp_path)
 
@@ -517,7 +512,7 @@ class TestRedirectedInstall:
         def run(cmd, **kw):
             raise subprocess.CalledProcessError(1, cmd, stderr=stderr)
 
-        monkeypatch.setattr(man_mod.subprocess, "run", run)
+        answer_programs(monkeypatch, man_mod, run)
         with pytest.raises(PackageError, match="would break the app") as caught:
             _install_python_deps(tmp_path)
         assert "its Python dependencies are not" in str(caught.value)
@@ -545,7 +540,7 @@ class TestRedirectedInstall:
         def run(cmd, **kw):
             raise subprocess.CalledProcessError(1, cmd, stderr=stderr)
 
-        monkeypatch.setattr(man_mod.subprocess, "run", run)
+        answer_programs(monkeypatch, man_mod, run)
         with pytest.raises(PackageError) as caught:
             _install_python_deps(tmp_path)
 
@@ -584,7 +579,7 @@ class TestRedirectedInstall:
                 )
             return subprocess.CompletedProcess(cmd, 0)
 
-        monkeypatch.setattr(man_mod.subprocess, "run", run)
+        answer_programs(monkeypatch, man_mod, run)
         return calls
 
     def test_redirected_install_makes_the_prefix_importable(
@@ -615,7 +610,7 @@ class TestRedirectedInstall:
                 )
             return subprocess.CompletedProcess(cmd, 0)
 
-        monkeypatch.setattr(man_mod.subprocess, "run", run)
+        answer_programs(monkeypatch, man_mod, run)
         _install_python_deps(tmp_path)
 
         # Same place a restart gives them: after the release, before the interpreter.
@@ -681,8 +676,7 @@ class TestRedirectedInstall:
         _install_python_deps(tmp_path)
         cmd, kw = calls[-1]
         assert "--prefix" in cmd and "-c" in cmd
-        assert kw.get("env") is None
-        assert man_mod.os.environ["PYTHONPATH"].split(man_mod.os.pathsep) == parts
+        assert kw["env"]["PYTHONPATH"].split(man_mod.os.pathsep) == parts
 
     def test_environment_probe_reports_site_dirs_prefix_deps_and_release(
         self, tmp_path, monkeypatch
