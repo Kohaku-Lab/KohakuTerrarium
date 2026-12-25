@@ -1,4 +1,5 @@
-"""The open connections of each account, so that they end when its rights change.
+"""The open connections of each account, so that they end when its rights change, and
+those of one login when somebody signs out.
 
 A socket is checked when it opens. One that ends here looks to its endpoint like a
 client that left, and to the client like a server to connect to again. A request
@@ -24,7 +25,8 @@ class RightsChangedError(Exception):
 
 
 class _Socket:
-    def __init__(self) -> None:
+    def __init__(self, login: str = "") -> None:
+        self.login = login
         self._loop = asyncio.get_running_loop()
         self._ended = asyncio.Event()
 
@@ -94,9 +96,12 @@ class OpenSockets:
         self._open: dict[int | None, set[_Socket]] = {}
 
     @contextmanager
-    def of(self, user_id: int | None) -> Iterator[_Socket]:
-        """Count a new connection of ``user_id``, or of nobody, as open while inside."""
-        socket = _Socket()
+    def of(self, user_id: int | None, login: str = "") -> Iterator[_Socket]:
+        """Count a new connection of ``user_id``, or of nobody, as open while inside.
+
+        ``login`` is the browser session it came with, if any.
+        """
+        socket = _Socket(login)
         with self._lock:
             self._open.setdefault(user_id, set()).add(socket)
         try:
@@ -115,12 +120,20 @@ class OpenSockets:
         for socket in sockets:
             socket.end()
 
+    def end_login(self, login: str) -> None:
+        """End every open connection that came with the browser session ``login``."""
+        for socket in self._all():
+            if socket.login == login:
+                socket.end()
+
     def end_all(self) -> None:
         """End every open connection."""
-        with self._lock:
-            sockets = [socket for group in self._open.values() for socket in group]
-        for socket in sockets:
+        for socket in self._all():
             socket.end()
+
+    def _all(self) -> list[_Socket]:
+        with self._lock:
+            return [socket for group in self._open.values() for socket in group]
 
 
 _creating = threading.Lock()

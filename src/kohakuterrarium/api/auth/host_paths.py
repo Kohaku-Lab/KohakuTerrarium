@@ -23,6 +23,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from kohakuterrarium.api.auth.db import auth_db_path, connection
 from kohakuterrarium.api.auth.dependencies import (
+    SESSION_COOKIE_NAME,
     USER_SCOPE_KEY,
     get_auth_config,
     get_optional_user,
@@ -425,7 +426,9 @@ class HostPathMiddleware:
             paths = await run_in_threadpool(self._paths_of, conn)
             user = scope[USER_SCOPE_KEY]
         if scope["type"] == "websocket":
-            with open_sockets(conn.app).of(user.id if user else None) as socket:
+            login = conn.cookies.get(SESSION_COOKIE_NAME, "") if user else ""
+            sockets = open_sockets(conn.app)
+            with sockets.of(user.id if user else None, login) as socket:
                 await self._checked(conn, paths, *socket.wrap(receive, send))
             return
         await self._checked(conn, paths, receive, send)

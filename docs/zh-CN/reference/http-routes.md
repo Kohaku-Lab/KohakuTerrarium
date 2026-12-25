@@ -59,7 +59,7 @@ tags:
 | `DELETE /api/sessions/topology/{session_id}/channels/{channel}` | Remove a shared channel, unwiring every member; the graph may split. |  |
 | `GET /api/sessions/topology/{session_id}/channels/{channel}` | Return one shared channel or distinguish missing sessions and channels. |  |
 | `PATCH /api/sessions/topology/{session_id}/channels/{channel}` | Change a shared channel's description, or close or open it. | `{description, closed}` |
-| `POST /api/sessions/topology/{session_id}/channels/{channel}/rename` | Rename a shared channel in a local live session. | `{name*}` |
+| `POST /api/sessions/topology/{session_id}/channels/{channel}/rename` | Rename a shared channel of a running session, on every machine that has it. | `{name*}` |
 | `POST /api/sessions/topology/{session_id}/channels/{channel}/send` | Send a message to a channel of the session, wherever it runs. | `{content*, sender, reply_to, message_id}` |
 | `POST /api/sessions/topology/{session_id}/connect` | Connect two creatures through a channel, merging graphs when possible. | `{sender*, receiver*, channel, channel_type}` |
 | `DELETE /api/sessions/topology/{session_id}/creatures/{creature_id}/wire` | Remove a listen / send edge for a creature on an existing channel. | `{channel*, direction*, enabled}` |
@@ -533,7 +533,7 @@ tags:
 | `POST /api/auth/invitations` |  | `{role, kind, folders, expires_in_hours}` |
 | `DELETE /api/auth/invitations/{invite_id}` |  |  |
 | `POST /api/auth/login` | Verify credentials and start a session. | `{username*, password*, client_kind}` |
-| `POST /api/auth/logout` | Delete the current session and clear the cookie idempotently. |  |
+| `POST /api/auth/logout` | End the current session, its open sockets too, and clear the cookie idempotently. |  |
 | `GET /api/auth/me` | The signed-in user; a browser's cookie then lasts as long as its session. |  |
 | `POST /api/auth/me/password` |  | `{current_password*, new_password*}` |
 | `POST /api/auth/register` | Create an account under registration policy and start its first session. | `{username*, password*, invitation_token, client_kind}` |

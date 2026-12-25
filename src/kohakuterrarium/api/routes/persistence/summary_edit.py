@@ -28,7 +28,7 @@ from kohakuterrarium.studio.persistence.live import (
     written_elsewhere,
 )
 from kohakuterrarium.studio.persistence.one_resume import one_resume
-from kohakuterrarium.studio.sessions.naming import show_remote_session_as
+from kohakuterrarium.studio.sessions.naming import name_team, show_remote_session_as
 from kohakuterrarium.studio.sessions.summary.edit import (
     regenerate,
     reindex,
@@ -132,6 +132,19 @@ async def put_title(
 ) -> dict[str, Any]:
     """Name a session; a running one is renamed live, empty text clears the name."""
     title = " ".join(body.title.split())
+    named = session_name
+
+    async def live() -> dict:
+        nonlocal named
+        asked = {"name": session_name, "title": title}
+        answer = await ask_live(service, "sessions.set_title", **asked)
+        named = answer.pop("session_id")
+        return answer
+
+    async def at_machine(there: Elsewhere) -> None:
+        nonlocal named
+        named = there.graph_id
+        await there.ask(service, "sessions.set_title", title=title)
 
     async def saved(store: Any) -> dict:
         answer = await set_title(store, title)
@@ -139,14 +152,12 @@ async def put_title(
             show_remote_session_as(service, session_name, title)
         return answer
 
-    return await change_session(
-        service,
-        folders,
-        session_name,
-        lambda: ask_live(service, "sessions.set_title", session_name, title=title),
-        saved,
-        lambda there: there.ask(service, "sessions.set_title", title=title),
+    answer = await change_session(
+        service, folders, session_name, live, saved, at_machine
     )
+    if title:
+        await name_team(service, named, title)
+    return answer
 
 
 @router.post("/{session_name}/summary/refresh")

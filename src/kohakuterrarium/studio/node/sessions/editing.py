@@ -33,14 +33,14 @@ async def refresh_summary(service: Any, *, name: str) -> dict[str, Any]:
 
 @node_op("sessions.set_title")
 async def set_title(service: Any, *, name: str, title: str) -> dict[str, Any]:
-    """Name a running session; empty text clears the stored name."""
+    """Name a running session and say its id; empty text clears the stored name."""
     graph_id, store = require_open_store(service.engine, name)
     if title:
         rename_session(service, graph_id, title)
     else:
         await _edit.set_title(store, title)
     await show_in_lists(graph_id)
-    return {"title": title}
+    return {"title": title, "session_id": graph_id}
 
 
 @node_op("sessions.add_owner")

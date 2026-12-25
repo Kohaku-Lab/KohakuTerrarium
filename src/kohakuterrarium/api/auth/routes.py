@@ -46,6 +46,7 @@ from kohakuterrarium.api.auth.named_folders import (
     checked_folders,
     open_folders,
 )
+from kohakuterrarium.api.auth.open_sockets import open_sockets
 from kohakuterrarium.api.auth.socket_ticket import TICKET_SECONDS
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.utils.config_dir import for_strangers, own_home
@@ -510,13 +511,15 @@ def login(
 
 @router.post("/logout")
 def logout(
+    request: Request,
     response: Response,
     session_id: str | None = Cookie(default=None, alias=SESSION_COOKIE_NAME),
 ) -> dict[str, object]:
-    """Delete the current session and clear the cookie idempotently."""
+    """End the current session, its open sockets too, and clear the cookie idempotently."""
     if session_id:
         with connection() as conn:
             sessions_db.delete_session(conn, session_id)
+        open_sockets(request.app).end_login(session_id)
     response.delete_cookie(SESSION_COOKIE_NAME, path="/")
     return {"status": "logged_out"}
 

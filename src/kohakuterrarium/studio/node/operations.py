@@ -120,6 +120,7 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
         ),
         (),
     ),
+    "kohakuterrarium.studio.node.sessions.rereading": (("sessions.reread",), ()),
     "kohakuterrarium.studio.raising.ops": (
         (
             "raising.before",
@@ -137,7 +138,6 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
         ("raising.creature_from", "raising.save_team", "raising.team_of"),
         (),
     ),
-    "kohakuterrarium.studio.node.sessions.rereading": (("sessions.reread",), ()),
     "kohakuterrarium.studio.symbionts.ops": (
         (
             "symbionts.dismiss",
@@ -157,7 +157,13 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
         (),
     ),
     "kohakuterrarium.studio.setup.tutorial.ops": (
-        ("tutorial.act", "tutorial.remove", "tutorial.start", "tutorial.view"),
+        (
+            "tutorial.act",
+            "tutorial.put_away",
+            "tutorial.remove",
+            "tutorial.start",
+            "tutorial.view",
+        ),
         (),
     ),
     "kohakuterrarium.studio.node.audit": (

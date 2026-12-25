@@ -57,6 +57,13 @@ def persist_session_name(
         logger.warning("session name persist failed", error=str(exc))
 
 
+async def name_team(service: "TerrariumService", session_id: str, name: str) -> None:
+    """Call the other machines' parts of a session's team as a person called it."""
+    names = getattr(service, "team_names", None)
+    if names is not None:
+        await names.give(session_id, name)
+
+
 async def mark_name_chosen(
     service: "TerrariumService", session_id: str, node: str
 ) -> None:

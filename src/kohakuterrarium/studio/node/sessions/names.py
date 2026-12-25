@@ -2,6 +2,7 @@
 
 from typing import Any
 
+from kohakuterrarium.studio.node.sessions.listed import show_in_lists
 from kohakuterrarium.studio.sessions.registry import meta_for
 from kohakuterrarium.terrarium.service.node.registry import node_op
 from kohakuterrarium.terrarium.session.joined_name import (
@@ -51,6 +52,7 @@ async def lend_name_op(
         meta[LENT_NAME_KEY] = source and {"own": own, "name": name, "source": source}
         write_name(meta, name, chosen=chosen)
     _show(service, session_id, name)
+    await show_in_lists(session_id)
     return name
 
 
@@ -71,6 +73,7 @@ async def own_name_op(service: Any, *, session_id: str, apart_from: list[str]) -
         meta[key] = value
     name = shown_name(service.engine, session_id)
     _show(service, session_id, name)
+    await show_in_lists(session_id)
     return name
 
 
