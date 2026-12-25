@@ -16,13 +16,13 @@ from kohakuterrarium.core.token_ledger import (
 from kohakuterrarium.external.access import creature_capabilities
 from kohakuterrarium.modules.output.base import OutputModule
 from kohakuterrarium.modules.output.event import OutputEvent
-from kohakuterrarium.modules.output.router.turn import OUTAGE_ACTIVITY
+from kohakuterrarium.modules.output.router.turn import OUTAGE_ACTIVITY, SILENCE_ACTIVITY
 from kohakuterrarium.session.file_note import is_of_a_turn
 
 MAX_CLIENT_RENDERERS = 256
 # Frames that have no place in the session log.
 TRANSIENT_FRAMES = frozenset(
-    {"model_recovery", "tool_args_progress", OUTAGE_ACTIVITY},
+    {"model_recovery", "tool_args_progress", OUTAGE_ACTIVITY, SILENCE_ACTIVITY},
 )
 
 
@@ -47,6 +47,12 @@ def outage_told(agent: Any) -> dict | None:
     return desk.told() if desk is not None else None
 
 
+def silence_told(agent: Any) -> list[dict]:
+    """The requests of the creature that a service has not begun to answer."""
+    desk = getattr(agent, "silence", None)
+    return desk.told() if desk is not None else []
+
+
 def session_info_frame(creature: Any) -> dict[str, Any]:
     """Build the per-creature ``session_info`` frame sent at attachment.
 
@@ -54,7 +60,7 @@ def session_info_frame(creature: Any) -> dict[str, Any]:
     same canonical LLM name, raw model ID, and context limits, and carries the
     creature's running ``token_usage`` / ``context_tokens``, the queued events
     ``waiting`` for a turn, whether one is ``processing`` now and the ``outage`` of
-    the model's service it waits for, so a viewer starts
+    the model's service it waits for and its requests in ``silence``, so a viewer starts
     from the backend's state.
     ``source`` is the creature display name because the
     client keys per-creature state by tab name.
@@ -82,6 +88,7 @@ def session_info_frame(creature: Any) -> dict[str, Any]:
         "capabilities": creature_capabilities(agent),
         "model_recovery": model_recovery_snapshot(agent),
         "outage": outage_told(agent),
+        "silence": silence_told(agent),
         "branch_view": encode_branch_view(selected_branch_view(agent)),
         "waiting": list(getattr(agent, "waiting_events", None) or []),
         "processing": bool(getattr(agent, "is_processing", False)),
@@ -350,6 +357,9 @@ class StreamOutput(OutputModule):
         if activity_type == OUTAGE_ACTIVITY:
             self._put({"type": OUTAGE_ACTIVITY, "outage": metadata["outage"]})
             return
+        if activity_type == SILENCE_ACTIVITY:
+            self._put({"type": SILENCE_ACTIVITY, "silence": metadata["silence"]})
+            return
         name, info = _parse_detail(detail)
         if activity_type.startswith("subagent_"):
             name = metadata.get("subagent") or name
@@ -517,7 +527,12 @@ _STREAM_METADATA_KEYS = (
     # What the model gets of the files of a message.
     "given",
     "error_type",
+    # What a command answered, whole, and when it was given.
     "command",
+    "answer",
+    "answer_id",
+    "shown",
+    "given_at",
     "stopped",
     "stop_parts",
     "error",

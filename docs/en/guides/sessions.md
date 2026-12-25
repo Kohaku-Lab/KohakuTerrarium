@@ -383,7 +383,7 @@ With `--task`, or with lines on standard input, that KT does the work and the an
 
 A session comes back with all its creatures, channels and wiring. It opens in ktui unless `--mode` says otherwise.
 
-Flags the same as `kt run`: `--mode` (`cli`, `plain`, `tui`, `ktui`), `--llm`, `--log-level`, `--log-stderr`. `--pwd <dir>` works in another folder; when the old one is gone and there is no `--pwd`, `kt resume` asks for one. `--missing-images` says what happens with [pictures that are gone](#troubleshooting).
+Flags the same as `kt run`: `--mode` (`cli`, `plain`, `tui`, `ktui`), `--llm`, `--log-level`, `--log-stderr`. `--pwd <dir>` works in another folder; when the old one is gone and there is no `--pwd`, `kt resume` asks for one. `--missing-images` says what happens with [pictures that are gone](#troubleshooting), and `--all-parts` uses all that [a session from elsewhere](#a-session-from-elsewhere) names.
 
 After graphs merge, resuming a retired source file follows its recorded successor
 to the current graph and its latest conversation. If that graph is already
@@ -648,7 +648,8 @@ The whole of KT with its projects, Gems and settings: [Back up and move](back-up
 **Export as a session file** in the menu of a session gives one file named after its title:
 the `.kohakutr`, or a zip archive of it with its pictures and other files. It holds all of
 the session, also what tools returned. Whoever gets it opens it with **Open a session
-file** and can read it, search it and go on with it. A web page is only to be read, in any
+file** and can read it, search it and go on with it; what only the file brings is
+[used once they say so](#a-session-from-elsewhere). A web page is only to be read, in any
 browser. On a server with accounts, [**Give a copy to…**](give-a-copy.md)
 does the same without a file.
 
@@ -687,6 +688,38 @@ A file saved by an earlier KT may still hold such values. Every view and every e
 KT leaves them out. The file itself is cleaned when KT opens the session to go on with
 it; the untouched file of an older format, and a file you copy by hand before that, still
 have them. What you or a creature wrote in the conversation is never changed.
+
+### A session from elsewhere
+
+A session file also says how its creatures are built: which programs to start, which code
+to load, which addresses to connect to, and in which folder to work. In a session that
+came from another computer or another person, KT uses of that only what is here already:
+
+- everything that KT brings and that installed packages bring;
+- MCP servers with the same command or address, and model providers with the same address
+  and key, that your settings have, whatever they are called there.
+
+The rest is left out. The session opens all the same, and a bar above the conversation
+lists what is missing with its exact command, module or address. **Use all of it** loads
+the session again with everything. That holds for this session from then on, also when it
+is copied or backed up here. The creature knows what it goes without and tells you when a
+task needs it. Until then the session works in a folder of its own, `work/` in the KT
+folder, unless you choose one when you open it.
+
+- ktui says it above the input: `/parts` shows the list and asks once.
+- `kt resume` lists it and asks once. Without a terminal, or with `--task`, it goes on
+  without those parts and says so; `--all-parts` uses them.
+- In Python `Terrarium.resume(...)` warns with `LeftOutWarning`; `use_all_parts=True`
+  uses them.
+
+Your own sessions never ask. KT writes a seal for each such part that it ran, made with a
+key in the KT folder (`own_sessions.json`), so a file cannot say of itself that it is
+yours. The seals are good in a backup, in a copy given to another account of the same
+server, and on a new computer when the whole KT folder [moved there](back-up-and-move.md).
+What lay in the session folder when this KT first ran counts as yours too. If you take
+only session files to a new computer, each asks once. A session of a connected
+[worker](laboratory.md) is opened with what that worker knows; while the worker is away
+it asks as one from elsewhere does.
 
 ## Sessions from Python
 

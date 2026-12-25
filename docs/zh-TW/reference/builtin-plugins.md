@@ -83,6 +83,7 @@ plugins:
 
 ### 行為
 
+- **沙箱自己出錯時**：檢查當掉的呼叫會被拒絕，沙箱的選項寫錯時也一樣。生物會讀到是沙箱出錯，不是它的呼叫有問題。對話上方有一則寫著原因的警告，直到沙箱恢復正常；上面的按鈕可以關掉沙箱（終端機裡用 `/plugin disable sandbox`）。`backend` 是 `audit` 或 `off` 時，呼叫照常繼續。
 - **路徑範圍**：`workspace` 允許工作資料夾（寫入時還包括系統暫存目錄與使用者快取）；`broad` 到處都允許；`deny` 擋下所有路徑。不論哪個範圍，拒絕清單都優先：內建清單包含憑證與 shell 啟動檔、`/etc` 與 KohakuTerrarium 的設定目錄，再加上你的 `fs_deny`。選項寫 `default` 表示使用設定檔的值。
 - **網路閘門**：當 `network=allow` 且設定了 `network_allowlist` 時，
   只有清單上的主機能過；否則在網路允許時全過。當 `network=deny` 時，

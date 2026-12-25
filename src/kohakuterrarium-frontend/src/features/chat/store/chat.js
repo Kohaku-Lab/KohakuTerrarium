@@ -61,6 +61,7 @@ import {
   isLocalAnswer,
   loggedAnswer,
   mergeLocalCommandResults,
+  placeGiven,
   registerLocalCommandResultContext,
   releaseLocalCommandResultContext,
   runsAsCommand,
@@ -2531,6 +2532,8 @@ const _chatStoreOptions = {
     modelRecoveryByTab: {},
     // Tab -> the wait for a model's service that does not answer, `{service, at, try, of, who}`.
     outageByTab: {},
+    // Tab -> its requests that a service has not begun to answer, `[{service, waits_since, how, job}]`.
+    silenceByTab: {},
     toolArgsProgressByTab: {},
     // Tab -> what a tool call writes for the user to see, see `tools/toolDraft.js`.
     toolDraftByTab: {},
@@ -3062,6 +3065,7 @@ const _chatStoreOptions = {
       this.processingByTab = {}
       this.modelRecoveryByTab = {}
       this.outageByTab = {}
+      this.silenceByTab = {}
       this.toolArgsProgressByTab = {}
       this.toolDraftByTab = {}
       this._branchResyncPendingByTab = {}
@@ -3682,6 +3686,7 @@ const _chatStoreOptions = {
         this._chatHeard = false
         this.modelRecoveryByTab = {}
         this.outageByTab = {}
+        this.silenceByTab = {}
         // The follow-up marker only describes frames on this connection.
         this._queuedFollowUpByTab = {}
         this.toolArgsProgressByTab = {}
@@ -4036,6 +4041,10 @@ const _chatStoreOptions = {
       if (data.type === "model_recovery") return
       if (data.type === "service_outage") {
         if (source) this._updateOutage(source, data.outage)
+        return
+      }
+      if (data.type === "service_silence") {
+        if (source) this.silenceByTab[source] = data.silence || []
         return
       }
       if (data.type === "tool_args_progress") {
@@ -4633,6 +4642,7 @@ const _chatStoreOptions = {
       if (at === "session_info") {
         if (Array.isArray(data.waiting)) this._applyWaiting(source, data.waiting)
         if ("outage" in data) this._updateOutage(source, data.outage)
+        if (Array.isArray(data.silence)) this.silenceByTab[source] = data.silence
         if (Object.prototype.hasOwnProperty.call(data, "model_recovery")) {
           if (data.model_recovery) {
             this._updateModelRecovery(source, { ...data.model_recovery, type: "model_recovery" })
@@ -4833,6 +4843,7 @@ const _chatStoreOptions = {
             status: "running",
             messagesCompacted: 0,
             ...whyOf(data),
+            began: data.ts,
             timestamp: new Date().toISOString(),
           })
         }
@@ -4881,6 +4892,7 @@ const _chatStoreOptions = {
           id: "compact_" + round + "_" + Date.now(),
           role: "compact",
           ...fields,
+          began: data.ts,
           timestamp: new Date().toISOString(),
         })
         return
@@ -4902,6 +4914,7 @@ const _chatStoreOptions = {
           id: "clear_" + Date.now(),
           role: "clear",
           messagesCleared: data.messages_cleared || 0,
+          began: data.ts,
           timestamp: new Date().toISOString(),
         })
         return
@@ -7277,19 +7290,34 @@ const _chatStoreOptions = {
         rows.splice(at, 1)
         break
       }
-      const text = data.detail || ""
+      const text = data.answer || data.detail || ""
       const response =
         data.activity_type === "command_error"
           ? { error: text, answer_id: data.answer_id }
-          : { output: text, data: data.data || null, answer_id: data.answer_id }
-      this.addCommandResult(tabKey, command, response, this.registerCommandResultContext(tabKey))
+          : { output: text, data: data.shown || data.data || null, answer_id: data.answer_id }
+      const context = this.registerCommandResultContext(tabKey)
+      if (Number.isInteger(context.anchorIndex)) {
+        const rows = (this.messagesByTab[tabKey] || []).filter((row) => !isLocalAnswer(row))
+        context.anchorIndex = placeGiven(rows, data.given_at)
+      }
+      this.addCommandResult(tabKey, command, response, context)
     },
 
     addCommandResult(tabKey, commandText, response, context = null) {
       if (!tabKey) return
       const resultContext = context ?? this.captureCommandResultContext(tabKey)
+      // The one who typed gets it twice: as the reply, and as everybody who watches.
+      const known = response?.answer_id
+        ? (this._localCommandResultsByTab[tabKey] || []).find(
+            (one) => one.answerId === response.answer_id,
+          )
+        : null
+      if (known && !(resultContext?.dispatchSeq < known._dispatchSeq)) {
+        this.releaseCommandResultContext(tabKey, resultContext)
+        return
+      }
       const message = buildLocalCommandResultMessage({
-        id: `command_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+        id: known?.id || `command_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
         commandText,
         response,
         context: resultContext,
@@ -7297,6 +7325,10 @@ const _chatStoreOptions = {
       })
       if (!this._localCommandResultsByTab[tabKey]) {
         this._localCommandResultsByTab[tabKey] = []
+      }
+      if (known) {
+        const all = this._localCommandResultsByTab[tabKey]
+        all.splice(all.indexOf(known), 1)
       }
       this._localCommandResultsByTab[tabKey].push(message)
       const canonical = (this.messagesByTab[tabKey] || []).filter(
@@ -7401,6 +7433,7 @@ const _chatStoreOptions = {
       this.eventsByTab = {}
       this.modelRecoveryByTab = {}
       this.outageByTab = {}
+      this.silenceByTab = {}
       this.toolArgsProgressByTab = {}
       this.toolDraftByTab = {}
       this._localCommandResultsByTab = {}
@@ -7454,6 +7487,7 @@ const _chatStoreOptions = {
       this._browsedBranchByTab = {}
       this.modelRecoveryByTab = {}
       this.outageByTab = {}
+      this.silenceByTab = {}
       this.toolArgsProgressByTab = {}
       this.toolDraftByTab = {}
       this.branchOperationErrorByTab = {}

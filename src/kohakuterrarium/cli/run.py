@@ -26,7 +26,12 @@ from kohakuterrarium.cli.piped_input import (
     read_lines,
     stdin_is_piped,
 )
-from kohakuterrarium.cli.notes import packages_watched, tell_config_notes, warn
+from kohakuterrarium.cli.notes import (
+    packages_watched,
+    tell_config_notes,
+    tell_guards,
+    warn,
+)
 from kohakuterrarium.cli.questions import TypedAnswers, answers_by_typing
 from kohakuterrarium.cli.recipe_terminal import (
     let_person_talk,
@@ -408,10 +413,13 @@ async def _run(
             approvals=approvals,
             task_run=task_run,
         )
+        if from_recipe or extra_creatures:
+            await engine.enroll_members(graph_id)
         if store is not None:
             run_end.ready(engine, graph_id)
         if io_mode != "ktui":
             tell_config_notes(engine.list_creatures())
+            tell_guards(engine.list_creatures())
             prompt_line.again()
         if only_errors and (
             task is not None

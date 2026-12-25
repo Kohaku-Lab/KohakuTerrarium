@@ -1,6 +1,5 @@
 """What a user has to know of a creature or a recipe before a session of it starts."""
 
-from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -31,17 +30,17 @@ def before_start(path: str | Path) -> dict[str, Any]:
         ]
     else:
         said, configs = creature_in(folder), [load_agent_config(found)]
-    times = [at for config in configs for at in _times(config)]
+    times = [at for config in configs for at in clock_times(config).values()]
     return {
         "description": said["description"] or "",
         "wakes_at": min(times, default=None),
     }
 
 
-def _times(config: AgentConfig) -> Iterator[float]:
-    for _, trigger in clock_triggers(config):
-        if (at := trigger.next_at()) is not None:
-            yield at
+def clock_times(config: AgentConfig) -> dict[str, float]:
+    """When its timers and schedules would be due if it was started now, by their ids."""
+    times = {name: trigger.next_at() for name, trigger in clock_triggers(config)}
+    return {name: at for name, at in times.items() if at is not None}
 
 
-__all__ = ["before_start"]
+__all__ = ["before_start", "clock_times"]

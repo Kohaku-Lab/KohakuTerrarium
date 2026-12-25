@@ -22,6 +22,9 @@ SETTINGS = (
     CACHE_KEY,
 )
 
+# Those of them that hold the options of tools and plugins.
+OPTION_ROWS = ("native_tool_options", "tool_options", "plugin_options")
+
 
 def keep_setting(store: Any, key: str, value: Any) -> None:
     """Write one setting into the session, and tell who follows it."""
@@ -56,4 +59,4 @@ def keep_settings(store: Any, saved: Any) -> None:
                 store.state[f"{name}:{setting}"] = settings[setting]
 
 
-__all__ = ["SETTINGS", "keep_setting", "keep_settings", "saved_settings"]
+__all__ = ["OPTION_ROWS", "SETTINGS", "keep_setting", "keep_settings", "saved_settings"]

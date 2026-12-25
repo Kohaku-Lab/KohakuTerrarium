@@ -95,3 +95,26 @@ it("asks again after an answer that did not come", async () => {
   await read(listed("s-other"), listed("s-team", 2))
   await vi.waitFor(() => expect(targets()).toEqual(["s-team", "s-team", "s-other"]))
 })
+
+it("leaves the page its connections while many tabs wait for a server that starts", async () => {
+  for (const id of ["a", "b", "c"]) tabs.openTab({ kind: "attach", id: `attach:${id}`, target: id })
+  let answer
+  let unanswered = 0
+  const targetsAsked = []
+  sessionAPI.getActive.mockImplementation((id) => {
+    targetsAsked.push(id)
+    unanswered++
+    return new Promise((_resolve, reject) => {
+      answer = () => {
+        unanswered--
+        reject(gone)
+      }
+    })
+  })
+  await read(listed("s-otto"), listed("s-other"))
+  for (const id of ["a", "b", "c"]) {
+    await vi.waitFor(() => expect(targetsAsked.at(-1)).toBe(id))
+    expect(unanswered).toBe(1)
+    answer()
+  }
+})
