@@ -1,6 +1,9 @@
 """A list that was read before its marks were made is read again on the next beat."""
 
 import asyncio
+import json
+import math
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -12,10 +15,15 @@ from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.api.routes.persistence.lists.open_list import OpenList
 from kohakuterrarium.api.ws import changes
 from kohakuterrarium.api.ws.changes import Caller, Kind, Watch
-from kohakuterrarium.api.ws.sources import RUNS
+from kohakuterrarium.api.ws.sources import PREFS, PROJECTS, RUNS
+from kohakuterrarium.session.store.lifecycle.lock import is_open_elsewhere
+from kohakuterrarium.studio.identity.ui_prefs import load_prefs, ui_prefs_path
 from kohakuterrarium.studio.persistence.live import live_facts
+from kohakuterrarium.studio.persistence.projects import projects_path, session_marks
 from kohakuterrarium.terrarium.multi_node.own.directory import OwnDirectory
 from kohakuterrarium.terrarium.multi_node.own.held_up import unless_held_up
+from kohakuterrarium.utils.file import atomic
+from kohakuterrarium.utils.timing.found_at import reading
 
 
 class _Node:
@@ -147,3 +155,75 @@ async def test_what_stands_in_for_a_silent_node_is_read_again(node, monkeypatch)
     assert await _beat(page) == []
     node.directory.is_silent = lambda: False
     assert await _beat(page) == ["open"]
+
+
+@pytest.mark.parametrize(
+    "source, path_of, read, before, after",
+    [
+        (
+            PROJECTS,
+            projects_path,
+            lambda: session_marks(strict=False).to_public(),
+            {"projects": [], "sessions": {"a": {"pinned": True}}},
+            {"projects": [], "sessions": {"b": {"pinned": True}}},
+        ),
+        (PREFS, ui_prefs_path, load_prefs, {"theme": "dark"}, {"theme": "light"}),
+    ],
+    ids=["projects", "prefs"],
+)
+async def test_a_list_made_without_a_file_that_was_held_is_read_again(
+    node, monkeypatch, source, path_of, read, before, after
+):
+    """What stands in for the file is not what the file says."""
+    file, held, readings = path_of(), False, []
+    open_file = Path.open
+
+    def open_if_free(path, *args, **kwargs):
+        if held and path == file:
+            raise PermissionError(13, "another program has it", str(path))
+        return open_file(path, *args, **kwargs)
+
+    async def read_it(_caller, _):
+        readings.append(read())
+        return readings[-1]
+
+    monkeypatch.setattr(atomic, "PATIENCE_SECONDS", 0)
+    monkeypatch.setattr(Path, "open", open_if_free)
+    monkeypatch.setattr(changes, "KINDS", {"list": Kind(read_it, of=(source,))})
+    page = await _window("list")
+    # A file that is not there is no reason to read again.
+    assert await _beat(page) == [] and len(readings) == 1
+
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text(json.dumps(before), "utf-8")
+    assert await _beat(page) == ["list"]
+    file.write_text(json.dumps(after | {"longer": "than before"}), "utf-8")
+    held = True
+    assert await _beat(page) == ["list"]
+    held = False
+    assert await _beat(page) == ["list"]
+    assert readings[-1] == read() != readings[-2]
+    done = len(readings)
+    assert await _beat(page) == [] and len(readings) == done
+
+
+async def test_what_a_node_could_not_read_of_a_session_is_asked_again(node):
+    async def answer(_operation, *, node):
+        return {"g1": {"path": "a", "meta": {}, "unread": unread}}
+
+    node.node_call = answer
+    for unread in (True, False):
+        with reading() as this:
+            await live_facts(node)
+        assert (this.as_of == -math.inf) == unread
+
+
+def test_a_lock_that_cannot_be_asked_is_no_answer(tmp_path, monkeypatch):
+    monkeypatch.setattr(atomic, "PATIENCE_SECONDS", 0)
+    (tmp_path / "a.kohakutr.lock").mkdir()
+    seen = []
+    for name in ("a.kohakutr", "b.kohakutr"):
+        with reading() as this:
+            assert not is_open_elsewhere(tmp_path / name)
+        seen.append(this.as_of == -math.inf)
+    assert seen == [True, False]

@@ -8,6 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from kohakuterrarium.session.readonly.view import SessionReadView
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.session_index import reconcile, refresh
 from kohakuterrarium.studio.persistence.session_index.store import SessionIndex
@@ -56,7 +57,7 @@ def test_who_waits_is_content_with_a_look_begun_after_it_asked(
         if looks == "raise":
             raise RuntimeError("the disk is away")
         failed = looks == "find no folder"
-        return SimpleNamespace(went_on=[], in_the_making=[], aborted=failed, scan=None)
+        return SimpleNamespace(went_on=[], unread=[], aborted=failed, scan=None)
 
     monkeypatch.setattr(refresh, "reconcile", look)
 
@@ -132,6 +133,34 @@ def test_who_waits_takes_over_a_scan_and_keeps_what_came_after_it(
             thread.join(5)
         assert index.names() == {"first", "second", "late"}
         assert len(scans) == 2
+    finally:
+        index.close()
+
+
+def test_a_session_that_another_program_holds_is_told_as_not_judged_yet(
+    tmp_path, monkeypatch
+):
+    """Its file says nothing new once it is free, so who follows the list looks again."""
+    file = tmp_path / "held.kohakutr"
+    store = SessionStore(file)
+    store.init_meta("held", "agent", "", str(tmp_path), ["alice"])
+    store.close()
+    os.utime(file, (time.time() - 3600,) * 2)
+    index, view, held = SessionIndex(tmp_path / "index.kvault"), SessionReadView, True
+
+    def open_if_free(path):
+        if held:
+            raise PermissionError(13, "another program has it", str(path))
+        return view(path)
+
+    monkeypatch.setattr(reconcile, "SessionReadView", open_if_free)
+    try:
+        seen = []
+        for held in (True, False):
+            with reading() as this:
+                refresh.reconcile_guarded(tmp_path, index, full_rescan=False)
+            seen.append((this.as_of == -math.inf, index.count()))
+        assert seen == [(True, 0), (False, 1)]
     finally:
         index.close()
 

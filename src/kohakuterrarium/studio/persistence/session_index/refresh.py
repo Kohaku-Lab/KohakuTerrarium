@@ -74,7 +74,7 @@ def reconcile_guarded(
     changes that made it ask. ``full_rescan`` reads everything again.
 
     While the files are read behind the lists that are shown nobody waits for it. That,
-    and a file that is just being made, are told with ``found_at``.
+    and a file that cannot be read now, are told with ``found_at``.
 
     A pass that failed leaves no scan to go by. One that left out the files of
     ``running`` sessions (see ``reconcile``) did not bring up the whole index.
@@ -103,10 +103,10 @@ def reconcile_guarded(
             # The new sessions are in the list this request gives.
             folder.scans += 1
             report = reconcile(index, session_dir, running=running)
-        if report.aborted or report.in_the_making:
+        if report.aborted or report.unread:
             found_at()
         if report.aborted:
             return
-        if not running:
+        if not running and not report.unread:
             folder.whole = folder.scans
         folder.scan = report.scan if folder.waiting else None

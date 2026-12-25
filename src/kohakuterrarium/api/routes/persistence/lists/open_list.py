@@ -13,6 +13,7 @@ from itertools import count
 from typing import Any
 from weakref import WeakKeyDictionary
 
+from kohakuterrarium.utils.file.look import Look, one_look
 from kohakuterrarium.utils.timing.found_at import found_at, reading
 
 Row = dict[str, Any]
@@ -81,7 +82,8 @@ class OpenList:
             await asyncio.wait([before])
         self._now, self._next = self._next, None
         began = self.begin()
-        with reading() as this:
+        # What the caller saw of the disk may be older than this reading.
+        with one_look(Look()), reading() as this:
             rows = await read()
         self.take(rows, began, as_of=this.as_of)
 

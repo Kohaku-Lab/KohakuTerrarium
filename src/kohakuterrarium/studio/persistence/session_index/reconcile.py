@@ -118,6 +118,8 @@ class ReconcileReport:
     went_on: list[Path] = field(default_factory=list)
     # Files without an entry, because somebody opens or makes them just now.
     in_the_making: list[Path] = field(default_factory=list)
+    # All files that gave no entry, whatever the reason.
+    unread: list[Path] = field(default_factory=list)
     # What the pass saw, for another one that wants nothing newer.
     scan: Scan | None = None
 
@@ -386,6 +388,7 @@ def _reconcile(
     # WAL-aware mtimes invalidate active sessions before checkpointing updates
     # the main file, keeping preview, status, and activity metadata current.
     to_read: list[FoundFile] = []
+    unread: list[Path] = []
     folders = {found.folder for found in canonical} if running else set()
     keys = {folder: file_key(folder) for folder in folders}
     for fname, found in on_disk.items():
@@ -407,6 +410,7 @@ def _reconcile(
                 error=str(exc),
                 exc_info=True,
             )
+            unread.append(found.path)
             continue
         if not current or _damage_met_since(index, found):
             to_read.append(found)
@@ -418,7 +422,6 @@ def _reconcile(
         on_read(0, len(to_read))
     known = (lambda name: None) if full else index.stored_row
     paths = [found.path for found in to_read]
-    unread: list[Path] = []
     with closing(_entries_of(paths, workers, known)) as entries:
         for done, (path, entry) in enumerate(zip(paths, entries), 1):
             if entry is None:
@@ -442,6 +445,7 @@ def _reconcile(
         aborted=ended,
         went_on=[group[0].path for group in groups if _source_changed(index, group)],
         in_the_making=list(filter(_is_in_the_making, unread)),
+        unread=unread,
         scan=scan,
     )
     if report.read or report.deleted:

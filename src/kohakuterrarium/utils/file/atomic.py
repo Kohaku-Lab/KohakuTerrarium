@@ -11,6 +11,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import IO, Any, TypeVar
 
+from kohakuterrarium.utils.timing.found_at import found_at
+
 T = TypeVar("T")
 
 # How long another program, an antivirus or one that syncs, may hold a file.
@@ -156,10 +158,17 @@ def _replace_keeping_access(source: str, target: Path) -> None:
 def open_to_read(path: Path, *, encoding: str | None = None) -> IO[Any]:
     """Open ``path`` for its bytes, or its text in ``encoding`` (requires blocking).
 
-    Windows refuses for a moment after the file was renamed to ``path``.
+    Windows refuses for a moment after the file was renamed to ``path``. Whatever is
+    given in place of a file that stays closed is told with :func:`found_at`.
     """
     mode = "r" if encoding else "rb"
-    return patiently(lambda: path.open(mode, encoding=encoding))
+    try:
+        return patiently(lambda: path.open(mode, encoding=encoding))
+    except FileNotFoundError:
+        raise
+    except OSError:
+        found_at()
+        raise
 
 
 def write_json(path: Path, value: Any) -> None:

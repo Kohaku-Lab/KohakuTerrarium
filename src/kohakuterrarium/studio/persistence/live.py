@@ -203,6 +203,8 @@ async def _ask_for_facts(service: Any, node: str, last: _LastFacts) -> None:
     try:
         with reading() as this:
             last.facts = await service.node_call("sessions.live_facts", node=node)
+            if any(fact.get("unread") for fact in last.facts.values()):
+                found_at()
         last.as_of = min(asked_at, this.as_of)
     except Exception as exc:
         logger.debug("the node did not say what its sessions are", error=str(exc))
