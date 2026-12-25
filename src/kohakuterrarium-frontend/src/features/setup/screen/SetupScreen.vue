@@ -1,8 +1,17 @@
 <template>
   <div v-if="view" class="kt-tap w-full max-w-[36rem] mx-auto flex flex-col gap-5 text-left" data-test="setup-screen">
-    <template v-if="stage === 'way'">
+    <PlaceQuestion v-if="stage === 'place'" @pick="choosePlace" />
+    <template v-else-if="stage === 'computer'">
+      <h2 :class="TITLE">{{ t("appPlace.computer") }}</h2>
+      <ToComputer @link="openLink" />
+      <button type="button" :class="LINK" class="self-start" data-test="setup-place-back" @click="choosePlace('')">{{ t("common.back") }}</button>
+    </template>
+    <template v-else-if="stage === 'way'">
       <ChoiceList :question="view.way" :busy="busy" test-id="setup-way" @pick="choose" />
-      <button type="button" :class="LINK" class="self-start" :disabled="!!busy" data-test="setup-later" @click="later">{{ t("setup.later") }}</button>
+      <div class="flex flex-wrap items-center gap-x-4">
+        <button v-if="onThisPhone()" type="button" :class="LINK" :disabled="!!busy" data-test="setup-way-place" @click="choosePlace('')">{{ t("common.back") }}</button>
+        <button type="button" :class="LINK" :disabled="!!busy" data-test="setup-later" @click="later">{{ t("setup.later") }}</button>
+      </div>
     </template>
     <GuestCard v-else-if="guest" :view="view" @entered="open" />
 
@@ -66,22 +75,25 @@ import { computed, nextTick, onBeforeUnmount } from "vue"
 import { ERROR, LINK, PRIMARY } from "@/features/accounts/hosts/fields/styles"
 import { openConnect } from "@/state/connect/openConnect"
 import AttemptCard from "@/features/setup/screen/attempt/AttemptCard.vue"
+import ToComputer from "@/features/accounts/hosts/places/ToComputer.vue"
 import ChoiceList from "@/features/setup/screen/ChoiceList.vue"
 import GuestCard from "@/features/setup/screen/GuestCard.vue"
 import LessonsCard from "@/features/setup/lessons/LessonsCard.vue"
 import LessonList from "@/features/setup/lessons/LessonList.vue"
 import { showLesson } from "@/features/setup/lessons/connectLessons"
 import SourceList from "@/features/setup/screen/sources/SourceList.vue"
+import PlaceQuestion from "@/features/setup/screen/PlaceQuestion.vue"
 import StarterCard from "@/features/setup/screen/StarterCard.vue"
 import { useSetupFlow } from "@/features/setup/screen/useSetupFlow"
 import { kept } from "@/features/pointing/lessons/lessons"
+import { onThisPhone } from "@/platform/device/phoneApp"
 import { ownFolder, showing } from "@/state/setup/state"
 import FolderChoice from "@/features/files/choosing/FolderChoice.vue"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
- * Setup in a page, from no model to the first session or the first Gems: which of
- * the two, asked of somebody new, the ways to a model,
+ * Setup in a page, from no model to the first session or the first Gems: in the app of a
+ * phone where KT runs, then which of the two, both asked of somebody new, the ways to a model,
  * one attempt, whether creatures ask, and how to begin. `again` starts over
  * with the model, on a page that has a Back of its own.
  */
@@ -90,13 +102,18 @@ const props = defineProps({ again: { type: Boolean, default: false } })
 const TITLE = "m-0 kt-text-title font-semibold text-warm-800 dark:text-warm-100"
 
 const { t } = useI18n()
-const { toGem, choose, view, guest, stage, connected, busy, error, searching, remote, attempt, beginning, open, search, pick, apis, act, attemptOver, byCode, sendCode, answer, start, choosing, inFolder, tutorial, later } = useSetupFlow({ again: props.again })
+const { choosePlace, toGem, choose, view, guest, stage, connected, busy, error, searching, remote, attempt, beginning, open, search, pick, apis, act, attemptOver, byCode, sendCode, answer, start, choosing, inFolder, tutorial, later } = useSetupFlow({ again: props.again })
 defineExpose({
   /** Whether an attempt is shown, which `back` leaves. */
   trying: computed(() => Boolean(attempt.request.value)),
   back: attemptOver,
 })
 const lessons = computed(() => ({ view: view.value, busy: busy.value }))
+
+/** A link meant for a page of its own goes the way of the list of servers, which takes it from the address. */
+function openLink(link) {
+  window.location.hash = `connect=${encodeURIComponent(link)}`
+}
 
 async function lead(id) {
   showing.value = false

@@ -1,5 +1,6 @@
 /**
- * The steps of setup in a page: `way` (a creature or a Gems) for somebody new, `model`,
+ * The steps of setup in a page: in the app of a phone `place` (the phone or a computer) and
+ * `computer` (the way there) for somebody new, `way` (a creature or a Gems) for somebody new, `model`,
  * `approvals`, `start`, or `done` when no first session has to be begun. On the way to a
  * Gems its own setup follows the model. An attempt that runs stands over `model`.
  */
@@ -24,9 +25,12 @@ import { useAuditStore } from "@/state/audit/audit"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { openSettingsSection } from "@/state/settings/settingsNav"
-import { asksWay } from "@/features/setup/way"
+import { choosePhone } from "@/features/accounts/hosts/places/useAppPlace"
+import { asksPlace, asksWay } from "@/features/setup/way"
 import { besideServer } from "@/platform/hosts/sameComputer"
 import { setupAPI } from "@/state/setup/setupApi"
+
+const BEFORE_MODEL = ["place", "computer", "way"]
 
 /** `again` begins with the model although one is connected. */
 export function useSetupFlow({ again = false } = {}) {
@@ -78,11 +82,19 @@ export function useSetupFlow({ again = false } = {}) {
   async function open() {
     if (!view.value) keepView(await setupAPI.view())
     if (!again) await loadKept()
+    if (!again && asksPlace()) return void (stage.value = "place")
     if (!again && asksWay(view.value)) return void (stage.value = "way")
-    if (stage.value === "way") stage.value = "model"
+    if (BEFORE_MODEL.includes(stage.value)) stage.value = "model"
     if (guest.value) return
     if (!again && view.value.connected) afterModel()
     else await search()
+  }
+
+  /** `phone` or `computer`; empty asks again. */
+  function choosePlace(place) {
+    if (place !== "phone") return void (stage.value = place || "place")
+    choosePhone()
+    return guarded("place", open)
   }
 
   const toGem = computed(() => !again && kept.way === "gem")
@@ -211,6 +223,7 @@ export function useSetupFlow({ again = false } = {}) {
     attempt,
     beginning,
     toGem,
+    choosePlace,
     choose,
     open,
     search,

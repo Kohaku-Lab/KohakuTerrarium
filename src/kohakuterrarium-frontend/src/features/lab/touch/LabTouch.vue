@@ -16,6 +16,7 @@
       </template>
     </TouchHeader>
 
+    <PlaceLine class="shrink-0" />
     <p v-if="!ready" class="flex-1 m-0 p-4 text-[13px] text-warm-500 tabular-nums [text-wrap:balance]" data-test="lab-loading">{{ line }}</p>
     <div v-else class="flex-1 min-h-0 overflow-y-auto overscroll-contain">
       <div class="px-4 pt-3 empty:hidden"><LabRestoreBanner @restored="bench.live.refresh()" /></div>
@@ -87,6 +88,7 @@ import { computed, inject, onBeforeUnmount, onMounted, ref } from "vue"
 
 import UpdateLine from "@/features/update/UpdateLine.vue"
 import SitePill from "@/features/cluster/SitePill.vue"
+import PlaceLine from "@/features/accounts/hosts/places/PlaceLine.vue"
 import SitePopover from "@/features/cluster/SitePopover.vue"
 import NewerPackagesLine from "@/features/catalog/newer/NewerPackagesLine.vue"
 import LabRestoreBanner from "@/features/lab/LabRestoreBanner.vue"
@@ -126,7 +128,7 @@ import { useI18n } from "@/platform/i18n/i18n"
 import { resumeLabel, resumeNote } from "@/platform/api/resumeProgress"
 
 /**
- * The Lab on a phone, one column in the order things need the user: what waits
+ * The Lab on a phone, one column in the order things need the user: where KT runs, what waits
  * for a decision, what runs, the machines that are away, the projects used last, a few sessions
  * saved lately, each with the way to all of them, then package groups. A running row opens its conversation and,
  * held, its details; the bar

@@ -9,6 +9,7 @@
 <script setup>
 import { onBeforeUnmount, onMounted, ref } from "vue"
 
+import { qrReader } from "@/features/accounts/hosts/add/scan"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** The camera until it sees a QR code, whose text goes out with `found`. */
@@ -23,21 +24,21 @@ let here = true
 
 const release = () => stream?.getTracks().forEach((track) => track.stop())
 
-async function look(detector) {
-  const codes = await detector.detect(video.value).catch(() => [])
+async function look(read) {
+  const text = await read(video.value).catch(() => "")
   if (!here) return
-  if (codes.length) emit("found", codes[0].rawValue)
-  else timer = setTimeout(look, LOOK_EVERY_MS, detector)
+  if (text) emit("found", text)
+  else timer = setTimeout(look, LOOK_EVERY_MS, read)
 }
 
 onMounted(async () => {
   try {
-    const detector = new window.BarcodeDetector({ formats: ["qr_code"] })
+    const reader = qrReader()
     stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } })
     if (!here) return release()
     video.value.srcObject = stream
     await video.value.play()
-    look(detector)
+    look(await reader)
   } catch {
     if (here) emit("failed")
   }

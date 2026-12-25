@@ -86,6 +86,17 @@
       {"control": "device.remove:", "say": "device", "done": "next"}
     ]
   },
+  "to-computer": {
+    "place": "settings/remote",
+    "needs": "app",
+    "after": "In the app of a phone they can use the KT of their computer, with the files and programs there, and come back to the one on the phone",
+    "steps": [
+      {"control": "place.choose", "say": "choose"},
+      {"control": "place.add", "say": "add"},
+      {"control": "place.scan", "say": "scan", "unless": "place.type"},
+      {"control": "place.type", "say": "type"}
+    ]
+  },
   "computer": {
     "place": "settings/computer",
     "needs": "host",
