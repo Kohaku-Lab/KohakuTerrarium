@@ -7,7 +7,7 @@ import { triggerRenderers } from "@/ext/kinds/renderers.js"
 import { goesOnKey } from "@/features/chat/store/inbound/inboundMessage"
 import { firedName } from "@/features/chat/store/inbound/triggerName"
 import { widgetHidden } from "@/ext/kinds/widgets.js"
-import { skippedReason } from "@/features/chat/message/compaction"
+import { skippedReason, summaryToRead } from "@/features/chat/message/compaction"
 import { otherBranch } from "@/features/chat/message/fileNote.js"
 import { deliverySummary } from "@/features/chat/message/backgroundResult.js"
 
@@ -22,7 +22,7 @@ import WidgetBlock from "@/features/chat/widgets/WidgetBlock.vue"
 import { useSharedLocale, useSharedT } from "@/platform/i18n/sharedT"
 import { widgetFromMessage } from "@/features/chat/widgets/widgetModel.js"
 import { askerKey } from "./asker.js"
-import { writerWords } from "./compactWriter.js"
+import { errorWords, idleWords, writerWords } from "./compactWriter.js"
 import { fileNoteText } from "./fileNoteText.js"
 import { errorText, errorTitle } from "./messageError.js"
 
@@ -324,10 +324,12 @@ export default defineComponent({
       } else if (role === "compact") {
         const hasSummary = Boolean(message.summary)
         const facts = [
+          idleWords(t, message),
           message.messagesCompacted &&
             t("chat.row.messagesCompacted", { count: message.messagesCompacted }),
           message.withMemory && t("chat.row.memoryKept"),
           !message.failedModel && writerWords(t, message),
+          errorWords(t, message),
         ]
           .filter(Boolean)
           .join(" · ")
@@ -372,7 +374,7 @@ export default defineComponent({
           ),
           hasSummary && compactExpanded.value
             ? h("div", { id: compactContentId, class: "kt-conversation-compact__summary" }, [
-                renderedText(props.renderText, message.summary),
+                renderedText(props.renderText, summaryToRead(t, message.summary)),
               ])
             : null,
         ])

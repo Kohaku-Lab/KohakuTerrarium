@@ -182,7 +182,7 @@ API（`Terrarium.add_creature`、`connect`、`disconnect`）或由生物
 
 ## Package / 套件
 
-一个可安装的数据夹，装着生物、生态瓶、自订工具、插件、LLM 预设、Python 相依，并以 `kohaku.yaml` manifest 描述。通过 `kt install` 安装到 `~/.kohakuterrarium/packages/`。在配置和 CLI 里用 `@<pkg>/<path>` 语法参照。完整说明：[包使用指南](../guides/packages.md)。
+一个可安装的文件夹，装着生物、生态瓶、自定义工具、插件、LLM 预设、Python 依赖，并以 `kohaku.yaml` manifest 描述。通过 `kt install` 安装到 `~/.kohakuterrarium/packages/`。在配置和 CLI 里用 `@<pkg>/<path>` 语法引用。完整说明：[包使用指南](../guides/packages.md)。
 
 ## kt-biome
 

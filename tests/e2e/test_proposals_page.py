@@ -202,7 +202,7 @@ def test_a_person_changes_and_takes_what_a_creature_hands_in(tmp_path, browser):
         assert remark.inner_text().split() == "claude says Fine by me".split()
         _press(whole.locator("[data-test=question-yes]"))
         # The command it listed runs, and nobody is asked for it.
-        ran = page.get_by_role("button").filter(has_text="bash")
+        ran = page.locator("[data-calls]").filter(has_text="bash")
         ran.filter(has_text="git --version").first.wait_for(timeout=SHOWN)
         page.get_by_text("The menu is in.").first.wait_for(timeout=SHOWN)
         assert page.locator("[data-test=rail-nav-waiting]").count() == 0
@@ -386,10 +386,9 @@ def test_a_person_leaves_a_picture_out_and_marks_a_letter(tmp_path, browser):
         rows.filter(has_text="Use these covers?").click(timeout=SHOWN)
         whole.locator("[data-test='question-leave-moss.png']").click(timeout=SHOWN)
 
-        # Nobody can answer a machine that is away, and what was said of it stays.
+        # The view says that a machine that is away gets it later; what was said stays.
         both.worker.kill()
-        whole.locator("[data-test=question-away]").wait_for(timeout=SHOWN)
-        assert page.locator("[data-test=question-yes]:visible").count() == 0
+        whole.locator("[data-test=question-later]").wait_for(timeout=SHOWN)
         waiting = lambda: [  # noqa: E731
             one["text"]
             for row in server.get("/api/sessions/open")
@@ -398,6 +397,8 @@ def test_a_person_leaves_a_picture_out_and_marks_a_letter(tmp_path, browser):
         wait_until_sync(lambda: waiting() == ["Send this letter?"], what="one of two")
         both.worker = desk.start(*both._join)
         wait_until_sync(lambda: len(waiting()) == 2, what="both", timeout=90)
+        later = whole.locator("[data-test=question-later]")
+        later.wait_for(state="hidden", timeout=SHOWN)
         _press(whole.locator("[data-test=question-yes]"))
         there = made["desk"]["session_id"]
         wait_until_sync(

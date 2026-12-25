@@ -17,6 +17,7 @@ chosen places, for every creature. Without a place no creature has the tools.
 | `behind/` | what programs behind the user's own have in common on Windows and macOS: the place, the screen, the driver and its download, KohakuTerrarium's browser on the desk |
 | `windows/` | programs of the user's Windows behind their own windows; `hand/` holds them |
 | `macos/` | the same on a Mac; `permissions.py` has the two switches of macOS |
+| `sound/` | what a desk plays: `takes.py` records beside a screen, `recording.py` reaches it from KohakuTerrarium |
 | `shared/` | getting files, and talking to a program beside a screen |
 | `settings.py`, `access.py` | the user's choice; how a tool finds the session |
 
@@ -58,7 +59,7 @@ program that attacks the Linux kernel.
 
 A desk in Docker or WSL has a sound output that nobody hears (PulseAudio with a null
 sink, `/run/kt/sound`): without one, programs such as MuseScore do not play. A recording
-of the source `default` has what is played.
+of the source `default` has what is played; `listen` takes it from there.
 
 `linux.docker` makes new desks of the image of this version, or else of the newest one
 there is; a desk keeps its image. `system/reader.sh` is the last stage of the image and
@@ -83,7 +84,8 @@ system package is named with its command in the state of the place.
 
 ## The Android phones
 
-A desk is a virtual phone in Google's emulator, without a window and without sound.
+A desk is a virtual phone in Google's emulator, without a window and without sound at the
+user's speakers.
 
 - **Programs.** `sdk/` uses the user's SDK when it is complete and never writes to it.
   Otherwise it fetches the emulator, `adb` and one Android system from Google into
@@ -97,7 +99,8 @@ A desk is a virtual phone in Google's emulator, without a window and without sou
   console names a phone in our folder. The emulator uses folders of ours in place of
   `~/.android`; only `~/.emulator_console_auth_token` it always writes in the home folder.
 - **Mouse and keyboard** go through the server of scrcpy (Apache 2.0), which is fetched
-  with a fixed checksum. Words come from `uiautomator`.
+  with a fixed checksum. Words come from `uiautomator`. Each recording of `listen` is a
+  server of its own (`hand/sound.py`), which sends what the apps play as plain samples.
 - **Pictures** for the creature come from `screencap`. The live view has the emulator's
   own picture stream (`android/live/`), a gRPC call on 127.0.0.1 with a token that the
   emulator writes down. It sends each change in the size the panel shows, and the next
@@ -181,7 +184,7 @@ picture is put together from the windows of the desk alone.
   needs Shift, and between keys and characters without one, it waits until the program
   took what came before. A program that reads the keyboard itself (raw input), such as
   Blender, gets no keys here.
-- **Without an effect.** `shared/effect.py` compares the window before and after `type`
+- **Without an effect.** `screen/effect.py` compares the window before and after `type`
   and `key`, here, on a Linux desktop and on a phone; when nothing changed so far the
   creature gets a sentence, and the list goes on. A caret alone is an effect only of a key
   that moves it. A phone is compared at half its size in a picture stream of its own
@@ -266,6 +269,14 @@ python-xlib, because nothing else of KohakuTerrarium is in the desktop.
   title. A program that ends with an error is a failed step, with what it said.
 - After a list the hand waits until the picture is still, 1.5 s at most; not after a last
   step that has just watched the screen (`WATCHES`).
+- `listen` begins at once and goes on beside the steps after it. The list waits for it at
+  its end, and gives what there is by then when it ends early. Each place has one source of
+  sound (`Source` in `sound/takes.py`), beside its screen: on Linux the monitor of the
+  desk's output (`linux/hand/sound.py`), in the second seat the output of its Windows
+  session, in the background of Windows the processes the desk owns, each heard once and
+  mixed (`windows/sound/programs.py`), never the output the user hears. What the user's
+  windows play is not in it, nor an app of the Microsoft Store, which Windows starts
+  itself. `linux.direct` and macOS have no `listen`. The live view has no sound.
 - A creature gets a whole picture, and then only what differs from the last whole one: a
   sentence, or the part, as long as that is less than a sixth of the screen
   (`builtins/tools/computer/pictures.py`). A new turn, a compaction and a

@@ -11,7 +11,8 @@ from kohakuterrarium.core.conversation.elide import (
 from kohakuterrarium.core.conversation.locator import is_summary_message
 from kohakuterrarium.core.conversation.text_size import closer_tokens
 from kohakuterrarium.llm.base import ToolSchema
-from kohakuterrarium.llm.media.played import PLAYED, played_tokens
+from kohakuterrarium.llm.cost import cached_in
+from kohakuterrarium.llm.media.played import PLAYED, kind_of, played_tokens
 from kohakuterrarium.llm.message import ImagePart
 from kohakuterrarium.llm.room import PICTURE_TOKENS, Room, room_of
 from kohakuterrarium.llm.senses import Senses, senses_of
@@ -23,6 +24,9 @@ class PromptMeasure(NamedTuple):
     head: Any
     reply: Any
     prompt_tokens: int
+    # Of these, how many the provider read from its cache and how many it wrote there.
+    read: int = 0
+    written: int = 0
 
 
 def _head(conversation: Any) -> Any:
@@ -47,7 +51,9 @@ def record_prompt_usage(host: Any, reply: Any, usage: dict | None) -> None:
     """Keep the size a provider reported for the request that ``reply`` answered."""
     tokens = int((usage or {}).get("prompt_tokens") or 0)
     if tokens > 0 and reply is not None:
-        host._measured_prompt = PromptMeasure(host._sent_head, reply, tokens)
+        host._measured_prompt = PromptMeasure(
+            host._sent_head, reply, tokens, *cached_in(usage)
+        )
 
 
 def _unestimated(host: Any, messages: list[Any], tools: bool) -> int:
@@ -74,8 +80,9 @@ def _recorded(messages: list[Any], senses: Senses) -> int:
         for given in message.content if isinstance(message.content, list) else ():
             parts = (getattr(given, "shown", None) or {}).get("parts") or ()
             size += played_tokens(parts, senses.played)
-            if senses.pictures and not senses.video:
-                frames = (part.get("meta", {}).get("frames") or () for part in parts)
+            shown = [one for one in parts if kind_of(one) not in senses.played]
+            if senses.pictures:
+                frames = (part.get("meta", {}).get("frames") or () for part in shown)
                 size += PICTURE_TOKENS * sum(map(len, frames))
     return size
 
@@ -102,6 +109,11 @@ def counted_tokens(host: Any) -> int:
             size = measured.prompt_tokens + estimate_messages_tokens(newer)
             return size + _unestimated(host, newer, tools=False)
     return 0
+
+
+def measured_prompt(host: Any) -> PromptMeasure | None:
+    """What the provider told of the last request, while the history is that of it."""
+    return host._measured_prompt if counted_tokens(host) else None
 
 
 def never_counted(host: Any) -> bool:

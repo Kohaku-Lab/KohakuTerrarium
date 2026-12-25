@@ -125,6 +125,7 @@ my-pack/
   terrariums/research_team/terrarium.yaml
   prompts/house-rules.md
   skills/repo-surgery/SKILL.md
+  module_words/de.json         # what options are called in German
   my_pack/                     # your Python code; imported from here, no pip install
     tools/my_tool.py
     plugins/my_guard.py
@@ -197,6 +198,36 @@ When a KT that brings its own Python comes with a newer one, it installs these
 libraries again at its first start, for every package that was not installed with
 `--no-deps`. Without a network it starts without them, says so, and tries again at the next start;
 `kt doctor` tries at once.
+
+### Options in other languages
+
+What the options of your plugins and tools are called, and what they do, is said in English by
+the `label` and `doc` of [`option_schema()`](plugins.md#settings-of-a-plugin) of a plugin and
+`runtime_option_schema()` of a tool. Other languages stand in a folder `module_words` beside
+`kohaku.yaml`, one file each: `zh-TW.json`, `zh-CN.json`, `ja.json`, `ko.json`, `de.json`.
+
+<!-- kt-docs: not run: a package of your own -->
+```json
+{
+  "settings.moduleInfo.plugin.my_guard.limit.label": "Grenze",
+  "settings.moduleInfo.plugin.my_guard.limit.doc": "So viele Aufrufe sind erlaubt.",
+  "settings.moduleInfo.plugin.my_guard.mode.value.block": "Zurückhalten",
+  "settings.moduleField.agent_names.label": "Nur für diese Kreaturen"
+}
+```
+
+| Key | Says |
+|-----|------|
+| `settings.moduleInfo.<type>.<name>` | what the module does, when the manifest has no `description_i18n` for it |
+| `settings.moduleInfo.<type>.<name>.<option>.label` | what an option is called; `.doc` explains it, `.placeholder` stands in its empty field |
+| `settings.moduleInfo.<type>.<name>.<option>.value.<value>` | what one of its `values` is called |
+| `settings.moduleField.<option>.label`, `.doc`, `.placeholder` | the same for an option that several modules of the package have |
+| `settings.moduleValue.<value>` | the same for a value |
+
+`<type>` is `plugin`, `tool`, `native_tool` (a tool that the model's service runs) or `subagent`. The page,
+Studio, `kt-ui` and `/module` show these texts. What a file does not say is shown in English; a file that
+cannot be read counts as not there. `kt validate` names keys that fit no module, option or value.
+KohakuTerrarium 2.x does not read the folder.
 
 ### Other packages it needs
 

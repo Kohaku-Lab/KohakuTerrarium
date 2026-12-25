@@ -8,6 +8,7 @@ import {
   readSummary,
   rowFor,
   runningRow,
+  whyOf,
   writerOf,
 } from "@/features/chat/message/compaction"
 import { reduceModelRecovery } from "./recovery"
@@ -60,6 +61,7 @@ import {
 } from "@/features/chat/store/commandResults"
 import { noteDelivery } from "@/features/chat/store/channelDelivery"
 import { channelRow } from "@/features/chat/store/channelRow"
+import { continuedRows, placesOfParts } from "@/features/chat/store/continuedRows"
 import {
   channelMessageId,
   forgetUnsure,
@@ -641,7 +643,8 @@ function _indexMsgToolsInto(idx, msg) {
 /** What identifies ``part`` in both the shown and the stored form of a row, or null. */
 function _partKey(part) {
   if (part?.type === "tool" && part.jobId) return `job:${part.jobId}`
-  return part?.id != null ? `id:${part.id}` : null
+  const id = part?.loggedId ?? part?.id
+  return id != null ? `id:${id}` : null
 }
 
 /** Index in ``longer`` of the whole text that ``shown`` begins with the end of, or -1. */
@@ -699,26 +702,46 @@ function _extendRowUpward(row, fresh) {
   if (keys.size) row._historyKeys = [...keys]
 }
 
+/** Drop what `old` has and `fresh` has not, apart from the names in `keep`. */
+function _dropRest(old, fresh, keep = []) {
+  for (const name of Object.keys(old)) {
+    if (!(name in fresh) && !keep.includes(name)) delete old[name]
+  }
+}
+
 /** Reuse the previous message object (and matching per-part objects)
- * when a rebuild produces a message with the same id, so ChatMessage
- * props keep their identity across resyncs and Vue can skip whole
- * re-renders of unchanged messages. */
-function _mergeMessageInPlace(oldMsg, freshMsg) {
+ * when a rebuild produces the same message, so ChatMessage props keep
+ * their identity across resyncs and Vue can skip whole re-renders of
+ * unchanged messages. A part keeps the id it is drawn under; `loggedId`
+ * is the one the log gives it. Of a `live` row only what the log says stays. */
+function _mergeMessageInPlace(oldMsg, freshMsg, { live = false } = {}) {
   const freshParts = Array.isArray(freshMsg.parts) ? freshMsg.parts : null
   if (freshParts && Array.isArray(oldMsg.parts)) {
     const partById = new Map()
     for (const p of oldMsg.parts) if (p?.id != null) partById.set(p.id, p)
-    for (let i = 0; i < freshParts.length; i++) {
+    const places = placesOfParts(oldMsg.parts)
+    const partByPlace = new Map(oldMsg.parts.map((part, i) => [places[i], part]))
+    const used = new Set()
+    placesOfParts(freshParts).forEach((place, i) => {
       const fp = freshParts[i]
-      const op = fp?.id != null ? partById.get(fp.id) : undefined
-      if (op && op !== fp) {
-        Object.assign(op, fp)
-        freshParts[i] = op
+      if (!fp) return
+      const op = (fp.id != null && partById.get(fp.id)) || partByPlace.get(place)
+      if (!op || op === fp || op.type !== fp.type || used.has(op)) return
+      used.add(op)
+      const { id } = op
+      if (live) _dropRest(op, fp, ["id"])
+      Object.assign(op, fp)
+      if (id !== fp.id) {
+        op.loggedId = fp.id
+        if (id == null) delete op.id
+        else op.id = id
       }
-    }
+      freshParts[i] = op
+    })
   }
   // Output shown before the log held any belongs to the live stream, which adds it again.
   if (!freshParts) delete oldMsg.parts
+  if (live) _dropRest(oldMsg, freshMsg)
   Object.assign(oldMsg, freshMsg)
 }
 
@@ -1648,6 +1671,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
     const fields = {
       round,
       ...(status === "done" ? { ...readSummary(evt), ...writerOf(evt) } : { summary: "" }),
+      ...whyOf(evt),
       status,
       over: evt.over,
       messagesCompacted: evt.messages_compacted || 0,
@@ -2177,7 +2201,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       const skipped = runningRow(result, evt.compact_round || evt.round || 0)
       if (skipped) {
         skipped.status = "skipped"
-        Object.assign(skipped, { reason: evt.reason || "", ...writerOf(evt) })
+        Object.assign(skipped, { reason: evt.reason || "", ...writerOf(evt), ...whyOf(evt) })
       }
     } else if (t === "processing_error") {
       cur = null
@@ -3488,7 +3512,10 @@ const _chatStoreOptions = {
       try {
         for (let attempt = 0; attempt < 3; attempt += 1) {
           const mutation = this._historyMutationSeqByTab[tab] || 0
-          if (await this._resyncHistory(tab, { generation, initialLoad: true })) return true
+          if (await this._resyncHistory(tab, { generation, initialLoad: true })) {
+            this._sendAnswersAgain()
+            return true
+          }
           if (generation !== this._instanceGeneration) return false
           // Only a change made here during the read is worth another read.
           if ((this._historyMutationSeqByTab[tab] || 0) === mutation) return false
@@ -4325,7 +4352,11 @@ const _chatStoreOptions = {
     _handleWidgetClose(source, data) {
       const target = this._findWidgetMessage(source || "", data.event_id)
       const close = data.payload || data
-      if (target) _closeWidgetMessage(target, close)
+      if (target) {
+        _closeWidgetMessage(target, close)
+        const held = this._answers?.get(data.event_id)
+        if (held?.held && !isOpenQuestion(target)) this._closeAnswer(data.event_id, held, target)
+      }
       if (close.input_id) {
         this._settle(close.input_id)
         this._dropQueued(source || "", close.input_id)
@@ -4780,6 +4811,7 @@ const _chatStoreOptions = {
           existing.summary = ""
           existing.status = "running"
           existing.messagesCompacted = 0
+          Object.assign(existing, whyOf(data))
         } else {
           msgs.push({
             id: "compact_" + round + "_" + Date.now(),
@@ -4788,6 +4820,7 @@ const _chatStoreOptions = {
             summary: "",
             status: "running",
             messagesCompacted: 0,
+            ...whyOf(data),
             timestamp: new Date().toISOString(),
           })
         }
@@ -4812,7 +4845,7 @@ const _chatStoreOptions = {
         const existing = runningRow(msgs, round)
         if (existing) {
           existing.status = "skipped"
-          Object.assign(existing, { reason: data.reason || "", ...writerOf(data) })
+          Object.assign(existing, { reason: data.reason || "", ...writerOf(data), ...whyOf(data) })
         }
         return
       }
@@ -4823,6 +4856,7 @@ const _chatStoreOptions = {
           round,
           ...readSummary(data),
           ...writerOf(data),
+          ...whyOf(data),
           status: "done",
           messagesCompacted: data.messages_compacted || 0,
         }
@@ -6588,9 +6622,9 @@ const _chatStoreOptions = {
 
     /**
      * Replace a tab's message array wholesale — the single choke point
-     * every rebuild goes through. Reuses previous message/part objects
-     * by id so component props keep their identity, then refreshes the
-     * per-tab lookup indexes.
+     * every rebuild goes through. Reuses previous message/part objects,
+     * also those of the live stream that the log now holds, so component
+     * props keep their identity, then refreshes the per-tab lookup indexes.
      */
     _setMessages(tab, next) {
       const holds = this.unsavedByTab[tab] ? next?.findLast(isSavingNote) : null
@@ -6599,11 +6633,13 @@ const _chatStoreOptions = {
       if (Array.isArray(prev) && Array.isArray(next)) {
         const byId = new Map()
         for (const m of prev) if (m?.id != null) byId.set(m.id, m)
+        const continued = continuedRows(prev, next)
         for (let i = 0; i < next.length; i++) {
           const fresh = next[i]
-          const old = fresh?.id != null ? byId.get(fresh.id) : undefined
+          const same = fresh?.id != null ? byId.get(fresh.id) : undefined
+          const old = same ?? continued.get(i)
           if (old && old !== fresh) {
-            _mergeMessageInPlace(old, fresh)
+            _mergeMessageInPlace(old, fresh, { live: !same })
             next[i] = old
           }
         }

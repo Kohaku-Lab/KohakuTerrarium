@@ -53,6 +53,7 @@ export default {
   "common.resume": "재개",
   "common.retry": "다시 시도",
   "common.rootAgent": "루트 크리처",
+  "common.fact": "{label}: {value}",
   "common.save": "저장",
   "common.settings": "설정",
   "common.status.running": "실행 중",
@@ -990,7 +991,7 @@ export default {
   "studio.creature.systemPrompt.modeReplace": "바탕이 된 크리처의 프롬프트를 대신합니다",
 
   "studio.creature.modules.title": "사용하는 것",
-  "studio.creature.modules.empty": "아직 없습니다. 왼쪽 항목을 클릭하면 추가됩니다.",
+  "studio.creature.modules.empty": "아직 없습니다. ‘{add}’ 아래 항목을 클릭하면 여기에 들어갑니다.",
   "studio.creature.modules.remove": "제거",
   "studio.creature.modules.convertOverride": "이 크리처용으로 설정",
   "studio.creature.modules.inheritedFrom": "바탕이 된 크리처에서 물려받음",
@@ -1377,7 +1378,7 @@ export default {
   "shell.tab.suffix.workspace": "작업 공간",
   "shell.stats.title": "통계",
   "shell.stats.subtitle":
-    "프로세스 전체 상태를 한눈에 봅니다. 이 탭이 열려 있는 동안 숫자가 갱신됩니다.",
+    "다른 컴퓨터까지 포함한 KT 전체 상태를 한눈에 봅니다. 이 탭이 열려 있는 동안 숫자가 갱신됩니다.",
   "shell.stats.refresh": "새로고침",
   "shell.stats.storage": "저장 공간",
   "shell.stats.savedSessions": "저장된 세션",
@@ -1613,7 +1614,12 @@ export default {
   "lab.history.status.shutdown": "서버 중지됨",
   "lab.history.status.crashedHint": "이 세션이 실행되는 동안 서버가 꺼졌습니다",
   "lab.history.status.shutdownHint": "이 세션이 실행되는 동안 서버를 중지했습니다",
+  "lab.history.status.elsewhereHint":
+    "다른 KT(예: 터미널)에서 이 세션을 열고 있습니다. 거기서 이어 가거나 먼저 닫으세요.",
   "lab.history.status.coming": "복원 중",
+  "lab.history.status.elsewhere": "다른 KT에서 열려 있음",
+  "lab.history.status.elsewhereHint":
+    "이 컴퓨터의 다른 KT가 이 세션을 열고 있습니다. 그쪽에서 계속하세요",
   "lab.history.status.comingHint": "서버가 다시 시작되어 이 세션을 복원하고 있습니다",
   "lab.history.turns": "{n}턴",
   "lab.history.showQuote": "최근 대화 보기",

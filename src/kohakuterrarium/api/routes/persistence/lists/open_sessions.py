@@ -63,6 +63,7 @@ from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.cluster.fold import cluster_groups, home_member
 from kohakuterrarium.studio.sessions.live.registry import live_sessions
 from kohakuterrarium.studio.sessions.live.tracking import kept_by
+from kohakuterrarium.terrarium.multi_node.clocks import clock_ahead, times_here
 from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.terrarium.session.shown_name import name_in_meta
@@ -573,14 +574,18 @@ async def _node_turns(
         creatures = await asyncio.wait_for(worker.list_creatures(), 1.0)
     except Exception:
         return by_graph
+    ahead = clock_ahead(service, node) if node else 0.0
     for creature in creatures:
         turn = creature.turn
         by_graph.setdefault(creature.graph_id, []).append(
-            {
-                **turn,
-                "creature": creature.name,
-                "stopped_drives": creature.stopped_drives,
-            }
+            times_here(
+                {
+                    **turn,
+                    "creature": creature.name,
+                    "stopped_drives": creature.stopped_drives,
+                },
+                ahead,
+            )
             if turn is not None
             else None
         )
@@ -656,7 +661,8 @@ async def _say_what_waits(
 ) -> None:
     """Judge the ``stop_reason`` of the rows that do not run as the saved list does.
 
-    One that did not come back gets ``return_failed`` too.
+    One that did not come back gets ``return_failed`` too. One whose machine is away
+    (``is_away``), also one that its user stopped, has nothing for the user to decide.
     """
     waiting = [row for row in rows if not row["is_live"]]
     judged = [
@@ -671,9 +677,15 @@ async def _say_what_waits(
     judge_worker_rows(judged, service, getattr(service, "mirror", None))
     if app is not None:
         await run_in_persistence_executor(say_coming, app, folders, judged)
+    listed = record_of(service).listed
     for row, found in zip(waiting, judged):
         row["stop_reason"] = found["stop_reason"]
         row["return_failed"] = found.get("return_failed")
+        node = normalize_node(row["node_id"])
+        row["is_away"] = bool(node) and node not in listed
+        if row["is_away"]:
+            # Nothing there can be answered or decided until its machine is back.
+            row["questions"], row["stopped_drives"] = [], []
 
 
 def _leave_out_absent(service: TerrariumService, rows: list[dict]) -> None:

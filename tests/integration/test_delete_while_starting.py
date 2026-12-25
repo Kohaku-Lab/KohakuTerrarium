@@ -7,7 +7,7 @@ another machine.
 
 import asyncio
 import json
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, wait
 from weakref import WeakValueDictionary
 
 import pytest
@@ -139,7 +139,7 @@ def next_program(monkeypatch, name: str) -> None:
 
 def test_what_is_wanted_of_a_start_happens_at_once(server, tmp_path, monkeypatch):
     """stop of a first start → a new name → the same for one that is opened again → end
-    → a creature that is just joining goes → a team → one that comes back after a
+    → one that comes back is listed with its creature, and asked for waits → a creature that is just joining goes → a team → one that comes back after a
     restart of KT is ended, and stays so."""
     snail = SlowCreature(tmp_path / "snail", "snail")
     hare = SlowCreature(tmp_path / "hare", "hare")
@@ -212,6 +212,23 @@ def test_what_is_wanted_of_a_start_happens_at_once(server, tmp_path, monkeypatch
         done("POST", f"/open/{conversations()[name]}/end")
         assert gave_way(coming, "ended")
         assert (running(), conversations()) == ([], {})
+
+        coming = halfway("POST", f"/{name}/resume")
+        assert running() == []
+        asked = [
+            others.submit(ask, "GET", f"/active/{session}{what}")
+            for what in ("", "/creatures")
+        ]
+        assert not wait(asked, timeout=0.5).done
+        snail.let_go()
+        whole, members = [one.result(30).json() for one in asked]
+        assert (
+            [one["name"] for one in members]
+            == ["snail"]
+            == [one["name"] for one in whole["creatures"]]
+        )
+        assert coming.result(30).status_code == 200 and running() == [session]
+        done("DELETE", f"/active/{session}")
 
         quick = {"config_path": str(hare.folder), "pwd": str(tmp_path)}
         session = done("POST", "/active/creature", quick)["session_id"]

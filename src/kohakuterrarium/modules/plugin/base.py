@@ -474,6 +474,8 @@ class BasePlugin(UIOwnerMixin):
     name: str = "unnamed"
     # What its package says of it in other languages, by language.
     description_i18n: dict[str, str] = {}
+    # The same of each option: its label, doc and values, by language.
+    option_words: dict[str, dict[str, dict[str, Any]]] = {}
     priority: int = 50
     inherit_fork_policy: bool = False
     # Whether the user is told of every call that went on because its check failed.

@@ -9,7 +9,7 @@ tags:
 
 # 在脚本里使用 KT
 
-`kt run --task` 交给生物一件任务，等它的工作全部做完就退出。`kt resume --task` 在已经有的会话里做同样的事。
+`kt run --task` 交给生物一件任务，等它的工作全部做完就退出。`kt resume --task` 在已经有的会话里做同样的事；那个会话在 KT 里开着时（例如网页），任务就在那里做，那里也看得到。
 
 ```bash
 kt run @kt-biome/creatures/general --task "Summarise the README in five lines." > summary.md
@@ -307,6 +307,9 @@ fi
 
 想自己看看：`kt resume diary.kohakutr`。
 
+它也可以一直在这台电脑运行中的 KT 里开着，例如在网页里：这时由那个 KT 做这件任务，你在那里看得到，脚本照样拿到回答。
+问题会在那里等你回答，和其他开着的会话一样；可能没有人来时，请加上 `--task-timeout`。
+
 ## JSON 格式的回答
 
 ```bash
@@ -343,6 +346,7 @@ kt run @kt-biome/creatures/general --json --task "How many tests are there?" | j
 
 `label_feedback.py` 为表格的每一行问一次，并按退出码决定怎么做：
 
+<!-- kt-docs: not run: it needs feedback.csv and the command kt -->
 ```python
 """Put a label on every line of feedback.csv, which has a column `text`."""
 
@@ -360,7 +364,7 @@ TASK = (
 
 
 def ask(text: str, tries: int = 2) -> dict | None:
-    """What `kt run --json` reports; None when no answer came in time."""
+    """The report of the run; None when no answer came in time."""
     command = [KT, "run", ".kt/writer", "--no-session", "--json"]
     command += ["--task-timeout", "60", "--task", TASK, "--task-file", "-"]
     for _ in range(tries):

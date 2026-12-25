@@ -177,7 +177,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Die Gruppen als JSON einfügen",
     ),
     "Variation groups:": (
-        "變化組：",
+        "變體組：",
         "变体组：",
         "バリエーションのグループ：",
         "변형 그룹:",
@@ -268,7 +268,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Dienststufe",
     ),
     "Variations": (
-        "變化",
+        "變體",
         "变体",
         "バリエーション",
         "변형",
@@ -296,7 +296,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Zusätzlicher Anfrageinhalt, als JSON",
     ),
     "Variation groups": (
-        "變化組",
+        "變體組",
         "变体组",
         "バリエーションのグループ",
         "변형 그룹",
@@ -455,6 +455,20 @@ WORDS: dict[str, tuple[str, ...]] = {
         "サーバーは次の起動時に反映します。",
         "서버가 다음에 시작할 때 적용합니다.",
         "Ein Server übernimmt das beim nächsten Start.",
+    ),
+    "the model of each creature": (
+        "各生物自己的模型",
+        "各生物自己的模型",
+        "それぞれのクリーチャー自身のモデル",
+        "각 크리처의 모델",
+        "das Modell jeder Kreatur",
+    ),
+    "from {tokens} tokens on": (
+        "從 {tokens} 個 token 起",
+        "从 {tokens} 个 token 起",
+        "{tokens} トークンから",
+        "{tokens} 토큰부터",
+        "ab {tokens} Tokens",
     ),
     "by generation": (
         "各代",

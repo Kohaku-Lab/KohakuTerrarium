@@ -7,10 +7,10 @@ working directories, and tool options.
 import os
 from typing import Any
 
-from kohakuterrarium.core.agent.tools.enablement import tool_switch_state
 from kohakuterrarium.core.agent.tools.options import agent_tool_inventory
 from kohakuterrarium.studio.node.find import find_creature
 from kohakuterrarium.terrarium.creature.memory import agent_patch_scratchpad
+from kohakuterrarium.terrarium.creature.modules import agent_native_tool_inventory
 from kohakuterrarium.terrarium.creature.ops import agent_triggers
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium import TerrariumService
@@ -124,31 +124,7 @@ def native_tool_inventory(
     service: "TerrariumService", session_id: str, creature_id: str
 ) -> list[dict]:
     engine = as_engine(service)
-    agent = _get_agent(engine, session_id, creature_id)
-    registry = agent.registry
-    helper = getattr(agent, "native_tool_options", None)
-    out: list[dict] = []
-    for name in registry.list_tools():
-        tool = registry.get_tool(name)
-        if tool is None or not getattr(tool, "is_provider_native", False):
-            continue
-        schema_fn = getattr(type(tool), "provider_native_option_schema", None)
-        try:
-            schema = schema_fn() if callable(schema_fn) else {}
-        except Exception:
-            schema = {}
-        values = helper.get(name) if helper else {}
-        out.append(
-            {
-                "name": name,
-                "description": getattr(tool, "description", "") or "",
-                "option_schema": schema,
-                "values": values,
-                **tool_switch_state(agent, name),
-            }
-        )
-    out.sort(key=lambda entry: entry["name"])
-    return out
+    return agent_native_tool_inventory(_get_agent(engine, session_id, creature_id))
 
 
 def get_native_tool_options(

@@ -57,7 +57,7 @@ Direct.
 **`read`**: Read text, image, PDF, sound or video content. Records read-state per
 file. Images are returned as `base64` data URLs. PDF support requires
 `pymupdf`. A sound or a video is played to a model that takes it; others get its length
-and loudness, and pictures from a video ([more](../guides/giving-files.md#sound-and-video)). Direct.
+and loudness, a spectrogram, and pictures from a video ([more](../guides/giving-files.md#sound-and-video)). Direct.
 
 - Args: `path` (str), `offset` (int, optional), `limit` (int, optional): lines, pages of a
   PDF, or seconds of a recording.

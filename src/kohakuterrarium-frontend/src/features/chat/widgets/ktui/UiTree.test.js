@@ -79,7 +79,7 @@ it("says when the buttons that send can be used again, and leaves the others wor
   const h = { ...host(), awayAt: "desk" }
   const { wrapper } = mountTree(widget(), h)
   const [more, send] = wrapper.findAll('[data-test="ktui-button"]')
-  expect(wrapper.text().split("can be answered once desk is back")).toHaveLength(2)
+  expect(wrapper.text().split("can be used once desk is back")).toHaveLength(2)
   expect(send.attributes("disabled")).toBeDefined()
   expect(wrapper.get('[data-test="ktui-submit"]').attributes("disabled")).toBeDefined()
   await wrapper.get("form").trigger("submit")

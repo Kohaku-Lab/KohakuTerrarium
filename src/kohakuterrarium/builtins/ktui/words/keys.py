@@ -31,12 +31,19 @@ WORDS = {
         "alt+j zum nächsten",
     ),
     "answer": ("回答", "回答", "回答", "답하기", "Antwort"),
-    "answer once {machine} is back": (
-        "{machine} 回來後才能回答",
-        "{machine} 回来后才能回答",
-        "{machine} が戻ると回答できます",
-        "{machine}이(가) 돌아오면 답할 수 있음",
-        "Antwort möglich, sobald {machine} wieder da ist",
+    "{machine} gets the answer once it is back": (
+        "{machine} 回來後就會收到回答",
+        "{machine} 回来后就会收到回答",
+        "回答は {machine} が戻ったときに届きます",
+        "{machine}이(가) 돌아오면 답이 전달됩니다",
+        "{machine} erhält die Antwort, sobald es wieder da ist",
+    ),
+    "{why} · the answer waits for it": (
+        "{why} · 回答在等它",
+        "{why} · 回答在等它",
+        "{why} · 回答はそれを待っています",
+        "{why} · 답이 기다리는 중",
+        "{why} · die Antwort wartet darauf",
     ),
     "answer below": (
         "在下方回答",
@@ -582,12 +589,12 @@ WORDS = {
         "한 단계 뒤로. 초안도 지웁니다(↑로 되돌리기)",
         "einen Schritt zurück; leert auch den Entwurf (↑ holt ihn zurück)",
     ),
-    "stop what runs last: the creature you see or your ! command": (
-        "停止最後開始的：畫面上的生物，或你的 ! 指令",
-        "停止最后开始的：画面上的生物，或你的 ! 命令",
-        "最後に始まったものを停止：表示中のクリーチャーか、あなたの ! コマンド",
-        "마지막에 시작된 것을 중지: 화면의 크리처 또는 내 ! 명령",
-        "anhalten, was zuletzt begann: die Kreatur, die du siehst, oder dein !-Befehl",
+    "stop what you see: the creature, the team of a channel, or your ! command that runs last": (
+        "停止畫面上的：生物、頻道的團隊，或你最後執行的 ! 指令",
+        "停止画面上的：生物、频道的团队，或你最后执行的 ! 命令",
+        "表示中のものを停止：クリーチャー、チャンネルのチーム、または最後に実行した ! コマンド",
+        "화면에 보이는 것을 중지: 크리처, 채널의 팀 또는 마지막에 실행한 ! 명령",
+        "anhalten, was du siehst: die Kreatur, das Team eines Kanals oder deinen zuletzt gestarteten !-Befehl",
     ),
     "go to anything: a creature, channel, command, model, setting": (
         "前往任何地方：生物、頻道、指令、模型、設定",

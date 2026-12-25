@@ -162,7 +162,7 @@ class Board:
             segments.append(
                 {"label": say("⋯ {queued} queued", queued=queued), "value": "queued"}
             )
-        waiting, elsewhere = shell.interactions.answerable, shell.elsewhere
+        waiting, elsewhere = shell.interactions.count, shell.elsewhere
         if shell.interactions.one_in_sight:
             waiting = 0
         waiting += len(elsewhere.stopped())

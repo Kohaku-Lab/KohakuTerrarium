@@ -89,6 +89,7 @@ terrarium/
 │   └── service.py  cluster.py  routing.py  replication.py  channels.py  runtime_options.py
 ├── wiring/                deterministic turn-output routing (wiring.py, output.py resolver)
 ├── drive/                 the Drive runtime resource
+├── task/                  one task given from outside, until the creature and its team rest: order.py  work.py  news.py  rest.py  account.py
 ├── guest/                 the seat of an agent outside KT: seat.py  record.py  talk.py  requests.py
 ├── events.py              EngineEvent, EventKind, EventFilter
 ├── root.py                assign_root privileged-node promotion

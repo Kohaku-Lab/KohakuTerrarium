@@ -214,10 +214,14 @@ def test_due_takes_what_follows_closely_and_not_the_floor():
     [
         (15, 33.5, [], {"morning"}),  # a rest or a computer that was off overnight
         (8, 22, [], {"evening"}),
-        (8, 4 * 24, [], {"evening"}),
+        # After midnight there is no evening to close; shortly before nine the day begins.
+        (8, 4 * 24, [], {"time to look around"}),
+        (8, 4 * 24 + 8, [], {"morning"}),
         (8, 4 * 24 + 10, [], {"morning"}),
         (8, 14, ["09:00", "13:00", "21:00"], {"time to look around"}),
         (6 * 24 + 15, 7 * 24 + 9.5, [], {"morning", "end of the week"}),
+        (6 * 24 + 15, 7 * 24 + 8, [], {"morning", "end of the week"}),
+        (8, 23.99, [], {"evening"}),
     ],
 )
 def test_of_the_times_it_missed_only_the_last_is_its_reason(last, now, slots, why):
@@ -226,6 +230,15 @@ def test_of_the_times_it_missed_only_the_last_is_its_reason(last, now, slots, wh
     item = WorkItem("g1", "mail", wake=wake, woken_until=DAY)
     found = due(gem(times, slots=slots), [item], DAY + now * HOUR)
     assert {c.reason.split(":")[0] for c in found} == {*why, "g1 is due"}
+
+
+@pytest.mark.parametrize(("woke", "then"), [(80, 93), (79, 81)])
+def test_a_morning_that_was_taken_along_does_not_come_again(woke, then):
+    """At 08:00 it was planned; the wake at 07:00 had another reason."""
+    at = DAY + woke * HOUR
+    early = at if woke == 80 else None
+    times = dict.fromkeys(("last_wake", "last_end", "used_until"), at)
+    assert hour_of(gem({**times, "early_at": early}), at + MINUTE) == then
 
 
 def test_a_clock_that_was_wrong_does_not_stop_the_life():

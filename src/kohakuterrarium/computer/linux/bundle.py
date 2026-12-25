@@ -13,10 +13,19 @@ IMAGE_FILES = (
 PROGRAM_FILES = ("packages.sh", "reader.sh")
 WSL_FILES = (*PROGRAM_FILES, "desktop.sh", "hand.sh", "tint2rc", "desk.sh")
 HAND_PACKAGE = "kohakuterrarium/computer/linux/hand"
-SHARED_PACKAGE = "kohakuterrarium/computer/shared"
-SHARED_FILES = (
-    *("effect.py", "files.py", "picture.py", "quality.py", "reader.py", "signs.py"),
-)
+PACKAGE = Path(__file__).parents[2]
+# What the hand uses beside its own folder.
+BESIDE = {
+    "computer/shared": (
+        "files.py",
+        "picture.py",
+        "quality.py",
+        "reader.py",
+        "signs.py",
+    ),
+    "computer/sound": ("takes.py",),
+    "screen": ("effect.py",),
+}
 
 
 def image_files() -> dict[str, bytes]:
@@ -53,9 +62,11 @@ def hand_files() -> dict[str, bytes]:
         f"{HAND_PACKAGE}/{path.name}": _text(path)
         for path in sorted((LINUX / "hand").glob("*.py"))
     }
-    shared = LINUX.parent / "shared"
-    files |= {f"{SHARED_PACKAGE}/{name}": _text(shared / name) for name in SHARED_FILES}
-    for folder in (HAND_PACKAGE.rpartition("/")[0], SHARED_PACKAGE):
+    for beside, names in BESIDE.items():
+        for name in names:
+            files[f"kohakuterrarium/{beside}/{name}"] = _text(PACKAGE / beside / name)
+    packages = [f"kohakuterrarium/{one}" for one in BESIDE]
+    for folder in (HAND_PACKAGE.rpartition("/")[0], *packages):
         while folder:
             files[f"{folder}/__init__.py"] = b""
             folder = folder.rpartition("/")[0]

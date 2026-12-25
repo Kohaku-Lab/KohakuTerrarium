@@ -69,7 +69,7 @@ def test_without_a_folder_it_is_said_to_see_the_whole_kt(server, capsys, tmp_pat
     asked, answers = server
     answers["/api/gems"] = (200, WHOLE)
     assert _run("new", "Ruby") == 0
-    assert not asked[-1][2].get("looks_after")
+    assert asked[-2][0] == "POST" and not asked[-2][2].get("looks_after")
     answers["/api/gems/ruby"] = (200, WHOLE)
     assert _run("show", "ruby") == 0
     assert "looks_after=(the whole KT alike)" in capsys.readouterr().out
@@ -99,7 +99,7 @@ def test_a_gem_without_a_name_gets_one_that_is_free(server):
         answered = iter([there, WHOLE])
         answers["/api/gems"] = lambda: (200, next(answered))  # noqa: B023
         assert _run("new", "--for", "tidy") == 0
-        assert asked[-1][2]["name"] == named
+        assert asked[-2][2]["name"] == named
 
 
 def test_a_wake_is_said_to_begin_and_not_what_the_last_one_missed(
@@ -182,11 +182,20 @@ def test_new_set_and_work(server, capsys, tmp_path, monkeypatch):
     answers["/api/gems/ruby"] = (200, WHOLE)
     answers["/api/gems/options"] = (200, {"defaults": GemSettings().to_dict()})
     assert _run("new", "Ruby", "--for", "tidy", "--folder", ".") == 0
-    assert asked[-1][2] == {
+    # A server from before it knew what a month uses is asked, and lives without it.
+    assert (asked[-1][0], asked[-2][0]) == ("GET", "POST")
+    assert asked[-2][2] == {
         "name": "Ruby",
         "purpose": "tidy",
         "looks_after": [str(tmp_path)],
     }
+    capsys.readouterr()
+    one = {"tokens": 1_600_000, "usd": "0.08"}
+    month = {"measured": True, "rhythms": {"day": one}}
+    answers["/api/gems/options/month"] = (200, month)
+    assert _run("show", "ruby") == 0
+    assert "1.6M tokens and $0.08 a month" in capsys.readouterr().out
+    assert asked[-1][1] == "/api/gems/options/month?model=&gem=ruby"
     words = ("purpose=a=b", "slots=09:00, 18:00", "steady_minutes=30", "rhythm=patrol")
     words += ("app_notices=off", "look=jade")
     assert _run("set", "ruby", *words) == 0

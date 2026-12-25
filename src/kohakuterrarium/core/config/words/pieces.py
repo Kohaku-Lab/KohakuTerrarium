@@ -303,6 +303,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "들여쓰기가 맞지 않거나 앞부분이 끝나지 않았습니다",
         "die Einrückung passt nicht, oder davor ist etwas nicht zu Ende geschrieben",
     ),
+    "found duplicate key {key} with value {value} (original value: {other})": (
+        "鍵 {key} 寫了兩次",
+        "键 {key} 写了两次",
+        "キー {key} が二つあります",
+        "키 {key}이(가) 두 번 있습니다",
+        "der Schlüssel {key} steht zweimal da",
+    ),
     "expected the node content, but found {token}": (
         "這裡少了一個值，或前面的括號沒有關上",
         "这里少了一个值，或前面的括号没有关上",

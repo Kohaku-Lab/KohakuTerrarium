@@ -9,7 +9,6 @@ import ctypes
 import os
 import re
 import subprocess
-from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -34,8 +33,10 @@ from kohakuterrarium.api.auth.host_paths import (
 )
 from kohakuterrarium.api.auth.tokens import create_token
 from kohakuterrarium.api.auth.users import create_user
+from kohakuterrarium.api.conversation_media import ConversationMedia
 from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.api.routes.attach import files as files_routes
+from kohakuterrarium.api.session_folders import SessionFolders
 from kohakuterrarium.api.ws.files import _AllowedChanges
 from kohakuterrarium.errors import WorkspaceFileError
 from kohakuterrarium.packages import locations
@@ -429,7 +430,12 @@ async def test_a_creature_working_above_the_host_data_does_not_open_it(host):
     }
     secret = "host/config long name/users/2/sessions/s.kohakutr.v2"
     request = Request({"type": "http", "headers": []})
-    raw = partial(files_routes.read_file_raw, request, media=None)
+    folders = SessionFolders(host.outside / "no sessions")
+
+    def raw(*, paths, **asked):
+        media = ConversationMedia(scope["service"], folders, paths)
+        return files_routes.read_file_raw(request, media=media, paths=paths, **asked)
+
     for read in (files_routes.read_file, raw):
         with pytest.raises(WorkspaceFileError) as refused:
             await read(path=secret, paths=HostPaths(ANN), **scope)
