@@ -77,6 +77,13 @@ def no_hold(monkeypatch):
     monkeypatch.setattr(processes_module, "_hold", lambda pid: None)
 
 
+@pytest.fixture
+def like_macos(monkeypatch):
+    """An operating system that names a process by the time it began."""
+    monkeypatch.setattr(processes_module, "_HAS_HOLDS", False)
+    monkeypatch.setattr(processes_module, "_hold", lambda pid: None)
+
+
 async def ended(*pids: int) -> None:
     await wait_until(
         lambda: not any(map(process_alive, pids)), timeout=10, what=f"the end of {pids}"
@@ -99,6 +106,19 @@ class TestBrowserProcesses:
         await ended(parent.pid, child)
         assert parent.wait(10) == KILLED
         assert how == "by_id" or not processes.running()
+
+    @POSIX_ONLY
+    @pytest.mark.usefixtures("like_macos")
+    async def test_without_holds_the_helpers_of_an_ended_browser_end_too(self, tree):
+        parent, child = tree
+        processes = BrowserProcesses([parent.pid, child])
+        parent.kill()
+        await ended(parent.pid)
+        assert processes.running()
+        processes.kill()
+        await ended(child)
+        # Nobody has reaped the browser yet.
+        assert not processes.running()
 
     async def test_it_runs_until_the_last_held_process_ended(self, tree):
         parent, child = tree

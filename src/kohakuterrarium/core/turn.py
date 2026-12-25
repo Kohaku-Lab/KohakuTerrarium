@@ -129,6 +129,11 @@ class TurnCapture(BaseOutputModule):
     def text(self) -> str:
         return self._said.text
 
+    @property
+    def reply(self) -> str:
+        """What was said since something else joined the turn."""
+        return self._said.reply
+
     def build_result(self, status: str, *, duration_s: float = 0.0) -> TurnResult:
         """Assemble the :class:`TurnResult` for the captured turn."""
         if status == "ok" and self.error is not None:
@@ -174,7 +179,7 @@ class FollowUpCapture(TurnCapture):
 
     @property
     def replies(self) -> list[str]:
-        return [said.text for said in self._turns_said]
+        return [said.reply for said in self._turns_said]
 
     async def on_processing_start(self) -> None:
         if self.driven.ended:
@@ -222,10 +227,14 @@ class FollowUpCapture(TurnCapture):
         self._in_turn = False
 
     def fold_into(self, first: TurnResult, failure: str | None) -> TurnResult:
-        """``first`` extended by the recorded turns; ``failure`` = a timeout."""
+        """``first`` extended by the recorded turns; ``failure`` = a timeout.
+
+        The text is the last reply, whether what it answers joined a turn or began one.
+        """
         self._drop_of_others()
         later = self.build_result("timeout" if failure else "ok")
-        said = [text for text in (first.text, *self.replies) if text.strip()]
+        begun = self.driven.reply or first.text
+        said = [text for text in (begun, *self.replies) if text.strip()]
         return replace(
             first,
             status=later.status,
