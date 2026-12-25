@@ -85,7 +85,7 @@ def test_the_first_start_installs_reports_progress_and_serves_from_the_release(
     assert served == {
         "port": 8123,
         "parent_pid": 77,
-        "pythonpath": [str(site), *map(str, deps), *before],
+        "pythonpath": [str(site), str(site / "extra"), *map(str, deps), *before],
         "launcher_exec": "1",
         "dependencies": ["release", "package"],
     }

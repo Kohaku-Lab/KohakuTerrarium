@@ -251,6 +251,10 @@ export default {
   "software.action.update": "更新到 {version}",
   "software.action.install": "安裝 {version}",
   "software.action.rollback": "回復到 {version}",
+  "software.rollback.older":
+    "{version} 會照它當時留下的樣子打開你的對話。之後說過和做過的，回到 {current} 時就會再出現。",
+  "software.rollback.unlimited": ({ version, count }) =>
+    `${version} 不認識限定資料夾的帳號：屆時會有 ${count} 個帳號可以使用所有資料夾並執行指令。`,
   "software.updates.title": "更新",
   "software.mode.title": "自動更新",
   "software.mode.manual": "不自動檢查",

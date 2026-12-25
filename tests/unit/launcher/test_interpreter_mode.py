@@ -123,7 +123,8 @@ def test_an_older_launcher_hands_the_packages_on_to_child_processes(
         """,
     )
     assert result.returncode == 0, result.stderr
-    expected = [str(release), *deps, "boot"] if release_exported else ["boot"]
+    of_release = [str(release), str(release / "extra")]
+    expected = [*of_release, *deps, "boot"] if release_exported else ["boot"]
     assert json.loads(result.stdout) == expected
 
 

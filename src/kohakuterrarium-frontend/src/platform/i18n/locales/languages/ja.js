@@ -1329,6 +1329,10 @@ export default {
   "software.action.update": "{version} に更新",
   "software.action.install": "{version} をインストール",
   "software.action.rollback": "{version} に戻す",
+  "software.rollback.older":
+    "{version} では、会話はこのバージョンで最後に使ったときの状態で開きます。その後の内容は {current} に戻すとまた表示されます。",
+  "software.rollback.unlimited": ({ version, count }) =>
+    `${version} にはフォルダを限定する機能がありません。戻すと ${count} 個のアカウントがすべてのフォルダを使い、コマンドを実行できるようになります。`,
   "software.updates.title": "更新",
   "software.mode.title": "自動更新",
   "software.mode.manual": "自動では確認しない",
