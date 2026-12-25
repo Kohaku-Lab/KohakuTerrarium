@@ -101,6 +101,22 @@ afterEach(() => {
   document.body.innerHTML = ""
 })
 
+describe("a project in which a team of another one works", () => {
+  it("is called empty only when the team is gone", async () => {
+    api.list.mockResolvedValue({ sessions: [], total: 0 })
+    tab.project = "p-far"
+    const conversations = useConversationsStore()
+    vi.spyOn(conversations, "fetchAll").mockResolvedValue()
+    conversations.rows = [{ id: "c1", saved_name: "team", creatures: [], also_in: ["p-far"] }]
+    await mountPage()
+    expect(w.find('[data-test="team-here-team"]').exists()).toBe(true)
+    expect(w.find('[data-test="history-empty"]').exists()).toBe(false)
+    conversations.rows = []
+    await flushPromises()
+    expect(w.find('[data-test="history-empty"]').exists()).toBe(true)
+  })
+})
+
 describe("a row of the History list", () => {
   it("says what a session that runs is about, which the list learns only when asked", async () => {
     useConversationsStore().rows = [

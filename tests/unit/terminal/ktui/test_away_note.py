@@ -1,13 +1,17 @@
-"""The line about what a machine did alone, in a terminal."""
+"""The lines about a session on another machine, in a terminal."""
 
 from types import SimpleNamespace
 
 import pytest
 
+from kohakuterrarium.builtins.outputs.file_note import file_note_line
 from kohakuterrarium.core.conversation.file_note import file_note_text
 from kohakuterrarium.session.conversation.continuation import selected_history
 from kohakuterrarium.terminal.ktui.history.replay import replay
-from kohakuterrarium.terminal.ktui.remote.frames import FrameDispatch
+from kohakuterrarium.terminal.ktui.remote.frames import (
+    FrameDispatch,
+    with_its_machine,
+)
 from tests.unit.terminal.ktui.test_messages import _View
 
 NOTE = {
@@ -85,3 +89,24 @@ async def test_the_terminal_reads_the_history_again_when_the_line_comes():
     frame = {"type": "activity", "activity_type": "file_note", "source": "far"}
     await session.dispatch(frame | {"note": NOTE})
     assert read and "bay" in noted[0]
+
+
+@pytest.mark.parametrize(("home", "named"), [("bay", True), ("_host", False)])
+async def test_a_session_that_is_not_saved_says_on_which_machine(home, named):
+    """The user would look for a full disk on the computer in front of them."""
+    told = []
+    output = SimpleNamespace(
+        on_activity_with_metadata=lambda kind, detail, md: told.append(md["note"])
+    )
+    agent = SimpleNamespace(output_router=SimpleNamespace(default_output=output))
+    session = FrameDispatch()
+    session.creatures = {"c": SimpleNamespace(name="far", agent=agent, home=home)}
+    note = {"kind": "not_saved", "error": "disk full"}
+    frame = {"type": "activity", "activity_type": "file_note", "source": "far"}
+    await session.dispatch(frame | {"note": note})
+    drawn = _View()
+    history = [with_its_machine({"type": "file_note", "event_id": 1, **note}, home)]
+    replay(drawn, history, dividers=False)
+    [line] = [call[1] for call in drawn.rendered if call[0] == "notice"]
+    assert line == file_note_line(told[0]) and "disk full" in line
+    assert ("bay" in line) is named

@@ -14,6 +14,7 @@ from kohakuterrarium.session.store.events.counters import (
 )
 from kohakuterrarium.session.store.events.discovery import discover_namespaces
 from kohakuterrarium.session.store.events.flush import EventFlushPipeline
+from kohakuterrarium.session.store.inherited.begun import BUDDED
 from kohakuterrarium.session.store.records.resume_point import appended_to_point
 from kohakuterrarium.session.vault.held import HeldWrites
 from kohakuterrarium.session.vault.io import key_text, scan_keys
@@ -56,6 +57,8 @@ class EventAppendMixin:
     # Owned by the digest part.
     _reset_digest: Callable[[], None]
     _digest_record: Callable[[str, str, int, dict], None]
+    # Owned by the part for inherited histories.
+    _begin_inherited: Callable[[str, dict], None]
 
     def _init_events(
         self,
@@ -328,6 +331,8 @@ class EventAppendMixin:
         parent_branch_path: list[tuple[int, int]] | None,
     ) -> tuple[str, int]:
         """Assign the key and id, then buffer the event row."""
+        if event_type == BUDDED:
+            self._begin_inherited(agent, data)
         seq = self._next_event_seq(agent, event_type)
         key = f"{agent}:e{seq:06d}"
         # Mirrors preserve source event identifiers for consistent cross-node cursors.

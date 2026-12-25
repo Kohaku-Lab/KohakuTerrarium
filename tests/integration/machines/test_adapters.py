@@ -67,10 +67,12 @@ from kohakuterrarium.api.routes.sessions_v2.active import (
     active_session_row,
     active_session_rows,
 )
+from kohakuterrarium.core.agent.turn.inbound import INBOUND_EVENT
 from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.errors import SessionLockedError, error_text
 from kohakuterrarium.session import run_state
+from kohakuterrarium.session.history.inbound import RESTARTED
 from kohakuterrarium.session.machines.holder import TOLD_KEY, take_from_worker
 from kohakuterrarium.session.occupancy.gate import GATE, try_fast
 from kohakuterrarium.session.readonly.target import SUCCESSOR_KEY
@@ -3299,6 +3301,67 @@ class TestTerrariumOutputWireAdapter:
                 resp = await call(host, "bogus", relay)
                 assert resp["delivered"] is False
                 assert "unknown output-wire op: bogus" in resp["error"]
+            finally:
+                await client.stop()
+                await engine.shutdown()
+        finally:
+            await host.stop()
+
+    async def test_an_output_given_again_after_a_restart_is_taken_once(
+        self, tmp_path, _reset_inproc, scripted_llm
+    ):
+        """src says something → its machine is killed before the turn is over → it hands
+        its last words on again, without knowing who has them."""
+        host = await _start_host(port=7)
+        try:
+            client = await _start_client("w-ow", port=7)
+            engine = Terrarium(session_dir=str(tmp_path / "sessions"))
+            TerrariumOutputWireAdapter(engine, client)
+            dst = await engine.add_creature(
+                AgentConfig(name="dst", agent_path=tmp_path)
+            )
+            await _wait_joined(host, "w-ow")
+
+            async def say(text, turn, why, number):
+                context = {"source": "src", "source_name": "Mika", "turn_index": turn}
+                context |= {"with_content": True, "source_event_type": why}
+                said = {"type": "creature_output", "content": text, "context": context}
+                said["prompt_override"] = f"Mika says: {text}"
+                body = {
+                    "target_name": "dst",
+                    "event": said,
+                    "source_creature_id": "src",
+                    "source_graph_id": "src-graph",
+                    "target_creature_id": dst.creature_id,
+                    "target_graph_id": dst.graph_id,
+                    "hop": 1,
+                    "peer": "_host",
+                    "message_id": f"m{number}",
+                }
+                answer = await host.request(
+                    to_node="w-ow",
+                    namespace="terrarium.output_wire",
+                    type="inject",
+                    body=body,
+                    timeout=5.0,
+                )
+                assert answer == {"delivered": True}
+
+            def heard():
+                store = engine._session_stores[dst.graph_id]
+                events = store.get_events(record_key(dst))
+                told = [one for one in events if one["type"] == INBOUND_EVENT]
+                return [one["notice"]["source_turn_index"] for one in told]
+
+            try:
+                await say("done", 1, "user_input", 1)
+                await say("done", 1, RESTARTED, 2)
+                await wait_until(lambda: heard() == [1])
+                await say("done", 1, RESTARTED, 3)
+                # The same words of a later turn are new.
+                await say("done", 2, RESTARTED, 4)
+                await wait_until(lambda: 2 in heard())
+                assert heard() == [1, 2]
             finally:
                 await client.stop()
                 await engine.shutdown()

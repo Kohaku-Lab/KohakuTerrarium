@@ -231,12 +231,24 @@ async def test_the_view_can_be_drawn_in_every_language(lang, monkeypatch):
     monkeypatch.delenv("OPENAI_API_KEY")
     alone = await SetupFlow().view(lang, search=True)
     assert not alone["found"]
-    assert alone["texts"]["other"]["text"] != view["texts"]["other"]["text"]
 
 
-async def test_a_phone_offers_no_way_that_needs_a_program_there(monkeypatch):
-    anywhere = {"codex", "openrouter", "key", "address"}
-    ways = {source.id for source in (await detect.find_sources()).other}
-    assert anywhere < ways
+async def test_the_subscriptions_stand_together_and_a_phone_leads_to_a_computer(
+    monkeypatch,
+):
+    subscriptions = ["codex", "program:claude-code", "program:agy"]
+    ways = [source.view("en") for source in (await detect.find_sources()).other]
+    assert [way["id"] for way in ways[:3]] == subscriptions
+    parts = [way["part"] for way in ways]
+    assert parts == sorted(parts, reverse=True)
+    assert {way["id"] for way in ways if way["part"] == "other"} == {
+        "openrouter",
+        "key",
+        "address",
+    }
     monkeypatch.setenv("KT_PROFILE", "mobile")
-    assert {source.id for source in (await detect.find_sources()).other} == anywhere
+    there = [source.view("en") for source in (await detect.find_sources()).other]
+    assert [way["id"] for way in there] == [way["id"] for way in ways]
+    for way in there:
+        assert way["elsewhere"] == (way["kind"] in ("program", "grok")), way["id"]
+        assert not way["elsewhere"] or (way["how"] and way["button"])

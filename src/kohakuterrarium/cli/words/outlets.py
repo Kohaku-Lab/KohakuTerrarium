@@ -148,6 +148,27 @@ WORDS: dict[str, tuple[str, ...]] = {
         "KT는 다음 시작부터 {version}(으)로 돌아갑니다.",
         "KT ist ab dem nächsten Start wieder bei {version}.",
     ),
+    "{version} opens your conversations as it left them. What was said and done since is there again once you return to {current}.": (
+        "{version} 會照它當時留下的樣子打開你的對話。之後說過和做過的，回到 {current} 時就會再出現。",
+        "{version} 会照它当时留下的样子打开你的对话。之后说过和做过的，回到 {current} 时就会再出现。",
+        "{version} では、会話はこのバージョンで最後に使ったときの状態で開きます。その後の内容は {current} に戻すとまた表示されます。",
+        "{version}에서는 대화가 그 버전에서 마지막으로 쓴 상태로 열립니다. 그 뒤의 내용은 {current}(으)로 돌아오면 다시 나타납니다.",
+        "{version} öffnet deine Gespräche so, wie es sie verlassen hat. Was seitdem gesagt und getan wurde, ist wieder da, sobald du zu {current} zurückkehrst.",
+    ),
+    "{version} does not know limits to folders: 1 account could then use all folders and run commands.": (
+        "{version} 不認識限定資料夾的帳號：屆時會有 1 個帳號可以使用所有資料夾並執行指令。",
+        "{version} 不认识限定文件夹的账号：届时会有 1 个账号可以使用所有文件夹并运行命令。",
+        "{version} にはフォルダを限定する機能がありません。戻すと 1 個のアカウントがすべてのフォルダを使い、コマンドを実行できるようになります。",
+        "{version}에는 폴더를 제한하는 기능이 없습니다. 되돌리면 계정 1개가 모든 폴더를 쓰고 명령을 실행할 수 있게 됩니다.",
+        "{version} kennt keine Begrenzung auf Ordner: 1 Konto könnte dann alle Ordner benutzen und Befehle ausführen.",
+    ),
+    "{version} does not know limits to folders: {count} accounts could then use all folders and run commands.": (
+        "{version} 不認識限定資料夾的帳號：屆時會有 {count} 個帳號可以使用所有資料夾並執行指令。",
+        "{version} 不认识限定文件夹的账号：届时会有 {count} 个账号可以使用所有文件夹并运行命令。",
+        "{version} にはフォルダを限定する機能がありません。戻すと {count} 個のアカウントがすべてのフォルダを使い、コマンドを実行できるようになります。",
+        "{version}에는 폴더를 제한하는 기능이 없습니다. 되돌리면 계정 {count}개가 모든 폴더를 쓰고 명령을 실행할 수 있게 됩니다.",
+        "{version} kennt keine Begrenzung auf Ordner: {count} Konten könnten dann alle Ordner benutzen und Befehle ausführen.",
+    ),
     "Would install {version}. Now: {current}, from {feed}, channel {channel}. Nothing was changed.": (
         "會安裝 {version}。目前：{current}，來自 {feed}，更新管道 {channel}。什麼都沒有改。",
         "会安装 {version}。目前：{current}，来自 {feed}，更新渠道 {channel}。什么都没有改。",

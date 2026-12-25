@@ -67,6 +67,9 @@ class Steps:
                 return request_for(source, value=key) if key else None
             case "address":
                 return await self._address(source)
+            case _ if source["elsewhere"]:
+                self._shell.app.notify(source["how"], "info", ttl=20)
+                return None
             case "program" if not source["usable"]:
                 return await self._what_first(source)
             case "grok":

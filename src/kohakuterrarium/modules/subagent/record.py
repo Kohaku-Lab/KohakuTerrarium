@@ -111,6 +111,7 @@ class RunRecord:
             "interrupted": so_far.interrupted,
             "cancelled": so_far.cancelled,
             "limit_reached": so_far.metadata.get("limit_reached"),
+            "stop_parts": so_far.metadata.get("stop_parts"),
             "output_preview": so_far.output[:_PREVIEW_CHARS],
         }
         if (side := child.side) is None:

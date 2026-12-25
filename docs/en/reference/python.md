@@ -436,6 +436,15 @@ Creature CRUD:
 - `await engine.remove_creature(creature, *, split=True, subtree=False)`: stop + remove; may
   auto-split the graph (`split=False` keeps it one). Its children and channels go to its
   creator; `subtree=True` removes everything below it too.
+- `await engine.bud(creature, *, name="", turn=None, branch=None, folder="", task="", word="") -> Creature`:
+  a second creature with the same conversation, settings and notes, in the same
+  graph; the first one is not interrupted. It needs a session. It begins after
+  `turn`, else with everything up to now. `folder` is `"own"` (a worktree of the
+  Git project), `"same"`, or empty for the first where there can be one. `task`
+  is said to the new one, `word` to the first. See
+  [One creature becomes two](../guides/become-two.md).
+- `await engine.give_back(bud) -> Creature`: it writes down what its original should
+  know and leaves. Returns the original, before that turn is over.
 - `await engine.set_spawn_budget(creature, *, limit=..., first=..., ratio=...)`:
   change how many creatures may live below it (`limit`), or below each one of its
   whole line (`first`, `ratio`). `"unlimited"` removes a limit, `"default"` clears

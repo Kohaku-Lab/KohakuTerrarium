@@ -43,7 +43,7 @@ from kohakuterrarium.terrarium.multi_node.record import (
     record_of,
     teams_changed,
 )
-from kohakuterrarium.terrarium.multi_node.routing import graph_homes
+from kohakuterrarium.terrarium.multi_node.routing import graph_homes, machines_of
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -414,7 +414,8 @@ async def expect_members(
         team = record_of(service).team_of(service, session_id)
         await join_channels(service, {*team, *resumed})
         # Its creatures learn whom they work with from the next list.
-        await service.list_creatures()
+        homes = machines_of(service, {*team, *resumed})
+        await service.list_creatures(nodes=set(homes.values()))
     return absent_members(service, session_id)
 
 

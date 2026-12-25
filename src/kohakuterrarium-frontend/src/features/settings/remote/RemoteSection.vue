@@ -1,5 +1,6 @@
 <template>
   <SectionShell :title="t('settings.section.remote')" :hint="t('settings.desc.remote')" :error="remote.error" bare>
+    <template #aside><LessonEntry id="outside" /></template>
     <div class="flex flex-col gap-6">
       <SettingsGroup v-if="remote.self.device" data-place="this-device" data-test="remote-device">
         <SettingsRow :title="t('remote.self.title', { name: remote.self.device.name || t('remote.device.unknown') })" :hint="t('remote.self.hint')">
@@ -49,6 +50,7 @@ import WayRow from "@/features/settings/remote/WayRow.vue"
 import SettingsFold from "@/features/settings/layout/SettingsFold.vue"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
+import LessonEntry from "@/features/pointing/lessons/LessonEntry.vue"
 import { askedAnchor } from "@/state/settings/settingsNav"
 import { bringsOwnPhone } from "@/state/remote/ownPhone"
 import { useRemoteAccessStore } from "@/state/remote/remoteAccess"

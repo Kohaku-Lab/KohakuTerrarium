@@ -53,6 +53,7 @@ from kohakuterrarium.terminal.ktui.models.items import model_id
 from kohakuterrarium.terminal.ktui.output import KtuiOutput
 from kohakuterrarium.terminal.ktui.palette.palette import Palette
 from kohakuterrarium.terminal.ktui.shell.prompt_history import PromptHistory
+from kohakuterrarium.terminal.ktui.pages.teaching import Teaching
 from kohakuterrarium.terminal.ktui.updates import notice as update_notice
 from kohakuterrarium.terminal.ktui.updates import watch_packages
 from kohakuterrarium.terminal.ktui.room.lines import called
@@ -206,6 +207,7 @@ class KtuiShell(ShellInput):
         self._dialogs: list[asyncio.Task] = []
         self.keys = Keys(self)
         self.palette = Palette(self)
+        self.teaching = Teaching(self)
         self.models = ModelBook(self, self._models_read)
         # columns and rows, as the app last reported them
         self.size: tuple[int, int] = tuple(shutil.get_terminal_size((100, 30)))
@@ -310,6 +312,7 @@ class KtuiShell(ShellInput):
         for cid, entry in self.entries.items():
             if cid in alive:
                 entry.view.name = alive[cid].name
+                self.messages.begin_as_recorded(entry)
         if focus is not None:
             follow_names(self.chrome.channels, self.engine.get_graph(focus.graph_id))
         for cid, creature in alive.items():
@@ -352,6 +355,7 @@ class KtuiShell(ShellInput):
         while True:
             self.standing.look()
             await asyncio.sleep(1.0)
+            self.teaching.second_passed()
             for entry in self.entries.values():
                 entry.view.time_passes()
             if self.mode == "fullscreen":
@@ -469,6 +473,7 @@ class KtuiShell(ShellInput):
             self.spawn(self.gone.recall())
             self.spawn(watch_packages(self.app))
             self.spawn(self.setup.first_run())
+            self.spawn(self.teaching.load())
             consumer = asyncio.create_task(self._consume())
             watcher = asyncio.create_task(self._watch_engine())
             ticker = asyncio.create_task(self._tick())
@@ -618,6 +623,9 @@ class KtuiShell(ShellInput):
     def act(self, name: str, focus: Any = None) -> None:
         """What a bound key does (the actions of the key table), and esc. ``focus``: the id of
         the control that had the keys."""
+        self.teaching.pressed(name)
+        if name == "end_lesson":
+            return
         if name.startswith("pick_"):
             self.palette.key(name.removeprefix("pick_"))
             return
@@ -814,6 +822,7 @@ class KtuiShell(ShellInput):
             entry.view.stand(unheard_words(entry.creature))
         self.chrome.refresh()
         self.keys.refresh()
+        self.teaching.look()
         self.attention.update()
         shown = (*self._border(), self.placeholder())
         if shown != self._shown:

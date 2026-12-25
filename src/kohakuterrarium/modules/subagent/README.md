@@ -35,7 +35,8 @@ its tools with an `Executor`, the ones a creature uses, so both behave the same.
 | given back (`_release`) | plugins, compaction, its own model connections | the same |
 
 The creature gets the result as that of a tool: with its turn when it waited, otherwise as
-a `tool_complete` event in its queue. Of a `/btw` it gets nothing.
+a `tool_complete` event in its queue. Of a `/btw` it gets nothing; only what each
+run of it costs is counted for the creature, under the name `btw`.
 
 Stopped with `reason=""` the result says that the user did it (`cancelled`), otherwise who
 did (`interrupted`). A stop that comes while the run settles changes nothing any more.

@@ -284,7 +284,7 @@ profile 构建实例的类方法：
 
 ```python
 from kohakuterrarium.llm.base import BaseLLMProvider, LLMConfig
-from kohakuterrarium.llm.discovery.discovery import DiscoveredModel
+from kohakuterrarium.llm.discovery import DiscoveredModel
 
 
 class MyProvider(BaseLLMProvider):
@@ -322,6 +322,8 @@ class MyProvider(BaseLLMProvider):
   tell_sign(Sign.WORKS)   # 有动静
   tell_sign(Sign.THINKS)  # 模型在思考
   ```
+
+  [外部生物](external-creatures.md)在 `run_turn` 里用同样的方式告知。
 - 错误可以用属性 `refusal`（一个字典）说明自己是什么。聊天、终端和首次设置就会用用户的语言显示标题和处理办法：
 
   ```python
@@ -566,7 +568,7 @@ KT_MARKETPLACE_CACHE_TTL=0 kt marketplace search   # bypass cache for this call
 
 ### 从应用里浏览
 
-网页界面与桌面应用的 **资源库** 页面有 **浏览**（市场，可以直接安装）、
+网页界面与桌面应用的 **资源库** 页面有 **浏览**（市场，可以直接安装，KT 推荐的排在最前面）、
 **已安装**（你的包，可以更新与卸载）与 **模块**（包带来的内容）。背后跑的是同一套 `@<name>` 安装流程，所以 CLI 里的
 `kt install @kt-biome` 和应用里点安装 走的是同一条代码路径。
 

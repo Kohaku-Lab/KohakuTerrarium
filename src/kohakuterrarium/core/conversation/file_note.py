@@ -101,6 +101,10 @@ LONG_MESSAGE = "long_message"
 # does not know. What the team had on ``machines`` is gone.
 NOT_IN_BRANCH = "not_in_branch"
 
+# The creature is a bud, and went its own way here: what is above was said with ``of``.
+# ``folder`` is its own copy of the project, on the Git branch ``branch``.
+BEGAN_AS_BUD = "began_as_bud"
+
 # What each start of the creature may tell of again.
 AT_EACH_START = frozenset(
     {
@@ -290,6 +294,16 @@ def file_note_text(note: dict) -> str:
                 "The file of this session was damaged. What could be read in it"
                 f"{older} is here. The damaged file: {file}"
             )
+        case "began_as_bud":
+            of = note["of"]
+            began = (
+                f"From here on this is a bud of {of}. What is above was said with {of}."
+            )
+            if note.get("folder"):
+                began += (
+                    f" It works in {note['folder']}, on the branch {note['branch']}."
+                )
+            return began
         case "cut_off":
             return "This turn was cut off before it was done."
         case "new_conversation" if note.get("elsewhere"):

@@ -13,6 +13,7 @@ from kohakuterrarium.terminal.ktui.format import clock, headed, one_line, tokens
 from kohakuterrarium.terminal.ktui.guests import guest_of
 from kohakuterrarium.terminal.ktui.history.spent import money
 from kohakuterrarium.terminal.ktui.pages.graph import growth
+from kohakuterrarium.terminal.ktui.pages.graph.budding import bud_of
 from kohakuterrarium.terminal.ktui.pages.graph.picture import state
 from kohakuterrarium.terminal.ktui.pages.graph.team import LISTEN, SEND, Spot, Team
 from kohakuterrarium.terminal.ktui.pages.sections import Section
@@ -154,6 +155,8 @@ def _origin(shell: "KtuiShell", team: Team, cid: str) -> Rows:
     """Who created it, and how far its own team may grow."""
     parent, limits = team.parents.get(cid), growth.growth(shell.entries[cid].creature)
     rows = [(say("created by"), _maker(team, parent))]
+    if of := bud_of(shell.entries[cid].creature):
+        rows.append((say("came out of"), of["name"]))
     if limits is not None:
         rows += growth.rows(limits, len(team.below(cid)))
     return rows

@@ -5,6 +5,11 @@
  */
 
 const GAP = 3
+/** How far a bow keeps off other nodes, in which steps it is looked for, and how far out. */
+const CLEAR = 10
+const STEP = 40
+const MOST_BEND = 640
+const SAMPLES = 40
 
 /** Absolute box of a Vue Flow graph node. */
 export function nodeBox(node) {
@@ -32,21 +37,49 @@ export function borderPoint(box, toward) {
   return { x: c.x + dx * scale, y: c.y + dy * scale }
 }
 
+/** Middle of the bow `bend` between two boxes, and the point it is drawn towards. */
+function bowOf(source, target, bend) {
+  const sc = center(source)
+  const tc = center(target)
+  const len = Math.hypot(tc.x - sc.x, tc.y - sc.y) || 1
+  const nx = -(tc.y - sc.y) / len
+  const ny = (tc.x - sc.x) / len
+  const at = (by) => ({ x: (sc.x + tc.x) / 2 + nx * by, y: (sc.y + tc.y) / 2 + ny * by })
+  const control = at(bend * 2)
+  return {
+    control,
+    s: borderPoint(source, bend ? control : tc),
+    t: borderPoint(target, bend ? control : sc),
+  }
+}
+
+/** The least `bend` with which the line between two boxes keeps off the `others`; 0 when none does. */
+export function bendAround(source, target, others) {
+  const meets = (bend) => {
+    const { control, s, t } = bowOf(source, target, bend)
+    return Array.from({ length: SAMPLES - 1 }, (_, i) => (i + 1) / SAMPLES).some((k) => {
+      const on = (axis) =>
+        (1 - k) ** 2 * s[axis] + 2 * k * (1 - k) * control[axis] + k ** 2 * t[axis]
+      const [x, y] = [on("x"), on("y")]
+      return others.some(
+        (b) =>
+          x > b.x - CLEAR &&
+          x < b.x + b.width + CLEAR &&
+          y > b.y - CLEAR &&
+          y < b.y + b.height + CLEAR,
+      )
+    })
+  }
+  const bends = Array.from({ length: MOST_BEND / STEP }, (_, i) => (i + 1) * STEP)
+  return [0, ...bends.flatMap((bend) => [bend, -bend])].find((bend) => !meets(bend)) ?? 0
+}
+
 /**
  * SVG path between two boxes. `bend` (px) bows the edge sideways so a pair
  * of opposite edges between the same nodes do not overlap.
  */
 export function floatingPath(source, target, bend = 0) {
-  const sc = center(source)
-  const tc = center(target)
-  const mx = (sc.x + tc.x) / 2
-  const my = (sc.y + tc.y) / 2
-  const len = Math.hypot(tc.x - sc.x, tc.y - sc.y) || 1
-  const nx = -(tc.y - sc.y) / len
-  const ny = (tc.x - sc.x) / len
-  const control = { x: mx + nx * bend * 2, y: my + ny * bend * 2 }
-  const s = borderPoint(source, bend ? control : tc)
-  const t = borderPoint(target, bend ? control : sc)
+  const { control, s, t } = bowOf(source, target, bend)
   if (!bend) {
     return {
       path: `M ${s.x} ${s.y} L ${t.x} ${t.y}`,

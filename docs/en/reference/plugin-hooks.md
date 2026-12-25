@@ -131,6 +131,10 @@ KT knows for that provider and vendor, else the creature's own with the least
 reasoning (`is_own`). `parallel` is `False` when the server should not get a
 request beside the creature's own; wait for the end of the turn then.
 
+When a creature [becomes two](../guides/become-two.md), the second one begins with a copy of what
+the plugin keeps in the session with `set_state`. Name the keys that are true of the first one alone, such as
+a count of what it spent, in the class attribute `not_for_buds = frozenset({"spent"})`.
+
 `examples/plugins/turn_journal.py` uses all of them but `memory()`.
 
 ---

@@ -5,7 +5,16 @@ from typing import Any
 
 from kohakuterrarium.session.files import session_key
 from kohakuterrarium.session.readonly.target import current_file
+from kohakuterrarium.session.run_state import (
+    STOP_USER,
+    read_lifecycle,
+    set_lifecycle,
+    stop_reason,
+)
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
 
 # What a file said before it was marked: whether it was open, and its status.
 Mark = tuple[bool, str]
@@ -72,6 +81,22 @@ def mark_copies(paths: list[Path], mark: Mark) -> list[tuple[Path, Mark]]:
     return before
 
 
+def note_stopped(paths: list[Path]) -> None:
+    """Have the files of sessions that nobody runs say that the user stopped them."""
+    for path in paths:
+        if not path.is_file():
+            continue
+        try:
+            store = SessionStore(path)
+            try:
+                if stop_reason(read_lifecycle(store)) != STOP_USER:
+                    set_lifecycle(store, live=False, stop_reason=STOP_USER)
+            finally:
+                store.close(update_status=False)
+        except Exception as exc:  # noqa: BLE001 - the stop itself holds
+            logger.warning("stop not noted", path=str(path), error=str(exc))
+
+
 def restore_copies(before: list[tuple[Path, Mark]]) -> None:
     for path, mark in reversed(before):
         _mark_copy(path, mark)
@@ -91,6 +116,7 @@ __all__ = [
     "Mark",
     "host_copies",
     "mark_copies",
+    "note_stopped",
     "read_mark",
     "restore_copies",
     "set_mark",

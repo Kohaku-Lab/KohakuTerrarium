@@ -265,6 +265,12 @@ for removed pieces. Available imperatively
 (`Terrarium.add_creature`, `connect`, `disconnect`) and via
 [group tools](#group-tools) called by a creature.
 
+## Bud
+
+A creature that came out of another one in the same [graph](#graph). It has the
+other's conversation up to that moment, its settings and its notes, and goes on
+by itself. Full: [One creature becomes two](../guides/become-two.md).
+
 ## Auto-split / auto-merge
 
 The engine's response to topology changes that affect connectivity.

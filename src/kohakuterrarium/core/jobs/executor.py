@@ -138,13 +138,15 @@ class Executor(ExecutorContextMixin):
         is_direct: bool = False,
         asker: str = "",
         beside: bool = False,
+        by_user: bool = False,
     ) -> str:
         """Submit a tool for execution and return its job id.
 
         ``is_direct`` skips the completion callback, for tools
         the processing loop awaits itself. ``asker`` tells several clients apart:
         their calls have no order among each other. ``beside`` moves a direct call to
-        the background once it has started. Raises ValueError for an unknown tool.
+        the background once it has started. ``by_user`` calls a tool whose documentation
+        the model has not read. Raises ValueError for an unknown tool.
         """
         tool = self._tools.get(tool_name)
         if tool is None:
@@ -179,7 +181,7 @@ class Executor(ExecutorContextMixin):
                 self.let_go(job_id)
 
         task = asyncio.create_task(
-            self._run_tool(job_id, tool, args, is_direct, call, asker, beside)
+            self._run_tool(job_id, tool, args, is_direct, call, asker, beside, by_user)
         )
         self._tasks[job_id] = task
         task.add_done_callback(
@@ -325,6 +327,7 @@ class Executor(ExecutorContextMixin):
         call: OrderedCall | None = None,
         asker: str = "",
         beside: bool = False,
+        by_user: bool = False,
     ) -> JobResult:
         """Run a tool and update status."""
         room = self.answer_room
@@ -334,7 +337,7 @@ class Executor(ExecutorContextMixin):
         used = 0.0
         try:
             ended = await self._run_in_room(
-                job_id, tool, args, is_direct, call, asker, beside
+                job_id, tool, args, is_direct, call, asker, beside, by_user
             )
             if room.round is not None:
                 used = closer_tokens(render_content_text(ended.output))
@@ -355,6 +358,7 @@ class Executor(ExecutorContextMixin):
         call: OrderedCall | None,
         asker: str,
         beside: bool,
+        by_user: bool,
     ) -> JobResult:
         try:
             others = tool.stands_for(args) if isinstance(tool, BaseTool) else ()
@@ -365,7 +369,8 @@ class Executor(ExecutorContextMixin):
                 return self._refuse(job_id, message, message, is_direct)
 
             if (
-                self._requires_manual_read(tool)
+                not by_user
+                and self._requires_manual_read(tool)
                 and not tool._manual_read
                 and self._manual_read_gate_active()
             ):

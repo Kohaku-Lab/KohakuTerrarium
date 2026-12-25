@@ -607,6 +607,39 @@ class TestPromptIntegration:
         finally:
             await agent.stop()
 
+    async def test_a_brief_tool_works_once_its_documentation_was_read(
+        self, tmp_path, monkeypatch
+    ):
+        agent_dir = tmp_path / "brief_agent"
+        agent_dir.mkdir()
+        (agent_dir / "config.yaml").write_text(
+            "name: brief\nsystem_prompt: Read.\ntool_doc_mode: brief\n"
+            "tools: [read, info]\n",
+            encoding="utf-8",
+        )
+        (tmp_path / "leaf.txt").write_text("green", encoding="utf-8")
+        look = ("read", {"path": "leaf.txt"})
+        llm = ScriptedLLM(
+            [
+                ScriptEntry(calls=[look]),
+                ScriptEntry(calls=[("info", {"name": "read"})]),
+                ScriptEntry(calls=[look]),
+                ScriptEntry("Green."),
+            ]
+        )
+        _patch_llm(monkeypatch, llm)
+        agent = Agent.from_path(
+            str(agent_dir), output_module=OutputRecorder(), pwd=str(tmp_path)
+        )
+        try:
+            await agent.start()
+            assert (await agent.run("Which tea?")).text == "Green."
+        finally:
+            await agent.stop()
+        told = [str(m["content"]) for m in llm.last_messages if m["role"] == "tool"]
+        assert "requires reading its documentation" in told[0]
+        assert "green" in told[-1]
+
     async def test_full_doc_mode_embeds_usage_tier_in_prompt(
         self, tmp_path, monkeypatch
     ):

@@ -344,6 +344,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "{reason}. 연결될 때까지 KT가 계속 시도합니다. Ctrl+C로 멈춥니다.",
         "{reason}. KT versucht es, bis es klappt; Strg+C beendet das.",
     ),
+    "If the computer of the host has another address now, copy the command there again under Settings > Machines, and run it here.": (
+        "如果主機那台電腦換了位址，請在那裡的 設定 > 機器 重新複製指令，再在這裡執行。",
+        "如果主机那台电脑换了地址，请在那里的 设置 > 机器 重新复制命令，再在这里运行。",
+        "ホスト側のコンピューターのアドレスが変わった場合は、そこの 設定 > マシン でコマンドをもう一度コピーし、ここで実行してください。",
+        "호스트 컴퓨터의 주소가 바뀌었다면 그곳의 설정 > 머신에서 명령을 다시 복사해 여기서 실행하세요.",
+        "Hat der Computer des Hosts jetzt eine andere Adresse, kopiere den Befehl dort erneut unter Einstellungen > Maschinen und führe ihn hier aus.",
+    ),
     "Connected to {host} again.": (
         "已重新連上 {host}。",
         "已重新连上 {host}。",

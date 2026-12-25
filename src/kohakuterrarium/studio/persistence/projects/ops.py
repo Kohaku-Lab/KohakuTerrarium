@@ -470,9 +470,21 @@ def annotate_rows(view: ProjectView, rows: Iterable[dict[str, Any]]) -> None:
         row["project"] = view.ref_for(row.get("node_id"), row.get("pwd"))
 
 
+def annotate_teams(
+    view: ProjectView, rows: Iterable[tuple[dict[str, Any], Iterable[Location]]]
+) -> None:
+    """Set ``row["also_in"]``: the ids of the projects in which the parts of its team on
+    other machines work. Each row comes with the raw ``(node_id, pwd)`` of its parts."""
+    for row, places in rows:
+        home = normalize_node(row.get("node_id"))
+        found = [view.ref_for(*at) for at in places if normalize_node(at[0]) != home]
+        row["also_in"] = list(dict.fromkeys(one["id"] for one in found if one))
+
+
 __all__ = [
     "add_project",
     "annotate_rows",
+    "annotate_teams",
     "build_view",
     "forget_project",
     "get_session_order",

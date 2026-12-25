@@ -15,13 +15,17 @@ import pytest
 import yaml
 from fastapi import FastAPI, Request
 
+from kohakuterrarium.builtins.user_commands.btw import BtwCommand
 from kohakuterrarium.cli.usage import usage_cli
 from kohakuterrarium.core.output_wiring import OutputWiringEntry
+from kohakuterrarium.core.token_ledger import token_snapshot
 from kohakuterrarium.errors import KTError
 from kohakuterrarium.llm.cost import paid_usd
+from kohakuterrarium.modules.user_command.base import UserCommandContext
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.store.records.questions import stopped_drives_in
 from kohakuterrarium.studio.identity.session_summary import save_settings
+from kohakuterrarium.studio.node.attach.event_stream import StreamOutput
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 from kohakuterrarium.studio.sessions.drives.decide import finish_record, go_on_record
 from kohakuterrarium.studio.sessions.search.build import build_index
@@ -80,6 +84,9 @@ class Mind(ScriptedLLM):
         super().__init__()
         self._bill = bill
 
+    def fork(self) -> "Mind":
+        return Mind(self._bill)
+
     def _find_entry(self, messages: list[dict]) -> ScriptEntry:
         return self._bill.entry(self._last_user(messages))
 
@@ -104,6 +111,14 @@ def _creature(folder: Path, name: str, **more) -> str:
     (folder / name).mkdir()
     (folder / name / "config.yaml").write_text(yaml.safe_dump(config), "utf-8")
     return str(folder / name)
+
+
+async def _ask_beside(agent, words: str) -> str:
+    """Ask with ``/btw`` and wait for the answer; the id of the conversation."""
+    asked = await BtwCommand().execute(words, UserCommandContext(agent=agent))
+    assert asked.success, asked.error
+    await agent.subagent_manager.wait_for(asked.data["job_id"])
+    return asked.data["job_id"]
 
 
 async def test_every_call_of_a_session_counts_once(bill, tmp_path, monkeypatch, capsys):
@@ -146,6 +161,21 @@ async def test_every_call_of_a_session_counts_once(bill, tmp_path, monkeypatch, 
             assert ann.agent.compact_manager.trigger_compact()
             await ann.agent.compact_manager.wait_for_current()
         assert (await ann.agent.run("and now?")).ok
+
+        # The user asks beside it, and once more; how full it is does not change.
+        filled = token_snapshot(ann.agent)["context_tokens"]
+        page = asyncio.Queue()
+        ann.agent.output_router.add_secondary(StreamOutput("ann", page))
+        side = await _ask_beside(ann.agent, "What was that?")
+        frames = [page.get_nowait() for _ in range(page.qsize())]
+        costs = [
+            one["cost_usd"]
+            for one in frames
+            if one.get("activity_type") == "subagent_token_update"
+        ]
+        assert costs and costs[-1] > 0
+        await _ask_beside(ann.agent, f"--continue {side} And why?")
+        assert token_snapshot(ann.agent)["context_tokens"] == filled
         await hook.idle()
 
     now = datetime.now().astimezone()
@@ -153,7 +183,7 @@ async def test_every_call_of_a_session_counts_once(bill, tmp_path, monkeypatch, 
     assert found.total().tokens == bill.tokens
     assert found.total().cost["cost_usd"] > 0
     what = dict(found.by(lambda _, used: used.what))
-    assert what.keys() == {"", "explore", "compaction", "session_summary"}
+    assert what.keys() == {"", "explore", "btw", "compaction", "session_summary"}
 
     # Of what came since a moment, each session has its part and the sum is the same.
     folders = [(sessions, None)]
@@ -172,6 +202,7 @@ async def test_every_call_of_a_session_counts_once(bill, tmp_path, monkeypatch, 
     page = capsys.readouterr().out
     assert re.search(r"^- session summaries: \S+ in", page, re.M)
     assert re.search(r"^- sub-agent explore: \S+ in", page, re.M)
+    assert re.search(r"^- side conversations \(/btw\): \S+ in", page, re.M)
     assert await asked("zebra") == 2
 
 
@@ -212,11 +243,18 @@ async def test_a_session_stops_at_its_money_limit_until_the_user_allows_more(
         [ann] = [creature.agent for creature in engine.list_creatures()]
         assert await paid(ann) == pytest.approx(3 * one, rel=0.1)
         assert (await ann.run("and now?")).status == "stopped"
+        side = await _ask_beside(ann, "Is it worth it?")
         assert len(bill.calls) == 3
+        _, told = ann.subagent_manager.side_conversation(side)
+        assert told["stop_parts"]["code"] == "cost_reached"
         assert ann.allow_more()
         await wait_until(lambda: len(bill.calls) == 4, timeout=20)
         await wait_until(lambda: not ann.is_processing, timeout=20)
         assert not ann.allow_more()
+        # A question beside it is paid from the same money.
+        await _ask_beside(ann, "Was it worth it?")
+        assert len(bill.calls) == 5
+        assert await paid(ann) == pytest.approx(5 * one, rel=0.1)
         said = [str(row) for row in ann.controller.conversation.to_messages()]
         for words in ("what did you find?", "and now?"):
             assert any(words in row for row in said)

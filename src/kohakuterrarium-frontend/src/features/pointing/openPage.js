@@ -75,12 +75,25 @@ export function useOpenPage() {
       const texts = await import("@/features/pointing/words").catch(() => null)
       send({ type: "answer", ask, controls, words: texts?.wordsOfControls(locale.locale) })
     },
-    point({ ask, guide: id, steps }) {
-      if (ask) return send({ type: "answer", ask, shown: point(steps, id) })
+    async point({ ask, guide: id, steps, lesson }) {
+      if (ask) return send({ type: "answer", ask, ...(await begin(id, steps, lesson)) })
       if (id !== wanted.value) return
       wanted.value = ""
-      if (!point(steps, id)) ElMessage.info(t("point.gone"))
+      const { shown, missing } = await begin(id, steps, lesson)
+      if (!shown) ElMessage.info(t(missing ? `lesson.needs.${missing}` : "point.gone"))
     },
+  }
+
+  /** Show the steps of a manager, or a lesson of the page: `{shown, missing}`. */
+  async function begin(id, steps, lesson) {
+    if (!lesson) return { shown: point(steps, id) }
+    try {
+      const { showLesson } = await import("@/features/pointing/lessons/lessons")
+      const missing = await showLesson(lesson, id)
+      return { shown: !missing, missing }
+    } catch {
+      return { shown: false }
+    }
   }
 
   const told = computed(() => ({

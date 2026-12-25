@@ -63,7 +63,7 @@ def service_name(llm: Any) -> str:
     """What the user calls the service behind a model."""
     identity = model_identity_for(llm)
     named = identity.provider or identity.provider_name or identity.model
-    return named or type(llm).__name__
+    return named or getattr(llm, "creature_name", "") or type(llm).__name__
 
 
 def go_on_event(

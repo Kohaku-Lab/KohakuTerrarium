@@ -12,7 +12,13 @@ from kohakuterrarium.core.conversation.locator import is_summary_message
 from kohakuterrarium.core.conversation.text_size import closer_tokens
 from kohakuterrarium.llm.base import ToolSchema
 from kohakuterrarium.llm.cost import cached_in
-from kohakuterrarium.llm.media.played import PLAYED, kind_of, played_tokens
+from kohakuterrarium.llm.media.played import (
+    PLAYED,
+    first_played,
+    kind_of,
+    played_to,
+    played_tokens,
+)
 from kohakuterrarium.llm.message import ImagePart
 from kohakuterrarium.llm.room import PICTURE_TOKENS, Room, room_of
 from kohakuterrarium.llm.senses import Senses, senses_of
@@ -62,40 +68,42 @@ def record_prompt_usage(host: Any, reply: Any, usage: dict | None) -> None:
 
 
 def _unestimated(host: Any, messages: list[Any], tools: bool) -> int:
-    """What the text of ``messages`` does not tell: recordings, pictures, the tool list.
-
-    For a large context only recordings count; the others do not decide whether a
-    request fits there.
-    """
-    llm = getattr(host, "llm", None)
-    senses = senses_of(llm)
-    size = _recorded(messages, senses)
-    if not room_of(llm).small:
-        return size
-    size += PICTURE_TOKENS * sum(map(_pictures, messages)) * senses.pictures
-    return size + (_tool_tokens(host) if tools else 0)
+    """What the text of ``messages`` does not tell, and in a small context the tool list."""
+    size = sum(sizes_beside_text(host, messages))
+    is_small = room_of(getattr(host, "llm", None)).small
+    return size + (_tool_tokens(host) if tools and is_small else 0)
 
 
 def sizes_beside_text(host: Any, messages: list[Any]) -> list[int]:
-    """What each of ``messages`` takes beside its text; nothing for a large context,
-    in which it does not decide what a compaction keeps."""
-    if not room_of(getattr(host, "llm", None)).small:
-        return []
-    return [_unestimated(host, [message], tools=False) for message in messages]
+    """What each of ``messages`` takes beside its text: its sounds and videos.
+
+    Pictures count too in a small context; in a large one they do not decide what fits.
+    """
+    llm = getattr(host, "llm", None)
+    senses = senses_of(llm)
+    sizes = _recorded(messages, senses)
+    if not (senses.pictures and room_of(llm).small):
+        return sizes
+    pictures = map(_pictures, messages)
+    return [size + PICTURE_TOKENS * count for size, count in zip(sizes, pictures)]
 
 
-def _recorded(messages: list[Any], senses: Senses) -> int:
-    """About what the sounds and videos given in ``messages`` take."""
-    size = 0
-    for message in messages:
+def _recorded(messages: list[Any], senses: Senses) -> list[int]:
+    """About what the sounds and videos given in each of ``messages`` take."""
+    sizes = [0] * len(messages)
+    played = []
+    for at, message in enumerate(messages):
         for given in message.content if isinstance(message.content, list) else ():
             parts = (getattr(given, "shown", None) or {}).get("parts") or ()
-            size += played_tokens(parts, senses.played)
+            played += [(at, part) for part in played_to(parts, senses.played)]
             shown = [one for one in parts if kind_of(one) not in senses.played]
             if senses.pictures:
                 frames = (part.get("meta", {}).get("frames") or () for part in shown)
-                size += PICTURE_TOKENS * sum(map(len, frames))
-    return size
+                sizes[at] += PICTURE_TOKENS * sum(map(len, frames))
+    first = first_played(part for _, part in played)
+    for at, part in played[first:]:
+        sizes[at] += played_tokens([part], senses.played)
+    return sizes
 
 
 def _pictures(message: Any) -> int:

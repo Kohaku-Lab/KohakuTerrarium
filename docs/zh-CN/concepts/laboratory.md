@@ -118,7 +118,7 @@ gRPC、不是裸 TCP，也不是 QUIC。三个原因：
 WebSocket 并不是设计上的承重墙：[传输层](#四层) 是一
 个小型 Protocol，`InProcTransport` 也实现了它（每个测试都在
 用）。换成 QUIC 或 Unix socket 就只是再写一个
-`_internal/transport_*.py`。
+`laboratory/_internal/transport_*.py`。
 
 ## Packet 系统
 
@@ -153,10 +153,10 @@ Header 是 msgpack（小、schema 灵活、快）。Payload 是任意字节，
 
 | 层 | 关注点 | 关键文件 |
 |----|--------|----------|
-| **L1** Transport | 节点之间的字节流（WebSocket 或 in-proc） | `_internal/transport/ws.py`、`_internal/transport/inproc.py` |
-| **L2** Envelope | framing、路由元信息、签名 | `_internal/envelope.py` |
-| **L3** Connection | 握手、心跳、寻址、成员关系 | `_internal/host.py`、`_internal/client.py`、`_internal/protocol.py` |
-| **L4** Verbs | 面向用户的投递原语 + APP 命名空间 | `verbs.py`（`Channel`、`Topic`）、`_internal/app/`（`AppMessage`） |
+| **L1** Transport | 节点之间的字节流（WebSocket 或 in-proc） | `laboratory/_internal/transport/ws.py`、`laboratory/_internal/transport/inproc.py` |
+| **L2** Envelope | framing、路由元信息、签名 | `laboratory/_internal/envelope.py` |
+| **L3** Connection | 握手、心跳、寻址、成员关系 | `laboratory/_internal/host.py`、`laboratory/_internal/client.py`、`laboratory/_internal/protocol.py` |
+| **L4** Verbs | 面向用户的投递原语 + APP 命名空间 | `laboratory/verbs.py`（`Channel`、`Topic`）、`laboratory/_internal/app/`（`AppMessage`） |
 
 ### Envelope 种类
 
@@ -252,6 +252,9 @@ Studio 永远不知道某只生物是跑在进程内、还是远程机器上。
 节点执行自己的那一部分。主机只替节点自己运行的生物回答。只在一个节点上的图
 只在启动生物之前询问主机，因为另一个节点上可能正有一只在启动。
 
+`/fork` 不论在哪里输入，也会询问主机（`studio.fork`）。主机有每一部分的副本，所以复制的
+是整个团队，新会话保存在主机上。全部都在主机上的会话，则在它运行的地方复制。
+
 - 变更需要的节点离线时，什么都不会变更，回答会说明它从何时起离线；之后也不会补做。
   `group_send` 消息则会等待。
 - 移除一只生物时，如果它某个孩子所在的节点离线，那个孩子会在节点回来时交给上一层的
@@ -275,7 +278,7 @@ KohakuVault 的 SQLite 文件），就在托管它的那个工作节点上。
 个文件里。
 
 工作节点 attach store 的同一刻，它还会安装一个
-**`SessionEventTee`**（`session/sync.py`）。这个 tee：
+**`SessionEventTee`**（`session/sync/send.py`）。这个 tee：
 
 1. 同步快照该 store 的 `meta` 并把它作为第一条 wire 消息入队。
 2. 订阅该 store 的 append 回调。

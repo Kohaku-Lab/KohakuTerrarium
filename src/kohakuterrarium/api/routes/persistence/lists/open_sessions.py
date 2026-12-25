@@ -60,6 +60,7 @@ from kohakuterrarium.studio.persistence.live import live_facts
 from kohakuterrarium.studio.persistence.resume.one_at_a_time import one_end
 from kohakuterrarium.studio.persistence.projects import (
     annotate_rows,
+    annotate_teams,
     build_view,
     live_locations,
 )
@@ -79,6 +80,7 @@ from kohakuterrarium.studio.persistence.viewer.paths import (
 )
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.cluster.fold import (
+    absent_members,
     cluster_groups,
     home_member,
     naming_member,
@@ -248,6 +250,7 @@ def _live_rows(
                 "pwd_change_pending": bool(movement and movement["pending"]),
                 "pwd_change_error": movement["error"] if movement else None,
                 "node_id": listing.node_id,
+                "parts_away": _parts_away(service, listing.session_id),
                 "creatures": list(session.creatures),
                 "last_active": str(meta.get("last_active") or session.created_at or ""),
                 # Whoever keeps the session for itself: it is no conversation of the user.
@@ -263,6 +266,15 @@ def _live_rows(
     return rows, live_paths, live_conversation_ids
 
 
+def _parts_away(service: TerrariumService, session_id: str) -> list[str]:
+    """The machines that are away with a part of a running team."""
+    record = record_of(service)
+    if not (away := set(record.away.values())):
+        return []
+    team = record.team_of(service, session_id)
+    return sorted({node for node, graph in away if graph in team})
+
+
 def _names_of_parts(service: TerrariumService, session_id: str) -> set[str]:
     """What the parts of a running team are saved as here, those of absent machines too."""
     team = cluster_groups(service).get(session_id, {session_id})
@@ -270,6 +282,16 @@ def _names_of_parts(service: TerrariumService, session_id: str) -> set[str]:
     if mirror is None:
         return team
     return team | {normalize_session_stem(mirror.path_of(one)) for one in team}
+
+
+def _as_late_as_its_parts(
+    rows: list[dict[str, Any]], parts: dict[str, set[str]], saved: dict[str, dict]
+) -> None:
+    """A running team was last active when any part of it was, on every machine."""
+    for row in rows:
+        known = [saved.get(name, {}) for name in parts[row["runtime_id"]]]
+        times = [str(one.get("last_active") or "") for one in known]
+        row["last_active"] = max([row["last_active"], *times])
 
 
 def _dormant_row(
@@ -352,9 +374,12 @@ def _open_rows(
 ) -> list[dict[str, Any]]:
     live_rows, live_paths, live_conversation_ids = _live_rows(service, facts)
     used_ids = {str(row["id"]) for row in live_rows}
-    live_saved_names: set[str] = set()
+    parts = {
+        row["runtime_id"]: _names_of_parts(service, row["runtime_id"])
+        for row in live_rows
+    }
+    live_saved_names: set[str] = set().union(*parts.values())
     for row in live_rows:
-        live_saved_names |= _names_of_parts(service, row["runtime_id"])
         saved_name = str(row.get("saved_name") or "")
         if saved_name:
             live_saved_names.add(saved_name)
@@ -364,7 +389,9 @@ def _open_rows(
     waiting: list[dict[str, Any]] = []
     kept = kept_names(session_dir, but=live_paths)
     entries = index.stored()
-    _call_as_saved(live_rows, {str(one.get("name") or ""): one for one in entries})
+    saved = {str(one.get("name") or ""): one for one in entries}
+    _call_as_saved(live_rows, saved)
+    _as_late_as_its_parts(live_rows, parts, saved)
     for indexed in entries:
         if indexed.get("conversation_open") is not True:
             continue
@@ -501,13 +528,23 @@ def _look_again(session_dir: Path, running: Collection[str] = ()) -> SessionInde
     return index
 
 
+def _places_of(service: TerrariumService, row: dict[str, Any]) -> list[tuple[str, str]]:
+    """Raw ``(node_id, pwd)`` of every part of a session, on every machine."""
+    if not row["is_live"]:
+        parts, key = row["parts"], "node_id"
+    else:
+        absent = absent_members(service, row["runtime_id"])
+        parts, key = [*row["creatures"], *absent], "home_node"
+    return [(str(one.get(key) or ""), str(one.get("pwd") or "")) for one in parts]
+
+
 def build_open_rows_with_projects(
     service: TerrariumService,
     folders: SessionFolders,
     facts: dict[str, dict[str, Any]],
     user_id: int | None = None,
 ) -> list[dict[str, Any]]:
-    """Open rows, each with ``project`` (``{"id", "name"}`` or ``None``)."""
+    """Open rows, each with ``project`` (``{"id", "name"}`` or ``None``) and ``also_in``."""
     with one_look():
         rows = build_open_session_rows(service, folders.own, facts)
         call_by_creature(folders.own, rows)
@@ -518,6 +555,7 @@ def build_open_rows_with_projects(
             strict=False,
         )
         annotate_rows(view, rows)
+        annotate_teams(view, [(row, _places_of(service, row)) for row in rows])
     return rows
 
 
@@ -539,6 +577,7 @@ def build_running_rows(
             strict=False,
         )
         annotate_rows(view, rows)
+        annotate_teams(view, [(row, _places_of(service, row)) for row in rows])
     return rows
 
 

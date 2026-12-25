@@ -4,6 +4,10 @@ from types import SimpleNamespace
 
 import pytest
 
+from kohakuterrarium.core.agent.tools.native_tools import (
+    NATIVE_TOOL_OPTIONS_STATE_SUFFIX,
+    NativeToolOptions,
+)
 from kohakuterrarium.core.agent.tools.options import (
     TOOL_OPTIONS_STATE_SUFFIX,
     ToolOptions,
@@ -215,3 +219,20 @@ class TestAgentToolInventory:
             "label": "package:kt-biome",
         }
         assert by_name["web_search"]["values"]["backend"] == "duckduckgo"
+
+
+@pytest.mark.parametrize("kind", [ToolOptions, NativeToolOptions])
+def test_options_of_a_tool_that_is_not_there_wait_for_it(kind):
+    """Opening a session while a package is not installed lost what was set for it."""
+    store, agent = _Store(), _agent(None)
+    suffix = {
+        ToolOptions: TOOL_OPTIONS_STATE_SUFFIX,
+        NativeToolOptions: NATIVE_TOOL_OPTIONS_STATE_SUFFIX,
+    }[kind]
+    saved = {"web_search": {"backend": "deepseek"}}
+    store.state[f"a:{suffix}"] = saved
+    agent.session_store = store
+    options = kind(agent)
+    options.apply()
+    assert options.list() == {}
+    assert store.state[f"a:{suffix}"] == saved

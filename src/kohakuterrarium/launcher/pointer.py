@@ -1,10 +1,11 @@
-"""The pointer that names the installed release to launch."""
+"""The pointer that names the installed release to launch, and the one the user left."""
 
 import datetime as _dt
 import json
 from dataclasses import dataclass
+from pathlib import Path
 
-from kohakuterrarium.launcher.paths import active_pointer_path
+from kohakuterrarium.launcher.paths import active_pointer_path, left_pointer_path
 
 
 @dataclass
@@ -18,7 +19,10 @@ class ActivePointer:
 
 def read_active_pointer() -> ActivePointer | None:
     """Return the current pointer, or ``None`` if missing / unparseable."""
-    p = active_pointer_path()
+    return _read(active_pointer_path())
+
+
+def _read(p: Path) -> ActivePointer | None:
     if not p.is_file():
         return None
     try:
@@ -42,8 +46,24 @@ def _iso_now() -> str:
 
 
 def write_active_pointer(version: str, build_id: str = "") -> None:
-    """Atomically write the active pointer."""
-    p = active_pointer_path()
+    """Atomically write the active pointer; the release is no longer one that was left."""
+    _write(active_pointer_path(), version, build_id)
+    if version == left_version():
+        left_pointer_path().unlink(missing_ok=True)
+
+
+def left_version() -> str | None:
+    """The version the user went back from: nothing brings exactly that one unasked."""
+    left = _read(left_pointer_path())
+    return left.version if left is not None else None
+
+
+def note_left(pointer: ActivePointer) -> None:
+    """Remember that the user went back from ``pointer``."""
+    _write(left_pointer_path(), pointer.version, pointer.build_id)
+
+
+def _write(p: Path, version: str, build_id: str) -> None:
     p.parent.mkdir(parents=True, exist_ok=True)
     payload = {
         "version": version,
@@ -65,6 +85,8 @@ def clear_active_pointer() -> None:
 __all__ = [
     "ActivePointer",
     "clear_active_pointer",
+    "left_version",
+    "note_left",
     "read_active_pointer",
     "write_active_pointer",
 ]

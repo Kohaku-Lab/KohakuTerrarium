@@ -383,6 +383,13 @@ async with await kt.Agent.build("@kt-biome/creatures/general", io="headless") as
 - `await engine.remove_creature(creature, *, split=True, subtree=False)`：停止 + 移除；可能觸發
   圖的自動分割 (`split=False` 讓它保持一張圖)。它的孩子與頻道交給它的建立者；`subtree=True`
   會把它底下的全部一起移除。
+- `await engine.bud(creature, *, name="", turn=None, branch=None, folder="", task="", word="") -> Creature`：
+  在同一張圖裡分化出第二隻生物，對話、設定和筆記都一樣；原本那隻不會被打斷。需要有工作階段。
+  從 `turn` 之後開始，不給就是到現在為止的一切。`folder` 是 `"own"`（Git 專案的 worktree）、
+  `"same"`，或空字串（能有副本就用副本）。`task` 對新的那隻說，`word` 對原本那隻說。見
+  [一隻生物分化成兩隻](../guides/become-two.md)。
+- `await engine.give_back(bud) -> Creature`：它寫下原本那隻該知道的事，然後離開。回傳原本那隻，
+  不等那一輪結束。
 - `await engine.set_spawn_budget(creature, *, limit=..., first=..., ratio=...)`：變更它
   底下可以活著多少生物 (`limit`)，或整條線每一隻的規則 (`first`、`ratio`)。
   `"unlimited"` 表示不限，`"default"` 清除設定。

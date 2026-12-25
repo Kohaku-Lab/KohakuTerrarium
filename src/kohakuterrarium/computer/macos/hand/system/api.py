@@ -3,10 +3,18 @@
 import ctypes
 from ctypes import c_int, c_void_p
 
-from kohakuterrarium.computer.macos.hand.sight import DIALOG, OTHER, UNKNOWN, WINDOW
+from kohakuterrarium.computer.macos.hand.sight import (
+    DIALOG,
+    OTHER,
+    SHEET,
+    UNKNOWN,
+    WINDOW,
+)
 from kohakuterrarium.computer.macos.hand.system import (
     core,
     inputs,
+    panels,
+    pictures,
     processes,
     sound,
 )
@@ -17,14 +25,6 @@ from kohakuterrarium.computer.macos.hand.system.windows import Box, Shown
 _DIALOGS = frozenset({"AXDialog", "AXSystemDialog", "AXFloatingWindow"})
 # A dialog and its window in the list may lie this far apart.
 _NEAR = 4
-# The button of an Open or Save panel that a key stands for: how its window calls it,
-# and its own name, which lies so many levels below the window.
-_PANELS = frozenset({"open-panel", "save-panel"})
-_IN_PANELS = {
-    "escape": ("AXCancelButton", "CancelButton"),
-    "return": ("AXDefaultButton", "OKButton"),
-}
-_DEEP = 3
 
 _sky = core.library("SkyLight", core.PRIVATE)
 _front = core.function(_sky, "_SLPSGetFrontProcess", c_int, c_void_p)
@@ -56,6 +56,7 @@ class MacApi:
     end = staticmethod(processes.end)
     ask_to_quit = staticmethod(processes.ask_to_quit)
     default_app = staticmethod(processes.default_app)
+    picture = staticmethod(pictures.of_window)
 
     def ids(self) -> set[int]:
         """Every window there is, also those that a program keeps after closing them."""
@@ -106,11 +107,7 @@ class MacApi:
             if element.window == window.id:
                 is_dialog = element.get("AXSubrole") in _DIALOGS
                 return DIALOG if is_dialog else WINDOW
-        for element in known:
-            for part in element.children("AXChildren"):
-                if part.get("AXRole") == "AXSheet" and _lies_as(part.box, window.box):
-                    return DIALOG
-        return OTHER
+        return OTHER if _sheet(known, window.box) is None else SHEET
 
     def is_put_away(self, window: Shown) -> bool:
         element = self._element(window)
@@ -131,30 +128,56 @@ class MacApi:
         button = element.child("AXCloseButton") if element is not None else None
         return button is not None and button.press()
 
-    def press_in_panel(self, window: Shown, key: str) -> bool:
-        """Press the button ``key`` stands for in an Open or Save panel; whether it is one.
+    def press_in_panel(self, window: Shown, key: str) -> bool | None:
+        """Press the button ``key`` stands for in an Open or Save panel.
 
-        Another program of macOS draws such a panel, and keys for this one miss it.
+        ``None`` for any other window or key, ``False`` when it cannot be pressed now.
         """
-        element = self._element(window) if key in _IN_PANELS else None
-        if element is None or element.get("AXIdentifier") not in _PANELS:
-            return False
-        attribute, name = _IN_PANELS[key]
-        button = element.child(attribute) or element.named(name, _DEEP)
-        if button is not None:
-            button.press()
-        return button is not None
+        if not panels.is_answered_by(key):
+            return None
+        element = self._element(window)
+        if element is None or element.get("AXIdentifier") not in panels.NAMES:
+            return None
+        return panels.press(element, key)
+
+    def click_in_panel(self, window: Shown, x: float, y: float, count: int) -> bool:
+        """Click at a point of the monitor in an Open or Save panel; whether it did."""
+        panel = self._panel(window)
+        return panel is not None and panels.click(panel, window.process, x, y, count)
+
+    def field_in_panel(self, window: Shown) -> panels.Field | None:
+        """The field of an Open or Save panel that takes text."""
+        panel = self._panel(window)
+        return panels.Field.of(panel, window.process) if panel is not None else None
 
     def takes_text(self, process: int) -> bool:
         """Whether the field in use can be given text as a whole, without keys."""
         field = Element.of(process).child("AXFocusedUIElement")
         return field is not None and field.can_set("AXSelectedText")
 
+    def _panel(self, window: Shown) -> Element | None:
+        """An Open or Save panel, one for itself or one that hangs on a window."""
+        known = Element.of(window.process).children("AXWindows")
+        found = next((one for one in known if one.window == window.id), None)
+        if found is None:
+            found = _sheet(known, window.box)
+        is_panel = found is not None and found.get("AXIdentifier") in panels.NAMES
+        return found if is_panel else None
+
     def _element(self, window: Shown) -> Element | None:
         for element in Element.of(window.process).children("AXWindows"):
             if element.window == window.id:
                 return element
         return None
+
+
+def _sheet(known: list[Element], box: Box) -> Element | None:
+    """The sheet of one of these windows that lies there."""
+    for element in known:
+        for part in element.children("AXChildren"):
+            if part.get("AXRole") == "AXSheet" and _lies_as(part.box, box):
+                return part
+    return None
 
 
 def _lies_as(one: Box | None, other: Box) -> bool:

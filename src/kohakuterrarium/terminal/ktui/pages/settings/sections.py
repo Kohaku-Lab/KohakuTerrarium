@@ -78,6 +78,7 @@ ENTER = {
     "cfg": "actions",
     "model": "choose",
     "setup": "open",
+    "lesson": "open",
     "page": "open",
     "around": "open",
 }

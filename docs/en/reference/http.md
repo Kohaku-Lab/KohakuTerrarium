@@ -269,11 +269,17 @@ do it; with accounts it takes the admin role or the admin token. `lang` is `en`,
 | `POST /api/setup/code` | Hand over the code a sign-in page showed: `{attempt, code}`. |
 | `POST /api/setup/approvals` | Whether creatures ask before they change something: `{choice}` is `ask` or `free`. `free` also holds for running creatures. |
 | `POST /api/setup/start` | Prepare the first creature: `{choice}` is `ready` or `own`; without it, the creature that setup connected. Returns `{creature, folder, message}`. |
+| `GET /api/setup/offers` | `{offers}`: the packages KT recommends that are missing here, are of use on this host and were not put away by this user, each `{package, kind, state, title, detail, button, ...}`. `kind` is `starter` or `program`; `state` is `missing`, or `ready` when the package came with KT. |
+| `POST /api/setup/offers/{package}` | Install one of them: `{offer, problem}`, one of the two null. |
+| `DELETE /api/setup/offers/{package}` | Do not mention it to this user again. |
 | `GET /api/setup/tutorial` | The practice session and the current lesson: `{available, session_id, creature_id, demo, lesson, after, texts}`. |
 | `POST /api/setup/tutorial` | One step of the tutorial: `{action, demo?, lesson?}`. `start` opens a practice session, `act` carries out the step of the lesson, `done` marks `lesson`, `next` goes on, `leave` ends it (its session is ended when the next one is started, `put_away` in the answer of that start, and does not come back after a restart; it stays in History), `remove` deletes the practice folder. Returns the same view; after `act`, `todo` is `{session_id, send, open, card}`: the message to send to the creature, or what to show, with `card` as `{title, lines}`. |
 | `POST /api/setup/answered` | The first question was answered. |
 | `POST /api/setup/dismiss`, `POST /api/setup/reopen` | Stop or start offering setup. |
 | `POST /api/setup/withdraw` | Stop using the login of another application: `{source}`. |
+| `GET /api/lessons` | What the user has seen of the short lessons on the pages: `{new, way, seen}`. `new`: they had no saved session when KT first asked. `way`: `creature`, `gem` or empty, what they wanted first. `seen`: ids. |
+| `POST /api/lessons/way` | What the user wants first: `{way}`. |
+| `POST /api/lessons/{lesson}` | A lesson begins and counts as seen: `{by_itself}`. Returns `{begins}`, false when it wanted to open by itself and was seen before. |
 
 ## What is open
 
@@ -398,7 +404,8 @@ open. Returns a JSON array; each row has `id`, `conversation_id`,
 `runtime_id`, `saved_name`, `config_name`, `type`, `status`, `is_live`,
 `pwd`, `node_id`, `creatures`, `last_active`, and `project`
 (`{"id", "name", "above"}` or `null`, by the same rule as `GET /api/sessions`), and
-`kept_by` as there. A list calls the session by the first of `title`, `summary` and
+`kept_by` as there. `also_in` has the ids of the other projects in which creatures of its team
+on other machines work: such a project counts and lists the session no second time. A list calls the session by the first of `title`, `summary` and
 `preview` (what was said first) that has text, as in `GET /api/sessions`, else by
 `config_name`; without a title a running one may have only one of the other two. A live
 row also has `turn` (`state`, `started_at`, `ended_at`, `creature`, and `job`,
@@ -410,6 +417,8 @@ the call or of the question, at most 200 characters; `args` (`{name, value}` eac
 the file, creature or channel of a call where there is one. It is the oldest open
 question of that creature; `count` is how many it has. A question of a creature whose machine is
 away has that machine in `away_at`; its answer waits here until the machine is back.
+`parts_away` names the machines that are away with a part of a running team; `turn` tells
+only of the other parts.
 A row that Studio keeps (`kept_by.kind` is `studio`) has `called`, the name to show for who
 speaks there: `{"keeper": "tea-friend"}`. One of a comparison has `generation` as well, the
 generation of the creature that speaks: `{"id", "at", "by", "why", "now"}`.
@@ -686,6 +695,20 @@ privileged), `first` and `ratio` the rule of the line. `null` is unlimited.
 | `GET /api/sessions/rooms/{session_id}/{channel}/find?q=` | The newest messages with every word of `q` in them or their sender; at most `limit`. |
 | `GET /api/sessions/{session_id}/creatures/ch:{channel}/history` | A page of the channel's messages; `around=<message_id>` gives the page that shows that message. A message that answers another has `reply_to` and `quote` (`sender`, `sender_id` and the first 120 characters). |
 
+### One creature becomes two
+
+See the [guide](../guides/become-two.md) for what the second creature, the bud, has.
+`{creature}` stands for `/api/sessions/{session_id}/creatures/{creature_id}`.
+
+| Method + path | Purpose |
+|---|---|
+| `GET {creature}/bud` | What to know before: `{"cannot", "name", "folder", "same_folder"}`. `cannot` is empty or why it cannot: `outside`, `program`, `unsaved` or `older`. `name` is the one it would get, `folder` that of the creature. `same_folder` is empty or why there is no copy of the project: `not_a_repository`, `no_git`, `no_commit`, `sandbox` or `limited`. |
+| `POST {creature}/bud` | Make it. All fields may be left out: `name`; `turn` and `branch`, the answer to begin after, else everything up to now; `folder`, `own` or `same`, else a copy where there can be one; `task`, said to the bud; `word`, said to the first one. Returns `{"creature_id", "session_id", "name", "bud_of", "folder", "branch", "carried", "left"}`. `carried` counts the files that came along uncommitted, `left` the new files that were too large. |
+| `POST {creature}/give-back` | The bud writes down what the first one should know, gives it that text and leaves. Returns `{"creature_id", "name"}` of the first one at once, before it is done. |
+
+The status of a creature that came out of another has `bud_of`: `{"creature_id", "name"}` of that one.
+`creature_id` is empty when it is not in the team any more.
+
 ### Live creature jobs
 
 #### `GET /api/sessions/{session_id}/creatures/{creature_id}/jobs/{job_id}/output`
@@ -828,6 +851,8 @@ Requests about creatures wait while their process starts, and get `503` while it
 `state` is `starting`, `ready`, `busy`, `restarting` or `stopped`, with `since` (seconds),
 `crashes`, `exit_code`, `left_out`, the sessions that were not opened again, and
 `next_try`, when KT starts a stopped one again (seconds since 1970, else `null`).
+`hangs` is true for a `busy` one that has not answered for 10 seconds longer than
+`KT_LOOP_END_SECONDS`; the page then offers a restart, which leaves its turns to the user.
 In both cases `disk_full` tells whether the disk of KT is full, so that it only reads.
 `WS /ws/changes` tells about it as the kind `node`.
 
@@ -1637,8 +1662,9 @@ and shows what they point at with `kt_point`. What the user types is not in it.
   `{type: "guide", guide, at, ended}` as the user goes on (`ended` is empty, `done` or
   `closed`); `{type: "take", guide}` for the guide of a link `/?open=PLACE&point=ID`.
 - Outbound: `{type: "look", ask}` asks for the named controls in view;
-  `{type: "point", ask?, guide, steps}` with steps `{control, text, done, unless?}`. After
-  `take` it has no `ask`, and no steps when the guide is gone.
+  `{type: "point", ask?, guide, steps, lesson}` with steps `{control, text, done, unless?}`. After
+  `take` it has no `ask`, and no steps when the guide is gone. `lesson` names a lesson of KT, whose
+  words the page has itself; otherwise it is empty.
 
 ### `WS /ws/logs`
 

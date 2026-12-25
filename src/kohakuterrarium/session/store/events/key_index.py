@@ -23,6 +23,12 @@ class EventKeyIndex:
             self._generation += 1
             self._agents.clear()
 
+    def forget(self, agent: str) -> None:
+        """Drop the locators of one agent."""
+        with self._lock:
+            self._generation += 1
+            self._agents.pop(agent, None)
+
     def record(self, key: str, event_id: int) -> None:
         """Update built indexes after a successful append, under a short lock."""
         encoded = key.encode("utf-8")

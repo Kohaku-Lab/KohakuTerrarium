@@ -40,5 +40,5 @@ defineEmits(["search"])
 
 const { t } = useI18n()
 const { copied, copy } = useCopy()
-const steps = computed(() => [...(props.source.here ? [] : ["install"]), "command", "search"])
+const steps = computed(() => [...(props.source.here === false ? ["install"] : []), "command", "search"])
 </script>

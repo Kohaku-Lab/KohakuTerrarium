@@ -297,23 +297,23 @@ The folders under `tests/unit/` are the folders of `src/kohakuterrarium/`:
 | `terrarium/engine/` | `tests/unit/terrarium/engine/` |
 
 Every core folder has one workflow file under `tests/integration/`, for example
-`creature/test_core.py`, `sessions/test_session.py` and `teams/test_terrarium.py`. A further step of a workflow
+`tests/integration/creature/test_core.py`, `tests/integration/sessions/test_session.py` and `tests/integration/teams/test_terrarium.py`. A further step of a workflow
 goes into the function that is there.
 
 Full user journeys go under `tests/e2e/`: one fat function per
 journey. Examples:
 
-- `machines/test_journey.py`: `{programmatic, HTTP+WS} × multi-node`,
+- `tests/e2e/machines/test_journey.py`: `{programmatic, HTTP+WS} × multi-node`,
   drives two real lab workers (in-process via `RealLabWorker`)
   through the entire dashboard surface: spawn, chat, cross-node
   connect, hot-plug, close, list saved, resume, cluster resume.
-- `python/test_studio.py`, `python/test_terrarium.py`: programmatic
+- `tests/e2e/python/test_studio.py`, `tests/e2e/python/test_terrarium.py`: programmatic
   journeys exercising the Studio + Terrarium APIs directly.
-- `page/test_page.py`: the real page in Chromium on a real server.
-- `command/test_kt_command.py`: the `kt` command, from the marketplace to an answer.
-- `machines/test_host_killed.py`: real host and worker processes, with the
+- `tests/e2e/page/test_page.py`: the real page in Chromium on a real server.
+- `tests/e2e/command/test_kt_command.py`: the `kt` command, from the marketplace to an answer.
+- `tests/e2e/machines/test_host_killed.py`: real host and worker processes, with the
   host killed.
-- `server/test_creature.py`: the dashboard's HTTP+WS surface for a
+- `tests/e2e/server/test_creature.py`: the dashboard's HTTP+WS surface for a
   single creature.
 
 ## Testing multi-node code
@@ -357,7 +357,7 @@ Conventions:
 - Spawn workers with `--home-dir` pointed at a `tmp_path`
   subdirectory so each test has its own credential store.
 - Use the `_BugLog` fail-accumulator pattern (see
-  `machines/test_journey.py`) for journeys that should report
+  `tests/e2e/machines/test_journey.py`) for journeys that should report
   multiple failures in one run instead of bailing on the first
   red assertion.
 - Multi-node tests live alongside single-node ones; there's no

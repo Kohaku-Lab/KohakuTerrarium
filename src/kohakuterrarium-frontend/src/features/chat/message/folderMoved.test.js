@@ -16,6 +16,10 @@ it.each([
     "Der Arbeitsordner ist jetzt /b",
   ],
   [
+    "The messages before this one were made on the machine 'bay', in /a. Files changed there are not in the folder used now: /b.",
+    "Die Nachrichten darüber entstanden auf bay, in /a. Die dort geänderten Dateien liegen nicht in /b.",
+  ],
+  [
     "Files changed there are not in the folder used now",
     "Files changed there are not in the folder used now",
   ],

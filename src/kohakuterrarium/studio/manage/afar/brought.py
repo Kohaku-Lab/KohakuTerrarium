@@ -4,7 +4,7 @@ import asyncio
 from typing import Any, NamedTuple
 
 from kohakuterrarium.laboratory.bundle import push_bundle
-from kohakuterrarium.terrarium.tools.spawn_elsewhere import packed_config
+from kohakuterrarium.terrarium.tools.spawn.elsewhere import packed_config
 
 
 class Brought(NamedTuple):

@@ -312,7 +312,7 @@ classmethod that builds it from a resolved profile:
 
 ```python
 from kohakuterrarium.llm.base import BaseLLMProvider, LLMConfig
-from kohakuterrarium.llm.discovery.discovery import DiscoveredModel
+from kohakuterrarium.llm.discovery import DiscoveredModel
 
 
 class MyProvider(BaseLLMProvider):
@@ -359,6 +359,9 @@ class MyProvider(BaseLLMProvider):
   tell_sign(Sign.WORKS)   # a sign of life
   tell_sign(Sign.THINKS)  # the model thinks
   ```
+
+  An [external creature](external-creatures.md#host-services) tells it the same way from
+  inside `run_turn`.
 - An error may say what it is in an attribute `refusal`, a dict. The chat, the
   terminal and the first run then show a heading and what helps, in the
   language of the user:
@@ -628,7 +631,7 @@ KT_MARKETPLACE_CACHE_TTL=0 kt marketplace search   # bypass cache for this call
 
 ### Browsing from the app
 
-The **Library** page of the web interface and the desktop app has **Browse** (the marketplace, with Install buttons), **Installed** (your packages, with Update and Uninstall) and **Modules** (what the packages bring). The same `@<name>` install flow runs in the background, so `kt install @kt-biome` from the CLI and clicking Install in the app land on the same code path.
+The **Library** page of the web interface and the desktop app has **Browse** (the marketplace, with Install buttons and what KT recommends first), **Installed** (your packages, with Update and Uninstall) and **Modules** (what the packages bring). The same `@<name>` install flow runs in the background, so `kt install @kt-biome` from the CLI and clicking Install in the app land on the same code path.
 
 ## Discovery commands
 
