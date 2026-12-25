@@ -1,5 +1,6 @@
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { settingsAPI } from "@/platform/api/api"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 import {
   MODEL_INVENTORY_FRESH_MS,
@@ -17,8 +18,12 @@ export function useModelInventory() {
   return { ...useSavedModels(), catalog: settingsAPI }
 }
 
-/** The saved models of the host in use, without the lists of the providers. */
+/** The saved models of the host in use, as they are now, without the lists of the providers. */
 export function useSavedModels() {
   const hosts = useHostsStore()
-  return createModelInventory({ getHostKey: () => hosts.activeHostId || "_same_origin" })
+  const inventory = createModelInventory({
+    getHostKey: () => hosts.activeHostId || "_same_origin",
+  })
+  useServerChanged(["settings", "packages"], () => inventory.hasLoaded.value && inventory.refresh())
+  return inventory
 }

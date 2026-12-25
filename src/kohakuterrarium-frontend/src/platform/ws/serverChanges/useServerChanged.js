@@ -1,4 +1,4 @@
-import { onBeforeUnmount } from "vue"
+import { onScopeDispose, watch } from "vue"
 
 import { watchKind } from "@/platform/ws/serverChanges/feed"
 
@@ -22,7 +22,21 @@ export function followKinds(kinds, reload) {
   return () => stops.forEach((stop) => stop())
 }
 
-/** `followKinds` for as long as the component is there, which reads its values itself at first. */
+/**
+ * `followKinds` for as long as the component is there, which reads its values itself at first.
+ * `kinds` is a function where they depend on what is shown, as `modulesKind` does; an empty
+ * one is left out.
+ */
 export function useServerChanged(kinds, reload) {
-  onBeforeUnmount(followKinds(kinds, reload))
+  const now = typeof kinds === "function" ? kinds : () => kinds
+  let stop = () => {}
+  watch(
+    () => now().filter(Boolean).join("\n"),
+    (names) => {
+      stop()
+      stop = names ? followKinds(names.split("\n"), reload) : () => {}
+    },
+    { immediate: true },
+  )
+  onScopeDispose(() => stop())
 }

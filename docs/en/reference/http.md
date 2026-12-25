@@ -1670,18 +1670,23 @@ gap a list with the same stamp as before does not have to be read again.
 - Inbound: `{watch: [kind, ...]}`, replacing the watched set. Kinds:
   `runtime_graph`, `active_sessions`, `open_sessions`, `projects`, `metrics`,
   `session:<id>`, `drives:<id>`, `drive:<session>/<drive>`, `guests:<id>`, `pearl:<session>/<creature>/<pearl>` (by the names it is
-  saved under, each URL-encoded), `prefs` (values set for every browser of the user),
-  `settings` (those of the whole KT), `returns` (sessions of other machines that did
+  saved under, each URL-encoded), `modules:<session>/<creature>` (its tools and plugins, their settings
+  and what they can do now), `triggers:<session>/<creature>`, `memory:<session>/<creature>`,
+  `prefs` (values set for every browser of the user),
+  `settings` (those of the whole KT, with keys and logins of services), `accounts` (what the caller sees of
+  accounts, invitations and logins), `audit`, `returns` (sessions of other machines that did
   not come back), `packages` (the installed ones), `saved_sessions` (what the lists tell of
   saved sessions, other than when one was used last), `pearls` (those of all saved
   sessions), `node`, `nodes`, `remote_access`,
-  `joining`, `gems`, `symbionts`, `gem:<id>` and `symbiont:<id>` (what the page of that one
+  `joining` (with the machines kept out), `gems`, `symbionts`, `gem:<id>` and `symbiont:<id>` (what the page of that one
   shows), `held` (messages and answers that wait here for a machine that is away). Unknown kinds are left out of the answer.
 - Outbound: `{type: "watching", kinds, stamps}` once the kinds are watched, and
   again when a list that was slow to read joins them,
   `{type: "changed", kinds, stamps}` (`stamps`: `{kind: text}`), `{type: "alive"}` after 20 seconds without another
-  frame. The lists are read every 4 seconds; `projects` and `saved_sessions` also when a
-  session begins, ends or gets another member. `open_sessions` and `session:<id>` are also read,
+  frame. Most lists are read every 4 to 16 seconds; `projects` and `saved_sessions` also when a
+  session begins, ends or gets another member. What the user can set (`modules`, `triggers`, `memory`,
+  `accounts`, `audit`, `settings`, `packages`, `prefs`, `joining`, `projects`, `session:<id>`) is read when a request
+  that changes something is done; the first five are otherwise read about once a minute. `open_sessions` and `session:<id>` are also read,
   at most every half second, when a turn on any machine begins, asks the user, goes on or ends.
 - The lists are read as the connected user, with the same access as the routes.
 

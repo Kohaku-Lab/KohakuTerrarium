@@ -57,6 +57,12 @@ def login_path(source: str) -> Path:
     return path.expanduser()
 
 
+def login_files() -> tuple[Path, ...]:
+    """The files that change when a login of another application, or the consent to
+    read it, comes or goes."""
+    return _file(), *map(login_path, SOURCES)
+
+
 def found(source: str) -> bool:
     """Whether the login file of ``source`` exists. The file is not opened."""
     try:
@@ -204,6 +210,7 @@ __all__ = [
     "choose",
     "ensure_recorded",
     "found",
+    "login_files",
     "login_path",
     "shown_path",
     "trial",

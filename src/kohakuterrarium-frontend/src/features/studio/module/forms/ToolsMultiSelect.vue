@@ -9,7 +9,7 @@
     </div>
 
     <div class="rounded-md border border-warm-200 dark:border-warm-800 max-h-48 overflow-auto">
-      <div v-if="catalog.loading" class="px-3 py-2 kt-text-caption text-warm-500">
+      <div v-if="catalog.loading && !catalog.loaded" class="px-3 py-2 kt-text-caption text-warm-500">
         {{ t("studio.common.loading") }}
       </div>
       <div v-else-if="!filteredTools.length" class="px-3 py-2 kt-text-caption text-warm-500 italic">
@@ -44,6 +44,7 @@ import { computed, onMounted, ref } from "vue"
 
 import { useStudioCatalogStore } from "@/features/studio/store/catalog"
 import { useI18n } from "@/platform/i18n/i18n"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 const { t } = useI18n()
 
@@ -59,6 +60,7 @@ const search = ref("")
 onMounted(() => {
   catalog.fetchAll().catch(() => {})
 })
+useServerChanged(["packages"], () => catalog.fetchAll())
 
 const filteredTools = computed(() => {
   const q = search.value.trim().toLowerCase()

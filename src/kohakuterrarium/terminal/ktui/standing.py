@@ -8,7 +8,6 @@ from kohakuterrarium.builtins.command_words.standing import (
     ALL,
     ELSEWHERE,
     SOME,
-    beside_guards,
     guard_lines,
     guards_in,
     part_line,
@@ -122,15 +121,9 @@ def _of(agent: Any) -> list[dict[str, Any]]:
     return said if isinstance(said, list) else standing_of(agent)
 
 
-def notes_to_tell(creature: Any) -> list[str]:
-    """What its config says in vain, but for the guards that :class:`Standing` tells of."""
-    notes = getattr(creature, "config_notes", ())
-    return beside_guards(notes, guards_in(_of(creature.agent)))
-
-
 def has_left_out(agent: Any) -> bool:
     """Whether a creature goes without something that its session names."""
     return bool(parts_in(_of(agent)))
 
 
-__all__ = ["COMMAND", "Standing", "has_left_out", "notes_to_tell"]
+__all__ = ["COMMAND", "Standing", "has_left_out"]

@@ -131,6 +131,7 @@ import "@/platform/i18n/accountsTexts"
 import { invitationLink } from "@/features/accounts/auth/invitation"
 import { refusalText } from "@/features/accounts/refusal"
 import { dateText } from "@/platform/time/dateText"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 const admin = useAdminStore()
 const auth = useAuthStore()
@@ -243,4 +244,5 @@ function formatTs(value) {
 }
 
 reload()
+useServerChanged(["accounts"], reload)
 </script>

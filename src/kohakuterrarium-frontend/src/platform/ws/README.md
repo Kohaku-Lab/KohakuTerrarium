@@ -15,7 +15,9 @@ host and the login; everything else is one of these:
 
 - **Lists** never have a timer of their own. `createChangePoller(kind, read, beat)` reads once, then when the server
   says that `kind` changed, and every 5 minutes. Only without the feed it asks on its beat, after a minute every
-  15 seconds. `useServerChanged` is the same for a form that reads its values itself. A new list needs a kind in
+  15 seconds. `useServerChanged` is the same for a form that reads its values itself, and leaves alone what the user is
+  typing. What a view shows of one creature has kinds of its own (`modulesKind`, `triggersKind`, `memoryKind` in
+  `poller.js`). A view that reads from the server and follows nothing is a fault; a new list needs a kind in
   `api/ws/changes.py`. On opening, a list is read at once and once more when the server begins to watch it, for what
   changed between the two. The conversation of an open sub-agent is asked for every 1.5 s while it runs, and comes only
   when it is another one (`api/unchanged.py`); a lesson and texts that wait for a machine have a beat of their own.

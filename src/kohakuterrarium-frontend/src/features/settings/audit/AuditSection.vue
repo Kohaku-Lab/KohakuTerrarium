@@ -55,6 +55,7 @@ import { openExternal } from "@/platform/links/openLinks"
 import { useI18n } from "@/platform/i18n/i18n"
 import { joiningAPI } from "@/features/settings/lab/joining/api"
 import { remoteAccessAPI } from "@/state/remote/api"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 /** Everything the host leaves open, what each thing means, and a button that does something about it. */
 defineProps({
@@ -162,4 +163,5 @@ onBeforeUnmount(() => {
   clearTimeout(again)
 })
 onShownAgain(look)
+useServerChanged(["audit"], () => busy.value || look())
 </script>

@@ -11,6 +11,8 @@ import { auditAPI } from "@/state/audit/auditApi"
 import { readLocalJsonPref, writeLocalJsonPref } from "@/platform/prefs/uiPrefs"
 
 const SEEN_KEY = "kt.audit.seen"
+/** The kinds of lists that a lasting finding comes from; the page itself follows `audit`. */
+export const AUDITED = ["settings", "packages", "remote_access", "accounts"]
 
 /** What a finding counts as: itself, or each package it names that KohakuTerrarium did not bring. */
 const keysOf = ({ id, node, items }) =>
@@ -53,6 +55,11 @@ export const useAuditStore = defineStore("audit", {
       } catch {
         /* the page itself says why it cannot be read */
       }
+    },
+
+    /** Read again what was read before. */
+    async follow() {
+      if (this.host) await this.load().catch(() => {})
     },
 
     /** Count what the user has just chosen knowingly, findings with these `ids`, as looked at. */

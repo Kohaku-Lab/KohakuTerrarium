@@ -22,6 +22,7 @@ from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.at_work import sessions_at_work
 from kohakuterrarium.api.managers import keeper as managers_module
 from kohakuterrarium.api.node import make_node
+from kohakuterrarium.api.node_watch import NodeNews
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.db import (
     _reset_migration_state_for_tests,
@@ -642,6 +643,12 @@ class TestNodeProcessIntegration:
 
             # The process ends in the middle of an answer.
             world(SLOW)
+            told = []
+            news = NodeNews(lambda what, *_: told.append(what))
+
+            def look():
+                client.portal.call(news.look, deps.live_nodes(client.app.state))
+
             with ExitStack() as pages:
                 graph_page = pages.enter_context(
                     client.websocket_connect("/ws/runtime/graph")
@@ -675,6 +682,7 @@ class TestNodeProcessIntegration:
                     pages.close()
                     assert at_work()
                     world("back again")
+                    look()
                     crashed = keeper.status.pid
                     psutil.Process(keeper.status.pid).kill()
                     with pytest.raises(WebSocketDisconnect) as closed:
@@ -685,6 +693,10 @@ class TestNodeProcessIntegration:
             assert sid in [row["session_id"] for row in get("/api/sessions/active")]
             # Nobody is shown at work by what the ended process said last.
             _until(lambda: get("/api/node")["crashes"] == 1)
+            _until(lambda: get("/api/node")["state"] == "ready")
+            # The terminal of the server says so, though it did not look meanwhile.
+            look()
+            assert told == ["restarting", "answers"]
             (rests,) = get(f"/api/sessions/active/{sid}")["creatures"]
             assert not rests["is_processing"], rests["turn"]
             history = get(f"{creature}/history?paged=true&limit=100")

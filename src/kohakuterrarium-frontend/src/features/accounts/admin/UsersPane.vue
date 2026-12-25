@@ -131,6 +131,7 @@ import { useI18n } from "@/platform/i18n/i18n"
 import "@/platform/i18n/accountsTexts"
 import { refusalText } from "@/features/accounts/refusal"
 import { dateText } from "@/platform/time/dateText"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 const admin = useAdminStore()
 const auth = useAuthStore()
@@ -254,4 +255,5 @@ function formatTs(value) {
 }
 
 reload()
+useServerChanged(["accounts"], reload)
 </script>

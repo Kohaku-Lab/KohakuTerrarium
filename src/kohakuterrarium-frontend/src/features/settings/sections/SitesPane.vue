@@ -101,6 +101,7 @@ import { useClusterStore } from "@/state/machines/cluster"
 import { someoneWorks } from "@/features/graph/model/working"
 import { withContact } from "@/platform/hosts/contact"
 import { useI18n } from "@/platform/i18n/i18n"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 const cluster = useClusterStore()
 const joining = useJoiningStore()
@@ -140,6 +141,7 @@ onMounted(() => {
   if (auth.mayChangeHost) joining.start()
 })
 onBeforeUnmount(joining.stop)
+useServerChanged(["joining"], readBlocked)
 // Its lists are empty where nobody may join.
 watch(
   () => joining.isOn,

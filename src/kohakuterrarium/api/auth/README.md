@@ -32,6 +32,8 @@ and notes in `users/carried_over.json` who has them and what went along.
 row, longer each time up to a minute. It counts by name, whether the account exists or
 not, in memory; the 401 and the 429 of `POST /login` carry `wait_seconds`.
 
+`accounts_mark.py` says what an account can see of accounts, for the kind `accounts` of `/ws/changes`.
+
 `logins.py` knows where an account is logged in: browsers (rows of `accounts/sessions.py`), programs
 (a login of the kind `api`, which has a token and a cookie session of its own) and the API
 tokens the user made. A new password ends the other browsers with their sockets and leaves

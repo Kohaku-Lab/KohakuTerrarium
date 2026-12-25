@@ -279,25 +279,12 @@ def guards_in(standing: Iterable[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
     return [one for one in standing if one["kind"] == GUARD]
 
 
-def beside_guards(
-    notes: Iterable[str], guards: Iterable[Mapping[str, Any]]
-) -> list[str]:
-    """The notes on a config without those whose fault one of the failing guards tells."""
-    failing = [(f"plugin {one['plugin']!r} ", one["error"]) for one in guards]
-    return [
-        note
-        for note in notes
-        if not any(plugin in note and error in note for plugin, error in failing)
-    ]
-
-
 __all__ = [
     "ALL",
     "ELSEWHERE",
     "SOME",
     "WITH_OPTION",
     "WORDS",
-    "beside_guards",
     "guard_lines",
     "guards_in",
     "part_line",

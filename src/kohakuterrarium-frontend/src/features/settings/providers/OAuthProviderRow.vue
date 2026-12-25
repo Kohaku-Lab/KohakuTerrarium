@@ -14,6 +14,7 @@ import { settingsAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 import { providerName } from "@/features/models/inventory/providerName"
 import ProviderRow from "./ProviderRow.vue"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 const props = defineProps({ backend: { type: Object, required: true }, node: { type: String, default: "_host" } })
 defineEmits(["login"])
 const { t } = useI18n()
@@ -44,15 +45,20 @@ const detail = computed(() => {
   return ""
 })
 async function load() {
-  const current = ++generation
   status.value = null
   error.value = ""
   busy.value = false
+  await look()
+}
+async function look() {
+  const current = ++generation
   if (kind.value === "codex") return
-  busy.value = true
+  busy.value = !status.value
   try {
     const result = await settingsAPI.getGrokStatus(props.node)
-    if (current === generation) status.value = result
+    if (current !== generation) return
+    status.value = result
+    error.value = ""
   } catch (failure) {
     if (current === generation) error.value = t(failure.response?.status === 403 || failure.response?.headers?.["x-auth-required"] === "admin" ? "settings.oauth.adminRequired" : "settings.oauth.checkFailed")
   } finally {
@@ -60,6 +66,7 @@ async function load() {
   }
 }
 watch(() => [props.node, kind.value], load, { immediate: true })
+useServerChanged(() => (props.node === "_host" ? ["settings"] : []), look)
 onBeforeUnmount(() => {
   generation++
 })

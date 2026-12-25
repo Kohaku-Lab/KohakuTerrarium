@@ -10,6 +10,7 @@ from typing import Any
 
 from fastapi import Depends, Request
 from pydantic import BaseModel
+from starlette.datastructures import State
 
 from kohakuterrarium.api.auth.accounts.models import User
 from kohakuterrarium.api.auth.accounts.users import list_users
@@ -164,15 +165,22 @@ async def read_audit(
     service: TerrariumService = Depends(get_service),
 ) -> dict[str, Any]:
     """Every finding, those that other people can use first."""
-    bound = getattr(request.app.state, "bound_host", "127.0.0.1")
-    remote: RemoteAccess = request.app.state.remote_access
+    return await audit_of(request.app.state, config, service)
+
+
+async def audit_of(
+    state: State, config: AuthConfig, service: TerrariumService
+) -> dict[str, Any]:
+    """The findings of the server with ``state``, and the machines that did not answer."""
+    bound = getattr(state, "bound_host", "127.0.0.1")
+    remote: RemoteAccess = state.remote_access
     reach = [
         *login_findings(config, bound),
-        *unread_findings(request.app.state.unread_settings),
+        *unread_findings(state.unread_settings),
         *await asyncio.to_thread(unsaved_findings, config),
         *account_findings(await asyncio.to_thread(users_of, config)),
         *machine_findings(getattr(service, "host", None)),
-        *joining_findings(request.app.state.joining),
+        *joining_findings(state.joining),
         *remote_findings(remote.overview()),
     ]
     logins = [{**f.as_dict(), "node": ""} for f in reach]

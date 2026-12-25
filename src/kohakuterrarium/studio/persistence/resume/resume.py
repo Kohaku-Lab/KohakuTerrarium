@@ -272,6 +272,7 @@ async def _register(
     }
     # Before the row of the list, which is made of what this writes.
     _live.track(engine)
+    _index_hooks.follow(engine)
     if store is not None:
         if restore_runs:
             await store.run(store.touch)

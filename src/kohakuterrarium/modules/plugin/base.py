@@ -599,6 +599,8 @@ class BasePlugin(UIOwnerMixin):
         self.options: dict[str, Any] = {}
         # Why a guard cannot check anything at all, set by whoever made it.
         self.fault: Exception | None = None
+        # The note on the config that says the same.
+        self.fault_note: str = ""
         # Keeps for the user that this guard failed, and gives the error that refuses.
         self.report_failure: Callable[..., PluginBlockError] | None = None
 

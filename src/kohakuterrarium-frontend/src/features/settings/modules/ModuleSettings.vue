@@ -66,6 +66,7 @@ import { useSectionLoad } from "@/design/settings/useSectionLoad"
 import { moduleAPI, moduleDefaultsAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
+import { modulesKind } from "@/platform/ws/serverChanges/poller"
 
 /**
  * Tools and plugins of one live creature (with `sessionId`) or the global
@@ -194,9 +195,9 @@ async function toggle(module, enabled) {
 
 /** Take what somebody else set, without a word when nothing differs. */
 async function follow() {
-  if (live || busy.value || (await editors.value[0]?.flushSave()) === false) return
+  if (busy.value || (await editors.value[0]?.flushSave()) === false) return
   const current = generation
-  const fresh = await moduleDefaultsAPI.list().catch(() => null)
+  const fresh = await listModules().catch(() => null)
   if (!fresh || current !== generation || busy.value) return
   if (JSON.stringify(fresh) === JSON.stringify(modules.value)) return
   modules.value = fresh
@@ -204,6 +205,6 @@ async function follow() {
 }
 
 useSectionLoad(load, [])
-useServerChanged(["settings", "packages"], follow)
+useServerChanged(live ? [modulesKind(sessionId, creatureId)] : ["settings", "packages"], follow)
 onBeforeUnmount(() => generation++)
 </script>

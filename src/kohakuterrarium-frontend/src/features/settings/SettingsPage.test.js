@@ -3,6 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { createPinia, setActivePinia } from "pinia"
 import ElementPlus, { ElMessage, ElMessageBox } from "element-plus"
 
+vi.mock(
+  "@/platform/ws/serverChanges/feed",
+  () => import("@/platform/ws/serverChanges/testing/news"),
+)
 vi.mock("@/platform/api/api", () => {
   const settingsAPI = {
     readConfigFile: vi.fn(),
@@ -55,6 +59,7 @@ import {
 } from "@/state/settings/settingsSectionRegistry"
 import { selectSection } from "@/state/settings/settingsNav"
 import { configAPI, settingsAPI } from "@/platform/api/api"
+import { tellChanged } from "@/platform/ws/serverChanges/testing/news"
 
 function mountSettingsPage(section = "", compact = false) {
   if (section) selectSection(section)
@@ -436,6 +441,12 @@ describe("SettingsPage model presets", () => {
     expect(keys.get('[data-test="keys-fold-toggle"]').text()).toBe(
       "settings.providers.showUnconfigured",
     )
+
+    const both = ["openai", "gemini"].map((provider) => ({ provider, has_key: true }))
+    settingsAPI.getKeys.mockResolvedValue({ providers: both })
+    tellChanged("settings")
+    await flushPromises()
+    expect(names()).toHaveLength(2)
     wrapper.unmount()
   })
 
