@@ -426,7 +426,8 @@ class TestApiIntegration:
         (ext_src / "creatures" / "shorty-plus").mkdir(parents=True)
         (ext_src / "kohaku.yaml").write_text(
             "name: shorthand-pkg-extended\nversion: 1.0.0\n"
-            "creatures:\n  - name: shorty-plus\n    description: sibling creature\n",
+            "creatures:\n  - name: shorty-plus\n    description: sibling creature\n"
+            "    description_i18n: {zh-TW: 兄弟, de: Geschwister}\n",
             encoding="utf-8",
         )
         (ext_src / "creatures" / "shorty-plus" / "config.yaml").write_text(
@@ -446,6 +447,8 @@ class TestApiIntegration:
         for listed in (resp.json(), client.get("/api/registry").json()):
             purposes = {e["name"]: e["description"] for e in listed}
             assert purposes["shorty"] == "shorthand creature"
+            [plus] = [e for e in listed if e["name"] == "shorty-plus"]
+            assert plus["description_i18n"] == {"zh-TW": "兄弟", "de": "Geschwister"}
             assert purposes["shorty-plus"] == "sibling creature"
         assert sibling_refs["shorty"] == "@shorthand-pkg/creatures/shorty"
         assert (

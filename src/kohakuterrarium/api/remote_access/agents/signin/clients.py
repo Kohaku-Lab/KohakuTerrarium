@@ -2,20 +2,18 @@
 document at an https address (Client ID Metadata Documents)."""
 
 import asyncio
-import ipaddress
 import json
-import socket
 import time
 from collections import OrderedDict
 from collections.abc import Awaitable, Callable
 from typing import Any
-from urllib.parse import SplitResult, urlsplit, urlunsplit
-from urllib.request import getproxies
+from urllib.parse import SplitResult, urlsplit
 
 import httpx
 from mcp.shared.auth import InvalidRedirectUriError, OAuthClientInformationFull
 from pydantic import AnyUrl, ValidationError
 
+from kohakuterrarium.api.internet_only import NotOnInternetError, pinned
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -102,34 +100,17 @@ def is_document_address(client_id: str) -> SplitResult | None:
     return url if plain and len(client_id) <= 2048 else None
 
 
-async def _public_address(host: str) -> str:
-    """An address of ``host`` on the internet; one inside a network is refused."""
-    found = await asyncio.get_running_loop().getaddrinfo(
-        host, 443, type=socket.SOCK_STREAM
-    )
-    addresses = [ipaddress.ip_address(row[4][0].partition("%")[0]) for row in found]
-    if not addresses or not all(one.is_global for one in addresses):
-        raise NoDocumentError("it is not on the internet")
-    return str(addresses[0])
-
-
 async def fetch_document(url: str) -> bytes:
     """Read an identity document, never from this computer or its network."""
-    parts = is_document_address(url)
-    if parts is None:
+    if is_document_address(url) is None:
         raise NoDocumentError("not an address of a document")
-    target, headers, extensions = url, {"Accept": "application/json"}, {}
-    if not getproxies().get("https"):
-        # The address that was looked at is the one that is asked.
-        address = await _public_address(parts.hostname)
-        netloc = f"[{address}]" if ":" in address else address
-        target = urlunsplit(parts._replace(netloc=netloc))
-        headers["Host"] = parts.hostname
-        extensions = {"sni_hostname": parts.hostname}
+    try:
+        request = await pinned(url)
+    except NotOnInternetError as exc:
+        raise NoDocumentError(str(exc)) from exc
+    request["headers"]["Accept"] = "application/json"
     async with httpx.AsyncClient(timeout=_FETCH_SECONDS) as http:
-        async with http.stream(
-            "GET", target, headers=headers, extensions=extensions
-        ) as answer:
+        async with http.stream("GET", **request) as answer:
             if answer.status_code != 200:
                 raise NoDocumentError(f"status {answer.status_code}")
             content = b""

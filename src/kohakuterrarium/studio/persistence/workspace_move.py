@@ -1,4 +1,4 @@
-"""Move native, local session workspaces to a project root."""
+"""Move native session workspaces to a project root, on the machine that runs them."""
 
 import asyncio
 from dataclasses import dataclass, field, replace
@@ -14,7 +14,6 @@ from kohakuterrarium.session.store.workspace_move import (
     commit_workspace_move,
     record_failure,
 )
-from kohakuterrarium.studio.persistence.projects.paths import normalize_node
 from kohakuterrarium.terrarium.resume.workspace_move import (
     move_saved as apply_saved_move,
     require_changed,
@@ -56,11 +55,7 @@ def live_creatures(engine, graph_id: str) -> tuple:
     )
 
 
-def live_reason(node, creatures, *, mixed=False, persisted=True) -> str | None:
-    if mixed:
-        return "mixed_node_unsupported"
-    if normalize_node(node):
-        return "remote_node_unsupported"
+def live_reason(creatures, *, persisted=True) -> str | None:
     if any(getattr(c.agent, "is_external_creature", False) for c in creatures):
         return "external_creature_unsupported"
     if any(
@@ -90,7 +85,10 @@ def _refresh_index(store, index) -> None:
         )
 
 
-def move_saved(store, index, pwd: str) -> None:
+def move_saved(store, index, pwd: str, *, here: bool = True) -> None:
+    """Move a stopped session; not ``here`` is a folder of the worker it belongs to."""
+    if here:
+        validate_target(pwd)
     apply_saved_move(store, pwd)
     _refresh_index(store, index)
 
@@ -107,7 +105,7 @@ def is_idle(agent) -> bool:
 
 def _commit_live(engine, graph_id, store, index, creatures, move):
     pwd = move.pwd
-    require_movable(live_reason(None, creatures))
+    require_movable(live_reason(creatures))
     pwd = validate_target(pwd)
     current = live_creatures(engine, graph_id)
     if {id(c) for c in current} != {id(c) for c in creatures}:
@@ -223,7 +221,7 @@ def _switch_member(creature, move):
     key = creature.creature_id
     if key in move.ready:
         return
-    require_movable(live_reason(None, (creature,)))
+    require_movable(live_reason((creature,)))
     pwd = validate_target(move.pwd)
     workspace = creature.agent.workspace
     snapshot = workspace.snapshot_runtime()

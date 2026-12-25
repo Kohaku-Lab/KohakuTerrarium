@@ -18,6 +18,9 @@ Wire format:
     server: {"type": "changed", "kinds": [...], "stamps": {kind: "..."}}
                                        at most once per beat, and at news of sessions
     server: {"type": "alive"}                      after ALIVE_SECONDS of silence
+    client: {"here": {"device", "front", "sessions", "idle"}}
+                                       where the user is, when that changed (api/push)
+    server: {"type": "here", "ask": n}             asks for it; the answer has "answer": n
 """
 
 import asyncio
@@ -37,11 +40,14 @@ from kohakuterrarium.api.auth import User, get_optional_user
 from kohakuterrarium.api.auth.ws_auth import accept_with_auth_echo
 from kohakuterrarium.api.deps import get_node, get_service
 from kohakuterrarium.api.errors import kt_error_status
+from kohakuterrarium.api.push.pages import OpenPage
 from kohakuterrarium.api.routes.gems import get_gems
 from kohakuterrarium.api.routes.metrics import read_metrics
 from kohakuterrarium.api.routes.nodes import node_rows, nodes_service
 from kohakuterrarium.api.routes.own_node import node_state
-from kohakuterrarium.api.routes.persistence.open_sessions import refreshed_open_list
+from kohakuterrarium.api.routes.persistence.lists.open_sessions import (
+    refreshed_open_list,
+)
 from kohakuterrarium.api.routes.persistence.pearls import pearls_shown
 from kohakuterrarium.api.routes.persistence.projects import project_rows
 from kohakuterrarium.api.routes.persistence.restore_state import failed_on_workers
@@ -70,6 +76,7 @@ from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.look import Look, one_look
 from kohakuterrarium.utils.logging import get_logger
 
+newer_stamp = deferred("kohakuterrarium.packages.installed.newer:stamp")
 stamp_of = deferred("kohakuterrarium.studio.sessions.pearls.reading:stamp_of")
 
 logger = get_logger(__name__)
@@ -87,6 +94,15 @@ MAX_KINDS = 64
 _MAX_KIND_LENGTH = 512
 # Among what the client sends: the node process has news.
 _NEWS = object()
+
+
+@dataclass(frozen=True)
+class _WhereAreYou:
+    """Among what the client sends: the page is to say whether the user is at it."""
+
+    number: int
+
+
 # What only counts up says nothing about another run of the server.
 _THIS_RUN = uuid.uuid4().hex
 # So much of a page of a manager is watched, as it asks for.
@@ -124,7 +140,11 @@ async def _active_sessions(caller: Caller, _: str) -> Any:
 
 async def _open_sessions(caller: Caller, _: str) -> Any:
     kept = await refreshed_open_list(
-        caller.service(), caller.folders, caller.user_id, within=caller.within
+        caller.service(),
+        caller.folders,
+        caller.user_id,
+        app=caller.websocket.app,
+        within=caller.within,
     )
     return kept.mark
 
@@ -250,7 +270,10 @@ async def _settings(caller: Caller, _: str) -> Any:
 
 
 async def _packages(caller: Caller, _: str) -> Any:
-    return await run_in_io_executor(packages_fingerprint)
+    def read() -> tuple:
+        return packages_fingerprint(), newer_stamp()
+
+    return await run_in_io_executor(read)
 
 
 async def _returns(caller: Caller, _: str) -> Any:
@@ -483,7 +506,10 @@ async def changes(
     await accept_with_auth_echo(websocket)
     caller = Caller(websocket, user, folders, principal)
     messages: asyncio.Queue[Any] = asyncio.Queue()
-    reader = asyncio.create_task(_read(websocket, messages))
+    page = websocket.app.state.push.pages.join(
+        caller.user_id, lambda number: messages.put_nowait(_WhereAreYou(number))
+    )
+    reader = asyncio.create_task(_read(websocket, messages, page))
     watch = Watch(caller, lambda: messages.put_nowait(_NEWS))
     try:
         await _run(websocket, watch, messages)
@@ -492,14 +518,19 @@ async def changes(
         pass
     finally:
         reader.cancel()
+        page.leave()
         watch.choose([])
 
 
-async def _read(websocket: WebSocket, messages: asyncio.Queue[Any]) -> None:
-    """Queue what the client sends; ``None`` once it is gone."""
+async def _read(
+    websocket: WebSocket, messages: asyncio.Queue[Any], page: OpenPage
+) -> None:
+    """Queue what the client wants to watch; ``None`` once it is gone."""
     try:
         while True:
-            messages.put_nowait(await websocket.receive_text())
+            text = await websocket.receive_text()
+            if not page.takes(text):
+                messages.put_nowait(text)
     except (WebSocketDisconnect, RuntimeError, KeyError):
         # ``KeyError``: a binary frame, which this socket does not take.
         messages.put_nowait(None)
@@ -541,6 +572,9 @@ async def _run(
                 continue
             if message is None:
                 return
+            if isinstance(message, _WhereAreYou):
+                await send("here", ask=message.number)
+                continue
             watch.choose(_wanted(_parse(message)))
             _, changed = await watch.settle()
             joined = True

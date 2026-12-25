@@ -10,6 +10,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, useSlots, watch } from "vue"
 
+import { endEditor } from "@/features/editor/editorLife"
 import { gemMonacoTheme, loadMonaco } from "@/features/editor/gemMonaco"
 import { editorText } from "@/features/editor/editorText"
 import { useLineMark } from "@/features/editor/useLineMark"
@@ -88,7 +89,7 @@ watch(monacoTheme, (name) => monacoApi?.editor.setTheme(name))
 onBeforeUnmount(() => {
   disposed = true
   for (const side of sides) side.forget()
-  diffEditor?.dispose()
+  if (diffEditor) endEditor(diffEditor)
   for (const model of models) model.dispose()
   models = []
 })

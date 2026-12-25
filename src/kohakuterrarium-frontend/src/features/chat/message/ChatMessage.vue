@@ -1,6 +1,6 @@
 <template>
   <RoomMessage v-if="message.role === 'channel'" :message="message" :prev-message="prevMessage" :site="homeNode" />
-  <MessageRow v-else :role="writer ? 'article' : null" :aria-label="writer" :message="message" :prev-message="prevMessage" :is-first="isFirst" :message-idx="messageIdx" :is-last-assistant="isLastAssistant" :ends-answer="endsAnswer" :tab-id="tabId" />
+  <MessageRow v-else :role="writer ? 'article' : 'none'" :aria-label="writer" :message="message" :prev-message="prevMessage" :is-first="isFirst" :message-idx="messageIdx" :is-last-assistant="isLastAssistant" :ends-answer="endsAnswer" :tab-id="tabId" />
 </template>
 
 <script setup>

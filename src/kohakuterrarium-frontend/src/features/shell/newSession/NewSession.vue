@@ -1,6 +1,6 @@
 <template>
-  <NewSessionSheet v-if="isCompact" :mode="mode" :initial-config="initialConfig" :initial-pwd="initialPwd" @close="$emit('close')" @started="$emit('started', $event)" />
-  <NewSessionDialog v-else :mode="mode" :silent="silent" :initial-config="initialConfig" :initial-pwd="initialPwd" @close="$emit('close')" @started="$emit('started', $event)" />
+  <NewSessionSheet v-if="isCompact" :mode="mode" :initial-config="initialConfig" :initial-pwd="initialPwd" :initial-node="initialNode" @close="$emit('close')" @started="$emit('started', $event)" />
+  <NewSessionDialog v-else :mode="mode" :silent="silent" :initial-config="initialConfig" :initial-pwd="initialPwd" :initial-node="initialNode" @close="$emit('close')" @started="$emit('started', $event)" />
 </template>
 
 <script setup>
@@ -14,6 +14,7 @@ defineProps({
   silent: { type: Boolean, default: false },
   initialConfig: { type: String, default: "" },
   initialPwd: { type: String, default: "" },
+  initialNode: { type: String, default: "_host" },
 })
 defineEmits(["close", "started"])
 

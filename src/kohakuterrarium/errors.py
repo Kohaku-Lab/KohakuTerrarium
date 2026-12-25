@@ -104,6 +104,10 @@ class ComputerRefusedError(KTError, OSError):
         self.code = code
 
 
+class NoHomeError(KTError, OSError):
+    """KT has no folder of its own to write in; ``KT_CONFIG_DIR`` names one."""
+
+
 class UnansweredError(KTError, ConnectionError):
     """A ``machine`` gave no answer, so it is not known whether something was done.
 
@@ -369,6 +373,12 @@ class SessionLockedError(SessionError, ConflictError, RuntimeError):
     def __init__(self, message: str, holder_pid: int | None = None) -> None:
         super().__init__(message)
         self.holder_pid = holder_pid
+
+
+class PluginBlockError(Exception):
+    """Block a tool or sub-agent call and expose the reason as its result."""
+
+    refused = True
 
 
 class ProjectsFileError(KTError, RuntimeError):

@@ -12,12 +12,12 @@ WORDS = {
     "Your account is limited on this server and cannot run /{name}.": (
         "Dein Konto ist auf diesem Server eingeschränkt und kann /{name} nicht ausführen."
     ),
-    "No agent context.": "Hier gibt es keine Kreatur, für die der Befehl gilt.",
-    "no creature context": "hier gibt es keine Kreatur, für die der Befehl gilt",
+    "There is no creature here.": "Hier gibt es keine Kreatur, für die der Befehl gilt.",
+    "no creature here": "hier gibt es keine Kreatur, für die der Befehl gilt",
     "no focused creature": "keine Kreatur ausgewählt",
     "No creature selected": "Keine Kreatur ausgewählt",
     "unknown creature: {name}": "unbekannte Kreatur: {name}",
-    "No agent / session store in context.": (
+    "There is no creature here, or no saved session.": (
         "Hier gibt es keine Kreatur oder keine gespeicherte Sitzung."
     ),
     "Failed to parse arguments: {error}": ("Die Argumente sind nicht lesbar: {error}"),
@@ -25,7 +25,7 @@ WORDS = {
     "enabled": "eingeschaltet",
     "disabled": "ausgeschaltet",
     "running": "läuft",
-    "stopped": "gestoppt",
+    "stopped": "angehalten",
     "idle": "bereit",
     "yes": "ja",
     "no": "nein",
@@ -61,8 +61,8 @@ WORDS = {
     "List running jobs for the focused creature": (
         "Laufende Aufgaben der ausgewählten Kreatur auflisten"
     ),
-    "Show or change the memory: [name] | set <name> <text> | share <name> | keep <name> | delete <name> | clear | from <project>": (
-        "Gedächtnis anzeigen oder ändern: [Name] | set <Name> <Text> | share <Name> | keep <Name> | delete <Name> | clear | from <Projekt>"
+    "Show or change the memory: [name] | set <name> <text> | share <name> | keep <name> | delete <name> | before <name> | back <name> [number] | clear | from <project>": (
+        "Gedächtnis anzeigen oder ändern: [Name] | set <Name> <Text> | share <Name> | keep <Name> | delete <Name> | before <Name> | back <Name> [Nummer] | clear | from <Projekt>"
     ),
     "<name>": "<Name>",
     "<text>": "<Text>",
@@ -88,14 +88,14 @@ WORDS = {
         "Skills auflisten, ein-/ausschalten oder ansehen"
     ),
     "Spawn a new creature from a recipe (privileged focus only)": (
-        "Neue Kreatur aus einem Rezept erzeugen (nur bei privilegierter Auswahl)"
+        "Neue Kreatur aus einem Rezept erzeugen (nur mit einer privilegierten Kreatur)"
     ),
-    "Start a stopped creature": "Eine gestoppte Kreatur starten",
+    "Start a stopped creature": "Eine angehaltene Kreatur starten",
     "Show the status of the creature and its session": (
         "Status von Kreatur und Sitzung anzeigen"
     ),
     "Stop the focused (or named) creature": (
-        "Die ausgewählte (oder genannte) Kreatur stoppen"
+        "Die ausgewählte (oder genannte) Kreatur anhalten"
     ),
     "Show the creature's current effective system prompt (read-only).": (
         "Den geltenden System-Prompt der Kreatur anzeigen (nur lesen)."
@@ -147,12 +147,12 @@ WORDS = {
     "Switched turn {turn} → branch {branch} ({messages} live).": (
         "Runde {turn} gewechselt → Zweig {branch} (jetzt {messages})."
     ),
-    "Regenerating last response...": "Die letzte Antwort wird neu erzeugt …",
+    "Regenerating last response...": "Die letzte Antwort wird neu erzeugt…",
     "Index {index} out of range (conversation has {messages})": (
         "Nummer {index} gibt es nicht (das Gespräch hat {messages})"
     ),
     "Edited message {index} and re-running...": (
-        "Nachricht {index} bearbeitet, läuft neu …"
+        "Nachricht {index} bearbeitet, läuft neu…"
     ),
     "No events to fork from.": "Es gibt noch nichts, wovon man abzweigen kann.",
     "Fork failed: {error}": "Abzweigen fehlgeschlagen: {error}",
@@ -163,7 +163,7 @@ WORDS = {
     "Use --continue, --open, or --stop with a side conversation job ID": (
         "Nach --continue, --open oder --stop gehört die Aufgaben-ID eines Nebengesprächs"
     ),
-    "Side conversation stopped": "Nebengespräch gestoppt",
+    "Side conversation stopped": "Nebengespräch angehalten",
     "Side conversation is not running": "Das Nebengespräch läuft nicht",
     "A follow-up question is required": "Es fehlt die Anschlussfrage",
     "Continuing side conversation {id}": "Nebengespräch {id} geht weiter",
@@ -193,7 +193,7 @@ WORDS = {
     "Compaction not configured.": "Verdichten ist nicht eingerichtet.",
     "Compaction already in progress.": "Die Verdichtung läuft schon.",
     "Compaction already in progress": "Verdichtung läuft schon",
-    "Compaction unavailable — no controller is bound to this creature.": (
+    "Cannot compact: this creature has no controller.": (
         "Verdichten nicht möglich: Diese Kreatur hat keinen Controller."
     ),
     "Compaction unavailable": "Verdichten nicht möglich",
@@ -215,24 +215,24 @@ WORDS = {
     "Messages": "Nachrichten",
     "Tools": "Werkzeuge",
     "Running jobs": "Aufgaben aktiv",
-    "Compacting": "Verdichtet",
+    "Compacting": "Verdichtung läuft",
     # /env, /exit, /workspace, /settings, /system_prompt
     "No matching variables.": "Keine passenden Variablen.",
     "No environment variables visible.": "Keine Umgebungsvariablen sichtbar.",
     "Environment ({n} vars):": "Umgebung ({n} Variablen):",
     "There is no terminal to leave here. The session runs on the server and goes on when you close this page; stop it from the session list.": (
-        "Hier gibt es kein Terminal zu verlassen. Die Sitzung läuft auf dem Server weiter, auch wenn du diese Seite schließt; stoppen kannst du sie in der Sitzungsliste."
+        "Hier gibt es kein Terminal zu verlassen. Die Sitzung läuft auf dem Server weiter, auch wenn du diese Seite schließt; anhalten kannst du sie in der Sitzungsliste."
     ),
     "Exiting session.": "Die Sitzung wird beendet.",
     "Are you sure you want to exit this session?": ("Diese Sitzung wirklich beenden?"),
-    "This creature has no workspace controller.": (
+    "The working folder of this creature cannot be switched.": (
         "Diese Kreatur kann ihren Arbeitsordner nicht wechseln."
     ),
     "Working directory → {path}": "Arbeitsordner → {path}",
     "The settings overlay needs a terminal. Here, open the Settings page of the app.": (
         "Diese Einstellungen brauchen ein Terminal. Öffne hier die Einstellungsseite der App."
     ),
-    "Settings overlay is only available in the Rich CLI.\nUse `kt config` from the shell for the same mutations, or\nedit {files} directly.": (
+    "Settings overlay is only available in the Rich CLI.\nUse `kt config` from the shell for the same changes, or\nedit {files} directly.": (
         "Diese Einstellungen gibt es nur in der Rich CLI.\nDasselbe geht in der Shell mit `kt config`, oder\ndu bearbeitest {files} direkt."
     ),
     "Settings overlay unavailable in this frontend": (
@@ -243,8 +243,7 @@ WORDS = {
     ),
     "Failed to read system prompt: {error}": "System-Prompt nicht lesbar: {error}",
     "(system prompt is empty)": "(der System-Prompt ist leer)",
-    "The model was told of these parts beside its messages. They become "
-    "part of the sent prompt with the next compaction: {parts}": (
+    "The model was told about these parts along with its messages. They become part of the system prompt with the next compaction: {parts}": (
         "Das Modell hat von diesen Teilen neben seinen Nachrichten erfahren. Mit der nächsten Verdichtung werden sie Teil des gesendeten Prompts: {parts}"
     ),
     # /help
@@ -255,15 +254,15 @@ WORDS = {
     "Submit message": "Nachricht senden",
     "Insert newline": "Zeilenumbruch einfügen",
     "Go on in a new line": "In einer neuen Zeile weiterschreiben",
-    "Move in buffer (falls through to history at edges)": (
+    "Move in the input (at its start or end: through the history)": (
         "Im Text bewegen (am Rand weiter in den Verlauf)"
     ),
     "Force prev / next in history": "Im Verlauf zurück / vor",
     "Reverse-incremental history search": "Verlauf rückwärts durchsuchen",
     "Start / end of line": "Zeilenanfang / Zeilenende",
     "Delete previous word": "Vorheriges Wort löschen",
-    "Kill to end / start of line": "Bis Zeilenende / Zeilenanfang ausschneiden",
-    "Yank (paste kill-ring)": "Ausgeschnittenes einfügen",
+    "Cut to end / start of line": "Bis Zeilenende / Zeilenanfang ausschneiden",
+    "Paste what was cut last": "Ausgeschnittenes einfügen",
     "Interrupt the running creature": "Laufende Kreatur unterbrechen",
     "Clear input, or Ctrl+C again to interrupt": (
         "Eingabe leeren, nochmals Ctrl+C unterbricht"
@@ -294,10 +293,10 @@ WORDS = {
         "Modellauswahl der Rich CLI (öffnet mit `/model` ohne Argumente):"
     ),
     "Move through the models": "Durch die Modelle blättern",
-    "Cycle variation option on the hovered row": (
+    "Switch the variation of the selected row": (
         "Variante der markierten Zeile wechseln"
     ),
-    "Switch which variation group is being cycled": "Andere Variantengruppe wählen",
+    "Go to another group of variations": "Andere Variantengruppe wählen",
     "Apply the selected model + variations": (
         "Gewähltes Modell mit Varianten übernehmen"
     ),
@@ -307,6 +306,10 @@ WORDS = {
     ),
     # /memory
     "The memory is empty": "Das Gedächtnis ist leer",
+    "'{words}' still stands in '{name}'": "„{words}“ steht noch in „{name}“",
+    "Deleted: {names}. /memory back <name> brings one back": "Gelöscht: {names}. /memory back <Name> holt eine zurück",
+    "Nothing is known of what '{name}' said before": "Was in „{name}“ früher stand, ist nicht bekannt",
+    "/memory back {name} [number] saves one of them again": "/memory back {name} [Nummer] speichert eine davon wieder",
     "There is no former project '{name}' here": "Es gibt hier kein früheres Projekt „{name}“",
     "{name} had {n} kept notes, and its folder is gone. If it is this project "
     "under its former name: /memory from {name}": (
@@ -340,7 +343,7 @@ WORDS = {
     "team": "Team",
     "kept": "dauerhaft",
     "you": "du",
-    "sub-agent {name}": "Subagent {name}",
+    "sub-agent {name}": "Sub-Agent {name}",
     "someone who opened its file": "jemand, der ihre Datei geöffnet hat",
     "a program": "ein Programm",
     # /model
@@ -355,7 +358,7 @@ WORDS = {
         "Wechseln: /model <provider>/<name>  (z. B. /model codex/gpt-6.2-sol, /model openai/gpt-6.2-sol@reasoning=high)"
     ),
     "Switch Model": "Modell wechseln",
-    "No agent context for model switching.": (
+    "There is no creature here whose model could be switched.": (
         "Hier gibt es keine Kreatur, deren Modell man wechseln kann."
     ),
     "Switched to: {name}": "Gewechselt zu: {name}",
@@ -378,8 +381,8 @@ WORDS = {
     "{n} opt": "{n} Opt.",
     "(priority {n})": "(Priorität {n})",
     "from {origin}": "aus {origin}",
-    "No runtime-mutable options.": "Keine zur Laufzeit änderbaren Optionen.",
-    "{name} has no runtime-mutable options.": (
+    "No options that can be changed while running.": "Keine zur Laufzeit änderbaren Optionen.",
+    "{name} has no options that can be changed while running.": (
         "{name} hat keine zur Laufzeit änderbaren Optionen."
     ),
     "Options:": "Optionen:",
@@ -390,7 +393,7 @@ WORDS = {
     "Plugin '{name}' disabled.": "Plugin „{name}“ ausgeschaltet.",
     "Tool '{name}' turned on.": "Werkzeug „{name}“ eingeschaltet.",
     "Tool '{name}' turned off, for its sub-agents too.": "Werkzeug „{name}“ ausgeschaltet, auch für die Subagents.",
-    "No {name} helper.": "{name} gibt es hier nicht.",
+    "{name} is not available here.": "{name} gibt es hier nicht.",
     "Reset all options on {name} to defaults.": (
         "Alle Optionen von {name} stehen wieder auf dem Standard."
     ),
@@ -416,7 +419,7 @@ WORDS = {
     "Select a plugin to toggle it, or use /plugin enable|disable <name>": (
         "Wähle ein Plugin zum Umschalten oder nimm /plugin enable|disable <name>"
     ),
-    "Tip: /module covers plugins + provider-native tools in one surface.": (
+    "Tip: /module covers plugins + provider-native tools in one place.": (
         "Tipp: /module zeigt Plugins und Anbieter-Werkzeuge an einer Stelle."
     ),
     "This creature does not expose native_tool_options.": (
@@ -430,7 +433,7 @@ WORDS = {
     "Set {name}: {options}": "{name} eingestellt: {options}",
     "Expected key=value, got {text!r}": ("Erwartet wird key=value, da steht {text!r}"),
     "Missing key in {text!r}": "In {text!r} fehlt der Name",
-    "No registry available.": "Hier gibt es keine Werkzeugliste.",
+    "There is no list of tools here.": "Hier gibt es keine Werkzeugliste.",
     "(defaults)": "(Standard)",
     "No provider-native tools with editable options on this creature.": (
         "Diese Kreatur hat keine Anbieter-Werkzeuge mit änderbaren Optionen."
@@ -444,7 +447,7 @@ WORDS = {
     "Tool: {name}": "Werkzeug: {name}",
     "(no editable options)": "(keine änderbaren Optionen)",
     # /skill
-    "No skill registry on this creature.": ("Diese Kreatur kann keine Skills nutzen."),
+    "This creature cannot use skills.": ("Diese Kreatur kann keine Skills nutzen."),
     "Unknown /skill subcommand: {name!r}. Use list / enable / disable / toggle / show.": (
         "Unbekannter Unterbefehl von /skill: {name!r}. Es gibt list / enable / disable / toggle / show."
     ),
@@ -473,12 +476,10 @@ WORDS = {
     "{name} is already running": "{name} läuft schon",
     "start failed: {error}": "Starten fehlgeschlagen: {error}",
     "Started {name}": "{name} gestartet",
-    "{name} is already stopped": "{name} ist schon gestoppt",
-    "stop failed: {error}": "Stoppen fehlgeschlagen: {error}",
-    "Stopped {name}": "{name} gestoppt",
-    "No trigger manager on this creature.": (
-        "Diese Kreatur kann keine Trigger nutzen."
-    ),
+    "{name} is already stopped": "{name} ist schon angehalten",
+    "stop failed: {error}": "Anhalten fehlgeschlagen: {error}",
+    "Stopped {name}": "{name} angehalten",
+    "This creature cannot use triggers.": ("Diese Kreatur kann keine Trigger nutzen."),
     "Failed to list triggers: {error}": "Trigger nicht lesbar: {error}",
     "No active triggers.": "Keine aktiven Trigger.",
     "Active triggers ({n}):": "Aktive Trigger ({n}):",
@@ -532,13 +533,13 @@ WORDS = {
     "No drives in this graph.": "Keine Drives in diesem Graphen.",
     "no such drive: {name}": "kein solcher Drive: {name}",
     "recorded progress on {name}": "Fortschritt zu {name} festgehalten",
-    "/drives needs a running terrarium service; none is available in this context": (
+    "/drives needs a running terrarium; there is none here": (
         "/drives braucht ein laufendes Terrarium; hier gibt es keines"
     ),
     "/drives has no focused creature to act on": (
         "/drives fehlt eine ausgewählte Kreatur"
     ),
-    "this mutation needs --revision N; run /drives show <id> to read it": (
+    "this change needs --revision N; run /drives show <id> to read it": (
         "dafür ist --revision N nötig; du siehst sie mit /drives show <id>"
     ),
     "--{name} must be an integer, got {value!r}": (
@@ -573,11 +574,11 @@ WORDS = {
     "No live drives with a goal in this graph.": "Keine offenen Drives mit einem Ziel in diesem Graphen.",
     "No live drive with a goal for this creature.": "Diese Kreatur hat keinen offenen Drive mit einem Ziel.",
     "list shows live drives with a goal in the graph; show <id> can display finished ones too; actions without an id select an eligible live drive on the focused creature; resume wakes a manual drive for its next turn, and resume <id> starts a cancelled one again": "list zeigt die offenen Drives mit einem Ziel im Graphen, show <id> auch beendete; ohne id gilt der Befehl einem passenden Drive der ausgewählten Kreatur; resume weckt einen manuellen Drive für die nächste Runde, resume <id> beginnt einen abgebrochenen neu",
-    "/goal needs a running terrarium; none is available in this context": (
+    "/goal needs a running terrarium; there is none here": (
         "/goal braucht ein laufendes Terrarium; hier gibt es keines"
     ),
     "/goal has no focused creature to act on": ("/goal fehlt eine ausgewählte Kreatur"),
-    "/goal principal must be a user actor": "/goal kann nur ein Benutzer ausführen",
+    "only the user can use /goal": "/goal kann nur ein Nutzer ausführen",
     "note: {text}": "Hinweis: {text}",
     "autonomy=manual: one turn now; /goal resume wakes the next": (
         "autonomy=manual: jetzt eine Runde; die nächste weckt /goal resume"
@@ -591,7 +592,7 @@ WORDS = {
     "completion rejected: {error}": "Abschluss abgelehnt: {error}",
     "invalid goal: {error}": "ungültiges Ziel: {error}",
     "drives with a goal are not enabled on this terrarium; enable them in Drive settings": "Drives mit einem Ziel sind in diesem Terrarium nicht eingeschaltet; das geht in den Drive-Einstellungen",
-    "at the drive limit: {error}; pause or cancel a live drive (/goal list, then /goal pause|cancel <id>) before setting another": "mehr Drives gehen nicht: {error}; pausiere oder beende zuerst einen (/goal list, dann /goal pause|cancel <id>)",
+    "at the drive limit: {error}; pause or cancel a live drive (/goal list, then /goal pause|cancel <id>) before setting another": "mehr Drives gehen nicht: {error}; pausiere zuerst einen offenen oder brich ihn ab (/goal list, dann /goal pause|cancel <id>)",
     "conflict: {error}; refresh and retry": (
         "Konflikt: {error}; neu laden und noch einmal versuchen"
     ),
@@ -599,16 +600,16 @@ WORDS = {
     "Resumed by {who}": "Fortgesetzt von {who}",
     "Started again by {who}": "Neu begonnen von {who}",
     "Set to wait by {who}": "Auf Warten gestellt von {who}",
-    "Blocked by {who}": "Blockiert gemeldet von {who}",
+    "Blocked by {who}": "Als blockiert gemeldet von {who}",
     "Paused by {who}": "Pausiert von {who}",
     "Completed by {who}": "Abgeschlossen von {who}",
     "Marked as failed by {who}": "Als gescheitert gemeldet von {who}",
     "Cancelled by {who}": "Abgebrochen von {who}",
-    "Retired by {who}": "Abgelegt von {who}",
+    "Retired by {who}": "Archiviert von {who}",
     "Paused: the user interrupted its turn": (
-        "Pausiert: Der Benutzer hat die Runde unterbrochen"
+        "Pausiert: Der Nutzer hat die Runde unterbrochen"
     ),
-    "the user": "dem Benutzer",
+    "the user": "dem Nutzer",
     # /persistent and /computer
     "Persistent mode is off.": "Der Dauermodus ist aus.",
     "Persistent mode is on (for {time}).": "Der Dauermodus ist an (seit {time}).",

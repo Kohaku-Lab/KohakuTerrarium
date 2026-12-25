@@ -16,7 +16,7 @@ vi.mock("@/platform/device/useDensity", () => ({
   }),
 }))
 
-import ChatColumnSource from "./ChatColumn.vue?raw"
+import ChatColumnSource from "@/features/chat/column/ChatColumn.vue?raw"
 import ChatTab from "./ChatTab.vue"
 import ChatTabSource from "./ChatTab.vue?raw"
 import { provideSessionCanvas } from "@/features/session/model/canvas/sessionCanvas"

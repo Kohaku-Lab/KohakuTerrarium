@@ -22,7 +22,7 @@ history.replaceState(null, '', '/')
 const read = window.fetch.bind(window)
 window.fetch = createFetch(channel, { onUnknownRoute })
 window.WebSocket = createSocketClass(channel, { onUnknownRoute })
-// What is built on it would go past the extension; its users take `fetch` when it is missing.
+// What is built on it would go past the extension.
 window.XMLHttpRequest = undefined
 window.Worker = createWorkerClass({ read })
 showMedia({ fetch: window.fetch })

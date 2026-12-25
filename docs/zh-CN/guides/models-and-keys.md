@@ -53,7 +53,7 @@ DeepSeek 与 Qwen 已经在供应商列表里，直接输入密钥。其他的�
 
 先启动服务器；**连接模型**会自己找到这台电脑上的 Ollama、LM Studio、vLLM 与 llama.cpp。在别的电脑上的，请在那里输入地址，例如 `http://192.168.1.5:8000/v1`。
 
-- **空间。** KT 建议 32,000 个 Token 以上的上下文。Ollama：`OLLAMA_CONTEXT_LENGTH=32768`；llama.cpp：`-c 32768`；LM Studio：加载模型时的上下文长度；vLLM：`--max-model-len`。KT 会向服务器询问实际有多少（Ollama 给的常常远少于模型能用的），聊天里也会说明。少于 100,000 个 Token 时，工具结果和说明会变短；空间很小时只带最需要的工具，其余的生物知道名字，用 `info` 就能取来。不需要设置。
+- **空间。** KT 建议 32,000 个 Token 以上的上下文。Ollama：`OLLAMA_CONTEXT_LENGTH=32768`；llama.cpp：`-c 32768`；LM Studio：加载模型时的上下文长度；vLLM：`--max-model-len`。KT 会向服务器询问实际有多少（Ollama 给的常常远少于模型能用的），聊天里也会说明。少于 100,000 个 Token 时，工具结果和说明会变短；空间很小时只带最需要的工具，其余的生物知道名字，用 `info` 就能取来。不需要设置。请求太长时，Ollama 不报错就省略一部分，这时聊天里会说明；长的文字放进文件比较好。
 - **工具。** 服务器不让某个模型使用工具时，KT 让它用文字写出调用，效果会差一些，聊天里也会说明。llama.cpp：`--jinja`；vLLM：`--enable-auto-tool-choice`，加上模型的 `--tool-call-parser`；Ollama：选标有 *工具* 的模型。
 - **加载。** 服务器还在加载模型时，生物会等待，聊天里也会说明。回答的第一个字最多等一小时。
 

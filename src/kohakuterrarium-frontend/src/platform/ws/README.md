@@ -29,5 +29,8 @@ host and the login; everything else is one of these:
 - **Hidden pages** ask for nothing, but for what may ring: questions (`shell/waiting/notices.js`, every 30 s with
   notifications on) and results of Gems (`gems/notices/`, every minute).
 
+The feed also carries where the user is (`tellHere`, read by `features/attention/push/useHere.js`): whether this page is
+in front, and the sessions it shows. `api/push/` sends no notification to a device whose page is in front.
+
 Two windows are two pages: each has its own sockets, and both hear of a change from the server. ktui goes the same way
 (`builtins/ktui/remote.py`): the chat socket, the feed with one kind, and its own beat only without the feed.

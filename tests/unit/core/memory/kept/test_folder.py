@@ -6,6 +6,7 @@ import threading
 
 import pytest
 
+from kohakuterrarium.core.memory.kept import earlier
 from kohakuterrarium.core.memory.kept import folder as module
 from kohakuterrarium.core.memory.kept.folder import KeptFolder
 from kohakuterrarium.core.memory.ids import new_id
@@ -45,6 +46,28 @@ def _texts(folder):
 def test_a_folder_that_does_not_exist_has_no_notes_and_is_not_made(folder):
     assert folder.notes() == {}
     assert not folder.path.exists()
+
+
+def test_what_a_note_said_before_stays_within_bounds(folder, monkeypatch):
+    """Without a bound a note that grows all the time fills the disk, and a key that
+    the user took out of a note lies on in the folder."""
+    for number in range(30):
+        folder.change("plan", _set(f"text {number}"))
+    texts = [note.text for note in folder.earlier()["plan"].texts]
+    assert texts == [f"text {number}" for number in range(9, 29)]
+    folder.change("login", _set("password: hunter2hunter2", "login"))
+    folder.change("login", _set("in the safe", "login"))
+    folder.change("login", _set(None, "login"))
+    past = folder.earlier()["login"]
+    assert [note.text for note in past.texts] == ["in the safe"]
+    assert past.ended_by == "user" and set(_texts(folder)) == {"plan"}
+
+    monkeypatch.setattr(earlier, "MAX_BYTES", 5000)
+    monkeypatch.setattr(earlier, "MAX_NOTES", 2)
+    for name, size in (("log", 3000), ("log", 4000), ("log", 9000), ("log", 1)):
+        folder.change(name, _set("x" * size, name))
+    texts = [note.text for note in KeptFolder(folder.path).earlier()["log"].texts]
+    assert texts == ["x" * 9000] and len(folder.earlier()) == 2
 
 
 def test_notes_are_written_replaced_and_deleted(folder):

@@ -7,7 +7,7 @@ shown as waiting; it moves into the conversation when a turn takes it.
 import asyncio
 from typing import Any
 
-from kohakuterrarium.core.agent.tools.runtime_tools import _make_job_label
+from kohakuterrarium.core.jobs.label import make_job_label
 from kohakuterrarium.core.channel import quoted
 from kohakuterrarium.core.controller.context import format_events_for_context
 from kohakuterrarium.core.event_inbox import EventEnvelope
@@ -51,7 +51,7 @@ def _is_mail(event: TriggerEvent) -> bool:
 
 def _preview(kind: str, event: TriggerEvent, ctx: dict[str, Any]) -> str:
     if kind == "job":
-        return _make_job_label(event.job_id or "")[1]
+        return make_job_label(event.job_id or "")[1]
     raw = ctx.get("raw_content") if kind == "channel" else None
     if kind == "trigger" and event.notice is not None:
         raw = event.notice.metadata.get("content")

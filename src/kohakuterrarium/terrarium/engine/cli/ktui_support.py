@@ -13,7 +13,7 @@ from operator import attrgetter
 from pathlib import Path
 from types import ModuleType
 
-from kohakuterrarium.session.machines import MIRROR_FOLDER
+from kohakuterrarium.session.machines.holder import MIRROR_FOLDER
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.install.words import say as say_install
 from kohakuterrarium.utils.language import system_language
@@ -63,7 +63,7 @@ def ktui_too_old(module: ModuleType | None = None) -> str | None:
 
 # A title that every shell takes between double quotes as it is written.
 _TYPED_AS_IT_IS = re.compile(r"""(?![-@\s])[^"“”„$`\\!%^\r\n]{1,60}(?<!\s)""")
-_ONE_WORD = re.compile(r"[\w./\\:@~-]+")
+_ONE_WORD = re.compile(r"[\w./:@~-]+")
 
 
 def typed_session(path: Path, root: Path, title: str = "") -> str:

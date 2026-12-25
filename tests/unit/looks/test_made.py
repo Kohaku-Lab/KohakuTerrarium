@@ -51,14 +51,66 @@ def long_form(content: bytes) -> bytes:
         pytest.param(
             long_form(package({"still.png": STILL})), "zip_files", id="long-form"
         ),
-        pytest.param(package({"cat.png": STILL}), "nothing_known", id="other-names"),
-        pytest.param(package({"a/cat.model3.json": b"{}"}), "live2d", id="live2d"),
+        pytest.param(package({"cat.txt": b"x"}), "nothing_known", id="no-picture"),
+        pytest.param(
+            package({"a/cat.model3.json": b"{}", "a/texture_00.png": STILL}),
+            "live2d",
+            id="live2d",
+        ),
     ],
 )
 def test_a_package_that_is_of_no_use(content, code):
     with pytest.raises(LookFault) as refused:
         read_package(content)
     assert refused.value.code == code
+
+
+OTHER = drawing(box=(10, 10, 60, 90))
+
+
+@pytest.mark.parametrize(
+    "files, parts, unused",
+    [
+        pytest.param({"cat.png": STILL}, {"still": "cat.png"}, [], id="one-picture"),
+        pytest.param(
+            {"idle.gif": STILL, "a/wave.png": OTHER},
+            {"still": "idle.gif", "idle": "idle.gif", "act-1": "wave.png"},
+            [],
+            id="a-loop-for-the-still-one",
+        ),
+        pytest.param(
+            {
+                "still.png": STILL,
+                "\u958b\u5fc3.png": OTHER,
+                "b/\u958b\u5fc3.gif": STILL,
+            },
+            {"still": "still.png", "act-1": "\u958b\u5fc3.png"},
+            ["\u958b\u5fc3.gif"],
+            id="one-name-twice",
+        ),
+    ],
+)
+def test_every_picture_of_a_package_has_a_place(files, parts, unused):
+    found, left = read_package(package(files))
+    assert {part: name for part, (name, _) in found.items()} == parts
+    assert left == unused
+
+
+def test_a_look_of_one_picture_and_its_acts(tmp_path):
+    looks = MadeLooks([tmp_path])
+    draft = looks.drafts.begin(package({"cat.png": STILL}))["id"]
+    looks.drafts.put(draft, "act", "Glad.png", OTHER)
+    looks.drafts.put(draft, "act", "in the sun.png", STILL)
+    # The same name again is the same act.
+    looks.drafts.put(draft, "act", "in the sun.gif", drawing("GIF", 3))
+    look = looks.keep(draft, "Cat")
+    assert look["acts"] == {
+        "act-1": {"title": "Glad", "mood": "glad"},
+        "act-2": {"title": "in the sun", "mood": "idle"},
+    }
+    assert len(look["loops"]["act-2"]["ms"]) == 3
+    assert looks.picture("own-cat", "act-2").is_file()
+    assert looks.acts("own-cat") == {"Glad": "act-1", "in the sun": "act-2"}
 
 
 def test_only_the_known_names_of_a_package_are_read():
@@ -70,6 +122,7 @@ def test_only_the_known_names_of_a_package_are_read():
                 "__MACOSX/Cat/._still.png": b"x",
                 "still.webp": b"second",
                 "sleeping.exe": b"x",
+                "readme.txt": b"x",
             }
         )
     )
@@ -77,7 +130,7 @@ def test_only_the_known_names_of_a_package_are_read():
     # Unpacked it would be larger than a picture may be.
     assert found["work"][1].code == "heavy"
     assert set(found) == {"still", "work"}
-    assert unused == ["still.webp", "sleeping.exe"]
+    assert unused == ["still.webp", "sleeping.exe", "readme.txt"]
 
 
 @pytest.mark.parametrize(
@@ -129,9 +182,9 @@ def test_what_is_served_is_drawn_anew_and_a_name_is_never_a_path(tmp_path):
     looks = MadeLooks([tmp_path / "looks"])
     hidden = b"<script>alert(1)</script>"
     draft = looks.drafts.begin()["id"]
-    looks.drafts.put(draft, "still", "still.png", STILL + hidden)
     with pytest.raises(InvalidRequestError):
         looks.keep(draft, "Cat")
+    looks.drafts.put(draft, "still", "still.png", STILL + hidden)
     looks.drafts.put(draft, "work", "working.gif", drawing("GIF", 3) + hidden)
     look = looks.keep(draft, "../\u202e貓 Cat\n")
     assert (look["id"], look["name"]) == ("own-cat", "../貓 Cat")

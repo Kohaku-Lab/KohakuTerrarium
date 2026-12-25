@@ -11,7 +11,7 @@
          CSS ``zoom`` on ``<html>`` inflates relative to the visual
          viewport, which pushed the popover off-screen at zoom > 1.
          Drawer positions relative to the viewport itself. -->
-    <button type="button" class="model-pill" :class="{ 'is-disabled': !canPickModel }" :disabled="!canPickModel" :title="currentModel" @click="popoverVisible = !popoverVisible">
+    <button type="button" class="model-pill" :class="{ 'is-disabled': !canPickModel }" :disabled="!canPickModel" :title="currentModel" :aria-label="heardAs" aria-haspopup="dialog" :aria-expanded="popoverVisible" @click="popoverVisible = !popoverVisible">
       <span v-if="loading && !models.length" class="text-warm-400 kt-text-caption">{{ t("switcher.loadingModels") }}</span>
       <template v-else>
         <span class="flex items-center gap-x-2 min-w-0" :class="ctx.setting && 'flex-wrap'">
@@ -224,6 +224,10 @@ const currentParsed = computed(() => parseSelector(currentModel.value))
 const currentLabel = computed(() => {
   const { provider, name } = currentParsed.value
   return provider && name ? modelName(`${provider}/${name}`, models.value) : name
+})
+const heardAs = computed(() => {
+  const label = currentLabel.value || toValue(ctx.noModel) || t("switcher.noModel")
+  return [`${t("graph.field.model")}: ${label}`, currentVariationSummary.value].filter(Boolean).join(", ")
 })
 const currentVariationSummary = computed(() => {
   const entries = Object.entries(currentParsed.value.selections)

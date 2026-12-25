@@ -13,6 +13,7 @@ from urllib.parse import urlparse
 from kohakuterrarium.builtins.tools.files.read import MAX_IMAGE_BYTES, ReadTool
 from kohakuterrarium.builtins.tools.media.image_inputs import (
     is_pearl,
+    local_file,
     pearl_picture,
 )
 from kohakuterrarium.builtins.tools.registry import register_builtin
@@ -117,6 +118,12 @@ class VideoGenTool(BaseTool):
 
     def refresh_runtime_options(self, options: dict[str, Any]) -> None:
         self.model = str(options.get("model") or DEFAULT_GROK_VIDEO_MODEL)
+
+    def touches(
+        self, args: dict[str, Any], context: ToolContext | None = None
+    ) -> list[tuple[str, Any]]:
+        path = local_file(args.get("input_image"))
+        return [("read", path)] if path else []
 
     async def _execute(
         self, args: dict[str, Any], *, context: ToolContext | None = None, **kwargs: Any

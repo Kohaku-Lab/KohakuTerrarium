@@ -222,7 +222,7 @@ class SubAgentChannel(BaseChannel):
     async def send(self, message: ChannelMessage) -> None:
         """Send a message to the channel.
 
-        Emits a Wave B ``channel_backpressure`` callback (via
+        Emits a ``channel_backpressure`` callback (via
         :meth:`on_send` subscribers) if the bounded queue is full at
         call time — tells the session store the producer blocked.
         """

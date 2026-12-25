@@ -154,8 +154,8 @@ async def test_a_question_about_the_browser_names_the_controls_and_no_folder(wri
 @pytest.mark.parametrize(
     ("caller", "prompt"),
     [
-        ({}, "Allow tool: bash?"),
-        ({"subagent": "helper"}, "Allow tool: bash? (sub-agent helper)"),
+        ({}, "Allow it to run a command?"),
+        ({"subagent": "helper"}, "Allow it to run a command? (sub-agent helper)"),
     ],
 )
 async def test_the_prompt_names_who_asks_and_carries_the_whole_command(caller, prompt):

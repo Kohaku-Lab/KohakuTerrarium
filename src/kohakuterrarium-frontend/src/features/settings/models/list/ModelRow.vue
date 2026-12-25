@@ -13,7 +13,7 @@
       <span class="i-carbon-chevron-right shrink-0 text-warm-400" />
     </button>
     <div v-if="actions" class="absolute inset-y-0 right-10 hidden md:flex [@media(pointer:coarse)]:!hidden items-center gap-1 opacity-0 pointer-events-none group-hover/row:opacity-100 group-hover/row:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto">
-      <KButton v-if="!dimmed && !uses.includes('default')" size="sm" data-row-default @click="emit('use', 'default')">{{ t("settings.models.setAsDefault") }}</KButton>
+      <KButton v-if="!dimmed && !uses.includes('default')" size="sm" :aria-label="`${t('settings.models.setAsDefault')}: ${model.name}`" data-row-default @click="emit('use', 'default')">{{ t("settings.models.setAsDefault") }}</KButton>
       <ModelMenu :model="model" :uses="uses" :usable="!dimmed" @use="(kind) => emit('use', kind)" @duplicate="emit('duplicate')" @remove="emit('remove')" />
     </div>
   </div>

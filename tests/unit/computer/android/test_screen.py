@@ -160,6 +160,16 @@ async def test_what_no_keyboard_has_is_pasted(screen, android):
     assert "ClipboardOverlay" in android.phone.said[-1]
 
 
+async def test_text_without_a_field_is_told(screen, android, monkeypatch):
+    monkeypatch.setattr(screen_module.effect, "TYPED_S", 0.02)
+    typed = {"do": "type", "text": "ab"}
+    assert await screen.perform(typed) is None
+    android.phone.field = False
+    assert "no text field" in (await screen.perform(typed))["text"]
+    # a game takes it all the same
+    assert await told(android, 2) == [("text", "ab"), ("text", "ab")]
+
+
 async def test_scripts_run_in_the_shell_of_the_phone(screen, android):
     android.phone.scripts = {"fails": (3, "oh"), "endless": (-1, "begin")}
     run = {"do": "run", "code": "echo 'a'", "timeout": 60}

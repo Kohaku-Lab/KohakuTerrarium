@@ -26,7 +26,7 @@ class StatusCommand(BaseUserCommand):
     ) -> UserCommandResult:
         say = Say.to(context)
         if not context.agent:
-            return UserCommandResult(error=say("No agent context."))
+            return UserCommandResult(error=say("There is no creature here."))
 
         agent = context.agent
         model = agent.llm_identifier() or getattr(agent.llm, "model", "") or "unknown"

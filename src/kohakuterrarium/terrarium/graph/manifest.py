@@ -17,7 +17,7 @@ from kohakuterrarium.errors import (
     GraphManifestVersionError,
     SessionNotResumableError,
 )
-from kohakuterrarium.session.machines import NODE_KEY
+from kohakuterrarium.session.machines.holder import NODE_KEY
 from kohakuterrarium.session.moved import followed_meta
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.vault.io import read_values

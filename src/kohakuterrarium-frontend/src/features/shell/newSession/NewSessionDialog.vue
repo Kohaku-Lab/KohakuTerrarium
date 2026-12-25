@@ -3,7 +3,7 @@
     <section ref="panelEl" class="kt-tap kt-v2-float kt-v2-edge rounded-2xl border shadow-2xl grid overflow-hidden" :class="given ? 'w-[min(480px,100%)] max-h-full' : 'w-[min(860px,100%)] h-[min(640px,100%)] grid-cols-[216px_minmax(0,1fr)] max-sm:grid-cols-1 max-sm:grid-rows-[auto_minmax(0,1fr)]'" role="dialog" aria-modal="true" :aria-label="title">
       <nav v-if="!given" class="kt-v2-panel kt-v2-edge border-r max-sm:border-r-0 max-sm:border-b flex sm:flex-col gap-1 p-3">
         <h2 class="px-2 pb-2 kt-text-body font-semibold text-warm-800 dark:text-warm-100 max-sm:hidden">{{ t("lab.new.title") }}</h2>
-        <button v-for="m in MODES" :key="m.id" type="button" class="text-left px-2.5 py-2 rounded-lg flex items-start gap-2.5 max-sm:flex-1" :class="kind === m.id ? 'bg-iolite/12 text-iolite dark:text-iolite-light' : 'text-warm-700 dark:text-warm-200 hover:bg-warm-200/60 dark:hover:bg-warm-800'" :disabled="starting" :data-test="`new-mode-${m.id}`" @click="setMode(m.id)">
+        <button v-for="m in MODES" :key="m.id" type="button" class="text-left px-2.5 py-2 rounded-lg flex items-start gap-2.5 max-sm:flex-1" :class="kind === m.id ? 'bg-iolite/12 text-iolite dark:text-iolite-light' : 'text-warm-700 dark:text-warm-200 hover:bg-warm-200/60 dark:hover:bg-warm-800'" :aria-pressed="kind === m.id" :disabled="starting" :data-test="`new-mode-${m.id}`" @click="setMode(m.id)">
           <span :class="m.icon" class="mt-0.5 shrink-0" />
           <span class="min-w-0">
             <span class="block kt-text-body font-medium">{{ t(`lab.new.mode.${m.id}`) }}</span>
@@ -18,7 +18,7 @@
           <label class="flex flex-col gap-1">
             <span class="kt-text-body font-medium text-warm-600 dark:text-warm-300">{{ t("lab.new.name") }}</span>
             <div class="flex items-center gap-2">
-              <input v-model="name" :class="INPUT" class="h-9 flex-1 min-w-0 kt-text-body" :placeholder="namePlaceholder" data-test="new-name" />
+              <input v-model="name" :class="INPUT" class="h-9 flex-1 min-w-0 kt-text-body" :aria-label="t('lab.new.name')" :placeholder="namePlaceholder" data-test="new-name" />
               <button v-if="!given" type="button" :class="BUTTON" :title="t('lab.new.reroll')" data-test="new-reroll" @click="rerollName"><span class="i-carbon-shuffle" /></button>
             </div>
           </label>
@@ -35,7 +35,7 @@
 
           <div v-if="!silent && !given" class="flex flex-wrap items-center gap-2 kt-text-body">
             <span class="text-warm-500">{{ t("lab.new.openAfter") }}</span>
-            <div class="kt-v2-edge flex rounded-lg border overflow-hidden" role="radiogroup">
+            <div class="kt-v2-edge flex rounded-lg border overflow-hidden" role="radiogroup" :aria-label="t('lab.new.openAfter')">
               <button v-for="o in OPEN_MODES" :key="o" type="button" role="radio" :aria-checked="attachMode === o" class="h-7 px-3 whitespace-nowrap" :class="attachMode === o ? 'bg-iolite text-white' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-800'" :data-test="`new-open-${o}`" @click="attachMode = o">{{ t(`lab.new.open.${o}`) }}</button>
             </div>
           </div>
@@ -76,7 +76,7 @@ import { useI18n } from "@/platform/i18n/i18n"
  * Chat + inspector, or nothing to stay where they are.
  * `silent` hides that choice (the graph editor stays in view); with `initialConfig`
  * what to start is given (Studio's Run), and only its name, folder and machine are asked; `initialPwd` with the
- * working directory already chosen (a folder opened from the desktop). `started` fires once
+ * working directory already chosen (a folder opened from the desktop) on `initialNode`. `started` fires once
  * it runs with `{id, opened}`.
  */
 const props = defineProps({
@@ -84,6 +84,7 @@ const props = defineProps({
   silent: { type: Boolean, default: false },
   initialConfig: { type: String, default: "" },
   initialPwd: { type: String, default: "" },
+  initialNode: { type: String, default: "_host" },
   initialName: { type: String, default: "" },
   initialAttachMode: { type: String, default: "chat" },
 })
@@ -103,7 +104,7 @@ const tabs = useTabsStore()
 const given = props.initialConfig
 const title = given ? t("lab.new.run", { name: given.split(/[\\/]/).filter(Boolean).pop() }) : t("lab.new.title")
 const attachMode = ref(OPEN_MODES.includes(props.initialAttachMode) ? props.initialAttachMode : "chat")
-const session = useNewSession({ mode: props.mode, config: props.initialConfig, pwd: props.initialPwd, name: props.initialName, fixed: true })
+const session = useNewSession({ mode: props.mode, config: props.initialConfig, pwd: props.initialPwd, node: props.initialNode, name: props.initialName, fixed: true })
 const { mode: kind, name, namePlaceholder, onNode, pwd, nodeProjects, configPath, starting, error, canSubmit, setMode, setPwd, rerollName } = session
 
 async function submit() {

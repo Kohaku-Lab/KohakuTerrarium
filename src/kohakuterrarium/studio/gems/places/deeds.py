@@ -49,8 +49,7 @@ async def carry_out(door: ChatDoor, place: Place, post: Post) -> Outcome:
         )
         if not goes:
             return Outcome(NO_STICKER, failed=True)
-        waits = door.problem_of(place)
-        said.append(f"It waits: {waits.text}" if waits else f"{place.address} gets it.")
+        said.append(await door.outcome(place) or f"{place.address} gets it.")
         did.append(post.text)
     if place.kind == MINE:
         said.append("When that says it all, end your turn without a word.")

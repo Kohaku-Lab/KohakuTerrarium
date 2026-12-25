@@ -18,9 +18,9 @@ export default {
   "settings.modules.standing.browser.shared":
     "Works in the shared browser, with the logins from the settings.",
   "settings.modules.standing.browser.limited":
-    "Uses an empty browser of its own, because its network is limited. The logins from the settings do not count in it.",
+    "Uses an empty browser of its own, because its network is limited. The logins from the settings are not used there.",
   "settings.modules.standing.browser.own":
-    "Uses a browser of its own, as its options say. The logins from the settings do not count in it.",
+    "Uses a browser of its own, as its options say. The logins from the settings are not used there.",
   "settings.modules.standing.browser.apart":
     "Uses an empty browser of its own, because its account may not use the programs of the computer.",
   "settings.modules.standing.browser.closed": "The browser is not turned on.",

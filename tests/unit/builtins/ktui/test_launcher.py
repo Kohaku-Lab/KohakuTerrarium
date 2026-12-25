@@ -1,12 +1,14 @@
 """Unit tests for :mod:`kohakuterrarium.builtins.ktui.launcher`."""
 
 import asyncio
+import os
+import time
 
 import pytest
 from kohakutui import App
 
 import kohakuterrarium.builtins.ktui.launcher as mod
-from kohakuterrarium.builtins.ktui import servers, starting
+from kohakuterrarium.builtins.ktui import said_search, servers, starting
 from kohakuterrarium.cli.select.select import Runnable, RunnableGroup
 from kohakuterrarium.computer.desks import note_used
 from kohakuterrarium.computer.places import known
@@ -14,6 +16,7 @@ from kohakuterrarium.computer.places.protocol import Desk
 from kohakuterrarium.session.pearls.record import new_version
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.deletion import session_ids, waiting_copies
+from kohakuterrarium.studio.persistence.session_index.said import finding
 from tests.helpers.fake_computer import FakePlace
 from tests.helpers.waiting import wait_until
 
@@ -38,7 +41,7 @@ def test_only_a_server_on_this_machine_must_take_the_connection_at_once():
     assert waits["https://kt.example"] == 5
 
 
-def _saved(folder, name, files=()):
+def _saved(folder, name, files=(), said=("hello",)):
     path = folder / f"{name}.kohakutr"
     store = SessionStore(str(path))
     store.init_meta(name, "agent", "/p", "/w", ["ann"])
@@ -46,7 +49,8 @@ def _saved(folder, name, files=()):
         store.write_artifact(file, b"x" * 2048)
         pearl = new_version(file, "image", "Cat", file, media_type="image/png")
         store.append_event("ann", "pearl_version", pearl)
-    store.append_event("ann", "user_input", {"content": "hello"})
+    for text in said:
+        store.append_event("ann", "user_input", {"content": text})
     store.close()
     return path
 
@@ -158,6 +162,9 @@ async def test_what_can_be_started_stands_under_a_name_that_says_so(monkeypatch)
     assert await asyncio.wait_for(task, 5) is None
 
 
+KEYS = {"enter", "right", "esc", "ctrl+c", "down", "backspace"}
+
+
 @pytest.fixture
 async def choose(monkeypatch, tmp_path):
     """Opens the launcher on the sessions of ``tmp_path``; returns what the keys chose."""
@@ -173,7 +180,8 @@ async def choose(monkeypatch, tmp_path):
                 await wait_until(
                     lambda text=shown: text in "\n".join(app.screen()), what=shown
                 )
-                app.inject(*({"key": key} for key in keys))
+                given = (("key" if key in KEYS else "text", key) for key in keys)
+                app.inject(*(dict([pair]) for pair in given))
             return await asyncio.wait_for(task, 10)
         finally:
             app.stop()
@@ -198,3 +206,31 @@ async def test_one_that_is_open_elsewhere_says_so_and_the_list_stays(choose, tmp
         assert await choose(("hello", "enter"), said) is None
     finally:
         store.close()
+
+
+async def test_words_said_in_the_middle_find_a_session_and_the_place_is_shown(
+    choose, tmp_path, monkeypatch
+):
+    """Sessions that no search has read yet are read, one after the other."""
+    monkeypatch.setattr(finding, "_ROUND_SECONDS", 1e-6)
+    trace = "Traceback\n" + "  File x\n" * 900 + "TimeoutError: the walrus is late"
+    path = _saved(tmp_path, "s-long", said=["start", trace, *["go on"] * 9])
+    for n in range(5):
+        _saved(tmp_path, f"s-{n}", said=["start", f"a lamp {n}"])
+    found = ("the walrus is late", "enter")
+    assert await choose(("start", "late walrus"), found) == ("resume", str(path))
+    # Nothing is typed any more: every session is there again, as it was.
+    steps = ("start", "zebra"), ("no matches", *["backspace"] * 5)
+    assert await choose(*steps, ("recent", "esc")) is None
+
+
+async def test_the_list_stays_on_the_session_chosen_while_more_are_found(
+    choose, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(said_search, "PAUSE_SECONDS", 0.5)
+    talks = ["one lamp"], ["two lamps"], ["start", "a lamp in the attic", "thanks"]
+    for n, said in enumerate(talks):
+        path = _saved(tmp_path, f"s-{n}", said=said)
+        os.utime(path, (time.time() - 60 * n,) * 2)
+    steps = ("two lamps", "lamp", "down"), ("in the attic", "enter")
+    assert await choose(*steps) == ("resume", str(tmp_path / "s-1.kohakutr"))

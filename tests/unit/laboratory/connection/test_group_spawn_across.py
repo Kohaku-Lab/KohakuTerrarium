@@ -790,7 +790,7 @@ async def test_an_account_starts_creatures_only_where_it_has_a_folder(scout, tmp
         why = await refusal(
             lead, ADD, config_path=scout, machine="w2", pwd=str(tmp_path / "team")
         )
-        assert "not open to your account" in why
+        assert "our account cannot use this folder" in why
         child = await child_of(engines, lead, "w2", scout)
         assert child.agent.limits.refusal(str(tmp_path / "here"), "write")
         assert not child.agent.limits.refusal(str(there / "x"), "write")

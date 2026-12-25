@@ -2012,6 +2012,13 @@ describe("chat store — interrupted task handling", () => {
     expect(live.status).toBe("error")
     expect(live.result).toEqual(shown)
 
+    if (typeof output === "string") {
+      const other = { ...activity, job_id: "job_2", result: undefined, output }
+      chat._handleActivity("main", other)
+      const plain = chat._findToolPart("main", chat.messagesByTab.main, "bash", "job_2")
+      expect(plain.result).toEqual(shown)
+    }
+
     const start = { type: "processing_start" }
     const call = { type: "tool_call", name: "bash", call_id: "job_1", args: {} }
     const saved = { type: "tool_result", name: "bash", call_id: "job_1", error: "exit 2", output }
@@ -2766,7 +2773,7 @@ describe("chat store — resetForRouteSwitch", () => {
     expect(chat.sessionInfo.maxContext).toBe(0)
 
     // ``currentMessages`` getter must return an empty list — this is
-    // what ChatPanel reads, and the bug surfaced as "saved messages
+    // what the saved reader reads, and the bug surfaced as "saved messages
     // shown on a live instance" via this exact getter.
     expect(chat.currentMessages).toEqual([])
   })
@@ -3925,7 +3932,7 @@ describe("chat store — per-tab queued messages (Bug 3)", () => {
     expect(chat.queuedMessagesByTab.alice[0].queuedTab).toBe("alice")
     expect(chat.queuedMessagesByTab.bob).toBeUndefined()
 
-    // ``activeQueuedMessages`` is the view ChatPanel binds to. On
+    // ``activeQueuedMessages`` is the view the composer binds to. On
     // alice it surfaces the queued message; switching to bob hides it.
     expect(chat.activeQueuedMessages).toHaveLength(1)
     chat.activeTab = "bob"

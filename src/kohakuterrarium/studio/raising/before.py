@@ -13,6 +13,7 @@ from typing import Any
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.studio.editors.creature_files import own_files, state_of_files
 from kohakuterrarium.studio.editors.workspace.fs import creature_texts
+from kohakuterrarium.studio.editors.yaml.creature import InvalidConfig
 from kohakuterrarium.utils.file.atomic import (
     read_json,
     remove_file,
@@ -32,7 +33,16 @@ class Before:
         self._folder = folder
 
     def keep(self) -> str:
-        """Keep the files as they are now; the answer is their state."""
+        """Keep the files as they are now; the answer is their state.
+
+        A config that cannot be read is nothing to compare with: then nothing is kept,
+        and the answer is "".
+        """
+        try:
+            creature_texts(self._folder)
+        except InvalidConfig:
+            self.drop()
+            return ""
         state = state_of_files(self._folder)
         files = {
             path: base64.b64encode(data).decode("ascii")

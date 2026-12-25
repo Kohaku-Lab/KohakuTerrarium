@@ -7,6 +7,7 @@ from functools import partial
 from typing import Any
 
 from kohakuterrarium.core.controller.controller import Controller
+from kohakuterrarium.core.jobs.ending import Ending, ending_of
 from kohakuterrarium.core.jobs.executor import Executor
 from kohakuterrarium.core.memory.store import notes_of
 from kohakuterrarium.core.tools.dispatch import (
@@ -16,7 +17,6 @@ from kohakuterrarium.core.tools.dispatch import (
     start_tool_task,
 )
 from kohakuterrarium.core.tools.gate import is_tool_visible, tool_unavailable_message
-from kohakuterrarium.core.tools.output import render_content_text
 from kohakuterrarium.core.tools.results import call_end, put_results
 from kohakuterrarium.modules.plugin.base import PluginContext
 from kohakuterrarium.modules.plugin.calls import CallEnd, StopTurn
@@ -98,21 +98,22 @@ class ChildCalls:
 
     def _has_ended(self, job_id: str, event: ToolCallEvent, task: asyncio.Task) -> None:
         """Tell how a call ended, also one that nobody waits for any more."""
-        result = self._result(job_id, task)
-        kind, detail = "tool_done", render_content_text(result.output or "")
-        if not result.success:
-            kind = "tool_error"
-            detail = result.error or f"exit code {result.exit_code}"
+        ending = self._ending(job_id, task)
+        kind, detail = "tool_done", ending.text
+        if not ending.ok:
+            kind, detail = "tool_error", ending.error
         extra = {"call": job_id}
-        if change := result.metadata.get("change"):
+        if change := ending.metadata.get("change"):
             extra["change"] = change
         self._tell(kind, event.name, detail.strip()[:_PREVIEW_CHARS], extra)
-        if (ended := call_end("tool", event.name, event.args, result)) is not None:
+        if (ended := call_end("tool", event.name, event.args, ending)) is not None:
             self._ended.append(ended)
 
-    def _result(self, job_id: str, task: asyncio.Task) -> Any:
-        """The result of a task that is over; one cancelled early left it in the store."""
-        return self._executor.get_result(job_id) if task.cancelled() else task.result()
+    def _ending(self, job_id: str, task: asyncio.Task) -> Ending:
+        """The end of a task that is over; one cancelled early left it in the store."""
+        kept = task.cancelled()
+        result = self._executor.get_result(job_id) if kept else task.result()
+        return ending_of(job_id, result)
 
     async def collect(self) -> None:
         """Wait for the open calls and put their results into the conversation."""
@@ -140,8 +141,7 @@ class ChildCalls:
         ended, self._open = self._open, {}
         put_results(
             self._controller.conversation,
-            ended,
-            {job_id: self._result(job_id, call.task) for job_id, call in ended.items()},
+            [self._ending(job_id, call.task) for job_id, call in ended.items()],
             {job_id: call.call_id for job_id, call in ended.items()},
             native=any(call.call_id for call in ended.values()),
         )

@@ -19,7 +19,10 @@ from kohakuterrarium.api.deps import get_present_service
 from kohakuterrarium.api.restore_setting import auto_resume_enabled
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
-from kohakuterrarium.api.routes.persistence.coming_rows import is_back, is_restoring
+from kohakuterrarium.api.routes.persistence.lists.coming_rows import (
+    is_back,
+    is_restoring,
+)
 from kohakuterrarium.api.routes.persistence.resume.absent import (
     leave_to_user,
     missed_sessions,

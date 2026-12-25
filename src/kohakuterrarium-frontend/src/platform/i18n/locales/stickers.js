@@ -58,7 +58,7 @@ export default {
     "stickers.loading": "ダウンロード中",
     "stickers.away": "いまはスタンプを取得できません。",
     "stickers.again": "もう一度試す",
-    "stickers.failed": "ダウンロードできませんでした: {why}",
+    "stickers.failed": "ダウンロードできませんでした：{why}",
     "stickers.search": "言葉や名前で検索",
     "stickers.character": "描かれているキャラクター",
     "stickers.all": "すべて",
@@ -66,7 +66,7 @@ export default {
     "stickers.none": "合うスタンプがありません。",
     "stickers.pets": "魚とウーパールーパー",
     "stickers.gems": "スタンプ",
-    "stickers.gemsHint": "ときどき返事にひとつ添えます。",
+    "stickers.gemsHint": "ときどき回答にひとつ添えます。",
   },
   ko: {
     "stickers.title": "스티커",

@@ -12,12 +12,12 @@ WORDS = {
     "Your account is limited on this server and cannot run /{name}.": (
         "你的账号在这台服务器上受到限制，不能执行 /{name}。"
     ),
-    "No agent context.": "这里没有可用的生物。",
-    "no creature context": "这里没有可用的生物",
+    "There is no creature here.": "这里没有可用的生物。",
+    "no creature here": "这里没有可用的生物",
     "no focused creature": "没有选中生物",
     "No creature selected": "没有选中生物",
     "unknown creature: {name}": "没有这只生物：{name}",
-    "No agent / session store in context.": "这里没有生物，或没有保存的会话。",
+    "There is no creature here, or no saved session.": "这里没有生物，或没有保存的会话。",
     "Failed to parse arguments: {error}": "无法解析参数：{error}",
     "Working directory: {path}": "工作文件夹：{path}",
     "enabled": "已启用",
@@ -51,8 +51,8 @@ WORDS = {
     "Fork the current session into a new file": "将当前会话分支到新文件",
     "Show available commands": "显示可用命令",
     "List running jobs for the focused creature": "列出当前这只生物正在运行的任务",
-    "Show or change the memory: [name] | set <name> <text> | share <name> | keep <name> | delete <name> | clear | from <project>": (
-        "显示或修改记忆：[名称] | set <名称> <内容> | share <名称> | keep <名称> | delete <名称> | clear | from <项目>"
+    "Show or change the memory: [name] | set <name> <text> | share <name> | keep <name> | delete <name> | before <name> | back <name> [number] | clear | from <project>": (
+        "显示或修改记忆：[名称] | set <名称> <内容> | share <名称> | keep <名称> | delete <名称> | before <名称> | back <名称> [编号] | clear | from <项目>"
     ),
     "<name>": "<名称>",
     "<text>": "<内容>",
@@ -147,7 +147,7 @@ WORDS = {
     ),
     "{name}: no channels (single-creature setup?)": "{name}：没有频道（只有一只生物？）",
     "Channels for {name}:": "{name} 的频道：",
-    "listen: {channels}": "接收：{channels}",
+    "listen: {channels}": "收听：{channels}",
     "send:   {channels}": "发送：{channels}",
     "No jobs (executor unavailable)": "没有任务（这里不能运行任务）",
     "could not read jobs: {error}": "无法读取任务：{error}",
@@ -165,14 +165,14 @@ WORDS = {
     "Compaction not configured.": "没有配置压缩。",
     "Compaction already in progress.": "正在压缩中。",
     "Compaction already in progress": "正在压缩中",
-    "Compaction unavailable — no controller is bound to this creature.": (
+    "Cannot compact: this creature has no controller.": (
         "无法压缩：这只生物没有控制器。"
     ),
     "Compaction unavailable": "无法压缩",
     "Nothing to compact yet — the conversation is too short.": "还没有可压缩的内容，对话太短。",
     "Nothing to compact": "没有可压缩的内容",
     "Compaction ignored because another compact job is running.": (
-        "已有另一次压缩在进行，这次略过。"
+        "已有另一次压缩在进行，这次跳过。"
     ),
     "Compaction already running": "已在压缩",
     "Compaction was not triggered.": "没有开始压缩。",
@@ -195,12 +195,12 @@ WORDS = {
     ),
     "Exiting session.": "正在退出会话。",
     "Are you sure you want to exit this session?": "确定要退出这个会话吗？",
-    "This creature has no workspace controller.": "这只生物不能切换工作文件夹。",
+    "The working folder of this creature cannot be switched.": "这只生物不能切换工作文件夹。",
     "Working directory → {path}": "工作文件夹 → {path}",
     "The settings overlay needs a terminal. Here, open the Settings page of the app.": (
         "设置面板需要终端。在这里请打开应用的设置页。"
     ),
-    "Settings overlay is only available in the Rich CLI.\nUse `kt config` from the shell for the same mutations, or\nedit {files} directly.": (
+    "Settings overlay is only available in the Rich CLI.\nUse `kt config` from the shell for the same changes, or\nedit {files} directly.": (
         "设置面板只在 Rich CLI 里有。\n可以在命令行用 `kt config` 做同样的修改，或\n直接编辑 {files}。"
     ),
     "Settings overlay unavailable in this frontend": "这个界面没有设置面板",
@@ -209,8 +209,7 @@ WORDS = {
     ),
     "Failed to read system prompt: {error}": "无法读取系统提示词：{error}",
     "(system prompt is empty)": "（系统提示词为空）",
-    "The model was told of these parts beside its messages. They become "
-    "part of the sent prompt with the next compaction: {parts}": (
+    "The model was told about these parts along with its messages. They become part of the system prompt with the next compaction: {parts}": (
         "这些部分已经随消息告诉模型了，下次压缩时才会写进系统提示词：{parts}"
     ),
     # /help
@@ -221,13 +220,13 @@ WORDS = {
     "Submit message": "发送消息",
     "Insert newline": "换行",
     "Go on in a new line": "接着写下一行",
-    "Move in buffer (falls through to history at edges)": "在输入中移动（到头尾时改看历史）",
+    "Move in the input (at its start or end: through the history)": "在输入中移动（到头尾时改看历史）",
     "Force prev / next in history": "直接看上一条 / 下一条历史",
     "Reverse-incremental history search": "边输入边往回搜索历史",
     "Start / end of line": "行首 / 行尾",
     "Delete previous word": "删除前一个词",
-    "Kill to end / start of line": "剪切到行尾 / 行首",
-    "Yank (paste kill-ring)": "粘贴剪切的文字",
+    "Cut to end / start of line": "剪切到行尾 / 行首",
+    "Paste what was cut last": "粘贴剪切的文字",
     "Interrupt the running creature": "中断运行中的生物",
     "Clear input, or Ctrl+C again to interrupt": "清除输入，再按一次 Ctrl+C 就中断",
     "Quit": "退出",
@@ -248,8 +247,8 @@ WORDS = {
         "Rich CLI 模型选择（输入不带参数的 `/model` 打开）："
     ),
     "Move through the models": "在模型列表中移动",
-    "Cycle variation option on the hovered row": "切换所在行的变体选项",
-    "Switch which variation group is being cycled": "换另一组变体",
+    "Switch the variation of the selected row": "切换所在行的变体选项",
+    "Go to another group of variations": "换另一组变体",
     "Apply the selected model + variations": "应用选中的模型与变体",
     "Cancel": "取消",
     "TUI model picker (opens on `/model` with no args or F3):": (
@@ -257,10 +256,14 @@ WORDS = {
     ),
     # /memory
     "The memory is empty": "记忆是空的",
+    "'{words}' still stands in '{name}'": "“{words}”还出现在“{name}”",
+    "Deleted: {names}. /memory back <name> brings one back": "已删除：{names}。/memory back <名称> 可以找回",
+    "Nothing is known of what '{name}' said before": "不知道“{name}”以前写了什么",
+    "/memory back {name} [number] saves one of them again": "/memory back {name} [编号] 会重新存入其中一份",
     "There is no former project '{name}' here": "这里没有以前的项目“{name}”",
     "{name} had {n} kept notes, and its folder is gone. If it is this project "
     "under its former name: /memory from {name}": (
-        "{name} 有 {n} 则长期笔记，但它的文件夹已经不在了。如果它就是这个项目以前的名字：/memory from {name}"
+        "{name} 有 {n} 条长期笔记，但它的文件夹已经不在了。如果它就是这个项目以前的名字：/memory from {name}"
     ),
     "[{n} characters in all: /memory {name}]": "[共 {n} 个字符：/memory {name}]",
     "Not read, too large or no text: {files}": "没有读取（太大或不是文本）：{files}",
@@ -277,7 +280,7 @@ WORDS = {
     "Deleted kept note '{name}'": "已删除长期笔记“{name}”",
     "'{name}' is kept: later sessions have it too": "“{name}”会长期保留：之后的会话也有",
     "'{name}' is a team note: every creature of the graph has it": (
-        "“{name}”成为团队笔记：图中的每只生物都有"
+        "“{name}”成为团队笔记：同一关系图里的每只生物都有"
     ),
     "Deleted {n} note": "已删除 {n} 条笔记",
     "Deleted {n} notes": "已删除 {n} 条笔记",
@@ -301,7 +304,7 @@ WORDS = {
         "切换：/model <provider>/<name>（例如 /model codex/gpt-6.2-sol、/model openai/gpt-6.2-sol@reasoning=high）"
     ),
     "Switch Model": "切换模型",
-    "No agent context for model switching.": "这里没有可以切换模型的生物。",
+    "There is no creature here whose model could be switched.": "这里没有可以切换模型的生物。",
     "Switched to: {name}": "已切换到：{name}",
     "Model switched to {name}": "模型已切换为 {name}",
     # /module, /plugin, /tool_options
@@ -322,8 +325,8 @@ WORDS = {
     "{n} opt": "{n} 个选项",
     "(priority {n})": "（优先级 {n}）",
     "from {origin}": "来自 {origin}",
-    "No runtime-mutable options.": "没有运行时可改的选项。",
-    "{name} has no runtime-mutable options.": "{name} 没有运行时可改的选项。",
+    "No options that can be changed while running.": "没有运行时可改的选项。",
+    "{name} has no options that can be changed while running.": "{name} 没有运行时可改的选项。",
     "Options:": "选项：",
     "options:": "选项：",
     "unavailable: {value} — {reason}": "不能使用：{value} — {reason}",
@@ -332,7 +335,7 @@ WORDS = {
     "Plugin '{name}' disabled.": "已停用插件“{name}”。",
     "Tool '{name}' turned on.": "已启用工具“{name}”。",
     "Tool '{name}' turned off, for its sub-agents too.": "已停用工具“{name}”，它的子代理也不能用。",
-    "No {name} helper.": "这里没有 {name} 可用。",
+    "{name} is not available here.": "这里没有 {name} 可用。",
     "Reset all options on {name} to defaults.": "{name} 的选项已全部恢复默认。",
     "Cleared overrides on {name}.": "已清除 {name} 另外设置的选项。",
     "Unknown option {key!r} for {name}.": "{name} 没有 {key!r} 这个选项。",
@@ -352,7 +355,7 @@ WORDS = {
     "Select a plugin to toggle it, or use /plugin enable|disable <name>": (
         "选一个插件来切换，或用 /plugin enable|disable <name>"
     ),
-    "Tip: /module covers plugins + provider-native tools in one surface.": (
+    "Tip: /module covers plugins + provider-native tools in one place.": (
         "提示：/module 可以一起管理插件与供应商原生工具。"
     ),
     "This creature does not expose native_tool_options.": (
@@ -366,7 +369,7 @@ WORDS = {
     "Set {name}: {options}": "已设置 {name}：{options}",
     "Expected key=value, got {text!r}": "要写成 key=value，但写的是 {text!r}",
     "Missing key in {text!r}": "{text!r} 少了名称",
-    "No registry available.": "这里没有工具列表。",
+    "There is no list of tools here.": "这里没有工具列表。",
     "(defaults)": "（默认）",
     "No provider-native tools with editable options on this creature.": (
         "这只生物没有选项可改的供应商原生工具。"
@@ -380,7 +383,7 @@ WORDS = {
     "Tool: {name}": "工具：{name}",
     "(no editable options)": "（没有可改的选项）",
     # /skill
-    "No skill registry on this creature.": "这只生物不能使用技能。",
+    "This creature cannot use skills.": "这只生物不能使用技能。",
     "Unknown /skill subcommand: {name!r}. Use list / enable / disable / toggle / show.": (
         "/skill 没有这个子命令：{name!r}。可用：list / enable / disable / toggle / show。"
     ),
@@ -410,7 +413,7 @@ WORDS = {
     "{name} is already stopped": "{name} 已经停止",
     "stop failed: {error}": "无法停止：{error}",
     "Stopped {name}": "已停止 {name}",
-    "No trigger manager on this creature.": "这只生物不能使用触发器。",
+    "This creature cannot use triggers.": "这只生物不能使用触发器。",
     "Failed to list triggers: {error}": "无法列出触发器：{error}",
     "No active triggers.": "没有生效中的触发器。",
     "Active triggers ({n}):": "生效中的触发器（{n}）：",
@@ -459,16 +462,16 @@ WORDS = {
     "Drive created": "已创建驱力",
     "Drive woken": "已唤醒驱力",
     "Drive paused": "已暂停驱力",
-    "Drive resumed": "已继续驱力",
+    "Drive resumed": "已恢复驱力",
     "Drive cancelled": "已取消驱力",
-    "No drives in this graph.": "这个图里没有驱力。",
+    "No drives in this graph.": "这个关系图里没有驱力。",
     "no such drive: {name}": "没有这个驱力：{name}",
     "recorded progress on {name}": "已记录 {name} 的进度",
-    "/drives needs a running terrarium service; none is available in this context": (
+    "/drives needs a running terrarium; there is none here": (
         "/drives 需要运行中的生态瓶，这里没有"
     ),
     "/drives has no focused creature to act on": "/drives 没有可以操作的生物",
-    "this mutation needs --revision N; run /drives show <id> to read it": (
+    "this change needs --revision N; run /drives show <id> to read it": (
         "这项更改需要 --revision N，用 /drives show <id> 查看"
     ),
     "--{name} must be an integer, got {value!r}": "--{name} 必须是整数，写的是 {value!r}",
@@ -494,14 +497,14 @@ WORDS = {
     "completion": "完成方式",
     "Drive completed": "驱力已完成",
     "Drive assigned to {name}": "驱力已交给 {name}",
-    "No live drives with a goal in this graph.": "这个图里没有进行中、有目标的驱力。",
+    "No live drives with a goal in this graph.": "这个关系图里没有进行中、有目标的驱力。",
     "No live drive with a goal for this creature.": "这只生物没有进行中、有目标的驱力。",
-    "list shows live drives with a goal in the graph; show <id> can display finished ones too; actions without an id select an eligible live drive on the focused creature; resume wakes a manual drive for its next turn, and resume <id> starts a cancelled one again": "list 列出图中进行中、有目标的驱力；show <id> 也能看已结束的；没有给 id 时，会选当前这只生物身上适用的驱力；resume 让手动的驱力再进行一轮，resume <id> 会重新开始已取消的驱力",
-    "/goal needs a running terrarium; none is available in this context": (
+    "list shows live drives with a goal in the graph; show <id> can display finished ones too; actions without an id select an eligible live drive on the focused creature; resume wakes a manual drive for its next turn, and resume <id> starts a cancelled one again": "list 列出关系图中进行中、有目标的驱力；show <id> 也能看已结束的；没有给 id 时，会选当前这只生物身上适用的驱力；resume 让手动的驱力再进行一轮，resume <id> 会重新开始已取消的驱力",
+    "/goal needs a running terrarium; there is none here": (
         "/goal 需要运行中的生态瓶，这里没有"
     ),
     "/goal has no focused creature to act on": "/goal 没有可以操作的生物",
-    "/goal principal must be a user actor": "/goal 只能由用户执行",
+    "only the user can use /goal": "/goal 只能由用户执行",
     "note: {text}": "附注：{text}",
     "autonomy=manual: one turn now; /goal resume wakes the next": (
         "autonomy=manual：现在进行一轮，用 /goal resume 进行下一轮"
@@ -521,7 +524,7 @@ WORDS = {
     "Resumed by {who}": "由{who}继续",
     "Started again by {who}": "由{who}重新开始",
     "Set to wait by {who}": "由{who}设为等待",
-    "Blocked by {who}": "由{who}标为受阻",
+    "Blocked by {who}": "由{who}标为卡住",
     "Paused by {who}": "由{who}暂停",
     "Completed by {who}": "由{who}完成",
     "Marked as failed by {who}": "由{who}标为失败",
@@ -537,7 +540,7 @@ WORDS = {
     "{n} wakes pending:": "{n} 次唤醒待执行：",
     "Next check in {time}.": "{time} 后再检查。",
     "Next check now.": "现在就检查。",
-    "About to ask the agent whether the task is finished.": "即将询问生物任务是否完成。",
+    "About to ask the agent whether the task is finished.": "即将询问生物：任务完成了吗？",
     "Nothing is scheduled.": "没有任何计划。",
     "in {time}": "{time} 后",
     "{time} overdue": "已过 {time}",
