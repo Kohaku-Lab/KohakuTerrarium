@@ -242,6 +242,14 @@ def is_gone(entry: Any) -> bool:
     )
 
 
+def is_shown(entry: Any) -> bool:
+    """Whether a list that a user reads has ``entry`` of a manifest: it is not gone, and
+    does not say ``listed: false``."""
+    return not is_gone(entry) and not (
+        isinstance(entry, dict) and entry.get("listed") is False
+    )
+
+
 def get_package_modules(package_name: str, module_type: str) -> list[dict]:
     """Get modules of a specific type from a package manifest, without those that are gone.
 

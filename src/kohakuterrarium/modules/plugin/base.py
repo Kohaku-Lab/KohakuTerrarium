@@ -494,9 +494,9 @@ class BasePlugin(UIOwnerMixin):
     applies_to: dict[str, list[str]] = {}
     # Renderer ids whose attach or detach changes get_prompt_content.
     prompt_renderers: frozenset[str] = frozenset()
-    # The one thing that several plugins are to the user, shown as one entry with a
-    # switch for each of them; a group without words in KT is called by this name.
-    group: str = ""
+    # How lists of plugins show it: an entry of its own, not at all (``False``), or the
+    # name of a group of plugins that are one entry with a switch for each.
+    listed: bool | str = True
     # Its place among the switches of that entry, the lowest first.
     group_order: int = 0
     # Where the settings page has what this plugin needs: ``section`` or ``section/card``;

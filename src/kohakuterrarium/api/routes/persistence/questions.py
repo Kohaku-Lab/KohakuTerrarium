@@ -10,7 +10,7 @@ from typing import Any
 
 from fastapi import Depends
 
-from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.deps import get_command_authority, get_service
 from kohakuterrarium.api.routes.persistence.saved_parts import (
     member_files_or_404,
     read_part,
@@ -18,9 +18,11 @@ from kohakuterrarium.api.routes.persistence.saved_parts import (
 from kohakuterrarium.api.routes.persistence.summary_edit import change_session
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
+from kohakuterrarium.studio.attach.asked_away import decline_away, find_asked_away
 from kohakuterrarium.studio.node.sessions.news import tell_asked
 from kohakuterrarium.studio.persistence.live import ask_live, written_elsewhere
 from kohakuterrarium.studio.sessions.questions import decline_saved, since_asked_at
+from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
 router = Router()
@@ -57,8 +59,15 @@ async def decline_question(
     question: str,
     service: TerrariumService = Depends(get_service),
     folders: SessionFolders = Depends(get_session_folders),
+    authority: CommandAuthority = Depends(get_command_authority),
 ) -> dict[str, Any]:
-    """End an open question with "no, or not now"; a session that sleeps is not started."""
+    """End an open question with "no, or not now"; a session that sleeps is not started.
+
+    One of a machine that is away hears it when it is back.
+    """
+    if away := await find_asked_away(service, question):
+        await decline_away(service, away, authority)
+        return {"declined": question}
     path = await asyncio.to_thread(folders.exact, session_name)
     there = path and await asyncio.to_thread(written_elsewhere, service, path)
     operation = "sessions.decline_question"

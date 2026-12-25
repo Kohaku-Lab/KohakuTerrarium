@@ -1,5 +1,7 @@
 """Define slash-command layers, results, contexts, and serializable UI payloads."""
 
+import time
+
 from abc import abstractmethod
 from dataclasses import dataclass, field
 from enum import Enum
@@ -81,6 +83,8 @@ class UserCommandResult:
     consumed: bool = True
     error: str | None = None
     data: dict[str, Any] | None = None
+    # When the command was given, which is before all that it did; None is unknown.
+    given_at: float | None = None
 
     @property
     def success(self) -> bool:
@@ -144,12 +148,16 @@ class BaseUserCommand:
     async def execute(
         self, args: str, context: UserCommandContext
     ) -> UserCommandResult:
+        given_at = time.time()
         try:
-            return await self._execute(args, context)
+            result = await self._execute(args, context)
         except WorkspaceMoveError:
             raise
         except Exception as e:
-            return UserCommandResult(error=str(e))
+            result = UserCommandResult(error=str(e))
+        if isinstance(result, UserCommandResult):
+            result.given_at = given_at
+        return result
 
     @abstractmethod
     async def _execute(

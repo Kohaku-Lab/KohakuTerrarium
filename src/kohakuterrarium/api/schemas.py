@@ -246,6 +246,8 @@ class SlashCommand(BaseModel):
     command: str  # Command name excludes the leading slash.
     args: str = ""  # Unparsed argument text follows the command name.
     language: str = DEFAULT  # The answer is in this language.
+    # The line a person typed, when its answer is to stay in the session.
+    typed: str = ""
 
 
 class FileWrite(BaseModel):

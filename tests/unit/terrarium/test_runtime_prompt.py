@@ -184,15 +184,18 @@ class TestBuildRuntimeGraphSection:
             assert "## Your team" in root and "You are privileged" in root
             assert "Each child may have up to 16 below it." in root
             assert "may live below you" not in root
+            assert "created you" not in root
             lead = section("lead")
             assert "the others are" in lead
             assert "Up to 16 creatures may live below you" in lead
-            assert "created you" not in lead
+            assert lead.count("`root` created you: `group_send` it your result") == 1
+            assert "Ask it when" not in lead
             assert "may have up to 4 below it." in section("kid")
 
             t.get_creature("kid").spawn = SpawnConfig(limit=0)
             kid = section("kid")
-            assert kid.count("`lead` created you. Ask it when") == 1
+            assert kid.count("`lead` created you: `group_send` it your result") == 1
+            assert "Ask it when the work needs another creature." in kid
             assert "one-shot work" not in kid and "are your team" not in kid
             assert "You may join any open channel" in kid
         finally:

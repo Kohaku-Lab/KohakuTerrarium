@@ -270,7 +270,6 @@ def test_a_session_whose_helper_works_on_another_machine(tmp_path, browser):
             small = browser.new_page(
                 viewport={"width": 390, "height": 844}, locale="en-US"
             )
-            small.goto(f"{server.url}/?open=history")
             _answers_while_it_is_away(page, small, server)
         finally:
             for process in there:
@@ -283,8 +282,21 @@ def test_a_session_whose_helper_works_on_another_machine(tmp_path, browser):
 
 
 def _answers_while_it_is_away(page, small, server) -> None:
-    """Allow in ``page`` what bay asks; a page opened later has the answer too."""
+    """Find in every list what bay asks and allow it in ``page``; the phone hears of it."""
     later = re.compile("desk gets the answer once it is back")
+
+    def asked() -> list:
+        [row] = server.get("/api/sessions/open")
+        return [row["to_decide"], *(one["away_at"] for one in row["questions"])]
+
+    wait_until_sync(lambda: asked() == [1, "desk"], what="the question in the list")
+    small.goto(f"{server.url}/?tabs=waiting")
+    small.locator("[data-test=waiting-later]:visible").get_by_text(later).wait_for(
+        timeout=SHOWN
+    )
+    _looks(small, "away-phone-list")
+    small.goto(f"{server.url}/?open=history")
+    small.locator("[data-test=history-waits]:visible").wait_for(timeout=SHOWN)
     small.locator("[data-test^='history-row-']:visible").click(timeout=SHOWN)
     small.get_by_text("bay", exact=True).last.click(timeout=SHOWN)
     small.locator("[data-test=prompt-later]:visible").get_by_text(later).wait_for(
@@ -308,10 +320,9 @@ def _answers_while_it_is_away(page, small, server) -> None:
     page.reload()
     waits.wait_for(timeout=SHOWN)
     _looks(page, "away-answered")
-    # Another device learns of it when its page is looked at again.
-    small.evaluate("() => document.dispatchEvent(new Event('visibilitychange'))")
     small.get_by_text(later).first.wait_for(state="hidden", timeout=SHOWN)
     _looks(small, "away-phone-answered")
+    assert asked() == [0]
     small.close()
 
 

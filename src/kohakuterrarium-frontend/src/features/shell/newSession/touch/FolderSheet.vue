@@ -35,7 +35,7 @@
     </div>
     <template #footer>
       <button type="button" class="w-full min-h-[46px] px-4 rounded-[11px] bg-iolite text-white active:bg-iolite-shadow text-[15.5px] font-medium flex items-center justify-center whitespace-nowrap disabled:opacity-40" :disabled="!target" data-test="new-folder-use" @click="$emit('pick', target)">
-        <span class="truncate">{{ target ? t("touch.new.use", { name: nameOf(target) }) : t("touch.new.pickFolder") }}</span>
+        <span class="truncate">{{ target ? t(title ? "studio.picker.use" : "touch.new.use", { name: nameOf(target) }) : t("touch.new.pickFolder") }}</span>
       </button>
     </template>
   </AppSheet>
@@ -60,6 +60,7 @@ const props = defineProps({
   initial: { type: String, default: "" },
   projects: { type: Array, default: () => [] },
   node: { type: String, default: "_host" },
+  /** What the folder is for, when it is not the one to work in. */
   title: { type: String, default: "" },
   depth: { type: Number, default: 2 },
 })

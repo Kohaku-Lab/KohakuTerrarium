@@ -87,6 +87,7 @@ from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
 from kohakuterrarium.laboratory.adapters.terrarium.session import (
     TerrariumSessionAdapter,
 )
+from kohakuterrarium.mcp_server.records import write_json
 from kohakuterrarium.packages import bundled
 from kohakuterrarium.packages import locations as _pkg_locations
 from kohakuterrarium.session.pearls.record import new_version, publish_version
@@ -1362,6 +1363,8 @@ def _a_phone_uses_this_computer(app, folder):
     """Open the home network, pair, work, be removed, and close; over real sockets."""
     base = "/api/remote-access"
     remote = app.state.remote_access
+    # Any free port: after the end nobody else answers at the address.
+    write_json(folder / "remote-access" / "home.json", {"port": 0})
     remote._ways["home"] = HomeWay(folder / "remote-access", lambda: "127.0.0.1")
     creature = folder / "probe"
     creature.mkdir()
