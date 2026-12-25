@@ -1,6 +1,6 @@
-"""Unit tests for ``kohakuterrarium.browser.images``: PNG / JPEG size and type."""
+"""Unit tests for ``kohakuterrarium.browser.page.images``: PNG / JPEG size and type."""
 
-from kohakuterrarium.browser.images import (
+from kohakuterrarium.browser.page.images import (
     DOWNSCALE_MIN_SIDE,
     downscale,
     image_size,

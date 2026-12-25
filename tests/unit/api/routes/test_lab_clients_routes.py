@@ -9,7 +9,7 @@ from fastapi import FastAPI
 
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.deps import set_service
-from kohakuterrarium.api.routes import lab_clients
+from kohakuterrarium.api.routes.machines import clients as lab_clients
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
 from tests.helpers.node_link import WORKER, node_under_test
 from tests.helpers.waiting import wait_until

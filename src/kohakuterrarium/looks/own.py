@@ -8,7 +8,7 @@ from functools import cache
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.utils.language import system_language
+from kohakuterrarium.utils.wording.language import system_language
 
 LOOKS = Path(__file__).parent / "looks.json"
 SMALL = Path(__file__).parent / "small"

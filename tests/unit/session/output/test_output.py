@@ -5,10 +5,10 @@ import threading
 
 import pytest
 
-from kohakuterrarium.core.agent.turn.startup_output import StartupOutput
 from kohakuterrarium.core.conversation.conversation import Conversation
-from kohakuterrarium.core.event_inbox import EventEnvelope
 from kohakuterrarium.core.events import EventType, TriggerEvent
+from kohakuterrarium.core.incoming.inbox import EventEnvelope
+from kohakuterrarium.core.incoming.startup_output import StartupOutput
 from kohakuterrarium.core.scratchpad import Scratchpad
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.session.history.replay import replay_conversation

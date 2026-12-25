@@ -15,13 +15,13 @@ import pytest
 
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
-from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
-    TerrariumRuntimeAdapter,
-)
-from kohakuterrarium.laboratory.identity_cache import IdentityCache, IdentityNotFound
 from kohakuterrarium.llm.presets.store import clear_remote_presets
 from kohakuterrarium.llm.profiles.backends import clear_remote_backends
 from kohakuterrarium.llm.profiles.resolve import get_profile
+from kohakuterrarium.machines.answers.terrarium.runtime import (
+    TerrariumRuntimeAdapter,
+)
+from kohakuterrarium.machines.identity_cache import IdentityCache, IdentityNotFound
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 from kohakuterrarium.terrarium.engine.engine import Terrarium

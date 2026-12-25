@@ -1,4 +1,4 @@
-"""Unit tests for :mod:`kohakuterrarium.laboratory.adapters._worker_session`."""
+"""Unit tests for :mod:`kohakuterrarium.machines.answers._worker_session`."""
 
 import asyncio
 import contextlib
@@ -12,17 +12,17 @@ import pytest
 
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
-from kohakuterrarium.laboratory.adapters import _worker_session
-from kohakuterrarium.laboratory.adapters._worker_session import (
+from kohakuterrarium.machines.answers import _worker_session
+from kohakuterrarium.machines.answers._worker_session import (
     WorkerSessionAttacher,
 )
-from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
+from kohakuterrarium.machines.answers.terrarium.runtime import (
     TerrariumRuntimeAdapter,
 )
-from kohakuterrarium.laboratory.adapters.terrarium.session import (
+from kohakuterrarium.machines.answers.terrarium.session import (
     TerrariumSessionAdapter,
 )
-from kohakuterrarium.session.resume.target import SUCCESSOR_KEY, resolve_resume_path
+from kohakuterrarium.session.readonly.target import SUCCESSOR_KEY, resolve_resume_path
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.sync import SessionMirrorWriter
 from kohakuterrarium.terrarium import Terrarium

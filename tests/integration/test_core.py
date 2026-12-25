@@ -36,7 +36,7 @@ from typing import Callable
 import pytest
 from PIL import Image
 
-import kohakuterrarium.core.agent.history.message_history as branch_history
+import kohakuterrarium.session.conversation.message_history as branch_history
 import kohakuterrarium.core.compact.writing as compact_writing
 import kohakuterrarium.core.agent.tools.dispatch as tools_dispatch
 import kohakuterrarium.core.jobs.call_order as call_order
@@ -52,7 +52,7 @@ from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.agent.turn.requests import cut_off_slip
 from kohakuterrarium.core.compact.words import with_words
 from kohakuterrarium.core.compact.window import note_request, record_prompt_usage
-from kohakuterrarium.core.conversation.continuation import (
+from kohakuterrarium.session.conversation.continuation import (
     live_branch_path,
     load_persisted_branch_view,
     persist_branch_view,
@@ -91,7 +91,7 @@ from kohakuterrarium.llm.media.reference import session_media_path
 from kohakuterrarium.llm.base import NativeToolCall
 from kohakuterrarium.llm.codex.format import to_responses_input
 from kohakuterrarium.core.token_ledger import ledger_for
-from kohakuterrarium.llm.profiles.compact_model import set_compact_model
+from kohakuterrarium.llm.profiles.compaction.model import set_compact_model
 from kohakuterrarium.llm.recovery.errors import drop_last_tool_round
 from kohakuterrarium.session.pearls.record import image_pearl_id
 from kohakuterrarium.session.resume import resume as resume_history
@@ -104,7 +104,7 @@ from kohakuterrarium.session.resume.images import (
     MissingResumeImagesWarning,
 )
 from kohakuterrarium.session.resume.resume import resume_agent
-from kohakuterrarium.session.resume.build import build_conversation
+from kohakuterrarium.session.conversation.build import build_conversation
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.readonly.reader import SessionReader
 from kohakuterrarium.skills.registry import Skill

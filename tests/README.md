@@ -255,7 +255,7 @@ not the behaviour: rewrite it against the behaviour, or delete it.
    integration tests are meaningful: they pin the real contract between
    layers, not a parallel test-only wiring. (Concretely: the
    `laboratory/` integration test builds `MultiNodeTerrariumService`
-   exactly as `cli/serve.py` does, not a hand-wired host/client rig.)
+   exactly as `cli/serve/serve.py` does, not a hand-wired host/client rig.)
 
 4. **No global state leaks.** Tests that mutate a module-global registry
    (`api.deps._service`, `llm.profiles.api_keys._resolver`, …) must snapshot +
@@ -292,7 +292,7 @@ Each mirrors how the **real consumer** drives that folder.
 | `test_bootstrap.py` | `bootstrap/` | `Agent.from_path` on a real on-disk config → every factory fires → run a turn proving the wiring is live | `terrarium/factory.py`, `core/agent.py.__init__` |
 | `test_session.py` | `session/` | init store → creature writes events → record turns → read back → close → resume → verify → memory search → fork → migration | `terrarium/persistence.py`, `studio/sessions/lifecycle.py`, `session/resume/resume.py` |
 | `test_terrarium.py` | `terrarium/` | build graph → add creatures → wire channels → broadcast → privileged node mutates → auto-merge/split → session lineage → hot-plug → recipe apply: driven through `LocalTerrariumService` | `studio/sessions/lifecycle.py` |
-| `test_laboratory.py` | `laboratory/` | real host+client over `InProcTransport`, wired as `cli/serve.py` does → `MultiNodeTerrariumService` → spawn-on-worker → remote chat → remote ops → deploy → session sync | `cli/serve.py` boot dispatch, `api/deps.py` |
+| `test_laboratory.py` | `laboratory/` | real host+client over `InProcTransport`, wired as `cli/serve/serve.py` does → `MultiNodeTerrariumService` → spawn-on-worker → remote chat → remote ops → deploy → session sync | `cli/serve/serve.py` boot dispatch, `api/deps.py` |
 | `test_studio.py` | `studio/` | `Studio` façade → catalog → editors create workspace creature → sessions start+chat → persistence save/resume/fork → identity → attach | `api/routes/*`, `cli/*` |
 | `test_api.py` | `api/` | `create_app()` + `TestClient` → create session → WS chat → settings → history → hot-plug → save/resume → delete | frontend `platform/api/api.js` call sequence |
 | `test_modules.py` | `modules/` | load real plugin/tool/trigger/subagent/output/user_command modules into a real `Agent` → exercise each protocol through a real turn | `bootstrap/*` loads, `core/agent_*` invokes |
@@ -302,7 +302,7 @@ Each mirrors how the **real consumer** drives that folder.
 | `test_mcp.py` | `mcp/` | real in-process stdio MCP server → connect → list → call → disconnect, cross-task as `core/agent/mcp.py` drives it | `core/agent/mcp.py` |
 | `test_compose.py` | `compose/` | build real `>>` / `&` / `\|` / `*` pipelines over engine-backed runnables and run them | user code (compose is a public API) |
 | `test_serving.py` | `serving/` | `KohakuManager` + `AgentSession` → create session → stream chat → lifecycle | `api/`, `compose/` |
-| `test_packages.py` | `packages/` | install a local package → list → info → resolve a `pkg:` ref → uninstall | `cli/packages.py`, `terrarium/config.py` |
+| `test_packages.py` | `packages/` | install a local package → list → info → resolve a `pkg:` ref → uninstall | `cli/packages/packages.py`, `terrarium/config.py` |
 | `test_browser.py` | `browser/` | a real `Agent` from an on-disk config with the `browser` plugin and a native-tool-call `ScriptedLLM`, against the loopback fixture site through real Chromium and the real proxy → navigate → snapshot → act batch + delta → dialog → new tab → upload → download → screenshot → eval → blocked egress → stale ref → interrupt → runtime disable / enable → stop, no Chromium left; and a second workflow with no plugin and no agent: a session reads pages under an external check → refused redirect and loopback URL → download-only URL → `async with` exit, no Chromium left → the one-shot `read_page` | `builtins/plugins/browser/plugin.py` + the `browser_*` tools, toggled via `terrarium/creature/ops.py`; a component such as `web_fetch` using `kohakuterrarium.browser` directly |
 | `test_llm.py` | `llm/` | define profiles/presets → save/load the store → resolve a provider config → build tool schemas + messages → api-key round-trip (live providers excluded) | `bootstrap/llm.py` |
 
@@ -372,12 +372,12 @@ Covered by e2e where possible, manual testing otherwise.
 | `cli/` | argparse + interactive prompts; covered by e2e for the resumable paths |
 | `builtins/cli_rich/`, `builtins/tui/` | Rich / Textual terminal UI; visual |
 | `llm/openai/provider.py`, `llm/codex/`, `llm/litellm_provider.py` | Need a live provider |
-| `terrarium/engine/cli/tui.py`, `terrarium/engine/cli/rich.py` | How it looks; what it does is in `tests/integration/test_terminal_run.py` |
+| `terminal/launch/tui.py`, `terminal/launch/rich.py` | How it looks; what it does is in `tests/integration/test_terminal_run.py` |
 | `studio/node/attach/pty/posix.py`, `studio/node/attach/pty/windows.py`, `studio/node/attach/pty/router.py` | Platform-specific PTY backends, gated at import |
 | `studio/identity/codex/oauth.py` | 3rd-party OAuth flow |
 | `session/search/embedding.py` (non-deterministic embedders) | 3rd-party model dependency |
 | `laboratory/_internal/transport/ws.py` | `websockets` library: `InProcTransport` is the test transport |
 | `builtins/inputs/cli*.py`, `builtins/inputs/tui*.py`, `builtins/outputs/*` (terminal/audio) | CLI / TUI / audio UI |
 | `serving/web.py` (the pywebview / uvicorn boot path) | Desktop bundling, manual test only |
-| `browser/driver.py` (without Chromium) | The only module that imports Playwright; covered by the browser-backed tests, which skip where Playwright's Chromium is missing (CI's `test` matrix; the `test-browser` job runs them) |
+| `browser/driver/playwright.py` (without Chromium) | The only module that imports Playwright; covered by the browser-backed tests, which skip where Playwright's Chromium is missing (CI's `test` matrix; the `test-browser` job runs them) |
 | `api/main.py`, `__briefcase__.py` | Server / bundler entry points: module-level side effects only |

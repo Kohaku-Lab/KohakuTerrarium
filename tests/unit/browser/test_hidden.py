@@ -8,8 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from kohakuterrarium.browser import snapshot as snap
-from kohakuterrarium.browser.hidden import (
+from kohakuterrarium.browser.page import snapshot as snap
+from kohakuterrarium.browser.page.hidden import (
     MAX_STRING_CHARS,
     PROBE_CLIP_CHARS,
     PROBE_JS,

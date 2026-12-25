@@ -1,4 +1,4 @@
-"""Unit tests for :mod:`kohakuterrarium.serving.loop_watchdog`.
+"""Unit tests for :mod:`kohakuterrarium.hosting.loop_watchdog`.
 
 A planted stall holds the loop until the watchdog has logged it. Tests that plant
 a finished stall use a threshold of ``WAIT``, so the machine adds none of its own.
@@ -17,9 +17,9 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from kohakuterrarium.serving import loop_watchdog
+from kohakuterrarium.hosting import loop_watchdog
 from kohakuterrarium.errors import HeldUpError
-from kohakuterrarium.serving.loop_watchdog import LoopWatchdog, WatchdogSettings
+from kohakuterrarium.hosting.loop_watchdog import LoopWatchdog, WatchdogSettings
 from kohakuterrarium.utils.loop_steps import KT_FOLDER, Part, in_steps
 from tests.helpers.waiting import wait_until_sync
 

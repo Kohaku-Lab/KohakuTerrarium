@@ -5,8 +5,8 @@ import os
 import sys
 
 from kohakuterrarium.cli.words import say
-from kohakuterrarium.serving.at_login.server import ServerStart
-from kohakuterrarium.serving.running_server import start_options
+from kohakuterrarium.hosting.at_login.server import ServerStart
+from kohakuterrarium.hosting.running_server import start_options
 from kohakuterrarium.utils.config_dir import config_path, with_home
 
 _ON = "kt serve at-login on"

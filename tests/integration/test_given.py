@@ -22,8 +22,8 @@ from kohakuterrarium.core.config.types import (
     OutputConfig,
     ToolConfigItem,
 )
+from kohakuterrarium.llm.media.stored import artifacts_folder
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.records.artifacts import artifacts_folder
 from kohakuterrarium.studio.node.attach import chat
 from kohakuterrarium.studio.node.attach.input_ops import put_back
 from kohakuterrarium.studio.persistence.viewer.export import build_export

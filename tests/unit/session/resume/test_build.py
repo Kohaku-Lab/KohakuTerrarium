@@ -3,12 +3,12 @@
 from copy import deepcopy
 from types import SimpleNamespace
 
-from kohakuterrarium.core.agent.history.message_history import (
-    apply_prepared_branch_view,
-)
 from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.llm.message import FilePart, ImagePart, TextPart
-from kohakuterrarium.session.resume.build import build_conversation
+from kohakuterrarium.session.conversation.build import build_conversation
+from kohakuterrarium.session.conversation.message_history import (
+    apply_prepared_branch_view,
+)
 
 
 def test_snapshot_repairs_labels_without_replaying_away_summary():

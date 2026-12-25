@@ -3,12 +3,12 @@ import json
 
 import pytest
 
-from kohakuterrarium.serving.tunnel.cloudflared.quick import (
+from kohakuterrarium.hosting.tunnel.cloudflared.quick import (
     _ADDRESS,
     QuickReader,
     quick_command,
 )
-from kohakuterrarium.serving.tunnel.running import Tunnel, TunnelError
+from kohakuterrarium.hosting.tunnel.running import Tunnel, TunnelError
 
 from tests.helpers.fake_tunnel_programs import NAME, launcher
 

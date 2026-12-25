@@ -39,9 +39,9 @@ import urllib.error
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from kohakuterrarium.api.routes import app_update
-from kohakuterrarium.cli.self_update import self_update_cli
-from kohakuterrarium.cli.shims import build_plan
+from kohakuterrarium.api.routes.app import update as app_update
+from kohakuterrarium.cli.install.self_update import self_update_cli
+from kohakuterrarium.hosting.installs.shims import build_plan
 from kohakuterrarium.cli.uninstall.command import self_uninstall_cli
 from kohakuterrarium.cli.install.told import format_version_report
 from kohakuterrarium.launcher import bootloader as _boot
@@ -53,7 +53,7 @@ from kohakuterrarium.launcher import tree_ops as _tree
 from kohakuterrarium.launcher import update_runner as _runner
 from kohakuterrarium.launcher._lock import UpdateLock
 from kohakuterrarium.launcher.trouble import words as _words
-from kohakuterrarium.utils.language import prefer
+from kohakuterrarium.utils.wording.language import prefer
 
 # ── a fake of ``opened``: routes URLs to in-memory payloads ────────────────
 

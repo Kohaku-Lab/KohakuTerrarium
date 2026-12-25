@@ -6,9 +6,9 @@ import time
 import httpx
 import pytest
 
-from kohakuterrarium.llm import discovery_words as words
 from kohakuterrarium.llm import model_registry
-from kohakuterrarium.llm.discovery import (
+from kohakuterrarium.llm.discovery import words as words
+from kohakuterrarium.llm.discovery.discovery import (
     DiscoveredModel,
     ModelDiscoveryError,
     discover_models,
@@ -709,7 +709,7 @@ def test_a_row_says_itself_whether_it_chats_before_its_name_does(row, chats):
 
 
 CATALOG = """
-from kohakuterrarium.llm.discovery import DiscoveredModel
+from kohakuterrarium.llm.discovery.discovery import DiscoveredModel
 class CatalogProvider(EchoProvider):
     @classmethod
     async def discover_models(cls, backend):

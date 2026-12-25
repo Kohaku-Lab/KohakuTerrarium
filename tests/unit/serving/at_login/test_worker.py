@@ -10,16 +10,17 @@ import pytest
 import yaml
 
 from kohakuterrarium import launcher
-from kohakuterrarium.cli._config_layers import _ENV_MAP
-from kohakuterrarium.launcher.paths import site_packages_dir, version_dir
-from kohakuterrarium.launcher.tree_ops import write_active_pointer
-from kohakuterrarium.serving.at_login import keeper, worker
-from kohakuterrarium.serving.at_login.server import ServerStart
-from kohakuterrarium.serving.at_login.worker import (
+from kohakuterrarium.cli.serve.config_layers import _ENV_MAP
+from kohakuterrarium.hosting.at_login import keeper
+from kohakuterrarium.hosting.at_login import worker
+from kohakuterrarium.hosting.at_login.server import ServerStart
+from kohakuterrarium.hosting.at_login.worker import (
     LoginStart,
     installed,
     installed_from,
 )
+from kohakuterrarium.launcher.paths import site_packages_dir, version_dir
+from kohakuterrarium.launcher.tree_ops import write_active_pointer
 from tests.helpers.login_starts import SYSTEMS, use_system
 
 SETTINGS = {"host_url": "ws://h", "host_token": "s3cret-token", "client_name": "gpu"}

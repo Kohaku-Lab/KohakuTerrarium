@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from kohakuterrarium.builtins.ktui.commands import command_list
+from kohakuterrarium.terminal.ktui.shell.commands import command_list
 
 
 def _listed(names, **options):

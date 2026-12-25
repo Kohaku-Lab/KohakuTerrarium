@@ -9,9 +9,10 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from kohakuterrarium.cli import serve, serve_on_demand
 from kohakuterrarium.cli.parser.server import add_serve_subparser
-from kohakuterrarium.utils.process_identity import Match, identity
+from kohakuterrarium.cli.serve import on_demand as serve_on_demand
+from kohakuterrarium.cli.serve import serve
+from kohakuterrarium.utils.process.identity import Match, identity
 
 
 class TestServeLifecycle:

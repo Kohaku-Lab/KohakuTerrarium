@@ -3,7 +3,7 @@
 import pytest
 
 from kohakuterrarium.browser.actions.stand import View, same_control
-from kohakuterrarium.browser.snapshot import parse
+from kohakuterrarium.browser.page.snapshot import parse
 
 ADDRESS = "http://shop.test/orders"
 

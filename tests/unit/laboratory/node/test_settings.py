@@ -1,4 +1,4 @@
-"""Unit tests for ``laboratory/node/settings.py``, its command and its route."""
+"""Unit tests for ``studio/identity/node_settings.py``, its command and its route."""
 
 import argparse
 import json
@@ -12,7 +12,7 @@ from kohakuterrarium.api.auth import verify_admin_token
 from kohakuterrarium.api.routes.identity.node import router
 from kohakuterrarium.cli.config.config import config_cli
 from kohakuterrarium.cli.parser.config import add_config_subparser
-from kohakuterrarium.laboratory.node import settings
+from kohakuterrarium.studio.identity import node_settings as settings
 
 
 @pytest.fixture(autouse=True)

@@ -16,9 +16,9 @@ from kohakuterrarium.builtins.user_commands import (
     get_builtin_user_command,
     list_builtin_user_commands,
 )
-from kohakuterrarium.builtins.user_commands import drives as drives_mod
+from kohakuterrarium.terrarium.commands import drives as drives_mod
 from kohakuterrarium.modules.user_command.base import UserCommandContext
-from kohakuterrarium.studio.sessions.drives import drives as drives_facade
+from kohakuterrarium.terrarium.drive.service import calls as drives_facade
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.drive.config import (
     DriveRuntimeConfig,
@@ -26,8 +26,8 @@ from kohakuterrarium.terrarium.drive.config import (
 )
 from kohakuterrarium.terrarium.drive.models import ActorRef
 from kohakuterrarium.terrarium.engine.engine import Terrarium
-from kohakuterrarium.terrarium.engine.cli.tui import _handle_tui_slash
-from kohakuterrarium.terrarium.engine.cli.commands import (
+from kohakuterrarium.terminal.launch.tui import _handle_tui_slash
+from kohakuterrarium.terminal.launch.commands import (
     _dispatch_engine_command,
     _engine_command_context,
 )

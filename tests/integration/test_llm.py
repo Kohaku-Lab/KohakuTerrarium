@@ -49,7 +49,7 @@ from kohakuterrarium.errors import (
     ProviderMissingError,
     UnusableResponseError,
 )
-from kohakuterrarium.core.agent.turn.budget_recovery import apply_context_repair
+from kohakuterrarium.core.recovery.budget import apply_context_repair
 from kohakuterrarium.core.config.types import AgentConfig, ToolConfigItem
 from kohakuterrarium.core.controller.controller import Controller, ControllerConfig
 from kohakuterrarium.core.conversation.conversation import Conversation
@@ -78,7 +78,7 @@ from kohakuterrarium.llm.base import (
     NativeToolCall,
     ToolSchema,
 )
-from kohakuterrarium.llm.discovery import (
+from kohakuterrarium.llm.discovery.discovery import (
     DiscoveredModel,
     discover_models,
     suggested_presets,
@@ -122,7 +122,7 @@ from kohakuterrarium.llm.profiles.resolve import (
     set_default_model,
 )
 from kohakuterrarium.llm.recovery.errors import RetryPolicy
-from kohakuterrarium.llm.tools.build import (
+from kohakuterrarium.core.tools.schemas import (
     build_provider_native_tools,
     build_tool_schemas,
 )

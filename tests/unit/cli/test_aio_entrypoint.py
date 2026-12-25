@@ -7,7 +7,7 @@ import sys
 
 import pytest
 
-from kohakuterrarium.cli import _aio_entrypoint as aio
+from kohakuterrarium.cli.worker import aio as aio
 
 
 @pytest.mark.parametrize(

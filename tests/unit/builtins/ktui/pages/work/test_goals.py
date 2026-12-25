@@ -1,10 +1,10 @@
-"""Unit tests for :mod:`kohakuterrarium.builtins.ktui.pages.work.goals` on a real engine."""
+"""Unit tests for :mod:`kohakuterrarium.terminal.ktui.pages.work.goals` on a real engine."""
 
 from types import SimpleNamespace
 
-from kohakuterrarium.builtins.ktui.pages.work.goals import USER, Goals, _history
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
+from kohakuterrarium.terminal.ktui.pages.work.goals import USER, Goals, _history
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM

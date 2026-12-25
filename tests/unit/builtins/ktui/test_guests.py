@@ -1,4 +1,4 @@
-"""Unit tests for :mod:`kohakuterrarium.builtins.ktui.guests`."""
+"""Unit tests for :mod:`kohakuterrarium.terminal.ktui.guests`."""
 
 import asyncio
 import time
@@ -6,8 +6,8 @@ from types import SimpleNamespace
 
 import pytest
 
-import kohakuterrarium.builtins.ktui.guests as mod
-from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
+import kohakuterrarium.terminal.ktui.guests as mod
+from kohakuterrarium.terminal.ktui.remote.errors import RemoteError
 from tests.helpers.waiting import wait_until
 
 URL = "http://127.0.0.1:8001"

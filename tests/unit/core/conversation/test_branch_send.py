@@ -10,13 +10,13 @@ import pytest
 
 from kohakuterrarium import Terrarium
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.core.conversation.continuation import (
+from kohakuterrarium.core.conversation.slips import without_slip_text
+from kohakuterrarium.errors import AgentNotRunningError, HistoryMutationConflictError
+from kohakuterrarium.session.conversation.continuation import (
     live_branch_path,
     load_persisted_branch_view,
     persist_branch_view,
 )
-from kohakuterrarium.core.conversation.slips import without_slip_text
-from kohakuterrarium.errors import AgentNotRunningError, HistoryMutationConflictError
 from kohakuterrarium.testing.llm import ScriptedLLM
 from tests.helpers.history_preparation import (
     WAIT,

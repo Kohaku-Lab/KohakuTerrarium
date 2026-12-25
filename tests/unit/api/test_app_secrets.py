@@ -9,7 +9,7 @@ from keyring.backend import KeyringBackend  # noqa: E402
 from keyring.backends import fail  # noqa: E402
 from keyring.errors import PasswordDeleteError  # noqa: E402
 
-from kohakuterrarium.api.routes import app_secrets  # noqa: E402
+from kohakuterrarium.api.routes.app import secrets as app_secrets  # noqa: E402
 from kohakuterrarium.llm.profiles import api_keys  # noqa: E402
 
 

@@ -1,4 +1,4 @@
-"""``utils/clock.py`` and its double ``testing/clock.py``."""
+"""``utils/timing/clock.py`` and its double ``testing/clock.py``."""
 
 import asyncio
 import time
@@ -6,8 +6,8 @@ import time
 import pytest
 
 from kohakuterrarium.testing.clock import FakeClock
-from kohakuterrarium.utils import clock as clock_module
-from kohakuterrarium.utils.clock import AwakeTime, Clock
+from kohakuterrarium.utils.timing import clock as clock_module
+from kohakuterrarium.utils.timing.clock import AwakeTime, Clock
 
 
 async def test_the_real_clock_returns_at_the_time_or_at_a_change():

@@ -5,8 +5,8 @@ import os
 
 import pytest
 
-from kohakuterrarium.serving.at_login.server import RUN_COMMAND, ServerStart
-from kohakuterrarium.serving.at_login.worker import (
+from kohakuterrarium.hosting.at_login.server import RUN_COMMAND, ServerStart
+from kohakuterrarium.hosting.at_login.worker import (
     LoginStart,
     installed,
     installed_from,

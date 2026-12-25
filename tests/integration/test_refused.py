@@ -13,8 +13,8 @@ from pathlib import Path
 import pytest
 import yaml
 
-from kohakuterrarium.builtins.ktui.words import say
-from kohakuterrarium.core.outage import GO_ON_TEXT
+from kohakuterrarium.terminal.ktui.words import say
+from kohakuterrarium.core.recovery.outage import GO_ON_TEXT
 from kohakuterrarium.core.output_wiring import OutputWiringEntry
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.llm.profiles.resolve import save_backend, save_profile

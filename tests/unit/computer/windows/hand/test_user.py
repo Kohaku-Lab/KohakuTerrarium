@@ -2,8 +2,8 @@
 
 import pytest
 
-from kohakuterrarium.computer.windows.hand.arrivals import Arrivals
-from kohakuterrarium.computer.windows.hand.user import FrontGuard, UserWatch
+from kohakuterrarium.computer.windows.hand.desk.arrivals import Arrivals
+from kohakuterrarium.computer.windows.hand.desk.user import FrontGuard, UserWatch
 from tests.helpers.fake_windows import USERS, FakeApi, desk_of
 
 

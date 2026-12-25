@@ -4,7 +4,11 @@ import json
 
 import pytest
 
-from kohakuterrarium.core.pointing import POINTING_MIME, is_pointing, pointing_text
+from kohakuterrarium.core.incoming.pointing import (
+    POINTING_MIME,
+    is_pointing,
+    pointing_text,
+)
 from kohakuterrarium.core.tools.output import render_content_text
 from kohakuterrarium.testing.agent import TestAgentBuilder
 

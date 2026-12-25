@@ -1,14 +1,14 @@
-"""Unit tests for :mod:`kohakuterrarium.terrarium.creature.memory`."""
+"""Unit tests for :mod:`kohakuterrarium.core.memory.as_user`."""
 
 from types import SimpleNamespace
 
 import pytest
 
+from kohakuterrarium.core.memory import as_user as memory
 from kohakuterrarium.core.memory.kept.notes import KeptHost, KeptNotes
 from kohakuterrarium.core.memory.model import CREATURE, KEPT
 from kohakuterrarium.core.scratchpad import Scratchpad
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.terrarium.creature import memory
 
 
 class TestScratchpad:

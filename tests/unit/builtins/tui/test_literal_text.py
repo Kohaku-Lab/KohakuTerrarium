@@ -3,26 +3,26 @@
 import pytest
 from textual.app import App
 
-from kohakuterrarium.builtins.tui.widgets.blocks import (
+from kohakuterrarium.terminal.textual.widgets.blocks import (
     CompactSummaryBlock,
     SubAgentBlock,
     ToolBlock,
 )
-from kohakuterrarium.builtins.tui.widgets.bus_blocks import CardBlock, ProgressBlock
-from kohakuterrarium.builtins.tui.widgets.messages import (
+from kohakuterrarium.terminal.textual.widgets.bus_blocks import CardBlock, ProgressBlock
+from kohakuterrarium.terminal.textual.widgets.messages import (
     QueuedMessage,
     StreamingText,
     SystemNotice,
     TriggerMessage,
     UserMessage,
 )
-from kohakuterrarium.builtins.tui.widgets.panels import (
+from kohakuterrarium.terminal.textual.widgets.panels import (
     RunningPanel,
     ScratchpadPanel,
     SessionInfoPanel,
     TerrariumPanel,
 )
-from kohakuterrarium.builtins.tui.widgets.ui_event_modals import BusConfirmModal
+from kohakuterrarium.terminal.textual.widgets.ui_event_modals import BusConfirmModal
 from tests.helpers.full_terminal import HOSTILE, words
 
 CARD = {

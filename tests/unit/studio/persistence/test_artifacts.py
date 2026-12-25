@@ -7,11 +7,8 @@ from kohakuterrarium.errors import (
     SessionNotFoundError,
 )
 
-from kohakuterrarium.studio.persistence import (
-    artifacts as artifacts_mod,
-    fork as fork_mod,
-    history as history_mod,
-)
+from kohakuterrarium.studio.persistence import fork as fork_mod, history as history_mod
+from kohakuterrarium.studio.persistence.artifacts import folder as artifacts_mod
 
 
 class TestResolveArtifactsDir:

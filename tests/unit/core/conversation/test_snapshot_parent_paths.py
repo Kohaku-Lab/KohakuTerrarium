@@ -4,16 +4,18 @@ from copy import deepcopy
 
 import pytest
 
-from kohakuterrarium.core.agent.history import message_history as agent_message_history
-from kohakuterrarium.core.agent.history.message_history import (
+from kohakuterrarium.session.conversation import (
+    message_history as agent_message_history,
+)
+from kohakuterrarium.session.conversation.message_history import (
     replay_with_settled_tools,
     snapshot_needs_settled_tool_replay,
 )
-from kohakuterrarium.core.conversation import snapshot as snapshot_history
-from kohakuterrarium.core.conversation.snapshot import prepare_snapshot
+from kohakuterrarium.session.conversation import snapshot as snapshot_history
+from kohakuterrarium.session.conversation.snapshot import prepare_snapshot
 from kohakuterrarium.session.history import replay as history
 from kohakuterrarium.session.resume import branch as resume_branch
-from kohakuterrarium.session.store.records.snapshot import load_records
+from kohakuterrarium.session.store.records.conversation.snapshot import load_records
 from kohakuterrarium.session.store import SessionStore
 
 

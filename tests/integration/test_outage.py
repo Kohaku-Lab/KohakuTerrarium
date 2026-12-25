@@ -15,7 +15,7 @@ import yaml
 
 from kohakuterrarium import tool as kt_tool
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.core.outage import GO_ON_TEXT, wait_only_if_set
+from kohakuterrarium.core.recovery.outage import GO_ON_TEXT, wait_only_if_set
 from kohakuterrarium.core.termination import TerminationChecker, TerminationConfig
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.llm.profiles.outage import save_outage
@@ -30,7 +30,7 @@ from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.clock import FakeClock
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.testing.llm_seam import real_llm_providers
-from kohakuterrarium.utils import work_clock
+from kohakuterrarium.utils.timing import work_clock
 from tests.helpers.fake_model_server import Answer, fake_model_server
 from tests.helpers.waiting import wait_until
 

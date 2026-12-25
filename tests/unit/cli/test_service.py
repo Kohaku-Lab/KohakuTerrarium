@@ -4,8 +4,8 @@ import os
 
 import pytest
 
-from kohakuterrarium.cli import service
 from kohakuterrarium.cli.commands import build_parser
+from kohakuterrarium.cli.worker import service
 
 try:
     import pwd

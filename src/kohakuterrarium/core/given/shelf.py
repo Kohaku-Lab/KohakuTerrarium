@@ -7,7 +7,7 @@ from itertools import count
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.core.pointing import is_pointing
+from kohakuterrarium.core.incoming.pointing import is_pointing
 from kohakuterrarium.llm.message import FilePart
 from kohakuterrarium.utils.media_types import ending
 

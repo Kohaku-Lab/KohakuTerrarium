@@ -1,7 +1,7 @@
 """Session display names persist into the session file (``meta["name"]``)."""
 
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.studio.persistence.resume import resume_session
+from kohakuterrarium.studio.persistence.resume.resume import resume_session
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.registry import meta_for
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium

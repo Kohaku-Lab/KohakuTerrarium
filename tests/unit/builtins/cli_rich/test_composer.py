@@ -12,8 +12,8 @@ from prompt_toolkit.keys import Keys
 from prompt_toolkit.layout import Layout
 from prompt_toolkit.output import DummyOutput
 
-import kohakuterrarium.builtins.cli_rich.composer as composer
-import kohakuterrarium.builtins.cli_rich.pasting as pasting
+import kohakuterrarium.terminal.rich.composer as composer
+import kohakuterrarium.terminal.rich.pasting as pasting
 
 
 def _decode(sequence: str) -> list:

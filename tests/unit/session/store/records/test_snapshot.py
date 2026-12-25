@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from kohakuterrarium.session.store.fork import perform_fork
-from kohakuterrarium.session.store.records.snapshot import (
+from kohakuterrarium.session.store.records.conversation.snapshot import (
     clear_checkpoints,
     forget_checkpoints,
     holds_checkpoints,

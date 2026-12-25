@@ -6,8 +6,9 @@ import json
 import httpx
 import pytest
 
-from kohakuterrarium.llm import catalog_cache, model_registry
-from kohakuterrarium.llm.catalog_cache import (
+from kohakuterrarium.llm import model_registry
+from kohakuterrarium.llm.discovery import cache as catalog_cache
+from kohakuterrarium.llm.discovery.cache import (
     DISCOVERY_TTL_SECONDS,
     DiscoveryCache,
     backend_fingerprint,
@@ -15,7 +16,7 @@ from kohakuterrarium.llm.catalog_cache import (
     disk_path,
     invalidate_discovery,
 )
-from kohakuterrarium.llm.discovery import DiscoveredModel, ModelDiscoveryError
+from kohakuterrarium.llm.discovery.discovery import DiscoveredModel, ModelDiscoveryError
 from kohakuterrarium.llm.grok.auth import GrokToken, GrokTokens
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.llm.profiles.backends import load_backends

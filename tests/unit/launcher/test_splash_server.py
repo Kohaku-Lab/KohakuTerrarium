@@ -7,7 +7,7 @@ from urllib.parse import urlsplit
 
 import pytest
 
-from kohakuterrarium.launcher.splash_server import SplashServer
+from kohakuterrarium.launcher.splash.server import SplashServer
 
 PAGE = "<p>starting</p>"
 

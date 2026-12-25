@@ -6,8 +6,8 @@ import pytest
 from fastapi import FastAPI
 from starlette.testclient import TestClient
 
-from kohakuterrarium.api.routes import app_shims
-from kohakuterrarium.cli import shims
+from kohakuterrarium.api.routes.app import shims as app_shims
+from kohakuterrarium.hosting.installs import shims
 
 
 @pytest.fixture

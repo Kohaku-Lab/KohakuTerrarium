@@ -1,8 +1,8 @@
-"""Unit tests for :mod:`kohakuterrarium.builtins.ktui.pages.work.items`."""
+"""Unit tests for :mod:`kohakuterrarium.terminal.ktui.pages.work.items`."""
 
 from types import SimpleNamespace
 
-from kohakuterrarium.builtins.ktui.pages.work.items import (
+from kohakuterrarium.terminal.ktui.pages.work.items import (
     MEDIA_SHOWN,
     groups,
     media,

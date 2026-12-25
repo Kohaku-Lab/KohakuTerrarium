@@ -5,15 +5,18 @@ import threading
 import pytest
 
 from kohakuterrarium.api.app import create_app
+from kohakuterrarium.api.auth.accounts.first_admin import COMMAND
+from kohakuterrarium.api.auth.accounts.users import create_user, list_users
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.db import (
     _reset_migration_state_for_tests,
     connection,
     ensure_migrated,
 )
-from kohakuterrarium.api.auth.entrance_mark import ENTRANCE_SCOPE_KEY, PairedDevice
-from kohakuterrarium.api.auth.first_admin import COMMAND
-from kohakuterrarium.api.auth.users import create_user, list_users
+from kohakuterrarium.api.auth.gates.entrance_mark import (
+    ENTRANCE_SCOPE_KEY,
+    PairedDevice,
+)
 from kohakuterrarium.api.deps import set_service
 from tests.helpers.one_loop_client import one_loop_client
 

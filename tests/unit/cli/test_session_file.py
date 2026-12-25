@@ -5,7 +5,7 @@ import os
 import pytest
 
 from kohakuterrarium.cli import session_file
-from kohakuterrarium.cli.resume_there import resume_there
+from kohakuterrarium.cli.resume.there import resume_there
 from kohakuterrarium.cli.session_file import resolve_session, row_of, session_dir
 from kohakuterrarium.session.store import SessionStore
 

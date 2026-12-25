@@ -97,7 +97,7 @@ directly instead of over the network. Workers run the same `Terrarium`
 class with the same session store layout; they connect outward instead of
 accepting connections.
 
-`laboratory/node/host.py:HostNode` holds what belongs to one host: the
+`machines/node/host.py:HostNode` holds what belongs to one host: the
 engine, the service, the connected workers and the copies of their
 sessions. A server without accounts has one. With
 [user accounts](../guides/authentication.md#layer-4-user-accounts) each
@@ -229,7 +229,7 @@ every listener (including listeners on worker-2) exactly as if both
 creatures lived in the same process. The Lab achieves this with two
 mechanisms:
 
-- **Cross-node connect** (`terrarium/multi_node/replication.py`).
+- **Cross-node connect** (`terrarium/multi_node/channels/replication.py`).
   When the user calls `service.connect(creatureA, creatureB)` and the
   two creatures live on different workers, the host:
   1. Adds the channel object on both workers' graphs.
@@ -458,7 +458,7 @@ inline-spawned creatures (the SDK case, and recipes where the user
 typed `--home-dir` to isolate worker disks) often have no folder to
 load from on this machine. To make those resumable on any node, the
 worker's `_ensure_store_meta`
-(`src/kohakuterrarium/laboratory/adapters/_worker_session.py`)
+(`src/kohakuterrarium/machines/answers/_worker_session.py`)
 captures the full `AgentConfig` via `pack_agent_config` and stores it
 under `meta["config_snapshot"]`. The graph manifest of the session holds
 the same for every creature, and resume rebuilds from it. Both have marks where

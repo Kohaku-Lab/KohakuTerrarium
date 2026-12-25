@@ -9,11 +9,11 @@ from httpx import ASGITransport, AsyncClient
 
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.deps import get_service_factory
-from kohakuterrarium.api.routes import lab_clients
-from kohakuterrarium.cli.lab_client import running_worker
+from kohakuterrarium.api.routes.machines import clients as lab_clients
+from kohakuterrarium.cli.worker.lab_client import running_worker
+from kohakuterrarium.hosting.at_login.here import RunningHere, set_worker
+from kohakuterrarium.hosting.at_login.worker import LoginStart
 from kohakuterrarium.laboratory import ClientConfig
-from kohakuterrarium.serving.at_login.here import RunningHere, set_worker
-from kohakuterrarium.serving.at_login.worker import LoginStart
 from tests.helpers.login_starts import SYSTEMS, open_host, use_system
 from tests.helpers.waiting import wait_until
 

@@ -6,25 +6,25 @@ from unittest.mock import AsyncMock, Mock
 import httpx
 import pytest
 
-from kohakuterrarium.builtins.ktui.channels import ChannelView
-from kohakuterrarium.builtins.ktui.outside import Outside
-from kohakuterrarium.builtins.ktui.pages.graph.growth import Growth, growth
-from kohakuterrarium.builtins.cli_rich.dialogs.drive.format import project_view
-from kohakuterrarium.builtins.ktui.pages.work.goals import _history
-from kohakuterrarium.builtins.ktui.remote import RemoteSession
-from kohakuterrarium.builtins.ktui.remote_drives import RemoteDrives, view_of
-from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
-from kohakuterrarium.builtins.ktui.remote_parts import RemoteChannel
-from kohakuterrarium.builtins.ktui.remote_proxies import (
+from kohakuterrarium.terminal.ktui.channels import ChannelView
+from kohakuterrarium.terminal.ktui.around.outside import Outside
+from kohakuterrarium.terminal.ktui.pages.graph.growth import Growth, growth
+from kohakuterrarium.terminal.rich.dialogs.drive.format import project_view
+from kohakuterrarium.terminal.ktui.pages.work.goals import _history
+from kohakuterrarium.terminal.ktui.remote.session import RemoteSession
+from kohakuterrarium.terminal.ktui.remote.drives import RemoteDrives, view_of
+from kohakuterrarium.terminal.ktui.remote.errors import RemoteError
+from kohakuterrarium.terminal.ktui.remote.parts import RemoteChannel
+from kohakuterrarium.terminal.ktui.remote.proxies import (
     RemoteAgent,
     RemoteCreature,
     RemoteEngine,
 )
-from kohakuterrarium.llm import discovery_words
+from kohakuterrarium.llm.discovery import words as discovery_words
 from kohakuterrarium.modules.output.event import UIReply
 from kohakuterrarium.terrarium.drive.requests import DrivePatch
 from kohakuterrarium.terrarium.service.node import unanswered
-from kohakuterrarium.utils.language import prefer
+from kohakuterrarium.utils.wording.language import prefer
 
 
 class _Session:

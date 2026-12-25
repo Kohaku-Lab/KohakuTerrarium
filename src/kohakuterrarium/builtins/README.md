@@ -17,9 +17,9 @@ their `config.yaml`.
 | `tool_words/` | what KT itself says when a tool call fails, for the page and the terminals |
 | `plain_words/` | what the plain terminal and the notes of a session say, in six languages |
 | `kt_ui/` | the `kt.ui` format: inline markup, its check, expressions, the text a terminal shows |
-| `cli_rich/` | the inline interface, the default of `kt run`; see `cli_rich/README.md` |
-| `ktui/` | KohakuTUI, the full-screen interface; see `ktui/README.md` |
-| `tui/` | the older full-screen interface; see `tui/README.md` |
+| `terminal/rich/` | the inline interface, the default of `kt run`; see `terminal/rich/README.md` |
+| `terminal/ktui/` | KohakuTUI, the full-screen interface; see `terminal/ktui/README.md` |
+| `terminal/textual/` | the older full-screen interface; see `terminal/textual/README.md` |
 
 Not here: the graph tools (`send_channel`, `group_*`) are in `terrarium/tools/`, the MCP
 meta-tools in `mcp/tools.py`, the triggers a creature may set up in `modules/trigger/`.

@@ -1,11 +1,11 @@
-"""Unit tests for :mod:`kohakuterrarium.studio.persistence.artifact_use`."""
+"""Unit tests for :mod:`kohakuterrarium.studio.persistence.artifacts.use`."""
 
 from pathlib import Path
 
 import pytest
 
+from kohakuterrarium.llm.media.stored import artifacts_folder
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.records.artifacts import artifacts_folder
 from kohakuterrarium.studio.persistence.session_index.current import current_index
 from kohakuterrarium.studio.persistence.store import delete_session_files
 from kohakuterrarium.terrarium.session.coord import (

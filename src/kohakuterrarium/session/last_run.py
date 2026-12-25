@@ -8,7 +8,7 @@ from collections.abc import Collection
 from pathlib import Path
 
 from kohakuterrarium.session.readonly.ends import has_more_than, saved_event_ends
-from kohakuterrarium.session.resume.target import current_file
+from kohakuterrarium.session.readonly.target import current_file
 from kohakuterrarium.session.run_state import LASTING, RUN_PREFIX, is_open
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.vault.io import key_text, scan_keys

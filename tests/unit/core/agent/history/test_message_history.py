@@ -4,7 +4,7 @@ import copy
 
 import pytest
 
-from kohakuterrarium.core.agent.history import message_history as history
+from kohakuterrarium.session.conversation import message_history as history
 from kohakuterrarium.session.history import replay as session_history
 
 

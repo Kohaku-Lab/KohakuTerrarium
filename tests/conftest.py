@@ -94,16 +94,16 @@ def _popen_init_apart(self, *args, **kwargs):
 
 subprocess.Popen.__init__ = _popen_init_apart
 
-from kohakuterrarium.llm.catalog_endpoints import CATALOG_KEY_ENVS  # noqa: E402
+from kohakuterrarium.llm.discovery.endpoints import CATALOG_KEY_ENVS  # noqa: E402
 from kohakuterrarium.llm.profiles.api_keys import PROVIDER_KEY_MAP  # noqa: E402
 from kohakuterrarium.testing.llm_seam import (  # noqa: E402
     forbid_real_providers,
     install_llm_seam,
 )
-from kohakuterrarium.serving.at_login import entries as login_entries  # noqa: E402
-from kohakuterrarium.utils import user_path  # noqa: E402
+from kohakuterrarium.hosting.at_login import entries as login_entries  # noqa: E402
+from kohakuterrarium.utils.platform import user_path  # noqa: E402
 from kohakuterrarium.utils.logging import disable_stderr_logging
-from kohakuterrarium.utils.process_job import join_own_job  # noqa: E402
+from kohakuterrarium.utils.process.job import join_own_job  # noqa: E402
 from tests.helpers import resume_shadow, windows_runs  # noqa: E402
 from tests.helpers.closed_ports import ask_once  # noqa: E402
 from tests.helpers.browser_site import enforce_browser  # noqa: E402
@@ -564,7 +564,7 @@ def _resume_window_shadow(monkeypatch):
         resume_shadow.shadowed_compact_inputs,
     )
     monkeypatch.setattr(
-        "kohakuterrarium.core.agent.history.message_history._indexed_turn_content",
+        "kohakuterrarium.session.conversation.message_history._indexed_turn_content",
         resume_shadow.shadowed_turn_content,
     )
     monkeypatch.setattr(

@@ -20,7 +20,7 @@ import pytest
 from websockets.sync.client import connect
 
 from kohakuterrarium.serving.desktop.stay.record import new_record, read_record
-from kohakuterrarium.serving.ending import END_SECONDS, REQUESTS_SECONDS
+from kohakuterrarium.hosting.ending import END_SECONDS, REQUESTS_SECONDS
 from kohakuterrarium.session.run_state import STOP_SHUTDOWN, stop_reason
 from kohakuterrarium.session.readonly.reader import SessionReader
 from kohakuterrarium.session.store.events.append import HOOK_TIMING
@@ -60,7 +60,7 @@ runpy.run_module("kohakuterrarium.api.main", run_name="__main__")
 PHONE_TWICE = """
 import os
 from pathlib import Path
-from kohakuterrarium.launcher import android
+from kohakuterrarium.serving import android
 
 for _ in range(2):
     for name in ("port.txt", "shutdown"):
@@ -103,7 +103,7 @@ class _AppServer:
 class _PhoneHost:
     """The server inside the Android app, ended by the marker of its Java service."""
 
-    code = ("-m", "kohakuterrarium.launcher.android")
+    code = ("-m", "kohakuterrarium.serving.android")
 
     def __init__(self, log) -> None:
         self._folder = Path(os.environ["KT_CONFIG_DIR"])

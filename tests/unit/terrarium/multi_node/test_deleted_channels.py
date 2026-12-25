@@ -1,9 +1,9 @@
-"""Unit tests for :mod:`kohakuterrarium.terrarium.multi_node.deleted_channels`."""
+"""Unit tests for :mod:`kohakuterrarium.terrarium.multi_node.away.deleted_channels`."""
 
 from types import SimpleNamespace
 
 from kohakuterrarium.laboratory.delivery.shelf import MessageShelf
-from kohakuterrarium.terrarium.multi_node.deleted_channels import (
+from kohakuterrarium.terrarium.multi_node.away.deleted_channels import (
     DeletedChannel,
     DeletedChannels,
 )

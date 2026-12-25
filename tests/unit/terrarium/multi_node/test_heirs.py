@@ -1,9 +1,9 @@
-"""Unit tests for :mod:`kohakuterrarium.terrarium.multi_node.heirs`."""
+"""Unit tests for :mod:`kohakuterrarium.terrarium.multi_node.away.heirs`."""
 
 import pytest
 
 from kohakuterrarium.laboratory.delivery.shelf import MessageShelf
-from kohakuterrarium.terrarium.multi_node.heirs import Heirs
+from kohakuterrarium.terrarium.multi_node.away.heirs import Heirs
 
 
 @pytest.fixture

@@ -1,14 +1,14 @@
-"""Unit tests for :mod:`kohakuterrarium.builtins.ktui.pages.graph.picture`."""
+"""Unit tests for :mod:`kohakuterrarium.terminal.ktui.pages.graph.picture`."""
 
 import time
 from types import SimpleNamespace
 
-from kohakuterrarium.builtins.ktui.pages.graph.picture import (
+from kohakuterrarium.terminal.ktui.pages.graph.picture import (
     columns,
     rows,
 )
-from kohakuterrarium.builtins.ktui.pages.graph.team import Spot, read
-from kohakuterrarium.builtins.ktui.view_state import Job
+from kohakuterrarium.terminal.ktui.pages.graph.team import Spot, read
+from kohakuterrarium.terminal.ktui.view.state import Job
 from tests.unit.builtins.ktui.pages.graph.shell import entry, shell
 
 

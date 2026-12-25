@@ -2,7 +2,7 @@ import os
 
 import pytest
 
-from kohakuterrarium.serving.tunnel import installed
+from kohakuterrarium.hosting.tunnel import installed
 
 from tests.helpers.fake_tunnel_programs import launcher
 

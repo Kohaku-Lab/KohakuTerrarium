@@ -4,10 +4,10 @@ from dataclasses import replace
 
 import pytest
 
-from kohakuterrarium.computer.windows.hand import leaving
-from kohakuterrarium.computer.windows.hand.arrivals import GRACE_S, Arrivals
-from kohakuterrarium.computer.windows.hand.documents import Document
-from kohakuterrarium.computer.windows.hand.user import FrontGuard
+from kohakuterrarium.computer.windows.hand.desk.arrivals import GRACE_S, Arrivals
+from kohakuterrarium.computer.windows.hand.desk.documents import Document
+from kohakuterrarium.computer.windows.hand.desk.user import FrontGuard
+from kohakuterrarium.computer.windows.hand.programs import leaving
 from tests.helpers.fake_windows import OURS, USERS, FakeApi, FakeTabs, desk_of
 
 

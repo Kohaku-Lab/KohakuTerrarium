@@ -8,8 +8,8 @@ from fastapi import FastAPI, Request, Response
 from fastapi.responses import StreamingResponse
 from fastapi.testclient import TestClient
 
-from kohakuterrarium.api import compression
-from kohakuterrarium.api.compression import JsonCompressionMiddleware
+from kohakuterrarium.api.answers import compression
+from kohakuterrarium.api.answers.compression import JsonCompressionMiddleware
 from kohakuterrarium.api.unchanged import answer_if_new
 
 ROWS = [{"id": i, "title": "the same words again"} for i in range(200)]

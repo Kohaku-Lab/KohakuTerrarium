@@ -5,7 +5,7 @@ import asyncio
 import pytest
 
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
-from kohakuterrarium.laboratory.adapters.terrarium.events import (
+from kohakuterrarium.machines.answers.terrarium.events import (
     TerrariumEventsAdapter,
 )
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder

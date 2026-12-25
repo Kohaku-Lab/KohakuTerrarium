@@ -21,19 +21,17 @@ from kohakutui import App
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.bootstrap import agent_init, llm
-from kohakuterrarium.builtins.ktui import (
-    interactions,
-    remote,
-    remote_line,
-    remote_parts,
-    remote_shell,
-    shell,
-)
-from kohakuterrarium.builtins.ktui.server_login import sign_in
-from kohakuterrarium.builtins.ktui.servers import keep, kept_servers, let_in
 from kohakuterrarium.cli.entry import daemon, ui
 from kohakuterrarium.studio.setup import approvals
-from kohakuterrarium.terrarium.engine.cli import ktui_remote
+from kohakuterrarium.terminal.ktui.asked import interactions
+from kohakuterrarium.terminal.ktui.remote import line as remote_line
+from kohakuterrarium.terminal.ktui.remote import parts as remote_parts
+from kohakuterrarium.terminal.ktui.remote import session as remote
+from kohakuterrarium.terminal.ktui.remote import shell as remote_shell
+from kohakuterrarium.terminal.ktui.remote.server_login import sign_in
+from kohakuterrarium.terminal.ktui.remote.servers import keep, kept_servers, let_in
+from kohakuterrarium.terminal.ktui.shell import shell
+from kohakuterrarium.terminal.launch import ktui_remote
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry

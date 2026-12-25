@@ -13,7 +13,7 @@ from kohakuterrarium.core.conversation.text_size import text_tokens
 from kohakuterrarium.core.jobs.job import without_job_list
 from kohakuterrarium.core.memory.compaction import without_notes
 from kohakuterrarium.llm.message import content_display_text
-from kohakuterrarium.utils.text import says_yes
+from kohakuterrarium.utils.wording.carried import says_yes
 
 HEADING = "### What The User Wrote"
 NOTE = (

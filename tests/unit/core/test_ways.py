@@ -4,7 +4,7 @@ from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.events import EventType, TriggerEvent
-from kohakuterrarium.core.ways import ALONG
+from kohakuterrarium.core.incoming.ways import ALONG
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.testing.output import OutputRecorder

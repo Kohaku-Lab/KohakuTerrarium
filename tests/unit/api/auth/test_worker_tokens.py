@@ -1,17 +1,17 @@
-"""Unit tests for :mod:`kohakuterrarium.api.auth.worker_tokens`."""
+"""Unit tests for :mod:`kohakuterrarium.api.auth.nodes.worker_tokens`."""
 
 from types import SimpleNamespace
 
 import pytest
 
+from kohakuterrarium.api.auth.accounts.users import create_user, set_active
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.db import (
     _reset_migration_state_for_tests,
     connection,
     ensure_migrated,
 )
-from kohakuterrarium.api.auth.users import create_user, set_active
-from kohakuterrarium.api.auth.worker_tokens import (
+from kohakuterrarium.api.auth.nodes.worker_tokens import (
     NoOwnerError,
     UnknownTokenError,
     WorkerTokens,

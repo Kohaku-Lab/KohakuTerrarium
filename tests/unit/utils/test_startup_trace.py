@@ -7,7 +7,7 @@ import sys
 
 import pytest
 
-NAME = "kohakuterrarium.utils.startup_trace"
+NAME = "kohakuterrarium.utils.process.startup_trace"
 
 
 @pytest.fixture

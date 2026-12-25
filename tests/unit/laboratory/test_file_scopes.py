@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from kohakuterrarium.laboratory.adapters.file_scopes import (
+from kohakuterrarium.machines.answers.file_scopes import (
     ScopeError,
     _ensure_in_root,
     resolve_in_scope,

@@ -5,9 +5,9 @@ import os
 import pytest
 
 import kohakuterrarium.session.run_state as rs
-from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
+from kohakuterrarium.session.readonly.target import SUCCESSOR_KEY
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.studio.persistence.resume import resume_session
+from kohakuterrarium.studio.persistence.resume.resume import resume_session
 from kohakuterrarium.studio.sessions.live import live_sessions
 from kohakuterrarium.studio.sessions.live.restore import (
     _held_elsewhere,

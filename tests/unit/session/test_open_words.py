@@ -2,9 +2,9 @@
 
 import pytest
 
-from kohakuterrarium.session.open_words import OPEN, in_all_languages
-from kohakuterrarium.utils.process_name import APP
-from kohakuterrarium.utils.sentences import LANGUAGES
+from kohakuterrarium.session.occupancy.open_words import OPEN, in_all_languages
+from kohakuterrarium.utils.process.name import APP
+from kohakuterrarium.utils.wording.sentences import LANGUAGES
 
 
 @pytest.mark.parametrize(

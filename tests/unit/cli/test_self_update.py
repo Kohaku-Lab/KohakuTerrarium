@@ -4,7 +4,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from kohakuterrarium.cli import main, self_update
+from kohakuterrarium.cli import main
+from kohakuterrarium.cli.install import self_update
 from kohakuterrarium.launcher import settings
 from kohakuterrarium.launcher.update_runner import UpdateResult
 

@@ -1,4 +1,4 @@
-"""Unit tests for :mod:`kohakuterrarium.utils.process_job`."""
+"""Unit tests for :mod:`kohakuterrarium.utils.process.job`."""
 
 import subprocess
 import sys
@@ -18,7 +18,7 @@ print(child.pid, flush=True)
 """
 PARENT = """
 import subprocess, sys, time
-from kohakuterrarium.utils.process_job import join_own_job
+from kohakuterrarium.utils.process.job import join_own_job
 if sys.argv[2] == "job":
     join_own_job()
 subprocess.run([sys.executable, "-c", sys.argv[1]])

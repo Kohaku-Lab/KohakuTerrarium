@@ -3,8 +3,8 @@
 import pytest
 from rich.console import Console
 
-from kohakuterrarium.builtins.cli_rich.creature_status import CreatureStatus
-from kohakuterrarium.builtins.cli_rich.dialogs.agent_overlay import AgentOverlay
+from kohakuterrarium.terminal.rich.creature_status import CreatureStatus
+from kohakuterrarium.terminal.rich.dialogs.agent_overlay import AgentOverlay
 
 
 @pytest.fixture

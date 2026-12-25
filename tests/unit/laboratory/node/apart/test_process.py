@@ -1,4 +1,4 @@
-"""Unit tests for ``laboratory/node/apart/process.py``, with real processes."""
+"""Unit tests for ``machines/node/apart/process.py``, with real processes."""
 
 import asyncio
 import os
@@ -8,9 +8,9 @@ import sys
 import psutil
 import pytest
 
-from kohakuterrarium.laboratory.node.apart.order import NodeOrder
-from kohakuterrarium.laboratory.node.apart.process import NodeProcess, start_early
-from kohakuterrarium.utils.desktop_launch import LAUNCH_ENV
+from kohakuterrarium.hosting.desktop_launch import LAUNCH_ENV
+from kohakuterrarium.machines.node.apart.order import NodeOrder
+from kohakuterrarium.machines.node.apart.process import NodeProcess, start_early
 from tests.helpers.waiting import wait_until
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.timeout(60)]

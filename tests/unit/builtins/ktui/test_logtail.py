@@ -6,8 +6,8 @@ import sys
 import threading
 import weakref
 
-from kohakuterrarium.builtins.ktui.logtail import LOG_LINES, LogTail
 from kohakuterrarium.cli import leaving
+from kohakuterrarium.terminal.ktui.logs.logtail import LOG_LINES, LogTail
 
 
 def _in_a_thread(act) -> bool:

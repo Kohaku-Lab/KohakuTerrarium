@@ -4,9 +4,9 @@ import pytest
 
 pytest.importorskip("kohakutui")
 
-from kohakuterrarium.builtins.ktui.servers import DEFAULT_URL  # noqa: E402
-from kohakuterrarium.terrarium.engine.cli import ktui_remote  # noqa: E402
-from kohakuterrarium.terrarium.engine.cli.ktui_remote import attach_note  # noqa: E402
+from kohakuterrarium.terminal.ktui.remote.servers import DEFAULT_URL  # noqa: E402
+from kohakuterrarium.terminal.launch import ktui_remote  # noqa: E402
+from kohakuterrarium.terminal.launch.ktui_remote import attach_note  # noqa: E402
 
 
 def test_the_command_attaches_to_the_same_server(monkeypatch):

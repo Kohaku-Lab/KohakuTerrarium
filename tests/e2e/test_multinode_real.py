@@ -24,8 +24,8 @@ from pathlib import Path
 import pytest
 
 from kohakuterrarium.api.deps import shared_node
-from kohakuterrarium.laboratory.identity_cache import IdentityNotFound
 from kohakuterrarium.llm.profiles.resolve import LLMPreset, save_profile
+from kohakuterrarium.machines.identity_cache import IdentityNotFound
 
 from kohakuterrarium.testing.llm import ScriptEntry
 
@@ -278,7 +278,7 @@ async def test_node_targeted_drive_settings_over_real_ws(tmp_path, monkeypatch):
     """Node-targeted Drive settings resolve to the WORKER's own config home.
 
     A subprocess worker boots Drive-enabled from its OWN ``drive-settings.yaml``
-    (via ``cli/lab_client.py`` resolving it at boot). The host's node-targeted
+    (via ``cli/worker/lab_client.py`` resolving it at boot). The host's node-targeted
     settings API then reaches that worker's ``studio.settings`` adapter over real
     WS, while the host's own settings stay untouched — the per-node scope
     isolation (design §8.4/§8.5) that in-process harnesses cannot show because
@@ -2609,7 +2609,7 @@ async def test_identity_sync_host_to_worker(tmp_path, monkeypatch):
     for provider in ("deepseek", "qwen"):
         save_profile(LLMPreset("synced-profile", f"{provider}-test", provider))
     monkeypatch.setattr(
-        "kohakuterrarium.laboratory.identity_cache.load_presets",
+        "kohakuterrarium.machines.identity_cache.load_presets",
         lambda *, include_remote: {},
     )
 

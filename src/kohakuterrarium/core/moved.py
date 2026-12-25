@@ -14,7 +14,7 @@ _NOW = {
     "kohakuterrarium.builtins.user_commands.scratchpad": (
         "kohakuterrarium.builtins.user_commands.memory"
     ),
-    "kohakuterrarium.modules.sandbox.host_api": "kohakuterrarium.utils.host_api",
+    "kohakuterrarium.modules.sandbox.host_api": "kohakuterrarium.utils.network.host_api",
     "kohakuterrarium.studio.attach.pty": "kohakuterrarium.studio.node.attach.pty",
     "kohakuterrarium.studio.attach.widget_frames": (
         "kohakuterrarium.studio.node.attach.widget_frames"

@@ -6,7 +6,7 @@ import httpx
 from fastapi import FastAPI
 
 from kohakuterrarium.api import deps
-from kohakuterrarium.api.errors import add_error_handlers
+from kohakuterrarium.api.answers.errors import add_error_handlers
 from kohakuterrarium.api.routes.persistence import pearls
 from kohakuterrarium.api.routes.persistence.resume import resume
 from kohakuterrarium.api.routes.sessions_v2.creatures import pearls as creature_pearls

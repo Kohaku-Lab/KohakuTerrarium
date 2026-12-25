@@ -6,9 +6,9 @@ import threading
 
 import pytest
 
-from kohakuterrarium.laboratory.adapters.terrarium import file_mutations as mut
-from kohakuterrarium.laboratory.adapters.terrarium import files as files_mod
-from kohakuterrarium.laboratory.adapters.terrarium.file_mutations import (
+from kohakuterrarium.machines.answers.terrarium import file_mutations as mut
+from kohakuterrarium.machines.answers.terrarium import files as files_mod
+from kohakuterrarium.machines.answers.terrarium.file_mutations import (
     run_mutation_worker,
 )
 from kohakuterrarium.session.occupancy.gate import GATE

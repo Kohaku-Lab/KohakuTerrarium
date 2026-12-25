@@ -12,9 +12,9 @@ import pytest
 
 from kohakuterrarium.core.config.types import AgentConfig, SpawnConfig
 from kohakuterrarium.laboratory import bundle
-from kohakuterrarium.laboratory.adapters.terrarium import files
-from kohakuterrarium.laboratory.adapters.terrarium.group import NAMESPACE
-from kohakuterrarium.laboratory.node.host import HostNode
+from kohakuterrarium.machines.answers.terrarium import files
+from kohakuterrarium.machines.answers.terrarium.group import NAMESPACE
+from kohakuterrarium.machines.node.host import HostNode
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.creature import model_names
@@ -22,10 +22,10 @@ from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.creature.host import CutOff
 from kohakuterrarium.terrarium.graph.manifest import capture_manifest
 from kohakuterrarium.terrarium.graph.ownership import kin_elsewhere
-from kohakuterrarium.terrarium.multi_node.absent import expect_back
+from kohakuterrarium.terrarium.multi_node.away.absent import expect_back
+from kohakuterrarium.terrarium.multi_node.channels.replication import forget_graphs
 from kohakuterrarium.terrarium.multi_node.group.joined import joined_context
 from kohakuterrarium.terrarium.multi_node.record import awaited_graphs
-from kohakuterrarium.terrarium.multi_node.replication import forget_graphs
 from kohakuterrarium.terrarium.multi_node.routing import may_return
 from kohakuterrarium.terrarium.runtime_prompt import build_runtime_graph_section
 from kohakuterrarium.terrarium.service.dto import creature_to_info

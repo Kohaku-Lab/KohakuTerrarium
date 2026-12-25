@@ -31,8 +31,8 @@ from kohakuterrarium.studio.sessions.summary.record import read_summary
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.graph.ownership import kin_elsewhere
 from kohakuterrarium.terrarium.service.node.registry import operation_names
-from kohakuterrarium.utils.file.change import text_change
 from kohakuterrarium.utils.file.look import file_key
+from kohakuterrarium.utils.file.text.change import text_change
 from tests.helpers.fake_computer import FakePlace
 from tests.helpers.node_link import node_under_test
 from tests.helpers.waiting import wait_until

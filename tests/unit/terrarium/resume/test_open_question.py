@@ -2,12 +2,12 @@
 
 import pytest
 
-from kohakuterrarium.builtins.ktui.replay import replay
 from kohakuterrarium.core.config.load import AgentConfig
-from kohakuterrarium.core.conversation.continuation import selected_history
-from kohakuterrarium.session.file_note import file_note_text
+from kohakuterrarium.core.conversation.file_note import file_note_text
+from kohakuterrarium.session.conversation.continuation import selected_history
 from kohakuterrarium.session.machines.unanswered import cut_short
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.terminal.ktui.history.replay import replay
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM
 from tests.unit.builtins.ktui.test_messages import _View

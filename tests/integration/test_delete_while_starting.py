@@ -15,11 +15,11 @@ from fastapi.testclient import TestClient
 
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.deps import set_service
-from kohakuterrarium.laboratory.adapters.terrarium.session import (
+from kohakuterrarium.machines.answers.terrarium.session import (
     TerrariumSessionAdapter,
 )
 from kohakuterrarium.session import run_state
-from kohakuterrarium.studio.persistence import one_resume
+from kohakuterrarium.studio.persistence.resume import one_at_a_time as one_resume
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 from kohakuterrarium.terrarium.multi_node.record import record_of
 from tests.helpers.host_and_worker import host_and_worker

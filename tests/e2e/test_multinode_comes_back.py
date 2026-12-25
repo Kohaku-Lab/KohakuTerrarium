@@ -21,13 +21,13 @@ from contextlib import ExitStack, contextmanager, suppress
 import pytest
 from kohakuvault import KVault
 
-from kohakuterrarium.session.file_note import notes_at_their_turn
+from kohakuterrarium.core.conversation.file_note import notes_at_their_turn
+from kohakuterrarium.llm.media.stored import artifacts_folder
 from kohakuterrarium.session.history.replay import (
     replay_conversation,
     select_live_event_ids,
 )
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.records.artifacts import artifacts_folder
 from tests.e2e._kt import Kt, Server, free_port
 from tests.helpers.session_files import without_a_way
 from tests.helpers.waiting import wait_until_sync

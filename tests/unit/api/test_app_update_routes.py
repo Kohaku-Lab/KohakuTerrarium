@@ -10,7 +10,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
-from kohakuterrarium.api.routes import app_update
+from kohakuterrarium.api.routes.app import update as app_update
 from kohakuterrarium.launcher.update_runner import UpdateResult
 from tests.helpers.waiting import wait_until
 

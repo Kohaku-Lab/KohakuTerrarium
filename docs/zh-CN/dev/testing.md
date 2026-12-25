@@ -84,7 +84,7 @@ Chromium，访问一个回环地址上的 fixture 站点（`tests/helpers/browse
   停用再启用、最后停止；测试检查 fixture 服务器的状态、磁盘上的文件，以及没有任何
   Chromium 进程残留。
 - `tests/unit/browser/test_driver.py`：真实会话背后的 Playwright driver。
-  `browser/driver.py` 的覆盖率来自它。
+  `browser/driver/playwright.py` 的覆盖率来自它。
 - `tests/unit/browser/test_hidden.py`：在真实页面中运行的隐藏文字探测。
 
 它们需要 Playwright 及其 Chromium：
@@ -96,7 +96,7 @@ playwright install chromium
 
 缺少任何一个时它们会跳过；其他启动失败则判为失败。CI 的
 `test-browser` job 会安装这两者，一旦跳过就算失败；其他 CI job 会跳过，
-`browser/driver.py` 属于覆盖率例外。即使测试包重定向了 `HOME`，
+`browser/driver/playwright.py` 属于覆盖率例外。即使测试包重定向了 `HOME`，
 这些测试也会到操作者真实的主目录里找 Playwright 的浏览器缓存；设置
 `PLAYWRIGHT_BROWSERS_PATH` 可改用别的缓存，设置 `KT_CHROMIUM_PATH`（用于页面
 探测 fixture）可指定某个浏览器可执行文件。

@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from kohakuterrarium.mcp_server.records import read_json, write_json
+from kohakuterrarium.hosting.records import read_json, write_json
 
 
 @pytest.mark.skipif(

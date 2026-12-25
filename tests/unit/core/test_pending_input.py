@@ -1,7 +1,7 @@
-"""Unit tests for :mod:`kohakuterrarium.core.pending_input`."""
+"""Unit tests for :mod:`kohakuterrarium.core.incoming.pending`."""
 
 from kohakuterrarium.core.events import create_user_input_event
-from kohakuterrarium.core.pending_input import (
+from kohakuterrarium.core.incoming.pending import (
     PENDING_ID_KEY,
     stamp_pending_id,
 )

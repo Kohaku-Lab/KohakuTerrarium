@@ -7,11 +7,11 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
-from kohakuterrarium.laboratory.adapters.terrarium.output_wire import (
-    TerrariumOutputWireAdapter,
-)
 from kohakuterrarium.laboratory.delivery import held
 from kohakuterrarium.laboratory.delivery.shelf import MessageShelf
+from kohakuterrarium.machines.answers.terrarium.output_wire import (
+    TerrariumOutputWireAdapter,
+)
 from kohakuterrarium.terrarium.engine.arrivals import Arrivals
 from tests.helpers.waiting import wait_until
 

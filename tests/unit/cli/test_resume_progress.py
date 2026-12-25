@@ -1,4 +1,4 @@
-"""Unit tests for :mod:`kohakuterrarium.cli.resume_progress`."""
+"""Unit tests for :mod:`kohakuterrarium.cli.resume.progress`."""
 
 import asyncio
 import io
@@ -6,9 +6,9 @@ import time
 
 import pytest
 
-from kohakuterrarium.cli import resume as resume_mod
-from kohakuterrarium.cli import resume_progress
-from kohakuterrarium.cli.resume_progress import progress_line
+from kohakuterrarium.cli.resume import resume as resume_mod
+from kohakuterrarium.cli.resume import progress as resume_progress
+from kohakuterrarium.cli.resume.progress import progress_line
 from kohakuterrarium.session.migrations import ensure_latest_version
 from kohakuterrarium.session.migrations.v4 import copying
 from kohakuterrarium.session.store import SessionStore

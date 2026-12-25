@@ -14,7 +14,7 @@ from kohakuterrarium.api.routes.sessions_v2._helpers import (
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.unchanged import answer_if_new
 from kohakuterrarium.errors import ConflictError, InvalidRequestError, NotFoundError
-from kohakuterrarium.studio.persistence.kept_copy import copy_of_connected
+from kohakuterrarium.studio.persistence.artifacts.kept_copy import copy_of_connected
 from kohakuterrarium.studio.sessions.creature.subagents import (
     read_subagent_conversation_async as read_subagent_conversation,
     send_to_subagent,

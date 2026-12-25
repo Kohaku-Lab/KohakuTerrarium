@@ -1,4 +1,4 @@
-"""Unit tests for :mod:`kohakuterrarium.builtins.ktui.pages.graph.edits`: what is changed, and
+"""Unit tests for :mod:`kohakuterrarium.terminal.ktui.pages.graph.edits`: what is changed, and
 what undo makes of it, read back from the graph."""
 
 from types import SimpleNamespace
@@ -6,9 +6,9 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from kohakuterrarium.builtins.ktui.absence import Absence
-from kohakuterrarium.builtins.ktui.pages.graph.edits import GraphEdit
-from kohakuterrarium.builtins.ktui.pages.graph.team import read
+from kohakuterrarium.terminal.ktui.remote.absence import Absence
+from kohakuterrarium.terminal.ktui.pages.graph.edits import GraphEdit
+from kohakuterrarium.terminal.ktui.pages.graph.team import read
 from kohakuterrarium import Terrarium
 from kohakuterrarium.core.config.types import AgentConfig, SpawnConfig
 from tests.unit.builtins.ktui.pages.graph.shell import entry, shell

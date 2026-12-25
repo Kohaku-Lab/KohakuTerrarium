@@ -2,7 +2,6 @@
 
 import pytest
 
-from kohakuterrarium.builtins.cli_rich.dialogs.settings.settings import SettingsOverlay
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.llm.profiles.resolve import (
     get_default_model,
@@ -14,6 +13,7 @@ from kohakuterrarium.llm.profiles.resolve import (
 )
 from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset
 from kohakuterrarium.studio.identity.mcp.servers import load_servers, save_servers
+from kohakuterrarium.terminal.rich.dialogs.settings.settings import SettingsOverlay
 
 
 def _open(tab, **row):

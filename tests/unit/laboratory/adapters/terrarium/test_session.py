@@ -13,7 +13,7 @@ from types import SimpleNamespace
 import pytest
 
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
-from kohakuterrarium.laboratory.adapters.terrarium.session import (
+from kohakuterrarium.machines.answers.terrarium.session import (
     TerrariumSessionAdapter,
 )
 from kohakuterrarium.terrarium.engine.arrivals import Arrivals
@@ -429,7 +429,7 @@ class TestResumeOp:
             raise AssertionError("must reuse the live engine store")
 
         monkeypatch.setattr(
-            "kohakuterrarium.laboratory.adapters.terrarium.session.SessionStore",
+            "kohakuterrarium.machines.answers.terrarium.session.SessionStore",
             fail_open,
         )
 

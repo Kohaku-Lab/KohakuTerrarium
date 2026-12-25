@@ -3,10 +3,9 @@
 import re
 from pathlib import Path
 
-import kohakuterrarium.builtins.ktui as ktui
-from kohakuterrarium.builtins.ktui.config import KtuiConfig
-from kohakuterrarium.builtins.ktui.keys.state import KeyState
-from kohakuterrarium.builtins.ktui.keys.table import (
+import kohakuterrarium.terminal.ktui as ktui
+from kohakuterrarium.terminal.ktui.keys.state import KeyState
+from kohakuterrarium.terminal.ktui.keys.table import (
     FULL_SCREEN,
     KEYS,
     bindings,
@@ -14,7 +13,8 @@ from kohakuterrarium.builtins.ktui.keys.table import (
     markdown,
     page_bindings,
 )
-from kohakuterrarium.builtins.ktui.shell import KtuiShell
+from kohakuterrarium.terminal.ktui.settings.remembered import KtuiConfig
+from kohakuterrarium.terminal.ktui.shell.shell import KtuiShell
 
 SOURCE = Path(ktui.__file__).parent
 
@@ -104,7 +104,7 @@ def test_nothing_else_binds_a_key():
 
 
 def test_every_action_is_one_the_shell_or_its_page_knows():
-    shell = (SOURCE / "shell.py").read_text("utf-8")
+    shell = (SOURCE / "shell/shell.py").read_text("utf-8")
     everywhere = {a for a in bindings().values() if not a.startswith("page_")}
     assert {a for a in everywhere if f'"{a}"' not in shell} == set()
     for page in ("work", "settings"):

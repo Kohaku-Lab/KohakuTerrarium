@@ -1,9 +1,9 @@
-"""Unit tests for :mod:`kohakuterrarium.laboratory.adapters.terrarium.team_notes`."""
+"""Unit tests for :mod:`kohakuterrarium.machines.answers.terrarium.team_notes`."""
 
 import asyncio
 from types import SimpleNamespace
 
-from kohakuterrarium.laboratory.adapters.terrarium.team_notes import (
+from kohakuterrarium.machines.answers.terrarium.team_notes import (
     NAMESPACE,
     TeamNotesEar,
     TeamNotesLink,

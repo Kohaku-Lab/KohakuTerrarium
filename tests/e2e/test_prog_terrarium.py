@@ -3,7 +3,7 @@
 ``e2e = whole project → a fat journey test``. Each method here is a
 single function simulating an *entire* user session driving a
 terrarium programmatically — the way ``studio/sessions/lifecycle.py``
-and ``cli/resume.py`` drive the real :class:`Terrarium` engine. No
+and ``cli/resume/resume.py`` drive the real :class:`Terrarium` engine. No
 operation-per-test granularity: every method walks a whole workflow
 and asserts observable state at each milestone.
 

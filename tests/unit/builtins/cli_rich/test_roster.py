@@ -2,8 +2,8 @@
 
 import pytest
 
-from kohakuterrarium.builtins.cli_rich.creature_status import CreatureStatus
-from kohakuterrarium.builtins.cli_rich.roster import RosterWidget
+from kohakuterrarium.terminal.rich.creature_status import CreatureStatus
+from kohakuterrarium.terminal.rich.roster import RosterWidget
 
 
 def _row(width, *creatures, focus="alice"):

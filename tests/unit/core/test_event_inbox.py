@@ -1,4 +1,4 @@
-"""Unit tests for :class:`kohakuterrarium.core.event_inbox.EventInbox`.
+"""Unit tests for :class:`kohakuterrarium.core.incoming.inbox.EventInbox`.
 
 The single infinite queue behind the queue-first event system. These pin
 the primitive guarantees the consumer relies on: atomic full-queue claim,
@@ -10,9 +10,9 @@ import asyncio
 
 import pytest
 
-from kohakuterrarium.core.event_inbox import EventEnvelope, EventInbox
 from kohakuterrarium.core.events import TriggerEvent, create_user_input_event
-from kohakuterrarium.core.pending_input import stamp_pending_id
+from kohakuterrarium.core.incoming.inbox import EventEnvelope, EventInbox
+from kohakuterrarium.core.incoming.pending import stamp_pending_id
 
 
 def _env(

@@ -1,4 +1,4 @@
-"""Unit tests for :mod:`kohakuterrarium.builtins.ktui.launcher`."""
+"""Unit tests for :mod:`kohakuterrarium.terminal.ktui.start.launcher`."""
 
 import asyncio
 import os
@@ -7,10 +7,7 @@ import time
 import pytest
 from kohakutui import App
 
-import kohakuterrarium.builtins.ktui.launcher as mod
-from kohakuterrarium.builtins.ktui import said_search, servers, starting
-from kohakuterrarium.builtins.ktui.saved_actions import Asking, delete_asked
-from kohakuterrarium.cli.select.select import Runnable, RunnableGroup
+import kohakuterrarium.terminal.ktui.start.launcher as mod
 from kohakuterrarium.computer.desks import note_used
 from kohakuterrarium.computer.places import known
 from kohakuterrarium.computer.places.protocol import Desk
@@ -19,6 +16,11 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.deletion import session_ids, waiting_copies
 from kohakuterrarium.studio.persistence.projects import mark_sessions, session_marks
 from kohakuterrarium.studio.persistence.session_index.said import finding
+from kohakuterrarium.terminal.ktui import said_search
+from kohakuterrarium.terminal.ktui.remote import servers
+from kohakuterrarium.terminal.ktui.start import starting
+from kohakuterrarium.terminal.ktui.start.saved_actions import Asking, delete_asked
+from kohakuterrarium.terminal.select.select import Runnable, RunnableGroup
 from tests.helpers.fake_computer import FakePlace
 from tests.helpers.waiting import wait_until
 

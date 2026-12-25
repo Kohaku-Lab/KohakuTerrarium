@@ -1,6 +1,6 @@
 import pytest
 
-from kohakuterrarium.api.content_headers import untrusted_content_headers
+from kohakuterrarium.api.answers.content_headers import untrusted_content_headers
 
 
 @pytest.mark.parametrize(

@@ -14,11 +14,14 @@ from types import SimpleNamespace
 
 import pytest
 
-from kohakuterrarium.browser import driver as driver_module
-from kohakuterrarium.browser import processes as processes_module
-from kohakuterrarium.browser.driver import PlaywrightBrowser, PlaywrightDriver
+from kohakuterrarium.browser.driver import playwright as driver_module
+from kohakuterrarium.browser.driver import processes as processes_module
+from kohakuterrarium.browser.driver.playwright import (
+    PlaywrightBrowser,
+    PlaywrightDriver,
+)
+from kohakuterrarium.browser.driver.processes import BrowserProcesses, kill_tree
 from kohakuterrarium.browser.errors import BrowserUnavailableError
-from kohakuterrarium.browser.processes import BrowserProcesses, kill_tree
 from tests.helpers.browser_site import process_alive
 from tests.helpers.waiting import wait_until
 

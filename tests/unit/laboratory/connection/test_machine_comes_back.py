@@ -18,8 +18,9 @@ from kohakuterrarium.api.deps import (
     get_service_factory,
     resolve_request_session_dir,
 )
-from kohakuterrarium.api.routes.persistence import history, saved, subagents
+from kohakuterrarium.api.routes.persistence import history, saved
 from kohakuterrarium.api.routes.persistence.resume import resume
+from kohakuterrarium.api.routes.persistence.viewer import subagents
 from kohakuterrarium.api.routes.sessions_v2 import active
 from kohakuterrarium.api.routes.sessions_v2.creatures import (
     chat,
@@ -27,8 +28,8 @@ from kohakuterrarium.api.routes.sessions_v2.creatures import (
     subagents as live_subagents,
 )
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.core.conversation.continuation import load_persisted_branch_view
-from kohakuterrarium.laboratory.adapters import _worker_session
+from kohakuterrarium.machines.answers import _worker_session
+from kohakuterrarium.session.conversation.continuation import load_persisted_branch_view
 from kohakuterrarium.session.history.replay import replay_conversation
 from kohakuterrarium.session.machines.parts import COMPLETE_KEY, PART_KEY
 from kohakuterrarium.session.store import SessionStore

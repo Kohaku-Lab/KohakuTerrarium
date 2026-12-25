@@ -4,11 +4,11 @@ import pytest
 from textual.app import App
 from textual.widgets import Button
 
-from kohakuterrarium.builtins.tui.widgets.drive_panel import DriveScreen
-from kohakuterrarium.builtins.tui.widgets.drive_settings_pane import (
+from kohakuterrarium.studio.identity.drive_settings.settings import DriveSettings
+from kohakuterrarium.terminal.textual.widgets.drive_panel import DriveScreen
+from kohakuterrarium.terminal.textual.widgets.drive_settings_pane import (
     build_settings_from_values,
 )
-from kohakuterrarium.studio.identity.drive_settings.settings import DriveSettings
 from tests.helpers.drive_graph import drive_graph
 from tests.helpers.full_terminal import HOSTILE, words
 from tests.helpers.waiting import wait_until

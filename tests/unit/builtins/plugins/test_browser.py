@@ -14,10 +14,10 @@ from types import SimpleNamespace
 import pytest
 
 import kohakuterrarium as kt
-from kohakuterrarium.browser import profiles as profiles_module
-from kohakuterrarium.browser import proxy as proxy_module
+from kohakuterrarium.browser.driver import profiles as profiles_module
+from kohakuterrarium.browser.driver.launch import Candidate
 from kohakuterrarium.browser.errors import BrowserClosedError, NavigationBlockedError
-from kohakuterrarium.browser.launch import Candidate
+from kohakuterrarium.browser.network import proxy as proxy_module
 from kohakuterrarium.builtins.plugins.browser.plugin import (
     DOWNLOADS_DIR,
     PROMPT,

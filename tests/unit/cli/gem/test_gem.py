@@ -7,11 +7,11 @@ import pytest
 
 from kohakuterrarium.cli import main
 from kohakuterrarium.cli.gem import gem as gem_module
-from kohakuterrarium.serving.at_login.server import ServerStart
+from kohakuterrarium.hosting.at_login.server import ServerStart
 from kohakuterrarium.studio.gems.record import refusals
 from kohakuterrarium.studio.gems.record.settings import GemSettings
 from kohakuterrarium.utils.config_dir import config_path
-from kohakuterrarium.utils.language import LANGUAGES, prefer
+from kohakuterrarium.utils.wording.language import LANGUAGES, prefer
 from tests.helpers.login_starts import use_system
 
 from tests.unit.cli.gem.conftest import run as _run

@@ -1,16 +1,16 @@
-"""Unit tests for :mod:`kohakuterrarium.builtins.ktui.output`."""
+"""Unit tests for :mod:`kohakuterrarium.terminal.ktui.output`."""
 
 from contextlib import nullcontext
 from types import SimpleNamespace
 
 import pytest
 
-from kohakuterrarium.builtins.ktui.drawn import Drawn
-from kohakuterrarium.builtins.ktui.output import KtuiOutput
-from kohakuterrarium.builtins.ktui.spent import Usage
-from kohakuterrarium.builtins.ktui.view import CreatureView
-from kohakuterrarium.builtins.ktui.view_state import Job
 from kohakuterrarium.modules.output.router.router import OutputRouter
+from kohakuterrarium.terminal.ktui.history.spent import Usage
+from kohakuterrarium.terminal.ktui.output import KtuiOutput
+from kohakuterrarium.terminal.ktui.view.drawn import Drawn
+from kohakuterrarium.terminal.ktui.view.state import Job
+from kohakuterrarium.terminal.ktui.view.view import CreatureView
 from kohakuterrarium.testing.output import OutputRecorder
 
 

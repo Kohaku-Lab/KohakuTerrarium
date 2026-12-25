@@ -5,9 +5,6 @@ import asyncio
 import pytest
 from rich.text import Text
 
-from kohakuterrarium.builtins.cli_rich.app.app import RichCLIApp
-from kohakuterrarium.builtins.cli_rich.live_region import render_to_ansi
-from kohakuterrarium.builtins.cli_rich.output import RichCLIOutput
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.modules.output.event import OutputEvent, UIReply
@@ -16,6 +13,9 @@ from kohakuterrarium.modules.user_command.base import (
     CommandLayer,
     UserCommandResult,
 )
+from kohakuterrarium.terminal.rich.app.app import RichCLIApp
+from kohakuterrarium.terminal.rich.live_region import render_to_ansi
+from kohakuterrarium.terminal.rich.output import RichCLIOutput
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from tests.helpers.screens import ANSI
 from tests.helpers.waiting import wait_until

@@ -9,7 +9,7 @@ import websockets
 
 from kohakuterrarium.api.remote_access.entrance.address import Address
 from kohakuterrarium.api.remote_access.entrance.listener import Listener
-from kohakuterrarium.utils.host_api import ports
+from kohakuterrarium.utils.network.host_api import ports
 
 from tests.helpers.entrance import Entrance
 

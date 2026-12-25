@@ -9,7 +9,8 @@ from pathlib import Path
 import pytest
 import yaml
 
-from kohakuterrarium.cli import resume, run
+from kohakuterrarium.cli.resume import resume
+from kohakuterrarium.cli.run import run
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.llm_seam import install_llm_seam

@@ -1,4 +1,4 @@
-"""Tests for ``kohakuterrarium.browser.proxy`` and its dialling, over real loopback sockets."""
+"""Tests for ``kohakuterrarium.browser.network.proxy`` and its dialling, over real loopback sockets."""
 
 import asyncio
 import contextlib
@@ -8,11 +8,15 @@ import socket
 
 import pytest
 
-from kohakuterrarium.browser import dial as dial_module
-from kohakuterrarium.browser import proxy as proxy_module
-from kohakuterrarium.browser.dial import failure_reason, lacks_local_port
-from kohakuterrarium.browser.policy import NetworkPolicy
-from kohakuterrarium.browser.proxy import BLOCKED_HEADER, EgressRecord, FilteringProxy
+from kohakuterrarium.browser.network import dial as dial_module
+from kohakuterrarium.browser.network import proxy as proxy_module
+from kohakuterrarium.browser.network.dial import failure_reason, lacks_local_port
+from kohakuterrarium.browser.network.policy import NetworkPolicy
+from kohakuterrarium.browser.network.proxy import (
+    BLOCKED_HEADER,
+    EgressRecord,
+    FilteringProxy,
+)
 
 PUBLIC = "203.0.113.5"
 PUBLIC_2 = "203.0.113.6"

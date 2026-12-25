@@ -1,4 +1,4 @@
-"""Unit tests for :mod:`kohakuterrarium.laboratory.adapters.terrarium.runtime`.
+"""Unit tests for :mod:`kohakuterrarium.machines.answers.terrarium.runtime`.
 
 Tests dispatch the adapter against a real :class:`Terrarium` engine
 populated via ``TestTerrariumBuilder``; the lab transport is replaced
@@ -7,8 +7,8 @@ by a fake ``LabRegistrar`` so the test never touches a real socket.
 
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
-from kohakuterrarium.laboratory.adapters._worker_session import WorkerSessionAttacher
-from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
+from kohakuterrarium.machines.answers._worker_session import WorkerSessionAttacher
+from kohakuterrarium.machines.answers.terrarium.runtime import (
     TerrariumRuntimeAdapter,
 )
 from kohakuterrarium.session.store import SessionStore

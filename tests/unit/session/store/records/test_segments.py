@@ -8,8 +8,10 @@ import pytest
 from kohakuterrarium.session.migrations import ensure_latest_version
 from kohakuterrarium.session.readonly.view import SessionReadView
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.records import segments as segments_module
-from kohakuterrarium.session.store.records.snapshot import load_records
+from kohakuterrarium.session.store.records.conversation import (
+    segments as segments_module,
+)
+from kohakuterrarium.session.store.records.conversation.snapshot import load_records
 from kohakuterrarium.session.vault.io import key_text, scan_keys
 
 ZERO = {"compact_count": 0, "last_compact_time": 0.0}

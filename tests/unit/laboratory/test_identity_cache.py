@@ -1,4 +1,4 @@
-"""Unit tests for :mod:`kohakuterrarium.laboratory.identity_cache`."""
+"""Unit tests for :mod:`kohakuterrarium.machines.identity_cache`."""
 
 import asyncio
 import time
@@ -8,7 +8,7 @@ import pytest
 from kohakuterrarium.laboratory._internal.client import RequestRefusedError
 from kohakuterrarium.llm.profiles.resolve import LLMPreset, save_profile
 from kohakuterrarium.llm.presets.store import set_remote_preset, clear_remote_presets
-from kohakuterrarium.laboratory.identity_cache import (
+from kohakuterrarium.machines.identity_cache import (
     IdentityCache,
     IdentityNotFound,
 )

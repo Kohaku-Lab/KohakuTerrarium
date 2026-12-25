@@ -9,10 +9,13 @@ from starlette.websockets import WebSocketDisconnect
 
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.auth.config import AuthConfig
-from kohakuterrarium.api.auth.entrance_mark import ENTRANCE_SCOPE_KEY
-from kohakuterrarium.api.auth.launch_token import LAUNCH_ENV
-from kohakuterrarium.api.auth.socket_ticket import TICKET_PARAM
-from kohakuterrarium.utils.remote_control_key import CONTROL_HEADER, sign_request
+from kohakuterrarium.api.auth.gates.entrance_mark import ENTRANCE_SCOPE_KEY
+from kohakuterrarium.api.auth.gates.launch_token import LAUNCH_ENV
+from kohakuterrarium.api.auth.gates.socket_ticket import TICKET_PARAM
+from kohakuterrarium.utils.network.remote_control_key import (
+    CONTROL_HEADER,
+    sign_request,
+)
 
 from tests.helpers.entrance import Entrance
 

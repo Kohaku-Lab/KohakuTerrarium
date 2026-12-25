@@ -4,8 +4,8 @@ import asyncio
 
 import pytest
 
-from kohakuterrarium.laboratory.node.apart.node import ApartNode
-from kohakuterrarium.laboratory.node.apart.order import NodeOrder
+from kohakuterrarium.machines.node.apart.node import ApartNode
+from kohakuterrarium.machines.node.apart.order import NodeOrder
 from kohakuterrarium.utils.config_dir import config_dir
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.timeout(90)]

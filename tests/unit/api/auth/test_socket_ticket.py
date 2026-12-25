@@ -1,4 +1,4 @@
-"""Unit tests for :mod:`kohakuterrarium.api.auth.socket_ticket`."""
+"""Unit tests for :mod:`kohakuterrarium.api.auth.gates.socket_ticket`."""
 
 import asyncio
 import logging
@@ -11,7 +11,8 @@ from fastapi import Depends, WebSocket
 from starlette.websockets import WebSocketDisconnect
 
 from kohakuterrarium.api.app import create_app
-from kohakuterrarium.api.auth import socket_ticket
+from kohakuterrarium.api.auth.accounts.tokens import create_token
+from kohakuterrarium.api.auth.accounts.users import create_user, set_active
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.db import (
     _reset_migration_state_for_tests,
@@ -19,9 +20,8 @@ from kohakuterrarium.api.auth.db import (
     ensure_migrated,
 )
 from kohakuterrarium.api.auth.dependencies import get_optional_user, require_operator
+from kohakuterrarium.api.auth.gates import socket_ticket
 from kohakuterrarium.api.auth.host_paths import get_host_paths
-from kohakuterrarium.api.auth.tokens import create_token
-from kohakuterrarium.api.auth.users import create_user, set_active
 from kohakuterrarium.api.deps import set_service
 
 from tests.helpers.one_loop_client import one_loop_client

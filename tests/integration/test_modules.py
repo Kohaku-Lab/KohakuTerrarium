@@ -42,7 +42,7 @@ from PIL import Image
 
 from kohakuterrarium.bootstrap import agent_init as _agent_init
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm
-from kohakuterrarium.builtins.cli_rich.output import RichCLIOutput
+from kohakuterrarium.terminal.rich.output import RichCLIOutput
 from kohakuterrarium.builtins.kt_ui.markup import convert_block
 from kohakuterrarium.builtins.plugins.apps.plugin import AppsPlugin
 from kohakuterrarium.builtins.plugins.budget.plugin import BudgetPlugin

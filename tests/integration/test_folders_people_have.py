@@ -16,7 +16,7 @@ from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
-from kohakuterrarium.utils.file.long_path import allow_long_paths
+from kohakuterrarium.utils.platform.long_path import allow_long_paths
 
 ODD = "專案 & #2 50%PATH% 🐉 'x' test"
 DEEP = "/".join(f"ein Ordner mit einem langen Namen {n}" for n in range(8))

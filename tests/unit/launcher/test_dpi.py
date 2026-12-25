@@ -11,7 +11,7 @@ def test_splash_configures_dpi_before_toolkit_and_main_reuses_it():
     code = """
 import ctypes
 import time
-from kohakuterrarium.launcher import splash_window
+from kohakuterrarium.launcher.splash import window as splash_window
 from kohakuterrarium.serving.desktop.chrome import _enable_per_monitor_dpi
 user = ctypes.WinDLL('user32', use_last_error=True)
 user.GetThreadDpiAwarenessContext.restype = ctypes.c_void_p

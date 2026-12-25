@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from kohakuterrarium.laboratory.adapters.terrarium import file_mutations as mut
-from kohakuterrarium.laboratory.adapters.terrarium.file_mutations import (
+from kohakuterrarium.machines.answers.terrarium import file_mutations as mut
+from kohakuterrarium.machines.answers.terrarium.file_mutations import (
     replace_enrolled,
     unlink_enrolled,
     write_bytes_enrolled,

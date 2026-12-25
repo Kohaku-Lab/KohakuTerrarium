@@ -3,10 +3,10 @@
 import asyncio
 
 from kohakuterrarium import Terrarium
-from kohakuterrarium.builtins.cli_rich.creature_status import derive_status
 from kohakuterrarium.builtins.tools import BashTool
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.modules.output.event import OutputEvent, UIReply
+from kohakuterrarium.terminal.rich.creature_status import derive_status
 from kohakuterrarium.testing.llm import ScriptedLLM
 from tests.helpers.waiting import wait_until
 

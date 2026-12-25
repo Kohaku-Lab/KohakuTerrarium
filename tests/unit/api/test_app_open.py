@@ -8,7 +8,7 @@ import pytest
 from fastapi import FastAPI
 from starlette.testclient import TestClient
 
-from kohakuterrarium.api.routes import app_open
+from kohakuterrarium.api.routes.app import open as app_open
 from tests.helpers.loop_witness import LoopWitness
 
 

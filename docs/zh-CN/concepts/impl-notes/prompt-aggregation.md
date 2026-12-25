@@ -92,7 +92,7 @@ tools:
 
 ### schema 的构建
 
-`llm/tools/build.py` 只陈述一次框架语义，而不是每个工具各说一次：
+`core/tools/schemas.py` 只陈述一次框架语义，而不是每个工具各说一次：
 
 - `run_in_background` 只出现在声明了 `supports_background` 的工具上。直接调用后才发现很慢的情况，由运行中的转后台（`core/jobs/backgroundify.py`）处理；为后台启动的命令也走这条路，启动后才转，所以模型读得到它最初的输出。
 - 子代理的上下文隔离写在 `## Execution model`，不在每个 `task` 参数里重复。
@@ -130,7 +130,7 @@ tools:
 - `src/kohakuterrarium/prompt/aggregator.py`：组合函数。
 - `src/kohakuterrarium/prompt/framework_hints.py`：标准块。
 - `src/kohakuterrarium/prompt/tool_contributions.py`：`## Tool guidance`。
-- `src/kohakuterrarium/llm/tools/build.py`：构建原生 schema。
+- `src/kohakuterrarium/core/tools/schemas.py`：构建原生 schema。
 - `src/kohakuterrarium/modules/tool/doc_mode.py`：决定层级。
 - `src/kohakuterrarium/terrarium/runtime_prompt.py`：实时的图块。
 - `src/kohakuterrarium/builtin_skills/`：分层的文档。

@@ -8,14 +8,14 @@ import pytest
 from kohakuterrarium.api.routes.sessions_v2.topology import send_session_channel
 from kohakuterrarium.api.schemas import ChannelSend
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.laboratory.adapters._worker_session import WorkerSessionAttacher
-from kohakuterrarium.laboratory.adapters.terrarium.broadcast import (
+from kohakuterrarium.laboratory.delivery import held
+from kohakuterrarium.machines.answers._worker_session import WorkerSessionAttacher
+from kohakuterrarium.machines.answers.terrarium.broadcast import (
     TerrariumBroadcastAdapter,
 )
-from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
+from kohakuterrarium.machines.answers.terrarium.runtime import (
     TerrariumRuntimeAdapter,
 )
-from kohakuterrarium.laboratory.delivery import held
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.sync import SessionMirrorWriter
 from kohakuterrarium.studio.sessions.registry import meta_for

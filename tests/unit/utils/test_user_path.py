@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from kohakuterrarium.utils import user_path
+from kohakuterrarium.utils.platform import user_path
 
 SEP = ";"
 # Taken before the fixtures put a PATH in memory in their place.

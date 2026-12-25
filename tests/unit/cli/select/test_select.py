@@ -2,8 +2,8 @@
 
 import pytest
 
-from kohakuterrarium.cli.select.select import NavState, enumerate_runnables
 from kohakuterrarium.packages.locations import packages_dir
+from kohakuterrarium.terminal.select.select import NavState, enumerate_runnables
 
 
 @pytest.fixture

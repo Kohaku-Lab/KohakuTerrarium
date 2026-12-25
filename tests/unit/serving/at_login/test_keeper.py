@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from kohakuterrarium.serving.at_login import keeper
+from kohakuterrarium.hosting.at_login import keeper
 
 
 @pytest.fixture

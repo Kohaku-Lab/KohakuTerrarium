@@ -16,7 +16,8 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from kohakuterrarium.api import session_folders as folders_mod
+from kohakuterrarium import api
+from kohakuterrarium.api.caller import session_folders as folders_mod
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.db import (
@@ -24,12 +25,12 @@ from kohakuterrarium.api.auth.db import (
     connection,
     ensure_migrated,
 )
-from kohakuterrarium.api.auth.tokens import create_token
-from kohakuterrarium.api.auth.users import create_user
+from kohakuterrarium.api.auth.accounts.tokens import create_token
+from kohakuterrarium.api.auth.accounts.users import create_user
 from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.api.routes.persistence import pearls
 from kohakuterrarium.api.routes.persistence.resume import resume as resume_mod
-from kohakuterrarium.api.session_folders import SessionFolders
+from kohakuterrarium.api.caller.session_folders import SessionFolders
 from kohakuterrarium.session.search.embedding import BaseEmbedder
 from kohakuterrarium.session.pearls.record import new_version
 from kohakuterrarium.session.store import SessionStore
@@ -530,7 +531,7 @@ def test_a_folder_given_twice_is_one(tmp_path):
 
 def test_only_these_modules_know_the_folder_of_the_whole_server():
     """A route that finds it by itself would show one account the sessions of all."""
-    package = Path(folders_mod.__file__).parent
+    package = Path(api.__file__).parent
     knowing = {
         path.relative_to(package).as_posix()
         for path in package.rglob("*.py")
@@ -539,12 +540,12 @@ def test_only_these_modules_know_the_folder_of_the_whole_server():
     assert knowing == {
         "account_mode.py",
         "auth/carry_over.py",
-        "auth/first_admin.py",
+        "auth/accounts/first_admin.py",
         "auth/namespace.py",
-        "boot_restore.py",
+        "restore/boot.py",
         "deps.py",
         "lifespan.py",
         "managers/keeper.py",
         "push/push.py",
-        "session_folders.py",
+        "caller/session_folders.py",
     }

@@ -3,8 +3,8 @@
 import pytest
 
 from kohakuterrarium.errors import ConfigError
-from kohakuterrarium.laboratory.profile_record import profile_record
-from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
+from kohakuterrarium.machines.profile_record import profile_record
+from kohakuterrarium.machines.answers.terrarium.runtime import (
     TerrariumRuntimeAdapter,
 )
 from kohakuterrarium.llm.profiles.backends import load_backends, save_yaml_store

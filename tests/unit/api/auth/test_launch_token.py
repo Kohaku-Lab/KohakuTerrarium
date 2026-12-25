@@ -9,7 +9,7 @@ from starlette.routing import Route, WebSocketRoute
 from starlette.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
-from kohakuterrarium.api.auth.launch_token import (
+from kohakuterrarium.api.auth.gates.launch_token import (
     COOKIE_NAME,
     LAUNCH_ENV,
     QUERY_PARAM,

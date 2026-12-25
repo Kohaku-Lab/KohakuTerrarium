@@ -52,7 +52,7 @@ from fastapi.testclient import TestClient
 from starlette.testclient import WebSocketDenialResponse
 
 import kohakuterrarium
-import kohakuterrarium.api.routes.persistence.preflight_metadata as _preflight_metadata
+import kohakuterrarium.api.routes.persistence.resume.preflight_metadata as _preflight_metadata
 import kohakuterrarium.api.routes.persistence.resume.cluster as _resume_cluster
 from kohakuterrarium import tool
 from kohakuterrarium.api import deps
@@ -70,7 +70,7 @@ from kohakuterrarium.api.ws import changes as ws_changes
 from kohakuterrarium.bootstrap import agent_init as _agent_init
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm
 from kohakuterrarium.cli.session_file import resolve_session
-from kohakuterrarium.core.pointing import POINTING_MIME
+from kohakuterrarium.core.incoming.pointing import POINTING_MIME
 from kohakuterrarium.core.agent import model as _agent_model
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.packages.resolve import resolve_package_path

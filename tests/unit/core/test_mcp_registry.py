@@ -1,8 +1,8 @@
-"""Unit tests for :mod:`kohakuterrarium.core.mcp_registry`."""
+"""Unit tests for :mod:`kohakuterrarium.core.config.mcp_servers`."""
 
 import pytest
 
-from kohakuterrarium.core.mcp_registry import (
+from kohakuterrarium.core.config.mcp_servers import (
     load_global_mcp_servers,
 )
 

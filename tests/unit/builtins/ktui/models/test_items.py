@@ -2,7 +2,7 @@
 
 import pytest
 
-from kohakuterrarium.builtins.ktui.models.items import (
+from kohakuterrarium.terminal.ktui.models.items import (
     model_items,
     model_name,
     selector_of,

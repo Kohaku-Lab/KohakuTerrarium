@@ -9,18 +9,18 @@ import pytest
 
 import kohakuterrarium.bootstrap.agent_init as agent_init
 import kohakuterrarium.bootstrap.llm as bootstrap_llm
-from kohakuterrarium.api.auth import scopes as scopes_module
+from kohakuterrarium.api.auth.accounts.users import create_user
 from kohakuterrarium.api.auth.db import (
     _reset_migration_state_for_tests,
     connection,
     ensure_migrated,
 )
-from kohakuterrarium.api.auth.scopes import (
+from kohakuterrarium.api.auth.nodes import scopes as scopes_module
+from kohakuterrarium.api.auth.nodes.scopes import (
     Scopes,
     user_id_for_session_dir,
     user_is_admin,
 )
-from kohakuterrarium.api.auth.users import create_user
 from kohakuterrarium.laboratory._internal.door import Door
 from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
 from kohakuterrarium.studio.identity.drive_settings.settings import resolve_drive_kwargs

@@ -14,14 +14,14 @@ from pathlib import Path
 import pytest
 
 from kohakuterrarium.cli.commands import COMMANDS, build_parser
-from kohakuterrarium.cli.shims import apply_plan, build_plan, shim_path
 from kohakuterrarium.cli.uninstall import command as uninstall
 from kohakuterrarium.cli.uninstall import services
 from kohakuterrarium.computer.desks import note_used
-from kohakuterrarium.serving.at_login.server import ServerStart
-from kohakuterrarium.serving.at_login.worker import LoginStart, installed
-from kohakuterrarium.utils import user_path
+from kohakuterrarium.hosting.at_login.server import ServerStart
+from kohakuterrarium.hosting.at_login.worker import LoginStart, installed
+from kohakuterrarium.hosting.installs.shims import apply_plan, build_plan, shim_path
 from kohakuterrarium.utils.config_dir import config_path
+from kohakuterrarium.utils.platform import user_path
 from tests.helpers.login_starts import SYSTEMS, use_system
 
 MINE = {

@@ -17,7 +17,7 @@ from kohakutui import App
 
 from kohakuterrarium import Terrarium
 from kohakuterrarium.cli.kept_aside import tell_unsaved
-from kohakuterrarium.builtins.ktui import KtuiConfig, KtuiShell
+from kohakuterrarium.terminal.ktui import KtuiConfig, KtuiShell
 from kohakuterrarium.errors import ComputerRefusedError, SessionLockedError
 from kohakuterrarium.laboratory.delivery.shelf import HOST_SHELF, MessageShelf
 from kohakuterrarium.session.search.async_search import live_history_for_store

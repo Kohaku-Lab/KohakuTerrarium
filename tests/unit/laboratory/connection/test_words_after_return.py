@@ -12,7 +12,6 @@ from fastapi import FastAPI
 import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.api import deps
 from kohakuterrarium.api.auth.config import AuthConfig
-from kohakuterrarium.api.boot_restore import restore_on_boot
 from kohakuterrarium.api.deps import (
     get_present_service,
     get_service,
@@ -20,17 +19,18 @@ from kohakuterrarium.api.deps import (
     resolve_request_session_dir,
 )
 from kohakuterrarium.api.node import take_in
+from kohakuterrarium.api.restore.boot import restore_on_boot
 from kohakuterrarium.api.routes.persistence.resume import resume
 from kohakuterrarium.api.routes.persistence.resume.absent import bring_back
 from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.laboratory.adapters import (
+from kohakuterrarium.laboratory.delivery import held
+from kohakuterrarium.laboratory.delivery.shelf import MessageShelf
+from kohakuterrarium.machines.answers import (
     TerrariumBroadcastAdapter,
     TerrariumOutputWireAdapter,
 )
-from kohakuterrarium.laboratory.delivery import held
-from kohakuterrarium.laboratory.delivery.shelf import MessageShelf
-from kohakuterrarium.studio.persistence.resume import resume_session
+from kohakuterrarium.studio.persistence.resume.resume import resume_session
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.channels.channels import send_and_confirm

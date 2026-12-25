@@ -28,13 +28,13 @@ from kohakuterrarium.api.auth.db import (
     connection,
     ensure_migrated,
 )
-from kohakuterrarium.api.auth.users import create_user
+from kohakuterrarium.api.auth.accounts.users import create_user
 from kohakuterrarium.api.ws import changes
 from kohakuterrarium.laboratory._internal.door import Door
 from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
 from kohakuterrarium.laboratory.delivery.shelf import HOST_SHELF, MessageShelf
-from kohakuterrarium.laboratory.node.apart import keeper as keeper_module
-from kohakuterrarium.laboratory.node.parts import NodeParts
+from kohakuterrarium.machines.node.apart import keeper as keeper_module
+from kohakuterrarium.machines.node.parts import NodeParts
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.live import live_sessions

@@ -4,7 +4,7 @@ import asyncio
 
 import pytest
 
-from kohakuterrarium.core.silence import SilenceDesk
+from kohakuterrarium.core.recovery.silence import SilenceDesk
 from kohakuterrarium.llm.stream.signs import Sign
 from kohakuterrarium.testing.clock import FakeClock
 from kohakuterrarium.testing.llm import ScriptedLLM

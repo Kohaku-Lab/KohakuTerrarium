@@ -2,7 +2,7 @@
 
 import pytest
 
-from kohakuterrarium.utils import fd_limit
+from kohakuterrarium.utils.process import fd_limit
 
 
 class _Resource:

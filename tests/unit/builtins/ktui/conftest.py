@@ -2,7 +2,7 @@
 
 import pytest
 
-from kohakuterrarium.utils.language import prefer
+from kohakuterrarium.utils.wording.language import prefer
 
 
 @pytest.fixture(autouse=True)

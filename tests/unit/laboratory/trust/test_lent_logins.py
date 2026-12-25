@@ -11,25 +11,25 @@ from kohakuterrarium.core.config.serde import unpack_agent_config
 from kohakuterrarium.errors import LLMNotConfiguredError
 from kohakuterrarium.laboratory._internal.client import RequestRefusedError
 from kohakuterrarium.laboratory._internal.protocol import HOST_NODE_ID
-from kohakuterrarium.laboratory.adapters import (
-    StudioDeployAdapter,
-    StudioIdentityAdapter,
-    TerrariumFilesAdapter,
-    TerrariumRuntimeAdapter,
-)
-from kohakuterrarium.laboratory.adapters.studio import identity as identity_module
-from kohakuterrarium.laboratory.adapters.studio import lending as lending_module
-from kohakuterrarium.laboratory.adapters.studio.lending import LOGIN_REQUESTS
-from kohakuterrarium.laboratory.identity_cache import IdentityCache
 from kohakuterrarium.llm.codex.auth import CodexTokens
 from kohakuterrarium.llm.profiles import api_keys
-from kohakuterrarium.llm.profiles.compact_idle import set_compact_when_idle
-from kohakuterrarium.llm.profiles.compact_model import set_compact_model
+from kohakuterrarium.llm.profiles.compaction.idle import set_compact_when_idle
+from kohakuterrarium.llm.profiles.compaction.model import set_compact_model
 from kohakuterrarium.llm.profiles.resolve import (
     LLMPreset,
     save_profile,
     set_default_model,
 )
+from kohakuterrarium.machines.answers import (
+    StudioDeployAdapter,
+    StudioIdentityAdapter,
+    TerrariumFilesAdapter,
+    TerrariumRuntimeAdapter,
+)
+from kohakuterrarium.machines.answers.studio import identity as identity_module
+from kohakuterrarium.machines.answers.studio import lending as lending_module
+from kohakuterrarium.machines.answers.studio.lending import LOGIN_REQUESTS
+from kohakuterrarium.machines.identity_cache import IdentityCache
 from kohakuterrarium.modules.subagent.model_resolve import resolve_subagent_llm
 from kohakuterrarium.studio.identity.api_keys import get_existing_key, set_key
 from kohakuterrarium.studio.identity.session_summary import save_settings
@@ -203,7 +203,7 @@ async def test_a_subagent_starts_with_the_login_of_its_own_model(
     save_profile(LLMPreset("third", "some-model", "anthropic"))
     # Host and worker share this process: only the host reads the saved keys.
     monkeypatch.setattr(
-        "kohakuterrarium.laboratory.identity_cache._read_local_api_key", lambda _: ""
+        "kohakuterrarium.machines.identity_cache._read_local_api_key", lambda _: ""
     )
     monkeypatch.setattr(identity_module, "get_existing_key", KEYS.get)
     async with laboratory("worker") as (host, worker):
@@ -263,7 +263,7 @@ async def test_the_members_of_a_recipe_get_the_logins_of_their_own_models(
     )
     # The worker finds none of the keys in its own files.
     monkeypatch.setattr(
-        "kohakuterrarium.laboratory.identity_cache._read_local_api_key", lambda _: ""
+        "kohakuterrarium.machines.identity_cache._read_local_api_key", lambda _: ""
     )
     async with laboratory("worker") as (host, worker):
         StudioIdentityAdapter(host)
@@ -425,7 +425,7 @@ async def test_a_creature_there_gets_the_model_chosen_here(
     """One that names no model has the host's default, with its login."""
     save_profile(LLMPreset("third", "some-model", "anthropic"))
     monkeypatch.setattr(
-        "kohakuterrarium.laboratory.identity_cache._read_local_api_key", lambda _: ""
+        "kohakuterrarium.machines.identity_cache._read_local_api_key", lambda _: ""
     )
     monkeypatch.setattr(identity_module, "get_existing_key", KEYS.get)
     # Host and worker share this process: only the host reads the saved default.
@@ -473,7 +473,7 @@ async def test_a_lent_codex_login_is_renewed_by_the_host(monkeypatch, tmp_path):
     )
     # On the worker the same class finds no login in the worker's own files.
     monkeypatch.setattr(
-        "kohakuterrarium.laboratory.identity_cache._read_local_codex_tokens",
+        "kohakuterrarium.machines.identity_cache._read_local_codex_tokens",
         lambda: None,
     )
     monkeypatch.setattr(

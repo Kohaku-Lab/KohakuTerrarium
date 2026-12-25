@@ -76,8 +76,8 @@ from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.builtins.kt_ui.inline_state import block_ids
 from kohakuterrarium.builtins.outputs.none import NoneOutput
-from kohakuterrarium.core.agent.history import message_history as _message_history_mod
-from kohakuterrarium.core.conversation.continuation import (
+from kohakuterrarium.session.conversation import message_history as _message_history_mod
+from kohakuterrarium.session.conversation.continuation import (
     persist_branch_view,
     selected_branch_view,
 )
@@ -124,7 +124,9 @@ from kohakuterrarium.session.store.lifecycle.version import (
     detect_format_version,
 )
 from kohakuterrarium.session.store.records.resume_point import POINT_KEY
-from kohakuterrarium.session.store.records.snapshot import SavedConversations
+from kohakuterrarium.session.store.records.conversation.snapshot import (
+    SavedConversations,
+)
 
 pytestmark = pytest.mark.timeout(60)
 

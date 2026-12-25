@@ -15,7 +15,7 @@ from fastapi import Depends
 from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routing import Router
-from kohakuterrarium.serving.process_metrics import added_up, get_aggregator
+from kohakuterrarium.hosting.process_metrics import added_up, get_aggregator
 from kohakuterrarium.studio.node.sessions.here import directory_of
 from kohakuterrarium.terrarium.multi_node.record import HOST_NODE, record_of
 from kohakuterrarium.terrarium.service.service import TerrariumService

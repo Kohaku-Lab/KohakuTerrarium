@@ -4,8 +4,8 @@ import re
 
 import pytest
 
-from kohakuterrarium.builtins.cli_rich.dialogs.drive import format as fmt
-from kohakuterrarium.builtins.cli_rich.dialogs.drive.overlay import DriveOverlay
+from kohakuterrarium.terminal.rich.dialogs.drive import format as fmt
+from kohakuterrarium.terminal.rich.dialogs.drive.overlay import DriveOverlay
 from kohakuterrarium.terrarium.drive.models import DriveStatus
 from tests.helpers.drive_graph import USER, drive_graph
 from tests.helpers.screens import ANSI

@@ -1,4 +1,4 @@
-"""Unit tests for :mod:`kohakuterrarium.builtins.ktui.view`: which finished calls are kept, and
+"""Unit tests for :mod:`kohakuterrarium.terminal.ktui.view.view`: which finished calls are kept, and
 the widgets that are one line beside the conversation."""
 
 import time
@@ -8,16 +8,16 @@ from types import SimpleNamespace
 import pytest
 from kohakutui import App
 
-from kohakuterrarium.builtins.ktui import view_state
-from kohakuterrarium.builtins.ktui.replay import replay
-from kohakuterrarium.builtins.ktui.tool_bodies import tool_body
-from kohakuterrarium.builtins.ktui.ui.block import UiContext, UiHost
-from kohakuterrarium.builtins.ktui.ui.tool_widgets import ToolWidgets
-from kohakuterrarium.builtins.ktui.view import KEEP_FINISHED, CreatureView
-from kohakuterrarium.builtins.ktui.view_state import Job
 from kohakuterrarium.builtins.plugins.permgate import refusal
 from kohakuterrarium.core.jobs.job import AGENT_STOPPED, USER_STOPPED
 from kohakuterrarium.modules.output.event import OutputEvent
+from kohakuterrarium.terminal.ktui.history.replay import replay
+from kohakuterrarium.terminal.ktui.ui.block import UiContext, UiHost
+from kohakuterrarium.terminal.ktui.ui.tool_widgets import ToolWidgets
+from kohakuterrarium.terminal.ktui.view import state as view_state
+from kohakuterrarium.terminal.ktui.view.calls.tool_bodies import tool_body
+from kohakuterrarium.terminal.ktui.view.state import Job
+from kohakuterrarium.terminal.ktui.view.view import KEEP_FINISHED, CreatureView
 
 LINE = {
     "layout": "line",

@@ -11,14 +11,14 @@ import pytest
 
 from kohakuterrarium import __version__
 from kohakuterrarium.api.app import create_app
+from kohakuterrarium.api.auth.accounts.tokens import create_token
+from kohakuterrarium.api.auth.accounts.users import create_user
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.db import (
     _reset_migration_state_for_tests,
     connection,
     ensure_migrated,
 )
-from kohakuterrarium.api.auth.tokens import create_token
-from kohakuterrarium.api.auth.users import create_user
 from kohakuterrarium.api.deps import set_service
 
 from tests.helpers.one_loop_client import one_loop_client

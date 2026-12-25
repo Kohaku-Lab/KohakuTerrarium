@@ -2,7 +2,7 @@
 
 import pytest
 
-from kohakuterrarium.builtins.cli_rich.focus import FocusController, parse_at_name
+from kohakuterrarium.terminal.rich.focus import FocusController, parse_at_name
 
 
 @pytest.mark.parametrize(

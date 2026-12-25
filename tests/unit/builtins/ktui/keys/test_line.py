@@ -7,10 +7,10 @@ from pathlib import Path
 import pytest
 from rich.cells import cell_len
 
-from kohakuterrarium.builtins.ktui.keys import table
-from kohakuterrarium.builtins.ktui.keys.line import key_line
-from kohakuterrarium.builtins.ktui.keys.state import KeyState
-from kohakuterrarium.builtins.ktui.ui import controls
+from kohakuterrarium.terminal.ktui.keys import table
+from kohakuterrarium.terminal.ktui.keys.line import key_line
+from kohakuterrarium.terminal.ktui.keys.state import KeyState
+from kohakuterrarium.terminal.ktui.ui import controls
 
 ENDS = "ctrl+k go to…   F1 keys"
 WORK = {"page": "work", "opened": True}

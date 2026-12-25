@@ -1,4 +1,4 @@
-"""Unit tests for :mod:`kohakuterrarium.api.boot_restore` and the restore-state routes."""
+"""Unit tests for :mod:`kohakuterrarium.api.restore.boot` and the restore-state routes."""
 
 import asyncio
 from pathlib import Path
@@ -11,19 +11,19 @@ from fastapi.testclient import TestClient
 
 import kohakuterrarium.session.run_state as rs
 from kohakuterrarium.api.app import create_app
-from kohakuterrarium.api.restore_setting import auto_resume_enabled
-from kohakuterrarium.api import boot_restore
+from kohakuterrarium.api.restore.setting import auto_resume_enabled
+from kohakuterrarium.api.restore import boot as boot_restore
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.db import (
     _reset_migration_state_for_tests,
     ensure_migrated,
 )
-from kohakuterrarium.api.auth.scopes import Scopes, _user_session_dir
+from kohakuterrarium.api.auth.nodes.scopes import Scopes, _user_session_dir
 from kohakuterrarium.api.deps import _session_dir, get_service, get_service_legacy
 from kohakuterrarium.api.routes.persistence import restore_state
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.config.words import LANGUAGES
-from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
+from kohakuterrarium.session.readonly.target import SUCCESSOR_KEY
 from kohakuterrarium.session.store import SessionStore
 
 from kohakuterrarium.studio.sessions.live import live_sessions, restore

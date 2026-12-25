@@ -1,4 +1,4 @@
-"""Unit tests for :mod:`kohakuterrarium.builtins.ktui.interactions`, on a real test app."""
+"""Unit tests for :mod:`kohakuterrarium.terminal.ktui.asked.interactions`, on a real test app."""
 
 import asyncio
 import os
@@ -8,12 +8,12 @@ import pytest
 from kohakutui import App
 from kohakutui.ui import Composer
 
-import kohakuterrarium.builtins.ktui.interactions as mod
-from kohakuterrarium.builtins.ktui.asked.elsewhere import Elsewhere
-from kohakuterrarium.builtins.ktui.interactions import Interactions
-from kohakuterrarium.builtins.ktui.pending import REPORTS_DRAFT
+import kohakuterrarium.terminal.ktui.asked.interactions as mod
 from kohakuterrarium.builtins.plugins.permgate.asking import LET_THROUGH
 from kohakuterrarium.modules.output.event import OutputEvent, UIReply
+from kohakuterrarium.terminal.ktui.asked.elsewhere import Elsewhere
+from kohakuterrarium.terminal.ktui.asked.interactions import Interactions
+from kohakuterrarium.terminal.ktui.asked.pending import REPORTS_DRAFT
 from tests.helpers.waiting import wait_until
 
 

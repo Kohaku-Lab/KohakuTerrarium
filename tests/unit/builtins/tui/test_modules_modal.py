@@ -12,14 +12,14 @@ from textual.widgets import (
 )
 
 from kohakuterrarium.builtins.tools import ReadTool, WebFetchTool, WebSearchTool
-from kohakuterrarium.builtins.tui.widgets.modules_modal import (
-    ModuleEditModal,
-    ModulesModal,
-)
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.modules.plugin.base import BasePlugin
+from kohakuterrarium.terminal.textual.widgets.modules_modal import (
+    ModuleEditModal,
+    ModulesModal,
+)
 from kohakuterrarium.testing.llm import ScriptedLLM
 
 

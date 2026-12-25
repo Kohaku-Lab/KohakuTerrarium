@@ -33,22 +33,24 @@ from kohakuterrarium.api.deps import get_service_legacy, set_service
 from kohakuterrarium.bootstrap import agent_init as _agent_init_mod
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm_mod
 from kohakuterrarium.builtins.kt_ui.markup import convert_block
-from kohakuterrarium.builtins.ktui.servers import running_sessions
-from kohakuterrarium.builtins.ktui import KtuiConfig, KtuiShell
-from kohakuterrarium.builtins.ktui.pages.graph.growth import Growth, growth
-from kohakuterrarium.builtins.ktui import channels as ktui_channels
-from kohakuterrarium.builtins.ktui.around import kt as ktui_kt
-from kohakuterrarium.builtins.ktui import everywhere, guests, interactions
-from kohakuterrarium.builtins.ktui import shell as ktui_shell
-from kohakuterrarium.builtins.ktui import sign_in as ktui_sign_in
-from kohakuterrarium.builtins.ktui import view as ktui_view
-from kohakuterrarium.builtins.ktui.pages.work import output as output_page
-from kohakuterrarium.builtins.ktui import remote as ktui_remote
-from kohakuterrarium.builtins.ktui import kept
-from kohakuterrarium.builtins.ktui.notices import KEYED
-from kohakuterrarium.builtins.ktui.remote import RemoteSession
-from kohakuterrarium.builtins.ktui.setup import lessons
-from kohakuterrarium.builtins.ktui.words import WORDS, say
+from kohakuterrarium.terminal.ktui.remote.servers import running_sessions
+from kohakuterrarium.terminal.ktui import KtuiConfig, KtuiShell
+from kohakuterrarium.terminal.ktui.pages.graph.growth import Growth, growth
+from kohakuterrarium.terminal.ktui import channels as ktui_channels
+from kohakuterrarium.terminal.ktui.around import kt as ktui_kt
+from kohakuterrarium.terminal.ktui.settings import everywhere
+from kohakuterrarium.terminal.ktui import guests
+from kohakuterrarium.terminal.ktui.asked import interactions
+from kohakuterrarium.terminal.ktui.shell import shell as ktui_shell
+from kohakuterrarium.terminal.ktui.settings import sign_in as ktui_sign_in
+from kohakuterrarium.terminal.ktui.view import view as ktui_view
+from kohakuterrarium.terminal.ktui.pages.work import output as output_page
+from kohakuterrarium.terminal.ktui.remote import session as ktui_remote
+from kohakuterrarium.terminal.ktui.settings import kept
+from kohakuterrarium.terminal.ktui.notices import KEYED
+from kohakuterrarium.terminal.ktui.remote.session import RemoteSession
+from kohakuterrarium.terminal.ktui.setup import lessons
+from kohakuterrarium.terminal.ktui.words import WORDS, say
 from kohakuterrarium.builtins.plugins.permgate.arguments import shown_args
 from kohakuterrarium.builtins.tools.bash.bash import BashTool
 from kohakuterrarium.builtins.tools.subprocess import terminal
@@ -72,9 +74,9 @@ from kohakuterrarium.modules.tool.base import (
 from kohakuterrarium.session import typed_inputs
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.creature.host import Creature
-from kohakuterrarium.terrarium.engine.cli import ktui as ktui_launch
-from kohakuterrarium.terrarium.engine.cli.ktui import run_engine_with_ktui
-from kohakuterrarium.terrarium.engine.cli.ktui_remote import attach_ktui, draw, show_in
+from kohakuterrarium.terminal.launch import ktui as ktui_launch
+from kohakuterrarium.terminal.launch.ktui import run_engine_with_ktui
+from kohakuterrarium.terminal.launch.ktui_remote import attach_ktui, draw, show_in
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.direct import (
     answer_question,
@@ -92,7 +94,7 @@ from kohakuterrarium.terrarium.spawn.budget import spawn_limit
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.llm_seam import real_llm_providers
 from kohakuterrarium.utils import log_files
-from kohakuterrarium.utils.language import LANGUAGES, prefer
+from kohakuterrarium.utils.wording.language import LANGUAGES, prefer
 from tests.helpers.browser_site import FixtureSite
 from tests.helpers.converter import nothing_opens
 from tests.helpers.fake_model_server import fake_model_server

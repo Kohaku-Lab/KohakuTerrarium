@@ -31,7 +31,7 @@ from kohakuterrarium.core.agent.tools.options import (
     agent_set_tool_options,
     agent_tool_inventory,
 )
-from kohakuterrarium.core.conversation.continuation import (
+from kohakuterrarium.session.conversation.continuation import (
     encode_branch_view,
     selected_branch_view,
 )
@@ -51,7 +51,7 @@ from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
 from kohakuterrarium.terrarium.graph.topology import GraphTopology
 from kohakuterrarium.utils.deferred import deferred, deferred_module
-from kohakuterrarium.utils.language import DEFAULT
+from kohakuterrarium.utils.wording.language import DEFAULT
 from kohakuterrarium.utils.logging import get_logger
 
 command_words = deferred_module("kohakuterrarium.builtins.command_words")

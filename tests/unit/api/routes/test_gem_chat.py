@@ -1,4 +1,4 @@
-"""``api/routes/gem_chat.py`` on a server that runs."""
+"""``api/routes/gems/chat.py`` on a server that runs."""
 
 import time
 from functools import partial

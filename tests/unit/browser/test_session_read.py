@@ -9,6 +9,7 @@ import asyncio
 
 import pytest
 
+from kohakuterrarium.browser.driver.protocol import NavResponse, PageContent
 from kohakuterrarium.browser.errors import (
     BrowserClosedError,
     BrowserStateLostError,
@@ -20,7 +21,6 @@ from kohakuterrarium.browser.errors import (
     PageClosedError,
 )
 from kohakuterrarium.browser.options import BrowserOptions
-from kohakuterrarium.browser.protocol import NavResponse, PageContent
 from kohakuterrarium.browser.read import read_page
 from kohakuterrarium.browser.session.reading import PageRead
 from tests.helpers.browser_driver import (

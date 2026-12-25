@@ -3,16 +3,16 @@
 from types import SimpleNamespace
 
 import kohakuterrarium as kt
-from kohakuterrarium.builtins.ktui.asks import Asks
-from kohakuterrarium.builtins.ktui.gone import Gone
-from kohakuterrarium.builtins.ktui.config import KtuiConfig
-from kohakuterrarium.builtins.ktui.kept import Kept
-from kohakuterrarium.builtins.ktui.keys.stack import DETAIL, Place
-from kohakuterrarium.builtins.ktui.models.book import ModelBook
-from kohakuterrarium.builtins.ktui.models.items import model_id
-from kohakuterrarium.builtins.ktui.pages.settings.settings import SettingsPage
-from kohakuterrarium.builtins.ktui.settings import Settings
-from kohakuterrarium.builtins.ktui.spent import Usage
+from kohakuterrarium.terminal.ktui.asks import Asks
+from kohakuterrarium.terminal.ktui.history.gone import Gone
+from kohakuterrarium.terminal.ktui.settings.remembered import KtuiConfig
+from kohakuterrarium.terminal.ktui.settings.kept import Kept
+from kohakuterrarium.terminal.ktui.keys.stack import DETAIL, Place
+from kohakuterrarium.terminal.ktui.models.book import ModelBook
+from kohakuterrarium.terminal.ktui.models.items import model_id
+from kohakuterrarium.terminal.ktui.pages.settings.settings import SettingsPage
+from kohakuterrarium.terminal.ktui.settings.settings import Settings
+from kohakuterrarium.terminal.ktui.history.spent import Usage
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult

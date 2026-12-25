@@ -37,7 +37,7 @@ external/
    `Agent.__init__`.
 2. Every override keeps the agent method's contract (return value, raised
    types), so callers outside this package need no change.
-3. `binding.py`, `access.py` and `types.py` never import `assembly`;
+3. `binding.py`, `llm/profiles/access.py` and `types.py` never import `assembly`;
    `core/agent/assembly` imports `binding` to choose the class, and every
    `switch_model` calls `access.check_model_selection`.
 4. Tests mirror the tree under `tests/unit/external/`; the reusable fake is

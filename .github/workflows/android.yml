@@ -32,7 +32,7 @@ on:
     paths:
       - "packaging/android/**"
       - ".github/workflows/android.yml"
-      - "src/kohakuterrarium/utils/mobile_sandbox.py"
+      - "src/kohakuterrarium/utils/platform/mobile_sandbox.py"
       - "src/kohakuterrarium/builtins/tools/bash/bash.py"
       - "tests/unit/packaging/**"
       - "tests/unit/utils/test_mobile_sandbox.py"

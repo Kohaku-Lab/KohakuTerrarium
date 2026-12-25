@@ -1,11 +1,11 @@
-"""Unit tests for :mod:`kohakuterrarium.utils.work_clock`."""
+"""Unit tests for :mod:`kohakuterrarium.utils.timing.work_clock`."""
 
 import asyncio
 
 import pytest
 
-from kohakuterrarium.utils import work_clock
-from kohakuterrarium.utils.work_clock import (
+from kohakuterrarium.utils.timing import work_clock
+from kohakuterrarium.utils.timing.work_clock import (
     WaitGroup,
     WorkClock,
     counting,

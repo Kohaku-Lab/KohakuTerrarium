@@ -2,7 +2,7 @@
 
 from types import SimpleNamespace
 
-from kohakuterrarium.terrarium.engine.cli import tabs as engine_cli_tabs
+from kohakuterrarium.terminal.launch import tabs as engine_cli_tabs
 
 
 class _Engine:

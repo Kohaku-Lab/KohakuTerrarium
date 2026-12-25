@@ -10,10 +10,10 @@ import pytest
 
 from kohakuterrarium.errors import ConflictError, MediaReferenceError
 from kohakuterrarium.core.agent import Agent
-from kohakuterrarium.core.conversation.continuation import persist_branch_view
+from kohakuterrarium.session.conversation.continuation import persist_branch_view
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.core.conversation import media
-from kohakuterrarium.core.conversation.media import (
+from kohakuterrarium.session.conversation import media
+from kohakuterrarium.session.conversation.media import (
     missing_history_images,
     repair_history_images,
 )
@@ -22,8 +22,10 @@ from kohakuterrarium.llm.media.reference import (
     resolve_session_image_urls,
 )
 from kohakuterrarium.session.resume.resume import inject_saved_state
-from kohakuterrarium.session.resume.build import build_conversation
-from kohakuterrarium.session.store.records.snapshot import save_agent_snapshot
+from kohakuterrarium.session.conversation.build import build_conversation
+from kohakuterrarium.session.store.records.conversation.snapshot import (
+    save_agent_snapshot,
+)
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.testing.llm import ScriptedLLM
 from tests.helpers.loop_witness import LoopWitness

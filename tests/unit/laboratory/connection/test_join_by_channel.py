@@ -9,9 +9,9 @@ from fastapi import FastAPI
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.sessions_v2 import topology
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.laboratory.adapters import TerrariumBroadcastAdapter
+from kohakuterrarium.machines.answers import TerrariumBroadcastAdapter
 from kohakuterrarium.laboratory.delivery import held
-from kohakuterrarium.studio.persistence.resume import resume_session
+from kohakuterrarium.studio.persistence.resume.resume import resume_session
 from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.multi_node.cluster import cluster_groups
 from kohakuterrarium.terrarium.session.unload import unload_session_graph

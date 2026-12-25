@@ -2,8 +2,8 @@
 
 import pytest
 
+from kohakuterrarium.session.conversation.written_by import named_event, sign
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.written_by import named_event, sign
 
 HUMAN = {"sender": "human", "sender_id": None}
 MIA = {"sender": "mia", "sender_id": None}

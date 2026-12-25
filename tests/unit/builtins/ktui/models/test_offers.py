@@ -1,15 +1,15 @@
 """A provider's own list as picker items, and what choosing a row saves."""
 
-from kohakuterrarium.builtins.ktui.models.offers import (
+from kohakuterrarium.llm.discovery.discovery import DiscoveredModel
+from kohakuterrarium.llm.presets.drafts import catalog_rows
+from kohakuterrarium.llm.profiles.resolve import save_backend, save_profile
+from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset
+from kohakuterrarium.terminal.ktui.models.offers import (
     offer_items,
     offer_selector,
     save_request,
     with_lists,
 )
-from kohakuterrarium.llm.discovery import DiscoveredModel
-from kohakuterrarium.llm.presets.drafts import catalog_rows
-from kohakuterrarium.llm.profiles.resolve import save_backend, save_profile
-from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset
 
 
 def _preset(name: str, model: str, context: int, **more) -> None:

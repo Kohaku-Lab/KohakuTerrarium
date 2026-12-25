@@ -1,8 +1,8 @@
-"""Unit tests for :mod:`kohakuterrarium.laboratory.adapters.studio.catalog`."""
+"""Unit tests for :mod:`kohakuterrarium.machines.answers.studio.catalog`."""
 
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
-from kohakuterrarium.laboratory.adapters.studio import catalog as mod
-from kohakuterrarium.laboratory.adapters.studio.catalog import StudioCatalogAdapter
+from kohakuterrarium.machines.answers.studio import catalog as mod
+from kohakuterrarium.machines.answers.studio.catalog import StudioCatalogAdapter
 from kohakuterrarium.studio.catalog.packages.packages import Installed
 
 

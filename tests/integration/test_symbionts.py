@@ -18,12 +18,12 @@ from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.cli.commands import build_parser
 from kohakuterrarium.cli.link import link_cli
 from kohakuterrarium.core.events import create_user_input_event
-from kohakuterrarium.serving.at_login.server import ServerStart
-from kohakuterrarium.serving.ending import REQUESTS_SECONDS
-from kohakuterrarium.serving.running_server import RunningServer
+from kohakuterrarium.hosting.at_login.server import ServerStart
+from kohakuterrarium.hosting.ending import REQUESTS_SECONDS
+from kohakuterrarium.hosting.running_server import RunningServer
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.studio.manage.unattended import started_by
-from kohakuterrarium.studio.persistence.resume import resume_session
+from kohakuterrarium.studio.persistence.resume.resume import resume_session
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 
 from tests.helpers.gem_life import MONDAY, new_life

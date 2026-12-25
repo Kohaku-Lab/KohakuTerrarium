@@ -5,11 +5,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from kohakuterrarium.terrarium.engine.cli.ktui_support import (
+from kohakuterrarium.terminal.launch.ktui_support import (
     ktui_unavailable,
     resume_note,
 )
-from kohakuterrarium.utils.language import prefer
+from kohakuterrarium.utils.wording.language import prefer
 
 
 class TestKtuiUnavailable:

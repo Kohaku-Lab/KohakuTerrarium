@@ -1,19 +1,15 @@
-"""Unit tests for :mod:`kohakuterrarium.builtins.ktui.pages.work.memory`: a creature here and
+"""Unit tests for :mod:`kohakuterrarium.terminal.ktui.pages.work.memory`: a creature here and
 one in a server."""
 
 from types import SimpleNamespace
 
 import pytest
 
-from kohakuterrarium.builtins.ktui.pages.work.items import (
-    KEPT_MEMORY,
-    MEMORY,
-    TEAM_MEMORY,
-    groups,
+from kohakuterrarium.core.memory.as_user import (
+    agent_change_memory,
+    agent_earlier,
+    agent_memory,
 )
-from kohakuterrarium.builtins.ktui.pages.work.memory import Memory, NoteDetail
-from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
-from kohakuterrarium.builtins.ktui.remote_proxies import RemoteAgent
 from kohakuterrarium.core.memory.kept.notes import KeptHost, KeptNotes
 from kohakuterrarium.core.memory.model import (
     CREATURE,
@@ -24,11 +20,15 @@ from kohakuterrarium.core.memory.model import (
     subagent_author,
 )
 from kohakuterrarium.core.scratchpad import Scratchpad
-from kohakuterrarium.terrarium.creature.memory import (
-    agent_change_memory,
-    agent_earlier,
-    agent_memory,
+from kohakuterrarium.terminal.ktui.pages.work.items import (
+    KEPT_MEMORY,
+    MEMORY,
+    TEAM_MEMORY,
+    groups,
 )
+from kohakuterrarium.terminal.ktui.pages.work.memory import Memory, NoteDetail
+from kohakuterrarium.terminal.ktui.remote.errors import RemoteError
+from kohakuterrarium.terminal.ktui.remote.proxies import RemoteAgent
 from tests.helpers.team import join_team
 
 

@@ -5,7 +5,7 @@ import asyncio
 import pytest
 
 from kohakuterrarium.builtins.command_words import ENGLISH
-from kohakuterrarium.builtins.user_commands.unsent import UnsentCommand, unsent_note
+from kohakuterrarium.terrarium.commands.unsent import UnsentCommand, unsent_note
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.modules.user_command.base import UserCommandContext
 from kohakuterrarium.session.typed_inputs import left_waiting

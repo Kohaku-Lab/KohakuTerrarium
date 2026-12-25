@@ -19,8 +19,8 @@ import httpx
 import pytest
 
 from kohakuterrarium.api.auth import migrations
+from kohakuterrarium.api.auth.accounts.users import list_users
 from kohakuterrarium.api.auth.db import ensure_migrated, open_connection
-from kohakuterrarium.api.auth.users import list_users
 from tests.e2e._kt import Kt
 from tests.helpers.ports import free_port
 from tests.helpers.waiting import wait_until_sync

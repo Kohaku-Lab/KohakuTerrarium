@@ -3,13 +3,13 @@
 import pytest
 
 import kohakuterrarium as kt
-from kohakuterrarium.builtins.cli_rich.dialogs.module_picker.picker import ModulePicker
 from kohakuterrarium.builtins.tools import WebFetchTool, WebSearchTool
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.modules.tool.origin import ToolOrigin
+from kohakuterrarium.terminal.rich.dialogs.module_picker.picker import ModulePicker
 from kohakuterrarium.testing.llm import ScriptedLLM
 
 

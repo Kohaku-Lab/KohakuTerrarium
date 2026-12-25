@@ -1,4 +1,4 @@
-"""Unit tests for :mod:`kohakuterrarium.builtins.ktui.messages`."""
+"""Unit tests for :mod:`kohakuterrarium.terminal.ktui.messages`."""
 
 from contextlib import nullcontext
 from types import SimpleNamespace
@@ -6,12 +6,12 @@ from types import SimpleNamespace
 import pytest
 
 from kohakuterrarium import Terrarium
-from kohakuterrarium.builtins.ktui.absence import Absence
-from kohakuterrarium.builtins.ktui.messages import MessageActions
-from kohakuterrarium.builtins.ktui.spent import Usage
-from kohakuterrarium.builtins.ktui.view_state import Message
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.events import EventNotice
+from kohakuterrarium.terminal.ktui.history.spent import Usage
+from kohakuterrarium.terminal.ktui.messages import MessageActions
+from kohakuterrarium.terminal.ktui.remote.absence import Absence
+from kohakuterrarium.terminal.ktui.view.state import Message
 from kohakuterrarium.testing.llm import ScriptedLLM
 from tests.unit.core.agent.turn.test_inbound import message_from
 

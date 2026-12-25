@@ -84,7 +84,7 @@ driver（`tests/helpers/browser_driver.py`）驅動。少數幾個會透過 Play
   停用再啟用，最後停止；測試檢查 fixture 伺服器的狀態、磁碟上的檔案，以及沒有任何
   Chromium 程序殘留。
 - `tests/unit/browser/test_driver.py`：真實工作階段背後的 Playwright driver。
-  `browser/driver.py` 的覆蓋率來自這裡。
+  `browser/driver/playwright.py` 的覆蓋率來自這裡。
 - `tests/unit/browser/test_hidden.py`：在真實頁面裡跑隱藏文字偵測。
 
 它們需要 Playwright 與它的 Chromium：
@@ -96,7 +96,7 @@ playwright install chromium
 
 缺任一個就會 skip；其他啟動失敗則會讓測試失敗。CI 的
 `test-browser` job 會安裝這兩者，一旦 skip 就算失敗；其他 CI job 會 skip，
-`browser/driver.py` 屬於覆蓋率例外。雖然測試套件會重導 `HOME`，
+`browser/driver/playwright.py` 屬於覆蓋率例外。雖然測試套件會重導 `HOME`，
 這些測試仍會到操作者真正的 home 底下找 Playwright 的瀏覽器快取；要用別的快取請設
 `PLAYWRIGHT_BROWSERS_PATH`，要用特定執行檔（頁面偵測 fixture）請設
 `KT_CHROMIUM_PATH`。

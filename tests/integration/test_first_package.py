@@ -20,12 +20,12 @@ from kohakuterrarium.builtins.module_words import ModuleWords
 from kohakuterrarium.cli.extension.scaffold import scaffold_package
 from kohakuterrarium.core.config.words import in_all_languages
 from kohakuterrarium.core.turn import Activity
+from kohakuterrarium.hosting import loop_ending
+from kohakuterrarium.hosting.loop_watchdog import LoopWatchdog, WatchdogSettings
 from kohakuterrarium.modules.output.base import BaseOutputModule
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.packages.install import install_package
 from kohakuterrarium.packages.manifest import manifest_notes
-from kohakuterrarium.serving import loop_ending
-from kohakuterrarium.serving.loop_watchdog import LoopWatchdog, WatchdogSettings
 from kohakuterrarium.studio.catalog.introspect import plugin_schema
 from kohakuterrarium.terrarium import LocalTerrariumService
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry

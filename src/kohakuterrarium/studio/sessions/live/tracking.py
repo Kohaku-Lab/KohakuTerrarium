@@ -13,7 +13,7 @@ from typing import Any
 import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.session.files import same_session, session_key
 from kohakuterrarium.session.readonly.metadata import read_session_meta
-from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
+from kohakuterrarium.session.readonly.target import SUCCESSOR_KEY
 from kohakuterrarium.studio.persistence.session_index.entry import STUDIO
 from kohakuterrarium.studio.sessions import index_hooks
 from kohakuterrarium.studio.sessions.live.registry import live_sessions

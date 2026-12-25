@@ -5,10 +5,12 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from kohakuterrarium.api.node import make_node
-from kohakuterrarium.cli import service
+from kohakuterrarium.cli.worker import service
+from kohakuterrarium.hosting.at_login import entries
+from kohakuterrarium.hosting.at_login import here
+from kohakuterrarium.hosting.at_login import worker
 from kohakuterrarium.laboratory._internal.door import Door
 from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
-from kohakuterrarium.serving.at_login import entries, here, worker
 from tests.helpers.lab_sockets import address_of
 
 SYSTEMS = {"win32": entries.RunKey, "darwin": entries.LaunchAgents}

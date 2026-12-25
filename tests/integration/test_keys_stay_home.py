@@ -16,12 +16,12 @@ from kohakuterrarium.core.config.types import AgentConfig, ToolConfigItem
 from kohakuterrarium.errors import ConflictError
 from kohakuterrarium.llm.profiles.api_keys import stored_key
 from kohakuterrarium.session.readonly.metadata import read_session_meta
+from kohakuterrarium.session.readonly.target import resolve_resume_path
 from kohakuterrarium.session.readonly.view import SessionReadView
-from kohakuterrarium.session.resume.target import resolve_resume_path
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.identity.api_keys import set_key
 from kohakuterrarium.studio.node.sessions.letting_go import let_go
-from kohakuterrarium.studio.persistence.raw_file import raw_file
+from kohakuterrarium.studio.persistence.files.raw import raw_file
 from kohakuterrarium.studio.persistence.store import delete_session_files
 from kohakuterrarium.studio.sessions.lifecycle import start_creature
 from kohakuterrarium.studio.sessions.live import live_sessions

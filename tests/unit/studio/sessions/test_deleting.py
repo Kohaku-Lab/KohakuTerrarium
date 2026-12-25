@@ -16,13 +16,13 @@ from kohakuterrarium.computer.desks import note_used
 from kohakuterrarium.computer.places import known
 from kohakuterrarium.computer.places.protocol import Desk
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.laboratory.adapters.terrarium.files import TerrariumFilesAdapter
+from kohakuterrarium.llm.media.stored import artifacts_folder
+from kohakuterrarium.machines.answers.terrarium.files import TerrariumFilesAdapter
 from kohakuterrarium.session.machines.holder import given_to
 from kohakuterrarium.session.path_list import PathList
 from kohakuterrarium.session.resume.staged import staged_path
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
-from kohakuterrarium.session.store.records.artifacts import artifacts_folder
 from kohakuterrarium.session.sync import SAVED_PATHS_FILE
 from kohakuterrarium.studio.node.sessions import deleting as on_node
 from kohakuterrarium.studio.persistence.deletion import (

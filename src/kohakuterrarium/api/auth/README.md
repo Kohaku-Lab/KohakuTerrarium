@@ -5,22 +5,22 @@ Four optional, independent gates that stack at the API server boundary:
 | Layer | Gate | Where it lives |
 |---|---|---|
 | L1 | Host selection | frontend-only (`VITE_KT_BUNDLED` build flag) |
-| L2 | Host token (bearer / WS sub-protocol) | `middleware.py` + `ws_auth.py` |
+| L2 | Host token (bearer / WS sub-protocol) | `gates/host_token.py` + `gates/subprotocol.py` |
 | L3 | Admin token (`X-Admin-Token`) | `dependencies.verify_admin_token` |
-| L4 | User accounts (sqlite + bcrypt) | `db.py` / `users.py` / `sessions.py` / `tokens.py` / `routes.py`; `login_gate.py` |
+| L4 | User accounts (sqlite + bcrypt) | `db.py` / `accounts/users.py` / `accounts/sessions.py` / `accounts/tokens.py` / `routes.py`; `gates/login_gate.py` |
 
 In `required` mode `login_gate.UserLoginMiddleware` closes every `/api/*` and
 `/ws/*` path to anonymous callers, in standalone and lab-host mode alike. A route
 that must work before login is added to `PUBLIC_PATHS` there and to the table in
 `tests/unit/api/auth/test_login_gate.py`. Each account has a node of its own in every
-mode (`scopes.py`), and workers of its own: `worker_tokens.py` finds the account of
+mode (`nodes/scopes.py`), and workers of its own: `nodes/worker_tokens.py` finds the account of
 the token a worker shows.
 
-`first_admin.py` says who the first administrator is and what is theirs. While accounts
+`accounts/first_admin.py` says who the first administrator is and what is theirs. While accounts
 are on and there is none, the console, the log and the login page name the command, and
 `POST /api/auth/first-admin` makes one for somebody at the computer or with the admin or
 host token. The sessions, Gems and Symbionts from before there were accounts stay in the
-shared folders and belong to the first active administrator: `api/boot_restore.py` writes
+shared folders and belong to the first active administrator: `api/restore/boot.py` writes
 in the list of what runs which node brings a session back (only in `required` mode; in
 `optional` the sessions stay with callers without a login), `api/managers/keeper.py` and
 `api/link/door.py` do the same for the others. With accounts off, all is as before.
@@ -28,16 +28,16 @@ in the list of what runs which node brings a session back (only in `required` mo
 are used when that changes (at the start of the server, at a switch, when the administrator is made),
 and notes in `users/carried_over.json` who has them and what went along.
 
-`login_tries.py` makes the next login with a name wait after five wrong passwords in a
+`gates/login_tries.py` makes the next login with a name wait after five wrong passwords in a
 row, longer each time up to a minute. It counts by name, whether the account exists or
 not, in memory; the 401 and the 429 of `POST /login` carry `wait_seconds`.
 
-`logins.py` knows where an account is logged in: browsers (rows of `sessions.py`), programs
+`logins.py` knows where an account is logged in: browsers (rows of `accounts/sessions.py`), programs
 (a login of the kind `api`, which has a token and a cookie session of its own) and the API
 tokens the user made. A new password ends the other browsers with their sockets and leaves
 programs and tokens, which the answer lists; `login_routes.py` has the routes.
 `unsaved_logins.py` keeps a login in memory while the disk is full: every question about
-sessions and tokens looks there first, `account_changes.py` saves it once there is room, and
+sessions and tokens looks there first, `accounts/changes.py` saves it once there is room, and
 the audit counts what is left. `db.py` then gives a connection that only reads. `contact` in
 `config.py` is the one line that says whom to ask, public and written by an administrator
 (`contact_routes.py`). `host_paths.py` gives each account a Studio project of its own; the
@@ -46,19 +46,19 @@ Pearl goes to another person: `api/given/receiver.py` finds the folders of a use
 that person, and `studio/persistence/giving/` and `studio/sessions/pearls/giving.py` write
 the copy there.
 
-`public_requests.py` refuses requests from the internet while neither a host token nor
-required accounts are set (`refuse_public_without_login`). `entrance_mark.py` names the
+`gates/public_requests.py` refuses requests from the internet while neither a host token nor
+required accounts are set (`refuse_public_without_login`). `gates/entrance_mark.py` names the
 paired device of a request that came through the entrance of `api/remote_access`; such a
 request has passed a stronger check than L2 and the launch cookie, and still meets L4.
-`caller.py` says whether somebody at this computer asks.
+`gates/caller.py` says whether somebody at this computer asks.
 
-`launch_token.py` keeps the server of the desktop app to its window. `program_pass.py` lets
+`gates/launch_token.py` keeps the server of the desktop app to its window. `gates/program_pass.py` lets
 other programs of the user in, such as the VS Code extension: a request signed with the key
 file, for this port and once, gets a pass that ends with the server. It stands in for the
 launch cookie alone; L2 to L4 are checked after it. The extension's side is
 `extensions/vscode/src/host/connect/app.cjs`.
 
-`socket_ticket.py` logs in the WebSockets of a page on another address, for all
+`gates/socket_ticket.py` logs in the WebSockets of a page on another address, for all
 layers at once: a single-use ticket carries the rights of the request that got it.
 A check that needs the admin token uses `dependencies.holds_admin_token`, which
 knows tickets, and does not read the header itself.

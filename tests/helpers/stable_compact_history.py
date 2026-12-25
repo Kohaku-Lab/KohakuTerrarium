@@ -7,8 +7,8 @@ from copy import deepcopy
 
 import httpx
 
-import kohakuterrarium.core.agent.history.message_history as branch_history
-from kohakuterrarium.core.conversation.continuation import live_branch_path
+import kohakuterrarium.session.conversation.message_history as branch_history
+from kohakuterrarium.session.conversation.continuation import live_branch_path
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.llm.codex.provider import CodexOAuthProvider
 from kohakuterrarium.llm.message import ImagePart, TextPart

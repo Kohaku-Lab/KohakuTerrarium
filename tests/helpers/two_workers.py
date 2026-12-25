@@ -3,7 +3,7 @@
 from contextlib import asynccontextmanager
 
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.laboratory.adapters import (
+from kohakuterrarium.machines.answers import (
     StudioDeployAdapter,
     TerrariumBroadcastAdapter,
     TerrariumGroupAdapter,

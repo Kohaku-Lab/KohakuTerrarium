@@ -203,7 +203,7 @@ class TestResumeOnWorkerDoesNotTeeFutureEvents:
         graph has no Tee installed; subsequent ``append_event`` on the
         adopted store never reaches the host's mirror.
         """
-        from kohakuterrarium.laboratory.adapters._worker_session import (
+        from kohakuterrarium.machines.answers._worker_session import (
             WorkerSessionAttacher,
         )
 
@@ -230,7 +230,7 @@ class TestResumeOnWorkerDoesNotTeeFutureEvents:
 
         # Install the SessionAdapter, then drive its resume path
         # directly (bypassing the wire).
-        from kohakuterrarium.laboratory.adapters.terrarium.session import (
+        from kohakuterrarium.machines.answers.terrarium.session import (
             TerrariumSessionAdapter,
         )
 

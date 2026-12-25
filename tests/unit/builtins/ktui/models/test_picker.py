@@ -4,8 +4,8 @@ import asyncio
 from types import SimpleNamespace
 from unittest.mock import Mock
 
-from kohakuterrarium.builtins.ktui.models.picker import ModelPicker
-from kohakuterrarium.builtins.ktui.models.sources import PresetsChanged
+from kohakuterrarium.terminal.ktui.models.picker import ModelPicker
+from kohakuterrarium.terminal.ktui.models.sources import PresetsChanged
 from tests.unit.builtins.ktui.models.source import Source, row
 
 

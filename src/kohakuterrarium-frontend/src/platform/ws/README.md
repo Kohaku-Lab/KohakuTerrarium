@@ -37,4 +37,4 @@ The feed also carries where the user is (`tellHere`, read by `features/attention
 in front, and the sessions it shows. `api/push/` sends no notification to a device whose page is in front.
 
 Two windows are two pages: each has its own sockets, and both hear of a change from the server. ktui goes the same way
-(`builtins/ktui/remote.py`): the chat socket, the feed with its session and what waits for the user, and its own beat only without the feed.
+(`terminal/ktui/remote/session.py`): the chat socket, the feed with its session and what waits for the user, and its own beat only without the feed.

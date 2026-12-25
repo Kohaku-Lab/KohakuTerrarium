@@ -24,7 +24,6 @@ from kohakuterrarium.session.store.records.questions import stopped_drives_in
 from kohakuterrarium.studio.identity.session_summary import save_settings
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 from kohakuterrarium.studio.sessions.drives.decide import finish_record, go_on_record
-from kohakuterrarium.studio.sessions.drives.drives import create_record
 from kohakuterrarium.studio.sessions.search.build import build_index
 from kohakuterrarium.studio.sessions.search.search import search_session_history
 from kohakuterrarium.studio.sessions.summary import tracking
@@ -33,6 +32,7 @@ from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.drive.goal import build_goal_spec
 from kohakuterrarium.terrarium.drive.models import ActorRef, DriveStatus
 from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest, DrivePatch
+from kohakuterrarium.terrarium.drive.service.calls import create_record
 from kohakuterrarium.terrarium.drive.standing import Stop, stop_text
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.clock import FakeClock

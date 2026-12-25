@@ -9,7 +9,7 @@ import pytest
 
 from kohakuterrarium.api import deps, node
 from kohakuterrarium.api.auth.config import AuthConfig
-from kohakuterrarium.api.boot_restore import restore_on_boot
+from kohakuterrarium.api.restore.boot import restore_on_boot
 from kohakuterrarium.api.routes.persistence.resume import resume  # noqa: F401
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.laboratory.delivery import held

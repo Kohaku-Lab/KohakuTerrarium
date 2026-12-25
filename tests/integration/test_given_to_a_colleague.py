@@ -17,6 +17,7 @@ from fastapi.testclient import TestClient
 from kohakutui import App
 
 from kohakuterrarium.api.app import create_app
+from kohakuterrarium.api.auth.accounts.users import create_user
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.db import (
     _reset_migration_state_for_tests,
@@ -24,14 +25,13 @@ from kohakuterrarium.api.auth.db import (
     ensure_migrated,
 )
 from kohakuterrarium.api.auth.namespace import user_session_dir
-from kohakuterrarium.api.auth.users import create_user
 from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.bootstrap import agent_init, llm as bootstrap_llm
-from kohakuterrarium.builtins.ktui import shell
-from kohakuterrarium.builtins.ktui.servers import let_in
 from kohakuterrarium.cli import main
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.terrarium.engine.cli import ktui_remote
+from kohakuterrarium.terminal.ktui.remote.servers import let_in
+from kohakuterrarium.terminal.ktui.shell import shell
+from kohakuterrarium.terminal.launch import ktui_remote
 from kohakuterrarium.testing.llm import ScriptedLLM
 from tests.helpers.local_server import serving
 from tests.helpers.waiting import wait_until

@@ -47,7 +47,7 @@ agent  --> address --> entrance (own port) --> agents' door --> sign-in, or the 
 - An address is shown as a QR code only after the outside check was refused by the gate.
   The check runs again after every new connection and every 30 minutes. If it gets in, the
   way is closed.
-- A tunnel program ends when KT does, also when KT crashes: `serving/tunnel/owner.py` holds
+- A tunnel program ends when KT does, also when KT crashes: `hosting/tunnel/owner.py` holds
   a pipe to KT and, on Windows, a job object. It gets a short list of environment names.
 - A downloaded program is started only when its fingerprint is the one in `release.py`.
 - A user's key or login is never returned by a route, put on a command line or logged.
@@ -91,7 +91,7 @@ agent  --> address --> entrance (own port) --> agents' door --> sign-in, or the 
 - Behind Cloudflare Access only `/agents/*` and `/.well-known/*` have to be public.
 
 A newer cloudflared: change version, sizes and fingerprints in
-`serving/tunnel/cloudflared/release.py` together. `gh api
+`hosting/tunnel/cloudflared/release.py` together. `gh api
 repos/cloudflare/cloudflared/releases/latest` lists the fingerprints of the files; the
 release notes list those of the macOS programs.
 

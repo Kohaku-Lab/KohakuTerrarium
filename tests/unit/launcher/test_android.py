@@ -5,7 +5,7 @@ import types
 import pytest
 
 from kohakuterrarium.api import app as api_app
-from kohakuterrarium.launcher import android
+from kohakuterrarium.serving import android
 from kohakuterrarium.serving import web as serving_web
 
 

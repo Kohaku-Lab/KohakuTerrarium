@@ -29,12 +29,12 @@ from kohakuterrarium.modules.tool.base import (
     resolve_tool_path,
 )
 from kohakuterrarium.modules.tool.media_policy import MediaPolicy
-from kohakuterrarium.utils.cpp_runtime import missing_cpp_runtime
 from kohakuterrarium.utils.deferred import deferred_module
-from kohakuterrarium.utils.file.encoding import Encoding, read_with, shown
+from kohakuterrarium.utils.file.text.encoding import Encoding, read_with, shown
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.media_types import media_type
 from kohakuterrarium.utils.pdf.text import page_text
+from kohakuterrarium.utils.platform.cpp_runtime import missing_cpp_runtime
 
 aiofiles = deferred_module("aiofiles")
 PIL = deferred_module("PIL")

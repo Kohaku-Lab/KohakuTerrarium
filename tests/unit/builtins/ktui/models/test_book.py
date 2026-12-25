@@ -5,10 +5,10 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 
-import kohakuterrarium.builtins.ktui.models.book as book_module
-from kohakuterrarium.builtins.ktui.models.book import ModelBook
-from kohakuterrarium.builtins.ktui.models.sources import PresetsChanged
-from kohakuterrarium.builtins.ktui.palette.sources import offers
+import kohakuterrarium.terminal.ktui.models.book as book_module
+from kohakuterrarium.terminal.ktui.models.book import ModelBook
+from kohakuterrarium.terminal.ktui.models.sources import PresetsChanged
+from kohakuterrarium.terminal.ktui.palette.sources import offers
 from tests.unit.builtins.ktui.models.source import PRESET, Source, row
 
 

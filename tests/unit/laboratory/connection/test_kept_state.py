@@ -12,9 +12,10 @@ import psutil
 import pytest
 
 from kohakuterrarium.laboratory._internal.client import RequestFailedError
-from kohakuterrarium.laboratory.adapters._worker_session import WorkerSessionAttacher
+from kohakuterrarium.machines.answers._worker_session import WorkerSessionAttacher
 from kohakuterrarium.modules.plugin.base import PluginContext
-from kohakuterrarium.session import left_open, sync
+from kohakuterrarium.session import sync
+from kohakuterrarium.session.mirror import left_open
 from kohakuterrarium.session.state_sync.values import MOST_BYTES, digest
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.tables import TABLE_NAMES

@@ -2,8 +2,8 @@
 
 import pytest
 
-from kohakuterrarium.builtins.ktui.spent import Usage, money, money_in_short
 from kohakuterrarium.llm.cost import no_cost
+from kohakuterrarium.terminal.ktui.history.spent import Usage, money, money_in_short
 
 
 def cost(**fields):

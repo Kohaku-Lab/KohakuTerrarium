@@ -3,7 +3,7 @@
  *
  * It is a file part of its own type whose content names the pearl, the version
  * and the place. The name is what people see; the server writes from the content
- * what the model reads (`core/pointing.py`).
+ * what the model reads (`core/incoming/pointing.py`).
  */
 
 export const POINTING_MIME = "application/vnd.kt.pointing+json"

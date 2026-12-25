@@ -5,7 +5,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.testclient import WebSocketDenialResponse
 
-from kohakuterrarium.api.auth.entrance_mark import device_of
+from kohakuterrarium.api.auth.gates.entrance_mark import device_of
 from kohakuterrarium.api.remote_access.entrance.address import Address
 from kohakuterrarium.api.remote_access.entrance.gate import (
     CHECK_HEADER,

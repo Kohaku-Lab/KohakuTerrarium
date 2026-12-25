@@ -26,7 +26,7 @@ from websockets.exceptions import ConnectionClosed
 from websockets.sync.client import connect
 
 from kohakuterrarium.session.readonly.metadata import read_session_meta
-from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
+from kohakuterrarium.session.readonly.target import SUCCESSOR_KEY
 from kohakuterrarium.studio.sessions.live.registry import LiveSessions
 from tests.e2e._kt import Kt, free_port
 from tests.helpers.waiting import wait_until_sync

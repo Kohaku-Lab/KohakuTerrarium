@@ -12,7 +12,8 @@ import pytest
 import yaml
 
 from kohakuterrarium.bootstrap import agent_init
-from kohakuterrarium.cli import main, run
+from kohakuterrarium.cli import main
+from kohakuterrarium.cli.run import run
 from kohakuterrarium.core.agent.turn import run as turn_run
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.graph.manifest import load_manifest

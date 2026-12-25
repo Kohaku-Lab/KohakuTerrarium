@@ -13,7 +13,7 @@ from kohakuterrarium.session.migrations.v4.copying import copy_database
 from kohakuterrarium.session.repair.check import is_sound
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.fork import perform_fork
-from kohakuterrarium.studio.persistence.import_file import import_session_file
+from kohakuterrarium.studio.persistence.files.bring_in import import_session_file
 from kohakuterrarium.studio.sessions.live.registry import LiveSessions
 from kohakuterrarium.terrarium.drive.models import ActorRef
 from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest

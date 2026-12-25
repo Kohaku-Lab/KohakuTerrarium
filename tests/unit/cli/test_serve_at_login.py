@@ -5,10 +5,10 @@ import sys
 
 import pytest
 
-from kohakuterrarium.cli import serve
 from kohakuterrarium.cli.at_login import run, switch
 from kohakuterrarium.cli.commands import build_parser
-from kohakuterrarium.utils.process_identity import identity
+from kohakuterrarium.cli.serve import serve
+from kohakuterrarium.utils.process.identity import identity
 from tests.helpers.login_starts import SYSTEMS, use_system
 
 

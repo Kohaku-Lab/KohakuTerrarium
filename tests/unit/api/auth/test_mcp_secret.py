@@ -4,8 +4,8 @@ import pytest
 from starlette.responses import JSONResponse
 from starlette.testclient import TestClient
 
-from kohakuterrarium.api.auth.mcp_secret import MCPSecretPath
-from kohakuterrarium.mcp_server.records import SECRET_HEADER
+from kohakuterrarium.api.auth.gates.mcp_secret import MCPSecretPath
+from kohakuterrarium.hosting.records import SECRET_HEADER
 
 
 def test_authentication_and_scope_redaction():

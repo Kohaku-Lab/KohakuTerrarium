@@ -30,8 +30,8 @@ from kohakuterrarium.studio.symbionts.record import Symbiont, SymbiontFolder
 from kohakuterrarium.studio.symbionts.tools import tools
 from kohakuterrarium.terrarium.guest.seat import LEAVES_AFTER as AWAY_AFTER
 from kohakuterrarium.terrarium.guest.talk import NO_TEXT, answer_text
-from kohakuterrarium.utils.clock import Clock
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.timing.clock import Clock
 
 logger = get_logger(__name__)
 

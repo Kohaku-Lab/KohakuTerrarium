@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from kohakuterrarium import Agent
-from kohakuterrarium.cli.doctor import doctor_cli
+from kohakuterrarium.cli.doctor.doctor import doctor_cli
 from kohakuterrarium.launcher import paths
 from kohakuterrarium.launcher.package_install import PackageInstall
 from kohakuterrarium.packages import manifest

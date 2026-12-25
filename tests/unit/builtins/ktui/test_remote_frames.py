@@ -1,6 +1,6 @@
 """Frames of a chat socket that concern the session, not one creature's output."""
 
-from kohakuterrarium.builtins.ktui.remote_frames import FrameDispatch
+from kohakuterrarium.terminal.ktui.remote.frames import FrameDispatch
 
 
 async def test_a_message_that_waits_for_its_machine_is_noted():

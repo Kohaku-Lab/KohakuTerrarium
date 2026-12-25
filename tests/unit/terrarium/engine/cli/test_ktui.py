@@ -8,9 +8,9 @@ import pytest
 pytest.importorskip("kohakutui")
 
 from kohakuterrarium.builtins.inputs.cli import CLIInput  # noqa: E402
-from kohakuterrarium.builtins.ktui.input import KtuiInput  # noqa: E402
-from kohakuterrarium.builtins.ktui.shell import KtuiShell  # noqa: E402
-from kohakuterrarium.terrarium.engine.cli.ktui import (  # noqa: E402
+from kohakuterrarium.terminal.ktui.input import KtuiInput  # noqa: E402
+from kohakuterrarium.terminal.ktui.shell.shell import KtuiShell  # noqa: E402
+from kohakuterrarium.terminal.launch.ktui import (  # noqa: E402
     run_engine_with_ktui,
 )
 from kohakuterrarium.terrarium.engine.engine import Terrarium  # noqa: E402

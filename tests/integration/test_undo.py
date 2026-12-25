@@ -16,8 +16,12 @@ from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.bootstrap import agent_init, llm as bootstrap_llm
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM
-from kohakuterrarium.utils.file import change as file_change
-from kohakuterrarium.utils.file.change import CannotTakeBack, take_back, text_change
+from kohakuterrarium.utils.file.text import change as file_change
+from kohakuterrarium.utils.file.text.change import (
+    CannotTakeBack,
+    take_back,
+    text_change,
+)
 
 _CONFIG = """\
 name: coder

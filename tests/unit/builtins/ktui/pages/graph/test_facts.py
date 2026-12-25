@@ -1,19 +1,19 @@
-"""Unit tests for :mod:`kohakuterrarium.builtins.ktui.pages.graph.facts`."""
+"""Unit tests for :mod:`kohakuterrarium.terminal.ktui.pages.graph.facts`."""
 
 from datetime import datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
 
-from kohakuterrarium.builtins.ktui.absence import Absence
-from kohakuterrarium.builtins.ktui.pages.graph.facts import (
+from kohakuterrarium.core.config.types import SpawnConfig
+from kohakuterrarium.terminal.ktui.pages.graph.facts import (
     about,
     brief,
     sentence,
     session,
 )
-from kohakuterrarium.builtins.ktui.pages.graph.team import Spot, read
-from kohakuterrarium.core.config.types import SpawnConfig
+from kohakuterrarium.terminal.ktui.pages.graph.team import Spot, read
+from kohakuterrarium.terminal.ktui.remote.absence import Absence
 from kohakuterrarium.terrarium.graph.topology import ChannelInfo
 from tests.unit.builtins.ktui.pages.graph.shell import entry, shell
 

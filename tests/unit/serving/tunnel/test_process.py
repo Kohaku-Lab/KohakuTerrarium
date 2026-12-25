@@ -9,8 +9,8 @@ from pathlib import Path
 import psutil
 import pytest
 
-from kohakuterrarium.serving.tunnel.owner import passed_environment
-from kohakuterrarium.serving.tunnel.process import TunnelProcess
+from kohakuterrarium.hosting.tunnel.owner import passed_environment
+from kohakuterrarium.hosting.tunnel.process import TunnelProcess
 
 from tests.helpers.fake_tunnel_programs import about as _about
 from tests.helpers.fake_tunnel_programs import launcher
@@ -90,7 +90,7 @@ async def test_killing_the_owner_ends_the_program(tmp_path):
     about = await asyncio.to_thread(_about, tmp_path)
     owner = psutil.Process(about["pid"]).parent()
     # A launcher and the Python of a virtual environment come between the two.
-    while "kohakuterrarium.serving.tunnel.owner" not in " ".join(owner.cmdline()):
+    while "kohakuterrarium.hosting.tunnel.owner" not in " ".join(owner.cmdline()):
         owner = owner.parent()
     owner.kill()
     await asyncio.wait_for(process.wait_ended(), 15)
@@ -100,7 +100,7 @@ async def test_killing_the_owner_ends_the_program(tmp_path):
 def test_a_crash_of_kt_ends_the_program(tmp_path):
     script = textwrap.dedent(f"""
         import asyncio, os, pathlib, time
-        from kohakuterrarium.serving.tunnel.process import TunnelProcess
+        from kohakuterrarium.hosting.tunnel.process import TunnelProcess
         async def main():
             TunnelProcess({_command(tmp_path)!r}, lambda line: None)
             while not pathlib.Path({str(tmp_path / "about.json")!r}).exists():

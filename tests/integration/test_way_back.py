@@ -16,7 +16,7 @@ from fastapi.testclient import TestClient
 from kohakuterrarium.api import deps
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.cli.session_file import resolve_session
-from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
+from kohakuterrarium.session.readonly.target import SUCCESSOR_KEY
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.manage.caller import Caller, Reach
 from kohakuterrarium.studio.manage.look import look

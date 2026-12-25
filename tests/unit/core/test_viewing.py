@@ -7,8 +7,8 @@ import pytest
 from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.core.pointing import POINTING_MIME
-from kohakuterrarium.core.viewing import viewing_text
+from kohakuterrarium.core.incoming.pointing import POINTING_MIME
+from kohakuterrarium.core.incoming.viewing import viewing_text
 from kohakuterrarium.llm.message import FilePart, TextPart
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.testing.llm import ScriptedLLM

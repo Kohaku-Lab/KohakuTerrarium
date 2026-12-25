@@ -5,7 +5,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.records.snapshot import (
+from kohakuterrarium.session.store.records.conversation.snapshot import (
     SavedConversations,
     saved_agents,
 )

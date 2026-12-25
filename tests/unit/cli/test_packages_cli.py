@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from kohakuterrarium.cli import packages as packages_cli
+from kohakuterrarium.cli.packages import packages as packages_cli
 from kohakuterrarium.packages import locations
 from kohakuterrarium.studio.catalog.packages.packages import Installed
 from tests.unit.cli.documented.grammar import problem

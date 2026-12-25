@@ -4,9 +4,9 @@ import sys
 
 import pytest
 
-from kohakuterrarium.utils import host_api
-from kohakuterrarium.utils import process_name as naming
-from kohakuterrarium.utils.process_name import process_name
+from kohakuterrarium.utils.network import host_api
+from kohakuterrarium.utils.process import name as naming
+from kohakuterrarium.utils.process.name import process_name
 
 
 @pytest.fixture(autouse=True)

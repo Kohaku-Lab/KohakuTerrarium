@@ -11,11 +11,11 @@ from contextlib import closing
 import pytest
 
 from kohakuterrarium.laboratory._internal.client import RequestFailedError
-from kohakuterrarium.laboratory.adapters._worker_session import WorkerSessionAttacher
+from kohakuterrarium.llm.media.stored import artifacts_folder
+from kohakuterrarium.machines.answers._worker_session import WorkerSessionAttacher
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.records.artifacts import artifacts_folder
 from kohakuterrarium.session.sync import NAMESPACE, SessionMirrorWriter
-from kohakuterrarium.studio.persistence.artifact_use import count_files
+from kohakuterrarium.studio.persistence.artifacts.use import count_files
 from kohakuterrarium.studio.persistence.deletion import delete_saved
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.session.record_copy import RecordCopy

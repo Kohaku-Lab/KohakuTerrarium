@@ -4,8 +4,8 @@ import re
 
 import pytest
 
-from kohakuterrarium.builtins.cli_rich.dialogs.bus_overlay import BusInteractiveOverlay
 from kohakuterrarium.modules.output.event import OutputEvent
+from kohakuterrarium.terminal.rich.dialogs.bus_overlay import BusInteractiveOverlay
 
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 

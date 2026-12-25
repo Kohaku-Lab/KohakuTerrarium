@@ -25,9 +25,9 @@ pytest.importorskip("kohakutui")
 
 from kohakutui import App  # noqa: E402
 
-from kohakuterrarium.builtins.ktui import launcher  # noqa: E402
-from kohakuterrarium.cli.resume import resume_cli  # noqa: E402
-from kohakuterrarium.terrarium.engine.cli.ktui_remote import attach_cli  # noqa: E402
+from kohakuterrarium.cli.resume.resume import resume_cli  # noqa: E402
+from kohakuterrarium.terminal.ktui.start import launcher  # noqa: E402
+from kohakuterrarium.terminal.launch.ktui_remote import attach_cli  # noqa: E402
 from tests.e2e._terminal import Screen, at_the_terminal  # noqa: E402
 from tests.e2e.test_multinode_comes_back import Cable  # noqa: E402
 

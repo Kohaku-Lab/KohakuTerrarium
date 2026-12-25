@@ -9,13 +9,13 @@ from kohakuterrarium.laboratory._internal.client import ClientConnector
 from kohakuterrarium.laboratory._internal.host import HostEngine
 from kohakuterrarium.laboratory._internal.transport.inproc import InProcTransport
 from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
-from kohakuterrarium.laboratory.adapters import (
+from kohakuterrarium.laboratory.config import ClientConfig, HostConfig
+from kohakuterrarium.laboratory.streams import StreamDemux
+from kohakuterrarium.machines.answers import (
     TerrariumEventsAdapter,
     TerrariumNodeAdapter,
     TerrariumRuntimeAdapter,
 )
-from kohakuterrarium.laboratory.config import ClientConfig, HostConfig
-from kohakuterrarium.laboratory.streams import StreamDemux
 from kohakuterrarium.studio.node import operations
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService

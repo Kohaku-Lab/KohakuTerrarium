@@ -7,7 +7,8 @@ import pytest
 import yaml
 
 from kohakuterrarium.bootstrap import agent_init
-from kohakuterrarium.cli import resume, run
+from kohakuterrarium.cli.resume import resume
+from kohakuterrarium.cli.run import run
 from kohakuterrarium.core.agent.turn.run import AgentTurnMixin
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 

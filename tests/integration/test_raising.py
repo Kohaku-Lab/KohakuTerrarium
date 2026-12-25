@@ -22,9 +22,9 @@ from starlette.websockets import WebSocketDisconnect
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.api.routes.catalog import _deps as catalog_deps
-from kohakuterrarium.builtins.ktui.sessions import saved_sessions
 from kohakuterrarium.cli.session_file import resolve_session
 from kohakuterrarium.studio.setup import approvals
+from kohakuterrarium.terminal.ktui.start.sessions import saved_sessions
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.llm_seam import install_llm_seam

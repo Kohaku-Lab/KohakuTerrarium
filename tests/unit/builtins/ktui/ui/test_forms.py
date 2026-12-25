@@ -10,16 +10,17 @@ from kohakutui import App
 from kohakutui.ui import Cell, Composer, Stack
 
 from kohakuterrarium.builtins.kt_ui.spec import validate_spec
-from kohakuterrarium.builtins.ktui.shell import KtuiShell
-from kohakuterrarium.builtins.ktui.ui import block, timer
-from kohakuterrarium.builtins.ktui.ui.block import (
+from kohakuterrarium.terminal.ktui.shell.shell import KtuiShell
+from kohakuterrarium.terminal.ktui.ui import block
+from kohakuterrarium.terminal.ktui.ui import timer
+from kohakuterrarium.terminal.ktui.ui.block import (
     BlockView,
     UiContext,
     UiHost,
     WidgetLink,
 )
-from kohakuterrarium.builtins.ktui.ui.links import NO_BROWSER
-from kohakuterrarium.builtins.ktui.ui.reply import ReplyStream
+from kohakuterrarium.terminal.ktui.ui.links import NO_BROWSER
+from kohakuterrarium.terminal.ktui.ui.reply import ReplyStream
 
 
 class Desk:

@@ -20,7 +20,7 @@ from websockets.asyncio.client import connect
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
-from kohakuterrarium.studio.persistence.resume import resume_session
+from kohakuterrarium.studio.persistence.resume.resume import resume_session
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
 from tests.helpers.outside_agent import Machine

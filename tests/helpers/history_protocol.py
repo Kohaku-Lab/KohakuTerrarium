@@ -12,7 +12,7 @@ from kohakuterrarium.errors import ConflictError
 from kohakuterrarium.llm.base import NativeToolCall
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.core.conversation.continuation import (
+from kohakuterrarium.session.conversation.continuation import (
     live_branch_path,
     load_persisted_branch_view,
     require_no_running_jobs,

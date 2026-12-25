@@ -8,11 +8,11 @@ from dataclasses import replace
 from typing import Any
 
 from kohakuterrarium.errors import InvalidRequestError
-from kohakuterrarium.llm.catalog_cache import invalidate_discovery
+from kohakuterrarium.llm.discovery.cache import invalidate_discovery
 from kohakuterrarium.llm.codex.auth import CodexTokens
 from kohakuterrarium.llm.codex.sign_in.browser import SECONDS as PAGE_SECONDS
 from kohakuterrarium.llm.codex.sign_in.flow import oauth_login
-from kohakuterrarium.llm.discovery import ModelDiscoveryError, discover_models
+from kohakuterrarium.llm.discovery.discovery import ModelDiscoveryError, discover_models
 from kohakuterrarium.llm.grok.auth import GrokTokens
 from kohakuterrarium.llm.endpoint import is_local_endpoint
 from kohakuterrarium.llm.profiles import companies as providers, login_consent

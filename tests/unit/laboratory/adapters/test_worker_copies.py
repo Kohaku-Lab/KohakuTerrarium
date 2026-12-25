@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from kohakuterrarium.laboratory.adapters._worker_copies import settle_copy
+from kohakuterrarium.machines.answers._worker_copies import settle_copy
 from kohakuterrarium.session.resume.staged import staged_path
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.node.sessions.deleting import delete_saved

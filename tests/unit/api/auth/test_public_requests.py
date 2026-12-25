@@ -6,7 +6,7 @@ from starlette.testclient import WebSocketDenialResponse
 
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.auth.config import AuthConfig, load_auth_config
-from kohakuterrarium.api.auth.public_requests import came_from_public, host_name
+from kohakuterrarium.api.auth.gates.public_requests import came_from_public, host_name
 
 PATH = "/api/auth/capabilities"
 TUNNEL = {"Host": "blue-cat-1.trycloudflare.com"}

@@ -15,13 +15,13 @@ from kohakuterrarium.laboratory._internal import host as host_module
 from kohakuterrarium.laboratory._internal.app.heard import NodeSilentError
 from kohakuterrarium.laboratory._internal.transport import ws
 from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
-from kohakuterrarium.laboratory.adapters._worker_session import WorkerSessionAttacher
-from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
+from kohakuterrarium.machines.answers._worker_session import WorkerSessionAttacher
+from kohakuterrarium.machines.answers.terrarium.runtime import (
     TerrariumRuntimeAdapter,
 )
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
-from kohakuterrarium.utils.clock import AwakeTime, elapsed
+from kohakuterrarium.utils.timing.clock import AwakeTime, elapsed
 from tests.helpers.lab_sockets import Heard, Wire, join, laboratory
 
 pytestmark = pytest.mark.timeout(60)

@@ -1,4 +1,4 @@
-"""Unit tests for :mod:`kohakuterrarium.laboratory.adapters.terrarium.files`."""
+"""Unit tests for :mod:`kohakuterrarium.machines.answers.terrarium.files`."""
 
 import asyncio
 import base64
@@ -10,22 +10,22 @@ from types import SimpleNamespace
 import pytest
 
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
-from kohakuterrarium.laboratory.adapters.terrarium import file_mutations
-from kohakuterrarium.laboratory.adapters.terrarium import files as mod
-from kohakuterrarium.laboratory.adapters.terrarium.files import (
+from kohakuterrarium.machines.answers.terrarium import file_mutations
+from kohakuterrarium.machines.answers.terrarium import files as mod
+from kohakuterrarium.machines.answers.terrarium.files import (
     TerrariumFilesAdapter,
     _b64encode,
 )
-from kohakuterrarium.laboratory.adapters.file_scopes import resolve_in_scope
+from kohakuterrarium.machines.answers.file_scopes import resolve_in_scope
 from kohakuterrarium.laboratory.file_limits import MAX_ONESHOT_BYTES
 from kohakuterrarium.session.occupancy import family
 from tests.helpers.links import link_folder
 from tests.unit.laboratory.file_mutation_enrollment_helpers import assert_idle
-from kohakuterrarium.laboratory.adapters.terrarium.files import (
+from kohakuterrarium.machines.answers.terrarium.files import (
     _decode_wire_bytes,
     _unpack_bundle_entry,
 )
-from kohakuterrarium.laboratory.adapters.file_scopes import ScopeError
+from kohakuterrarium.machines.answers.file_scopes import ScopeError
 
 
 def _sha(data: bytes) -> str:

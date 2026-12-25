@@ -1,6 +1,6 @@
 import json
 
-from kohakuterrarium.serving.tunnel.ngrok.agent import (
+from kohakuterrarium.hosting.tunnel.ngrok.agent import (
     NgrokReader,
     ngrok_command,
     ngrok_config,

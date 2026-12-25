@@ -7,8 +7,8 @@ from pathlib import Path
 
 from kohakuterrarium.api.remote_access.entrance.listener import Listener
 from kohakuterrarium.api.remote_access.ways.base import Line, WayError
-from kohakuterrarium.mcp_server.records import read_json, write_json
-from kohakuterrarium.utils.lan_address import lan_address
+from kohakuterrarium.hosting.records import read_json, write_json
+from kohakuterrarium.utils.network.lan_address import lan_address
 
 FIRST_PORT = 8031
 LOOK_SECONDS = 30

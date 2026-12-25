@@ -35,7 +35,7 @@ from kohakuterrarium.core.config.types import (
     InputConfig,
     OutputConfig,
 )
-from kohakuterrarium.core.event_inbox import EventEnvelope
+from kohakuterrarium.core.incoming.inbox import EventEnvelope
 from kohakuterrarium.core.events import (
     TriggerEvent,
     create_tool_complete_event,
@@ -368,8 +368,8 @@ class TestTurnInputIds:
 
 class TestPendingInputEditCancel:
     async def test_edit_before_claim_wins(self, make_agent):
-        from kohakuterrarium.core.event_inbox import EventEnvelope
-        from kohakuterrarium.core.pending_input import stamp_pending_id
+        from kohakuterrarium.core.incoming.inbox import EventEnvelope
+        from kohakuterrarium.core.incoming.pending import stamp_pending_id
 
         agent = make_agent(script=["ack"])
         await agent.start()
@@ -388,8 +388,8 @@ class TestPendingInputEditCancel:
             await agent.stop()
 
     async def test_edit_after_claim_is_noop(self, make_agent):
-        from kohakuterrarium.core.event_inbox import EventEnvelope
-        from kohakuterrarium.core.pending_input import stamp_pending_id
+        from kohakuterrarium.core.incoming.inbox import EventEnvelope
+        from kohakuterrarium.core.incoming.pending import stamp_pending_id
 
         agent = make_agent(script=["ack"])
         await agent.start()
@@ -1181,7 +1181,7 @@ class TestOutputWiringEmit:
         # mid-turn) drives NO follow-up turn. The drain must release its
         # owed-emit defer, or the output wire strands forever waiting on a
         # follow-up that never comes.
-        from kohakuterrarium.core.event_inbox import EventEnvelope
+        from kohakuterrarium.core.incoming.inbox import EventEnvelope
         from kohakuterrarium.core.events import create_tool_complete_event
         from kohakuterrarium.core.output_wiring import OutputWiringEntry
 
@@ -2010,7 +2010,7 @@ class TestDriveTurnIntegration:
     ):
         # A queued delivery the user interrupted must settle as a user
         # interrupt so the dispatcher pauses the drive instead of retrying.
-        from kohakuterrarium.core.event_inbox import EventEnvelope
+        from kohakuterrarium.core.incoming.inbox import EventEnvelope
         from kohakuterrarium.core.events import TriggerEvent
 
         agent = make_agent()

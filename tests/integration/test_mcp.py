@@ -57,13 +57,13 @@ from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
 from kohakuterrarium.core.agent import Agent, mcp_start
 from kohakuterrarium.core.agent.mcp import CALL_TOOLS, RESOURCE_TOOLS, init_mcp
 from kohakuterrarium.core.config.load import build_agent_config
+from kohakuterrarium.core.config.mcp_servers import load_global_mcp_servers
 from kohakuterrarium.core.config.types import (
     AgentConfig,
     InputConfig,
     OutputConfig,
     ToolConfigItem,
 )
-from kohakuterrarium.core.mcp_registry import load_global_mcp_servers
 from kohakuterrarium.core.session import Session
 from kohakuterrarium.errors import (
     MCPConfigError,

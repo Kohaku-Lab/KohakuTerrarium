@@ -1,9 +1,9 @@
-"""Unit tests for :mod:`kohakuterrarium.laboratory.adapters.studio.deploy`."""
+"""Unit tests for :mod:`kohakuterrarium.machines.answers.studio.deploy`."""
 
 import pytest
 
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
-from kohakuterrarium.laboratory.adapters.studio.deploy import StudioDeployAdapter
+from kohakuterrarium.machines.answers.studio.deploy import StudioDeployAdapter
 
 
 class _FakeNode:

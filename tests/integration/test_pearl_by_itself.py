@@ -16,7 +16,7 @@ from fastapi.testclient import TestClient
 
 from kohakuterrarium.api import deps
 from kohakuterrarium.api.app import create_app
-from kohakuterrarium.api.session_folders import SessionFolders
+from kohakuterrarium.api.caller.session_folders import SessionFolders
 from kohakuterrarium.api.ws import changes
 from kohakuterrarium.bootstrap import agent_init, llm as bootstrap_llm
 from kohakuterrarium.core.config.types import AgentConfig
@@ -25,7 +25,7 @@ from kohakuterrarium.session.store.lifecycle.lock import (
     acquire_writer_lock,
     release_writer_lock,
 )
-from kohakuterrarium.studio.persistence.one_resume import FileResumes
+from kohakuterrarium.studio.persistence.resume.one_at_a_time import FileResumes
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.pearls import changing
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium

@@ -6,13 +6,6 @@ from unittest.mock import AsyncMock, Mock
 import httpx
 import pytest
 
-from kohakuterrarium.builtins.ktui.config_edit import (
-    TRANSPORTS,
-    ConfigEdit,
-    mcp_rows,
-    model_rows,
-)
-from kohakuterrarium.builtins.ktui.forms import Forms
 from kohakuterrarium.llm.profiles.outage import outage_policy
 from kohakuterrarium.llm.profiles.removal import delete_backend
 from kohakuterrarium.llm.profiles.resolve import (
@@ -25,6 +18,13 @@ from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset
 from kohakuterrarium.llm.recovery.outage import OutagePolicy
 from kohakuterrarium.mcp.transports import MCP_TRANSPORT_CHOICES
 from kohakuterrarium.studio.identity.mcp.servers import load_servers
+from kohakuterrarium.terminal.ktui.settings.edit import (
+    TRANSPORTS,
+    ConfigEdit,
+    mcp_rows,
+    model_rows,
+)
+from kohakuterrarium.terminal.ktui.settings.forms import Forms
 
 
 def _left(work):

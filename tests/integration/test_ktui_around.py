@@ -12,9 +12,10 @@ from kohakutui import App
 
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.deps import set_service
-from kohakuterrarium.builtins.ktui import interactions, shell
 from kohakuterrarium.studio.setup import approvals
-from kohakuterrarium.terrarium.engine.cli.ktui_remote import attach_ktui
+from kohakuterrarium.terminal.ktui.asked import interactions
+from kohakuterrarium.terminal.ktui.shell import shell
+from kohakuterrarium.terminal.launch.ktui_remote import attach_ktui
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.llm_seam import install_llm_seam

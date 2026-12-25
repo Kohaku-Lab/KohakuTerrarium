@@ -5,7 +5,7 @@ import stat
 
 import pytest
 
-from kohakuterrarium.builtins.ktui.prompt_history import KEPT, PromptHistory
+from kohakuterrarium.terminal.ktui.shell.prompt_history import KEPT, PromptHistory
 
 
 @pytest.fixture

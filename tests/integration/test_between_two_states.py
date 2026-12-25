@@ -10,12 +10,12 @@ from functools import partial
 
 import pytest
 
-from kohakuterrarium.builtins.ktui.turns import part_of, read_part
 from kohakuterrarium.session.search.beside import history_beside
 from kohakuterrarium.session.search.results import HistoryFilter
 from kohakuterrarium.session.store.events.duplicates import (
     dedupe_adjacent_duplicate_events,
 )
+from kohakuterrarium.terminal.ktui.history.turns import part_of, read_part
 from kohakuterrarium.testing.llm_seam import install_llm_seam
 from tests.helpers.any_moment import Moments
 from tests.helpers.waiting import wait_until

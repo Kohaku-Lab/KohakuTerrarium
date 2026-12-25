@@ -2,7 +2,7 @@
 
 from types import SimpleNamespace
 
-from kohakuterrarium.builtins.cli_rich.commit import ScrollbackCommitter, SessionReplay
+from kohakuterrarium.terminal.rich.commit import ScrollbackCommitter, SessionReplay
 
 
 def test_what_was_said_and_how_a_turn_failed_is_written_as_text(capsys):

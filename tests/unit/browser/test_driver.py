@@ -1,4 +1,4 @@
-"""Tests for ``kohakuterrarium.browser.driver``: the Playwright driver behind a real session.
+"""Tests for ``kohakuterrarium.browser.driver.playwright``: the Playwright driver behind a real session.
 
 The browser-backed tests drive a ``BrowserSession`` with the real Playwright
 driver against a loopback fixture site through the real filtering proxy.
@@ -22,10 +22,10 @@ import pytest
 import pytest_asyncio
 from PIL import Image
 
-from kohakuterrarium.browser import driver as driver_module
-from kohakuterrarium.browser import proxy as proxy_module
-from kohakuterrarium.browser import profiles as profiles_module
-from kohakuterrarium.browser.driver import (
+from kohakuterrarium.browser.driver import playwright as driver_module
+from kohakuterrarium.browser.driver import profiles as profiles_module
+from kohakuterrarium.browser.driver.launch import Candidate
+from kohakuterrarium.browser.driver.playwright import (
     PlaywrightBrowser,
     PlaywrightDriver,
     load_playwright,
@@ -38,9 +38,9 @@ from kohakuterrarium.browser.errors import (
     DriverTimeoutError,
     NavigationBlockedError,
 )
-from kohakuterrarium.browser.launch import Candidate
+from kohakuterrarium.browser.network import proxy as proxy_module
+from kohakuterrarium.browser.network.proxy import FilteringProxy
 from kohakuterrarium.browser.options import BrowserOptions
-from kohakuterrarium.browser.proxy import FilteringProxy
 from kohakuterrarium.browser.session import BrowserSession
 from kohakuterrarium.browser.session import lifecycle as lifecycle_module
 from kohakuterrarium.browser.session.types import CLOSE_TIMEOUT_S

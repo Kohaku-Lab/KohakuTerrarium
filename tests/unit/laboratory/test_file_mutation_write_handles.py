@@ -2,8 +2,8 @@
 
 import pytest
 
-from kohakuterrarium.laboratory.adapters.terrarium import file_mutations as mut
-from kohakuterrarium.laboratory.adapters.terrarium.file_mutations import (
+from kohakuterrarium.machines.answers.terrarium import file_mutations as mut
+from kohakuterrarium.machines.answers.terrarium.file_mutations import (
     write_bytes_enrolled,
 )
 from kohakuterrarium.session.occupancy.gate import (
@@ -14,7 +14,7 @@ from kohakuterrarium.session.occupancy.gate import (
 from tests.unit.laboratory.file_mutation_enrollment_helpers import (
     assert_idle,
 )
-from kohakuterrarium.laboratory.adapters.terrarium.file_mutations import (
+from kohakuterrarium.machines.answers.terrarium.file_mutations import (
     replace_enrolled,
     unlink_enrolled,
 )

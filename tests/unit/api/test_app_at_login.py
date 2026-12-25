@@ -7,14 +7,14 @@ import pytest
 from fastapi.testclient import TestClient
 
 import kohakuterrarium.serving.web as web
+from kohakuterrarium.api.auth.accounts.users import create_user
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.db import (
     _reset_migration_state_for_tests,
     connection,
     ensure_migrated,
 )
-from kohakuterrarium.api.auth.users import create_user
-from kohakuterrarium.serving.at_login.server import ServerStart
+from kohakuterrarium.hosting.at_login.server import ServerStart
 from kohakuterrarium.studio.identity.changed import settings_stamp
 from kohakuterrarium.utils.config_dir import config_path
 from tests.helpers.login_starts import SYSTEMS, use_system
@@ -160,6 +160,6 @@ def test_a_server_that_cannot_start_so_offers_nothing(system, serve, monkeypatch
     assert dev.get(URL).json() == NONE
     assert dev.put(URL, json={"on": True}).status_code == 409
     monkeypatch.setattr(
-        "kohakuterrarium.serving.at_login.worker.login_entries", lambda: None
+        "kohakuterrarium.hosting.at_login.worker.login_entries", lambda: None
     )
     assert _client(serve()).get(URL).json() == NONE

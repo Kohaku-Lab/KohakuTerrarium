@@ -4,9 +4,9 @@ import asyncio
 
 import pytest
 
-from kohakuterrarium.browser import profiles
+from kohakuterrarium.browser.driver import profiles
+from kohakuterrarium.browser.driver.profiles import claim_profile
 from kohakuterrarium.browser.errors import BrowserUnavailableError
-from kohakuterrarium.browser.profiles import claim_profile
 
 
 class Process:

@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from kohakuterrarium.core.agent.turn.budget_recovery import (
+from kohakuterrarium.core.recovery.budget import (
     sync_emergency_drop_conversation,
 )
 from kohakuterrarium.errors import (

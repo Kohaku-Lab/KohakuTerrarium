@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from kohakuterrarium.laboratory.adapters._worker_session import (
+from kohakuterrarium.machines.answers._worker_session import (
     WorkerSessionAttacher,
 )
 from kohakuterrarium.terrarium.engine.engine import Terrarium

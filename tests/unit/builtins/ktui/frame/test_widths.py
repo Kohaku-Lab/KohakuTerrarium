@@ -1,10 +1,10 @@
-"""Unit tests for :mod:`kohakuterrarium.builtins.ktui.frame.widths`."""
+"""Unit tests for :mod:`kohakuterrarium.terminal.ktui.frame.widths`."""
 
 import pytest
 from kohakutui import App
 from kohakutui.ui import Composer, Pane
 
-from kohakuterrarium.builtins.ktui.frame.widths import (
+from kohakuterrarium.terminal.ktui.frame.widths import (
     MIN_WIDTH,
     RAIL,
     SIDE,

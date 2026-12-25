@@ -1,11 +1,11 @@
-"""Unit tests for :mod:`kohakuterrarium.laboratory.node.directory`."""
+"""Unit tests for :mod:`kohakuterrarium.machines.node.directory`."""
 
 import asyncio
 
-import kohakuterrarium.laboratory.node.directory as directory
+import kohakuterrarium.machines.node.directory as directory
 import kohakuterrarium.terrarium.creature.model_names as model_names
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.laboratory.node.directory import DirectoryReporter
+from kohakuterrarium.machines.node.directory import DirectoryReporter
 from kohakuterrarium.studio.node.sessions.known import describe
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM

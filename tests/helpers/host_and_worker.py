@@ -6,23 +6,23 @@ from types import SimpleNamespace
 import httpx
 from fastapi import FastAPI
 
+from kohakuterrarium.api.answers.errors import add_error_handlers
+from kohakuterrarium.api.caller.session_folders import SessionFolders
 from kohakuterrarium.api.deps import (
     get_present_service,
     get_service,
     get_service_factory,
     resolve_request_session_dir,
 )
-from kohakuterrarium.api.errors import add_error_handlers
 from kohakuterrarium.api.node import make_node
 from kohakuterrarium.api.routes.persistence import fork, saved, summary_edit
 from kohakuterrarium.api.routes.persistence.lists import open_sessions
 from kohakuterrarium.api.routes.persistence.resume import resume
 from kohakuterrarium.api.routes.sessions_v2 import active
-from kohakuterrarium.api.session_folders import SessionFolders
 from kohakuterrarium.laboratory._internal import client as lab_client
 from kohakuterrarium.laboratory._internal.door import Door
 from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
-from kohakuterrarium.laboratory.adapters import (
+from kohakuterrarium.machines.answers import (
     StudioDeployAdapter,
     TerrariumBroadcastAdapter,
     TerrariumGroupAdapter,
@@ -31,7 +31,7 @@ from kohakuterrarium.laboratory.adapters import (
     TerrariumRuntimeAdapter,
     TerrariumSessionAdapter,
 )
-from kohakuterrarium.laboratory.adapters._worker_session import WorkerSessionAttacher
+from kohakuterrarium.machines.answers._worker_session import WorkerSessionAttacher
 from kohakuterrarium.terrarium import Terrarium
 from tests.helpers.lab_sockets import Wire, join
 from tests.helpers.waiting import wait_until

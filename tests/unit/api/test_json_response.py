@@ -1,4 +1,4 @@
-"""Unit tests for :mod:`kohakuterrarium.api.json_response`."""
+"""Unit tests for :mod:`kohakuterrarium.api.answers.json_response`."""
 
 import asyncio
 import dataclasses
@@ -9,8 +9,8 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from kohakuterrarium.api import json_response as module
-from kohakuterrarium.api.json_response import json_response
+from kohakuterrarium.api.answers import json_response as module
+from kohakuterrarium.api.answers.json_response import json_response
 from tests.helpers.loop_witness import LoopWitness
 
 

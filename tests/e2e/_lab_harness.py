@@ -7,7 +7,7 @@ This boots the **actual** ``kt serve --mode lab-host`` stack and **actual**
   a real ``uvicorn.Server`` on an ephemeral port. Its lifespan starts a
   real :class:`HostEngine` over a real :class:`WebSocketTransport` (also
   on an ephemeral port). HTTP + WebSocket are served on a real socket.
-* :class:`RealLabWorker` runs ``cli/lab_client.py::running_worker``, which is
+* :class:`RealLabWorker` runs ``cli/worker/lab_client.py::running_worker``, which is
   what ``kt lab-client`` runs.  Shares the test's event loop — fast, but
   cannot exhibit cross-process timing / concurrency bugs.
 * :class:`RealLabSubprocessWorker` runs the worker as a **real OS
@@ -48,12 +48,12 @@ from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.deps import shared_node
 from kohakuterrarium.bootstrap import agent_init as _agent_init_mod
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm_mod
-from kohakuterrarium.cli.lab_client import running_worker
+from kohakuterrarium.cli.worker.lab_client import running_worker
 from kohakuterrarium.core.agent.history import compact as _agent_compact_mod
 from kohakuterrarium.core.agent import model as _agent_model_mod
 from kohakuterrarium.laboratory import ClientConfig
 from kohakuterrarium.laboratory._internal.client import ClientConnector
-from kohakuterrarium.laboratory.identity_cache import IdentityCache
+from kohakuterrarium.machines.identity_cache import IdentityCache
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.drive.config import (
     DriveRuntimeConfig,
@@ -352,7 +352,7 @@ class RealLabSubprocessWorker:
         self._kt_session_dir.mkdir(parents=True, exist_ok=True)
         if drive_enabled:
             # The subprocess resolves its OWN drive-settings.yaml at boot
-            # (cli/lab_client.py::resolve_drive_kwargs), so writing an enabled
+            # (cli/worker/lab_client.py::resolve_drive_kwargs), so writing an enabled
             # file here makes THIS worker Drive-enabled without touching the
             # host — proving per-node settings isolation (design §8.4 Scope).
             (self._kt_config_dir / "drive-settings.yaml").write_text(

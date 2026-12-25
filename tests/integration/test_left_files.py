@@ -11,7 +11,7 @@ from kohakuterrarium.api.app import create_app
 from kohakuterrarium.session.migrations import ensure_latest_version
 from kohakuterrarium.session.building import building_name
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.records.artifacts import artifacts_folder
+from kohakuterrarium.llm.media.stored import artifacts_folder
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
 from kohakuterrarium.terrarium.session.files import partial_path
 from tests.helpers.session_formats import store_whole

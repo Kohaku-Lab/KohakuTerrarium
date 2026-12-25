@@ -9,7 +9,7 @@ import pytest
 from fastapi import FastAPI
 
 from kohakuterrarium.api.deps import get_service, get_service_factory
-from kohakuterrarium.api.routes import lab_status
+from kohakuterrarium.api.routes.machines import status as lab_status
 from kohakuterrarium.api.routes.metrics import read_metrics
 from kohakuterrarium.api.routes.sessions_v2 import active, topology
 from kohakuterrarium.api.routes.sessions_v2.creatures import (
@@ -20,16 +20,16 @@ from kohakuterrarium.api.routes.sessions_v2.creatures import (
     state,
     waiting,
 )
-from kohakuterrarium.builtins.ktui import servers
-from kohakuterrarium.builtins.ktui.absence import absence_in, absence_of
-from kohakuterrarium.builtins.ktui.pages.graph.picture import resting
-from kohakuterrarium.builtins.ktui.remote import RemoteSession
-from kohakuterrarium.builtins.ktui.remote_errors import NotRunning
-from kohakuterrarium.builtins.ktui.remote_proxies import RemoteCreature
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.modules.output.event import OutputEvent, UIReply
 from kohakuterrarium.modules.output.questions.model import version_id
 from kohakuterrarium.studio.sessions import lifecycle
+from kohakuterrarium.terminal.ktui.pages.graph.picture import resting
+from kohakuterrarium.terminal.ktui.remote import servers
+from kohakuterrarium.terminal.ktui.remote.absence import absence_in, absence_of
+from kohakuterrarium.terminal.ktui.remote.errors import NotRunning
+from kohakuterrarium.terminal.ktui.remote.proxies import RemoteCreature
+from kohakuterrarium.terminal.ktui.remote.session import RemoteSession
 from tests.helpers.host_and_worker import host_and_worker
 from tests.helpers.waiting import wait_until
 

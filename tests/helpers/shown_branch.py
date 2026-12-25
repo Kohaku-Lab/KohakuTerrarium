@@ -1,6 +1,6 @@
 """Make a recorded branch the live history of an agent."""
 
-from kohakuterrarium.core.agent.history.message_history import (
+from kohakuterrarium.session.conversation.message_history import (
     apply_prepared_branch_view,
     prepare_branch_view,
 )

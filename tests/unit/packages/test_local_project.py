@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from kohakuterrarium.cli.packages import list_cli
+from kohakuterrarium.cli.packages.packages import list_cli
 from kohakuterrarium.errors import PackageError
 from kohakuterrarium.packages import locations
 from kohakuterrarium.packages.install import uninstall_package, update_package

@@ -7,8 +7,8 @@ import pytest
 
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory._internal.protocol import HOST_NODE_ID
-from kohakuterrarium.laboratory.adapters.studio.settings import StudioSettingsAdapter
-from kohakuterrarium.laboratory.adapters.terrarium.runtime_drive import (
+from kohakuterrarium.machines.answers.studio.settings import StudioSettingsAdapter
+from kohakuterrarium.machines.answers.terrarium.runtime_drive import (
     handle_drive_request,
 )
 from kohakuterrarium.studio.identity.drive_settings import settings as _ds

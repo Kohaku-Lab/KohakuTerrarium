@@ -6,7 +6,7 @@ import pytest
 from kohakutui import App
 from kohakutui.ui import Cell, Text
 
-from kohakuterrarium.builtins.ktui.transcript import Transcript
+from kohakuterrarium.terminal.ktui.view.transcript import Transcript
 
 
 @pytest.fixture

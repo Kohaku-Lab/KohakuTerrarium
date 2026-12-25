@@ -1,4 +1,4 @@
-"""Unit tests for :mod:`kohakuterrarium.builtins.ktui.shell_input`."""
+"""Unit tests for :mod:`kohakuterrarium.terminal.ktui.shell.input`."""
 
 import asyncio
 from types import SimpleNamespace
@@ -6,11 +6,11 @@ from unittest.mock import Mock
 
 import pytest
 
-from kohakuterrarium.builtins.ktui.remote import RemoteSession
-from kohakuterrarium.builtins.ktui.remote_proxies import RemoteCreature
-from kohakuterrarium.builtins.ktui.shell_input import ShellInput
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.typed_inputs import leave_unsent, left_waiting
+from kohakuterrarium.terminal.ktui.remote.proxies import RemoteCreature
+from kohakuterrarium.terminal.ktui.remote.session import RemoteSession
+from kohakuterrarium.terminal.ktui.shell.input import ShellInput
 from kohakuterrarium.terrarium.creature import kept_inputs
 
 

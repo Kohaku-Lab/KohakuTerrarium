@@ -815,7 +815,7 @@ class TestProgStudioJourney:
 
             # --- sessions.start_terrarium: a multi-creature graph -------
             # Author a real recipe on disk and start it through the
-            # façade — the same drive ``cli/run.py`` + the terrarium
+            # façade — the same drive ``cli/run/run.py`` + the terrarium
             # HTTP route use. Two inline NoneInput creatures wired by
             # one broadcast channel.
             recipe = tmp_path / "team.yaml"

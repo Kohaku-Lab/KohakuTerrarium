@@ -9,7 +9,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
-from kohakuterrarium.api.auth.crypto import (
+from kohakuterrarium.api.auth.accounts.crypto import (
     generate_session_id,
     generate_token,
     hash_token,

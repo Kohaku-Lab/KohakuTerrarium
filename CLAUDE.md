@@ -142,7 +142,7 @@ A host and its workers form a laboratory (`laboratory/`). A graph may have creat
 
 ### When a model service does not answer
 
-A creature waits and asks again by itself (`core/outage.py`), and so do its sub-agents; the user sees the wait and can end it. Code around a turn must not treat such a wait as a hang or a failure.
+A creature waits and asks again by itself (`core/recovery/outage.py`), and so do its sub-agents; the user sees the wait and can end it. Code around a turn must not treat such a wait as a hang or a failure.
 
 ### Plugins before framework features
 
@@ -189,7 +189,7 @@ A session is one `.kohakutr` file (SQLite through KohakuVault): an append-only e
 
 ## Prompt System Design (MUST FOLLOW)
 
-Two payloads reach the model each turn: the system prompt and the native tool schemas (`llm/tools/build.py`). For a creature with 20 tools the schemas are the larger half.
+Two payloads reach the model each turn: the system prompt and the native tool schemas (`core/tools/schemas.py`). For a creature with 20 tools the schemas are the larger half.
 
 `prompt/aggregator.py` composes the prompt from **gated** sections: **a block whose subject does not exist is not emitted**, because it teaches the model something false. The sections and their gates are in `docs/en/concepts/impl-notes/prompt-aggregation.md`; two that are often missed: `## Available Functions` appears only when `tool_format` is not `native`, and the group sections (`terrarium/runtime_prompt.py`) cost a creature alone in its graph nothing.
 

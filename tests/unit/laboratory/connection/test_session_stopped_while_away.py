@@ -19,14 +19,14 @@ from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.studio.manage.change import sessions
 from kohakuterrarium.studio.manage.change.subject import Subject
-from kohakuterrarium.studio.persistence.resume import resume_session
+from kohakuterrarium.studio.persistence.resume.resume import resume_session
 from kohakuterrarium.studio.sessions import lifecycle
+from kohakuterrarium.terrarium.multi_node.away.stopped_sessions import stop_later
 from kohakuterrarium.terrarium.multi_node.record import (
     held_before,
     put_back,
     resumed_on,
 )
-from kohakuterrarium.terrarium.multi_node.stopped_sessions import stop_later
 from kohakuterrarium.terrarium.session.unload import unload_session_graph
 from tests.helpers.host_and_worker import host_and_worker
 from tests.helpers.waiting import wait_until

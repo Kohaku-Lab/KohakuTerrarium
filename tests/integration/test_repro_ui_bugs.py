@@ -12,13 +12,13 @@ from typing import Any
 
 import pytest
 
-from kohakuterrarium.builtins.tui.output import TUIOutput
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.types import (
     AgentConfig,
     InputConfig,
     OutputConfig,
 )
+from kohakuterrarium.terminal.textual.output import TUIOutput
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.testing.output import OutputRecorder
 
@@ -64,7 +64,7 @@ class TestRichCliCancelOnSecondInput:
 
     def _wire_cli(self, agent):
         """Build a RichCLIApp over ``agent`` with terminal-free stubs."""
-        from kohakuterrarium.builtins.cli_rich.app.app import RichCLIApp
+        from kohakuterrarium.terminal.rich.app.app import RichCLIApp
 
         cli_app = RichCLIApp(agent)
 
@@ -220,7 +220,7 @@ class TestRichCliMidTurnInjectionFix:
         ``_mid_turn_inject`` and DOES NOT touch ``_pending_task``."""
         from kohakuterrarium.bootstrap import agent_init as _ainit
         from kohakuterrarium.bootstrap import llm as _bllm
-        from kohakuterrarium.builtins.cli_rich.app.app import RichCLIApp
+        from kohakuterrarium.terminal.rich.app.app import RichCLIApp
         from kohakuterrarium.testing.llm import ScriptEntry
 
         scripted = ScriptedLLM(
@@ -319,8 +319,8 @@ class TestRichCliMidTurnInjectionFix:
         """
         from kohakuterrarium.bootstrap import agent_init as _ainit
         from kohakuterrarium.bootstrap import llm as _bllm
-        from kohakuterrarium.builtins.cli_rich.app.app import RichCLIApp
-        from kohakuterrarium.builtins.cli_rich.output import RichCLIOutput
+        from kohakuterrarium.terminal.rich.app.app import RichCLIApp
+        from kohakuterrarium.terminal.rich.output import RichCLIOutput
 
         scripted = ScriptedLLM(["ok"])
 
@@ -384,7 +384,7 @@ class TestRichCliMidTurnInjectionFix:
         and shouldn't have to wait for the LLM to finish streaming."""
         from kohakuterrarium.bootstrap import agent_init as _ainit
         from kohakuterrarium.bootstrap import llm as _bllm
-        from kohakuterrarium.builtins.cli_rich.app.app import RichCLIApp
+        from kohakuterrarium.terminal.rich.app.app import RichCLIApp
 
         scripted = ScriptedLLM(["ok"])
 
@@ -458,7 +458,7 @@ class TestDrainYieldsToEventLoop:
     async def test_drain_yields_after_each_notify_activity(self, tmp_path, monkeypatch):
         from kohakuterrarium.bootstrap import agent_init as _ainit
         from kohakuterrarium.bootstrap import llm as _bllm
-        from kohakuterrarium.core.event_inbox import EventEnvelope
+        from kohakuterrarium.core.incoming.inbox import EventEnvelope
         from kohakuterrarium.core.events import TriggerEvent
 
         scripted = ScriptedLLM(["ok"])
@@ -533,7 +533,7 @@ class TestTUISafeCallBuffersPreReadyCalls:
     """
 
     def test_pre_ready_calls_are_buffered_and_replayed(self):
-        from kohakuterrarium.builtins.tui.session import TUISession
+        from kohakuterrarium.terminal.textual.session import TUISession
 
         replayed: list[str] = []
 
@@ -587,7 +587,7 @@ class TestTuiStdinStealFix:
     executor thread and is dropped.
 
     The fix matches the rich-CLI runner's pattern:
-    1. ``cli/run.py`` defers ``creature.start()`` for ``--mode tui`` so
+    1. ``cli/run/run.py`` defers ``creature.start()`` for ``--mode tui`` so
        the input module hasn't been spawned yet.
     2. ``run_engine_with_tui`` swaps any stdin-stealing input
        (``CLIInput`` / ``NonBlockingCLIInput`` / ``TUIInput``) to
@@ -605,8 +605,8 @@ class TestTuiStdinStealFix:
             NonBlockingCLIInput,
         )
         from kohakuterrarium.builtins.inputs.none import NoneInput
-        from kohakuterrarium.builtins.tui.input import TUIInput
-        from kohakuterrarium.terrarium.engine.cli.tui import _input_steals_stdin
+        from kohakuterrarium.terminal.textual.input import TUIInput
+        from kohakuterrarium.terminal.launch.tui import _input_steals_stdin
 
         # Stdin-stealing inputs that would race Textual.
         assert _input_steals_stdin(CLIInput()) is True
@@ -621,13 +621,13 @@ class TestTuiStdinStealFix:
     ):
         # A creature started inside add_creature reads stdin before the
         # terminal surface can claim it, so cli and tui defer the start.
-        from kohakuterrarium.cli.run import _run
+        from kohakuterrarium.cli.run.run import _run
         from kohakuterrarium.terrarium.engine.engine import Terrarium
 
         class _Stop(Exception):
             pass
 
-        monkeypatch.setattr("kohakuterrarium.cli.run.stdin_is_piped", lambda: False)
+        monkeypatch.setattr("kohakuterrarium.cli.run.run.stdin_is_piped", lambda: False)
         started_with: dict[str | None, bool] = {}
 
         for io_mode in ("cli", "tui", None):
@@ -761,7 +761,7 @@ class TestTuiStdinStealFix:
         # ``cli_rich/app.py:RichCLIApp._handle_slash`` does it).
         import asyncio as _asyncio
 
-        from kohakuterrarium.terrarium.engine.cli.tui import _handle_tui_slash
+        from kohakuterrarium.terminal.launch.tui import _handle_tui_slash
 
         modal_calls: list[tuple[str, Any]] = []
 
@@ -789,7 +789,7 @@ class TestTuiStdinStealFix:
         # ``/module`` and ``/modules`` open the modules modal.
         import asyncio as _asyncio
 
-        from kohakuterrarium.terrarium.engine.cli.tui import _handle_tui_slash
+        from kohakuterrarium.terminal.launch.tui import _handle_tui_slash
 
         for variant in ("/module", "/modules", "/mod"):
             modal_calls: list[str] = []
@@ -816,7 +816,7 @@ class TestTuiStdinStealFix:
         # ``/drives`` and ``/drive`` open the Drive record + settings panel.
         import asyncio as _asyncio
 
-        from kohakuterrarium.terrarium.engine.cli.tui import _handle_tui_slash
+        from kohakuterrarium.terminal.launch.tui import _handle_tui_slash
 
         for variant in ("/drives", "/drive"):
             calls: list[str] = []
@@ -843,7 +843,7 @@ class TestTuiStdinStealFix:
         # False, so the engine's main loop runs ``focus.inject_input``.
         import asyncio as _asyncio
 
-        from kohakuterrarium.terrarium.engine.cli.tui import _handle_tui_slash
+        from kohakuterrarium.terminal.launch.tui import _handle_tui_slash
 
         class _NoModalTUI:
             async def show_model_picker_modal(self, agent: Any) -> None:
@@ -886,7 +886,7 @@ class TestTuiStdinStealFix:
         # root's model.
         import asyncio as _asyncio
 
-        from kohakuterrarium.terrarium.engine.cli.tui import _handle_tui_slash
+        from kohakuterrarium.terminal.launch.tui import _handle_tui_slash
 
         focus_agent = object()
         bob_agent = object()
@@ -915,7 +915,7 @@ class TestTuiStdinStealFix:
         # slash intercepts to the active tab's creature. Channel tabs
         # and unresolvable tabs fall back to host_agent; no resolver
         # (standalone TUI) means host_agent always.
-        from kohakuterrarium.builtins.tui.session import TUISession
+        from kohakuterrarium.terminal.textual.session import TUISession
 
         tui = TUISession(agent_name="g")
         tui.set_terrarium_tabs(["alice", "bob", "#chat"])
@@ -946,7 +946,7 @@ class TestTuiStdinStealFix:
         # A sibling creature's model switch must NOT stomp the visible
         # tab's ``Model:`` line; switching tabs re-renders the line
         # from the per-target registry.
-        from kohakuterrarium.builtins.tui.session import TUISession
+        from kohakuterrarium.terminal.textual.session import TUISession
 
         tui = TUISession(agent_name="g")
         tui.set_terrarium_tabs(["alice", "bob"])
@@ -999,7 +999,7 @@ class TestWidgetMountFromBackgroundTaskHypothesis:
         coroutine continues to hold the agent's processing_lock and
         run subsequent rounds — a classic mount-while-render race.
         """
-        from kohakuterrarium.builtins.tui._injection import (
+        from kohakuterrarium.terminal.textual._injection import (
             handle_user_input_injected,
         )
 

@@ -26,9 +26,9 @@ saved state; engine-level terrarium resume lives in `terrarium/resume/resume.py`
 | `session.py`        | Async wrapper around a running agent + `SessionStore`                                                                        |
 | `drives/`           | The Drives beside a session file as rows: `schema`, `rows` (read, write, delete), `changes` (tells who listens which rows were written) |
 | `sync.py`           | Session event mirroring across the Laboratory layer                                                                          |
-| `left_open.py`     | Closes the host's copy of a session that nobody used for a minute; the next event opens it again                              |
-| `late.py`          | What comes for the host's copy of a session while that cannot be opened, as on a full disk; written once it opens              |
-| `channel_sync.py`  | The channel messages of a mirrored session                                                                                    |
+| `mirror/left_open.py`     | Closes the host's copy of a session that nobody used for a minute; the next event opens it again                              |
+| `mirror/late.py`          | What comes for the host's copy of a session while that cannot be opened, as on a full disk; written once it opens              |
+| `mirror/channel_sync.py`  | The channel messages of a mirrored session                                                                                    |
 | `following.py`      | What follows the records of a mirrored session on its own: `artifact_sync/` (pictures and other files), `state_sync/` (behind the records, row by row: the `state` table with what creatures and plugins keep, the Drives, and the conversation as the model reads it; `shelves.py` names them) and `run_sync/` (conversations of sub-agents, last in line) |
 | `own/`              | Which programs, modules, addresses and folders of a session this KT knows: `seals` (the key of the KT home and the files that were there before it), `parts` (what a session says of its parts), `resuming` (what a resume may use), `allowed` (tools that a session never asks about), `looking` (what one would leave out) |
 | `machines/`         | A session that several machines went on with: `holder` (which one has it now), `told` (what its machine last told of the metadata, settings and shown branches: after a crash the copy takes what was not changed in it since), `unanswered`, `words`, `parts`. A part is what a machine recorded of a session after another one went on with it: its id, its folder, its marks. The conversations of its sub-agents are a part of their own, sent after it |
@@ -37,11 +37,11 @@ saved state; engine-level terrarium resume lives in `terrarium/resume/resume.py`
 | `unread_mail.py`    | What other creatures and channels sent and no turn has taken yet                                                             |
 | `job_reaper.py`     | Finds jobs a server restart killed                                                                                           |
 | `building.py`       | A session file on its way: made under a hidden name, then put in its place                                                    |
-| `open_elsewhere.py` | Whether another KT has a saved session open, for the lists of sessions                                                       |
-| `open_words.py`     | What is said of a session that another KT has open, in the languages of the user                                             |
+| `occupancy/open_elsewhere.py` | Whether another KT has a saved session open, for the lists of sessions                                                       |
+| `occupancy/open_words.py`     | What is said of a session that another KT has open, in the languages of the user                                             |
 | `command_answers.py` | What a command answered a person: a row every view of the conversation shows and the model never reads                         |
 | `given.py`          | The mark of a copy that another person gave: by whom, and up to which turn somebody else was the user                     |
-| `written_by.py`     | Puts the name of the giver on what the user of a copied session said and did                                                 |
+| `conversation/written_by.py`     | Puts the name of the giver on what the user of a copied session said and did                                                 |
 | `errors.py`         | Session-level exceptions                                                                                                     |
 | `migrations/`       | Format migrations: a new file beside the untouched source; `v4/` (from formats 2 and 3), `v1_to_v2`                          |
 
@@ -54,7 +54,7 @@ the session in one place, whole, with at most the rows lost that were in memory 
 | ---- | ----- | -------------------------- |
 | written | branch paths, events, conversations, then every other table; a message of the user or of another creature, an answer to a question, a version of a pearl, a tool result, the end of a turn and the stop of a creature at once, the rest within 0.1 seconds; what a user typed or another creature sent also outlasts a power cut before it is told as sent (`secure`) | a checkpoint or counter may be older than the events, never ahead: they are read again from the events. Streamed text is in `<creature>:open_text`, which is emptied after its event is written |
 | copied ahead (`terrarium/session/precopy.py`) | into a hidden file, while the source goes on | nothing refers to the hidden file; the next engine that makes a session in the folder deletes it |
-| merged, split (`terrarium/session/coord.py`) | the target with all its rows, the mark `resume_successor` in the source (`pending`), the graph in the target, the mark (`ready`) | with the graph saved, the session goes on in the target; without it, in the source, which is whole until then (`resume/unfinished.py`) |
+| merged, split (`terrarium/session/coord.py`) | the target with all its rows, the mark `resume_successor` in the source (`pending`), the graph in the target, the mark (`ready`) | with the graph saved, the session goes on in the target; without it, in the source, which is whole until then (`repair/unfinished.py`) |
 | forked, imported, converted (`building.py`) | everything under a hidden name, pictures and Drives, the session file last | no session of that name; what is hidden goes at the next conversion of the same file, else after six hours |
 | mended (`repair/mend.py`) | the new file under a hidden name, the damaged one gets a second name, then the new one takes the place | a file lies at the path at every moment |
 | resumed | writer lock, damage, conversion, then the retirement is looked at again under the lock | nothing was changed but the format, in a new file |

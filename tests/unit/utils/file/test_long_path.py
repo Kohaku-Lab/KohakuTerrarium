@@ -1,11 +1,11 @@
-"""``utils/file/long_path.py``: Windows with its switch for long paths off."""
+"""``utils/platform/long_path.py``: Windows with its switch for long paths off."""
 
 import ctypes
 import os
 
 import pytest
 
-from kohakuterrarium.utils.file.long_path import allow_long_paths
+from kohakuterrarium.utils.platform.long_path import allow_long_paths
 
 
 @pytest.mark.skipif(os.name != "nt", reason="only Windows has the limit")

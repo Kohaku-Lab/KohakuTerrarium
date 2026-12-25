@@ -14,7 +14,7 @@ from kohakuterrarium.serving.desktop.stay.record import (
     read_record,
     write_record,
 )
-from kohakuterrarium.utils.process_identity import identity
+from kohakuterrarium.utils.process.identity import identity
 
 
 @pytest.fixture(autouse=True)

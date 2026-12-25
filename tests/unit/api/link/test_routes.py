@@ -8,15 +8,18 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 
 from kohakuterrarium.api.app import create_app
+from kohakuterrarium.api.auth.accounts.tokens import create_token
+from kohakuterrarium.api.auth.accounts.users import create_user
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.db import (
     _reset_migration_state_for_tests,
     connection,
     ensure_migrated,
 )
-from kohakuterrarium.api.auth.launch_token import LaunchGate, LaunchTokenMiddleware
-from kohakuterrarium.api.auth.tokens import create_token
-from kohakuterrarium.api.auth.users import create_user
+from kohakuterrarium.api.auth.gates.launch_token import (
+    LaunchGate,
+    LaunchTokenMiddleware,
+)
 from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
 from kohakuterrarium.terrarium import (

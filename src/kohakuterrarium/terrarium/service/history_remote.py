@@ -6,7 +6,7 @@ from kohakuterrarium.laboratory._internal.protocol import SHARED_PATHS_SINCE
 from kohakuterrarium.session.history.page_paths import share_page_paths
 from kohakuterrarium.session.history.records import history_detail
 from kohakuterrarium.terrarium.channels.answers import put_answers, take_answers
-from kohakuterrarium.terrarium.multi_node.channels import cluster_members_for
+from kohakuterrarium.terrarium.multi_node.channels.reading import cluster_members_for
 from kohakuterrarium.terrarium.service.history import channel_list_page
 
 

@@ -2,7 +2,7 @@
 
 import pytest
 
-from kohakuterrarium.builtins.ktui.tool_bodies import (
+from kohakuterrarium.terminal.ktui.view.calls.tool_bodies import (
     tool_body,
     tool_summary,
 )

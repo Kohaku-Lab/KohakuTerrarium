@@ -9,7 +9,7 @@ from kohakuterrarium.builtins.outputs.none import NoneOutput
 from kohakuterrarium.builtins.outputs.stdout import StdoutOutput
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.modules.output.router.router import OutputRouter
-from kohakuterrarium.session.resume.checkpoint import prepare_clean_checkpoint
+from kohakuterrarium.session.output.checkpoint import prepare_clean_checkpoint
 from kohakuterrarium.session.store import SessionStore
 from tests.helpers.resume_point import stage_turn
 from tests.helpers.session_formats import rewrite_records

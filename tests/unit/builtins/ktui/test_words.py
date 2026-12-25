@@ -9,16 +9,19 @@ from string import Formatter
 import pytest
 from rich.cells import cell_len
 
-from kohakuterrarium.builtins import cli_rich, ktui, terminal_attention, tui
+from kohakuterrarium.terminal import rich as cli_rich
+from kohakuterrarium.terminal import ktui
+from kohakuterrarium.terminal.rich import attention as terminal_attention
+from kohakuterrarium.terminal import textual as tui
 from kohakuterrarium.builtins.command_words import translations
 from kohakuterrarium.builtins.inputs import cli as typed
-from kohakuterrarium.builtins.ktui.asked.card import shown_message
-from kohakuterrarium.builtins.ktui.keys import table
-from kohakuterrarium.builtins.ktui.keys.arming import Arm, ctrl_c, escape
-from kohakuterrarium.builtins.ktui.keys.line import key_line
-from kohakuterrarium.builtins.ktui.keys.state import KeyState
-from kohakuterrarium.builtins.ktui.pages.settings.sections import GROUPS, SECTIONS
-from kohakuterrarium.builtins.ktui.words import (
+from kohakuterrarium.terminal.ktui.asked.card import shown_message
+from kohakuterrarium.terminal.ktui.keys import table
+from kohakuterrarium.terminal.ktui.keys.arming import Arm, ctrl_c, escape
+from kohakuterrarium.terminal.ktui.keys.line import key_line
+from kohakuterrarium.terminal.ktui.keys.state import KeyState
+from kohakuterrarium.terminal.ktui.pages.settings.sections import GROUPS, SECTIONS
+from kohakuterrarium.terminal.ktui.words import (
     LANGUAGES,
     TABLES,
     WORDS,
@@ -31,11 +34,11 @@ from kohakuterrarium.builtins.subagent_catalog import list_builtin_subagents
 from kohakuterrarium.builtins.tool_catalog import list_builtin_tools
 from kohakuterrarium.studio.gems.words import refused
 from kohakuterrarium.core.compact.shown import SKIPPED
-from kohakuterrarium.laboratory.node.apart.words import STOPPED_UNTIL
+from kohakuterrarium.hosting.stopped_words import STOPPED_UNTIL
 from kohakuterrarium.modules.output.questions.model import Answer, answer_message
-from kohakuterrarium.terrarium.engine import cli
-from kohakuterrarium.utils.language import LANGUAGES as OFFERED
-from kohakuterrarium.utils.language import prefer
+from kohakuterrarium.terminal import launch as cli
+from kohakuterrarium.utils.wording.language import LANGUAGES as OFFERED
+from kohakuterrarium.utils.wording.language import prefer
 
 PAGES = ("chat", "graph", "work", "debug", "settings")
 SITUATIONS = (

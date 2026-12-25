@@ -20,7 +20,7 @@ from kohakuterrarium.llm.profiles.resolve import save_backend, save_profile
 from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset
 from kohakuterrarium.llm.message import FilePart, ImagePart, TextPart
 from kohakuterrarium.llm.senses import senses_of
-from kohakuterrarium.session.file_note import (
+from kohakuterrarium.core.conversation.file_note import (
     CALLS_AS_TEXT,
     FILE_NOTE,
     LITTLE_ROOM,

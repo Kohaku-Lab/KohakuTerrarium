@@ -6,7 +6,7 @@ from collections.abc import Callable
 
 from kohakutui import App
 
-from kohakuterrarium.builtins.ktui import interactions
+from kohakuterrarium.terminal.ktui.asked import interactions
 from tests.helpers.waiting import wait_until
 
 

@@ -1,4 +1,4 @@
-"""Unit tests for :mod:`kohakuterrarium.laboratory.adapters.studio.identity`."""
+"""Unit tests for :mod:`kohakuterrarium.machines.answers.studio.identity`."""
 
 import asyncio
 
@@ -6,8 +6,8 @@ from kohakuterrarium.llm.profiles.resolve import LLMPreset, save_profile
 from kohakuterrarium.llm.sign_in.failure import SignInFailed
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory._internal.protocol import HOST_NODE_ID
-from kohakuterrarium.laboratory.adapters.studio import identity as mod
-from kohakuterrarium.laboratory.adapters.studio.identity import StudioIdentityAdapter
+from kohakuterrarium.machines.answers.studio import identity as mod
+from kohakuterrarium.machines.answers.studio.identity import StudioIdentityAdapter
 
 
 class _FakeNode:

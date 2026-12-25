@@ -2,8 +2,8 @@
 
 import asyncio
 
-from kohakuterrarium.builtins.cli_rich.live_state import LiveRegionState
-from kohakuterrarium.builtins.cli_rich.multiplex import MultiplexedRichOutput
+from kohakuterrarium.terminal.rich.live_state import LiveRegionState
+from kohakuterrarium.terminal.rich.multiplex import MultiplexedRichOutput
 
 
 async def test_what_comes_from_a_thread_is_drawn_in_the_loop_of_the_terminal():

@@ -23,11 +23,9 @@ from typing import Any
 
 from PIL import Image
 
-from kohakuterrarium.browser.errors import DriverDisconnectedError, PageClosedError
-from kohakuterrarium.browser.launch import LaunchPlan
-from kohakuterrarium.browser.observe import frame_owners
-from kohakuterrarium.browser.processes import in_thread
-from kohakuterrarium.browser.protocol import (
+from kohakuterrarium.browser.driver.launch import LaunchPlan
+from kohakuterrarium.browser.driver.processes import in_thread
+from kohakuterrarium.browser.driver.protocol import (
     DOCUMENT_ID_JS,
     FRAME_DOCUMENT_ID_JS,
     FrameView,
@@ -35,9 +33,11 @@ from kohakuterrarium.browser.protocol import (
     PageContent,
     ProbeFrames,
 )
-from kohakuterrarium.browser.refs import frame_prefix
+from kohakuterrarium.browser.errors import DriverDisconnectedError, PageClosedError
+from kohakuterrarium.browser.page.observe import frame_owners
+from kohakuterrarium.browser.page.refs import frame_prefix
+from kohakuterrarium.browser.page.snapshot import parse as parse_snapshot
 from kohakuterrarium.browser.settle import QUIET_JS
-from kohakuterrarium.browser.snapshot import parse as parse_snapshot
 
 _DOCS = itertools.count(1)
 _MISSING = object()

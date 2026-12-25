@@ -1,13 +1,13 @@
-"""Unit tests for :mod:`kohakuterrarium.builtins.ktui.pages.settings.modules`: a real
+"""Unit tests for :mod:`kohakuterrarium.terminal.ktui.pages.settings.modules`: a real
 creature's plugins and tools, switched and set through the page's rows."""
 
 from contextlib import asynccontextmanager
 
-from kohakuterrarium.builtins.ktui.pages.settings.modules import (
+from kohakuterrarium.builtins.plugins.sandbox.plugin import SandboxPlugin
+from kohakuterrarium.terminal.ktui.pages.settings.modules import (
     PLUGIN,
     TOOLS,
 )
-from kohakuterrarium.builtins.plugins.sandbox.plugin import SandboxPlugin
 from tests.helpers.ktui_settings import hosted
 
 

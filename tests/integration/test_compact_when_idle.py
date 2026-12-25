@@ -14,8 +14,8 @@ from kohakuterrarium import tool as kt_tool
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.compact.shown import signed_summary
 from kohakuterrarium.core.token_ledger import token_snapshot
-from kohakuterrarium.llm.profiles.compact_idle import set_compact_when_idle
-from kohakuterrarium.llm.profiles.compact_model import set_compact_model
+from kohakuterrarium.llm.profiles.compaction.idle import set_compact_when_idle
+from kohakuterrarium.llm.profiles.compaction.model import set_compact_model
 from kohakuterrarium.modules.trigger.timer import TimerTrigger
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority

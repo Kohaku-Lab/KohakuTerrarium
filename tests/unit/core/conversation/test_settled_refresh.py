@@ -6,8 +6,8 @@ from types import SimpleNamespace
 import pytest
 
 from kohakuterrarium.core.conversation.conversation import Conversation
-from kohakuterrarium.core.conversation.source import PreparedHistorySource
-from kohakuterrarium.core.conversation.settled_refresh import (
+from kohakuterrarium.session.conversation.source import PreparedHistorySource
+from kohakuterrarium.session.conversation.settled_refresh import (
     prepare_mutation_prefix,
 )
 from kohakuterrarium.errors import ConflictError

@@ -1,21 +1,21 @@
-"""Unit tests for :mod:`kohakuterrarium.builtins.ktui.sessions`: the saved sessions listed."""
+"""Unit tests for :mod:`kohakuterrarium.terminal.ktui.start.sessions`: the saved sessions listed."""
 
 import os
 import time
 
 import pytest
 
-from kohakuterrarium.builtins.ktui import sessions
-from kohakuterrarium.builtins.ktui.palette.rank import found
-from kohakuterrarium.builtins.ktui.saved_there import entry_of
-from kohakuterrarium.builtins.ktui.sessions import (
+from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.persistence.projects import mark_sessions
+from kohakuterrarium.terminal.ktui.palette.rank import found
+from kohakuterrarium.terminal.ktui.remote.saved import entry_of
+from kohakuterrarium.terminal.ktui.start import sessions
+from kohakuterrarium.terminal.ktui.start.sessions import (
     recent_sessions,
     saved_name,
     saved_sessions,
     without,
 )
-from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.studio.persistence.projects import mark_sessions
 
 
 def _session(folder, name, messages=(), meta=None, age=0.0):

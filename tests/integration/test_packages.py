@@ -14,7 +14,7 @@ writer, the real ``kohaku.yaml`` manifest loader, the real
 
 The workflows mirror how the codebase actually drives ``packages/``:
 
-- ``cli/packages.py`` → ``studio/catalog/packages/packages.py`` runs the
+- ``cli/packages/packages.py`` → ``studio/catalog/packages/packages.py`` runs the
   ``kt install`` / ``kt list`` / ``kt info`` / ``kt uninstall``
   lifecycle: ``install_package_op`` → ``list_installed_packages`` →
   ``load_agent_info`` / ``get_package_modules`` → ``uninstall_package_op``.

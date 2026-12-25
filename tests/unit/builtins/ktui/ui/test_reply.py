@@ -12,9 +12,9 @@ from kohakutui.ui import Cell, Composer, Text
 
 from kohakuterrarium.builtins.kt_ui.inline_state import block_ids
 from kohakuterrarium.builtins.plugins.ui_declarative.reference import EXAMPLES
-from kohakuterrarium.builtins.ktui.ui import content
-from kohakuterrarium.builtins.ktui.ui.reply import ReplyStream
-from kohakuterrarium.builtins.ktui.ui.block import UiContext, UiHost
+from kohakuterrarium.terminal.ktui.ui import content
+from kohakuterrarium.terminal.ktui.ui.reply import ReplyStream
+from kohakuterrarium.terminal.ktui.ui.block import UiContext, UiHost
 
 REPLY = """Here is the plan.
 

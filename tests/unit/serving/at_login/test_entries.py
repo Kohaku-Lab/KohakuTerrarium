@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from kohakuterrarium.serving.at_login.entries import (
+from kohakuterrarium.hosting.at_login.entries import (
     PREFIX,
     LaunchAgents,
     RunKey,

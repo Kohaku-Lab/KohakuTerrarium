@@ -1,4 +1,4 @@
-"""Unit tests for :mod:`kohakuterrarium.builtins.ktui.pages.settings.settings`: what the list
+"""Unit tests for :mod:`kohakuterrarium.terminal.ktui.pages.settings.settings`: what the list
 says, where the keys are, and what they do, over real creatures and a real configuration.
 """
 
@@ -7,22 +7,22 @@ from contextlib import asynccontextmanager
 import pytest
 from rich.cells import cell_len
 
-from kohakuterrarium.builtins.ktui.keys.stack import MAIN, Place
-from kohakuterrarium.builtins.ktui.models.sources import LocalModels
-from kohakuterrarium.builtins.ktui.pages.settings.rows import (
+from kohakuterrarium.terminal.ktui.keys.stack import MAIN, Place
+from kohakuterrarium.terminal.ktui.models.sources import LocalModels
+from kohakuterrarium.terminal.ktui.pages.settings.rows import (
     Choice,
     Row,
     item,
     label_cells,
     whole,
 )
-from kohakuterrarium.builtins.ktui.pages.settings.sections import SECTIONS
-from kohakuterrarium.laboratory.node import settings as node
+from kohakuterrarium.terminal.ktui.pages.settings.sections import SECTIONS
+from kohakuterrarium.studio.identity import node_settings as node
 from kohakuterrarium.llm.codex.image.budget import global_image_count
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.llm.profiles.removal import delete_backend
-from kohakuterrarium.llm.profiles.compact_idle import get_compact_when_idle
-from kohakuterrarium.llm.profiles.compact_model import get_compact_model
+from kohakuterrarium.llm.profiles.compaction.idle import get_compact_when_idle
+from kohakuterrarium.llm.profiles.compaction.model import get_compact_model
 from kohakuterrarium.llm.profiles.resolve import (
     get_all_presets,
     get_default_model,

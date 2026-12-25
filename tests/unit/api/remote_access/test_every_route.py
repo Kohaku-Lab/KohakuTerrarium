@@ -10,8 +10,8 @@ from starlette.responses import JSONResponse
 from starlette.testclient import WebSocketDenialResponse
 
 from kohakuterrarium.api.app import create_app
-from kohakuterrarium.api.auth.asset_token import mint_asset_token
-from kohakuterrarium.api.auth.entrance_mark import device_of
+from kohakuterrarium.api.auth.gates.asset_token import mint_asset_token
+from kohakuterrarium.api.auth.gates.entrance_mark import device_of
 from kohakuterrarium.api.remote_access.entrance.address import Address
 
 from tests.helpers.entrance import Entrance

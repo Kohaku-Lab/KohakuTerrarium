@@ -55,7 +55,7 @@ from kohakuterrarium.api.routes.persistence import summary_edit
 from kohakuterrarium.api.routes.persistence.lists import open_sessions
 from kohakuterrarium.api.routes.persistence import restore_state
 from kohakuterrarium.api.routes.persistence import saved as saved_sessions
-from kohakuterrarium.api.routes.persistence import viewer as persistence_viewer
+from kohakuterrarium.api.routes.persistence.viewer import viewer as persistence_viewer
 from kohakuterrarium.api.routes.persistence.resume import remote_transfer
 from kohakuterrarium.api.routes.persistence.resume.absent import (
     bring_back,
@@ -73,14 +73,14 @@ from kohakuterrarium.errors import SessionLockedError, error_text
 from kohakuterrarium.session import run_state
 from kohakuterrarium.session.machines.holder import TOLD_KEY, take_from_worker
 from kohakuterrarium.session.occupancy.gate import GATE, try_fast
-from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
+from kohakuterrarium.session.readonly.target import SUCCESSOR_KEY
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.sync import SessionEventTee, SessionMirrorWriter
 from kohakuterrarium.studio.attach.session_creature import find_session_creature
 from kohakuterrarium.studio.catalog.packages.scan import invalidate_scan_caches
 from kohakuterrarium.studio.manage.caller import Reach
 from kohakuterrarium.studio.manage.targets import Targets
-from kohakuterrarium.studio.persistence.resume import resume_session
+from kohakuterrarium.studio.persistence.resume.resume import resume_session
 from kohakuterrarium.studio.persistence.session_index.exchange import (
     latest_exchange,
     primary_agent,
@@ -101,7 +101,7 @@ from kohakuterrarium.laboratory._internal.client import (
 from kohakuterrarium.laboratory._internal.door import Door
 from kohakuterrarium.laboratory._internal.host import HostEngine
 from kohakuterrarium.laboratory._internal.transport.inproc import InProcTransport
-from kohakuterrarium.laboratory.adapters import (
+from kohakuterrarium.machines.answers import (
     StudioCatalogAdapter,
     StudioDeployAdapter,
     TeamNotesLink,
@@ -113,13 +113,13 @@ from kohakuterrarium.laboratory.adapters import (
     TerrariumRuntimeAdapter,
     TerrariumSessionAdapter,
 )
-from kohakuterrarium.laboratory.adapters._worker_session import WorkerSessionAttacher
-from kohakuterrarium.laboratory.adapters.terrarium.node import TerrariumNodeAdapter
-from kohakuterrarium.laboratory.adapters.studio.identity import (
+from kohakuterrarium.machines.answers._worker_session import WorkerSessionAttacher
+from kohakuterrarium.machines.answers.terrarium.node import TerrariumNodeAdapter
+from kohakuterrarium.machines.answers.studio.identity import (
     StudioIdentityAdapter,
 )
 from kohakuterrarium.laboratory.delivery import held
-from kohakuterrarium.laboratory.identity_cache import IdentityCache
+from kohakuterrarium.machines.identity_cache import IdentityCache
 from kohakuterrarium.llm.profiles.api_keys import (
     clear_api_key_resolver,
     register_api_key_resolver,
@@ -128,10 +128,10 @@ from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.config import CreatureConfig
 from kohakuterrarium.terrarium.creature.host import Creature
-from kohakuterrarium.terrarium.creature.memory import agent_change_memory
+from kohakuterrarium.core.memory.as_user import agent_change_memory
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY
-from kohakuterrarium.terrarium.multi_node import returns
+from kohakuterrarium.terrarium.multi_node.away import returns
 from kohakuterrarium.terrarium.multi_node.cluster import cluster_groups
 from kohakuterrarium.terrarium.session.unload import unload_session_graph
 from kohakuterrarium.terrarium.tools.send import GroupSendTool, SendChannelTool

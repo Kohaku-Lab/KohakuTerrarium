@@ -6,11 +6,11 @@ import pytest
 import yaml
 
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
-from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
-    TerrariumRuntimeAdapter,
-)
 from kohakuterrarium.llm.deferred_provider import DeferredLLMProvider
 from kohakuterrarium.llm.profiles.resolve import set_default_model
+from kohakuterrarium.machines.answers.terrarium.runtime import (
+    TerrariumRuntimeAdapter,
+)
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.creature import model_names
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService

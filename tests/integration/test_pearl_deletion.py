@@ -21,18 +21,18 @@ from kohakuterrarium.api import deps
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.bootstrap import agent_init, llm as bootstrap_llm
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.core.conversation.continuation import persist_branch_view
 from kohakuterrarium.core.slips.saved import drop_slips, saved_rows
 from kohakuterrarium.llm.base import NativeToolCall
 from kohakuterrarium.llm.media.reference import DELETED_PICTURE
 from kohakuterrarium.session.artifact_sync import receive
+from kohakuterrarium.session.conversation.continuation import persist_branch_view
 from kohakuterrarium.session.pearls.record import new_version
 from kohakuterrarium.session.pearls.shelf import pearls_of_file
 from kohakuterrarium.session.pearls.told import NOTED_BY
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.node.sessions.stopping import stop_session
-from kohakuterrarium.studio.persistence import kept_copy
+from kohakuterrarium.studio.persistence.artifacts import kept_copy
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.deleting import delete_session
 from kohakuterrarium.studio.sessions.pearls.copies import writer_of

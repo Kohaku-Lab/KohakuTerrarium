@@ -7,7 +7,8 @@ from contextlib import closing
 import pytest
 import yaml
 
-from kohakuterrarium.cli import run, run_end
+from kohakuterrarium.cli.run import run
+from kohakuterrarium.cli.run import end as run_end
 from kohakuterrarium.core.events import create_user_input_event
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.store import SessionStore
@@ -15,7 +16,9 @@ from kohakuterrarium.studio.sessions.summary.edit import set_title
 from kohakuterrarium.terrarium.creature.kept_inputs import KeptInput
 from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest
 from kohakuterrarium.terrarium.drive.models import ActorRef
-from kohakuterrarium.terrarium.engine.cli import ktui, rich, tui
+from kohakuterrarium.terminal.launch import ktui
+from kohakuterrarium.terminal.launch import rich
+from kohakuterrarium.terminal.launch import tui
 
 SURFACES = {
     "ktui": (ktui, "run_engine_with_ktui"),

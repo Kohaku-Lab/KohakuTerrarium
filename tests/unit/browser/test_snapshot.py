@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from kohakuterrarium.browser import snapshot as snap
+from kohakuterrarium.browser.page import snapshot as snap
 from kohakuterrarium.errors import NotFoundError
 
 FIXTURES = Path(__file__).resolve().parents[2] / "fixtures" / "browser" / "snapshots"

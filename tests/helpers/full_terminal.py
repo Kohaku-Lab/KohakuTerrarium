@@ -9,10 +9,10 @@ from textual.widget import Widget
 from textual.widgets import Button, Static
 from textual.widgets._collapsible import CollapsibleTitle
 
-from kohakuterrarium.builtins.tui.app import AgentTUI, _safe_id
-from kohakuterrarium.builtins.tui.output import TUIOutput
-from kohakuterrarium.builtins.tui.session import TUISession
 from kohakuterrarium.modules.output.router.router import OutputRouter
+from kohakuterrarium.terminal.textual.app import AgentTUI, _safe_id
+from kohakuterrarium.terminal.textual.output import TUIOutput
+from kohakuterrarium.terminal.textual.session import TUISession
 from tests.helpers.waiting import wait_until
 
 HOSTILE = "[/red] [done] [/etc/passwd] [] [b]x"

@@ -3,12 +3,12 @@ or comes, and a mark wherever something is left out."""
 
 import pytest
 
-from kohakuterrarium.builtins.ktui.change import change_lines
-from kohakuterrarium.builtins.ktui.questions import said_args
 from kohakuterrarium.builtins.plugins.permgate.arguments import (
     MAX_VALUE_BYTES,
     shown_args,
 )
+from kohakuterrarium.terminal.ktui.questions import said_args
+from kohakuterrarium.terminal.ktui.view.calls.change import change_lines
 
 LONG = "\n".join("abcdefg")
 

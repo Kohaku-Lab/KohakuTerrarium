@@ -7,13 +7,13 @@ from types import SimpleNamespace
 
 import pytest
 
-import kohakuterrarium.builtins.ktui.setup.attempt as attempt_mod
-import kohakuterrarium.builtins.ktui.setup.setup as mod
-import kohakuterrarium.builtins.ktui.setup.steps as steps_mod
-from kohakuterrarium.builtins.ktui.attach import ComposerHelper
-from kohakuterrarium.builtins.ktui.setup.attempt import BY_CODE, AttemptCard
-from kohakuterrarium.builtins.ktui.setup.lessons import Lessons
-from kohakuterrarium.builtins.ktui.setup.steps import DEMO, Steps
+import kohakuterrarium.terminal.ktui.setup.attempt as attempt_mod
+import kohakuterrarium.terminal.ktui.setup.setup as mod
+import kohakuterrarium.terminal.ktui.setup.steps as steps_mod
+from kohakuterrarium.terminal.ktui.shell.attach import ComposerHelper
+from kohakuterrarium.terminal.ktui.setup.attempt import BY_CODE, AttemptCard
+from kohakuterrarium.terminal.ktui.setup.lessons import Lessons
+from kohakuterrarium.terminal.ktui.setup.steps import DEMO, Steps
 from kohakuterrarium.errors import PackageError
 from kohakuterrarium.llm.deferred_provider import (
     NO_MODEL_CHOSEN,
@@ -356,7 +356,7 @@ async def test_a_step_that_fails_is_said_and_the_lesson_stays(monkeypatch):
         Tutorial.lesson = None
 
     fake = SimpleNamespace(Tutorial=Tutorial, leave=leave)
-    monkeypatch.setattr("kohakuterrarium.builtins.ktui.setup.lessons.run", fake)
+    monkeypatch.setattr("kohakuterrarium.terminal.ktui.setup.lessons.run", fake)
     shell = _Shell()
     shell.creature = guide
     talked = SimpleNamespace(get_messages=list)

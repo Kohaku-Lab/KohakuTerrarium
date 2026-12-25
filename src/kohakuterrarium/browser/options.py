@@ -8,7 +8,7 @@ from dataclasses import dataclass, field, fields, replace
 from types import MappingProxyType
 from typing import Any
 
-from kohakuterrarium.browser.policy import (
+from kohakuterrarium.browser.network.policy import (
     EVERYTHING,
     WEB_ONLY,
     ExternalCheck,
@@ -19,7 +19,7 @@ from kohakuterrarium.browser.policy import (
 )
 from kohakuterrarium.browser.secrets import parse_secrets
 from kohakuterrarium.errors import ConfigError
-from kohakuterrarium.utils.host_api import is_own_server
+from kohakuterrarium.utils.network.host_api import is_own_server
 
 VIEWPORT_WIDTH = (320, 7680)
 VIEWPORT_HEIGHT = (200, 4320)

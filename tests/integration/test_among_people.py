@@ -15,6 +15,7 @@ from fastapi.testclient import TestClient
 
 from kohakuterrarium.api import deps
 from kohakuterrarium.api.app import create_app
+from kohakuterrarium.api.auth.accounts.users import create_user, set_kind
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.db import (
     _reset_migration_state_for_tests,
@@ -22,11 +23,10 @@ from kohakuterrarium.api.auth.db import (
     ensure_migrated,
 )
 from kohakuterrarium.api.auth.namespace import user_session_dir
-from kohakuterrarium.api.auth.users import create_user, set_kind
 from kohakuterrarium.api.remote_access.ways.home import HomeWay
 from kohakuterrarium.bootstrap import agent_init, llm as bootstrap_llm
+from kohakuterrarium.llm.media.stored import artifacts_folder
 from kohakuterrarium.session.files import newest_sessions
-from kohakuterrarium.session.store.records.artifacts import artifacts_folder
 from kohakuterrarium.studio.usage.spent import spent
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from tests.helpers.waiting import wait_until_sync

@@ -5,8 +5,8 @@ import asyncio
 import pytest
 
 from kohakuterrarium.core.agent import Agent
-from kohakuterrarium.core.agent.turn.startup_output import output_turn
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
+from kohakuterrarium.core.incoming.startup_output import output_turn
 from kohakuterrarium.modules.subagent.config import SubAgentConfig
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.session.store import SessionStore

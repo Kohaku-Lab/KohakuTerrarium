@@ -6,14 +6,15 @@ from pathlib import Path
 
 import pytest
 
-from kohakuterrarium.cli import main, resume
+from kohakuterrarium.cli import main
 from kohakuterrarium.cli.entry import follow
+from kohakuterrarium.cli.resume import resume
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.identity.drive_settings.settings import save_settings
+from kohakuterrarium.terminal.launch.ktui_support import request_creature
 from kohakuterrarium.terrarium.creature.kept_inputs import KeptInput
 from kohakuterrarium.terrarium.drive.config import DriveRuntimeConfig
-from kohakuterrarium.terrarium.engine.cli.ktui_support import request_creature
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM
 

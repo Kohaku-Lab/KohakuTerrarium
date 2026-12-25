@@ -18,9 +18,9 @@ import pytest
 
 from kohakuterrarium.builtins.plugins.permgate.asking import never_asks
 from kohakuterrarium.builtins.plugins.permgate.remembered import allow, context_of
-from kohakuterrarium.core.agent.standing import standing_of
-from kohakuterrarium.session.own.looking import would_go_without
+from kohakuterrarium.core.agent.notes.standing import standing_of
 from kohakuterrarium.session.own.seals import look_first
+from kohakuterrarium.session.resume.looking import would_go_without
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.creature.modules import agent_toggle_plugin
 from kohakuterrarium.terrarium.engine.engine import Terrarium

@@ -6,7 +6,7 @@ import socket
 
 import uvicorn
 
-from kohakuterrarium.serving.page_socket import PageSocket
+from kohakuterrarium.hosting.page_socket import PageSocket
 from tests.helpers.waiting import wait_until
 
 ASK = (

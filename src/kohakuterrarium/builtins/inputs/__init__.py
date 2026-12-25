@@ -12,7 +12,7 @@ from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.utils.deferred import lazy_exports
 
 _CLI = "kohakuterrarium.builtins.inputs.cli"
-_TUI = "kohakuterrarium.builtins.tui.input"
+_TUI = "kohakuterrarium.terminal.textual.input"
 __getattr__, __dir__ = lazy_exports(
     __name__, {"CLIInput": _CLI, "NonBlockingCLIInput": _CLI, "TUIInput": _TUI}
 )

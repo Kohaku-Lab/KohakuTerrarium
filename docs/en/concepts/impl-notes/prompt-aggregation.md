@@ -131,7 +131,7 @@ states nothing). A resumed session goes on with the prompt it was saved with.
 
 ### Schema construction
 
-`llm/tools/build.py` states framework semantics once rather than per tool:
+`core/tools/schemas.py` states framework semantics once rather than per tool:
 
 - `run_in_background` appears only on tools declaring `supports_background`.
   Mid-flight promotion (`core/jobs/backgroundify.py`) covers a direct call that turns
@@ -193,7 +193,7 @@ than written by hand, so they cannot drift from what the parser accepts.
 - `src/kohakuterrarium/prompt/aggregator.py` — the composition function.
 - `src/kohakuterrarium/prompt/framework_hints.py` — the canonical blocks.
 - `src/kohakuterrarium/prompt/tool_contributions.py` — `## Tool guidance`.
-- `src/kohakuterrarium/llm/tools/build.py` — native schema construction.
+- `src/kohakuterrarium/core/tools/schemas.py` — native schema construction.
 - `src/kohakuterrarium/modules/tool/doc_mode.py` — tier resolution.
 - `src/kohakuterrarium/terrarium/runtime_prompt.py` — the live graph block.
 - `src/kohakuterrarium/builtin_skills/` — the tiered documentation corpus.

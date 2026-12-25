@@ -6,8 +6,8 @@ from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
 from kohakuterrarium.api.auth.config import AuthConfig
-from kohakuterrarium.api.auth.middleware import HostTokenMiddleware
-from kohakuterrarium.api.auth.ws_auth import accept_with_auth_echo
+from kohakuterrarium.api.auth.gates.host_token import HostTokenMiddleware
+from kohakuterrarium.api.auth.gates.subprotocol import accept_with_auth_echo
 
 ON = AuthConfig(host_token="abc", loopback_bypass=False)
 PING = "/api/test/ping"

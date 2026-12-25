@@ -6,12 +6,12 @@ import time
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.core.memory.as_user import agent_change_memory
 from kohakuterrarium.core.memory.model import USER
 from kohakuterrarium.core.memory.render import PLAIN
 from kohakuterrarium.core.memory.store import notes_of
 from kohakuterrarium.core.memory.team.board import ROW_PREFIX
 from kohakuterrarium.session.vault.io import read_prefix
-from kohakuterrarium.terrarium.creature.memory import agent_change_memory
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.testing.llm import ScriptEntry
 from tests.helpers.waiting import wait_until

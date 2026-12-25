@@ -3,7 +3,7 @@
 import pytest
 
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
+from kohakuterrarium.machines.answers.terrarium.runtime import (
     TerrariumRuntimeAdapter,
 )
 from kohakuterrarium.terrarium import Terrarium

@@ -1,15 +1,15 @@
-"""Unit tests for :mod:`kohakuterrarium.builtins.ktui.pending`."""
+"""Unit tests for :mod:`kohakuterrarium.terminal.ktui.asked.pending`."""
 
 from types import SimpleNamespace
 
 import pytest
 
-from kohakuterrarium.builtins.ktui.pending import (
+from kohakuterrarium.modules.output.event import OutputEvent
+from kohakuterrarium.terminal.ktui.asked.pending import (
     LATER,
     Pending,
     clip_rows,
 )
-from kohakuterrarium.modules.output.event import OutputEvent
 
 
 def _pending(kind: str = "confirm", timeout_s=None, **payload) -> Pending:

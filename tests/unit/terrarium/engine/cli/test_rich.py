@@ -1,4 +1,4 @@
-"""Unit tests for :mod:`kohakuterrarium.terrarium.engine.cli.rich`."""
+"""Unit tests for :mod:`kohakuterrarium.terminal.launch.rich`."""
 
 from types import SimpleNamespace
 
@@ -6,13 +6,13 @@ import pytest
 
 from kohakuterrarium import Terrarium
 from kohakuterrarium.bootstrap.agent_init import AgentInitMixin
-from kohakuterrarium.builtins.cli_rich.input import RichCLIInput
 from kohakuterrarium.builtins.inputs.cli import CLIInput
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.terrarium.engine.cli import rich as engine_rich_cli
-from kohakuterrarium.terrarium.engine.cli.rich import (
+from kohakuterrarium.terminal.launch import rich as engine_rich_cli
+from kohakuterrarium.terminal.launch.rich import (
     run_engine_with_rich_cli,
 )
+from kohakuterrarium.terminal.rich.input import RichCLIInput
 from kohakuterrarium.testing.llm import ScriptedLLM
 
 

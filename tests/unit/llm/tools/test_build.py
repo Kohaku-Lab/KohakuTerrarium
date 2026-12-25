@@ -1,4 +1,4 @@
-"""``llm/tools/build.py``: what a provider is told about the tools of a creature."""
+"""``core/tools/schemas.py``: what a provider is told about the tools of a creature."""
 
 import json
 from types import SimpleNamespace
@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import pytest
 
 from kohakuterrarium.core.registry import Registry
-from kohakuterrarium.llm.tools.build import (
+from kohakuterrarium.core.tools.schemas import (
     build_provider_native_tools,
     build_tool_schemas,
 )

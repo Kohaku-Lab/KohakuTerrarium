@@ -63,7 +63,7 @@ from kohakuterrarium.packages.locations import ensure_local_project
 from kohakuterrarium.llm.demo.provider import DemoProvider
 from kohakuterrarium.modules.output.event import UIReply
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.studio.persistence import resume as _persistence_resume_mod
+from kohakuterrarium.studio.persistence.resume import resume as _persistence_resume_mod
 from kohakuterrarium.studio.persistence import store as _persistence_store_mod
 from kohakuterrarium.studio.studio import Studio
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
@@ -1666,7 +1666,7 @@ class TestStudioIntegration:
 
             # --- terrarium: a multi-creature graph + hot-plug + wiring --
             # Author a real recipe on disk and start it through the
-            # façade — mirrors ``cli/run.py`` + the terrarium HTTP route.
+            # façade — mirrors ``cli/run/run.py`` + the terrarium HTTP route.
             recipe = isolated_paths["tmp_path"] / "rt_team.yaml"
             recipe.write_text(
                 "terrarium:\n"

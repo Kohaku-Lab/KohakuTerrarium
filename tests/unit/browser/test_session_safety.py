@@ -13,9 +13,7 @@ import logging
 
 import pytest
 
-from kohakuterrarium.browser import observe as observe_module
-from kohakuterrarium.browser import results as results_module
-from kohakuterrarium.browser import snapshot as snap
+from kohakuterrarium.browser.driver.protocol import NavResponse
 from kohakuterrarium.browser.errors import (
     ActionSpecError,
     BrowserError,
@@ -25,7 +23,9 @@ from kohakuterrarium.browser.errors import (
     NavigationBlockedError,
     TabLimitError,
 )
-from kohakuterrarium.browser.protocol import NavResponse
+from kohakuterrarium.browser.page import observe as observe_module
+from kohakuterrarium.browser.page import results as results_module
+from kohakuterrarium.browser.page import snapshot as snap
 from kohakuterrarium.browser.session import observing as observing_module
 from kohakuterrarium.browser.session import types as types_module
 from tests.helpers.browser_driver import ScriptedDialog, ScriptedDownload, ScriptedPage

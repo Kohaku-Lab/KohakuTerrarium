@@ -1,14 +1,14 @@
-"""Unit tests for :mod:`kohakuterrarium.builtins.ktui.pages.settings.options`."""
+"""Unit tests for :mod:`kohakuterrarium.terminal.ktui.pages.settings.options`."""
 
 import pytest
 
-from kohakuterrarium.builtins.ktui.pages.settings.options import (
+from kohakuterrarium.builtins.module_words import ModuleWords
+from kohakuterrarium.terminal.ktui.pages.settings.options import (
     NO_VALUE,
     field,
     parse,
     shown,
 )
-from kohakuterrarium.builtins.module_words import ModuleWords
 
 WORDS = {"type": "list", "item_type": "string"}
 

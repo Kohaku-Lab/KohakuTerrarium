@@ -16,12 +16,12 @@ from fastapi import FastAPI
 
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.identity.browser import router
-from kohakuterrarium.browser.driver import PlaywrightDriver
+from kohakuterrarium.browser.driver.launch import LaunchPlan
+from kohakuterrarium.browser.driver.playwright import PlaywrightDriver
+from kohakuterrarium.browser.driver.processes import kill_tree
 from kohakuterrarium.browser.kept import signed_in as signed_in_to
 from kohakuterrarium.browser.kept.browser import KeptBrowser
 from kohakuterrarium.browser.kept.folder import KeptFolder, folder_of
-from kohakuterrarium.browser.launch import LaunchPlan
-from kohakuterrarium.browser.processes import kill_tree
 from kohakuterrarium.browser.program.here import CHROMIUM, PROGRAM
 from kohakuterrarium.studio.node import operations
 from kohakuterrarium.terrarium import Terrarium
@@ -30,8 +30,8 @@ from kohakuterrarium.terrarium.creature.modules import (
     agent_toggle_plugin,
 )
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
-from kohakuterrarium.utils import host_api
 from kohakuterrarium.utils.file.lock import FileLock
+from kohakuterrarium.utils.network import host_api
 from tests.helpers.browser_site import FixtureSite, browsers_env
 from tests.helpers.waiting import wait_until
 from tests.integration.test_browser import LIMIT_S, Creature, StepLLM, within

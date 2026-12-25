@@ -2,11 +2,11 @@
 
 import asyncio
 
-from kohakuterrarium.builtins.tui.widgets.input import ChatInput
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.user_command.base import BaseUserCommand, UserCommandResult
+from kohakuterrarium.terminal.textual.widgets.input import ChatInput
 from kohakuterrarium.testing.llm import ScriptedLLM
 from tests.helpers.full_terminal import full_terminal, words
 from tests.helpers.waiting import wait_until

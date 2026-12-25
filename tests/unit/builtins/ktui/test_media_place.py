@@ -5,8 +5,8 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
-from kohakuterrarium.builtins.ktui.remote_proxies import RemoteCreature
-from kohakuterrarium.builtins.ktui.tool_bodies import (
+from kohakuterrarium.terminal.ktui.remote.proxies import RemoteCreature
+from kohakuterrarium.terminal.ktui.view.calls.tool_bodies import (
     MediaPlace,
     given_cell,
     image_cell,

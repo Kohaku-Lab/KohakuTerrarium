@@ -7,7 +7,7 @@ from types import SimpleNamespace
 from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.jobs.executor import Executor
-from kohakuterrarium.core.tools.provider_tools import sync_provider_tools
+from kohakuterrarium.core.agent.tools.provider_tools import sync_provider_tools
 from kohakuterrarium.core.registry import Registry
 
 pytestmark = pytest.mark.usefixtures("native_image_gen")

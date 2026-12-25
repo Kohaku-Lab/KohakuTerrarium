@@ -5,7 +5,7 @@ A wrong answer closes a window of the user at the end, or leaves the creature bl
 
 import pytest
 
-from kohakuterrarium.computer.windows.hand.arrivals import (
+from kohakuterrarium.computer.windows.hand.desk.arrivals import (
     CREATURES,
     DOUBTFUL,
     GRACE_S,

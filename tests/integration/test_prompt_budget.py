@@ -28,7 +28,7 @@ from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.core.tools.gate import visible_tool_names
 from kohakuterrarium.llm.tools.schemas import _BUILTIN_SCHEMAS
-from kohakuterrarium.llm.tools.build import build_tool_schemas
+from kohakuterrarium.core.tools.schemas import build_tool_schemas
 from kohakuterrarium.prompt.framework_hints import (
     HINT_GROUP_MODEL,
     get_framework_hint,

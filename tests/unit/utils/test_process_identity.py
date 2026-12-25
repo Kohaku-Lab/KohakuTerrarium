@@ -1,4 +1,4 @@
-"""Unit tests for :mod:`kohakuterrarium.utils.process_identity`."""
+"""Unit tests for :mod:`kohakuterrarium.utils.process.identity`."""
 
 import os
 import subprocess
@@ -8,8 +8,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from kohakuterrarium.utils import process_identity
-from kohakuterrarium.utils.process_identity import (
+from kohakuterrarium.utils.process import identity as process_identity
+from kohakuterrarium.utils.process.identity import (
     Match,
     created_at,
     identity,

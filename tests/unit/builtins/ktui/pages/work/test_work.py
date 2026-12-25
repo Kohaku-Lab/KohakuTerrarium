@@ -1,16 +1,16 @@
-"""Unit tests for :mod:`kohakuterrarium.builtins.ktui.pages.work.work`: which entry the list is
+"""Unit tests for :mod:`kohakuterrarium.terminal.ktui.pages.work.work`: which entry the list is
 on while entries come and go, and what the keys offer there."""
 
 from types import SimpleNamespace
 
 import pytest
 
-from kohakuterrarium.builtins.ktui.keys.stack import DETAIL, Place
-from kohakuterrarium.builtins.ktui.pages.work import work as module
-from kohakuterrarium.builtins.ktui.pages.work.detail import Detail
-from kohakuterrarium.builtins.ktui.pages.work.work import WorkPage
-from kohakuterrarium.builtins.ktui.palette.entry import Entry
-from kohakuterrarium.builtins.ktui.view_state import Job
+from kohakuterrarium.terminal.ktui.keys.stack import DETAIL, Place
+from kohakuterrarium.terminal.ktui.pages.work import work as module
+from kohakuterrarium.terminal.ktui.pages.work.detail import Detail
+from kohakuterrarium.terminal.ktui.pages.work.work import WorkPage
+from kohakuterrarium.terminal.ktui.palette.entry import Entry
+from kohakuterrarium.terminal.ktui.view.state import Job
 
 
 class _Frame:

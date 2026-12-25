@@ -23,7 +23,7 @@ from kohakuterrarium.core.tools.argument_names import (
     OTHER_NAMES,
     OTHER_NAMES_OF,
 )
-from kohakuterrarium.llm.tools.build import GENERIC_PARAMS, tool_parameters
+from kohakuterrarium.core.tools.schemas import GENERIC_PARAMS, tool_parameters
 from kohakuterrarium.modules.tool.identity import brings_own_schema, takes_builtin_doc
 from kohakuterrarium.parsing import (
     DEFAULT_CONTENT_ARG_MAP,

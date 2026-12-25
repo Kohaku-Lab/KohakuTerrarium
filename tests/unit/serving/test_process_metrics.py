@@ -4,8 +4,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from kohakuterrarium.serving import process_metrics
-from kohakuterrarium.serving.process_metrics import ProcessMetrics, added_up
+from kohakuterrarium.hosting import process_metrics
+from kohakuterrarium.hosting.process_metrics import ProcessMetrics, added_up
 
 
 @pytest.fixture

@@ -1,6 +1,6 @@
 """What a readme says about a server is pasted into the settings of the terminal."""
 
-from kohakuterrarium.builtins.cli_rich.dialogs.settings.settings import SettingsOverlay
+from kohakuterrarium.terminal.rich.dialogs.settings.settings import SettingsOverlay
 
 
 def test_what_a_readme_gives_fills_the_form():

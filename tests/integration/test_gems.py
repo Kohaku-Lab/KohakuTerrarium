@@ -25,7 +25,7 @@ from kohakuterrarium.session.occupancy.registry import (
     register_open_store,
     unregister_open_store,
 )
-from kohakuterrarium.session.resume.target import current_file
+from kohakuterrarium.session.readonly.target import current_file
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.studio.gems import view

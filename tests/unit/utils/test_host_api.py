@@ -1,11 +1,12 @@
-"""Unit tests for :mod:`kohakuterrarium.utils.host_api`."""
+"""Unit tests for :mod:`kohakuterrarium.utils.network.host_api`."""
 
 import os
 from ipaddress import ip_address
 
 import pytest
 
-from kohakuterrarium.utils import host_api, lan_address
+from kohakuterrarium.utils.network import host_api
+from kohakuterrarium.utils.network import lan_address
 
 
 @pytest.fixture(autouse=True)

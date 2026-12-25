@@ -1,4 +1,4 @@
-"""Unit tests for :mod:`kohakuterrarium.builtins.ktui.pages.graph.graph`, drawn on a screen."""
+"""Unit tests for :mod:`kohakuterrarium.terminal.ktui.pages.graph.graph`, drawn on a screen."""
 
 import asyncio
 from contextlib import contextmanager
@@ -8,10 +8,10 @@ from types import SimpleNamespace
 import pytest
 from kohakutui import App
 
-from kohakuterrarium.builtins.ktui.absence import Absence
-from kohakuterrarium.builtins.ktui.keys.stack import Place
-from kohakuterrarium.builtins.ktui.pages.graph.graph import GRAPH, NAME, GraphPage
-from kohakuterrarium.builtins.ktui.pages.graph.team import Spot
+from kohakuterrarium.terminal.ktui.keys.stack import Place
+from kohakuterrarium.terminal.ktui.pages.graph.graph import GRAPH, NAME, GraphPage
+from kohakuterrarium.terminal.ktui.pages.graph.team import Spot
+from kohakuterrarium.terminal.ktui.remote.absence import Absence
 from tests.unit.builtins.ktui.pages.graph.shell import entry, shell
 
 COUNT = 12

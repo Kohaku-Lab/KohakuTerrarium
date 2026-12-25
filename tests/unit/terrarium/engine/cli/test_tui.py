@@ -1,10 +1,10 @@
-"""Unit tests for :mod:`kohakuterrarium.terrarium.engine.cli.tui`."""
+"""Unit tests for :mod:`kohakuterrarium.terminal.launch.tui`."""
 
 import pytest
 
 from kohakuterrarium import Terrarium
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.terrarium.engine.cli import tui as engine_tui
+from kohakuterrarium.terminal.launch import tui as engine_tui
 from kohakuterrarium.testing.llm import ScriptedLLM
 
 

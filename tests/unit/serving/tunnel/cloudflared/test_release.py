@@ -2,8 +2,8 @@ import re
 
 import pytest
 
-from kohakuterrarium.serving.tunnel.cloudflared import release
-from kohakuterrarium.serving.tunnel.cloudflared.release import FILES, RELEASE
+from kohakuterrarium.hosting.tunnel.cloudflared import release
+from kohakuterrarium.hosting.tunnel.cloudflared.release import FILES, RELEASE
 
 
 def test_every_file_is_named_and_fingerprinted_in_full():

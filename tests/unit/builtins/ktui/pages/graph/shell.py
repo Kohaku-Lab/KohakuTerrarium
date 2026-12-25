@@ -3,10 +3,10 @@
 from dataclasses import replace
 from types import SimpleNamespace
 
-from kohakuterrarium.builtins.ktui.asks import Asks
-from kohakuterrarium.builtins.ktui.gone import Gone
-from kohakuterrarium.builtins.ktui.spent import Usage
 from kohakuterrarium.core.config.types import SpawnConfig
+from kohakuterrarium.terminal.ktui.asks import Asks
+from kohakuterrarium.terminal.ktui.history.gone import Gone
+from kohakuterrarium.terminal.ktui.history.spent import Usage
 from kohakuterrarium.terrarium.graph.topology import ChannelInfo, GraphTopology
 
 

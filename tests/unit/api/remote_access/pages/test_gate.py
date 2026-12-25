@@ -7,11 +7,11 @@ import pytest
 from starlette.testclient import WebSocketDenialResponse
 from starlette.websockets import WebSocketDisconnect
 
-from kohakuterrarium.api import mcp_tools
 from kohakuterrarium.api.app import create_app
-from kohakuterrarium.api.auth.asset_token import mint_asset_token
 from kohakuterrarium.api.auth.config import AuthConfig
-from kohakuterrarium.api.auth.launch_token import LAUNCH_ENV, QUERY_PARAM
+from kohakuterrarium.api.auth.gates.asset_token import mint_asset_token
+from kohakuterrarium.api.auth.gates.launch_token import LAUNCH_ENV, QUERY_PARAM
+from kohakuterrarium.api.mcp import tools as mcp_tools
 from kohakuterrarium.mcp_server.config import MCPToolsConfig
 
 from tests.helpers.one_loop_client import one_loop_client

@@ -12,7 +12,7 @@ from kohakuterrarium.laboratory._internal.protocol import HOST_NODE_ID
 from kohakuterrarium.laboratory.delivery import held
 from kohakuterrarium.laboratory.delivery.held import Delivery
 from kohakuterrarium.laboratory.delivery.shelf import MessageShelf
-from kohakuterrarium.laboratory.adapters.terrarium.broadcast import (
+from kohakuterrarium.machines.answers.terrarium.broadcast import (
     TerrariumBroadcastAdapter,
 )
 from kohakuterrarium.terrarium.tools.context import machine_links

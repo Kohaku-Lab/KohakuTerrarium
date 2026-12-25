@@ -15,7 +15,7 @@ from kohakuterrarium.testing.output import OutputRecorder
 from kohakuterrarium.core.agent.history import beside
 from kohakuterrarium.core.agent.history import messages as history_messages
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.core.conversation.continuation import (
+from kohakuterrarium.session.conversation.continuation import (
     continue_on_branch,
     live_branch_path,
     load_persisted_branch_view,
@@ -28,7 +28,9 @@ from kohakuterrarium.core.jobs.job import USER_STOPPED, JobState
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.session.history.raw import append_user_event_pair
 from kohakuterrarium.session.resume.resume import resume_agent
-from kohakuterrarium.session.store.records.snapshot import save_agent_snapshot
+from kohakuterrarium.session.store.records.conversation.snapshot import (
+    save_agent_snapshot,
+)
 
 import tests.helpers.history_protocol as history_protocol
 from tests.helpers.edge_cover import edge_cover

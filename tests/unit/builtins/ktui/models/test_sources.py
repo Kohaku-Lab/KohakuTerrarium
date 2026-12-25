@@ -5,17 +5,17 @@ import json
 import httpx
 import pytest
 
-from kohakuterrarium.builtins.ktui.models.sources import (
+from kohakuterrarium.llm.profiles.api_keys import save_api_key
+from kohakuterrarium.llm.profiles.resolve import load_presets, save_backend
+from kohakuterrarium.llm.profiles.types import LLMBackend
+from kohakuterrarium.terminal.ktui.models.sources import (
     LocalModels,
     PresetsChanged,
     ServerModels,
     source_for,
 )
-from kohakuterrarium.builtins.ktui.remote import RemoteError, RemoteSession
-from kohakuterrarium.builtins.ktui.remote_proxies import RemoteAgent
-from kohakuterrarium.llm.profiles.api_keys import save_api_key
-from kohakuterrarium.llm.profiles.resolve import load_presets, save_backend
-from kohakuterrarium.llm.profiles.types import LLMBackend
+from kohakuterrarium.terminal.ktui.remote.proxies import RemoteAgent
+from kohakuterrarium.terminal.ktui.remote.session import RemoteError, RemoteSession
 
 NEW = {
     "provider": "acme",

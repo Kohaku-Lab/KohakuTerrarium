@@ -45,8 +45,8 @@ from websockets.sync.client import connect
 
 from kohakuterrarium.bootstrap import agent_init as _agent_init_mod
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm_mod
-from kohakuterrarium.cli import serve
 from kohakuterrarium.cli.parser.server import add_serve_subparser
+from kohakuterrarium.cli.serve import serve
 from kohakuterrarium.core import metrics_hook as _metrics_hook_mod
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.types import (
@@ -54,14 +54,14 @@ from kohakuterrarium.core.config.types import (
     InputConfig,
     OutputConfig,
 )
-from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
-from kohakuterrarium.serving import loop_watchdog
-from kohakuterrarium.serving.loop_watchdog import LoopWatchdog, WatchdogSettings
-from kohakuterrarium.serving.process_metrics import (
+from kohakuterrarium.hosting import loop_watchdog
+from kohakuterrarium.hosting.loop_watchdog import LoopWatchdog, WatchdogSettings
+from kohakuterrarium.hosting.process_metrics import (
     ProcessMetrics,
     get_aggregator,
     reset_aggregator_for_tests,
 )
+from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.serving.web import (
     _publish_actual_port,
     _resolve_config_dirs,
@@ -70,7 +70,7 @@ from kohakuterrarium.serving.web import (
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
-from kohakuterrarium.utils.process_identity import match
+from kohakuterrarium.utils.process.identity import match
 
 # ---------------------------------------------------------------------------
 # Deterministic tool stubs — real BaseTool subclasses, no faked methods.

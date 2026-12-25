@@ -1,9 +1,9 @@
-"""Unit tests for :mod:`kohakuterrarium.builtins.ktui.palette.rank`."""
+"""Unit tests for :mod:`kohakuterrarium.terminal.ktui.palette.rank`."""
 
 import pytest
 
-from kohakuterrarium.builtins.ktui.palette.entry import COMMAND, Entry
-from kohakuterrarium.builtins.ktui.palette.rank import found
+from kohakuterrarium.terminal.ktui.palette.entry import COMMAND, Entry
+from kohakuterrarium.terminal.ktui.palette.rank import found
 
 ENTRIES = [
     Entry("Allow tool: bash?", "python -m pytest", "needs you · coder"),

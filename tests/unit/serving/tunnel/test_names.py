@@ -5,7 +5,7 @@ import asyncio
 import httpx
 import pytest
 
-from kohakuterrarium.serving.tunnel import names
+from kohakuterrarium.hosting.tunnel import names
 
 NAME = "red-cat.trycloudflare.com"
 

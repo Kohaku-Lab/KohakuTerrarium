@@ -21,8 +21,8 @@ uses), and asserting both:
 
 from typing import Any
 
-from kohakuterrarium.builtins.cli_rich.output import RichCLIOutput
-from kohakuterrarium.builtins.tui.output import TUIOutput
+from kohakuterrarium.terminal.rich.output import RichCLIOutput
+from kohakuterrarium.terminal.textual.output import TUIOutput
 
 
 class _RecordingTUISession:
@@ -202,7 +202,7 @@ class TestMidTurnInjectionRenderers:
         # from its own loop. Calling ``widget.remove()`` directly from
         # the controller-loop asyncio task contributed to the TUI
         # lock-up the user hit when typing during processing.
-        from kohakuterrarium.builtins.tui._injection import (
+        from kohakuterrarium.terminal.textual._injection import (
             handle_user_input_injected,
         )
 

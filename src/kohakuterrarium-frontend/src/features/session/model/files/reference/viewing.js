@@ -1,7 +1,7 @@
 /**
  * The file the user looks at beside the chat, and its marked lines. A message
  * says what it is (`said`); the server lets the creature read it when it is news
- * (`core/viewing.py`). Whoever shows a file reports it with `show(owner, file)`:
+ * (`core/incoming/viewing.py`). Whoever shows a file reports it with `show(owner, file)`:
  * `{path, machine, lines, quote, unsaved}`, where `quote()` gives `{text, cut}` of
  * the lines; null when it shows none.
  */

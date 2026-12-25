@@ -1,4 +1,4 @@
-"""Unit tests for :mod:`kohakuterrarium.studio.sessions.drives.drives`.
+"""Unit tests for :mod:`kohakuterrarium.terrarium.drive.service.calls`.
 
 The façade is exercised against a REAL Drive-enabled ``LocalTerrariumService``
 (its genuine dependency): parse/build helpers, row redaction, detail
@@ -9,7 +9,6 @@ from datetime import datetime, timezone
 
 import pytest
 
-from kohakuterrarium.studio.sessions.drives import drives as facade
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.drive.config import (
     DriveRuntimeConfig,
@@ -17,6 +16,7 @@ from kohakuterrarium.terrarium.drive.config import (
 )
 from kohakuterrarium.terrarium.drive.errors import DriveValidationError
 from kohakuterrarium.terrarium.drive.models import ActorRef
+from kohakuterrarium.terrarium.drive.service import calls as facade
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.terrarium import _FakeAgent

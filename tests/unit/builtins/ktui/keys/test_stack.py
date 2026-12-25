@@ -1,6 +1,6 @@
 """Where esc leads back to after pages, jumps and details."""
 
-from kohakuterrarium.builtins.ktui.keys.stack import BASE, Place, Stack
+from kohakuterrarium.terminal.ktui.keys.stack import BASE, Place, Stack
 
 DETAIL = Place(area="detail", item="trace:a:1")
 

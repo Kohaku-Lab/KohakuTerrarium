@@ -14,7 +14,7 @@ import pytest
 from fastapi import FastAPI
 from PIL import Image
 
-from kohakuterrarium.api.errors import kt_error_handler
+from kohakuterrarium.api.answers.errors import kt_error_handler
 from kohakuterrarium.api.deps import (
     get_service,
     get_service_factory,
@@ -30,16 +30,16 @@ from kohakuterrarium.api.routes.sessions_v2.creatures import pearls
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.tools.output import artifact_served_url
 from kohakuterrarium.errors import KTError
-from kohakuterrarium.laboratory.adapters._worker_session import WorkerSessionAttacher
-from kohakuterrarium.laboratory.adapters.terrarium.broadcast import (
+from kohakuterrarium.machines.answers._worker_session import WorkerSessionAttacher
+from kohakuterrarium.machines.answers.terrarium.broadcast import (
     TerrariumBroadcastAdapter,
 )
-from kohakuterrarium.laboratory.adapters.terrarium.files import TerrariumFilesAdapter
-from kohakuterrarium.laboratory.adapters.terrarium.node import TerrariumNodeAdapter
-from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
+from kohakuterrarium.machines.answers.terrarium.files import TerrariumFilesAdapter
+from kohakuterrarium.machines.answers.terrarium.node import TerrariumNodeAdapter
+from kohakuterrarium.machines.answers.terrarium.runtime import (
     TerrariumRuntimeAdapter,
 )
-from kohakuterrarium.laboratory.adapters.terrarium.session import (
+from kohakuterrarium.machines.answers.terrarium.session import (
     TerrariumSessionAdapter,
 )
 from kohakuterrarium.laboratory.delivery.pictures import with_pictures

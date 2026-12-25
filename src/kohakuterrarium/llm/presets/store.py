@@ -7,8 +7,8 @@ from dataclasses import fields
 from typing import Any
 
 from kohakuterrarium.errors import ConfigError
-from kohakuterrarium.llm.catalog_endpoints import CATALOG_ENDPOINTS
 from kohakuterrarium.llm.dialect import validate_api_dialect
+from kohakuterrarium.llm.discovery.endpoints import CATALOG_ENDPOINTS
 from kohakuterrarium.llm.presets.catalog import get_all_presets
 from kohakuterrarium.llm.presets.changes import REMOVED, is_changes, with_changes
 from kohakuterrarium.llm.profiles.backends import (

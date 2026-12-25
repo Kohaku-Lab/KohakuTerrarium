@@ -1,8 +1,8 @@
-"""Unit tests for :mod:`kohakuterrarium.builtins.cli_rich.blocks.message`."""
+"""Unit tests for :mod:`kohakuterrarium.terminal.rich.blocks.message`."""
 
 from rich.console import Console
 
-from kohakuterrarium.builtins.cli_rich.blocks.message import AssistantMessageBlock
+from kohakuterrarium.terminal.rich.blocks.message import AssistantMessageBlock
 
 BLOCK = '<ui title="Split"><state n={3}/><stat label="Each">{120 / n}</stat></ui>'
 

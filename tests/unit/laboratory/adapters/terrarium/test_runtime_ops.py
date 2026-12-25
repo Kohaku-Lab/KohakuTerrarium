@@ -25,7 +25,7 @@ from kohakuterrarium.core.jobs.job import (
 from kohakuterrarium.core.trigger_manager import TriggerManager
 from kohakuterrarium.errors import ConflictError
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
-from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
+from kohakuterrarium.machines.answers.terrarium.runtime import (
     TerrariumRuntimeAdapter,
 )
 from kohakuterrarium.modules.trigger.scheduler import SchedulerTrigger

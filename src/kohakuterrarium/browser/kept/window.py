@@ -7,9 +7,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+from kohakuterrarium.browser.driver.processes import kill_tree
 from kohakuterrarium.browser.errors import BrowserLaunchError
 from kohakuterrarium.browser.kept.folder import Holder
-from kohakuterrarium.browser.processes import kill_tree
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)

@@ -5,7 +5,7 @@ import sys
 import pytest
 
 from kohakuterrarium.launcher.interpreter_mode import FLAG, STUB_ENV
-from kohakuterrarium.utils import interpreter
+from kohakuterrarium.utils.process import interpreter
 
 
 @pytest.fixture(autouse=True)

@@ -13,7 +13,7 @@ from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.session.json_safe import json_safe
 from kohakuterrarium.session.machines.holder import given_to
 from kohakuterrarium.session.occupancy.registry import live_store_for
-from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
+from kohakuterrarium.session.readonly.target import SUCCESSOR_KEY
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.version import (
     FORMAT_VERSION,

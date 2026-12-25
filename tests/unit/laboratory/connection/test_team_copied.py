@@ -9,7 +9,7 @@ from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.studio.persistence.teams import parts_of
+from kohakuterrarium.studio.persistence.teams.teams import parts_of
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.terrarium.spawn import budget
 from kohakuterrarium.terrarium.spawn.settings import SpawnSettings, save_settings

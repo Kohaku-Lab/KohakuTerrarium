@@ -8,12 +8,12 @@ import pytest
 
 from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.session.readonly.metadata import read_session_meta
-from kohakuterrarium.session.resume.open import open_store_with_migration
-from kohakuterrarium.session.resume.target import (
+from kohakuterrarium.session.readonly.target import (
     active_resume_graph,
     current_file,
     resolve_resume_path,
 )
+from kohakuterrarium.session.resume.open import open_store_with_migration
 from kohakuterrarium.session.store import SessionStore
 
 from tests.helpers.old_sessions import OLD_FORMAT

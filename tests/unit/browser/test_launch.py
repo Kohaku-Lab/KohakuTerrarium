@@ -4,8 +4,12 @@ import asyncio
 
 import pytest
 
+from kohakuterrarium.browser.driver.launch import (
+    Candidate,
+    check_event_loop,
+    plan_launch,
+)
 from kohakuterrarium.browser.errors import BrowserUnavailableError
-from kohakuterrarium.browser.launch import Candidate, check_event_loop, plan_launch
 from kohakuterrarium.browser.options import BrowserOptions
 
 PROXY = "http://127.0.0.1:4567"

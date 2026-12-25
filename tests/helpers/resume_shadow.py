@@ -4,9 +4,10 @@ import os
 from copy import deepcopy
 from inspect import unwrap
 
-from kohakuterrarium.core.agent.history import beside, message_history
+from kohakuterrarium.core.agent.history import beside
 from kohakuterrarium.core.compact import branch as compact_branch
-from kohakuterrarium.core.conversation.continuation import load_persisted_branch_view
+from kohakuterrarium.session.conversation import message_history
+from kohakuterrarium.session.conversation.continuation import load_persisted_branch_view
 from kohakuterrarium.session.history.prefix_window import StandInNeededError
 from kohakuterrarium.session.history.replay import (
     index_parent_paths,
@@ -14,7 +15,7 @@ from kohakuterrarium.session.history.replay import (
 )
 from kohakuterrarium.session.resume import window as window_module
 from kohakuterrarium.session.resume.branch import prepare_saved_snapshot
-from kohakuterrarium.session.store.records.snapshot import load_records
+from kohakuterrarium.session.store.records.conversation.snapshot import load_records
 
 _real = window_module.read_resume_window
 _real_compact = compact_branch._indexed_compact_inputs

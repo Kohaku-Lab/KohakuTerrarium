@@ -10,8 +10,8 @@ import json
 
 import pytest
 
+from kohakuterrarium.browser.driver.protocol import NavResponse
 from kohakuterrarium.browser.errors import DriverError
-from kohakuterrarium.browser.protocol import NavResponse
 from tests.helpers.browser_driver import ScriptedDialog, ScriptedDownload
 from tests.helpers.browser_plugin import (
     call,

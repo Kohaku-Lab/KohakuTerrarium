@@ -6,12 +6,12 @@ import warnings
 import pytest
 
 from kohakuterrarium import tool
-from kohakuterrarium.core.agent.missing_folder import MissingFolderWarning
 from kohakuterrarium.core.config.types import (
     AgentConfig,
     SubAgentConfigItem,
     ToolConfigItem,
 )
+from kohakuterrarium.core.recovery.missing_folder import MissingFolderWarning
 from kohakuterrarium.llm.openai.provider import OpenAIProvider
 from kohakuterrarium.llm.profiles import api_keys
 from kohakuterrarium.llm.profiles.removal import delete_backend

@@ -2,7 +2,8 @@
 
 import pytest
 
-from kohakuterrarium.builtins.ktui.ui.notation import flowchart, latex
+from kohakuterrarium.terminal.ktui.ui.notation import flowchart
+from kohakuterrarium.terminal.ktui.ui.notation import latex
 
 
 def _lines(source: str) -> list[str]:

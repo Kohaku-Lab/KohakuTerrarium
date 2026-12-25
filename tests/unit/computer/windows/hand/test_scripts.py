@@ -8,9 +8,9 @@ import time
 import psutil
 import pytest
 
-from kohakuterrarium.computer.windows.hand import scripts
 from kohakuterrarium.computer.windows.hand.api import WindowsApi
-from kohakuterrarium.computer.windows.hand.scripts import run_script
+from kohakuterrarium.computer.windows.hand.programs import scripts
+from kohakuterrarium.computer.windows.hand.programs.scripts import run_script
 
 # A program at the console of the script, one apart from it, and a helper. Each says itself
 # who it is: in a venv it runs below a launcher, which would take it along.

@@ -1,8 +1,8 @@
-"""Unit tests for :mod:`kohakuterrarium.builtins.ktui.pages.debug.records`."""
+"""Unit tests for :mod:`kohakuterrarium.terminal.ktui.pages.debug.records`."""
 
 import json
 
-from kohakuterrarium.builtins.ktui.pages.debug.records import (
+from kohakuterrarium.terminal.ktui.pages.debug.records import (
     event_records,
     log_records,
     prompt_records,

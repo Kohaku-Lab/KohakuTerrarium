@@ -7,8 +7,8 @@ from contextlib import closing
 import pytest
 
 from kohakuterrarium.session.migrations.v4.copying import copy_database
-from kohakuterrarium.studio.persistence import import_file
-from kohakuterrarium.studio.persistence.import_file import (
+from kohakuterrarium.studio.persistence.files import bring_in as import_file
+from kohakuterrarium.studio.persistence.files.bring_in import (
     SessionImportError,
     import_session_file,
     import_upload,

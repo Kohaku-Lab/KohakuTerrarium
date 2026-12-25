@@ -5,7 +5,7 @@ from contextlib import ExitStack
 
 import pytest
 
-from kohakuterrarium.cli.worker_address import address_meant
+from kohakuterrarium.cli.worker.address import address_meant
 
 HERE, NETWORK = "127.0.0.1", "::1"
 

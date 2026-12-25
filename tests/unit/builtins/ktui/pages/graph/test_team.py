@@ -1,8 +1,8 @@
-"""Unit tests for :mod:`kohakuterrarium.builtins.ktui.pages.graph.team`."""
+"""Unit tests for :mod:`kohakuterrarium.terminal.ktui.pages.graph.team`."""
 
 import pytest
 
-from kohakuterrarium.builtins.ktui.pages.graph.team import Spot, Team, read
+from kohakuterrarium.terminal.ktui.pages.graph.team import Spot, Team, read
 from kohakuterrarium.terrarium.graph.topology import ChannelInfo
 from tests.unit.builtins.ktui.pages.graph.shell import entry, shell
 

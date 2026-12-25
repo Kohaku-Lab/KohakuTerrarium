@@ -1,14 +1,14 @@
-"""Unit tests for :mod:`kohakuterrarium.builtins.ktui.sign_in`."""
+"""Unit tests for :mod:`kohakuterrarium.terminal.ktui.settings.sign_in`."""
 
 import asyncio
 
 import pytest
 
-import kohakuterrarium.builtins.ktui.sign_in as mod
-from kohakuterrarium.builtins.ktui.config_edit import ConfigEdit
-from kohakuterrarium.builtins.ktui.look import tell_look
+import kohakuterrarium.terminal.ktui.settings.sign_in as mod
 from kohakuterrarium.llm.profiles.api_keys import get_api_key
 from kohakuterrarium.llm.profiles.resolve import load_backends, load_presets
+from kohakuterrarium.terminal.ktui.settings.edit import ConfigEdit
+from kohakuterrarium.terminal.ktui.settings.look import tell_look
 from tests.helpers.fake_model_server import fake_model_server
 from tests.helpers.waiting import wait_until
 

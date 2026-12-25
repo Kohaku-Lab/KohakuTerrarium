@@ -3,8 +3,8 @@
 import pytest
 
 from kohakuterrarium.builtins.tools.media.image_gen import ImageGenTool
+from kohakuterrarium.llm.tools.request_replay import tool_request_replay
 from kohakuterrarium.modules.tool.base import ToolConfig
-from kohakuterrarium.modules.tool.request_replay import tool_request_replay
 
 
 class UnsafeImageTool(ImageGenTool):

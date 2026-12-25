@@ -59,36 +59,36 @@ from websockets.exceptions import ConnectionClosed, InvalidStatus
 from websockets.sync.client import connect
 
 from kohakuterrarium.api.app import create_app
-from kohakuterrarium.api.auth import scopes as scopes_module
+from kohakuterrarium.api.auth.accounts.tokens import create_token
+from kohakuterrarium.api.auth.accounts.users import create_user
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.db import (
     connection,
     ensure_migrated,
     _reset_migration_state_for_tests,
 )
-from kohakuterrarium.api.auth.login_tries import LoginTries
-from kohakuterrarium.api.auth.tokens import create_token
-from kohakuterrarium.api.auth.users import create_user
+from kohakuterrarium.api.auth.gates.login_tries import LoginTries
+from kohakuterrarium.api.auth.nodes import scopes as scopes_module
 from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.api.remote_access.ways.cloudflare.quick import CloudflareQuickWay
 from kohakuterrarium.api.remote_access.ways.download import ProgramDownload
 from kohakuterrarium.api.remote_access.ways.home import HomeWay
 from kohakuterrarium.api.remote_access.ways.ngrok import NgrokWay
 from kohakuterrarium.api.routes.catalog import _deps as catalog_deps
-from kohakuterrarium.laboratory.adapters._worker_session import WorkerSessionAttacher
-from kohakuterrarium.laboratory.adapters.studio.deploy import StudioDeployAdapter
-from kohakuterrarium.laboratory.adapters.terrarium.broadcast import (
+from kohakuterrarium.hosting.records import write_json
+from kohakuterrarium.machines.answers._worker_session import WorkerSessionAttacher
+from kohakuterrarium.machines.answers.studio.deploy import StudioDeployAdapter
+from kohakuterrarium.machines.answers.terrarium.broadcast import (
     TerrariumBroadcastAdapter,
 )
-from kohakuterrarium.laboratory.adapters.terrarium.files import TerrariumFilesAdapter
-from kohakuterrarium.laboratory.adapters.terrarium.node import TerrariumNodeAdapter
-from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
+from kohakuterrarium.machines.answers.terrarium.files import TerrariumFilesAdapter
+from kohakuterrarium.machines.answers.terrarium.node import TerrariumNodeAdapter
+from kohakuterrarium.machines.answers.terrarium.runtime import (
     TerrariumRuntimeAdapter,
 )
-from kohakuterrarium.laboratory.adapters.terrarium.session import (
+from kohakuterrarium.machines.answers.terrarium.session import (
     TerrariumSessionAdapter,
 )
-from kohakuterrarium.mcp_server.records import write_json
 from kohakuterrarium.packages import bundled
 from kohakuterrarium.packages import locations as _pkg_locations
 from kohakuterrarium.session.pearls.record import new_version, publish_version

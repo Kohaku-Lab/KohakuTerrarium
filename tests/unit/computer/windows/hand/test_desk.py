@@ -2,7 +2,7 @@
 
 import pytest
 
-from kohakuterrarium.computer.windows.hand import desk as module
+from kohakuterrarium.computer.windows.hand.desk import desk as module
 from tests.helpers.fake_windows import USERS, FakeApi, desk_of
 
 

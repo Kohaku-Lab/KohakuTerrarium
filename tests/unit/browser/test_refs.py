@@ -2,7 +2,7 @@
 
 import pytest
 
-from kohakuterrarium.browser.refs import RefBook
+from kohakuterrarium.browser.page.refs import RefBook
 
 SHOP = {
     "e1": ("button", "A"),

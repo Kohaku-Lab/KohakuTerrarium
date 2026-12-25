@@ -5,8 +5,8 @@ import json
 
 from websockets.asyncio.server import serve
 
-from kohakuterrarium.builtins.ktui.remote import RemoteError, RemoteSession
-from kohakuterrarium.builtins.ktui.remote_news import ASKED, follow_news
+from kohakuterrarium.terminal.ktui.remote.news import ASKED, follow_news
+from kohakuterrarium.terminal.ktui.remote.session import RemoteError, RemoteSession
 
 
 async def test_news_are_heard_after_a_look_that_failed():

@@ -7,13 +7,13 @@ from datetime import datetime
 import pytest
 
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.laboratory.adapters.terrarium.group import NAMESPACE
+from kohakuterrarium.machines.answers.terrarium.group import NAMESPACE
 from kohakuterrarium.laboratory.delivery import held
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.terrarium.multi_node.claims import claim_ids
 from kohakuterrarium.terrarium.multi_node.group.node import DELIVER
 from kohakuterrarium.terrarium.tools.lifecycle import GroupControlNodeTool
-from kohakuterrarium.terrarium.multi_node.replication import forget_graphs
+from kohakuterrarium.terrarium.multi_node.channels.replication import forget_graphs
 from kohakuterrarium.terrarium.tools.send import GroupSendTool, SendChannelTool
 from kohakuterrarium.terrarium.tools.status import GroupStatusTool
 from tests.helpers.two_workers import read_by, team_of_two, two_workers

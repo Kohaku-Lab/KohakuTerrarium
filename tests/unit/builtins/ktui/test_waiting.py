@@ -6,12 +6,12 @@ from types import SimpleNamespace
 import pytest
 from kohakutui import App
 
-from kohakuterrarium.builtins.ktui.output import KtuiOutput
-from kohakuterrarium.builtins.ktui.replay import replay
-from kohakuterrarium.builtins.ktui.view import CreatureView
-from kohakuterrarium.builtins.ktui.view_inbound import WAITING_ROWS, Inbound
 from kohakuterrarium.core.jobs.job import USER_STOPPED
 from kohakuterrarium.session.history.inbound import RESTARTED
+from kohakuterrarium.terminal.ktui.history.replay import replay
+from kohakuterrarium.terminal.ktui.output import KtuiOutput
+from kohakuterrarium.terminal.ktui.view.inbound import WAITING_ROWS, Inbound
+from kohakuterrarium.terminal.ktui.view.view import CreatureView
 
 
 @pytest.fixture

@@ -5,7 +5,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from kohakuterrarium.cli import drive, main, run
+from kohakuterrarium.cli import drive, main
+from kohakuterrarium.cli.run import run
 from kohakuterrarium.cli.task.given import Task
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.studio.identity.drive_settings import settings

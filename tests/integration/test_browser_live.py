@@ -16,9 +16,12 @@ import pytest
 from fastapi import FastAPI
 from PIL import Image
 
+from kohakuterrarium.api.caller.session_folders import (
+    SessionFolders,
+    get_session_folders,
+)
 from kohakuterrarium.api.deps import get_service_factory
 from kohakuterrarium.api.routes.persistence import artifacts
-from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.browser.errors import BrowserUnavailableError
 from kohakuterrarium.studio.node import operations
 from kohakuterrarium.terrarium import Terrarium

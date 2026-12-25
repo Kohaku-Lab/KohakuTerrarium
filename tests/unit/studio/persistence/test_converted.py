@@ -6,8 +6,11 @@ import pytest
 
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.studio.node.sessions.open_store import open_store_entry
-from kohakuterrarium.studio.persistence.resume import resume_session
-from kohakuterrarium.studio.persistence.running import running_session, where_running
+from kohakuterrarium.studio.persistence.resume.resume import resume_session
+from kohakuterrarium.studio.persistence.resume.running import (
+    running_session,
+    where_running,
+)
 from kohakuterrarium.studio.persistence.session_index import (
     close_session_index,
     get_session_index_default,
@@ -68,7 +71,7 @@ async def test_a_worker_is_found_by_the_file_it_was_resumed_from(
     life, converted, monkeypatch
 ):
     old, session_id = converted
-    running = "kohakuterrarium.studio.persistence.running"
+    running = "kohakuterrarium.studio.persistence.resume.running"
     monkeypatch.setattr(f"{running}.running_here", lambda service, path: None)
     monkeypatch.setattr(f"{running}.graph_homes", lambda service: {session_id: "w1"})
     monkeypatch.setattr(life.service, "connected_nodes", lambda: ("w1",), raising=False)

@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import pytest
 
 from kohakuterrarium.launcher.trouble import language as of_launcher
-from kohakuterrarium.utils import language
+from kohakuterrarium.utils.wording import language
 
 
 @pytest.fixture(params=[language, of_launcher], ids=["kt", "launcher"])

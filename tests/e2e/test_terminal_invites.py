@@ -23,11 +23,12 @@ from tests.helpers.waiting import wait_until
 
 pytest.importorskip("kohakutui")
 
-from kohakuterrarium.builtins.ktui import interactions  # noqa: E402
-from kohakuterrarium.cli import main, resume_there  # noqa: E402
+from kohakuterrarium.cli import main
 from kohakuterrarium.cli.entry.follow import run_and_follow  # noqa: E402
-from kohakuterrarium.cli.resume import resume_cli  # noqa: E402
-from kohakuterrarium.cli.run import run_agent_cli  # noqa: E402
+from kohakuterrarium.cli.resume import there as resume_there  # noqa: E402
+from kohakuterrarium.cli.resume.resume import resume_cli  # noqa: E402
+from kohakuterrarium.cli.run.run import run_agent_cli  # noqa: E402
+from kohakuterrarium.terminal.ktui.asked import interactions  # noqa: E402
 from tests.e2e._terminal import Screen, at_the_terminal  # noqa: E402
 
 pytestmark = pytest.mark.timeout(240)

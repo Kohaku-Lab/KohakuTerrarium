@@ -3,10 +3,10 @@
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
-from kohakuterrarium.builtins.ktui.asked.elsewhere import Next
-from kohakuterrarium.builtins.ktui.remote import RemoteSession
-from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
-from kohakuterrarium.builtins.ktui.splits import Moved, Splits, listed
+from kohakuterrarium.terminal.ktui.asked.elsewhere import Next
+from kohakuterrarium.terminal.ktui.remote.errors import RemoteError
+from kohakuterrarium.terminal.ktui.remote.session import RemoteSession
+from kohakuterrarium.terminal.ktui.splits import Moved, Splits, listed
 
 
 def _shell(graphs, focus, channels=(), **engine):

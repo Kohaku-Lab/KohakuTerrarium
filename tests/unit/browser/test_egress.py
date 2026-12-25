@@ -2,15 +2,15 @@
 
 import pytest
 
-from kohakuterrarium.browser.egress import (
+from kohakuterrarium.browser.network.egress import (
     blocked_hops,
     blocked_reason,
     endpoint_of,
     hop_note,
     unreachable,
 )
-from kohakuterrarium.browser.policy import NetworkPolicy
-from kohakuterrarium.browser.proxy import EgressRecord
+from kohakuterrarium.browser.network.policy import NetworkPolicy
+from kohakuterrarium.browser.network.proxy import EgressRecord
 
 PRIVATE_REASON = "address 10.0.0.5 is private (set allow_private to permit)"
 

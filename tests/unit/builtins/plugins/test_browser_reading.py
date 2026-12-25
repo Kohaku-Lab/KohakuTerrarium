@@ -6,13 +6,13 @@ from urllib.parse import urlsplit
 
 import pytest
 
+from kohakuterrarium.browser.driver.launch import Candidate
+from kohakuterrarium.browser.driver.protocol import NavResponse
 from kohakuterrarium.browser.errors import (
     BrowserUnavailableError,
     NavigationBlockedError,
 )
-from kohakuterrarium.browser.launch import Candidate
 from kohakuterrarium.browser.options import BrowserOptions
-from kohakuterrarium.browser.protocol import NavResponse
 from kohakuterrarium.browser.read import read_page
 from kohakuterrarium.builtins.plugins.browser.reading import read_page_for
 from kohakuterrarium.builtins.plugins.sandbox.plugin import SandboxPlugin

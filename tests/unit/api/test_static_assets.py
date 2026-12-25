@@ -7,8 +7,8 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from kohakuterrarium.api.answers.static_assets import IMMUTABLE, accepts_encoding
 from kohakuterrarium.api.app import _mount_spa
-from kohakuterrarium.api.static_assets import IMMUTABLE, accepts_encoding
 from tests.helpers.type_registry import written_types  # noqa: F401
 
 SCRIPT = "export const words = 'lorem ipsum dolor sit amet';\n" * 200

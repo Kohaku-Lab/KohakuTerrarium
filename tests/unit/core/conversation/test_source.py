@@ -5,12 +5,12 @@ from types import SimpleNamespace
 
 import pytest
 
-from kohakuterrarium.core.agent.history.message_history import (
-    apply_prepared_branch_view,
-)
 from kohakuterrarium.core.compact.manager import CompactConfig
 from kohakuterrarium.core.conversation.conversation import Conversation
-from kohakuterrarium.core.conversation.source import (
+from kohakuterrarium.session.conversation.message_history import (
+    apply_prepared_branch_view,
+)
+from kohakuterrarium.session.conversation.source import (
     PreparedHistorySource,
     prepare_branch_source,
 )

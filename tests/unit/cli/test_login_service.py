@@ -9,12 +9,13 @@ from pathlib import Path
 
 import pytest
 
-from kohakuterrarium.cli import lab_client, service
 from kohakuterrarium.cli.commands import build_parser
-from kohakuterrarium.cli.login_service import login_note
 from kohakuterrarium.cli.uninstall import command as uninstall
-from kohakuterrarium.serving.at_login import worker
-from kohakuterrarium.serving.at_login.worker import LoginStart, installed
+from kohakuterrarium.cli.worker import lab_client
+from kohakuterrarium.cli.worker import service
+from kohakuterrarium.cli.worker.login_service import login_note
+from kohakuterrarium.hosting.at_login import worker
+from kohakuterrarium.hosting.at_login.worker import LoginStart, installed
 from tests.helpers.login_starts import SYSTEMS, open_host, use_system
 from tests.helpers.waiting import wait_until
 

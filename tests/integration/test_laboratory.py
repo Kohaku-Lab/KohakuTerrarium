@@ -35,7 +35,7 @@ from kohakuterrarium.laboratory._internal.client import (
 )
 from kohakuterrarium.laboratory._internal.host import HostEngine
 from kohakuterrarium.laboratory._internal.transport.inproc import InProcTransport
-from kohakuterrarium.laboratory.adapters import (
+from kohakuterrarium.machines.answers import (
     StudioCatalogAdapter,
     StudioDeployAdapter,
     StudioIdentityAdapter,
@@ -50,8 +50,8 @@ from kohakuterrarium.laboratory.adapters import (
     TerrariumRuntimeAdapter,
     TerrariumSessionAdapter,
 )
-from kohakuterrarium.laboratory.adapters._worker_session import WorkerSessionAttacher
-from kohakuterrarium.laboratory.identity_cache import IdentityCache
+from kohakuterrarium.machines.answers._worker_session import WorkerSessionAttacher
+from kohakuterrarium.machines.identity_cache import IdentityCache
 from kohakuterrarium.laboratory.file_transfer import stream_write_path
 from kohakuterrarium.llm.profiles.api_keys import (
     clear_api_key_resolver,
@@ -2113,7 +2113,7 @@ class TestLaboratoryAdapterDirect:
         from kohakuterrarium.laboratory._internal.transport.inproc import (
             InProcTransport,
         )
-        from kohakuterrarium.laboratory.adapters import (
+        from kohakuterrarium.machines.answers import (
             TerrariumEventsAdapter,
             TerrariumRuntimeAdapter,
         )

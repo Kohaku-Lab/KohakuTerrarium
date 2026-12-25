@@ -13,8 +13,8 @@ import types
 
 import pytest
 
-from kohakuterrarium.launcher import splash_window
-from kohakuterrarium.launcher.splash_server import SplashServer
+from kohakuterrarium.launcher.splash import window as splash_window
+from kohakuterrarium.launcher.splash.server import SplashServer
 
 MAIN_THREAD_ERROR = "pywebview must be run on a main thread."
 

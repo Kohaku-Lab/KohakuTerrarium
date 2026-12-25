@@ -22,9 +22,9 @@ from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.laboratory._internal.client import RequestTimeoutError
 from kohakuterrarium.laboratory.delivery import held
 from kohakuterrarium.laboratory.delivery.shelf import MessageShelf
-from kohakuterrarium.laboratory.node.host import follow_workers
-from kohakuterrarium.laboratory.adapters.terrarium.node import TerrariumNodeAdapter
-from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
+from kohakuterrarium.machines.node.host import follow_workers
+from kohakuterrarium.machines.answers.terrarium.node import TerrariumNodeAdapter
+from kohakuterrarium.machines.answers.terrarium.runtime import (
     TerrariumRuntimeAdapter,
 )
 from kohakuterrarium.modules.output.event import OutputEvent

@@ -6,13 +6,13 @@ import pytest
 from textual.widgets import Button, Label, TabbedContent
 from textual.widgets._markdown import MarkdownFence
 
-from kohakuterrarium.builtins.tui.app import IDLE_STATUS, _safe_id
-from kohakuterrarium.builtins.tui.output import TUIOutput
-from kohakuterrarium.builtins.tui.session import TUISession
-from kohakuterrarium.builtins.tui.widgets.blocks import SubAgentBlock, ToolBlock
-from kohakuterrarium.builtins.tui.widgets.messages import StreamingText
-from kohakuterrarium.builtins.tui.widgets.panels import LoadOlderButton
 from kohakuterrarium.modules.output.event import OutputEvent, UIReply
+from kohakuterrarium.terminal.textual.app import IDLE_STATUS, _safe_id
+from kohakuterrarium.terminal.textual.output import TUIOutput
+from kohakuterrarium.terminal.textual.session import TUISession
+from kohakuterrarium.terminal.textual.widgets.blocks import SubAgentBlock, ToolBlock
+from kohakuterrarium.terminal.textual.widgets.messages import StreamingText
+from kohakuterrarium.terminal.textual.widgets.panels import LoadOlderButton
 from tests.helpers.full_terminal import full_terminal, words
 from tests.helpers.waiting import wait_until
 
@@ -173,7 +173,7 @@ async def test_history_that_came_before_the_screen_stands_above_what_is_new():
 
 async def test_a_screen_that_does_not_draw_does_not_hold_the_creature(monkeypatch):
     monkeypatch.setattr(
-        "kohakuterrarium.builtins.tui.output.RESUME_MOUNT_TIMEOUT", 0.01
+        "kohakuterrarium.terminal.textual.output.RESUME_MOUNT_TIMEOUT", 0.01
     )
     async with full_terminal() as screen:
         with monkeypatch.context() as stuck:
@@ -216,7 +216,7 @@ async def test_only_the_last_messages_are_kept_on_the_screen():
 
 
 async def test_older_history_comes_back_in_its_order(monkeypatch):
-    monkeypatch.setattr("kohakuterrarium.builtins.tui.output.CULL_KEEP", 2)
+    monkeypatch.setattr("kohakuterrarium.terminal.textual.output.CULL_KEEP", 2)
     history = [{"type": "user_input", "content": f"note-{n}"} for n in range(8)]
     async with full_terminal(load_batch=4) as screen:
         await screen.outputs[""].on_resume(history)

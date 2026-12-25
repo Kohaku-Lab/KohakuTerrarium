@@ -6,9 +6,11 @@ import pytest
 
 from kohakuterrarium.builtins.user_commands.clear import ClearCommand
 from kohakuterrarium.core.agent.history.last_answer import prepare_recorded_turn
-from kohakuterrarium.core.agent.history.message_history import replay_with_settled_tools
-from kohakuterrarium.core.conversation.source import PreparedHistorySource
 from kohakuterrarium.modules.user_command.base import UserCommandContext
+from kohakuterrarium.session.conversation.message_history import (
+    replay_with_settled_tools,
+)
+from kohakuterrarium.session.conversation.source import PreparedHistorySource
 from kohakuterrarium.session.history.raw import UserMessageSelector
 from kohakuterrarium.session.search.index import HistoryIndex
 from tests.helpers.queued_turns import CALL_GATE, queued_turns, typed_contents

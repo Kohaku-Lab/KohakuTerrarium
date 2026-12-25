@@ -2,13 +2,16 @@
 
 import pytest
 
-from kohakuterrarium.browser import snapshot as snap
+from kohakuterrarium.browser.driver.protocol import FrameView, ProbeFrames
 from kohakuterrarium.browser.errors import (
     BrowserTimeoutError,
     DialogOpenedError,
     DriverError,
 )
-from kohakuterrarium.browser.observe import (
+from kohakuterrarium.browser.network.policy import NetworkPolicy
+from kohakuterrarium.browser.network.proxy import EgressRecord
+from kohakuterrarium.browser.page import snapshot as snap
+from kohakuterrarium.browser.page.observe import (
     MAX_FRAME_ORIGINS,
     blocked_reason,
     cap_text,
@@ -18,9 +21,6 @@ from kohakuterrarium.browser.observe import (
     origin_of,
     read_fresh,
 )
-from kohakuterrarium.browser.policy import NetworkPolicy
-from kohakuterrarium.browser.protocol import FrameView, ProbeFrames
-from kohakuterrarium.browser.proxy import EgressRecord
 
 
 @pytest.mark.parametrize(

@@ -2,7 +2,7 @@
 
 import pytest
 
-from kohakuterrarium.browser.policy import (
+from kohakuterrarium.browser.network.policy import (
     EVERYTHING,
     HostPattern,
     NetworkPolicy,

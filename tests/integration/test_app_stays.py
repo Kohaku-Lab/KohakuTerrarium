@@ -13,9 +13,9 @@ import time
 import httpx
 import pytest
 
+from kohakuterrarium.hosting.desktop_launch import LAUNCH_ENV
 from kohakuterrarium.serving.desktop.stay import window
 from kohakuterrarium.serving.desktop.stay.record import new_record, read_record
-from kohakuterrarium.utils.desktop_launch import LAUNCH_ENV
 
 pytestmark = pytest.mark.timeout(240)
 

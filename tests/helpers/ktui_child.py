@@ -11,8 +11,8 @@ from pathlib import Path
 
 from kohakutui import App
 
-from kohakuterrarium.builtins.ktui import KtuiConfig, KtuiShell
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
+from kohakuterrarium.terminal.ktui import KtuiConfig, KtuiShell
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from tests.helpers.waiting import wait_until

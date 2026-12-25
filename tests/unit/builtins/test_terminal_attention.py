@@ -2,7 +2,7 @@ from io import StringIO
 
 import pytest
 
-from kohakuterrarium.builtins.terminal_attention import set_attention
+from kohakuterrarium.terminal.rich.attention import set_attention
 
 
 @pytest.mark.parametrize(

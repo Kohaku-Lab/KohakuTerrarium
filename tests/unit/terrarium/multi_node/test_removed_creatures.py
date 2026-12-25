@@ -1,4 +1,4 @@
-"""Unit tests for :mod:`kohakuterrarium.terrarium.multi_node.removed_creatures`."""
+"""Unit tests for :mod:`kohakuterrarium.terrarium.multi_node.away.removed_creatures`."""
 
 from dataclasses import replace
 from types import SimpleNamespace
@@ -6,14 +6,14 @@ from types import SimpleNamespace
 import pytest
 
 from kohakuterrarium.laboratory.delivery.shelf import MessageShelf
+from kohakuterrarium.terrarium.multi_node.away.removed_creatures import (
+    RemovedCreature,
+    RemovedCreatures,
+)
 from kohakuterrarium.terrarium.multi_node.record import (
     HostRecord,
     held_before,
     put_back,
-)
-from kohakuterrarium.terrarium.multi_node.removed_creatures import (
-    RemovedCreature,
-    RemovedCreatures,
 )
 from kohakuterrarium.terrarium.tools.across import later_text
 

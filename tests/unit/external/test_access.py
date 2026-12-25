@@ -1,4 +1,4 @@
-"""``external/access.py``: the model-selection rule read from backend flags."""
+"""``llm/profiles/access.py``: the model-selection rule read from backend flags."""
 
 import sys
 
@@ -7,7 +7,7 @@ import pytest
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.errors import ModelSelectionRestrictedError
-from kohakuterrarium.external import access
+from kohakuterrarium.llm.profiles import access
 from kohakuterrarium.llm.profiles.backend_registry import package_backend
 from kohakuterrarium.llm.profiles.resolve import list_all, resolve_controller_llm
 from kohakuterrarium.testing.llm import ScriptedLLM

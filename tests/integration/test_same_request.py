@@ -24,7 +24,7 @@ from kohakuterrarium.session.history.paging import page_events
 from kohakuterrarium.session.history.replay import replay_conversation
 from kohakuterrarium.session.search.blocks import extract_blocks
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.studio.persistence.import_file import import_session_file
+from kohakuterrarium.studio.persistence.files.bring_in import import_session_file
 from tests.helpers.recording_service import (
     Asked,
     RecordingService,

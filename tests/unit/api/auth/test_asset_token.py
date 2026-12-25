@@ -1,17 +1,17 @@
-"""Unit tests for ``api/auth/asset_token.py`` and its host-token bypass."""
+"""Unit tests for ``api/auth/gates/asset_token.py`` and its host-token bypass."""
 
 from fastapi import APIRouter, FastAPI
 from fastapi.testclient import TestClient
 
-from kohakuterrarium.api.auth.asset_token import (
+from kohakuterrarium.api.auth.config import AuthConfig
+from kohakuterrarium.api.auth.gates.asset_token import (
     UI_ASSET_PATH_RE,
     mint_asset_token,
     new_asset_secret,
     scope_has_valid_asset_token,
     verify_asset_token,
 )
-from kohakuterrarium.api.auth.config import AuthConfig
-from kohakuterrarium.api.auth.middleware import HostTokenMiddleware
+from kohakuterrarium.api.auth.gates.host_token import HostTokenMiddleware
 
 
 class TestTokens:

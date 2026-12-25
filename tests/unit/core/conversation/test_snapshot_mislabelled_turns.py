@@ -4,8 +4,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from kohakuterrarium.core.conversation.snapshot import prepare_snapshot
-from kohakuterrarium.core.agent.history.message_history import replay_with_settled_tools
+from kohakuterrarium.session.conversation.snapshot import prepare_snapshot
+from kohakuterrarium.session.conversation.message_history import (
+    replay_with_settled_tools,
+)
 
 SELECTED = {1: 1, 2: 2, 3: 1}
 

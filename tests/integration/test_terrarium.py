@@ -41,7 +41,7 @@ from kohakuterrarium.core.config.types import (
     InputConfig,
     OutputConfig,
 )
-from kohakuterrarium.core.conversation.continuation import live_branch_path
+from kohakuterrarium.session.conversation.continuation import live_branch_path
 from kohakuterrarium.core.conversation.pinned import pin_message
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.modules.output.event import UIReply
@@ -57,11 +57,11 @@ from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.session.occupancy.gate import try_fast
 from kohakuterrarium.session.pearls.record import new_version
 from kohakuterrarium.session.readonly.reader import SessionReader
-from kohakuterrarium.terrarium.creature.memory import agent_change_memory, read_memory
+from kohakuterrarium.core.memory.as_user import agent_change_memory, read_memory
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.drive.store.migration import _migrate_same_file_drives
 from kohakuterrarium.terrarium.drive.wire import pack_drive_record
-from kohakuterrarium.session.resume.target import resolve_resume_path
+from kohakuterrarium.session.readonly.target import resolve_resume_path
 from kohakuterrarium.studio.attach.io import attach_io
 from kohakuterrarium.studio.persistence.viewer.exchanges import build_exchanges_payload
 import kohakuterrarium.terrarium.session.coord as _session_coord

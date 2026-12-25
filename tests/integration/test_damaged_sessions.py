@@ -32,8 +32,8 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.vault.apart import process
 from kohakuterrarium.session.typed_inputs import left_waiting, take
 from kohakuterrarium.studio.node.attach.event_stream import StreamOutput
-from kohakuterrarium.studio.persistence.import_file import import_session_file
-from kohakuterrarium.studio.persistence.resume import resume_session
+from kohakuterrarium.studio.persistence.files.bring_in import import_session_file
+from kohakuterrarium.studio.persistence.resume.resume import resume_session
 from kohakuterrarium.studio.persistence.session_index.reconcile import reconcile
 from kohakuterrarium.studio.persistence.session_index.refresh import reconcile_guarded
 from kohakuterrarium.studio.persistence.session_index.store import SessionIndex

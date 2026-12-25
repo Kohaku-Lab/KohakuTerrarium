@@ -91,7 +91,7 @@ fixture site (`tests/helpers/browser_site.py`, pages in
   checks the fixture server's state, the files on disk and that no Chromium
   process survives.
 - `tests/unit/browser/test_driver.py`: the Playwright driver behind a real
-  session. `browser/driver.py` gets its coverage from it.
+  session. `browser/driver/playwright.py` gets its coverage from it.
 - `tests/unit/browser/test_hidden.py`: the hidden-text probe in a real page.
 
 They need Playwright and its Chromium:
@@ -103,7 +103,7 @@ playwright install chromium
 
 Without either they skip; any other launch failure fails. The CI job
 `test-browser` installs both and fails on a skip; the other CI jobs skip
-them, and `browser/driver.py` is a coverage carve-out. The tests find Playwright's browser cache in the operator's real
+them, and `browser/driver/playwright.py` is a coverage carve-out. The tests find Playwright's browser cache in the operator's real
 home even though the suite redirects `HOME`; set `PLAYWRIGHT_BROWSERS_PATH`
 to use another cache, or `KT_CHROMIUM_PATH` (for the page-probe fixture) to
 use a specific binary.

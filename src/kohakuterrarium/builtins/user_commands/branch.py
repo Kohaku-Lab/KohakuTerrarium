@@ -2,13 +2,13 @@
 
 from kohakuterrarium.builtins.command_words import Say
 from kohakuterrarium.builtins.user_commands.registry import register_user_command
-from kohakuterrarium.core.conversation.continuation import selected_branch_view
 from kohakuterrarium.modules.user_command.base import (
     BaseUserCommand,
     CommandLayer,
     UserCommandContext,
     UserCommandResult,
 )
+from kohakuterrarium.session.conversation.continuation import selected_branch_view
 from kohakuterrarium.session.history.replay import (
     collect_branch_metadata,
     collect_user_groups,

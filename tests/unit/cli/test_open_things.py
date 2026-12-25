@@ -3,7 +3,7 @@
 import httpx
 import pytest
 
-import kohakuterrarium.cli.open_things as open_things
+import kohakuterrarium.cli.doctor.open_things as open_things
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.studio.setup import approvals
 

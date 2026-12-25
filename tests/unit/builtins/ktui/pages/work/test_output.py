@@ -1,4 +1,4 @@
-"""Unit tests for :mod:`kohakuterrarium.builtins.ktui.pages.work.output`: what a terminal
+"""Unit tests for :mod:`kohakuterrarium.terminal.ktui.pages.work.output`: what a terminal
 program writes, read as text in pieces, and how a call that did not run ends."""
 
 import asyncio
@@ -6,13 +6,13 @@ from types import SimpleNamespace
 
 import pytest
 
-from kohakuterrarium.builtins.ktui.pages.work.output import (
+from kohakuterrarium.builtins.plugins.permgate import refusal
+from kohakuterrarium.terminal.ktui.pages.work.output import (
     JobDetail,
     Plain,
     command_text,
 )
-from kohakuterrarium.builtins.ktui.view_state import Job
-from kohakuterrarium.builtins.plugins.permgate import refusal
+from kohakuterrarium.terminal.ktui.view.state import Job
 
 COLOURED = (
     "\x1b[31mred\x1b[0m \x1b]0;a title\x07ok\x1b]8;;http://x\x1b\\link\x1b]8;;\x1b\\\n"

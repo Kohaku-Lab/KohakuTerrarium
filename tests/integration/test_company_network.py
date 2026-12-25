@@ -7,12 +7,12 @@ import subprocess
 import pytest
 import yaml
 
-from kohakuterrarium.cli.way_out import out_of_reach, places
+from kohakuterrarium.cli.doctor.way_out import out_of_reach, places
 from kohakuterrarium.errors import PackageError
 from kohakuterrarium.launcher import settings
 from kohakuterrarium.launcher.feeds import FeedError, fetch_manifest
 from kohakuterrarium.launcher.settings import AppSettings, FeedConfig
-from kohakuterrarium.llm.discovery import ModelDiscoveryError, discover_models
+from kohakuterrarium.llm.discovery.discovery import ModelDiscoveryError, discover_models
 from kohakuterrarium.llm.openai.provider import OpenAIProvider
 from kohakuterrarium.llm.recovery.refusal import refusal_of
 from kohakuterrarium.packages import manifest

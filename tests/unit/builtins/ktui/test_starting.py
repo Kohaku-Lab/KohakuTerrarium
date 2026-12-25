@@ -7,9 +7,9 @@ import pytest
 
 pytest.importorskip("kohakutui")
 
-from kohakuterrarium.builtins.ktui.remote import RemoteSession
-from kohakuterrarium.builtins.ktui.starting import Starting
-from kohakuterrarium.utils.language import prefer
+from kohakuterrarium.terminal.ktui.remote.session import RemoteSession
+from kohakuterrarium.terminal.ktui.start.starting import Starting
+from kohakuterrarium.utils.wording.language import prefer
 
 
 @pytest.fixture

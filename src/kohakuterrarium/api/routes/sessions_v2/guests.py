@@ -7,9 +7,9 @@ from fastapi import Depends, HTTPException, Request
 from fastapi.requests import HTTPConnection
 from pydantic import BaseModel
 
+from kohakuterrarium.api.auth.accounts.first_admin import owned_ids
+from kohakuterrarium.api.auth.accounts.models import User
 from kohakuterrarium.api.auth.dependencies import get_auth_config, get_optional_user
-from kohakuterrarium.api.auth.first_admin import owned_ids
-from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.link.door import OpenSession, open_sessions
 from kohakuterrarium.api.link.keys import Link, LinkKeys

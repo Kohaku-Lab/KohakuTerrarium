@@ -5,9 +5,9 @@ import json
 import pytest
 
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.session.file_note import FILE_NOTE
+from kohakuterrarium.core.conversation.file_note import FILE_NOTE
 from kohakuterrarium.session.machines.parts import is_part
-from kohakuterrarium.studio.persistence.resume import resume_session
+from kohakuterrarium.studio.persistence.resume.resume import resume_session
 from kohakuterrarium.studio.sessions import lifecycle
 from tests.helpers.host_and_worker import host_and_worker
 from tests.helpers.waiting import wait_until

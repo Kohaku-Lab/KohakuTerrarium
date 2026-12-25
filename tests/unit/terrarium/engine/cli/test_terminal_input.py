@@ -2,11 +2,11 @@
 
 from kohakuterrarium.builtins.inputs.cli import CLIInput, NonBlockingCLIInput
 from kohakuterrarium.builtins.inputs.none import NoneInput
-from kohakuterrarium.builtins.tui.input import TUIInput
-from kohakuterrarium.terrarium.engine.cli.terminal_input import (
+from kohakuterrarium.builtins.inputs.terminal import (
     reads_terminal,
     replace_input,
 )
+from kohakuterrarium.terminal.textual.input import TUIInput
 
 
 class _Agent:

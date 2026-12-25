@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from kohakuterrarium.browser import results as res
-from kohakuterrarium.browser import snapshot as snap
+from kohakuterrarium.browser.page import results as res
+from kohakuterrarium.browser.page import snapshot as snap
 
 FIXTURES = Path(__file__).resolve().parents[2] / "fixtures" / "browser" / "snapshots"
 TOKEN = "a1b2c3d4e5f60718"

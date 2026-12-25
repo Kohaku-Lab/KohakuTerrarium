@@ -12,14 +12,14 @@ import yaml
 from kohakuterrarium.bootstrap import agent_init
 from kohakuterrarium.builtins.inputs.cli import CLIInput
 from kohakuterrarium.builtins.prompt_line import prompt_line
-from kohakuterrarium.cli import run
+from kohakuterrarium.cli.run import run
 from kohakuterrarium.cli.task.given import Task
 from kohakuterrarium.cli.task.work import TaskRun
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 
 pytest.importorskip("kohakutui")
 
-from kohakuterrarium.terrarium.engine.cli import ktui  # noqa: E402
+from kohakuterrarium.terminal.launch import ktui  # noqa: E402
 
 pytestmark = pytest.mark.usefixtures("hurried")
 
@@ -53,7 +53,7 @@ def terminal(monkeypatch):
         monkeypatch.setattr(sys.stdin, "isatty", lambda: attached, raising=False)
         monkeypatch.setattr(sys.stdout, "isatty", lambda: attached, raising=False)
         monkeypatch.setattr(
-            "kohakuterrarium.cli.recipe_terminal._in_foreground", lambda: foreground
+            "kohakuterrarium.cli.run.recipe_terminal._in_foreground", lambda: foreground
         )
 
     return attach

@@ -7,7 +7,7 @@ import pytest
 
 from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.laboratory.adapters.terrarium.group import NAMESPACE
+from kohakuterrarium.machines.answers.terrarium.group import NAMESPACE
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.terrarium.drive.tools.registration import DRIVE_TOOLS
 from kohakuterrarium.terrarium.tools.channel import GroupChannelTool

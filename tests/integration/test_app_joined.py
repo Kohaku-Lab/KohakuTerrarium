@@ -23,15 +23,15 @@ import httpx
 import pytest
 import websockets
 
-from kohakuterrarium.builtins.ktui.remote import RemoteSession
-from kohakuterrarium.builtins.ktui.servers import running_everywhere
 from kohakuterrarium.cli.entry import beside
 from kohakuterrarium.errors import SessionLockedError
+from kohakuterrarium.hosting.desktop_launch import LAUNCH_ENV
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.utils import host_api
+from kohakuterrarium.terminal.ktui.remote.servers import running_everywhere
+from kohakuterrarium.terminal.ktui.remote.session import RemoteSession
 from kohakuterrarium.utils.config_dir import server_run_dir
-from kohakuterrarium.utils.desktop_launch import LAUNCH_ENV
 from kohakuterrarium.utils.file.lock import FileLock
+from kohakuterrarium.utils.network import host_api
 from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(240)

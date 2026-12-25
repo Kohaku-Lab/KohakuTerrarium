@@ -1,6 +1,6 @@
 """Sub-agent traces: matching tool ends, interrupts, cancels and how many are kept."""
 
-from kohakuterrarium.builtins.ktui.trace import KEEP_FINISHED, Traces
+from kohakuterrarium.terminal.ktui.view.calls.trace import KEEP_FINISHED, Traces
 
 
 class TestTraces:

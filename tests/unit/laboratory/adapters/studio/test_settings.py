@@ -1,4 +1,4 @@
-"""Unit tests for :mod:`kohakuterrarium.laboratory.adapters.studio.settings`.
+"""Unit tests for :mod:`kohakuterrarium.machines.answers.studio.settings`.
 
 Exercises the worker-side ``studio.settings`` adapter through the SAME node
 client the host uses (:class:`_RemoteNodeDriveSettings`), so the full loop is
@@ -10,7 +10,7 @@ covered: node-client request -> adapter -> ``drive_settings`` module on the
 import pytest
 
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
-from kohakuterrarium.laboratory.adapters.studio.settings import StudioSettingsAdapter
+from kohakuterrarium.machines.answers.studio.settings import StudioSettingsAdapter
 from kohakuterrarium.studio.nodes import _RemoteNodeDriveSettings
 from kohakuterrarium.terrarium.drive.config import (
     DriveRuntimeConfig,

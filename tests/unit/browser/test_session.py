@@ -12,8 +12,9 @@ import json
 import pymupdf
 import pytest
 
-from kohakuterrarium.browser import profiles as profiles_module
 from kohakuterrarium.browser.actions import run as run_module
+from kohakuterrarium.browser.driver import profiles as profiles_module
+from kohakuterrarium.browser.driver.protocol import NavResponse, ProbeFrames
 from kohakuterrarium.browser.errors import (
     ActionFailedError,
     ActionSpecError,
@@ -31,9 +32,8 @@ from kohakuterrarium.browser.errors import (
     NotFileInputError,
     PageClosedError,
 )
-from kohakuterrarium.browser.images import image_size
-from kohakuterrarium.browser.protocol import NavResponse, ProbeFrames
-from kohakuterrarium.browser.proxy import FilteringProxy
+from kohakuterrarium.browser.network.proxy import FilteringProxy
+from kohakuterrarium.browser.page.images import image_size
 from kohakuterrarium.browser.session import lifecycle as lifecycle_module
 from kohakuterrarium.browser.session.types import PAGE_TEXT_MAX_CHARS
 from kohakuterrarium.browser.shown.pdf import FETCH_JS, PDF_TYPE, TYPE_JS

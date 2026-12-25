@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from kohakuterrarium.builtins.ktui.format import args_preview
+from kohakuterrarium.terminal.ktui.format import args_preview
 
 STEPS = [
     {"do": "click", "text": "Save"},

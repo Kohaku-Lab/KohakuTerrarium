@@ -11,8 +11,8 @@ import sys
 
 import pytest
 
-from kohakuterrarium.cli import shims
 from kohakuterrarium.cli.install import shims as command
+from kohakuterrarium.hosting.installs import shims
 
 NAMES = ("kt", "kt-ui", "kt-cli", "kt-tui", "kt-link")
 OLD = ("C:/Old/python.exe", "C:/Old/bootstrap")

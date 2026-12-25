@@ -6,8 +6,10 @@ from typing import Any
 from fastapi import Depends, HTTPException, Request, Response
 from pydantic import Field
 
-import kohakuterrarium.api.auth.users as users_db
+import kohakuterrarium.api.auth.accounts.users as users_db
 from kohakuterrarium.api.account_mode import AccountMode, AlreadySoError
+from kohakuterrarium.api.auth.accounts.first_admin import active_users
+from kohakuterrarium.api.auth.accounts.models import User
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.db import connection
 from kohakuterrarium.api.auth.dependencies import (
@@ -15,8 +17,6 @@ from kohakuterrarium.api.auth.dependencies import (
     get_auth_config,
     verify_admin_token,
 )
-from kohakuterrarium.api.auth.first_admin import active_users
-from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.auth.routes import (
     LoginRequest,
     change_auth,

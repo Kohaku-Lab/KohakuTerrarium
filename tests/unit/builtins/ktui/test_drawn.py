@@ -1,12 +1,12 @@
-"""Unit tests for :mod:`kohakuterrarium.builtins.ktui.drawn`."""
+"""Unit tests for :mod:`kohakuterrarium.terminal.ktui.view.drawn`."""
 
 from types import SimpleNamespace
 
-from kohakuterrarium.builtins.ktui.drawn import Drawn, Recorded
-from kohakuterrarium.builtins.ktui.replay import replay
-from kohakuterrarium.builtins.ktui.spent import Usage
 from kohakuterrarium.modules.user_command.base import UserCommandResult
 from kohakuterrarium.session.command_answers import keep_answer
+from kohakuterrarium.terminal.ktui.history.replay import replay
+from kohakuterrarium.terminal.ktui.history.spent import Usage
+from kohakuterrarium.terminal.ktui.view.drawn import Drawn, Recorded
 
 FIRST = [
     ("user_message", ("hi", None, 1)),

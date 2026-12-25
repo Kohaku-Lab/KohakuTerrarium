@@ -2,8 +2,8 @@
 
 import pytest
 
-from kohakuterrarium.builtins.ktui.keys.arming import SECONDS, Arm, ctrl_c, escape
-from kohakuterrarium.builtins.ktui.keys.state import KeyState
+from kohakuterrarium.terminal.ktui.keys.arming import SECONDS, Arm, ctrl_c, escape
+from kohakuterrarium.terminal.ktui.keys.state import KeyState
 
 IDLE, BUSY = KeyState(), KeyState(working="coder")
 DRAFT = KeyState(working="coder", draft=True)

@@ -12,7 +12,7 @@ from types import SimpleNamespace
 import pytest
 
 from kohakuterrarium.errors import HistoryMutationConflictError
-from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
+from kohakuterrarium.machines.answers.terrarium.runtime import (
     TerrariumRuntimeAdapter,
 )
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder

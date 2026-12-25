@@ -6,14 +6,14 @@ from pathlib import Path
 import pytest
 
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.records.snapshot import load_records
+from kohakuterrarium.session.store.records.conversation.snapshot import load_records
 from kohakuterrarium.core.conversation.settled_identity import (
     delivered_jobs,
     result_identities,
 )
 from kohakuterrarium.core.conversation.slips import placed_slips
-from kohakuterrarium.core.conversation.snapshot import prepare_snapshot
-from kohakuterrarium.core.agent.history.message_history import (
+from kohakuterrarium.session.conversation.snapshot import prepare_snapshot
+from kohakuterrarium.session.conversation.message_history import (
     replay_with_settled_tools,
     snapshot_needs_settled_tool_replay,
 )

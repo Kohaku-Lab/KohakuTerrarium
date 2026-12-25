@@ -14,7 +14,6 @@ from kohakuterrarium.bootstrap.tools import A_TOOL
 from kohakuterrarium.bootstrap.triggers import A_TRIGGER
 from kohakuterrarium.bootstrap.unknown import misnamed_hooks, unfinished_entry
 from kohakuterrarium.commands.base import BaseCommand
-from kohakuterrarium.core.config.check.wording import A_LIST, A_MAPPING, wrong_kind
 from kohakuterrarium.core.loader import (
     ModuleLoader,
     ModuleLoadError,
@@ -50,6 +49,7 @@ from kohakuterrarium.terrarium.drive.registration.registration import (
     DriveRegistrationDescriptor,
     resolve_registration,
 )
+from kohakuterrarium.utils.wording.config_values import A_LIST, A_MAPPING, wrong_kind
 
 # What an entry's class has to be: the first that fits. None fits: the last says so.
 _PARTS: dict[str, tuple[Part, ...]] = {

@@ -1,7 +1,7 @@
 """Compare the part of a history that ktui reads through the index with the whole log's."""
 
-from kohakuterrarium.builtins.ktui.turns import part_of, read_part
-from kohakuterrarium.session.file_note import is_over
+from kohakuterrarium.core.conversation.file_note import is_over
+from kohakuterrarium.terminal.ktui.history.turns import part_of, read_part
 
 SIZES = (1, 2, 5, None)
 

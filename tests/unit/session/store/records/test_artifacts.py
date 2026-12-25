@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
-from kohakuterrarium.session.store.records.artifacts import (
+from kohakuterrarium.llm.media.stored import (
     artifact_target,
     artifacts_dir_for,
     carried_name,

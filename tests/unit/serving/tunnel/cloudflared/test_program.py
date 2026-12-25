@@ -8,13 +8,13 @@ from dataclasses import dataclass, replace
 
 import pytest
 
-from kohakuterrarium.launcher import downloader
-from kohakuterrarium.serving.tunnel.cloudflared import program as program_mod
-from kohakuterrarium.serving.tunnel.cloudflared.program import (
+from kohakuterrarium.hosting.tunnel.cloudflared import program as program_mod
+from kohakuterrarium.hosting.tunnel.cloudflared.program import (
     CloudflaredProgram,
     ProgramError,
 )
-from kohakuterrarium.serving.tunnel.cloudflared.release import ReleaseFile
+from kohakuterrarium.hosting.tunnel.cloudflared.release import ReleaseFile
+from kohakuterrarium.launcher import downloader
 
 BYTES = b"program" * 50_000
 

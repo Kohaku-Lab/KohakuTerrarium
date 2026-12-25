@@ -12,7 +12,7 @@ pty = pytest.importorskip("pty", reason="Windows terminals are not asked")
 
 CHILD = """
 import json, sys
-from kohakuterrarium.builtins.ktui.frame import ground
+from kohakuterrarium.terminal.ktui.frame import ground
 typed = ground.ask()
 known = [typed, ground.resolved("auto"), ground.resolved("nord"), ground.draws_lines_wide()]
 open(sys.argv[1], "w").write(json.dumps(known))

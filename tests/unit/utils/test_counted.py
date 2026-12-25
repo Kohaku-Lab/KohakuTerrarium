@@ -1,6 +1,6 @@
 import pytest
 
-from kohakuterrarium.utils.counted import counted
+from kohakuterrarium.utils.wording.counted import counted
 
 
 @pytest.mark.parametrize(

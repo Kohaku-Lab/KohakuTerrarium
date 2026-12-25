@@ -1,11 +1,11 @@
-"""Unit tests for :mod:`kohakuterrarium.serving.interpreter`."""
+"""Unit tests for :mod:`kohakuterrarium.hosting.interpreter`."""
 
 import gc
 import sys
 
 import pytest
 
-from kohakuterrarium.serving import interpreter
+from kohakuterrarium.hosting import interpreter
 
 PYTHON = (0.005, (700, 10, 10))
 

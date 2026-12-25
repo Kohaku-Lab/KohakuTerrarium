@@ -6,11 +6,11 @@ from types import SimpleNamespace
 import pytest
 from PIL import Image
 
-from kohakuterrarium.builtins.ktui import attach
-from kohakuterrarium.builtins.ktui.dropped import dropped_images
-from kohakuterrarium.builtins.ktui.remote_files import RemoteFiles
-from kohakuterrarium.builtins.ktui.spent import Usage
-from kohakuterrarium.core.pointing import is_pointing, pointing_text
+from kohakuterrarium.core.incoming.pointing import is_pointing, pointing_text
+from kohakuterrarium.terminal.ktui.dropped import dropped_images
+from kohakuterrarium.terminal.ktui.history.spent import Usage
+from kohakuterrarium.terminal.ktui.remote.files import RemoteFiles
+from kohakuterrarium.terminal.ktui.shell import attach
 
 
 def _picture(path, size=(300, 200)):

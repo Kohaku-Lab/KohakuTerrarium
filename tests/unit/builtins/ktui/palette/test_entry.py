@@ -1,9 +1,9 @@
-"""Unit tests for :mod:`kohakuterrarium.builtins.ktui.palette.entry`."""
+"""Unit tests for :mod:`kohakuterrarium.terminal.ktui.palette.entry`."""
 
 import pytest
 from rich.cells import cell_len
 
-from kohakuterrarium.builtins.ktui.palette.entry import MARKS, Entry, row
+from kohakuterrarium.terminal.ktui.palette.entry import MARKS, Entry, row
 
 
 def _cells(item: dict) -> int:

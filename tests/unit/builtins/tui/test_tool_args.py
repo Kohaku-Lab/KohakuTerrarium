@@ -2,7 +2,7 @@
 
 import pytest
 
-from kohakuterrarium.builtins.tui.tool_args import (
+from kohakuterrarium.terminal.textual.tool_args import (
     format_args_detail,
     format_args_preview,
 )

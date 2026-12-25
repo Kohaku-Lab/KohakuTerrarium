@@ -1,14 +1,14 @@
-"""Unit tests for :mod:`kohakuterrarium.builtins.ktui.palette.sources`."""
+"""Unit tests for :mod:`kohakuterrarium.terminal.ktui.palette.sources`."""
 
 from types import SimpleNamespace
 
 import pytest
 
-import kohakuterrarium.builtins.ktui.palette.sources as sources
-from kohakuterrarium.builtins.ktui.config import KtuiConfig
-from kohakuterrarium.builtins.ktui.kept import Kept
-from kohakuterrarium.builtins.ktui.settings import Settings
-from kohakuterrarium.builtins.ktui.view_state import Job
+import kohakuterrarium.terminal.ktui.palette.sources as sources
+from kohakuterrarium.terminal.ktui.settings.kept import Kept
+from kohakuterrarium.terminal.ktui.settings.remembered import KtuiConfig
+from kohakuterrarium.terminal.ktui.settings.settings import Settings
+from kohakuterrarium.terminal.ktui.view.state import Job
 from kohakuterrarium.terrarium.graph.topology import ChannelInfo
 
 PRESETS = [

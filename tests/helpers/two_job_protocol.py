@@ -12,7 +12,7 @@ from kohakuterrarium.errors import ConflictError
 from kohakuterrarium.llm.base import NativeToolCall
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.core.conversation.continuation import live_branch_path
+from kohakuterrarium.session.conversation.continuation import live_branch_path
 from kohakuterrarium.core.jobs.job import USER_STOPPED
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.session.resume.resume import resume_agent

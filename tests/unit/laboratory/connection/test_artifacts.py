@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from kohakuterrarium.laboratory._internal.client import RequestFailedError
-from kohakuterrarium.laboratory.adapters._worker_session import WorkerSessionAttacher
+from kohakuterrarium.machines.answers._worker_session import WorkerSessionAttacher
 from kohakuterrarium.session.artifact_sync.names import INCOMING_FOLDER
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.sync import NAMESPACE, SessionMirrorWriter

@@ -11,11 +11,11 @@ from kohakuterrarium.laboratory._internal.client import BlockedError
 from kohakuterrarium.laboratory._internal.door import Door
 from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
 from kohakuterrarium.laboratory.delivery.shelf import HOST_SHELF
-from kohakuterrarium.laboratory.node.host import HostNode
+from kohakuterrarium.machines.node.host import HostNode
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.terrarium import Terrarium
-from kohakuterrarium.terrarium.multi_node.deleted_channels import DeletedChannel
-from kohakuterrarium.terrarium.multi_node.removed_creatures import RemovedCreature
+from kohakuterrarium.terrarium.multi_node.away.deleted_channels import DeletedChannel
+from kohakuterrarium.terrarium.multi_node.away.removed_creatures import RemovedCreature
 from kohakuterrarium.terrarium.tools.send import GroupSendTool, SendChannelTool
 from tests.helpers.lab_sockets import join
 from tests.helpers.waiting import wait_until

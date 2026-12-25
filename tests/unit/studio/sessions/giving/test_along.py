@@ -6,12 +6,12 @@ from urllib.parse import quote
 
 import pytest
 
-from kohakuterrarium.session.pearls.record import EVENT_TYPE, new_version
-from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.records.artifacts import (
+from kohakuterrarium.llm.media.stored import (
     artifacts_folder,
     carried_file,
 )
+from kohakuterrarium.session.pearls.record import EVENT_TYPE, new_version
+from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.giving.copies import Receiver, give_session
 from kohakuterrarium.studio.sessions.giving.along import files_along_session
 from kohakuterrarium.studio.sessions.giving.reach import Reach

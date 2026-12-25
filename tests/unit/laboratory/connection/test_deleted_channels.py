@@ -3,7 +3,7 @@
 import pytest
 
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.studio.persistence.resume import resume_session
+from kohakuterrarium.studio.persistence.resume.resume import resume_session
 from kohakuterrarium.studio.sessions import lifecycle
 from tests.helpers.host_and_worker import host_and_worker
 from tests.helpers.waiting import wait_until

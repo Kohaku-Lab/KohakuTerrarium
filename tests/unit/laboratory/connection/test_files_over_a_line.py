@@ -7,7 +7,7 @@ import time
 import pytest
 
 from kohakuterrarium.laboratory._internal.client import RequestAbortedError
-from kohakuterrarium.laboratory.adapters import TerrariumNodeAdapter
+from kohakuterrarium.machines.answers import TerrariumNodeAdapter
 from kohakuterrarium.studio.attach.workspace.machine import NodeFiles
 from kohakuterrarium.studio.node import operations
 from kohakuterrarium.terrarium import Terrarium

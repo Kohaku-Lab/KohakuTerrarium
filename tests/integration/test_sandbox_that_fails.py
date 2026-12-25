@@ -8,7 +8,7 @@ fails as before: the call goes on.
 import json
 from pathlib import Path
 
-from kohakuterrarium.core.agent.standing import standing_of
+from kohakuterrarium.core.agent.notes.standing import standing_of
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 

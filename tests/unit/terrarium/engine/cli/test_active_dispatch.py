@@ -16,7 +16,7 @@ Exercised through ``_dispatch_active_engine_command`` without mounting Textual.
 
 import pytest
 
-from kohakuterrarium.builtins.plugins.goal.plugin import GoalPlugin
+from kohakuterrarium.terrarium.drive.goal_plugin.plugin import GoalPlugin
 from kohakuterrarium.builtins.user_commands import (
     get_builtin_user_command,
     list_builtin_user_commands,
@@ -29,7 +29,7 @@ from kohakuterrarium.terrarium.drive.config import (
     default_registrations,
 )
 from kohakuterrarium.terrarium.engine.engine import Terrarium
-from kohakuterrarium.terrarium.engine.cli.commands import (
+from kohakuterrarium.terminal.launch.commands import (
     _dispatch_active_engine_command,
     _live_command_registry,
 )

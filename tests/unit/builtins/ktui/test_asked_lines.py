@@ -2,7 +2,7 @@
 
 import pytest
 
-from kohakuterrarium.builtins.ktui.asked.lines import files_of
+from kohakuterrarium.terminal.ktui.asked.lines import files_of
 
 _GONE = """\
 diff --git a/old.py b/old.py

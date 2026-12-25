@@ -15,8 +15,8 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.session.vault.apart import program
-from kohakuterrarium.utils.interpreter import python_command
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.process.interpreter import python_command
 
 logger = get_logger(__name__)
 

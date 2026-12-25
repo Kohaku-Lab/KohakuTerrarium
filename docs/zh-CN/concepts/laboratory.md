@@ -94,7 +94,7 @@ Studio 仍然只调用一个 `TerrariumService` Protocol。在 Protocol
 运行同样的 `Terrarium` 类，会话存储布局也相同；它们主动外连，而不是
 接受连接。
 
-`laboratory/node/host.py:HostNode` 持有属于一个主机的一切：引擎、service、
+`machines/node/host.py:HostNode` 持有属于一个主机的一切：引擎、service、
 已连接的工作节点，以及它们会话的副本。没有账号的服务器只有一个。启用
 [用户账号](../guides/authentication.md#第-4-层用户账户)时每个账号有自己的，
 彼此不共享任何东西。设置 → **机器** 的开关和 `--mode lab-host` 为所有账号的工作节点打开同一个地址；
@@ -216,7 +216,7 @@ Studio 永远不知道某只生物是跑在进程内、还是远程机器上。
 （包括 worker-2 上的 listener），就像两只生物住在同一个进程里一
 样。Lab 通过两个机制实现这一点：
 
-- **跨节点 connect**（`terrarium/multi_node/replication.py`）。
+- **跨节点 connect**（`terrarium/multi_node/channels/replication.py`）。
   当用户调用 `service.connect(creatureA, creatureB)`、两只生物
   住在不同的工作节点上时，主机会：
   1. 在两个工作节点的图上都添加该通道对象。
@@ -413,7 +413,7 @@ Studio 的读 API（历史、viewer、search、fork）都从镜像读，
 成的生物（SDK 用法，以及用户用 `--home-dir` 隔离工作节点磁盘
 时的 recipe）经常在这台机器上根本没有可以加载的文件夹。为了
 让这些生物能在任何节点上恢复，工作节点的
-`_ensure_store_meta`（`src/kohakuterrarium/laboratory/adapters/_worker_session.py`）
+`_ensure_store_meta`（`src/kohakuterrarium/machines/answers/_worker_session.py`）
 会通过 `pack_agent_config` 捕获完整的 `AgentConfig` 并把它存
 在 `meta["config_snapshot"]` 下。会话的图清单为每只生物保存同样的
 内容，恢复时照它重建。只有没有清单的会话，才在文件夹存在时用

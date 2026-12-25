@@ -11,9 +11,9 @@ from PIL import Image
 
 from kohakuterrarium.computer.sound.takes import Takes
 from kohakuterrarium.computer.windows.hand.menus import Entry
-from kohakuterrarium.computer.windows.hand.arrivals import Arrivals
-from kohakuterrarium.computer.windows.hand.desk import WindowsDesk
-from kohakuterrarium.computer.windows.hand.documents import Document, Documents
+from kohakuterrarium.computer.windows.hand.desk.arrivals import Arrivals
+from kohakuterrarium.computer.windows.hand.desk.desk import WindowsDesk
+from kohakuterrarium.computer.windows.hand.desk.documents import Document, Documents
 from kohakuterrarium.computer.behind.hand.driver import Answer
 from kohakuterrarium.computer.windows.hand.own.pointer import BorrowedPointer
 

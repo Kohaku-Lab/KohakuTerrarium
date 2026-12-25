@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from kohakuterrarium.utils import mobile_sandbox
+from kohakuterrarium.utils.platform import mobile_sandbox
 
 APPLETS = ("sh", "bash", "busybox", "grep", "find", "sed", "awk", "curl")
 

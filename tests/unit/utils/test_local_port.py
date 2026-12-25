@@ -2,13 +2,13 @@
 
 import asyncio
 
-from kohakuterrarium.utils.local_port import open_local
+from kohakuterrarium.utils.network.local_port import open_local
 from tests.helpers.other_process import run_elsewhere
 
 # In a process of its own: the tests here refuse closed ports by themselves.
 CLOSED = """
 import asyncio, socket
-from kohakuterrarium.utils.local_port import open_local
+from kohakuterrarium.utils.network.local_port import open_local
 
 with socket.socket() as taken:
     taken.bind(("127.0.0.1", 0))

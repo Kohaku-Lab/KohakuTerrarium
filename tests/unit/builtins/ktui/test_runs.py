@@ -5,7 +5,7 @@ import time
 import pytest
 from kohakutui import App
 
-from kohakuterrarium.builtins.ktui.view import CreatureView
+from kohakuterrarium.terminal.ktui.view.view import CreatureView
 
 
 @pytest.fixture

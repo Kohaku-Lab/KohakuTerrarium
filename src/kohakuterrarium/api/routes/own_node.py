@@ -11,11 +11,11 @@ from fastapi import Depends, HTTPException
 from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.deps import get_node
 from kohakuterrarium.api.routing import Router
-from kohakuterrarium.laboratory.node.apart.keeper import READY
-from kohakuterrarium.laboratory.node.apart.node import ApartNode
-from kohakuterrarium.laboratory.node.host import HostNode
+from kohakuterrarium.machines.node.apart.keeper import READY
+from kohakuterrarium.machines.node.apart.node import ApartNode
+from kohakuterrarium.machines.node.host import HostNode
 from kohakuterrarium.utils.config_dir import config_dir
-from kohakuterrarium.utils.file.room import has_no_room
+from kohakuterrarium.utils.platform.disk_room import has_no_room
 
 router = Router()
 

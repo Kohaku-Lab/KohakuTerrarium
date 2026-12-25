@@ -7,20 +7,20 @@ from textual.containers import VerticalScroll
 from textual.widgets import Static, TabbedContent, TabPane
 from textual.widgets._tabbed_content import ContentTab, ContentTabs
 
-from kohakuterrarium.builtins.tui.app import (
+from kohakuterrarium.terminal.textual.app import (
     AgentTUI,
     _id_to_name,
     _safe_id,
 )
 
-from kohakuterrarium.builtins.tui.session import TUISession
-from kohakuterrarium.builtins.tui.widgets import TriggerMessage
-from kohakuterrarium.builtins.tui.widgets.input import ChatInput
 from kohakuterrarium.core.environment import Environment
-from kohakuterrarium.terrarium.engine.cli.tabs import (
+from kohakuterrarium.terminal.launch.tabs import (
     _send_to_channel_tab,
     wire_channel_registry_callbacks,
 )
+from kohakuterrarium.terminal.textual.session import TUISession
+from kohakuterrarium.terminal.textual.widgets import TriggerMessage
+from kohakuterrarium.terminal.textual.widgets.input import ChatInput
 
 
 def test_tab_ids_round_trip_without_collisions() -> None:
