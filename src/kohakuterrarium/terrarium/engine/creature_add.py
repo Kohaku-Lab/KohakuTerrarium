@@ -136,6 +136,7 @@ async def add_creature(
     if claimed_identity:
         await engine._recipe_identities.release_exact(creature.creature_id)
     creature.graph_id = gid
+    engine.arrivals.reached(gid)
     if not creature.look and not is_guest(creature):
         creature.look = first_look(engine, creature, gid)
     if parent_creature_id is not None:

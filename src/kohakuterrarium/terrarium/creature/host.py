@@ -11,7 +11,8 @@ both ``AgentConfig`` (file path or object) and ``CreatureConfig``
 
 import asyncio
 import os
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
+from contextlib import contextmanager
 from copy import copy
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -38,7 +39,7 @@ from kohakuterrarium.core.token_ledger import (
     token_snapshot,
 )
 from kohakuterrarium.core.turn import AgentEventStream, ReplyCapture, TurnResult
-from kohakuterrarium.errors import AgentNotRunningError
+from kohakuterrarium.errors import AgentNotRunningError, EndedMeanwhileError
 from kohakuterrarium.external.access import creature_capabilities, selection_status
 from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.llm.profiles.resolve import _login_provider_for
@@ -177,6 +178,9 @@ class Creature:
     _running: bool = False
     _stop_requested: bool = True
     _lifecycle_lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False)
+    # The start that is under way, and for each stop that is, whether it was requested.
+    _starting: "asyncio.Future[None] | None" = field(default=None, repr=False)
+    _stops: list[bool] = field(default_factory=list, repr=False)
     _chat_handler_installed: bool = False
     # Background task driving the agent's configured input module.
     # Spawned in ``start`` and reaped in ``stop`` — see ``start`` for
@@ -334,6 +338,9 @@ class Creature:
         skip the spawn (they're presumed to drive their own loop).
         """
         async with self._lifecycle_lock:
+            if self._stops:
+                self._gave_way()
+                return
             # It may have reached a limit of its own a moment ago.
             ended = getattr(self.agent, "ended_itself", False)
             if self._running and not ended:
@@ -344,6 +351,7 @@ class Creature:
                 return
             self._ensure_chat_pipe()
             self._restoration_state = RESTORATION_RESTORING
+            gave_way = False
             try:
                 restore_listen_triggers(self)
                 if self._turn_observer is None:
@@ -351,10 +359,9 @@ class Creature:
                     if isinstance(router, OutputRouter):
                         self._turn_observer = TurnObserver(self._turn_changed)
                         router.add_secondary(self._turn_observer)
-                if ended:
-                    await self.agent.stop()
-                    await self._reap_input_task()
-                await self.agent.start()
+                gave_way = not await self._start_to_end(ended)
+                if gave_way:
+                    raise EndedMeanwhileError("stopped", f"Creature {self.name!r}")
             except BaseException:
                 self._restoration_state = RESTORATION_ADDED
                 try:
@@ -367,6 +374,9 @@ class Creature:
                         error=str(cleanup_error),
                         exc_info=True,
                     )
+                if gave_way:
+                    self._gave_way()
+                    return
                 raise
             self._running = True
             self._ever_started = True
@@ -388,6 +398,47 @@ class Creature:
                 creature_id=self.creature_id,
                 creature_name=self.name,
             )
+
+    async def _start_to_end(self, ended: bool) -> bool:
+        """Start the agent; False when a stop ended that."""
+        start = self._starting = asyncio.ensure_future(self._start_agent(ended))
+        try:
+            await asyncio.wait({start})
+        except asyncio.CancelledError:
+            start.cancel()
+            await asyncio.wait({start})
+            raise
+        finally:
+            self._starting = None
+        if start.cancelled() and self._stops:
+            return False
+        start.result()
+        return True
+
+    @contextmanager
+    def kept_stopped(self) -> Iterator[None]:
+        """Until this is over, every start gives way as to a stop that was requested."""
+        self._stops.append(True)
+        try:
+            yield
+        finally:
+            self._stops.remove(True)
+
+    async def _start_agent(self, ended: bool) -> None:
+        if ended:
+            await self.agent.stop()
+            await self._reap_input_task()
+        await self.agent.start()
+
+    def _gave_way(self) -> None:
+        """A start ends for a stop: well when the creature stays, stopped."""
+        if not all(self._stops):
+            raise EndedMeanwhileError("stopped", f"Creature {self.name!r}")
+
+    @property
+    def is_starting(self) -> bool:
+        """Whether a start is under way, which a stop ends."""
+        return self._starting is not None
 
     def _ensure_restoration_event(self) -> "asyncio.Event":
         if self._restoration_ready_event is None:
@@ -463,9 +514,21 @@ class Creature:
         self._running = False
 
     async def stop(self, *, requested: bool = True) -> None:
-        """Stop the underlying agent and close the chat pipe."""
+        """Stop the underlying agent and close the chat pipe; a start ends for it.
+
+        Who started it gets :class:`EndedMeanwhileError` unless this is ``requested``.
+        """
         if requested:
             self._stop_requested = True
+        self._stops.append(requested)
+        if self._starting is not None:
+            self._starting.cancel()
+        try:
+            await self._stop()
+        finally:
+            self._stops.remove(requested)
+
+    async def _stop(self) -> None:
         async with self._lifecycle_lock:
             if not self._running and self._input_task is None:
                 return

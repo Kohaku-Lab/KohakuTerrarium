@@ -300,6 +300,11 @@ class TerrariumSessionAdapter:
         graph_id = str(body.get("graph_id") or "")
         if not graph_id:
             raise ValueError("unload requires graph_id")
+        ended = await self._engine.arrivals.end_in(graph_id)
+        if ended and graph_id not in self._engine._topology.graphs:
+            # It had only begun to start or to resume.
+            self._forget_graph_tokens(graph_id)
+            return {"ok": True, "removed": []}
         store = self._engine._session_stores.get(graph_id)
         path = body.get("session_path")
         if store is None and graph_id not in self._engine._topology.graphs:
