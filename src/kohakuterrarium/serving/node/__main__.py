@@ -25,6 +25,7 @@ from kohakuterrarium.utils.logging import (
     enable_file_logging,
     enable_stderr_logging,
     get_logger,
+    print_without_room,
     set_level,
 )
 from kohakuterrarium.utils.process_limits import lift_process_limits
@@ -104,6 +105,7 @@ def main() -> int:
     # Before the first line of the log, which begins a file of its own otherwise.
     enable_file_logging(order.log_name)
     configure_utf8_stdio(log=True)
+    print_without_room()
     set_level(order.log_level)
     if LOG_STDERR.read(False):
         enable_stderr_logging(order.log_level)

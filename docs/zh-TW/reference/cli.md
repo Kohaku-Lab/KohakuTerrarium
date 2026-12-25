@@ -825,6 +825,8 @@ kt serve start [flags]
 | `--lab-token` | str | 自動產生並存在 `<config dir>/host-token` | `lab-host`：worker 必須出示的共享權杖。 |
 | `--home-dir` | path | `~/.kohakuterrarium` | 設定目錄；會設定 `KT_CONFIG_DIR`。 |
 
+磁碟滿了也能啟動，用來看已有的內容。如果連伺服器的記錄都存不下，指令會說明，並給出結束它的指令，因為 `status` 和 `stop` 找不到它。
+
 #### `kt serve stop`
 
 伺服器儲存工作階段後結束；有生物在工作時，指令會寫出它們的名字。超過 `--timeout` 秒，伺服器不管在做什麼都會被結束。

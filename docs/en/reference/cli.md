@@ -988,6 +988,9 @@ kt serve start [flags]
 | `--lab-token` | str | made and saved in `<config dir>/host-token` | `lab-host`: shared token that workers must present. |
 | `--home-dir` | path | `~/.kohakuterrarium` | Config folder; sets `KT_CONFIG_DIR`. |
 
+On a full disk the server starts too, to read what is there. When not even its record fits,
+the command says so and names the one that ends it, for `status` and `stop` do not find it.
+
 #### `kt serve stop`
 
 The server saves its sessions and ends; while creatures are at work, the command
