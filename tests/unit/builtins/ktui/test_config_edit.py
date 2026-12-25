@@ -118,6 +118,7 @@ async def test_model_edit_keeps_fields_the_form_does_not_show(
                     "max_output": "8000",
                     "temperature": "",
                     "reasoning_effort": "",
+                    "takes": "audio",
                 }
             )
         ),
@@ -128,6 +129,7 @@ async def test_model_edit_keeps_fields_the_form_does_not_show(
     saved = load_presets()[(destination, new_name)]
     assert (saved.max_context, saved.context_window) == (350000, 400000)
     assert list(saved.variation_groups) == ["reasoning"]
+    assert saved.takes == ["audio"]
     assert saved.api_dialect == expected
 
 
@@ -150,6 +152,7 @@ async def test_the_model_form_asks_for_what_the_chosen_provider_sends(provider, 
         "temperature": "0.7",
         "reasoning_effort": "high",
         "service_tier": "flex",
+        "takes": "auto",
     }
     labels = {
         "Provider": "provider",
@@ -157,6 +160,7 @@ async def test_the_model_form_asks_for_what_the_chosen_provider_sends(provider, 
         "Temperature": "temperature",
         "Reasoning effort": "reasoning_effort",
         "Service tier": "service_tier",
+        "Takes beside text": "takes",
     }
     questions = []
 

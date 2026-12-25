@@ -17,6 +17,7 @@ from kohakuterrarium.llm.recovery.service import (
     told_of,
 )
 from kohakuterrarium.utils.deferred import deferred_module
+from kohakuterrarium.utils.outside.clients import async_client
 from kohakuterrarium.utils.refusal import Refusal
 
 httpx = deferred_module("httpx")
@@ -199,7 +200,7 @@ class DeepSeekWebClient:
     async def _attempts(
         self, endpoint: str, payload: dict[str, Any], key: str
     ) -> dict[str, Any]:
-        async with httpx.AsyncClient(
+        async with async_client(
             timeout=REQUEST_TIMEOUT, follow_redirects=False
         ) as client:
             for attempt in range(MAX_ATTEMPTS):

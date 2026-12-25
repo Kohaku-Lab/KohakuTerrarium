@@ -116,6 +116,23 @@ async def change_one_machine(
     return done
 
 
+async def heard_by_others(
+    service: "MultiNodeTerrariumService", creature_ids: Collection[str]
+) -> set[str]:
+    """The channels that others of the teams of ``creature_ids`` listen to.
+
+    One on a machine that is away or silent listens to what is known from before.
+    """
+    if not (service._cluster_links or service._record.links):
+        return set()
+    return {
+        channel["name"]
+        for part in await _teams_of(service, creature_ids)
+        for channel in part["channels"]
+        if set(channel["listeners"]) - set(creature_ids)
+    }
+
+
 async def _teams_of(
     service: "MultiNodeTerrariumService", creature_ids: Collection[str]
 ) -> list[Part]:
@@ -364,4 +381,11 @@ def _having(parts: Iterable[Part], channel: str) -> list[Part]:
     return [part for part in parts if channel in _used(part)]
 
 
-__all__ = ["Settled", "as_known", "change_one_machine", "join_channels", "settle"]
+__all__ = [
+    "Settled",
+    "as_known",
+    "change_one_machine",
+    "heard_by_others",
+    "join_channels",
+    "settle",
+]

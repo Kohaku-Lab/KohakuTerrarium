@@ -13,7 +13,7 @@ import kohakuterrarium
 from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.modules.trigger.channel import ChannelTrigger
 from kohakuterrarium.studio.gems.saved import gems_folder, saved_gems
-from kohakuterrarium.studio.node import browser, computer
+from kohakuterrarium.studio.node import browser, computer, media
 from kohakuterrarium.studio.sessions.live.after_start import still_coming
 from kohakuterrarium.studio.symbionts.record import present_symbionts
 from kohakuterrarium.studio.symbionts.saved import symbionts_folder
@@ -51,6 +51,8 @@ async def stays_for(service: Any) -> list[str]:
         found.append("a place for computers that is set up")
     if browser.is_setting_up():
         found.append("a browser that is fetched")
+    if media.is_setting_up():
+        found.append("what opens sounds and videos is fetched")
     if any(job.finished_at is None for job in jobs_of(engine).list()):
         found.append("a job")
     if await _moving_drives(engine):

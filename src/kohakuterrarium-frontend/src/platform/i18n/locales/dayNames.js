@@ -26,7 +26,7 @@ export default {
     "days.span": "{from}から{to}",
     "days.month": "毎月{days}",
     "days.nth": "{n}日",
-    "days.last": "末日",
+    "days.last": "月末",
   },
   de: {
     "days.week": "Jeden {days}",

@@ -18,6 +18,7 @@ instead of one metadata query per entry.
 import fnmatch
 import os
 import re
+from itertools import chain
 from os import scandir
 from pathlib import Path
 from typing import Iterator
@@ -239,7 +240,7 @@ def iter_matching_files(
     base:
         Root directory for the search.
     pattern:
-        Glob pattern, e.g. ``**/*.py``, ``src/**/*.ts``, ``*.md``.
+        Glob pattern, e.g. ``**/*.py``, ``src/**/*.{ts,tsx}``, ``*.md``.
     gitignore:
         Respect ``.gitignore`` when walking (default ``True``).
     cap:
@@ -282,11 +283,16 @@ def _iter_matching(
 ) -> Iterator[tuple[Path, str, "os.stat_result | None"]]:
     """Shared implementation; yields ``(path, base-relative relpath, stat)``."""
     ignore = GitIgnoreFilter(base) if gitignore else None
+    patterns = without_braces(pattern)
 
     if "**" not in pattern:
         # Non-recursive — Path.glob is fast, no deep walking needed
         count = 0
-        for f in base.glob(pattern):
+        seen: set[Path] = set()
+        for f in chain.from_iterable(map(base.glob, patterns)):
+            if f in seen:
+                continue
+            seen.add(f)
             try:
                 if not f.is_file():
                     continue
@@ -316,7 +322,7 @@ def _iter_matching(
     pattern = pattern.replace("\\", "/")
     literal_parts = []
     for part in pattern.split("/")[:-1]:
-        if any(char in part for char in "*?["):
+        if any(char in part for char in "*?[{"):
             break
         literal_parts.append(part)
     prefix = "/".join(literal_parts)
@@ -326,7 +332,7 @@ def _iter_matching(
         return
 
     rel_prefix = f"{prefix}/" if prefix else ""
-    matcher = _glob_to_regex(pattern)
+    matchers = [_glob_to_regex(one) for one in patterns]
     count = 0
     # The walk already carries POSIX relpaths, so match candidates are
     # plain string concats — no per-file ``relative_to`` round-trip.
@@ -344,7 +350,7 @@ def _iter_matching(
         _ignore=ignore,
     ):
         rel = f"{rel_prefix}{rel}"
-        if not matcher.match(rel):
+        if not any(matcher.match(rel) for matcher in matchers):
             continue
         stat = None
         if want_stat:
@@ -359,6 +365,24 @@ def _iter_matching(
 
 
 # ── internal glob pattern matcher ────────────────────────────────────
+
+_BRACES = re.compile(r"\{([^{}]*,[^{}]*)\}")
+
+
+def without_braces(pattern: str) -> list[str]:
+    """The patterns that ``pattern`` stands for: ``*.{md,txt}`` is ``*.md`` and ``*.txt``.
+
+    Braces without a comma are part of a name.
+    """
+    left, done = [pattern], []
+    while left:
+        one = left.pop(0)
+        if (found := _BRACES.search(one)) is None:
+            done.append(one)
+            continue
+        before, after = one[: found.start()], one[found.end() :]
+        left += [f"{before}{part}{after}" for part in found.group(1).split(",")]
+    return list(dict.fromkeys(done))
 
 
 def _glob_to_regex(pattern: str) -> re.Pattern[str]:

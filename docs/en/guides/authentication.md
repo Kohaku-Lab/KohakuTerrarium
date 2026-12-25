@@ -345,7 +345,11 @@ copy lands in the History or the Pearls of the other person with your name on it
 what either of you changes, goes on with or deletes later does not reach the other. Nothing
 stays open between the two. What a session cost before it was given counts for the giver. A
 session whose creature or folder the receiver may not open goes on in the receiver's own
-work folder. The same with the API: ``POST /api/sessions/<name>/give`` with ``{"to": "name"}``.
+work folder. Pictures and videos that a conversation or a Pearl shows from the folder it worked in
+go along with the copy, up to 32 MB each; when they are on a machine that is not connected, you
+are told that they did not. Your messages stay yours there: they carry your name, and what the
+receiver writes is their own. The same with the API: ``POST /api/sessions/<name>/give`` with
+``{"to": "name"}``; ``away`` in the answer names the machine whose pictures are missing.
 
 **Session names.** A session name in a request means the user's own session.
 Operators can also open sessions of the shared session folder by name, after
@@ -506,8 +510,12 @@ phone number. It stands on the login page and wherever KT says that an administr
 Everybody who can open the page can read it. In the configuration it is ``contact``.
 
 Logging out removes from the browser what was typed there and not sent, also changes to files and
-Pearls that were not saved, so that nobody who uses the browser next finds it. A login that ran
-out removes nothing.
+Pearls that were not saved, so that nobody who uses the browser next finds it. Other open tabs of the
+same KT load again and show the login. A login that ran out removes nothing.
+
+While the disk is full, people can still log in. Such a login is kept in memory until KT stops and is
+saved as soon as there is room; **Settings** → **Security check** tells the administrators how many
+there are.
 
 An account that is switched off stops at once, creatures and Gems with it, and comes back whole. A
 deleted one does not come back, but its sessions and files stay in ``users/<user_id>/``, closed to

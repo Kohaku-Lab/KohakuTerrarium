@@ -84,6 +84,10 @@ class Arrivals:
         for one in part_of():
             one.graphs.add(graph_id)
 
+    def is_coming(self, graph_id: str) -> bool:
+        """Whether something still comes into ``graph_id``, so that not all of it is here."""
+        return any(graph_id in one.graphs for one in self._under_way)
+
     def brings(self, graph_id: str) -> bool:
         """Whether the running code is a part of what brings ``graph_id`` in."""
         return any(graph_id in one.graphs for one in part_of())

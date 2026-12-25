@@ -441,9 +441,22 @@ class TestTerrariumIntegration:
         )
         # Disconnecting alice->bob on ``ops`` drops the only edge between
         # alice/bob; alice<->carol on ``side`` keeps alice+carol together,
-        # so bob becomes isolated and auto-splits into its own graph.
+        # so bob becomes isolated and auto-splits into its own graph. carol
+        # goes on hearing alice on ``ops``.
+        await service.wire_creature(gid, "carol", "ops", "listen")
         disc = await service.disconnect("alice", "bob", channel="ops")
         assert "ops" in disc.channels
+        alice = await service.get_creature_info("alice")
+        assert alice.send_channels == ("ops", "side")
+        await service.send_channel_message(alice.graph_id, "ops", "to who is left")
+        await asyncio.sleep(0.05)
+        for name, times in (("carol", 1), ("bob", 0)):
+            said = (await service.chat_history(name))["messages"]
+            heard = [m for m in said if "to who is left" in str(m.get("content"))]
+            assert len(heard) == times
+        await service.disconnect("alice", "carol", channel="ops")
+        alice = await service.get_creature_info("alice")
+        assert alice.send_channels == ("side",)
         graphs = await service.list_graphs()
         members = sorted(sorted(g.creature_ids) for g in graphs)
         assert members == [["alice", "carol"], ["bob"]]

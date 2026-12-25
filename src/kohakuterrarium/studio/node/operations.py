@@ -132,12 +132,17 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "kohakuterrarium.studio.raising.ops": (
         (
             "raising.before",
+            "raising.compare",
+            "raising.end_comparison",
             "raising.forget",
+            "raising.generations",
+            "raising.go_back",
             "raising.look",
             "raising.marks",
             "raising.open",
             "raising.rename",
             "raising.restore",
+            "raising.say_to_both",
             "raising.start_over",
             "raising.work_in",
         ),
@@ -207,6 +212,10 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
             "computer.set_up",
             "computer.settings",
         ),
+        (),
+    ),
+    "kohakuterrarium.studio.node.media": (
+        ("media.remove", "media.set_up", "media.settings"),
         (),
     ),
     "kohakuterrarium.studio.node.package_code": (("package.call",), ()),

@@ -18,6 +18,7 @@ import types
 import pytest
 
 from kohakuterrarium.packages import git_backend
+from tests.helpers.programs import answer_programs
 
 
 @pytest.fixture(autouse=True)
@@ -60,7 +61,7 @@ class TestNativeClonePath:
             captured["cmd"] = cmd
             return subprocess.CompletedProcess(cmd, 0)
 
-        monkeypatch.setattr(git_backend.subprocess, "run", fake_run)
+        answer_programs(monkeypatch, git_backend, fake_run)
         git_backend.clone_repo("https://example.com/x.git", tmp_path / "x")
         assert captured["cmd"][:2] == ["git", "clone"]
         assert captured["cmd"][2] == "https://example.com/x.git"
@@ -72,7 +73,7 @@ class TestNativeClonePath:
         def boom(cmd, **kw):
             raise subprocess.CalledProcessError(1, cmd, stderr=b"clone denied")
 
-        monkeypatch.setattr(git_backend.subprocess, "run", boom)
+        answer_programs(monkeypatch, git_backend, boom)
         with pytest.raises(RuntimeError, match="Git clone failed"):
             git_backend.clone_repo("https://example.com/x.git", tmp_path / "x")
 
@@ -88,7 +89,7 @@ class TestNativeClonePath:
             captured.setdefault("cmds", []).append(cmd)
             return subprocess.CompletedProcess(cmd, 0)
 
-        monkeypatch.setattr(git_backend.subprocess, "run", fake_run)
+        answer_programs(monkeypatch, git_backend, fake_run)
         git_backend.clone_repo(
             "https://example.com/x.git", tmp_path / "x", ref="v1.2.0"
         )
@@ -119,7 +120,7 @@ class TestNativeClonePath:
         # Pretend the partial target was created so the cleanup branch runs.
         target = tmp_path / "x"
         target.mkdir(parents=True)
-        monkeypatch.setattr(git_backend.subprocess, "run", fake_run)
+        answer_programs(monkeypatch, git_backend, fake_run)
         git_backend.clone_repo(
             "https://example.com/x.git",
             target,
@@ -153,7 +154,7 @@ class TestNativeClonePath:
                 raise subprocess.CalledProcessError(1, cmd, stderr=b"unknown ref")
             return subprocess.CompletedProcess(cmd, 0)
 
-        monkeypatch.setattr(git_backend.subprocess, "run", fake_run)
+        answer_programs(monkeypatch, git_backend, fake_run)
         with pytest.raises(RuntimeError, match="checkout"):
             git_backend.clone_repo("https://example.com/x.git", target, ref="bogus-ref")
         # Cleanup contract: target dir gone so the next attempt
@@ -170,7 +171,7 @@ class TestNativePullPath:
             captured["cmd"] = cmd
             return subprocess.CompletedProcess(cmd, 0)
 
-        monkeypatch.setattr(git_backend.subprocess, "run", fake_run)
+        answer_programs(monkeypatch, git_backend, fake_run)
         git_backend.pull_repo(tmp_path)
         assert captured["cmd"][:2] == ["git", "-C"]
         assert "--ff-only" in captured["cmd"]
@@ -183,7 +184,7 @@ class TestNativePullPath:
                 return subprocess.CompletedProcess(cmd, 1)
             raise subprocess.CalledProcessError(1, cmd, stderr=b"pull rejected")
 
-        monkeypatch.setattr(git_backend.subprocess, "run", boom)
+        answer_programs(monkeypatch, git_backend, boom)
         with pytest.raises(RuntimeError, match="Git pull failed"):
             git_backend.pull_repo(tmp_path)
 
@@ -194,12 +195,13 @@ class TestDulwichClonePath:
         captured = {}
 
         fake_porcelain = types.SimpleNamespace(
-            clone=lambda url, target, depth=None: captured.update(
+            clone=lambda url, target, depth=None, **_: captured.update(
                 {"url": url, "target": target, "depth": depth}
             )
         )
         fake_dulwich = types.ModuleType("dulwich")
         fake_dulwich.porcelain = fake_porcelain
+        fake_dulwich.client = types.SimpleNamespace(default_urllib3_manager=None)
         monkeypatch.setitem(sys.modules, "dulwich", fake_dulwich)
         monkeypatch.setitem(sys.modules, "dulwich.porcelain", fake_porcelain)
         git_backend.clone_repo("https://example.com/x.git", tmp_path / "x")
@@ -218,6 +220,7 @@ class TestDulwichClonePath:
         fake_porcelain = types.SimpleNamespace(clone=boom)
         fake_dulwich = types.ModuleType("dulwich")
         fake_dulwich.porcelain = fake_porcelain
+        fake_dulwich.client = types.SimpleNamespace(default_urllib3_manager=None)
         monkeypatch.setitem(sys.modules, "dulwich", fake_dulwich)
         monkeypatch.setitem(sys.modules, "dulwich.porcelain", fake_porcelain)
         with pytest.raises(RuntimeError, match="Git clone failed"):
@@ -231,10 +234,11 @@ class TestDulwichPullPath:
         captured = {}
 
         fake_porcelain = types.SimpleNamespace(
-            pull=lambda target: captured.update({"target": target})
+            pull=lambda target, **_: captured.update({"target": target})
         )
         fake_dulwich = types.ModuleType("dulwich")
         fake_dulwich.porcelain = fake_porcelain
+        fake_dulwich.client = types.SimpleNamespace(default_urllib3_manager=None)
         monkeypatch.setitem(sys.modules, "dulwich", fake_dulwich)
         monkeypatch.setitem(sys.modules, "dulwich.porcelain", fake_porcelain)
         git_backend.pull_repo(tmp_path)
@@ -247,6 +251,7 @@ class TestDulwichPullPath:
         fake_porcelain = types.SimpleNamespace(pull=lambda *_a, **_kw: None)
         fake_dulwich = types.ModuleType("dulwich")
         fake_dulwich.porcelain = fake_porcelain
+        fake_dulwich.client = types.SimpleNamespace(default_urllib3_manager=None)
         monkeypatch.setitem(sys.modules, "dulwich", fake_dulwich)
         monkeypatch.setitem(sys.modules, "dulwich.porcelain", fake_porcelain)
         # No .git dir → dulwich path must refuse before invoking

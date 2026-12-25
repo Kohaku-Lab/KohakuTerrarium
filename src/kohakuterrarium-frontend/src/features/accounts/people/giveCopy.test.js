@@ -2,7 +2,7 @@ import { flushPromises } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
-const server = vi.hoisted(() => ({ people: ["mira"], got: [], down: false }))
+const server = vi.hoisted(() => ({ people: ["mira"], got: [], down: false, away: "" }))
 vi.mock("@/platform/api/api", () => ({
   default: {
     post: vi.fn(async (url, { to }) => {
@@ -10,7 +10,7 @@ vi.mock("@/platform/api/api", () => ({
       if (!server.people.includes(to))
         throw { response: { status: 404, data: { detail: { error: "no_such_person" } } } }
       server.got.push([url, to])
-      return { data: { to } }
+      return { data: { to, away: server.away } }
     }),
   },
 }))
@@ -35,7 +35,7 @@ async function type(name) {
 
 beforeEach(() => {
   setActivePinia(createPinia())
-  Object.assign(server, { got: [], down: false })
+  Object.assign(server, { got: [], down: false, away: "" })
   vi.spyOn(ElMessage, "success").mockImplementation(() => {})
 })
 afterEach(() => {
@@ -59,6 +59,18 @@ it("asks again for a name nobody has, and says who has the copy", async () => {
   expect(await given).toBe(true)
   expect(server.got).toEqual([["/sessions/my%20session/give", "mira"]])
   expect(ElMessage.success).toHaveBeenCalledWith("give.done mira")
+})
+
+it("says which machine kept its pictures", async () => {
+  const warned = vi.spyOn(ElMessage, "warning").mockImplementation(() => {})
+  server.away = "greenhouse"
+  const given = giveSession(t, "garden")
+  await flushPromises()
+  await type("mira")
+  await press("--primary")
+  expect(await given).toBe(true)
+  expect(warned.mock.calls[0][0].message).toBe("give.done mira give.away greenhouse")
+  expect(ElMessage.success).not.toHaveBeenCalled()
 })
 
 it("gives nothing when the user goes away", async () => {

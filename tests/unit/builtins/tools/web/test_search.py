@@ -754,7 +754,7 @@ async def test_direct_search_contract_and_fallback(monkeypatch, status, fallback
     monkeypatch.setattr(
         deepseek_web.httpx,
         "AsyncClient",
-        lambda **kw: original(transport=httpx.MockTransport(handle), **kw),
+        lambda **kw: original(**kw | {"transport": httpx.MockTransport(handle)}),
     )
     monkeypatch.setattr(web_search, "_has_ddg", lambda: True)
     monkeypatch.setattr(web_search, "_search_ddg", ddg)
@@ -833,7 +833,7 @@ async def test_inflight_search_keeps_original_fallback_policy(monkeypatch):
     monkeypatch.setattr(
         deepseek_web.httpx,
         "AsyncClient",
-        lambda **kw: original(transport=httpx.MockTransport(handle), **kw),
+        lambda **kw: original(**kw | {"transport": httpx.MockTransport(handle)}),
     )
     monkeypatch.setattr(web_search, "_has_ddg", lambda: True)
     monkeypatch.setattr(web_search, "_search_ddg", unexpected)

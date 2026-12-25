@@ -10,13 +10,14 @@ import uvicorn
 from starlette.types import ASGIApp
 
 from kohakuterrarium.serving.page_socket import PageSocket
+from kohakuterrarium.serving.quiet_server import QuietServer
 from kohakuterrarium.utils.host_api import announce, withdraw
 
 _START_SECONDS = 10
 _DRAIN_SECONDS = 2
 
 
-class _Server(uvicorn.Server):
+class _Server(QuietServer):
     """A second server in the process; the first one keeps the signal handlers."""
 
     @contextmanager

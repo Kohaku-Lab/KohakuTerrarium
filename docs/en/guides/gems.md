@@ -76,7 +76,8 @@ decides the usual times:
 It also wakes when
 
 - a session it started, or chose to watch, ends its turn, fails or asks something;
-- an entry of its list is due, or a time it chose itself;
+- an entry of its list is due, or a time it chose itself. Say when in your own words: once, daily, on
+  weekdays, every Monday and Thursday, on the 5th or on the last day of each month;
 - you put something on its list: about a minute later, once for several entries. While it
   rests, it reads them when the rest is over;
 - a creature writes to it. Every creature sees your Gems in `group_status` and
@@ -92,7 +93,9 @@ and then at the usual times.
 lets it sleep until the next morning. When you say it in the morning, before its first wake,
 it sleeps through that day too.
 
-Wakes that found nothing are one line in the diary, which opens to each of them. A wake that
+An entry of the diary tells what is new since the one before; the one of Sunday evening looks
+back at the week. What still waits for your decision stands above the diary, and a click opens
+the card. Wakes that found nothing are one line of their day, which opens to each of them. A wake that
 ran commands belongs there only when no commit, branch or file of the projects is newer than
 the wake.
 
@@ -208,6 +211,12 @@ each Gems that had it gets one of KT's pictures. Live2D models cannot be used ye
 
 ## How it tells you
 
+Too much, or the wrong things? Say so in its chat: "nothing about the blog, only money and
+discounts". It keeps that, for messages, cards and diary.
+
+One matter is one message, also when it is a card that waits for your yes: a new version of a
+card you have not answered yet takes the place of the old one without a second message.
+
 What a Gems found out always stands in its diary. While KT is open or in the tray, a
 result also rings as a notification of the app on every device that allows them; a
 click opens the Gems. A phone gets them [while KT is closed there](use-from-outside.md#notifications-while-kt-is-closed)
@@ -269,6 +278,10 @@ Messages that come close together get one answer. In a place that is `mine` your
 waits until nothing has come for 2 seconds, and longer while you are typing; a group is
 collected for 10 seconds. The app shows that it is typing from the moment it starts
 to work; in a group only when somebody has spoken to it.
+
+In a place that is `mine` you see the answer while it is written. Discord shows a message that
+grows without ringing; the complete answer takes its place and rings. Telegram and QQ can do this
+in the private chat only. `--typing off` turns it off together with the sign that it is typing.
 
 What you write while KT is off is read when it starts. When the model is away, the bot
 says so once and answers as soon as it is back. Pictures it makes come with its
@@ -349,6 +362,9 @@ Places, who is heard and `kt gems chat` work as in Discord. What differs:
   where that is switched on: in a private chat you do that in the profile of the bot
   (**允许主动发消息**), in a group its owner or an admin opens the bot in the list of members on
   a phone (**机器人主动在群聊内发言**).
+- **One message still arrives in a private chat when it is not.** QQ takes one on the day of
+  your last words, one until the third day after, one until the seventh and one until the
+  thirtieth. When there is more, that message says so.
 - **What cannot be sent waits in KT.** The settings of your Gems and `kt gems chat` say how
   many messages wait and why, and your Gems knows it. They go out in one message after the
   next message there, or as soon as it is switched on; what is older than ten minutes says
@@ -357,7 +373,8 @@ Places, who is heard and `kt gems chat` work as in Discord. What differs:
   read all of them, at the same place on a phone.
 - What you write while KT is off is not kept by QQ: write it again.
 - Pictures and stickers appear as pictures, videos up to 30 MB as videos, everything else up
-  to 200 MB as a file. Voice messages come with the words QQ has understood. A bot cannot put
+  to 200 MB as a file. Voice messages come with the words QQ has understood, and as sound for a
+  model that hears. A bot cannot put
   reactions on messages in QQ.
 - A bot has one reader. Use one that no other program uses.
 

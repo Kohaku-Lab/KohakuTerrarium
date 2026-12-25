@@ -60,6 +60,7 @@ import {
 } from "@/features/chat/store/commandResults"
 import { noteDelivery } from "@/features/chat/store/channelDelivery"
 import { channelRow } from "@/features/chat/store/channelRow"
+import { continuedRows, placesOfParts } from "@/features/chat/store/continuedRows"
 import {
   channelMessageId,
   forgetUnsure,
@@ -641,7 +642,8 @@ function _indexMsgToolsInto(idx, msg) {
 /** What identifies ``part`` in both the shown and the stored form of a row, or null. */
 function _partKey(part) {
   if (part?.type === "tool" && part.jobId) return `job:${part.jobId}`
-  return part?.id != null ? `id:${part.id}` : null
+  const id = part?.loggedId ?? part?.id
+  return id != null ? `id:${id}` : null
 }
 
 /** Index in ``longer`` of the whole text that ``shown`` begins with the end of, or -1. */
@@ -699,26 +701,46 @@ function _extendRowUpward(row, fresh) {
   if (keys.size) row._historyKeys = [...keys]
 }
 
+/** Drop what `old` has and `fresh` has not, apart from the names in `keep`. */
+function _dropRest(old, fresh, keep = []) {
+  for (const name of Object.keys(old)) {
+    if (!(name in fresh) && !keep.includes(name)) delete old[name]
+  }
+}
+
 /** Reuse the previous message object (and matching per-part objects)
- * when a rebuild produces a message with the same id, so ChatMessage
- * props keep their identity across resyncs and Vue can skip whole
- * re-renders of unchanged messages. */
-function _mergeMessageInPlace(oldMsg, freshMsg) {
+ * when a rebuild produces the same message, so ChatMessage props keep
+ * their identity across resyncs and Vue can skip whole re-renders of
+ * unchanged messages. A part keeps the id it is drawn under; `loggedId`
+ * is the one the log gives it. Of a `live` row only what the log says stays. */
+function _mergeMessageInPlace(oldMsg, freshMsg, { live = false } = {}) {
   const freshParts = Array.isArray(freshMsg.parts) ? freshMsg.parts : null
   if (freshParts && Array.isArray(oldMsg.parts)) {
     const partById = new Map()
     for (const p of oldMsg.parts) if (p?.id != null) partById.set(p.id, p)
-    for (let i = 0; i < freshParts.length; i++) {
+    const places = placesOfParts(oldMsg.parts)
+    const partByPlace = new Map(oldMsg.parts.map((part, i) => [places[i], part]))
+    const used = new Set()
+    placesOfParts(freshParts).forEach((place, i) => {
       const fp = freshParts[i]
-      const op = fp?.id != null ? partById.get(fp.id) : undefined
-      if (op && op !== fp) {
-        Object.assign(op, fp)
-        freshParts[i] = op
+      if (!fp) return
+      const op = (fp.id != null && partById.get(fp.id)) || partByPlace.get(place)
+      if (!op || op === fp || op.type !== fp.type || used.has(op)) return
+      used.add(op)
+      const { id } = op
+      if (live) _dropRest(op, fp, ["id"])
+      Object.assign(op, fp)
+      if (id !== fp.id) {
+        op.loggedId = fp.id
+        if (id == null) delete op.id
+        else op.id = id
       }
-    }
+      freshParts[i] = op
+    })
   }
   // Output shown before the log held any belongs to the live stream, which adds it again.
   if (!freshParts) delete oldMsg.parts
+  if (live) _dropRest(oldMsg, freshMsg)
   Object.assign(oldMsg, freshMsg)
 }
 
@@ -1738,6 +1760,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
         contentParts: normalized.contentParts,
         rawContent: normalized.rawContent,
         eventId: evt.pending_id || evt.request_id || undefined,
+        writtenBy: evt.written_by || "",
         way: evt.way,
         timestamp: "",
         locator:
@@ -1776,6 +1799,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
         eventId: evt.pending_id || evt.request_id || undefined,
         turnIndex: typeof evt?.turn_index === "number" ? evt.turn_index : null,
         injectedMidTurn: true,
+        writtenBy: evt.written_by || "",
         timestamp: "",
       }
       addHistoryKey(injected, evt)
@@ -6576,9 +6600,9 @@ const _chatStoreOptions = {
 
     /**
      * Replace a tab's message array wholesale — the single choke point
-     * every rebuild goes through. Reuses previous message/part objects
-     * by id so component props keep their identity, then refreshes the
-     * per-tab lookup indexes.
+     * every rebuild goes through. Reuses previous message/part objects,
+     * also those of the live stream that the log now holds, so component
+     * props keep their identity, then refreshes the per-tab lookup indexes.
      */
     _setMessages(tab, next) {
       const holds = this.unsavedByTab[tab] ? next?.findLast(isSavingNote) : null
@@ -6587,11 +6611,13 @@ const _chatStoreOptions = {
       if (Array.isArray(prev) && Array.isArray(next)) {
         const byId = new Map()
         for (const m of prev) if (m?.id != null) byId.set(m.id, m)
+        const continued = continuedRows(prev, next)
         for (let i = 0; i < next.length; i++) {
           const fresh = next[i]
-          const old = fresh?.id != null ? byId.get(fresh.id) : undefined
+          const same = fresh?.id != null ? byId.get(fresh.id) : undefined
+          const old = same ?? continued.get(i)
           if (old && old !== fresh) {
-            _mergeMessageInPlace(old, fresh)
+            _mergeMessageInPlace(old, fresh, { live: !same })
             next[i] = old
           }
         }

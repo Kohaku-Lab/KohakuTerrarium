@@ -306,6 +306,9 @@ class _CatalogIntrospect:
     def builtin_schema(self, kind: str) -> dict:
         return _catalog_introspect.builtin_schema(kind)
 
+    def plugin_schema(self, name: str, module: str | None = None) -> dict | None:
+        return _catalog_introspect.plugin_schema(name, module)
+
     def custom_schema(self, *args, **kwargs) -> dict:
         return _catalog_introspect.custom_schema(*args, **kwargs)
 

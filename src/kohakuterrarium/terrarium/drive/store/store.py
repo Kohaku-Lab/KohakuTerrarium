@@ -79,6 +79,7 @@ from kohakuterrarium.utils.file.computer import (
 )
 from kohakuterrarium.utils.file.hold import FileHold
 from kohakuterrarium.utils.file.look import file_key
+from kohakuterrarium.utils.file.share import journal_mode
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -507,7 +508,7 @@ class SqliteDriveRepository(BaseDriveRepository):
         # Validation must precede WAL or DDL so unsupported stores remain untouched.
         conn.execute(f"PRAGMA busy_timeout = {self._busy_timeout_ms}")
         self._validate_existing_schema(conn)
-        conn.execute("PRAGMA journal_mode = WAL")
+        conn.execute(f"PRAGMA journal_mode = {journal_mode(self._path)}")
         conn.executescript(DRIVE_SCHEMA)
         conn.execute(
             "INSERT OR IGNORE INTO drive_meta(key, value) VALUES('schema_version', ?)",

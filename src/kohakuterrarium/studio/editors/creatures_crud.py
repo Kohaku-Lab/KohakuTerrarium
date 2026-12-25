@@ -89,11 +89,14 @@ def render_creature(
     return {"config.yaml": config, "prompts/system.md": prompt}
 
 
-def fork_creature(creatures_dir: Path, name: str, source: Path) -> Path:
+def fork_creature(
+    creatures_dir: Path, name: str, source: Path, *, lay_in: Path | None = None
+) -> Path:
     """Copy the creature folder ``source`` into the workspace as ``name``.
 
     A relative ``base_config`` would break once moved, so it is rewritten to
-    the reference (``@pkg/...``) or absolute path of what it pointed at.
+    the reference (``@pkg/...``) or absolute path of what it pointed at, seen from
+    ``lay_in`` when ``source`` is itself a copy of the creature there.
     """
     name = sanitize_name(name)
     creature_dir = creatures_dir / name
@@ -116,7 +119,7 @@ def fork_creature(creatures_dir: Path, name: str, source: Path) -> Path:
     patch: dict = {"name": name}
     base = load_creature_file(cfg_path).get("base_config")
     if isinstance(base, str) and base and not base.startswith("@"):
-        target = (source / base).resolve()
+        target = ((lay_in or source) / base).resolve()
         if not Path(base).is_absolute() and target.exists():
             patch["base_config"] = package_ref(target) or str(target)
     save_creature_merged(cfg_path, patch)

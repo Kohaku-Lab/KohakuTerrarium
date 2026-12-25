@@ -711,6 +711,20 @@ WORDS = {
         "모델 서비스가 응답하지 않을 때: 그만 시도",
         "wenn der Dienst eines Modells nicht antwortet: nicht mehr versuchen",
     ),
+    "open sounds and videos": (
+        "開啟聲音與影片",
+        "打开声音和视频",
+        "音声と動画を開く",
+        "소리와 동영상 열기",
+        "Töne und Videos öffnen",
+    ),
+    "download what opens every kind of sound and video, where the creature runs": (
+        "在生物執行的電腦上下載能開啟各種聲音與影片的元件",
+        "在生物运行的电脑上下载能打开各种声音和视频的组件",
+        "クリーチャーが動くコンピューターに、あらゆる音声と動画を開くためのものをダウンロードする",
+        "크리처가 실행되는 컴퓨터에 모든 소리와 동영상을 여는 구성 요소 다운로드",
+        "auf dem Computer der Kreatur herunterladen, was alle Töne und Videos öffnet",
+    ),
     "do not answer it": (
         "不回覆它",
         "不回复它",

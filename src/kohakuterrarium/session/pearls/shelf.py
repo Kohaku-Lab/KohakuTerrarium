@@ -138,6 +138,7 @@ def _row(folder: Path, creature: str, pearl: dict[str, Any]) -> dict[str, Any]:
         "version_id": newest["version_id"],
         "made_at": newest["made_at"],
         "made_by": pearl["versions"][0].get("made_by"),
+        "by": pearl["versions"][0].get("by") or "",
         "media_type": newest.get("media_type"),
         "artifact": newest["artifact"],
         "in_chat": in_chat(pearl),

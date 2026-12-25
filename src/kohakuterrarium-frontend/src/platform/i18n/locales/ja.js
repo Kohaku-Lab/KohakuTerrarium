@@ -122,7 +122,7 @@ export default {
   "indexBuild.cancelled": "構築をキャンセルしました。",
   "indexBuild.disconnected": "構築完了前に接続が切れました。",
 
-  "registry.editFilesTitle": ({ name }) => `ファイルを編集: ${name}`,
+  "registry.editFilesTitle": ({ name }) => `ファイルを編集：${name}`,
   "registry.editFilesCount": ({ n }) => `${n} 個の編集可能ファイル`,
   "registry.editPickFile": "左側のファイルを選んで編集してください。",
   "registry.editUnsaved": "未保存の変更",
@@ -155,7 +155,7 @@ export default {
   "advanced.colMtime": "更新日時",
   "advanced.colActions": "操作",
   "advanced.download": "ダウンロード",
-  "advanced.editTitle": ({ name }) => `設定を編集: ${name}`,
+  "advanced.editTitle": ({ name }) => `設定を編集：${name}`,
   "advanced.newFileHint": "このファイルはまだありません。保存すると作成されます。",
   "advanced.saved": ({ name }) => `${name} を保存しました`,
   "advanced.notExist": "（未作成）",
@@ -321,7 +321,7 @@ export default {
   "settings.mcp.added": "MCP サーバー「{name}」を追加しました",
   "settings.mcp.addFailed": "MCP サーバーの追加に失敗しました",
   "settings.mcp.removed": "MCP サーバー「{name}」を削除しました",
-  "settings.mcp.editTitle": ({ name }) => `MCP サーバーを編集: ${name}`,
+  "settings.mcp.editTitle": ({ name }) => `MCP サーバーを編集：${name}`,
   "settings.mcp.nameImmutable":
     "サーバーは名前で区別されます。名前を変えるには、削除して追加し直してください。",
   "settings.mcp.argsHint": "空白区切りの引数です（シェルと同じ）。",
@@ -547,8 +547,9 @@ export default {
   "chat.clearConfirm": "会話のコンテキストを消去しますか？チャット履歴はセッションに残ります。",
   "chat.attachmentTooLarge": "{name} は {size} で、添付の上限 {limit} を超えています。",
   "chat.given.picture": "このモデルは画像を見られません。{name} は名前と場所だけが届きます。",
-  "chat.given.sound":
-    "{name}：クリーチャーには名前と場所だけが届き、中身を直接見たり聞いたりはしません。",
+  "chat.given.sound": "{name}：このモデルは音を聞けません。名前、場所、長さ、音量が届きます。",
+  "chat.given.frames": "{name}：このモデルは動画を見られません。そこから取り出した画像が届きます。",
+  "chat.given.video": "{name}：このモデルは動画を見られません。名前、場所、長さが届きます。",
   "chat.given.pages": "{name}：長い PDF では、クリーチャーは必要なページだけを読みます。",
   "chat.given.rest": "{name}：クリーチャーには冒頭が届き、必要なら続きを読みます。",
   "chat.given.content": "{name}：クリーチャーには名前と場所が届き、必要なものを自分で開きます。",
@@ -858,7 +859,7 @@ export default {
     "「{name}」を完全に削除しますか？フォルダーとその中のすべてのファイルが削除されます。",
   "studio.dashboard.deletedMessage": "「{name}」を削除しました",
   "studio.dashboard.sourceManifest": "マニフェスト",
-  "studio.dashboard.sourcePackage": ({ name }) => `パッケージ: ${name}`,
+  "studio.dashboard.sourcePackage": ({ name }) => `パッケージ：${name}`,
   "studio.dashboard.readOnlyModule":
     "{source} で宣言されています。プールからクリーチャーに組み込んでください。",
 
@@ -1171,7 +1172,7 @@ export default {
     "スネークケースで書きます。クリーチャーの設定では plugins: の下にこの名前を書きます。",
   "studio.module.form.priority": "優先度",
   "studio.module.form.priorityHint":
-    "0～100。値が小さいほど pre-hook では先に、post-hook では後に実行されます。",
+    "0～100。値が小さいほど先に実行されます。呼び出しの前でも後でも同じです。",
   "studio.module.form.optionsSchema": "オプションスキーマ",
   "studio.module.form.optionsSchemaHint":
     "クリーチャーが `options:` の下で渡せるキーです。.py の隣に <name>.schema.json として保存され、クリーチャーエディターに各キーの入力欄が表示されます。",

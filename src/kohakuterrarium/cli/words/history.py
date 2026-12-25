@@ -95,7 +95,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "Search by meaning: build it again [r], leave it out [d], stop [Enter]? ": (
         "用意思搜尋：重新建立 [r]、不保留 [d]、停止 [Enter]？",
         "用意思搜索：重新建立 [r]、不保留 [d]、停止 [Enter]？",
-        "意味での検索：作り直す [r]、省く [d]、中止 [Enter]？ ",
+        "意味での検索：作り直す [r]、省く [d]、やめる [Enter]？ ",
         "뜻으로 검색: 새로 만들기 [r], 빼기 [d], 중단 [Enter]? ",
         "Suche nach Bedeutung: neu bauen [r], weglassen [d], aufhören [Enter]? ",
     ),
@@ -107,8 +107,8 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Abgebrochen. Die Sitzung wurde nicht geändert.",
     ),
     "Built from {events} events across {creatures} creatures. To find by words: {words}, by meaning: {meaning}": (
-        "由 {creatures} 個生物的 {events} 個事件建立。可以用文字找的：{words}，用意思找的：{meaning}",
-        "由 {creatures} 个生物的 {events} 个事件建立。可以用文字找的：{words}，用意思找的：{meaning}",
+        "由 {creatures} 隻生物的 {events} 個事件建立。可以用文字找的：{words}，用意思找的：{meaning}",
+        "由 {creatures} 只生物的 {events} 个事件建立。可以用文字找的：{words}，用意思找的：{meaning}",
         "クリーチャー {creatures} 体のイベント {events} 個から作りました。言葉で：{words} 件、意味で：{meaning} 件",
         "크리처 {creatures}마리의 이벤트 {events}개로 만들었습니다. 단어로: {words}개, 뜻으로: {meaning}개",
         "Gebaut aus {events} Ereignissen von {creatures} Kreaturen. Nach Wörtern: {words}, nach Bedeutung: {meaning}",

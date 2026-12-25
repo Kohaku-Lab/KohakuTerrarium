@@ -38,14 +38,35 @@ from kohakuterrarium.builtins.cli_rich.dialogs.module_picker.render import (
 )
 from kohakuterrarium.builtins.command_words.origins import said_origin
 from kohakuterrarium.builtins.ktui.words import reason_of, say
-from kohakuterrarium.builtins.module_words import ModuleWords
-from kohakuterrarium.core.agent.tools.enablement import switch_tool, tool_switch_state
-from kohakuterrarium.core.agent.tools.options import agent_tool_inventory
+from kohakuterrarium.builtins.module_words import ModuleWords, editor_kind
+from kohakuterrarium.core.agent.tools.enablement import switch_tool
+from kohakuterrarium.core.tools.switch import (
+    agent_tool_inventory,
+    native_tool_inventory,
+    subagent_inventory,
+    switch_subagent,
+)
 from kohakuterrarium.utils.language import system_language
-from kohakuterrarium.core.tools.switch import subagent_inventory, switch_subagent
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+
+def _entries(kind: str, tools: list[dict[str, Any]]) -> list[ModuleEntry]:
+    language = system_language()
+    return [
+        ModuleEntry(
+            type=kind,
+            name=tool["name"],
+            description=ModuleWords({**tool, "type": kind}, language).about,
+            schema=tool["option_schema"],
+            options=tool["values"],
+            enabled=tool["enabled"],
+            priority=None,
+            origin=said_origin(tool, say),
+        )
+        for tool in tools
+    ]
 
 
 class ModulePicker:
@@ -91,8 +112,6 @@ class ModulePicker:
             self._entries_by_type = {}
             return
         plugins: list[ModuleEntry] = []
-        natives: list[ModuleEntry] = []
-        tools: list[ModuleEntry] = []
         mgr = getattr(agent, "plugins", None)
         if mgr:
             for entry in mgr.list_plugins_with_options():
@@ -109,59 +128,13 @@ class ModulePicker:
                         priority=entry.get("priority"),
                     )
                 )
-        registry = getattr(agent, "registry", None)
-        helper = getattr(agent, "native_tool_options", None)
-        if registry is not None:
-            for name in sorted(registry.list_tools()):
-                tool = registry.get_tool(name)
-                if tool is None or not getattr(tool, "is_provider_native", False):
-                    continue
-                schema_fn = getattr(type(tool), "provider_native_option_schema", None)
-                try:
-                    schema = schema_fn() if callable(schema_fn) else {}
-                except Exception:
-                    schema = {}
-                values = helper.get(name) if helper and schema else {}
-                state = tool_switch_state(agent, name)
-                natives.append(
-                    ModuleEntry(
-                        type="native_tool",
-                        name=name,
-                        description=ModuleWords(
-                            {
-                                "type": "native_tool",
-                                "name": name,
-                                "description": getattr(tool, "description", ""),
-                            },
-                            system_language(),
-                        ).about,
-                        schema=schema or {},
-                        options=values or {},
-                        enabled=state["enabled"],
-                        priority=None,
-                        origin=said_origin(state, say),
-                    )
-                )
-            for entry in agent_tool_inventory(agent):
-                tools.append(
-                    ModuleEntry(
-                        type="tool",
-                        name=entry["name"],
-                        description=ModuleWords(
-                            {**entry, "type": "tool"}, system_language()
-                        ).about,
-                        schema=entry.get("option_schema", {}),
-                        options=entry.get("values", {}),
-                        enabled=entry.get("enabled", True),
-                        priority=None,
-                        origin=said_origin(entry, say),
-                    )
-                )
+        natives = _entries("native_tool", native_tool_inventory(agent))
+        tools = _entries("tool", agent_tool_inventory(agent))
         subagents = [
             ModuleEntry(
                 type="subagent",
                 name=entry["name"],
-                description=entry["description"],
+                description=ModuleWords(entry, system_language()).about,
                 enabled=entry["enabled"],
                 origin=entry["origin"]["label"],
             )
@@ -174,8 +147,6 @@ class ModulePicker:
                 m.name,
             )
         )
-        natives.sort(key=lambda m: m.name)
-        tools.sort(key=lambda m: m.name)
         self._entries_by_type = {
             "plugin": plugins,
             "native_tool": natives,
@@ -341,7 +312,7 @@ class ModulePicker:
         fields: list[ModuleFormField] = []
         for key, spec in entry.schema.items():
             spec = spec or {}
-            kind = spec.get("type", "string")
+            kind = editor_kind(spec)
             current = entry.options.get(key, spec.get("default"))
             value_text = _stringify(current, kind)
             options = (
@@ -355,7 +326,7 @@ class ModulePicker:
             )
             fields.append(
                 ModuleFormField(
-                    label=words.option(key, "label") or key,
+                    label=words.option(key, "label", spec) or key,
                     key=key,
                     kind=kind,
                     value=value_text,
@@ -364,7 +335,7 @@ class ModulePicker:
                         str(k): str(v)
                         for k, v in (spec.get("disabled_values") or {}).items()
                     },
-                    doc=words.option(key, "doc") or spec.get("doc") or "",
+                    doc=words.option(key, "doc", spec) or "",
                     minimum=spec.get("min"),
                     maximum=spec.get("max"),
                 )

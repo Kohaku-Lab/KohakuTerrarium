@@ -81,7 +81,7 @@ export default {
     "history.readingAfterUpdate": "更新後讀取一次你的工作階段：{done} / {total}",
     "history.readingFiles": "正在讀取你的工作階段：{done} / {total}",
     "history.damage.unreadable": "檔案已損壞，無法開啟。",
-    "history.damage.repairable": "檔案已損壞。恢復時會救回還能讀到的內容。",
+    "history.damage.repairable": "檔案已損壞。繼續時會救回還能讀到的內容。",
     "history.damage.download": "下載檔案",
   },
   "zh-CN": {
@@ -123,7 +123,7 @@ export default {
     "history.readingAfterUpdate": "更新后读取一次你的会话：{done} / {total}",
     "history.readingFiles": "正在读取你的会话：{done} / {total}",
     "history.damage.unreadable": "文件已损坏，无法打开。",
-    "history.damage.repairable": "文件已损坏。恢复时会救回还能读到的内容。",
+    "history.damage.repairable": "文件已损坏。继续时会救回还能读到的内容。",
     "history.damage.download": "下载文件",
   },
   ja: {

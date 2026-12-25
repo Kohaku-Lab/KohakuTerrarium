@@ -788,7 +788,7 @@ export default {
     "snake_case. Kreaturen führen diesen Namen unter plugins: auf.",
   "studio.module.form.priority": "Priorität",
   "studio.module.form.priorityHint":
-    "0–100. Niedrige Werte laufen vor einem Aufruf zuerst, danach zuletzt.",
+    "0–100. Niedrige Werte laufen zuerst, vor wie nach einem Aufruf.",
   "studio.module.form.optionsSchema": "Optionsschema",
   "studio.module.form.optionsSchemaHint":
     "Schlüssel, die eine Kreatur unter `options:` angeben darf. Gespeichert als <name>.schema.json neben der .py-Datei – der Kreatur-Editor zeigt für jeden Schlüssel ein Formularfeld.",
@@ -926,8 +926,9 @@ export default {
   "chat.attachmentTooLarge":
     "{name} ist {size} groß, mehr als die {limit}, die ein Anhang haben darf.",
   "chat.given.picture": "Dieses Modell sieht keine Bilder: Es bekommt Name und Ort von {name}.",
-  "chat.given.sound":
-    "{name}: Die Kreatur bekommt Name und Ort; sie sieht oder hört den Inhalt nicht selbst.",
+  "chat.given.sound": "{name}: Dieses Modell hört nicht; es bekommt Name, Ort, Länge und Lautheit.",
+  "chat.given.frames": "{name}: Dieses Modell sieht keine Videos; es bekommt Bilder daraus.",
+  "chat.given.video": "{name}: Dieses Modell sieht keine Videos; es bekommt Name, Ort und Länge.",
   "chat.given.pages": "{name}: Aus einem langen PDF liest die Kreatur die Seiten, die sie braucht.",
   "chat.given.rest": "{name}: Die Kreatur bekommt den Anfang und liest weiter, wo sie es braucht.",
   "chat.given.content": "{name}: Die Kreatur bekommt Name und Ort und öffnet, was sie braucht.",

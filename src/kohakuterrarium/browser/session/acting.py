@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any
 from kohakuterrarium.browser import results as fmt
 from kohakuterrarium.browser import snapshot as snap
 from kohakuterrarium.browser.actions.cover import COVER_JS, told_cover
+from kohakuterrarium.browser.actions.effect import Watch, watching
 from kohakuterrarium.browser.actions.find import Look, find_again
 from kohakuterrarium.browser.actions.kinds import Action
 from kohakuterrarium.browser.actions.parse import parse_actions
@@ -187,6 +188,9 @@ class ActContext:
         told, controls = told_cover(found, (await self.look()).nodes)
         self.show(controls)
         return told
+
+    async def watch(self, ref: str | None) -> Watch | None:
+        return await watching(ref, self)
 
     async def open(self, url: str) -> str:
         return await self._session._open_in(self._tab, url)

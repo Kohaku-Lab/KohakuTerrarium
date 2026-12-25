@@ -171,6 +171,8 @@ export function historyRow(session) {
     projectName: projectLabel(session?.project),
     preview,
     lastUser,
+    // Who wrote that, when it was not the reader.
+    lastUserBy: session?.given?.asked ? session.given.by : "",
     lastReply,
     turns: session?.turn_count || 0,
     node: originNode(session),

@@ -24,6 +24,7 @@ from kohakuterrarium.builtins.plugin_catalog import resolve_plugin_specs
 from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
 from kohakuterrarium.core.agent.mcp import CALL_TOOLS, register_mcp_tools
 from kohakuterrarium.core.agent.missing_folder import tell_missing_folder
+from kohakuterrarium.core.agent.model_room import tell_long_message
 from kohakuterrarium.core.agent.prompt.fit import PromptFit, fitted_sections
 from kohakuterrarium.core.agent.tools.told import record_told
 from kohakuterrarium.core.budget import IterationBudget
@@ -382,6 +383,7 @@ class AgentInitMixin:
         self.controller = self._create_controller()
         self.controller.before_llm_request = getattr(self, "before_model_request", None)
         self.controller.before_send = getattr(self, "open_system_prompt", None)
+        self.controller.given.tell_long = partial(tell_long_message, self)
         self.controller.request_tools = getattr(self, "request_tools", None)
         self.controller.record_told = partial(record_told, self)
         if getattr(self, "plugins", None):

@@ -27,7 +27,8 @@ tags:
 - **自己加一隻**：按 **生物** 旁的 **+**。再告訴其中一隻另一隻是來做什麼的，它們可以寫訊息給對方。
 - **讓它們在同一個頻道裡說話**：按 **頻道** 旁的 **+**，把兩隻都加進去。一隻說的話另一隻聽得到，你也可以在裡面說話。
 
-想要每次都能直接開始的團隊，選 **新工作階段** → **一個團隊**，或像下面那樣寫一份配方。兩隻大約用掉一隻的兩倍 Token：
+想再次用這個團隊開始，就在左欄的工作階段上按右鍵 → **儲存這個團隊…**：之後它會出現在 **新工作階段** → **一個團隊**，
+也在 Studio 裡。也可以像下面那樣寫一份配方。兩隻大約用掉一隻的兩倍 Token：
 分工不同時才值得，例如一隻寫、一隻檢查。
 
 ## 在哪裡設定
@@ -219,7 +220,7 @@ async with Terrarium() as engine:
     # result.delta_kind == "merge"
 ```
 
-`connect()` 連起兩張圖時，會把它們合成一張：共用的東西合在一起，工作階段也合成一份（`parent_session_ids` 記著它從哪裡來），新加入的生物開始聽頻道。`disconnect()` 可能把圖分成兩張，這時兩邊各有一份原來的對話。可以執行的例子：[`examples/code/terrarium_hotplug.py`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/code/terrarium_hotplug.py)。
+`connect()` 連起兩張圖時，會把它們合成一張：共用的東西合在一起，工作階段也合成一份（`parent_session_ids` 記著它從哪裡來），新加入的生物開始聽頻道。`disconnect()` 讓一隻生物不再聽到另一隻，頻道的其他聽眾照常聽到。它可能把圖分成兩張，這時兩邊各有一份原來的對話。可以執行的例子：[`examples/code/terrarium_hotplug.py`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/code/terrarium_hotplug.py)。
 
 合併後的工作階段保留使用者取的名稱。兩邊都沒有或都有時，沿用 `into` 所指生物的工作階段名稱；沒有給 `into` 時，沿用生物較多的那個，再看哪個較早開始。
 

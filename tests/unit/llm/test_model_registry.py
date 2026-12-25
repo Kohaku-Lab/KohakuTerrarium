@@ -764,6 +764,22 @@ class TestDiskCache:
 
         asyncio.run(main())
 
+    def test_a_copy_that_comes_later_is_found(self, monkeypatch, tmp_path):
+        """Another process saves the catalog after this one asked in vain."""
+        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
+        path = model_registry.disk_cache_path()
+        assert model_registry.known_model("words-only") is None
+        assert not path.parent.exists()
+        path.parent.mkdir(parents=True)
+        path.write_text("{not json")
+        assert model_registry.known_model("words-only") is None
+        entry = {"input_modalities": ["text"]}
+        path.write_text(
+            json.dumps({"fetched_at": time.time(), "models": {"words-only": entry}})
+        )
+        known = model_registry.known_model("words-only")
+        assert known.input_modalities == ("text",)
+
     def test_unknown_shape_is_ignored(self, monkeypatch, tmp_path):
         """A payload from a future format yields an empty index, not a crash."""
         monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))

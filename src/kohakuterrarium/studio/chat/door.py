@@ -12,6 +12,7 @@ from typing import Any
 
 from kohakuterrarium.errors import InvalidRequestError, KTError, NotFoundError
 from kohakuterrarium.llm.profiles.api_keys import save_api_key, stored_key
+from kohakuterrarium.modules.chat_app.abilities import STREAM
 from kohakuterrarium.modules.chat_app.base import (
     ChatAccount,
     ChatApp,
@@ -272,6 +273,30 @@ class ChatDoor:
             reply_to=reply_to,
         )
         return True
+
+    def readers(self) -> list[Place]:
+        """The user's own places that can show an answer while it is written."""
+        return [
+            place
+            for place in self.record.mine()
+            if place.shows_typing
+            and place.link in self._wires
+            and STREAM in self.app_of(place).can
+        ]
+
+    def writes(self, text: str) -> None:
+        """An answer to the user is written so far; ``say`` completes it."""
+        for place in self.readers():
+            delivery = self._wires[place.link].deliveries.get(place.key)
+            if delivery is not None:
+                shown = self._without_stickers(text, [place.key], user=False)[0]
+                delivery.writes(shown)
+
+    def wrote(self) -> None:
+        """No answer is being written any more."""
+        for wire in self._wires.values():
+            for delivery in wire.deliveries.values():
+                delivery.leave_off()
 
     def _without_stickers(
         self, text: str, places: list[str], *, user: bool

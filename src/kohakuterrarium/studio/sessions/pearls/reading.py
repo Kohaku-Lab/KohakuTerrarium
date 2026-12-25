@@ -32,13 +32,14 @@ async def pearl_of(
     goes on with the session, and ``away`` says that it is not connected.
     """
     found = await asyncio.to_thread(pearl_of_file, path, creature, pearl_id)
-    running = await _running(service, path, found["creature"])
+    running = await running_as(service, path, found["creature"])
     away = "" if running else await away_machine(service, path)
     machine = await asyncio.to_thread(owner_of, path)
     return found | {"running": running, "machine": machine, "away": bool(away)}
 
 
-async def _running(service: Any, path: Path, creature: str) -> dict[str, str] | None:
+async def running_as(service: Any, path: Path, creature: str) -> dict[str, str] | None:
+    """The ``session`` and ``creature`` ids of a creature of the session at ``path`` that runs."""
     if (found := await where_running(service, path)) is None:
         return None
     for one in await service.list_creatures():
@@ -123,6 +124,7 @@ __all__ = [
     "pearl_file_of",
     "pearl_of",
     "pearl_text_of",
+    "running_as",
     "saved_as",
     "source_of",
     "stamp_of",
