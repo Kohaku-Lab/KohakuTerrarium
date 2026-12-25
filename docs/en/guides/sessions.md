@@ -541,6 +541,9 @@ server for each user, so every browser, the phone and the terminal UI show the s
 The list of `kt resume` follows them too, and so does what a Gems sees. When a pinned session
 is merged into another one, that one is pinned.
 
+The conversations in which Studio [raises a creature](raising-creatures.md) are in none of these lists and
+in no search; the same eye in **History** shows them too.
+
 ## Going on from the middle
 
 The branch button under an answer copies the session up to that answer into a new one and

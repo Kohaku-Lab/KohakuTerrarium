@@ -12,7 +12,7 @@
       <section class="kt-v2-card p-5 tight:p-4">
         <h2 class="kt-text-micro uppercase tracking-wider text-warm-500 mb-3">{{ t("shell.stats.storage") }}</h2>
         <div class="grid grid-cols-4 lt-lg:grid-cols-2 narrow:grid-cols-2 gap-4">
-          <Metric :label="t('shell.stats.savedSessions')" :value="diskLoading ? SOON : String(disk.count ?? 0)" />
+          <Metric :label="t('shell.stats.savedSessions')" :value="sessionStatsLoading ? SOON : String(sessionStats.count ?? 0)" />
           <Metric :label="t('shell.stats.sessionData')" :value="diskLoading ? SOON : formatBytes(disk.session_bytes ?? 0)" />
           <Metric v-if="disk.old_bytes" :label="t('shell.stats.oldFiles')" :value="formatBytes(disk.old_bytes)" />
           <Metric v-if="disk.search_bytes" :label="t('shell.stats.searchIndexes')" :value="formatBytes(disk.search_bytes)" />

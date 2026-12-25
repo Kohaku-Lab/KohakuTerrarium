@@ -262,6 +262,7 @@ Query 参数：
 | `gems` | bool | `true` | `false` 会略过 Gems 自己住的会话。 |
 | `refresh` | bool | `false` | 强制重建索引。 |
 | `hidden` | bool | `true` | `false` 会略过用户隐藏、而且没有在运行也没有在提问的会话。 |
+| `studio` | bool | `false` | `true` 也列出 Studio 养生物用的会话。 |
 | `pinned_first` | bool | `false` | 置顶的会话排在前面，其中的顺序照要求的排序。 |
 | `project` | str | （无） | 只列这个项目 id 的会话（见 [项目](#项目-projects)）；`none` = 没有工作文件夹的会话。 |
 
@@ -292,7 +293,7 @@ Side effect：索引在第一次请求或 30 秒过后会重建。
 
 有 `search` 时，回应带有 `unread`：还有几个会话说过的话没有读过；用 `read=true` 再问，直到它是 0。因为说过的话而找到的行带有 `said`：`{"text", "agent", "turn"}`，也就是那个地方，否则是 `null`。
 
-`hidden=false` 时，响应带有 `hidden`：因此略过了几个会话。
+响应的 `hidden` 是符合、但被略过的会话有几个：没有 `studio=true` 时是 Studio 的，`hidden=false` 时再加上用户隐藏的。项目、`stats` 和 `choices` 一律不算 Studio 的会话。
 
 ### `GET`、`PUT /api/sessions/marks`
 
@@ -331,7 +332,7 @@ Side effect：索引在第一次请求或 30 秒过后会重建。
 `id`、`conversation_id`、`runtime_id`、`saved_name`、`config_name`、`type`、
 `status`、`is_live`、`pwd`、`node_id`、`creatures`、`last_active` 和 `project`
 （`{"id", "name", "above"}` 或 `null`，规则与 `GET /api/sessions` 相同），还有 `kept_by`：
-Gems 自己住的会话是 `{"kind": "gem", "id"}`，其他是 `null`；`GET /api/sessions` 的行也有。那里的行还有 `studio`：Studio 养生物用的会话是 `{"creature", "folder", "part", "now"}`，`part` 是 `trial` 或 `keeper`，`now` 表示 Studio 正在用它继续；其他是 `null`。清单用 `title`、`summary`、`preview`（最先说的话）里第一个有内容的称呼会话，与 `GET /api/sessions` 相同，都没有就用 `config_name`。运行中的行另有 `turn`（`state`、
+Gems 自己住的会话是 `{"kind": "gem", "id"}`，其他是 `null`；`GET /api/sessions` 的行也有。那里的行还有 `studio`：Studio 养生物用的会话是 `{"creature", "folder", "part", "now"}`，`part` 是 `trial`、`keeper` 或 `compared`，`now` 表示 Studio 正在用它继续；其他是 `null`。清单用 `title`、`summary`、`preview`（最先说的话）里第一个有内容的称呼会话，与 `GET /api/sessions` 相同，都没有就用 `config_name`。运行中的行另有 `turn`（`state`、
 `started_at`、`ended_at`、`creature`，以及正在执行的工具或子代理名称 `job`，没有时为
 `null`；状态不明时整个为 `null`）、`waiting`（正在等用户回答的生物名称）与 `asks`（各自的问题：
 `creature`、`id`、`tool` 和 `subagent`（不是工具审批时为空），以及 `text`，即调用或问题的第一行，

@@ -8,7 +8,6 @@ import os
 from collections.abc import Callable, Iterable
 from datetime import datetime, timezone
 from functools import partial
-from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.errors import (
@@ -38,8 +37,7 @@ from kohakuterrarium.studio.persistence.projects.store import (
 )
 from kohakuterrarium.studio.persistence.session_index.only import Only
 from kohakuterrarium.studio.persistence.session_index.store import SessionIndex
-from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
-from kohakuterrarium.studio.raising.record import Records, studio_folder
+from kohakuterrarium.studio.raising.record import studio_folder
 from kohakuterrarium.utils.file.look import one_look
 from kohakuterrarium.utils.logging import get_logger
 
@@ -88,16 +86,11 @@ def _viewer(
     """Makes the view of a projects document over the sessions as they are now.
 
     The folders in which Gems live, creatures are tried and installed packages are kept
-    are no projects, and the conversations Studio keeps for itself are no work in one.
+    are no projects.
     """
-    kept = frozenset(
-        normalize_session_stem(Path(file))
-        for folder in index.folders
-        for file in Records.at(folder).sessions()
-    )
     made = partial(
         ProjectView,
-        groups=index.location_counts(Only(without=kept)),
+        groups=index.location_counts(),
         live=tuple(live),
         no_projects=[
             str(packages_dir()),

@@ -179,7 +179,7 @@ tags:
 
 | Route | Purpose | Takes |
 |---|---|---|
-| `GET /api/sessions` | List indexed sessions with search, sorting, facets, and pagination. | `?limit, offset, search, refresh, full_rescan, sort, order, status, config_type, node_id, project, after, before, creature, gems, read, hidden, pinned_first` |
+| `GET /api/sessions` | List indexed sessions with search, sorting, facets, and pagination. | `?limit, offset, search, refresh, full_rescan, sort, order, status, config_type, node_id, project, after, before, creature, gems, read, hidden, studio, pinned_first` |
 | `GET /api/sessions/choices` | What the list can be narrowed to: `oldest`, a time, and `creatures` by name. |  |
 | `POST /api/sessions/delete` | Delete these sessions one after the other, as `DELETE /{session_name}` does. | `?wait, operation` `{names*, artifacts}` |
 | `POST /api/sessions/deletion` | What deleting these sessions concerns, each with its parts on all machines. | `{names*}` |
@@ -730,7 +730,7 @@ tags:
 | `GET /api/persistence/history/{session_name}/history/{target}/detail` | Retrieve the full value for a saved or live-store history preview. | `?stream*, ref*, history_id*` |
 | `POST /api/persistence/resume/{session_name}/resume` | Resume a session once, for all who ask for it. | `?wait, operation` `{on_node, members, pwd, workspace_overrides, member_workspace_overrides, member_pwd_overrides, image_repair_confirmation, member_image_repair_confirmations}` |
 | `POST /api/persistence/resume/{session_name}/resume/preflight` | Inspect local session workspaces without creating a runtime. | `{on_node, members, pwd, workspace_overrides, member_workspace_overrides, member_pwd_overrides}` |
-| `GET /api/persistence/saved` | List indexed sessions with search, sorting, facets, and pagination. | `?limit, offset, search, refresh, full_rescan, sort, order, status, config_type, node_id, project, after, before, creature, gems, read, hidden, pinned_first` |
+| `GET /api/persistence/saved` | List indexed sessions with search, sorting, facets, and pagination. | `?limit, offset, search, refresh, full_rescan, sort, order, status, config_type, node_id, project, after, before, creature, gems, read, hidden, studio, pinned_first` |
 | `GET /api/persistence/saved/choices` | What the list can be narrowed to: `oldest`, a time, and `creatures` by name. |  |
 | `GET /api/persistence/saved/disk-usage` | What the caller's saved sessions take on the disk: files in use, old files, search, media. |  |
 | `GET /api/persistence/saved/left-files` | The files that sessions left behind and no saved session shows any more. |  |
@@ -810,8 +810,8 @@ tags:
 | `POST /api/studio/raise/creatures/{name}/open` |  | `{kind*}` |
 | `POST /api/studio/raise/creatures/{name}/restore` | Make files of the creature what they were then. | `{files*}` |
 | `POST /api/studio/raise/creatures/{name}/start-over` |  | `{kind*}` |
-| `POST /api/studio/raise/creatures/{name}/wake` | Send the trial now what one of its timers or schedules sends when it is due. | `{trigger*}` |
 | `POST /api/studio/raise/creatures/{name}/values` | Keep values for the `${VAR}` of its config in the key store of KT. | `{values*}` |
+| `POST /api/studio/raise/creatures/{name}/wake` | Send the trial now what one of its timers or schedules sends when it is due. | `{trigger*}` |
 | `POST /api/studio/raise/creatures/{name}/works-in` | Have the trial work in another folder. | `{folder*}` |
 | `GET /api/studio/raise/sessions/{session_id}` | The name its team would be saved under, and whether that is taken. |  |
 | `POST /api/studio/raise/sessions/{session_id}/creature` | Make a creature of one in the session, with a file of what was said. | `{creature_id*}` |

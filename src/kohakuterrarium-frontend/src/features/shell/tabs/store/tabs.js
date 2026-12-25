@@ -228,6 +228,7 @@ export const useTabsStore = defineStore("tabs", {
       const search = tab?.search || ""
       if (search) {
         tab.search = ""
+        delete tab.studio
         this._dirty()
       }
       return search
@@ -261,8 +262,10 @@ export const useTabsStore = defineStore("tabs", {
           this.byId[spec.id].project = spec.project
           this.byId[spec.id].projectRequest = (this.byId[spec.id].projectRequest || 0) + 1
         }
-        if (["saved-sessions", "pearls", "session-viewer"].includes(spec.kind) && spec.search)
+        if (["saved-sessions", "pearls", "session-viewer"].includes(spec.kind) && spec.search) {
+          if (spec.studio) this.byId[spec.id].studio = true
           this.byId[spec.id].search = spec.search
+        }
         if (spec.kind === "catalog" && spec.view) {
           this.byId[spec.id].view = spec.view
           this.byId[spec.id].machine = spec.machine || ""

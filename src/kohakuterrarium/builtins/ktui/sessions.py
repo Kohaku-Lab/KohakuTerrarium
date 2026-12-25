@@ -73,7 +73,8 @@ def session_dir() -> Path:
 def saved_sessions(limit: int | None = None) -> list[SavedEntry]:
     """The sessions, those the user pinned and then the newest first: what each is about, who
     and how far, on which other machine, when. One that was merged into another is found under
-    that one. Those put away come last and ``apart``. ``limit`` is for each of the two. Blocking.
+    that one. Those put away come last and ``apart``, those of Studio not at all. ``limit`` is for
+    each of the two. Blocking.
     """
     with one_look():
         return _saved_sessions(limit)
@@ -186,7 +187,8 @@ def saved_name(session: str) -> str:
         said = (saved.shown, one_line(saved.shown, 60)) if saved else ()
         return wanted in map(_plain, said)
 
-    for row in listed([file for file in files if fits(entries.of(file))], files):
+    mine = entries.of_user(files)
+    for row in listed([file for file in mine if fits(entries.of(file))], files):
         parts = [saved for part in row.parts if (saved := entries.of(part))]
         about = next((one for one in parts if one.shown), None)
         if fits(about):
