@@ -422,7 +422,7 @@ def test_a_creature_is_raised_from_a_sentence(tmp_path, browser):
         )
         assert tablet.evaluate(TOO_SMALL) == []
         tablet.locator("[data-test=raise-compare-leave]").tap()
-        does.wait_for(state="visible", timeout=SHOWN)
+        tablet.locator("[data-test=raise-open-does]").wait_for(timeout=SHOWN)
         tablet.go_back()
         sentence.wait_for(timeout=SHOWN)
         tablet.go_back()
