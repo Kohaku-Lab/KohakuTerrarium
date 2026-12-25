@@ -23,6 +23,7 @@ tags:
 - [备份与搬家](back-up-and-move.md)：复制 KT、换新电脑，以及换了位置的文件夹。
 - [费用](cost.md)：一个会话花了多少，以及怎么少花一点。
 - [终端命令](terminal-commands.md)：一行命令安装、`kt-ui` 与它的启动画面、关掉终端后仍继续的会话。
+- [在脚本里使用 KT](scripts.md)：从 shell 脚本、CI、cron 或 PowerShell 交给生物一件任务，取得回答与退出码。
 - [终端界面](ktui.md)：ktui 的页面、按键与命令。
 
 <a id="编写"></a>
@@ -30,6 +31,7 @@ tags:
 ## 做生物，让它们工作
 
 - [配置文件](configuration.md)：依你想做的事，说明生物的配置文件怎么写。
+- [养一只生物](raising-creatures.md)：在 Studio 说出它要做什么、试用、说哪里不对，然后运行。
 - [做一只生物](creatures.md)：写提示词、选工具、子代理和模型，再分享给别人。
 - [生态瓶](terrariums.md)：让好几只生物一起工作：频道、输出接线，以及在运行中增加或减少成员。
 - [组合代数](composition.md)：用 `>>`、`&`、`|`、`*` 把 Agent 和函数串起来。

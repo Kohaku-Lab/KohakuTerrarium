@@ -281,13 +281,6 @@ WORDS = {
         "폴더 경로",
         "Der Pfad des Ordners",
     ),
-    "those of its rhythm": (
-        "照它的節奏",
-        "照它的节奏",
-        "リズムに従う",
-        "리듬에 따른 시간",
-        "die ihres Rhythmus",
-    ),
     "waiting for you": (
         "在等你",
         "在等你",

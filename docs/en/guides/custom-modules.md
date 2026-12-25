@@ -144,11 +144,27 @@ class MirrorTool(BaseTool):
   each connection and refuse it when that returns a reason. The service
   is absent while no sandbox is enabled.
 
+What depends on the arguments in another way is said by `touches`, for each call:
+
+```python
+class ReportTool(BaseTool):
+    def touches(self, args, context=None):
+        yield "read", args["template"]           # or "write"
+        yield "url", f"https://{args['site']}/"
+        yield "command", ["pandoc", args["template"]]
+```
+
+`"command"` is a program the tool starts on this computer without the
+`subprocess_runner` service, `"program"` one it starts in a container or on another
+computer. A tool that starts programs through `subprocess_runner` need not name them. What a
+tool leaves out, no rule holds; the settings list tools that declare nothing below the
+switch of the sandbox.
+
 The declarations add to the sandbox's built-in name tables, which gate
 `web_fetch` and `web_search` by name. Any other tool that declares none
 of them is not gated on the network axis. A
 `@kt.tool` function takes the same names as keyword arguments:
-`@kt.tool(url_arguments=["url"])`.
+`@kt.tool(url_arguments=["url"])`, and `touches=` as a function of the arguments.
 
 ### Use by limited accounts
 
@@ -537,7 +553,8 @@ class MyChat(ChatApp):
   again. `key` stays the same for the same message.
 - `message.last` and `message.last_at` are the last message of somebody who is heard there and
   its time, for an app that takes answers only for a while.
-- `history()` is optional. Without it a message whose arrival is unclear is sent again.
+- `history()` is optional. Without it a message whose arrival is unclear is sent again, and
+  without `confirms` as well the user is told that what is written while KT is off is lost.
 - `confirms = True` is for apps that keep a message until the bot confirms it: KT asks
   `receive()` for the next event only when it has stored the last one, so confirm a
   message when your generator goes on after its `yield`.

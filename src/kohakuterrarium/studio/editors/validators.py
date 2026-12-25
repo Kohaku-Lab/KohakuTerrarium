@@ -16,7 +16,7 @@ from pydantic import (
 )
 
 from kohakuterrarium.core.config.check.creature import needs_more
-from kohakuterrarium.mcp.entry.shapes import server_entries
+from kohakuterrarium.core.config.mcp_shapes import server_entries
 
 
 def _server_list(value: Any) -> Any:

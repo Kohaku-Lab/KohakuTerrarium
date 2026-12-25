@@ -20,8 +20,8 @@
       </div>
       <div class="flex-1 min-h-0 flex">
         <main v-show="!narrow || tab !== 'parts'" class="min-w-0 min-h-0 flex flex-col" :class="wide ? 'flex-[2_1_0]' : 'flex-1'">
-          <div v-if="!narrow" class="shrink-0 h-12 px-3 flex items-center gap-2 min-w-0">
-            <Segments :options="sides" :model-value="side" :label="t('raise.what')" test-id="raise-side" @update:model-value="$emit('update:side', $event)">
+          <div v-if="!narrow" class="kt-pane shrink-0 h-12 px-3 flex items-center gap-2 min-w-0">
+            <Segments :options="sides" :model-value="side" :label="t('raise.what')" test-id="raise-side" class="shrink-0" @update:model-value="$emit('update:side', $event)">
               <template #after="{ option }"><SideMark :mark="marks[option.id]" /></template>
             </Segments>
             <span class="flex-1" />

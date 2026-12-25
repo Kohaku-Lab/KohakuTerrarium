@@ -6,6 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from kohakuterrarium.builtins.ktui.keys.state import KeyState
+from kohakuterrarium.builtins.ktui.words import many, say
 
 EVERYWHERE = "Everywhere"
 WRITING = "Writing"
@@ -96,6 +97,13 @@ def _free(s: KeyState) -> bool:
     return s.typing or s.paging or s.inside
 
 
+def _answer(s: KeyState) -> str:
+    if not s.elsewhere:
+        return "answer" if (s.waiting or s.stopped) and _free(s) else ""
+    more = many(s.elsewhere, "{n} in another session", "{n} in other sessions")
+    return f"{say('answer')} · {more}" if _free(s) else ""
+
+
 def _in_block(key: str, s: KeyState, word: str = "") -> str:
     return BLOCK[s.block].get(key, word) if s.inside else ""
 
@@ -165,11 +173,13 @@ def _step_back(s: KeyState) -> str:
         return "back"
     if s.editing:
         return "cancel the edit"
+    if s.answering:
+        return "do not answer it"
     return "clear" if s.draft else ""
 
 
 def _stop(s: KeyState) -> str:
-    base = s.typing and not (s.opened or s.editing or s.draft)
+    base = s.typing and not (s.opened or s.editing or s.answering or s.draft)
     return "stop" if base and s.stops else ""
 
 
@@ -196,7 +206,7 @@ KEYS = (
         "open what waits above the input",
         WAITING,
         (("f2", "answer"),),
-        _when("answer", lambda s: s.waiting > 0 and _free(s)),
+        _answer,
     ),
     Key(
         "alt+j",
@@ -245,7 +255,7 @@ KEYS = (
     ),
     Key(
         "x",
-        "remove the creature or the channel whose name it is on",
+        "remove the creature or the channel whose name is selected",
         GRAPH,
         (("x", "graph_remove"),),
         _can("remove", "remove"),
@@ -405,7 +415,7 @@ KEYS = (
     ),
     Key(
         "↑ ↓",
-        "the record above, below; on the newest one it follows what comes",
+        "the record above, below; on the newest one, new records are followed",
         DEBUG,
         (("up", "debug_up"), ("down", "debug_down")),
         page="debug",

@@ -1,10 +1,14 @@
 import "@/platform/i18n/accountsTexts"
 
 import { apiErrorDetail } from "@/platform/api/apiErrors"
-import { messages } from "@/platform/i18n/locales"
+import { withContact } from "@/platform/hosts/contact"
+import { hasText } from "@/platform/i18n/locales"
 
 /** Codes with the text of another one. */
 const SAME = { invitation_race: "invitation_invalid" }
+
+/** What only an administrator can do something about. */
+const ASK = new Set(["refusal.admin_only", "refusal.account_off"])
 
 function codeOf(detail) {
   if (Array.isArray(detail))
@@ -16,5 +20,6 @@ function codeOf(detail) {
 export function refusalText(err, t, fallback) {
   const detail = err?.response?.data?.detail
   const key = `refusal.${codeOf(detail)}`
-  return key in messages.en ? t(key, detail) : apiErrorDetail(err, fallback)
+  if (!hasText(key)) return apiErrorDetail(err, fallback)
+  return ASK.has(key) ? withContact(t(key, detail)) : t(key, detail)
 }

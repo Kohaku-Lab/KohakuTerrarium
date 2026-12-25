@@ -53,11 +53,12 @@ Positional：
 | `--mode` | `cli\|plain\|tui\|ktui\|none` | 配置的 I/O | `cli`：在滚动区里的 rich CLI。`tui`：全屏 TUI，recipe 的每只生物与每条频道各有一个标签页。`ktui`：`kt ui` 的前端。`plain`：输入一行行的文字、输出纯文本，不管配置写什么输入与输出；recipe 则由 root（或第一只生物）对话。不给这个选项或给 `none` 时不挂任何界面，由生物自己配置的输入与输出驱动，bot 与监听器需要这样。recipe 里的生物同样使用自己配置的输入，读终端的输入除外。不给选项、在终端里、且没有任何成员带触发器、启动提示或这样的输入时，由 root（或第一只生物）接收输入的文字，除非它自己的 `input` 不是终端类；要看整个团队就给模式。`none` 从不读终端。在终端里，`/exit` 或输入结束会结束运行；没有终端时见下文。 |
 | `--add` | 路径或包参照 | （无） | 在同一个图里多加一只生物；和用户加入的其他生物一样是特权。可重复。 |
 | `--channel` | str | （无） | 创建共享频道，图里每只生物都监听也都能发送。可重复。 |
-| `--task` | str | （无） | 让一只生物处理这段输入，工作完成后退出。见下文。 |
-| `--task-file` | path | （无） | 同 `--task`，从文件读取输入（`-` = stdin）。UTF-8，否则按系统的编码。 |
+| `--task` | str | （无） | 让一只生物（或 recipe 的 root）处理这段输入，工作完成后退出。见下文与[在脚本里使用 KT](../guides/scripts.md)。 |
+| `--task-file` | path | （无） | 同 `--task`，从文件读取输入（`-` = stdin）。UTF-8，否则按系统的编码。和 `--task` 一起用时，文字接在它的话后面。 |
 | `--task-foreground` | flag | （无） | 配合 `--task`：所有工具和子代理调用都在前台执行，不向模型提供后台执行。等同于在生物配置里写 `background_jobs: false`。 |
 | `--task-timeout` | 秒 | （无） | 超过这个时间就放弃任务，后台任务及其后续轮次也计入。没有人能回答的问题也计入时间。 |
 | `--task-background-wait` | 秒 | 见下文 | 只剩后台任务在运行的时间超过这个值就放弃。`0` 表示第一轮结束后就退出，`inf` 表示不论多久都等每一个任务。 |
+| `--json` | flag | （无） | 配合任务：把[回答打印成 JSON](../guides/scripts.md#json-格式的回答)，附上退出码、错误、会话、模型、问题、工具、token 与秒数。 |
 
 行为：
 
@@ -95,15 +96,17 @@ kt run @kt-biome/creatures/swe --llm anthropic/claude-sonnet-5.6 \
   只在端口上等候、没有人连上、什么都没输出，stderr 就会写出它的名字，运行以 `0` 结束，服务器也一起结束。
   加上 `--task-background-wait inf` 就连它也等，直到你停下它。其他不会自己结束的命令
   （例如监视文件的）一律会等。
-- 以 `/` 开头的输入是命令或技能，和聊天里一样：`--task "/release 1.2"`。命令的输出写到 stdout。在 Git Bash 里要先设 `MSYS_NO_PATHCONV=1`，否则 `/release` 会被改成路径。
-- stdout 只输出最后一段有内容的回复。错误和会话提示输出到 stderr。生物配置的输入和
-  默认输出不会挂载。
+- 以 `/` 开头的 `--task` 是命令或技能，和聊天里一样：`--task "/release 1.2"`。命令的输出写到 stdout。在 Git Bash 里要先设 `MSYS_NO_PATHCONV=1`，否则 `/release` 会被改成路径。`--task-file` 的文字不会变成命令。
+- stdout 只输出最后一段有内容的回复。错误、没有人能回答的问题和会话提示输出到 stderr。
+  生物配置的输入和默认输出不会挂载。
+- recipe 也能执行：root 接下任务，没有成员还在工作时运行就结束，root 的最后一段回复就是答案。
+  各项时限算在 root 上，`--task-timeout` 则算整个团队。
 - 退出码：`0` 运行完成；`1` 运行失败（或生物无法启动，包括模型没有凭据）；
   `124` `--task-timeout` 或 `--task-background-wait` 超时；`130` 被中断；
-  `2` 参数不可用。
+  `143`、`129` 被 `SIGTERM`、`SIGHUP` 结束；`2` 参数不可用。
 - 模型的服务没有响应时，以 `1` 退出。要改成[等待](configuration.md#服务没有响应时)，运行
   `kt config provider outage NAME on`，或在生物配置的 `controller:` 下写 `outage: true`。
-- 只运行单只生物：不能与 recipe 或 `--mode cli|tui|ktui` 一起使用。
+- 不能与 `--mode cli|tui|ktui` 一起使用。
 - 超过时限时，或以 `--task-background-wait 0` 结束运行时，仍在运行的后台任务会
   随进程一起停止。
 
@@ -129,6 +132,7 @@ Positional：
 | `--log-stderr` | 同 `kt run` | `auto` | `on` 把日志也显示在终端。 |
 | `--mode` | `cli\|plain\|tui\|ktui` | `ktui` | `ktui` 开 `kt ui` 的前端，`cli` 与 `plain` 开 rich CLI，`tui` 开全屏 TUI。没有终端时，`plain` 或不给选项会读标准输入的每一行，和 `kt run` 一样。 |
 | `--here` | flag |（无）| 工作节点上的会话改在这台电脑上继续。不加时会在那个工作节点上继续。 |
+| `--task`、`--task-file`、`--task-timeout`、`--task-background-wait`、`--json` | 同 `kt run` | | 在这个会话里交给生物一件任务，工作完成后退出。 |
 | `--missing-images` | `ignore\|warn\|error` | 询问 | 已存对话里的图片不见时怎么处理。 |
 | `--llm` | str | | 这次恢复用哪个模型。可以连选项一起写。 |
 
@@ -138,7 +142,7 @@ Positional：
 - 有好几个符合时（例如两个同名的），会全部列出来让你选。
 - 工作节点上的会话也在列表里，并写出它的机器（`在 bay 上`）。它由这台电脑上运行中的 KT（`kt serve`
   或应用）在那个工作节点上恢复，并像 `kt attach` 一样显示在 ktui 里：离开 ktui 后它会继续运行。
-  `cli` 与 `plain` 以行内布局开 ktui，`tui` 开全屏；不读标准输入。`--pwd` 是工作节点上的文件夹。
+  `cli` 与 `plain` 以行内布局开 ktui，`tui` 开全屏；不接任务，也不读标准输入。`--pwd` 是工作节点上的文件夹。
   工作节点离线或没有运行 KT 时，会用一句话说明，exit code 为 1。
 
 ### `kt list`
@@ -763,7 +767,7 @@ kt web [flags]
 | `--host` | str | `127.0.0.1` | 在哪个地址上等连接。 |
 | `--port` | int | `8001` | 绑定 port。被占用会自动递增。 |
 | `--dev` | flag | （无） | 不需要先 build 前端（另外执行 `vite dev`）。 |
-| `--log-level` | 同 `kt run` | | |
+| `--log-level` | 同 `kt run` | `INFO`，写进日志文件 | 指定后，日志也会显示在终端里。 |
 
 ### `kt app`
 

@@ -351,6 +351,8 @@ class Palette:
                 shell.chrome.open(entry.action)
             case "job" | "trace":
                 shell.chrome.choose(entry.action)
+            case "stop" if which in shell.entries:
+                shell.entries[which].agent.interrupt()
             case "add" if which == "channel":
                 shell.chrome.go(Place(page=GRAPH, area=NAME))
             case "add":

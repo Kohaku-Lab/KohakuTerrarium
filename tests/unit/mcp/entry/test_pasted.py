@@ -2,9 +2,9 @@
 
 import pytest
 
+from kohakuterrarium.core.config.mcp_shapes import line_of, words_of
 from kohakuterrarium.errors import MCPConfigError
 from kohakuterrarium.mcp.entry.pasted import read_pasted
-from kohakuterrarium.mcp.entry.shapes import line_of, words_of
 
 README = """Add this to your config:
 ```json

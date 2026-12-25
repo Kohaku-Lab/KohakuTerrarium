@@ -244,7 +244,7 @@ def test_every_account_has_its_own_gems(accounts, monkeypatch):
         still = f"{LOOKS}/drafts/{{}}/still"
         draft = client.post(f"{LOOKS}/drafts", headers=ann).json()["id"]
         put = client.put(still.format(draft), content=drawing(), headers=ann)
-        assert put.json()["missing"] == ["work"]
+        assert put.json()["missing"] == []
         theirs = client.put(still.format(draft), content=drawing(), headers=ben)
         assert theirs.status_code == 404
         assert client.get(f"{LOOKS}/{draft}/still.webp", headers=ann).is_success

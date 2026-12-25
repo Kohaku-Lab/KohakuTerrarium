@@ -76,10 +76,28 @@
    "height": 1.366,
    "tall": 1.282
   },
+  "float": {
+   "columns": 1,
+   "ms": [
+    1000
+   ],
+   "width": 1.605,
+   "height": 1.05,
+   "tall": 1.05
+  },
+  "rain": {
+   "columns": 1,
+   "ms": [
+    1000
+   ],
+   "width": 1.77,
+   "height": 1.2,
+   "tall": 1.2
+  },
   "sleep": {
    "columns": 1,
    "ms": [
-    60000
+    1000
    ],
    "width": 1.11,
    "height": 0.9,
@@ -139,12 +157,30 @@
    "height": 1.358,
    "tall": 1.35
   },
+  "melon": {
+   "columns": 1,
+   "ms": [
+    1000
+   ],
+   "width": 1.62,
+   "height": 0.95,
+   "tall": 0.95
+  },
   "sleep": {
    "columns": 1,
    "ms": [
-    60000
+    1000
    ],
-   "width": 1.073,
+   "width": 1.075,
+   "height": 0.93,
+   "tall": 0.93
+  },
+  "tea": {
+   "columns": 1,
+   "ms": [
+    1000
+   ],
+   "width": 1.65,
    "height": 0.93,
    "tall": 0.93
   }
@@ -202,12 +238,30 @@
    "height": 1.208,
    "tall": 1.181
   },
+  "cold": {
+   "columns": 1,
+   "ms": [
+    1000
+   ],
+   "width": 1.755,
+   "height": 0.96,
+   "tall": 0.96
+  },
+  "kotatsu": {
+   "columns": 1,
+   "ms": [
+    1000
+   ],
+   "width": 1.71,
+   "height": 0.96,
+   "tall": 0.96
+  },
   "sleep": {
    "columns": 1,
    "ms": [
-    60000
+    1000
    ],
-   "width": 1.033,
+   "width": 1.035,
    "height": 0.88,
    "tall": 0.88
   }
@@ -265,10 +319,28 @@
    "height": 1.358,
    "tall": 1.35
   },
+  "burger": {
+   "columns": 1,
+   "ms": [
+    1000
+   ],
+   "width": 1.4,
+   "height": 1.0,
+   "tall": 1.0
+  },
+  "hearts": {
+   "columns": 1,
+   "ms": [
+    1000
+   ],
+   "width": 1.915,
+   "height": 1.08,
+   "tall": 1.08
+  },
   "sleep": {
    "columns": 1,
    "ms": [
-    60000
+    1000
    ],
    "width": 1.15,
    "height": 0.72,
@@ -328,14 +400,32 @@
    "height": 1.375,
    "tall": 1.35
   },
+  "hammer": {
+   "columns": 1,
+   "ms": [
+    1000
+   ],
+   "width": 1.75,
+   "height": 0.96,
+   "tall": 0.96
+  },
   "sleep": {
    "columns": 1,
    "ms": [
-    60000
+    1000
    ],
-   "width": 1.067,
+   "width": 1.065,
    "height": 0.9,
    "tall": 0.9
+  },
+  "steal": {
+   "columns": 1,
+   "ms": [
+    1000
+   ],
+   "width": 0.945,
+   "height": 1.14,
+   "tall": 1.14
   }
  },
  "iolite": {
@@ -391,10 +481,28 @@
    "height": 1.298,
    "tall": 1.234
   },
+  "ball": {
+   "columns": 1,
+   "ms": [
+    1000
+   ],
+   "width": 1.38,
+   "height": 0.97,
+   "tall": 0.97
+  },
+  "read": {
+   "columns": 1,
+   "ms": [
+    1000
+   ],
+   "width": 1.65,
+   "height": 0.92,
+   "tall": 0.92
+  },
   "sleep": {
    "columns": 1,
    "ms": [
-    60000
+    1000
    ],
    "width": 1.15,
    "height": 0.87,
@@ -454,10 +562,28 @@
    "height": 1.416,
    "tall": 1.35
   },
+  "comfort": {
+   "columns": 1,
+   "ms": [
+    1000
+   ],
+   "width": 1.385,
+   "height": 1.0,
+   "tall": 1.0
+  },
+  "serve": {
+   "columns": 1,
+   "ms": [
+    1000
+   ],
+   "width": 1.73,
+   "height": 0.96,
+   "tall": 0.96
+  },
   "sleep": {
    "columns": 1,
    "ms": [
-    60000
+    1000
    ],
    "width": 0.9,
    "height": 0.94,
@@ -588,6 +714,60 @@
    "width": 1.772,
    "height": 1.709,
    "tall": 1.35
+  },
+  "bread": {
+   "columns": 1,
+   "ms": [
+    1000
+   ],
+   "width": 1.74,
+   "height": 0.8,
+   "tall": 0.8
+  },
+  "cake": {
+   "columns": 1,
+   "ms": [
+    1000
+   ],
+   "width": 1.45,
+   "height": 0.92,
+   "tall": 0.92
+  },
+  "cry": {
+   "columns": 1,
+   "ms": [
+    1000
+   ],
+   "width": 1.02,
+   "height": 0.98,
+   "tall": 0.98
+  },
+  "fan": {
+   "columns": 1,
+   "ms": [
+    1000
+   ],
+   "width": 1.69,
+   "height": 0.92,
+   "tall": 0.92
+  },
+  "heart": {
+   "columns": 1,
+   "ms": [
+    1000
+   ],
+   "width": 1.14,
+   "height": 1.1,
+   "tall": 1.1
+  },
+  "sulk": {
+   "columns": 1,
+   "ms": [
+    1000
+   ],
+   "width": 1.49,
+   "height": 1.12,
+   "tall": 1.12
   }
  },
  "kt": {
@@ -714,6 +894,24 @@
    "width": 1.122,
    "height": 1.082,
    "tall": 1.012
+  },
+  "flop": {
+   "columns": 1,
+   "ms": [
+    1000
+   ],
+   "width": 1.77,
+   "height": 0.86,
+   "tall": 0.86
+  },
+  "puzzle": {
+   "columns": 1,
+   "ms": [
+    1000
+   ],
+   "width": 1.64,
+   "height": 0.9,
+   "tall": 0.9
   }
  },
  "lapis": {
@@ -769,10 +967,28 @@
    "height": 1.425,
    "tall": 1.35
   },
+  "blanket": {
+   "columns": 1,
+   "ms": [
+    1000
+   ],
+   "width": 1.665,
+   "height": 0.88,
+   "tall": 0.88
+  },
+  "music": {
+   "columns": 1,
+   "ms": [
+    1000
+   ],
+   "width": 1.655,
+   "height": 0.95,
+   "tall": 0.95
+  },
   "sleep": {
    "columns": 1,
    "ms": [
-    60000
+    1000
    ],
    "width": 1.115,
    "height": 0.9,
@@ -859,11 +1075,29 @@
   "sleep": {
    "columns": 1,
    "ms": [
-    60000
+    1000
    ],
    "width": 1.09,
    "height": 0.86,
    "tall": 0.86
+  },
+  "stack": {
+   "columns": 1,
+   "ms": [
+    1000
+   ],
+   "width": 1.08,
+   "height": 1.2,
+   "tall": 1.2
+  },
+  "water": {
+   "columns": 1,
+   "ms": [
+    1000
+   ],
+   "width": 1.37,
+   "height": 1.08,
+   "tall": 1.08
   }
  },
  "obsidian": {
@@ -943,12 +1177,21 @@
    "height": 1.154,
    "tall": 1.147
   },
+  "rage": {
+   "columns": 1,
+   "ms": [
+    1000
+   ],
+   "width": 1.24,
+   "height": 1.1,
+   "tall": 1.1
+  },
   "sleep": {
    "columns": 1,
    "ms": [
-    60000
+    1000
    ],
-   "width": 1.154,
+   "width": 1.155,
    "height": 0.8,
    "tall": 0.8
   }
@@ -1006,12 +1249,30 @@
    "height": 1.403,
    "tall": 1.057
   },
+  "ghost": {
+   "columns": 1,
+   "ms": [
+    1000
+   ],
+   "width": 1.59,
+   "height": 0.98,
+   "tall": 0.98
+  },
+  "melt": {
+   "columns": 1,
+   "ms": [
+    1000
+   ],
+   "width": 1.69,
+   "height": 0.95,
+   "tall": 0.95
+  },
   "sleep": {
    "columns": 1,
    "ms": [
-    60000
+    1000
    ],
-   "width": 1.144,
+   "width": 1.14,
    "height": 0.82,
    "tall": 0.82
   }
@@ -1072,11 +1333,29 @@
   "sleep": {
    "columns": 1,
    "ms": [
-    60000
+    1000
    ],
    "width": 1.15,
    "height": 0.82,
    "tall": 0.82
+  },
+  "tears": {
+   "columns": 1,
+   "ms": [
+    1000
+   ],
+   "width": 1.36,
+   "height": 0.94,
+   "tall": 0.94
+  },
+  "wonder": {
+   "columns": 1,
+   "ms": [
+    1000
+   ],
+   "width": 1.565,
+   "height": 0.94,
+   "tall": 0.94
   }
  },
  "rubellite": {
@@ -1132,12 +1411,21 @@
    "height": 1.363,
    "tall": 1.35
   },
+  "huff": {
+   "columns": 1,
+   "ms": [
+    1000
+   ],
+   "width": 1.74,
+   "height": 1.0,
+   "tall": 1.0
+  },
   "sleep": {
    "columns": 1,
    "ms": [
-    60000
+    1000
    ],
-   "width": 1.062,
+   "width": 1.06,
    "height": 0.95,
    "tall": 0.95
   }
@@ -1195,10 +1483,28 @@
    "height": 1.393,
    "tall": 1.35
   },
+  "cheer": {
+   "columns": 1,
+   "ms": [
+    1000
+   ],
+   "width": 1.48,
+   "height": 1.1,
+   "tall": 1.1
+  },
+  "search": {
+   "columns": 1,
+   "ms": [
+    1000
+   ],
+   "width": 1.75,
+   "height": 0.94,
+   "tall": 0.94
+  },
   "sleep": {
    "columns": 1,
    "ms": [
-    60000
+    1000
    ],
    "width": 1.15,
    "height": 0.82,
@@ -1258,12 +1564,30 @@
    "height": 1.389,
    "tall": 1.35
   },
+  "hide": {
+   "columns": 1,
+   "ms": [
+    1000
+   ],
+   "width": 2.045,
+   "height": 0.9,
+   "tall": 0.9
+  },
+  "plead": {
+   "columns": 1,
+   "ms": [
+    1000
+   ],
+   "width": 1.69,
+   "height": 1.04,
+   "tall": 1.04
+  },
   "sleep": {
    "columns": 1,
    "ms": [
-    60000
+    1000
    ],
-   "width": 1.135,
+   "width": 1.14,
    "height": 1.1,
    "tall": 1.1
   }
@@ -1321,14 +1645,32 @@
    "height": 1.331,
    "tall": 1.274
   },
+  "cocoa": {
+   "columns": 1,
+   "ms": [
+    1000
+   ],
+   "width": 1.255,
+   "height": 1.1,
+   "tall": 1.1
+  },
   "sleep": {
    "columns": 1,
    "ms": [
-    60000
+    1000
    ],
    "width": 1.075,
    "height": 0.9,
    "tall": 0.9
+  },
+  "thumb": {
+   "columns": 1,
+   "ms": [
+    1000
+   ],
+   "width": 1.16,
+   "height": 1.0,
+   "tall": 1.0
   }
  },
  "taaffeite": {
@@ -1408,10 +1750,28 @@
    "height": 1.434,
    "tall": 1.35
   },
+  "cheer": {
+   "columns": 1,
+   "ms": [
+    1000
+   ],
+   "width": 1.485,
+   "height": 0.95,
+   "tall": 0.95
+  },
+  "shades": {
+   "columns": 1,
+   "ms": [
+    1000
+   ],
+   "width": 1.71,
+   "height": 0.94,
+   "tall": 0.94
+  },
   "sleep": {
    "columns": 1,
    "ms": [
-    60000
+    1000
    ],
    "width": 1.14,
    "height": 0.86,

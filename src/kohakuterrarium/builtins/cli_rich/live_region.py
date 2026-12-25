@@ -31,6 +31,7 @@ from kohakuterrarium.builtins.cli_rich.theme import (
     THINKING_LABEL,
     spinner_frame,
 )
+from kohakuterrarium.builtins.ktui.words import say
 
 
 def render_to_ansi(renderable: RenderableType, width: int) -> str:
@@ -257,7 +258,7 @@ class LiveRegion:
         block = self.tool_blocks.get(job_id)
         if block is None:
             return None
-        block.set_error("cancelled")
+        block.set_error(say("cancelled"))
         return self._finalize_block(block)
 
     def toggle_latest_tool_expand(self) -> bool:
@@ -328,7 +329,7 @@ class LiveRegion:
     def _render_compaction_banner(self) -> RenderableType:
         return Panel(
             Text(
-                f"{ICON_COMPACT} Compacting conversation history…",
+                f"{ICON_COMPACT} {say('summarizes older messages')}…",
                 style=COLOR_COMPACT_BANNER,
             ),
             border_style="yellow",
@@ -377,10 +378,10 @@ class LiveRegion:
         if running:
             names = ", ".join(running[:2])
             suffix = f" (+{len(running) - 2})" if len(running) > 2 else ""
-            return f"running {names}{suffix}"
+            return say("running {names}", names=f"{names}{suffix}")
         if self.assistant_msg is not None and not self.assistant_msg.is_empty:
-            return "generating"
-        return "thinking"
+            return say("generating")
+        return say("thinking")
 
     def _render_activity_line(self) -> RenderableType:
         """Render the turn-wide activity pulse and elapsed time."""
@@ -410,7 +411,7 @@ class LiveRegion:
         if not bg_blocks:
             return None
         lines: list[RenderableType] = [
-            Text(f"{ICON_BG} Background ({len(bg_blocks)})", style=COLOR_BG),
+            Text(f"{ICON_BG} {say('background')} ({len(bg_blocks)})", style=COLOR_BG),
         ]
         for block in bg_blocks:
             lines.append(block.build_compact_line())
@@ -435,7 +436,7 @@ class LiveRegion:
             body = Text()
             body.append(f"{ICON_USER} ", style=COLOR_USER)
             body.append(text, style="dim")
-            body.append("  (queued)", style="dim italic")
+            body.append(f"  ({say('queued')})", style="dim italic")
             lines.append(body)
         return Group(*lines)
 

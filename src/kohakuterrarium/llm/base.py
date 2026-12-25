@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from typing import Any, AsyncIterator, Callable, Protocol, runtime_checkable
 
 from kohakuterrarium.llm.cache_lifetime import UNSTATED
+from kohakuterrarium.llm.endpoint import is_near
 from kohakuterrarium.llm.message import ADDED_TOOLS_KEY, Message
 from kohakuterrarium.llm.recovery.added_tools import (
     AddedToolsRefused,
@@ -37,7 +38,7 @@ from kohakuterrarium.llm.recovery.request_budget import (
 )
 from kohakuterrarium.llm.room import room_of
 from kohakuterrarium.llm.scripted_model import refuse_real_provider
-from kohakuterrarium.llm.served import Served
+from kohakuterrarium.llm.served import Served, ask_server
 from kohakuterrarium.llm.stream.closing import closed_after
 from kohakuterrarium.utils.logging import get_logger
 
@@ -263,6 +264,10 @@ class BaseLLMProvider:
         """Seconds after a request in which its prompt may still be in a cache."""
         return UNSTATED
 
+    def takes_sounds(self) -> bool:
+        """Whether a request may carry sounds, for a model that hears."""
+        return False
+
     def takes_added_tools(self) -> bool:
         """Whether a user message may bring tools, as ``ADDED_TOOLS_KEY`` holds them.
 
@@ -294,6 +299,15 @@ class BaseLLMProvider:
     async def learn_room(self) -> Served | None:
         """Ask the server of the model how much context it gives; None for others."""
         return None
+
+    async def _ask_room(self, base_url: str, key: str) -> Served | None:
+        """The answer of a server on this network, whose context holds from now on."""
+        if not is_near(base_url):
+            return None
+        served = await ask_server(base_url, self.config.model, key, load=True)
+        if served is not None:
+            self.told_window = served.room
+        return served
 
     async def close(self) -> None:
         """No-op cleanup for providers without persistent resources."""

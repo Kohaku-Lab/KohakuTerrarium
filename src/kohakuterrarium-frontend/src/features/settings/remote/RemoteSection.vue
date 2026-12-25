@@ -6,8 +6,9 @@
           <KButton size="sm" :disabled="leaving" data-action="leave" @click="leave">{{ t("remote.self.leave") }}</KButton>
         </SettingsRow>
       </SettingsGroup>
+      <OwnPhone v-if="ownPhone" />
       <template v-if="remote.status">
-        <div role="tablist" class="grid grid-cols-2 gap-1 p-1 md:self-start md:min-w-80 rounded-xl bg-warm-200/60 dark:bg-warm-800/70">
+        <div :aria-label="t('settings.section.remote')" role="tablist" class="grid grid-cols-2 gap-1 p-1 md:self-start md:min-w-80 rounded-xl bg-warm-200/60 dark:bg-warm-800/70">
           <button v-for="one in parts" :key="one" type="button" role="tab" :aria-selected="part === one" class="h-8 max-md:h-11 px-4 max-md:px-2 border-none rounded-lg cursor-pointer kt-text-body truncate" :class="part === one ? 'kt-v2-panel shadow-sm font-medium text-warm-800 dark:text-warm-100' : 'bg-transparent text-warm-600 dark:text-warm-400'" :data-part="one" :data-control="{ agents: 'agents.part' }[one]" @click="part = one">
             {{ t(`remote.part.${one}`) }}<span v-if="one === 'agents' && agents" class="ml-1.5 text-warm-500">{{ agents }}</span
             ><span v-if="one === 'agents' && waiting" class="inline-block ml-1.5 w-2 h-2 rounded-full bg-amber" data-waiting />
@@ -20,7 +21,7 @@
             <WayRow v-for="way in ways" :key="way.id" :way="way" />
           </SettingsGroup>
           <SettingsGroup v-if="remote.status.devices.length" data-place="devices" :title="t('remote.devices.title')" :description="t('remote.devices.hint')">
-            <DeviceRow v-for="device in remote.status.devices" :key="device.id" :device="device" />
+            <DeviceRow v-for="device in remote.status.devices" :key="device.id" :device="device" :busy="remote.busy" @remove="remote.removeDevice(device.id)" />
           </SettingsGroup>
           <PublicRequests />
           <p v-if="!remote.self.device" class="kt-text-caption text-warm-500 leading-relaxed">{{ t("remote.kept") }}</p>
@@ -38,6 +39,7 @@ import KButton from "@/design/ActionButton.vue"
 import SectionShell from "@/features/session/settings/SectionShell.vue"
 import AgentsPart from "@/features/settings/remote/agents/AgentsPart.vue"
 import DeviceRow from "@/features/settings/remote/DeviceRow.vue"
+import OwnPhone from "@/features/settings/remote/OwnPhone.vue"
 import OtherPages from "@/features/settings/remote/OtherPages.vue"
 import PairingCard from "@/features/settings/remote/PairingCard.vue"
 import PublicRequests from "@/features/settings/remote/PublicRequests.vue"
@@ -46,6 +48,7 @@ import SettingsFold from "@/features/settings/layout/SettingsFold.vue"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
 import { askedAnchor } from "@/features/settings/store/settingsNav"
+import { bringsOwnPhone } from "@/features/settings/remote/ownPhone"
 import { useRemoteAccessStore } from "@/features/settings/remote/remoteAccess"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -57,6 +60,7 @@ const { t } = useI18n()
 const remote = useRemoteAccessStore()
 const leaving = ref(false)
 const pairing = ref(null)
+const ownPhone = computed(bringsOwnPhone)
 /** An older server has no part for agents. */
 const parts = computed(() => (remote.status.agents ? ["devices", "agents"] : ["devices"]))
 const ways = computed(() => remote.status.ways.filter(({ serves }) => !serves || serves.includes("devices")))
@@ -85,7 +89,7 @@ watch(
 )
 
 onMounted(() => {
-  if (remote.self.at_computer || remote.self.can_manage) remote.refresh()
+  if (remote.self.can_manage || (remote.self.at_computer && !ownPhone.value)) remote.refresh()
 })
 
 async function leave() {

@@ -175,6 +175,21 @@ def test_an_entry_set_shortly_after_a_wake_is_not_swallowed_by_it():
     assert hour_of(one, now, [item]) == 21
 
 
+@pytest.mark.parametrize(
+    ("now", "quiet", "end"),
+    [
+        (8.5, ("22:00", "08:00"), 33),  # the day has begun, though not its first wake
+        (10, ("22:00", "08:00"), 33),
+        (23.5, ("22:00", "08:00"), 33),
+        (1, ("22:00", "08:00"), 9),  # the night before
+        (1, ("00:00", "00:00"), 33),
+    ],
+)
+def test_a_rest_for_today_lasts_until_another_day(now, quiet, end):
+    settings = gem(quiet_from=quiet[0], quiet_to=quiet[1]).settings
+    assert next_morning(settings, DAY + now * HOUR) == DAY + end * HOUR
+
+
 def test_rest_moves_every_cause_to_its_end():
     now = DAY + 10 * HOUR
     one = gem({"chosen_at": now + HOUR, "used_until": now, "last_wake": now})

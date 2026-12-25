@@ -14,7 +14,7 @@ from typing import Any
 from kohakuterrarium.computer.windows.environment import KEPT
 from kohakuterrarium.computer.windows.hand.api import WindowsApi
 from kohakuterrarium.computer.windows.hand.scripts import run_script
-from kohakuterrarium.computer.windows.hand.words import WordReader
+from kohakuterrarium.computer.behind.hand.words import WordReader
 from kohakuterrarium.computer.windows.seat.hand.cards import Placement
 from kohakuterrarium.computer.windows.seat.hand.devices import Devices
 from kohakuterrarium.computer.windows.seat.hand.eyes import Eyes

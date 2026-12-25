@@ -1,6 +1,7 @@
 """Open, summarize, and close the catalog workspace of the caller."""
 
 import asyncio
+from pathlib import Path
 
 from fastapi import Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -20,7 +21,6 @@ from kohakuterrarium.api.routes.catalog._deps import (
 )
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.errors import PackageError
-from kohakuterrarium.packages.locations import is_local_project
 from kohakuterrarium.packages.resolve import is_package_ref, resolve_package_path
 from kohakuterrarium.studio.editors.workspace.manifest import Workspace
 from kohakuterrarium.utils.deferred import deferred
@@ -30,6 +30,8 @@ _open_workspace = deferred(
 )
 
 router = Router()
+
+OWN_PROJECT = "@"
 
 
 class OpenBody(BaseModel):
@@ -48,14 +50,14 @@ class PackageBody(BaseModel):
 
 
 def _resolve_root(path: str, paths: HostPaths) -> str:
-    """A filesystem path, or an ``@pkg/...`` ref; ``@`` creates the caller's project."""
+    """A filesystem path, or an ``@pkg/...`` ref.
+
+    ``@`` alone creates the caller's project; ``@/...`` is the server's, as in configs.
+    """
     if not is_package_ref(path):
         return path
-    package, _, inside = path[1:].partition("/")
-    if is_local_project(package):
-        project = paths.own_project(create=True)
-        if paths.limited:
-            return str(project / inside)
+    if path == OWN_PROJECT:
+        return str(paths.own_project(create=True))
     try:
         return str(resolve_package_path(path))
     except PackageError as e:
@@ -63,9 +65,17 @@ def _resolve_root(path: str, paths: HostPaths) -> str:
 
 
 def _summary(ws: Workspace, paths: HostPaths, auth: AuthConfig) -> dict:
-    """What Studio lists, and the package it is of."""
+    """What Studio lists, the package it is of, and whether it is the caller's project.
+
+    ``own_project``: that one is another than the project of the server.
+    """
     summary = ws.summary()  # type: ignore[attr-defined]
-    return {**summary, "package": about_package(ws, paths, auth)}
+    return {
+        **summary,
+        "is_project": Path(ws.root) == paths.own_project().resolve(),
+        "own_project": paths.has_own_project,
+        "package": about_package(ws, paths, auth),
+    }
 
 
 @router.get("")

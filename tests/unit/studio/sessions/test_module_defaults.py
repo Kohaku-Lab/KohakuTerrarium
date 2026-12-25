@@ -2,12 +2,16 @@
 
 import pytest
 
+from kohakuterrarium.builtins.plugins.permgate import asking
 from kohakuterrarium.core.config.types import AgentConfig, ToolConfigItem
 from kohakuterrarium.studio.identity.module_defaults import (
     patch_defaults,
     load_defaults,
 )
-from kohakuterrarium.studio.sessions.module_defaults import initialize_modules
+from kohakuterrarium.studio.sessions.module_defaults import (
+    initialize_modules,
+    session_defaults,
+)
 from kohakuterrarium.terrarium import Terrarium, LocalTerrariumService
 from kohakuterrarium.testing.llm import ScriptedLLM
 
@@ -68,3 +72,19 @@ async def test_defaults_respect_creature_options_and_do_not_add_tools(
         assert creature.agent.config.triggers == config.triggers
         await initialize_modules(service, creature.creature_id, {})
         assert creature.agent.tool_options.get("web_search") == options
+
+
+@pytest.mark.parametrize("by_service", [True, False])
+async def test_never_ask_again_also_holds_for_the_next_session(tmp_path, by_service):
+    defaults = session_defaults(True)
+    assert defaults["plugin"]["permgate"]["enabled"]
+    asking.turn_off(asking.host_file())
+    async with Terrarium(session_dir=tmp_path / "sessions") as engine:
+        config = AgentConfig(name="next", plugins=[{"name": "permgate"}])
+        settings = {} if by_service else {"settings": {"defaults": defaults}}
+        creature = await engine.add_creature(config, llm=ScriptedLLM([]), **settings)
+        if by_service:
+            service = LocalTerrariumService(engine)
+            await initialize_modules(service, creature.creature_id, defaults)
+        assert creature.agent.plugins.is_enabled("permgate")
+        assert asking.is_off(asking.host_file())

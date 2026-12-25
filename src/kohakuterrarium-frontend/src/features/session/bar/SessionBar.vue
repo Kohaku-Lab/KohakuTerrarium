@@ -5,7 +5,7 @@
       <!-- The configuration goes out of sight as a whole when the name needs the room, and the name when it would be a letter or two. -->
       <div class="min-w-0 h-5 overflow-hidden flex flex-wrap items-center gap-x-2">
         <span class="hidden tight:block w-px h-5 -mr-2.25" />
-        <InlineName ref="nameEl" class="max-w-full tight:min-w-12 leading-5 kt-text-body font-semibold text-warm-800 dark:text-warm-100 truncate" :title="name" :value="name" :disabled="!sessionTitle.canRename.value" :rename="sessionTitle.rename" />
+        <InlineName ref="nameEl" role="heading" aria-level="1" class="max-w-full tight:min-w-12 leading-5 kt-text-body font-semibold text-warm-800 dark:text-warm-100 truncate" :title="name" :value="name" :disabled="!sessionTitle.canRename.value" :rename="sessionTitle.rename" />
         <span v-if="config" class="max-w-full truncate leading-5 kt-text-caption text-warm-500" :title="config" data-test="session-config">{{ config }}</span>
       </div>
       <StudioLink :creature="sole" icon class="h-5 kt-text-body tight:hidden" />

@@ -49,23 +49,33 @@ def confine_command(
     *,
     write_allow: tuple[str, ...] | list[str] = (),
     closed_ports: tuple[int, ...] | list[int] = (),
+    own: tuple[str, ...] | list[str] = (),
+    started_elsewhere: bool = False,
 ) -> ConfinedCommand:
     """``argv`` wrapped so ``backend`` enforces ``profile``'s write axis.
 
     Seatbelt also refuses connections to ``closed_ports``; Landlock leaves
-    the network alone.
+    the network alone. ``own`` are the folders of the command itself. A command
+    ``started_elsewhere`` needs no descriptors and starts once.
     """
     match backend:
         case "seatbelt":
             text = seatbelt.build_write_profile(
                 profile,
                 workspace,
-                write_allow=write_allow,
+                write_allow=(*write_allow, *own),
                 closed_ports=closed_ports,
             )
             return ConfinedCommand(seatbelt.confine_argv(argv, text), backend)
         case "landlock":
-            grants = landlock.write_grants(profile, workspace, write_allow=write_allow)
+            grants = landlock.write_grants(
+                profile, workspace, write_allow=write_allow, own=own
+            )
+            if started_elsewhere:
+                path = landlock.grants_file(grants)
+                return ConfinedCommand(
+                    landlock.confine_argv(argv, path), backend, grant_count=len(grants)
+                )
             fd = landlock.grants_fd(grants)
             return ConfinedCommand(
                 landlock.confine_argv(argv, fd),

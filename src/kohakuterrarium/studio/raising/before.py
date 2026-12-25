@@ -5,6 +5,7 @@ What the keeper changed is compared with them and taken back.
 
 import base64
 import hashlib
+import os
 import tempfile
 from collections.abc import Iterable
 from pathlib import Path
@@ -13,6 +14,7 @@ from typing import Any
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.studio.editors.creature_files import own_files, state_of_files
 from kohakuterrarium.studio.editors.workspace.fs import creature_texts
+from kohakuterrarium.studio.editors.yaml.creature import InvalidConfig
 from kohakuterrarium.utils.file.atomic import (
     read_json,
     remove_file,
@@ -25,22 +27,45 @@ LARGEST = 2_000_000
 
 
 class Before:
-    """What is kept in ``file`` of the creature in ``folder``."""
+    """What is kept in ``file`` of the creature in ``folder``.
+
+    What :meth:`keep` holds counts from :meth:`take` on; until then the files as they
+    were before an earlier change do.
+    """
 
     def __init__(self, file: Path, folder: Path) -> None:
         self._file = file
+        self._held = file.with_suffix(".held.json")
         self._folder = folder
 
     def keep(self) -> str:
-        """Keep the files as they are now; the answer is their state."""
+        """Hold the files as they are now; the answer is their state.
+
+        A config that cannot be read is nothing to compare with: then nothing is held,
+        and the answer is "".
+        """
+        try:
+            creature_texts(self._folder)
+        except InvalidConfig:
+            self.drop()
+            return ""
         state = state_of_files(self._folder)
         files = {
             path: base64.b64encode(data).decode("ascii")
             for path, data in _read(self._folder).items()
         }
-        self._file.parent.mkdir(parents=True, exist_ok=True)
-        write_json(self._file, {"files": files, "made": {}})
+        self._held.parent.mkdir(parents=True, exist_ok=True)
+        write_json(self._held, {"files": files, "made": {}})
         return state
+
+    def take(self) -> None:
+        """What is held is what the files were before the last change."""
+        if self._held.exists():
+            os.replace(self._held, self._file)
+
+    def let_go(self) -> None:
+        """Nothing changed: what is held does not count."""
+        remove_file(self._held)
 
     def note_made(self) -> None:
         """Note which files are new, with a mark of what they say now."""
@@ -86,6 +111,7 @@ class Before:
                 remove_file(self._folder / path)
 
     def drop(self) -> None:
+        self.let_go()
         remove_file(self._file)
 
     def _kept(self) -> dict[str, dict[str, str]]:

@@ -19,6 +19,7 @@
       <WaitingLine :asks="asks" :name="shownName" class="w-full kt-text-micro" @pick="waiting.show" />
     </div>
 
+    <span v-if="marked?.pinned" class="i-carbon-pin-filled shrink-0 kt-text-micro text-warm-500" role="img" :aria-label="t('marks.pinned')" data-test="session-pinned" />
     <span v-if="instance.pwd_change_pending" class="shrink-0 kt-text-micro text-amber-shadow dark:text-amber-light" data-test="project-move-pending">{{ t("projectDrag.pendingBadge") }}</span>
 
     <!-- Surface indicators — Chat / Inspector -->
@@ -28,7 +29,7 @@
     <button type="button" class="w-5 h-5 flex items-center justify-center shrink-0 rounded text-warm-500 hover:bg-warm-300 dark:hover:bg-warm-700" :title="t('lab.rail.turn.actions')" data-test="rail-session-more" @click.stop="openMenu(buttonMenuAnchor($event))"><span class="i-carbon-overflow-menu-horizontal" /></button>
 
     <Teleport to="body">
-      <RailContextMenu v-if="menuPosition" :name="shownName" :position="menuPosition" :instance="instance" :chat-open="chatOpen" :inspector-open="inspectorOpen" @close="menuPosition = null" @toggle-chat="toggleChat" @toggle-inspector="toggleInspector" @detach="onDetach" @end="endConversation" @leave="keepOf" />
+      <RailContextMenu v-if="menuPosition" :name="shownName" :position="menuPosition" :instance="instance" :chat-open="chatOpen" :inspector-open="inspectorOpen" @close="menuPosition = null" @toggle-chat="toggleChat" @toggle-inspector="toggleInspector" @detach="onDetach" :marks="marked" @end="endConversation" @leave="keepOf" @mark="mark" />
     </Teleport>
   </div>
 </template>
@@ -40,6 +41,7 @@ import { ElMessage, ElMessageBox } from "element-plus"
 
 import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
 import { useWaitingToast } from "@/features/cluster/away/useWaitingToast"
+import { MARKS } from "@/features/history/list/markEntries"
 import { whenLabel } from "@/features/history/list/historyRows"
 import InlineName from "@/design/InlineName.vue"
 import RailContextMenu from "@/features/shell/rail/RailContextMenu.vue"
@@ -51,19 +53,21 @@ import { popOutInstance } from "@/features/shell/popout/useDesktopPopout"
 import { buttonMenuAnchor, contextMenuAnchor } from "@/design/menu/useFloatingMenu"
 import { runActionMenuId } from "@/ext/kinds/actions"
 import { useRailTurn } from "@/features/shell/rail/useRailTurn"
-import { useLeaving } from "@/features/shell/leaving/useLeaving"
+import { useLeaving } from "@/features/shell/rail/useOpenStudio"
 import { useWaiting } from "@/features/shell/waiting/useWaiting"
 import { asksOf } from "@/features/shell/waiting/asks"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import { someoneWorks } from "@/features/graph/model/working"
+import { tellNotResumed } from "@/features/shell/resume/notResumed"
 import { useConversationsStore } from "@/features/shell/store/conversations"
+import { namesOf, useSessionMarksStore } from "@/features/shell/store/sessionMarks"
 import { useSessionTitle } from "@/features/shell/store/useSessionTitle"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { popoutWindowsSupported } from "@/platform/desktop/hostBridge"
 import { useI18n } from "@/platform/i18n/i18n"
 import { nativeMenuSupported, showNativeMenu } from "@/platform/desktop/nativeMenu"
 
-const props = defineProps({ instance: { type: Object, required: true }, label: { type: String, default: "" } })
+const props = defineProps({ instance: { type: Object, required: true }, label: { type: String, default: "" }, session: { type: Object, default: null } })
 const tabs = useTabsStore()
 const conversations = useConversationsStore()
 const { t } = useI18n()
@@ -72,8 +76,10 @@ const editingName = ref(false)
 const sessionTitle = useSessionTitle({ savedName: () => props.instance.saved_name, given: () => [props.label, props.instance.config_name] })
 
 const { awaySentence, sessionLine } = useMachineTexts()
-const away = computed(() => (props.instance.is_live ? null : useClusterStore().awayOf(props.instance.saved_name)))
-const runtimeTarget = computed(() => (props.instance.is_live ? props.instance.runtime_id : away.value ? props.instance.saved_name : null))
+const away = computed(() => useClusterStore().waitsFor(props.instance))
+// One that this computer still brings back is opened as a saved one.
+const awayElsewhere = computed(() => Boolean(away.value) && away.value.nodeId !== "_host")
+const runtimeTarget = computed(() => (props.instance.is_live ? props.instance.runtime_id : awayElsewhere.value ? props.instance.saved_name : null))
 const surfaces = computed(() => (runtimeTarget.value ? tabs.surfaceTabsForTarget(runtimeTarget.value) : {}))
 const chatOpen = computed(() => Boolean(surfaces.value.chat))
 const inspectorOpen = computed(() => Boolean(surfaces.value.inspector))
@@ -82,6 +88,9 @@ const resuming = computed(() => conversations.isResuming(props.instance.conversa
 const { state: turnState, elapsed, restsSince } = useRailTurn(() => props.instance)
 const rested = computed(() => whenLabel(restsSince.value, t))
 const shownName = sessionTitle.name
+const marks = useSessionMarksStore()
+const savedName = computed(() => props.session?.name || props.instance.saved_name)
+const marked = computed(() => (savedName.value ? { pinned: marks.isPinned(savedName.value), hidden: marks.isHidden(savedName.value), live: props.instance.is_live } : null))
 const waiting = useWaiting()
 const asks = computed(() => (runtimeTarget.value ? asksOf(waiting.items.value, runtimeTarget.value) : []))
 const faces = computed(() => (looksShown.value ? (props.instance.creatures || []).filter((one) => one.look) : []))
@@ -109,7 +118,12 @@ const statusColor = computed(
     })[turnState.value] || "text-warm-500",
 )
 
+function mark(id) {
+  void marks.mark(namesOf(savedName.value, props.session?.parts), MARKS[id])
+}
+
 function runMenuChoice(id) {
+  if (MARKS[id]) return mark(id)
   switch (id) {
     case "toggle-chat":
       return void toggleChat()
@@ -143,6 +157,7 @@ async function openMenu(position) {
       chatOpen: chatOpen.value,
       inspectorOpen: inspectorOpen.value,
       canPopOut: popoutWindowsSupported(),
+      marks: marked.value,
       t,
     })
     if (await showNativeMenu(items, runMenuChoice)) return
@@ -182,8 +197,7 @@ async function openSurface(surface) {
       await conversations.openSurface(props.instance, surface)
     }
   } catch (err) {
-    const message = err?.response?.data?.detail || err?.message || String(err)
-    ElMessage.error(t("sessions.resumeFailed", { message }))
+    tellNotResumed(t, err)
   }
 }
 

@@ -19,7 +19,7 @@ tags:
 
 | 要做的事 | 网页、桌面应用 | ktui | 命令行 |
 |---|---|---|---|
-| 做一只新生物 | **Studio** → **新建** → **一只生物** | | `kt setup --start own`，或一个有 `config.yaml` 的文件夹 |
+| 做一只新生物 | **Studio** → 说出它要做什么 → **养一只** | | `kt setup --start own`，或一个有 `config.yaml` 的文件夹 |
 | 改它的提示词、工具与插件 | **Studio** → 那只生物 | | 文字编辑器；包里的用 `kt edit @<package>/creatures/<name>` |
 | 启动它 | **新会话** → **一只生物** | 在会话里 `/spawn <文件夹>` | `kt-ui <文件夹>` |
 | 只改运行中的这一只 | 会话的**设置** | 全屏（`ctrl+t`）的设置（`alt+5`）的 **这个会话** 部分 | |
@@ -232,9 +232,9 @@ tools:
     options:
       backend: duckduckgo
   # 让生物可以在运行中自己装上这个触发器：
-  # 它会多一个这个名称的工具，说明前面写着
-  # “**Trigger**: ”，表示装上之后会一直在，
-  # 而不是做一次就结束。
+  # 它会多一个这个名称的工具；装上之后会一直在，
+  # 每次触发都收到 `[Trigger <id> fired]`，
+  # 直到用 `delete_trigger` 拿掉。
   - { name: add_timer, type: trigger }
   - { name: watch_channel, type: trigger }
   - { name: add_schedule, type: trigger }

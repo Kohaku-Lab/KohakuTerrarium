@@ -24,18 +24,22 @@ export function pageTheme(doc) {
 const themeWatchers = new Set()
 let themeObserver = null
 
+// Made apart from its first watcher, which it would keep.
+function observeTheme(doc) {
+  let shown = pageTheme(doc)
+  const observer = new MutationObserver(() => {
+    if (pageTheme(doc) === shown) return
+    shown = pageTheme(doc)
+    for (const watcher of [...themeWatchers]) watcher()
+  })
+  observer.observe(doc.documentElement, { attributeFilter: ["class"] })
+  return observer
+}
+
 /** Call ``fn`` whenever ``doc`` changes between light and dark; returns the way to stop. */
 export function watchPageTheme(doc, fn) {
   if (!doc?.documentElement || typeof MutationObserver === "undefined") return () => {}
-  if (!themeObserver) {
-    let shown = pageTheme(doc)
-    themeObserver = new MutationObserver(() => {
-      if (pageTheme(doc) === shown) return
-      shown = pageTheme(doc)
-      for (const watcher of [...themeWatchers]) watcher()
-    })
-    themeObserver.observe(doc.documentElement, { attributeFilter: ["class"] })
-  }
+  themeObserver ??= observeTheme(doc)
   themeWatchers.add(fn)
   return () => {
     themeWatchers.delete(fn)
@@ -121,7 +125,50 @@ function place(el, svg, name) {
   makeButton(el, name)
 }
 
-/** Fill every ``.kt-mermaid`` placeholder under ``root`` that has no diagram yet; `name` is the word for one. */
+function drawInto(el, name) {
+  if (el.hasAttribute("data-state")) return
+  el.setAttribute("data-state", "loading")
+  renderMermaid(el.getAttribute("data-source") || "", el.ownerDocument)
+    .then((svg) => {
+      if (!el.isConnected) return
+      place(el, svg, name)
+    })
+    .catch(() => {
+      if (el.isConnected) el.setAttribute("data-state", "error")
+    })
+}
+
+/** Far above and below the view a diagram of a conversation stays as its source. */
+const NEAR = "800px 0px"
+const names = new WeakMap()
+let nearing = null
+
+/** Draw the diagram of `el` once a reader is near it, which takes a phone a tenth of a second each. */
+function drawWhenNear(el, name) {
+  names.set(el, name)
+  nearing ??= new IntersectionObserver(
+    (entries) => {
+      for (const { target, isIntersecting } of entries) {
+        if (!isIntersecting && target.isConnected) continue
+        nearing.unobserve(target)
+        if (isIntersecting) drawInto(target, names.get(target))
+      }
+    },
+    { rootMargin: NEAR, scrollMargin: NEAR },
+  )
+  nearing.observe(el)
+}
+
+/** The rows of a conversation; anything else, such as a document that is printed, is drawn whole. */
+const inConversation = (el) =>
+  typeof IntersectionObserver !== "undefined" &&
+  el.ownerDocument === document &&
+  el.closest("[data-message-key]")
+
+/**
+ * Fill every ``.kt-mermaid`` placeholder under ``root`` that has no diagram yet, in a
+ * conversation when it comes near the view; `name` is the word for one.
+ */
 export function hydrateMermaid(root, name = "") {
   if (!root?.querySelectorAll) return
   const doc = root.ownerDocument || null
@@ -135,15 +182,8 @@ export function hydrateMermaid(root, name = "") {
       place(el, cached, name)
       continue
     }
-    el.setAttribute("data-state", "loading")
-    renderMermaid(source, doc)
-      .then((svg) => {
-        if (!el.isConnected) return
-        place(el, svg, name)
-      })
-      .catch(() => {
-        if (el.isConnected) el.setAttribute("data-state", "error")
-      })
+    if (inConversation(el)) drawWhenNear(el, name)
+    else drawInto(el, name)
   }
 }
 

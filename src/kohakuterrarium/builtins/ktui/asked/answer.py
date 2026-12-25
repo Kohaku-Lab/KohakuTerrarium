@@ -3,7 +3,12 @@
 import re
 
 from kohakuterrarium.builtins.ktui.words import say
-from kohakuterrarium.modules.output.questions.model import NOT_NOW, RUNS, YES
+from kohakuterrarium.modules.output.questions.model import (
+    NOT_NOW,
+    RUN_THEM,
+    RUNS,
+    YES,
+)
 
 _PICKED = re.compile(r'picked "(.*)"')
 
@@ -11,7 +16,7 @@ _PICKED = re.compile(r'picked "(.*)"')
 def told(text: str) -> str:
     """The result of ``ask`` or a message that brings its answer, without its head."""
     first, line, rest = text.partition("\n")
-    match first.removesuffix(RUNS):
+    match first.removesuffix(RUNS).removesuffix(RUN_THEM):
         case first if first == YES:
             said = say("yes")
         case first if first == NOT_NOW:

@@ -93,7 +93,6 @@ class GroupWireTool(GroupTool):
                     **done,
                     "from": from_creature.creature_id,
                     "to": to_creature.creature_id,
-                    "caller_graph_id": gctx.caller.graph_id,
                 }
             )
 
@@ -117,7 +116,6 @@ class GroupWireTool(GroupTool):
                     **done,
                     "edge_id": edge_id,
                     "from": from_creature.creature_id,
-                    "caller_graph_id": gctx.caller.graph_id,
                 }
             )
 

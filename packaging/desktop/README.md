@@ -43,6 +43,7 @@ platform validation.
 | `src-tauri/src/commands.rs` | native operations the app page may call (mirrors the pywebview shell) |
 | `src-tauri/src/navigation.rs` | which URLs may load in the window |
 | `src-tauri/src/smoke.rs` | headless self-check for installer tests |
+| `src-tauri/src/leave.rs` | every exit and restart of the app, with a time limit for the event loop |
 | `src-tauri/capabilities/main.json` | the loopback origin and the commands it may invoke |
 | `shell/index.html` | loading and error page shown before the backend is ready |
 | `stage_runtime.py` | downloads the pinned interpreter, stages the launcher and the release archive |
@@ -210,7 +211,7 @@ The Tauri bundler signs neither the interpreter nor its libraries, because they 
 | any other program | the same, hardened runtime, no entitlements |
 | the app with the shell | the same, hardened runtime, `macos/app.entitlements` |
 | the disk image | Developer ID, timestamp |
-| libraries in the release tree | Developer ID, timestamp; signed in the `build-release-tree` job, before the tree is packed |
+| libraries in the release tree | Developer ID, timestamp; signed in the `build-macos-release-tree` job, before the tree is packed |
 
 The backend has no program of its own: it is the interpreter running the launcher and then
 the release tree. The terminal runtime of the one-line installers is not signed; files

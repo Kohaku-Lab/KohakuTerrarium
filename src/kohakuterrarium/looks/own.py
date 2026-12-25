@@ -30,6 +30,8 @@ class Look:
     given: bool = True
     # what it is called, by language
     names: Mapping[str, str] = field(default_factory=dict, compare=False)
+    # What a Gems may have it do, by name, in words.
+    acts: tuple[tuple[str, str], ...] = ()
 
 
 @cache
@@ -38,7 +40,11 @@ def own_looks() -> dict[str, Look]:
     said = json.loads(LOOKS.read_text(encoding="utf-8"))
     return {
         name: Look(
-            name, frozenset(one.get("like", ())), one.get("given", True), one["name"]
+            name,
+            frozenset(one.get("like", ())),
+            one.get("given", True),
+            one["name"],
+            tuple((act, about["means"]) for act, about in one["acts"].items()),
         )
         for name, one in sorted(said.items())
     }

@@ -63,8 +63,8 @@ curl http://你的局域网IP:8001/api/auth/capabilities
 
 ```bash
 kt admin set-host-token
-# host_token saved (length 64 chars).
-# written to: /home/you/.kohakuterrarium/config.toml
+# host_token 已保存（64 个字符）。
+# 写在 /home/you/.kohakuterrarium/config.toml
 ```
 
 这会生成 32 个随机字节，写进 `config.toml` 的 `[auth] host_token`。
@@ -98,7 +98,7 @@ curl -H "Authorization: Bearer $TOKEN" http://你的局域网IP:8001/api/session
 
 ### 步骤 4：把令牌发给朋友
 
-用安全的方式把 `$TOKEN` 交给他们，例如 Signal 或 1Password 的分享，不要用微信。
+用安全的方式把 `$TOKEN` 交给他们，例如 Signal 或 1Password 的分享。
 拿到的人就能用网页或 `curl` 连进来。网页上把它叫做**服务器令牌**。
 
 ### 关掉 loopback 旁路（生产环境在反向代理后面）
@@ -132,7 +132,8 @@ kt serve restart             # 已经连上的会断开，要用新的令牌
 
 ```bash
 kt admin set-admin-token
-# admin_token saved (length 64 chars).
+# admin_token 已保存（64 个字符）。
+# 写在 /home/you/.kohakuterrarium/config.toml
 ```
 
 重新启动服务器。
@@ -209,9 +210,9 @@ loopback_bypass = false         # 前面有反向代理时才要
 
 ```bash
 kt admin users add operator --role admin
-# Password: ************
-# Confirm password: ************
-# user created: id=1 username=operator role=admin kind=-
+# 密码：************
+# 再输入一次密码：************
+# 已创建账号 operator（id 1，角色 admin，类型 -）。
 ```
 
 账号存在 `~/.kohakuterrarium/auth.db`（SQLite，密码以 bcrypt 哈希）。
@@ -224,9 +225,10 @@ kt admin users add operator --role admin
 
 ```bash
 kt admin invitations create --role user --expires-in-hours 168
-# invitation created (id=1, role=user, kind=trusted):
-#   token: 9f3a8b7e2c1d4f5a6b9c8e7d2f1a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a
-#   expires_at: 2026-05-29T12:00:00+00:00
+# 已创建邀请 1（角色 user，类型 trusted）。
+#   token:  9f3a8b7e2c1d4f5a6b9c8e7d2f1a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a
+#   有效到: 2026-05-29 12:00
+# 把令牌交给对方：可以用来注册一个账号。
 ```
 
 把每一份邀请用安全的方式交给那个人。每份只能用一次，也可以设置期限。
@@ -313,8 +315,8 @@ kt admin migrate --from-shared-state --to-user operator
 
 ```bash
 kt admin users disable alice
-#   (dropped 2 active session(s))
-# user 'alice' disabled
+# 已在 2 台设备上登出。
+# alice 不能再登录了。
 ```
 
 他会马上被登出，之后也登录不了，直到你运行 `kt admin users enable alice`。
@@ -325,8 +327,8 @@ kt admin users disable alice
 
 ```bash
 kt admin users delete alice --yes
-# user 'alice' deleted (id=2).
-# note: per-user dir /home/you/.kohakuterrarium/users/2 kept (rm -rf to discard the user's sessions / prefs).
+# 已删除账号 alice。
+# 它的会话和设置还在 /home/you/.kohakuterrarium/users/2。没有人需要的话，可以删掉这个文件夹。
 ```
 
 他的文件**不会**一起删掉。不想留的话，自己把那个文件夹删除。
@@ -346,11 +348,11 @@ kt admin users demote alice   # alice → 普通用户
 
 ```bash
 kt admin users list
-# ID    USERNAME                  ROLE      ACTIVE    LAST_LOGIN                        KIND
-# ----------------------------------------------------------------------------------------------------
-# 1     operator                  admin     yes       2026-05-22T14:32:01+00:00         -
-# 2     alice                     user      yes       2026-05-22T13:50:11+00:00         trusted
-# 3     bob                       user      no        -                                 limited
+# id  名称      角色   能登录  上次登录          种类
+# --  --------  -----  ------  ----------------  -------
+# 1   operator  admin  是      2026-05-22 14:32  -
+# 2   alice     user   是      2026-05-22 13:50  trusted
+# 3   bob       user   否      -                 limited
 ```
 
 <a id="重置密码管理员"></a>
@@ -359,10 +361,10 @@ kt admin users list
 
 ```bash
 kt admin users reset-password alice
-# New password: ************
-# Confirm password: ************
-#   (dropped 1 active session(s))
-# user 'alice' has a new password
+# 新密码：************
+# 再输入一次密码：************
+# 已在一台设备上登出。
+# alice 的密码已更新。
 ```
 
 账号与会话都保留；这个人需要重新登录。
@@ -393,7 +395,7 @@ services:
       - host_token
       - admin_token
     volumes:
-      - kt-config:/root/.kohakuterrarium
+      - kt-config:/home/kt/.kohakuterrarium
     ports:
       - "127.0.0.1:8001:8001"   # 前面放反向代理处理 TLS
 secrets:
@@ -407,26 +409,32 @@ volumes:
 
 ```bash
 mkdir -p secrets
-python -c "import secrets;print(secrets.token_hex(32))" > secrets/host_token
-python -c "import secrets;print(secrets.token_hex(32))" > secrets/admin_token
+openssl rand -hex 32 > secrets/host_token
+openssl rand -hex 32 > secrets/admin_token
 chmod 600 secrets/*
+sudo chown -R 1000 secrets     # KT 在容器里用这个用户运行
 docker compose up -d
 docker compose exec kohakuterrarium kt admin users add operator --role admin
 ```
+
+KT 必须读得到这些文件，否则令牌就当作没有设置，日志里会说明。
 
 完整的 Compose 示例在 [Docker 部署](../guides/deployment-docker.md)。
 
 ### systemd：通过 `LoadCredential=`
 
+先用 `sudo kt service install --host --home-dir /var/lib/kohakuterrarium/host` 装好服务，
+做法见 [systemd 部署](../guides/deployment-systemd.md)。下面的命令给它加上令牌。
+
 ```bash
 sudo mkdir -p /etc/systemd/system/kohakuterrarium-host.service.d
-sudo cp packaging/systemd/auth-secrets.example.conf \
-    /etc/systemd/system/kohakuterrarium-host.service.d/auth.conf
+sudo curl -fsSL -o /etc/systemd/system/kohakuterrarium-host.service.d/auth.conf \
+    https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/main/packaging/systemd/auth-secrets.example.conf
 
 sudo mkdir -p /etc/kohakuterrarium/credentials
-python -c "import secrets;print(secrets.token_hex(32))" | \
+openssl rand -hex 32 | \
     sudo install -m 0400 /dev/stdin /etc/kohakuterrarium/credentials/host_token
-python -c "import secrets;print(secrets.token_hex(32))" | \
+openssl rand -hex 32 | \
     sudo install -m 0400 /dev/stdin /etc/kohakuterrarium/credentials/admin_token
 
 sudo systemctl daemon-reload

@@ -7,6 +7,7 @@
 from typing import Any
 
 from kohakuterrarium.errors import InvalidRequestError
+from kohakuterrarium.studio.raising import sessions
 from kohakuterrarium.studio.raising.sessions import KEEPER, TRIAL, Raising
 from kohakuterrarium.terrarium.service.node.registry import node_op
 
@@ -22,6 +23,11 @@ def _known(kind: str) -> str:
 @node_op("raising.look")
 async def look(service: Any, *, at: dict[str, str]) -> dict[str, Any]:
     return await Raising(service, **at).look()
+
+
+@node_op("raising.marks")
+async def marks(service: Any, *, creatures: str) -> dict[str, str]:
+    return await sessions.marks(service, creatures)
 
 
 @node_op("raising.open")
@@ -76,6 +82,7 @@ __all__ = [
     "before",
     "forget",
     "look",
+    "marks",
     "open_session",
     "rename",
     "restore",

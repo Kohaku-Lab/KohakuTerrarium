@@ -2,11 +2,13 @@
 
 import asyncio
 import json
+from typing import Any
 
 from kohakuterrarium.errors import AgentNotRunningError
 from kohakuterrarium.core.agent.model_room import (
+    called_in_vain,
     follow_model_server,
-    tell_calls_as_text,
+    tell_what_was_missing,
 )
 from kohakuterrarium.core.agent.turn.mid_turn import AgentMidTurnMixin
 from kohakuterrarium.core.agent.turn.output_wiring import (
@@ -55,10 +57,7 @@ from kohakuterrarium.core.pending_input import stamp_pending_id
 from kohakuterrarium.core.spoken import SpokenText
 from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.llm.cost import cost_fields
-from kohakuterrarium.llm.message import (
-    ASSISTANT_STATE_KEYS,
-    Message,
-)
+from kohakuterrarium.llm.message import ASSISTANT_STATE_KEYS, Message
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.plugin.base import PluginBlockError
 from kohakuterrarium.modules.tool.base import ExecutionMode
@@ -85,6 +84,11 @@ def _provider_model(provider: object | None) -> str:
         return str(model)
     config = getattr(provider, "config", None)
     return str(getattr(config, "model", "") or "")
+
+
+def _model_hears(config: Any) -> bool:
+    """Whether the end of a call in the background is told to the model."""
+    return bool(getattr(config, "notify_controller_on_background_complete", True))
 
 
 def _add_round(said: SpokenText, answer: "_TurnResult", *, goes_on: bool) -> None:
@@ -292,16 +296,16 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         tries = self.outage.tries()
         # The text of an answer that broke off, while the next one goes on from it.
         begun: list[str] = []
+        looked_again = False
         controller.round_begun_at = None
         while True:
             if self._interrupt_requested or not self._running:
                 raise asyncio.CancelledError
 
-            if await self._stopped_by_plugin(controller):
+            if await self._stopped_by_plugin():
                 break
 
             if self._tokens_used_up():
-                await controller.take_pending_events()
                 break
 
             self._reset_output_state()
@@ -313,7 +317,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
                 begun = [*begun, *round_result.text_output] if goes_on else []
                 continue
             tries.answered()
-            tell_calls_as_text(self)
+            tell_what_was_missing(self)
             _add_round(said, round_result, goes_on=bool(begun))
             # Track the final round's text separately for output-wiring
             # emission (REPLACE each iteration — we want only the last round).
@@ -348,7 +352,17 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
                 round_result.native_mode,
             )
             if not should_continue and not controller.has_pending_events():
-                break
+                settled = (
+                    "".join(round_result.text_output).strip()
+                    or round_result.native_tool_call_ids
+                    or looked_again
+                )
+                wanted = None if settled else called_in_vain(self)
+                if wanted is None:
+                    break
+                looked_again = True
+                await self._have_read(controller, wanted)
+                await controller.push_event(TriggerEvent("tool_complete", content=""))
 
             self._compact_if_due()
 
@@ -366,7 +380,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         by_user = woken is Woken.USER
         told = controller.answer_broke_off and not by_user
         if told:
-            await self._tell_service_back(controller)
+            await self._have_read(controller, service_back_event())
         if broken.handles and await self._collect_and_push_feedback(
             controller,
             broken.handles,
@@ -379,13 +393,13 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             controller.round_begun_at = len(controller.conversation)
         said = await self._drain_mid_turn_pending_inputs(controller)
         if controller.answer_broke_off and not told and not said:
-            await self._tell_service_back(controller)
+            await self._have_read(controller, service_back_event())
         await controller.push_event(TriggerEvent(type="tool_complete", content=""))
         return not (by_user and said)
 
-    async def _tell_service_back(self, controller: Controller) -> None:
-        """Have the model read that its answer broke off and that it may go on."""
-        told = [EventEnvelope(service_back_event())]
+    async def _have_read(self, controller: Controller, event: TriggerEvent) -> None:
+        """Have the model read ``event`` with the next request of this turn."""
+        told = [EventEnvelope(event)]
         self._join_claimed(told)
         await self._fold_claimed(controller, told, working=True)
 
@@ -506,17 +520,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         # during the wait) was submitted is_direct=True, so the executor
         # stays silent and the handle is the only completion path.
         executor_delivers_completion = not is_direct
-        notify_controller_on_background_complete = True
-        if tool is not None and hasattr(tool, "config"):
-            notify_controller_on_background_complete = bool(
-                getattr(
-                    tool.config,
-                    "notify_controller_on_background_complete",
-                    True,
-                )
-            )
-        self._bg_controller_notify[job_id] = notify_controller_on_background_complete
-
+        # A tool that declares BACKGROUND stays there without being asked.
         is_direct = is_direct and not run_bg
         handle = tool_background_handle(
             task,
@@ -526,6 +530,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             self._on_backgroundify_complete,
         )
 
+        self._bg_controller_notify[job_id] = _model_hears(getattr(tool, "config", None))
         # STATEFUL (persistent, multi-turn) tools never drive a completion turn.
         reports = tool is None or tool.execution_mode != ExecutionMode.STATEFUL
         if handle.promoted:
@@ -584,36 +589,23 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         )
         self._record_job_spawn_turn(job_id, None)
         self._open_call(job_id, "subagent", parse_event.name, parse_event.args)
-        cfg = self.subagent_manager.get_config(parse_event.name)
-        notify_controller_on_background_complete = True
-        if cfg is not None:
-            notify_controller_on_background_complete = bool(
-                getattr(cfg, "notify_controller_on_background_complete", True)
-            )
-        self._bg_controller_notify[job_id] = notify_controller_on_background_complete
-
-        sa_task = self.subagent_manager.get_task(job_id)
-        handle = (
-            backgroundify(
-                sa_task,
-                job_id,
-                on_bg_complete=self._on_backgroundify_complete,
-                background_init=is_bg,
-            )
-            if sa_task
-            else None
+        handle = backgroundify(
+            self.subagent_manager.get_task(job_id),
+            job_id,
+            on_bg_complete=self._on_backgroundify_complete,
+            background_init=is_bg,
         )
-
-        word = None
-        if handle is not None:
-            word = self._follow_call(
-                handle,
-                _Call(job_id, "subagent", parse_event.name, sa_tool_call_id),
-                controller,
-                handles,
-                handle_order,
-                native_tool_call_ids,
-            )
+        self._bg_controller_notify[job_id] = _model_hears(
+            self.subagent_manager.get_config(parse_event.name)
+        )
+        word = self._follow_call(
+            handle,
+            _Call(job_id, "subagent", parse_event.name, sa_tool_call_id),
+            controller,
+            handles,
+            handle_order,
+            native_tool_call_ids,
+        )
 
         _, label = make_job_label(job_id)
         subagent = self.subagent_manager.get_live_subagent(job_id)
@@ -656,7 +648,6 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             self._active_handles[job_id] = handle
         if call.tool_call_id:
             native_tool_call_ids[job_id] = call.tool_call_id
-        notify = self._bg_controller_notify[job_id]
         if not handle.promoted:
             handles[job_id] = handle
             handle_order.append(job_id)
@@ -665,10 +656,9 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
                 kind=call.kind,
                 name=call.name,
                 tool_call_id=call.tool_call_id,
-                notify_controller_on_background_complete=notify,
             )
             return None
-        if notify and call.reports:
+        if self._bg_controller_notify[job_id] and call.reports:
             self._expect_background_report(job_id)
         if call.tool_call_id:
             return controller.conversation.append(

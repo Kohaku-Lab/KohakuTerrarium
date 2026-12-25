@@ -28,6 +28,7 @@ from kohakuterrarium.api.routes.sessions_v2._helpers import (
 )
 from kohakuterrarium.api.work_folders import WorkFolders, get_work_folders
 from kohakuterrarium.modules.plugin.base import PluginLockedError
+from kohakuterrarium.studio.sessions.registry import meta_for
 from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
@@ -169,10 +170,14 @@ async def _set_folder(
 ) -> dict[str, Any]:
     asked = {"creature_id": cid, "pwd": folder, "with_unused": with_unused}
     try:
-        return await service.node_call("sessions.set_folder", asked, node=node)
+        moved = await service.node_call("sessions.set_folder", asked, node=node)
     except NodeOperationError:
         # a worker of an earlier KT moves this creature only
         return {"pwd": await service.set_working_dir(cid, folder)}
+    session = moved.pop("session_id", "")
+    if session in (known := meta_for(service)):
+        known[session]["pwd"] = moved["pwd"]
+    return moved
 
 
 def _allowed_changes(answer: dict[str, Any], paths: HostPaths) -> dict[str, Any]:

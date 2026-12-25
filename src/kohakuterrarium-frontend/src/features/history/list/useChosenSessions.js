@@ -1,14 +1,16 @@
 import { computed, ref, watch } from "vue"
 
 import { knownBy } from "@/features/history/list/historyRows"
+import { MARKS, markEntries } from "@/features/history/list/markEntries"
 import { loadPart } from "@/platform/pageVersion/lazyView"
 
 /**
- * Several rows of the History list chosen to be deleted in one go. `choosing` says whether
- * rows are chosen instead of opened. A row stays chosen when the list `rows()` shows another
- * page or search. `read(gone)` reads the list again without the rows that are `gone`.
+ * Several rows of the History list chosen to be deleted, pinned or put away in one go. `choosing`
+ * says whether rows are chosen instead of opened. A row stays chosen when the list `rows()` shows
+ * another page or search. `read(gone)` reads the list again without the rows that are `gone`;
+ * `setMarks(rows, changes)` marks them and resolves to whether that was taken.
  */
-export function useChosenSessions(t, rows, read) {
+export function useChosenSessions(t, rows, read, setMarks) {
   const choosing = ref(false)
   const kept = ref(new Map())
   /** `{ done, total }` while the chosen ones are deleted, else null. */
@@ -38,6 +40,20 @@ export function useChosenSessions(t, rows, read) {
     last = row.key
   }
 
+  /** The marks to set on the chosen ones, or to take off when all have them. */
+  const marking = computed(() =>
+    markEntries({
+      pinned: chosen.value.length > 0 && chosen.value.every((row) => row.pinned),
+      hidden: chosen.value.length > 0 && chosen.value.every((row) => row.hidden),
+      live: chosen.value.length > 0 && chosen.value.every((row) => row.live),
+    }),
+  )
+
+  async function setMark(id) {
+    if (deleting.value || !chosen.value.length) return
+    if (await setMarks(chosen.value, MARKS[id])) choosing.value = false
+  }
+
   const toggleAll = () => mark(rows(), !all.value)
 
   /** Delete the chosen ones after one question; those that could not be stay chosen. */
@@ -59,5 +75,16 @@ export function useChosenSessions(t, rows, read) {
     await read(gone)
   }
 
-  return { choosing, chosen, all, deleting, isChosen, toggle, toggleAll, remove }
+  return {
+    choosing,
+    chosen,
+    all,
+    deleting,
+    isChosen,
+    toggle,
+    toggleAll,
+    marking,
+    setMark,
+    remove,
+  }
 }

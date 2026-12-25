@@ -59,6 +59,7 @@ output: {type: stdout}
 tools:
   - {name: vote, type: custom, module: ./tools.py, class: Vote}
   - {name: slow, type: custom, module: ./tools.py, class: Slow}
+  - {name: ask}
 """
 TOOLS = """import asyncio
 from pathlib import Path
@@ -200,7 +201,8 @@ class _Other:
     """Another client in the same session, as the page is: it has a line of its own."""
 
     def __init__(self, url: str, session_id: str) -> None:
-        self._url, self._id = url, session_id
+        self._url, self.id = url, session_id
+        self.name = "alice"
 
     async def asks(self, method: str, path: str, body: Any = None) -> Any:
         ask = partial(httpx.request, method, f"{self._url}{path}", json=body)
@@ -210,11 +212,11 @@ class _Other:
         return response.json()
 
     async def does(self, what: str, **body: Any) -> Any:
-        path = f"/api/sessions/{self._id}/creatures/alice/{what}"
+        path = f"/api/sessions/{self.id}/creatures/{self.name}/{what}"
         return await self.asks("POST", path, body)
 
     async def history(self) -> dict:
-        path = f"/api/sessions/{self._id}/creatures/alice/history"
+        path = f"/api/sessions/{self.id}/creatures/{self.name}/history"
         return await self.asks("GET", path)
 
     async def sees(self, seen: Callable[[dict], Any], what: str) -> Any:
@@ -236,7 +238,7 @@ class _Other:
         return row["title"]
 
     async def names_it(self, title: str) -> None:
-        await self.asks("PUT", f"/api/sessions/{self._id}/title", {"title": title})
+        await self.asks("PUT", f"/api/sessions/{self.id}/title", {"title": title})
 
 
 @contextmanager
@@ -320,18 +322,24 @@ def test_a_line_that_goes_loses_nothing_and_sends_nothing_twice(
 
 
 def test_two_in_one_session_see_what_the_other_does(monkeypatch, tmp_path):
-    """A command of the user, a choice in a widget and a call that goes to the background
-    while the line is gone; then another client writes, has a message answered again, names
-    the session, stops a turn and clears, and the terminal shows it."""
+    """A command of the user, a choice in a widget, typed answers to questions and a call
+    that goes to the background while the line is gone; then another client writes, has a
+    message answered again, names the session, stops a turn and clears, and the terminal
+    shows it."""
     monkeypatch.setenv("KT_HOST_TOKEN", TOKEN)
     script = [
         "good day",
         "[/vote]\n[vote/]",
         "thanks for the vote",
+        "[/ask]\n@@title=Which colour?\n@@wait=true\n[ask/]",
+        "amber it is",
+        "[/ask]\n@@title=Which size?\n@@wait=true\n[ask/]",
+        "small it is",
         _slow("one") + "\n" + _slow("two"),
         "it goes on without me",
         "now it is done",
         *[ScriptEntry("heard: {found}", find="(.+)")] * 3,
+        "yes, it is me",
         _slow("never"),
         "well then",
     ]
@@ -346,7 +354,9 @@ async def _sign_in(url: str) -> None:
     terminal = _Terminal(app)
     try:
         asked = asyncio.create_task(sign_in(url, app))
-        await terminal.shows("does not take the host token of before", "Host token of")
+        await terminal.shows(
+            "no longer accepts the earlier host token", "Host token of"
+        )
         terminal.line("something else")
         await terminal.shows("this is not its host token", "Host token of")
         terminal.line(TOKEN)
@@ -523,6 +533,27 @@ async def _together(
     assert "not taken" not in terminal.screen
     terminal.keys("esc")
 
+    # a question that a typed message answers is not said to be answered by somebody else
+    terminal.line("ask me")
+    await terminal.shows("Which colour?", "F2")
+    road.cut(answers_only=True)
+    terminal.line("the amber one")
+    await other.rests("amber it is")
+    await terminal.shows("connection lost")
+    road.mend()
+    await terminal.shows("amber it is", "Which colour? · the amber one")
+    assert "answered elsewhere" not in terminal.screen
+    # nor does it stand as queued when the question itself was lost with the line
+    road.cut(answers_only=True)
+    terminal.line("ask me more")
+    await other.sees(lambda h: "Which size?" in str(h["events"]), "the second question")
+    terminal.line("the small one")
+    await other.rests("small it is")
+    await terminal.shows("connection lost")
+    road.mend()
+    await terminal.shows("small it is")
+    await terminal.hides("queued · the small one")
+
     # one of two calls goes to the background while nothing gets through, and then the turn
     # ends without it
     terminal.line("the slow things")
@@ -574,6 +605,29 @@ async def _together(
     await other.names_it("named there")
     terminal.line("/rename")
     await terminal.shows("named there")
+
+    # a creature and a channel that is on screen get other names there
+    await terminal.goes_to("notes")
+    await terminal.shows("say something on #notes")
+    team = f"/api/sessions/topology/{other.id}"
+    post = f"{team}/channels/{{}}/send"
+    await other.asks("POST", post.format("notes"), {"content": "a first note"})
+    await terminal.shows("a first note")
+    await other.asks("POST", f"{team}/channels/notes/rename", {"name": "log"})
+    await terminal.shows("say something on #log", "a first note")
+    await other.asks("POST", post.format("log"), {"content": "a second note"})
+    await terminal.shows("a second note")
+    creatures = f"/api/sessions/active/{other.id}/creatures"
+    [alice] = await other.asks("GET", creatures)
+    await other.asks(
+        "POST", f"{creatures}/{alice['creature_id']}/rename", {"name": "anna"}
+    )
+    other.name = "anna"
+    await terminal.shows("● anna")
+    await terminal.goes_to("anna")
+    await terminal.shows("message anna")
+    terminal.line("is it you")
+    await terminal.shows("yes, it is me")
 
     # the other one stops a turn, and clears while nothing gets through
     terminal.line("once more")

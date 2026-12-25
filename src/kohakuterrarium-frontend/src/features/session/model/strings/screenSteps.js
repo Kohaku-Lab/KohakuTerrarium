@@ -129,7 +129,7 @@ export default {
     "side.screen.step.open.it": "{it} 열기",
     "side.screen.step.back": "이전 페이지로",
     "side.screen.step.forward": "다음 페이지로",
-    "side.screen.step.reload": "페이지 새로 고침",
+    "side.screen.step.reload": "페이지 새로고침",
     "side.screen.step.click": "클릭",
     "side.screen.step.click.it": "“{it}” 클릭",
     "side.screen.step.type": "글자 입력",

@@ -45,6 +45,7 @@ def entries(shell: "KtuiShell") -> list[Entry]:
         waiting,
         creatures,
         running,
+        stopping,
         channels,
         adding,
         commands,
@@ -125,6 +126,23 @@ def running(shell: "KtuiShell") -> list[Entry]:
     ]
 
 
+def stopping(shell: "KtuiShell") -> list[Entry]:
+    """Beside a channel: the turn of one creature that works."""
+    if shell.chrome.channel is None:
+        return []
+    return [
+        Entry(
+            name=say("Stop {name}", name=entry.view.name),
+            kind=say("working"),
+            action=f"stop:{cid}",
+            icon="■",
+            words="stop",
+        )
+        for cid, entry in shell.entries.items()
+        if guest_of(entry.creature) is None and shell.is_busy(entry)
+    ]
+
+
 def channels(shell: "KtuiShell") -> list[Entry]:
     shown = shell.chrome.channel
     graph = data.graph_of(shell)
@@ -171,7 +189,12 @@ def commands(shell: "KtuiShell") -> list[Entry]:
             action=f"{'fill' if c.get('args', '').startswith('<') else COMMAND}:{c['name']}",
             words=c["also"],
         )
-        for c in command_list(shell.focused, remote, alone=not shell.multi)
+        for c in command_list(
+            shell.focused,
+            remote,
+            alone=not shell.multi,
+            channel=shell.chrome.channel is not None,
+        )
     ] + [
         Entry(
             name=f"/{c['name']}",

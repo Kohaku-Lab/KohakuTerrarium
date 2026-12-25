@@ -3,7 +3,7 @@
 from collections.abc import Collection
 from typing import Any
 
-from kohakuterrarium.session.machines import HEARD_BY_KEY
+from kohakuterrarium.session.machines.holder import HEARD_BY_KEY
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -47,6 +47,13 @@ class Hearers:
     def forget(self, graph_id: str, channel: str, node: str) -> None:
         """A machine does not hear a channel any more."""
         if self._of(graph_id).get(channel, {}).pop(node, None) is not None:
+            self._save(graph_id)
+
+    def rename(self, graph_id: str, old: str, new: str) -> None:
+        """Those that heard a channel hear it under its new name."""
+        heard = self._of(graph_id)
+        if old in heard:
+            heard[new] = heard.pop(old)
             self._save(graph_id)
 
     def _of(self, graph_id: str) -> dict[str, dict[str, list[str]]]:

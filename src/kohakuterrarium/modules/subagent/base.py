@@ -14,7 +14,8 @@ from typing import Any
 from kohakuterrarium.core.agent.turn.budget_recovery import (
     apply_context_repair,
     apply_emergency_drop,
-    picture_note,
+    left_out_note,
+    takes_sounds_out,
 )
 from kohakuterrarium.core.budget import BudgetExhausted, IterationBudget
 from kohakuterrarium.core.controller.command_answers import CommandAnswers
@@ -161,11 +162,15 @@ class SubAgent:
     # ── what it is made of ──────────────────────────────────────────
 
     def _own_tools(self, parent: Registry) -> tuple[Registry, list[str]]:
-        """The tools of the config, and those of them that the creature does not have."""
-        own, missing = Registry(), []
+        """The tools of the config, and those of them that it does not get: the creature
+        does not have them, or the user turned them off."""
+        own, missing, off = Registry(), [], []
         for name in self.config.tools:
             if tool := parent.get_tool(name):
-                own.register_tool(tool, origin=parent.get_origin(name))
+                if parent.is_tool_enabled(name):
+                    own.register_tool(tool, origin=parent.get_origin(name))
+                else:
+                    off.append(name)
             elif name not in parent.left_out:
                 missing.append(name)
         if missing:
@@ -174,7 +179,7 @@ class SubAgent:
                 subagent=self.config.name,
                 tools=missing,
             )
-        return own, missing
+        return own, missing + off
 
     def _make_controller(self, tool_format: str) -> Controller:
         controller = Controller(
@@ -574,9 +579,10 @@ class SubAgent:
             self.llm._overflow_rescue = self.compact_manager.rescue_overflow
 
     def _repair_content(self, repair: ContextRepair) -> None:
+        sounds = takes_sounds_out(self.conversation, repair)
         changed = apply_context_repair(self.conversation, repair)
         if changed and repair.kind == "strip_media" and self.on_note is not None:
-            note = picture_note(self.llm, changed, repair.reason)
+            note = left_out_note(self.llm, changed, repair.reason, sounds=sounds)
             if self.side is not None:
                 note["side"] = True
             self.on_note({**note, "subagent": self.config.name})

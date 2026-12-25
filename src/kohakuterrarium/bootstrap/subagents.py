@@ -8,6 +8,7 @@ from dataclasses import fields, replace
 from typing import Any
 
 from kohakuterrarium.bootstrap.problems import config_note, config_problem
+from kohakuterrarium.bootstrap.tools import module_origin
 from kohakuterrarium.bootstrap.unknown import no_package_subagent
 from kohakuterrarium.builtins.subagent_catalog import get_builtin_subagent_config
 from kohakuterrarium.core.config.check.wording import A_NAME, is_name, wrong_list
@@ -23,6 +24,7 @@ from kohakuterrarium.modules.subagent.config import (
     output_to_ignored,
     return_as_context_ignored,
 )
+from kohakuterrarium.modules.tool.origin import ToolOrigin
 from kohakuterrarium.packages.installed.at_fault import of_package
 from kohakuterrarium.packages.resolve import resolve_package_subagent
 from kohakuterrarium.utils.logging import get_logger
@@ -305,6 +307,14 @@ def create_subagent_config(
             return None
 
 
+def _origin(item: Any, config: AgentConfig) -> ToolOrigin:
+    module = item.module or ""
+    if item.type == "package" and not module:
+        found = resolve_package_subagent(item.name)
+        module = found[0] if found else ""
+    return module_origin(item.type, module, config)
+
+
 def init_subagents(
     config: AgentConfig,
     subagent_manager: SubAgentManager,
@@ -326,7 +336,7 @@ def init_subagents(
         )
         if sa_config:
             _note_missing_prompts(sa_config, loader)
-            subagent_manager.register(sa_config)
+            subagent_manager.register(sa_config, origin=_origin(subagent_item, config))
 
     if subagent_manager.list_subagents():
         logger.info(

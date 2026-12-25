@@ -214,8 +214,8 @@ JSON 結果（在 10000 個字元處截斷；`path` 把完整結果寫入檔案�
 每個通用觸發器類別都會透過
 `modules/trigger/callable.py:CallableTriggerTool` 包裝成各自的工具。生物可以在 `tools:`
 底下列出觸發器的 `setup_tool_name`，並指定
-`type: trigger` 來選擇啟用。工具描述會以前綴
-`**Trigger**: ` 開頭，讓 LLM 知道呼叫它會安裝一個長期存在的副作用。這三個工具都會立即回傳已安裝的 trigger id；觸發器本身則在背景中執行。
+`type: trigger` 來選擇啟用。這三個工具都會立即回傳已安裝的 trigger id；觸發器本身則在背景中執行。
+計時器和排程每次觸發時，生物會收到 `[Trigger <id> fired]` 這一行和下面的 prompt；用這個 id 呼叫 `delete_trigger` 就會結束。
 
 **`add_timer`**（包裝 `TimerTrigger`）：安裝週期性計時器。
 
@@ -241,7 +241,7 @@ JSON 結果（在 10000 個字元處截斷；`path` 把完整結果寫入檔案�
 
 - **`send_channel`**：把訊息廣播到呼叫者已接線為 send 的頻道。特權生物能在群組的每一條
   頻道上傳送，包括只有其他機器上的生物在用的頻道。
-  參數：`channel`（必填）、`message`（必填）、`reply_to`、`metadata`。
+  參數：`channel`（必填）、`message`（必填）、`reply_to`、`decision`、`metadata`。
 - **`group_send`**：繞過頻道，直接送訊息給一隻生物：呼叫者的建立者、自己的團隊或
   特權節點，在其他機器上也可以。那台機器離線時訊息會等待（`held_for`）。
   參數：`to`（必填）、`message`（必填）。
@@ -363,7 +363,7 @@ Slash 指令位於 `src/kohakuterrarium/builtins/user_commands/`，作用於你�
 | `/fork [event_id] [--name name]` | | 把工作階段複製成新的 `.kohakutr` 檔案，目前這個不變。 |
 | `/btw <question>` | | 帶著對話的上下文問一個旁支問題。問題與回答都不會進入對話。 |
 | `/btw --continue\|--open\|--stop <job_id>` | | 繼續一個旁支問題（`--continue <job_id> <question>`）、再次顯示，或停止它。 |
-| `/memory [name]` | `/scratchpad`, `/pad` | 顯示或修改記憶：`set <name> <text>`、`share <name>`、`keep <name>`、`delete <name>`、`clear`、`from <project>`（資料夾改名前的筆記）。 |
+| `/memory [name]` | `/scratchpad`, `/pad` | 顯示或修改記憶：`set <name> <text>`、`share <name>`、`keep <name>`、`delete <name>`、`before <name>`（以前寫的內容）、`back <name> [number]`（重新存入以前的內容或已刪除的筆記）、`clear`、`from <project>`（資料夾改名前的筆記）。 |
 | `/plugin [list\|enable\|disable\|toggle] [name]` | `/plugins` | 列出或切換外掛。 |
 | `/module [list\|enable\|disable\|set\|edit\|reset] [name]` | `/modules`, `/mod` | 外掛與工具和它們的選項：列出、切換、修改。 |
 | `/tool_options [tool] [option=value]` | `/tool-options`, `/tooloptions` | 顯示或修改由供應商執行的工具的選項，只對這個工作階段有效。`--reset` 清除。 |

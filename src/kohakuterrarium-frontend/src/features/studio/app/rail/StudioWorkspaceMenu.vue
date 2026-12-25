@@ -7,10 +7,15 @@
       </span>
       <span class="i-carbon-chevron-sort text-warm-400 shrink-0" />
     </button>
-    <div v-if="open" ref="menuEl" class="kt-v2-float kt-v2-edge absolute left-0 right-0 top-full mt-1 z-30 rounded-lg border shadow-lg py-1 max-h-[60vh] overflow-y-auto" role="menu" data-test="studio-ws-menu">
+    <div v-if="open" ref="menuEl" class="kt-v2-float kt-v2-edge absolute left-0 right-0 top-full mt-1 z-30 rounded-lg border shadow-lg py-1 max-h-[60vh] overflow-y-auto" :aria-label="t('studioApp.ws.packages')" role="menu" data-test="studio-ws-menu">
       <button type="button" role="menuitem" :class="ROW" data-test="studio-ws-project" @click="pick(PROJECT_REF)">
         <span class="i-carbon-home text-iolite shrink-0" />
-        <span class="flex-1 truncate">{{ t("studioApp.ws.project") }}</span>
+        <span class="flex-1 truncate">{{ t(ws.summary?.own_project ? "studioApp.ws.mine" : "studioApp.ws.project") }}</span>
+        <span v-if="!ws.summary?.own_project" class="font-mono kt-text-caption text-warm-400">@</span>
+      </button>
+      <button v-if="ws.summary?.own_project" type="button" role="menuitem" :class="ROW" data-test="studio-ws-server" @click="pick(SERVER_PROJECT_REF)">
+        <span class="i-carbon-folder-shared text-warm-500 shrink-0" />
+        <span class="flex-1 truncate">{{ t("studioApp.ws.server") }}</span>
         <span class="font-mono kt-text-caption text-warm-400">@</span>
       </button>
       <template v-if="packages.length">
@@ -45,7 +50,7 @@ import { useLayer } from "@/design/layer/useLayer"
 import PathText from "@/design/PathText.vue"
 import FolderPickerDialog from "@/features/studio/common/FolderPickerDialog.vue"
 import { workspaceLabel } from "@/features/studio/app/studioKinds"
-import { PROJECT_REF } from "@/features/studio/app/useStudioRoute"
+import { PROJECT_REF, SERVER_PROJECT_REF } from "@/features/studio/app/useStudioRoute"
 import { useStudioWorkspace } from "@/features/studio/app/useStudioWorkspace"
 import { packagesAPI } from "@/features/studio/api/api"
 import { useI18n } from "@/platform/i18n/i18n"

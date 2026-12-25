@@ -13,10 +13,15 @@ COMMANDS = {
         "vergangene alte gespräche archiv fortsetzen suche history open load 歷史 历史 "
         "履歴 verlauf"
     ),
-    "delete": (
-        "delete remove session clean up 刪除 刪掉 移除 清掉 清理 刪除對話 刪掉對話 刪除工作階段 工作階段 對話 歷史 "
-        "删除 删掉 删除对话 删掉对话 删除会话 会话 对话 历史 削除 消す 片付け セッション 履歴 삭제 지우기 정리 세션 기록 löschen "
-        "entfernen aufräumen sitzung verlauf"
+    "sessions": (
+        "delete remove session clean up pin hide put away list history 刪除 刪掉 移除 清掉 "
+        "清理 刪除對話 刪掉對話 刪除工作階段 釘選 隱藏 收起 清單 所有工作階段 工作階段 對話 歷史 删除 删掉 删除对话 删掉对话 删除会话 置顶 "
+        "固定 隐藏 列表 所有会话 会话 对话 历史 削除 消す 片付け ピン 非表示 一覧 セッション 履歴 삭제 지우기 정리 고정 숨기기 목록 세션 "
+        "기록 löschen entfernen aufräumen anheften ausblenden liste sitzung verlauf"
+    ),
+    "find": (
+        "search look for decision decided message 搜尋 尋找 找 查找 決定 訊息 搜索 决定 消息 検索 探す "
+        "メッセージ 검색 찾기 결정 메시지 suchen finden entscheidung nachricht"
     ),
     "attach": (
         "file give image picture photo upload screenshot pdf document 檔案 給檔案 圖片 照片 "

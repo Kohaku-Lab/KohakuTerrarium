@@ -11,12 +11,14 @@ from typing import Any
 
 from PIL import Image, ImageChops
 
+from kohakuterrarium.computer.behind.hand.driver import Answer, Driver
+from kohakuterrarium.computer.behind.hand.serving import HandError, UserWorksError
+from kohakuterrarium.computer.behind.hand.words import NO_WORDS
 from kohakuterrarium.computer.shared import effect
 from kohakuterrarium.computer.shared.files import is_there
 from kohakuterrarium.computer.windows.hand.api import Box
 from kohakuterrarium.computer.windows.hand.arrivals import Arrivals, Step
 from kohakuterrarium.computer.windows.hand.desk import WindowsDesk, DeskWindow
-from kohakuterrarium.computer.windows.hand.driver import Answer, Driver
 from kohakuterrarium.computer.windows.hand.entrance.entrances import Entrances
 from kohakuterrarium.computer.windows.hand.entrance.page import Page
 from kohakuterrarium.computer.windows.hand.entrance.pipe import (
@@ -69,10 +71,6 @@ NOBODY_LISTENS = (
     "nothing in this window takes keys now, so nothing was typed; click where the text "
     "is to go first, or use the buttons in the window"
 )
-NO_WORDS = (
-    "what reads words was missing when this desk started; if it was set up since, it "
-    "works from the next start of the session. Until then look at the picture"
-)
 UNCLEAR = (
     "the program gave no answer, and nothing is seen to have changed; it may still "
     "have happened, so look before you do it again"
@@ -82,18 +80,6 @@ Share = tuple[float, float]
 Script = Callable[[str, str, float, Path, threading.Event], dict[str, Any]]
 # The lines in a picture that lies at a point of the desk.
 Read = Callable[[Image.Image, int, int], list[dict[str, Any]]]
-
-
-class HandError(Exception):
-    """Something the desk cannot do; the text says what."""
-
-
-class UserWorksError(HandError):
-    """The user is busy in the window; ``title`` names it, and nothing was done."""
-
-    def __init__(self, title: str) -> None:
-        super().__init__(f"the user works in {title!r}")
-        self.title = title
 
 
 class Hand:

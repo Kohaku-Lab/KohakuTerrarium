@@ -1,5 +1,5 @@
 """Builds the pictures of KT's own looks from the drawings:
-build.py DRAWINGS [NAME...] [--sleepers FOLDER] [--quality N]
+build.py DRAWINGS [NAME...] [--acts FOLDER] [--quality N]
 build.py --terminal: only the small pictures for ktui, from those of the page
 
 ``looks.json`` of ``kohakuterrarium.looks`` says who there is. Each of them gets her leaning picture, her
@@ -38,28 +38,42 @@ SIZES = np.arange(0.5, 1.13, 0.02)
 UNIT = 312
 # No loop reaches higher than this, in sizes of the leaning picture.
 TALLEST = 1.35
-# How high each of those is asleep who have one picture for it, in sizes of the leaning
-# picture, and the px of that size.
-SLEEPERS = {
-    "aquamarine": 0.9,
-    "black-jade": 0.93,
-    "celestite": 0.88,
-    "coral": 0.72,
-    "fluorite": 0.9,
-    "iolite": 0.87,
-    "jade": 0.94,
-    "lapis": 0.9,
-    "moss-agate": 0.86,
-    "obsidian": 0.8,
-    "onyx": 0.82,
-    "opal": 0.82,
-    "rubellite": 0.95,
-    "sapphire": 0.82,
-    "shell": 1.1,
-    "sunstone": 0.9,
-    "taaffeite": 0.86,
+# The acts of one picture: how high she is in it, in sizes of the leaning picture, and
+# where the middle of her head is. Those beside ``sleep`` stand in ``looks.json`` too.
+ACTS = {
+    "aquamarine": {"float": (1.05, 0.423), "rain": (1.2, 0.366), "sleep": (0.9, 0.5)},
+    "black-jade": {"melon": (0.95, 0.425), "sleep": (0.93, 0.5), "tea": (0.93, 0.627)},
+    "celestite": {
+        "cold": (0.96, 0.375),
+        "kotatsu": (0.96, 0.615),
+        "sleep": (0.88, 0.5),
+    },
+    "coral": {"burger": (1.0, 0.571), "hearts": (1.08, 0.676), "sleep": (0.72, 0.5)},
+    "fluorite": {"hammer": (0.96, 0.384), "sleep": (0.9, 0.5), "steal": (1.14, 0.5)},
+    "iolite": {"ball": (0.97, 0.468), "read": (0.92, 0.591), "sleep": (0.87, 0.5)},
+    "jade": {"comfort": (1.0, 0.611), "serve": (0.96, 0.661), "sleep": (0.94, 0.5)},
+    "kohaku": {
+        "bread": (0.8, 0.36),
+        "cake": (0.92, 0.556),
+        "cry": (0.98, 0.496),
+        "fan": (0.92, 0.603),
+        "heart": (1.1, 0.504),
+        "sulk": (1.12, 0.389),
+    },
+    "kt": {"flop": (0.86, 0.367), "puzzle": (0.9, 0.587)},
+    "lapis": {"blanket": (0.88, 0.426), "music": (0.95, 0.58), "sleep": (0.9, 0.5)},
+    "moss-agate": {"sleep": (0.86, 0.5), "stack": (1.2, 0.485), "water": (1.08, 0.568)},
+    "obsidian": {"rage": (1.1, 0.5), "sleep": (0.8, 0.5)},
+    "onyx": {"ghost": (0.98, 0.46), "melt": (0.95, 0.5), "sleep": (0.82, 0.5)},
+    "opal": {"sleep": (0.82, 0.5), "tears": (0.94, 0.461), "wonder": (0.94, 0.458)},
+    "rubellite": {"huff": (1.0, 0.62), "sleep": (0.95, 0.5)},
+    "sapphire": {"cheer": (1.1, 0.48), "search": (0.94, 0.597), "sleep": (0.82, 0.5)},
+    "shell": {"hide": (0.9, 0.636), "plead": (1.04, 0.613), "sleep": (1.1, 0.5)},
+    "sunstone": {"cocoa": (1.1, 0.51), "sleep": (0.9, 0.5), "thumb": (1.0, 0.494)},
+    "taaffeite": {"cheer": (0.95, 0.47), "shades": (0.94, 0.616), "sleep": (0.86, 0.5)},
 }
-SLEEPER = 480
+# Px of the size of the leaning picture in them.
+ACT = 400
 # The frames after which her hands may begin anew, and those they may go on with.
 HANDS_END = (4, 5, 6, 7)
 HANDS_GO_ON = (0, 1, 13, 14, 15)
@@ -131,13 +145,16 @@ def again(frames: list[Image.Image]) -> list[int]:
     return list(min(pairs, key=lambda p: np.abs(small[p[0]] - small[p[1]]).mean()))
 
 
-def asleep(picture: Image.Image, size: float) -> tuple[Image.Image, dict]:
-    """A picture of her asleep as a loop of one frame, and what the page has to know."""
-    high = round(SLEEPER * size)
+def act(picture: Image.Image, size: float, middle: float) -> tuple[Image.Image, dict]:
+    """An act of one picture with the head in the middle, and what the page has to know."""
+    high = round(ACT * size)
     wide = round(picture.width * high / picture.height)
-    said = {"width": round(wide / SLEEPER, 3), "height": size, "tall": size}
-    frame = picture.resize((wide, high), Image.LANCZOS)
-    return frame, {"columns": 1, "ms": [60_000], **said}
+    half = round(wide * max(middle, 1 - middle))
+    frame = Image.new("RGBA", (2 * half, high))
+    left = half - round(wide * middle)
+    frame.paste(picture.resize((wide, high), Image.LANCZOS), (left, 0))
+    said = {"width": round(2 * half / ACT, 3), "height": size, "tall": size}
+    return frame, {"columns": 1, "ms": [1000], **said}
 
 
 def girl(name: str, asked: argparse.Namespace) -> tuple[dict, str]:
@@ -183,10 +200,10 @@ def girl(name: str, asked: argparse.Namespace) -> tuple[dict, str]:
         if loop == "work":
             loops[loop]["again"] = again(frames)
         said.append(f"{loop} {1 / size:.2f} of {grow:.2f} ({sure:.2f})")
-    if name in SLEEPERS:
-        picture = Image.open(asked.sleepers / f"{name}-sleep.png").convert("RGBA")
-        frame, loops["sleep"] = asleep(picture, SLEEPERS[name])
-        frame.save(target / "sleep.webp", quality=82, method=6)
+    for one, (size, middle) in ACTS[name].items():
+        picture = Image.open(asked.acts / f"{name}-{one}.png").convert("RGBA")
+        frame, loops[one] = act(picture, size, middle)
+        frame.save(target / f"{one}.webp", quality=80, method=6)
     return loops, ", ".join(said)
 
 
@@ -233,7 +250,7 @@ def main() -> None:
     parser.add_argument("drawings", type=Path, nargs="?")
     parser.add_argument("names", nargs="*")
     parser.add_argument("--quality", type=int, default=75, help="of the loops")
-    parser.add_argument("--sleepers", type=Path, help="where NAME-sleep.png are")
+    parser.add_argument("--acts", type=Path, help="where NAME-ACT.png are")
     parser.add_argument("--terminal", action="store_true")
     asked = parser.parse_args()
     if asked.terminal:
@@ -242,7 +259,7 @@ def main() -> None:
         return
     if asked.drawings is None:
         parser.error("where are the drawings?")
-    asked.sleepers = asked.sleepers or asked.drawings.parent / "acts"
+    asked.acts = asked.acts or asked.drawings.parent / "acts"
     drawings, names = asked.drawings, asked.names
     girls = json.loads(LOOKS.read_text(encoding="utf-8"))
     measured = GIRLS / "loops.json"

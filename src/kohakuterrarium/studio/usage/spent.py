@@ -132,7 +132,9 @@ def spent(
         session = Session(
             row["name"], title, found.started_by, row.get("summary") or ""
         )
-        out.rows += [(session, used) for used in _new(found.rows, start, marks)]
+        # Somebody else has used what is older in a copy they gave.
+        since = max(start, (row.get("given") or {}).get("at", 0))
+        out.rows += [(session, used) for used in _new(found.rows, since, marks)]
     return out
 
 

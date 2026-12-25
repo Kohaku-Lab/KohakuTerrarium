@@ -128,37 +128,35 @@ async def test_cancel_between_recovery_append_and_slot_clear_does_not_duplicate(
 ):
     path = _interrupted_session(tmp_path)
     loop = asyncio.get_running_loop()
-    append_queued = asyncio.Event()
+    appended = asyncio.Event()
     close_started = asyncio.Event()
     release = threading.Event()
-    submit = SessionStore.submit
+    append = SessionStore.append_event
     shutdown = SessionStore._shutdown_affinity
 
-    def gated_submit(self, fn, *args, **kwargs):
-        future = submit(self, fn, *args, **kwargs)
-        if getattr(fn, "__name__", "") == "append_event" and args[1] == "text_chunk":
-            loop.call_soon_threadsafe(append_queued.set)
+    def gated_append(self, agent, event_type, *args, **kwargs):
+        done = append(self, agent, event_type, *args, **kwargs)
+        if event_type == "text_chunk":
+            loop.call_soon_threadsafe(appended.set)
             assert release.wait(30), "recovery append was not released"
-        return future
+        return done
 
     def observed_shutdown(self):
         if self._closed:
             loop.call_soon_threadsafe(close_started.set)
         shutdown(self)
 
-    monkeypatch.setattr(SessionStore, "submit", gated_submit)
+    monkeypatch.setattr(SessionStore, "append_event", gated_append)
     monkeypatch.setattr(SessionStore, "_shutdown_affinity", observed_shutdown)
     task = asyncio.create_task(resume_agent_async(path, llm=ScriptedLLM(["unused"])))
     try:
-        await asyncio.wait_for(append_queued.wait(), timeout=30)
+        await asyncio.wait_for(appended.wait(), timeout=30)
         task.cancel()
         await asyncio.sleep(0)
         if cancel_twice:
             task.cancel()
             await asyncio.sleep(0)
-        # On a broken implementation close marks the store closed before
-        # attachment can submit the recovery-slot clear. A safe cancellation
-        # waits for attachment; give the old close path time to enter its gate.
+        # Were the file closed now, the text would be in the log and still in its slot.
         try:
             await asyncio.wait_for(close_started.wait(), timeout=0.2)
         except asyncio.TimeoutError:
@@ -167,7 +165,7 @@ async def test_cancel_between_recovery_append_and_slot_clear_does_not_duplicate(
         release.set()
     with pytest.raises(asyncio.CancelledError):
         await task
-    monkeypatch.setattr(SessionStore, "submit", submit)
+    monkeypatch.setattr(SessionStore, "append_event", append)
     monkeypatch.setattr(SessionStore, "_shutdown_affinity", shutdown)
     check = SessionStore(path)
     try:

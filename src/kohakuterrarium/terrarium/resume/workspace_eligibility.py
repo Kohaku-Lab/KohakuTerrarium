@@ -18,8 +18,6 @@ sandbox = deferred_module("kohakuterrarium.builtins.plugins.sandbox.plugin")
 def saved_reason(meta, state) -> str | None:
     if len(meta.get("cluster_members") or ()) > 1:
         return "mixed_node_unsupported"
-    if str(meta.get("on_node") or "").strip() not in ("", "_host"):
-        return "remote_node_unsupported"
     if (meta.get("workspace_resume_state") or {}).get("status") == "partial_dirty":
         return "workspace_unavailable"
     try:

@@ -8,7 +8,7 @@ from kohakuterrarium.terrarium.graph import attendance
 from kohakuterrarium.terrarium.graph.attendance import (
     attendance_now,
     attendance_rows,
-    with_attendance,
+    joined_info,
 )
 from kohakuterrarium.terrarium.graph.checkpoint import suppress
 from kohakuterrarium.terrarium.graph.manifest import load_manifest
@@ -135,6 +135,6 @@ def test_the_lines_of_two_machines_are_put_in_order():
         "room",
         attendance=(Attendance("b", "b", 0.5, True), Attendance("a", "a", 1.0, True)),
     )
-    joined = with_attendance(here, there).attendance
+    joined = joined_info(here, there).attendance
     assert [line.creature_id for line in joined] == ["b", "a"]
-    assert with_attendance(here, ChannelInfo("room")) == here
+    assert joined_info(here, ChannelInfo("room")) == here

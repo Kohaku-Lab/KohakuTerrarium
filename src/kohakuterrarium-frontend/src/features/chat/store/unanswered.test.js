@@ -1,7 +1,7 @@
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { useChatStore } from "./chat.js"
+import { _replayEvents, useChatStore } from "./chat.js"
 import { answerGiven } from "@/features/questions/answerGiven"
 import { terrariumAPI } from "@/platform/api/api"
 
@@ -154,6 +154,26 @@ describe("a message whose connection ends before the server answers it", () => {
     last().onmessage({ data: JSON.stringify(answer) })
     lose()
     chat.messagesByTab.alice = [{ id: "u1", role: "user", content: "one", eventId }]
+    open()
+    expect(queue()).toEqual([])
+    expect(carried(last())).toEqual([])
+  })
+
+  it("waits no more once the history says a question took it for its answer", async () => {
+    lose()
+    await chat.send("the amber one")
+    const [{ eventId }] = queue()
+    const ask = { type: "widget", turn_index: 1, branch_id: 1, widget_id: "q_1-1" }
+    const spec = { question_id: "q_1", number: 1, title: "Which colour?", wait: true }
+    const close = { reason: "replied", action_id: "submit", values: { text: "the amber one" } }
+    chat.messagesByTab.alice = _replayEvents(
+      [],
+      [
+        { type: "user_message", turn_index: 1, branch_id: 1, content: "ask me", event_id: 1 },
+        { ...ask, event_id: 2, interactive: true, renderer: "kt.ask_text", spec },
+        { ...ask, ...close, type: "widget_close", event_id: 3, input_id: eventId },
+      ],
+    ).messages
     open()
     expect(queue()).toEqual([])
     expect(carried(last())).toEqual([])

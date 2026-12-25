@@ -121,7 +121,9 @@ class ModelCommand(BaseUserCommand):
     ) -> UserCommandResult:
         say = Say.to(context)
         if not context.agent:
-            return UserCommandResult(error=say("No agent context for model switching."))
+            return UserCommandResult(
+                error=say("There is no creature here whose model could be switched.")
+            )
         try:
             model = context.agent.switch_model(name)
             return UserCommandResult(

@@ -80,6 +80,20 @@ def is_diff(entry: Any) -> bool:
     return isinstance(entry, str) and entry.strip().startswith("git diff")
 
 
+def path_of(entry: Any, context: ToolContext | None) -> str:
+    """The file an entry of ``show`` names, or the folder of a diff; "" for neither."""
+    text = str(entry).strip()
+    if context is None or not isinstance(entry, str) or _LINK.fullmatch(text):
+        return ""
+    if is_diff(text):
+        return str(context.working_dir)
+    try:
+        path = resolve_tool_path(text, context)
+        return str(path) if path.is_file() else ""
+    except (OSError, ValueError):
+        return ""
+
+
 async def _item(text: str, shelf: Shelf, question_id: str) -> dict[str, Any]:
     if _LINK.fullmatch(text):
         return {"kind": "link", "url": text}
@@ -183,4 +197,12 @@ async def _copy(
     return about
 
 
-__all__ = ["SentFile", "Shelf", "is_diff", "kept_as", "shelf_of", "shown_items"]
+__all__ = [
+    "SentFile",
+    "Shelf",
+    "is_diff",
+    "kept_as",
+    "path_of",
+    "shelf_of",
+    "shown_items",
+]

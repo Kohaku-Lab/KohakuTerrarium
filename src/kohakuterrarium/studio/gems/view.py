@@ -12,6 +12,7 @@ from kohakuterrarium.studio.gems.record.settings import (
 from kohakuterrarium.studio.gems.rhythm import plan
 from kohakuterrarium.studio.gems.rhythm.times import (
     WAKE_FORMS,
+    in_window,
     offset_of,
     say_rule,
     zone_of,
@@ -36,6 +37,9 @@ def row(living: LivingGem) -> dict[str, Any]:
         **_who(gem),
         "state": living.state(),
         "session_id": living.session.id,
+        "creature_id": state.creature_id,
+        "figure": state.figure,
+        "quiet_hours": _in_quiet_hours(living),
         "next_wake": {
             "at": cause.at,
             "reason": cause.reason,
@@ -52,6 +56,12 @@ def row(living: LivingGem) -> dict[str, Any]:
         "ringing": _ringing(living),
         "questions": questions(living),
     }
+
+
+def _in_quiet_hours(living: LivingGem) -> bool:
+    settings = living.gem.settings
+    zone = zone_of(settings.timezone)
+    return in_window(living.now(), settings.quiet_from, settings.quiet_to, zone)
 
 
 def elsewhere_row(gem: Gem) -> dict[str, Any]:
@@ -117,7 +127,9 @@ def _ringing(living: LivingGem) -> list[dict[str, Any]]:
     if not living.gem.settings.app_notices:
         return []
     due = living.folder.results.ringing(living.now())
-    return [{key: result[key] for key in ("id", "at", "text")} for result in due]
+    return [
+        {key: result[key] for key in ("id", "at", "ring_at", "text")} for result in due
+    ]
 
 
 def _who(gem: Gem) -> dict[str, Any]:

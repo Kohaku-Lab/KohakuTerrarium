@@ -1,5 +1,6 @@
 """Remove, start, stop, pause, resume and kill on a live engine."""
 
+import asyncio
 from types import SimpleNamespace
 
 import pytest
@@ -49,7 +50,7 @@ async def test_every_change_of_strangers_privileged_ones_and_the_unknown_is_refu
         ("root", "boss", "is privileged"),
         ("lead", "root", "is privileged"),
         ("lead", "lead", "yourself"),
-        ("root", "ghost", "not a creature in caller"),
+        ("root", "ghost", "there is no creature"),
     ):
         _, error = await call(engine, caller, tool, creature_id=target, **args)
         assert reason in error, (caller, target)
@@ -80,6 +81,28 @@ async def test_a_creator_runs_its_child_through_every_state(engine):
     assert kid.killed and not kid.is_running
 
 
+@pytest.mark.parametrize("action", ["stop", "kill"])
+async def test_a_child_that_does_not_get_ready_can_be_stopped(engine, action):
+    kid, starting = engine.get_creature("kid"), asyncio.Event()
+    await engine.stop(kid)
+    ready = kid.agent.start
+
+    async def never():
+        starting.set()
+        await asyncio.Event().wait()
+
+    kid.agent.start = never
+    start = asyncio.create_task(_control(engine, "lead", "start", "kid"))
+    await starting.wait()
+    _, error = await _control(engine, "lead", action, "kid")
+    assert error is None
+    await start
+    assert not kid.is_running
+    kid.agent.start = ready
+    assert (await _control(engine, "lead", "start", "kid"))[1] is None
+    assert kid.is_running
+
+
 @pytest.mark.parametrize("action", [None, "remove"])
 async def test_an_unknown_action_is_answered_with_the_known_ones(engine, action):
     body, error = await _control(engine, "lead", action, "kid")
@@ -89,7 +112,7 @@ async def test_an_unknown_action_is_answered_with_the_known_ones(engine, action)
 
 async def test_without_the_host_an_unknown_creature_may_be_elsewhere(engine):
     _, alone = await _control(engine, "root", "stop", "bravo")
-    assert "'bravo' is not a creature in caller 'root'" in alone
+    assert "there is no creature 'bravo'" in alone and "kid" in alone
     engine._broadcast_adapter = SimpleNamespace(links_of=lambda _graph: {"w2": {"x"}})
     _, member = await _control(engine, "root", "stop", "bravo")
     assert member.startswith(alone)

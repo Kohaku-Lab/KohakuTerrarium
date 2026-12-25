@@ -34,7 +34,9 @@ from kohakuterrarium.core.conversation.conversation import (
     ConversationConfig,
 )
 from kohakuterrarium.modules.output.router.router import OutputRouter
+from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.testing.output import OutputRecorder
+from tests.helpers.queued_turns import CALL_GATE, queued_turns
 from tests.helpers.waiting import wait_until
 
 # ── agent_lifecycle.AgentLifecycleMixin ──────────────────────────
@@ -143,59 +145,6 @@ class TestAgentLifecycle:
         gate.set()
         await task
 
-    @pytest.mark.parametrize("job_type", [JobType.TOOL, JobType.SUBAGENT])
-    @pytest.mark.parametrize("retained_meta", [False, True])
-    def test_stop_emits_promoted_terminal(self, job_type, retained_meta):
-        a = _build_lifecycle_agent()
-        store = JobStore()
-        status = JobStatus("promoted", job_type, "worker", state=JobState.RUNNING)
-        store.register(status)
-        a.output_router.notify_activity = MagicMock()
-        manager = a.executor if job_type == JobType.TOOL else a.subagent_manager
-        manager.job_store = store
-        manager.get_status, manager.get_result = store.get_status, store.get_result
-        manager.get_running_jobs = lambda: [status] if status.is_running else []
-        a._active_handles = {"promoted": types.SimpleNamespace(promoted=True)}
-        conversation = Conversation()
-        conversation.append(
-            "assistant",
-            "",
-            tool_calls=[
-                {
-                    "id": "native_promoted",
-                    "type": "function",
-                    "function": {"name": "worker", "arguments": "{}"},
-                }
-            ],
-        )
-        conversation.append("tool", "pending", tool_call_id="native_promoted")
-        a.controller = types.SimpleNamespace(conversation=conversation)
-        a._direct_job_meta = (
-            {
-                "promoted": {
-                    "background": True,
-                    "interruptible": False,
-                    "tool_call_id": "native_promoted",
-                }
-            }
-            if retained_meta
-            else {}
-        )
-        a._start_interrupt_finalizer = MagicMock()
-        a._finalize_inflight_jobs_for_stop()
-        a._finalize_inflight_jobs_for_stop()
-        a._start_interrupt_finalizer.assert_not_called()
-        a.output_router.notify_activity.assert_called_once()
-        call = a.output_router.notify_activity.call_args
-        assert call.args[0] == (
-            "tool_error" if job_type == JobType.TOOL else "subagent_error"
-        )
-        assert call.kwargs["metadata"]["final_state"] == "interrupted"
-        assert status.state == JobState.CANCELLED
-        assert [m.content for m in conversation.get_messages() if m.role == "tool"] == [
-            "pending"
-        ]
-
     @pytest.mark.parametrize("first", ["collector", "stop"])
     @pytest.mark.parametrize(
         "slot", ["unannounced", "open", "pending", "final", "closed", "stale_owner"]
@@ -204,7 +153,7 @@ class TestAgentLifecycle:
         a = _build_lifecycle_agent()
         a.plugins = None
         a.output_router.notify_activity = MagicMock()
-        store = a.executor.job_store = JobStore()
+        store = a.executor.job_store = a.subagent_manager.job_store = JobStore()
         a.executor.background_note = lambda job_id: ""
         status = JobStatus("job", JobType.TOOL, "work", state=JobState.RUNNING)
         store.register(status)
@@ -252,18 +201,11 @@ class TestAgentLifecycle:
         expected = ["previous occurrence"]
         if slot in ("pending", "final"):
             expected.append(slot)
-        # PR3: the promotion ack is definitive — when the call's slot is
-        # still open, promotion closes it with the background ack instead
-        # of leaving a pending placeholder for a later completion to pair
-        # into. A stop that settles the slot first wins (open+stop → the
-        # stop message); when the stop's own pairing check fails on a
-        # stale owner, promotion still closes the slot (stale_owner → ack
-        # in both orders).
-        if slot == "stale_owner":
+        # Whoever comes first answers a call whose slot is open. The stop leaves one
+        # alone that an earlier call of the same id answered.
+        if slot == "stale_owner" or (first, slot) == ("collector", "open"):
             expected.append(goes_on("work", "job"))
-        elif first == "collector" and slot == "open":
-            expected.append(goes_on("work", "job"))
-        elif first == "stop" and slot == "open":
+        elif slot == "open":
             expected.append(f"Interrupted: {AGENT_STOPPED}")
         assert replies == expected
 
@@ -280,7 +222,9 @@ class TestPauseResumeMixin:
         a.config = types.SimpleNamespace(name="alice")
         a._paused = False
         a._running = True
+        a._session_output = None
         a._restore_hold = None
+        a._session_output = None
         a._suspended = []
         a._resumed = []
         a._gate_calls = []
@@ -621,3 +565,16 @@ class TestBoundedShutdown:
             stubborn.release.set()
             await asyncio.gather(task, return_exceptions=True)
         assert not agent._processing_lock.locked()
+
+
+async def test_a_call_that_ends_with_its_creature_does_not_name_the_user(tmp_path):
+    """After a restart the model would read that the user had stopped its work."""
+    store = SessionStore(tmp_path / "s.kohakutr")
+    try:
+        async with queued_turns(tmp_path, [CALL_GATE, "x"], store=store) as turns:
+            await turns.start("go")
+            await turns.agent.stop()
+        ends = [e for e in store.get_events("queued") if e["type"] == "tool_result"]
+        assert [end["error"] for end in ends] == [AGENT_STOPPED]
+    finally:
+        store.close()

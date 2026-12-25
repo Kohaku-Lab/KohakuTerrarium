@@ -255,11 +255,7 @@ class GraphEdit:
         entry = self.shell.entries[cid]
         waited = absence_of(entry.creature) is not None
         await self.shell.engine.start(cid)
-        said = (
-            say("{name} is not stopped any more")
-            if waited
-            else say("{name} runs again")
-        )
+        said = say("{name} will not be stopped") if waited else say("{name} runs again")
         self.shell.app.notify(say(said, name=entry.view.name), "success")
 
     async def limit_creature(self, cid: str, team: Team) -> None:

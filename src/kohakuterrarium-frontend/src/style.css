@@ -40,6 +40,31 @@
   --kt-shell-tab-active: var(--color-bg);
 }
 
+/* `system-ui` is the font of the computer's language; each page is drawn in the one of its own. */
+:root:lang(ja) {
+  --font-sans:
+    "Inter", "Yu Gothic UI", "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", system-ui,
+    -apple-system, sans-serif;
+}
+:root:lang(ko) {
+  --font-sans:
+    "Inter", "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", "Noto Sans CJK KR", system-ui,
+    -apple-system, sans-serif;
+  /* Korean breaks between words. */
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+:root:lang(zh-CN) {
+  --font-sans:
+    "Inter", "Microsoft YaHei UI", "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", system-ui,
+    -apple-system, sans-serif;
+}
+:root:lang(zh-TW) {
+  --font-sans:
+    "Inter", "Microsoft JhengHei UI", "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", system-ui,
+    -apple-system, sans-serif;
+}
+
 /*
  * Light-mode muted greys at readable contrast (the stones are too pale on stone surfaces).
  * Same specificity as the utilities and loaded after them, so hover, group and dark

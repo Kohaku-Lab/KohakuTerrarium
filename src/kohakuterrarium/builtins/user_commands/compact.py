@@ -23,7 +23,7 @@ class CompactCommand(BaseUserCommand):
     ) -> UserCommandResult:
         say = Say.to(context)
         if not context.agent:
-            return UserCommandResult(error=say("No agent context."))
+            return UserCommandResult(error=say("There is no creature here."))
         mgr = context.agent.compact_manager
         if not mgr:
             return UserCommandResult(error=say("Compaction not configured."))
@@ -35,7 +35,7 @@ class CompactCommand(BaseUserCommand):
         if not mgr.trigger_compact():
             messages = {
                 "no_controller": (
-                    "Compaction unavailable — no controller is bound to this creature.",
+                    "Cannot compact: this creature has no controller.",
                     "Compaction unavailable",
                 ),
                 "too_short": (

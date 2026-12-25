@@ -79,6 +79,27 @@ def test_artifact_urls_follow_the_archive_beside_each_sidecar(tmp_path):
     assert urls["win-x64"].endswith("-win-x64-py3.13.tar.gz")
 
 
+def test_macos_files_that_come_later_complete_their_release_where_it_stands(tmp_path):
+    """Put on top, the older release would be offered to everybody as the newest."""
+    artifacts_dir, out, cmd = _publish(tmp_path)
+    _write_sidecar(artifacts_dir, platform="linux-x64")
+    subprocess.run(cmd, cwd=REPO_ROOT, check=True, capture_output=True, text=True)
+    feed = json.loads(out.read_text(encoding="utf-8"))
+    newer = {**feed["releases"][0], "version": "9", "build_id": "20260602030000-b"}
+    older = {**feed["releases"][0], "version": "1", "build_id": "20260529-094832-c"}
+    feed["releases"] = [newer, *feed["releases"], older]
+    previous = tmp_path / "previous.json"
+    previous.write_text(json.dumps(feed), encoding="utf-8")
+
+    _write_sidecar(artifacts_dir, platform="macos-arm64")
+    cmd += ["--previous-manifest", str(previous)]
+    subprocess.run(cmd, cwd=REPO_ROOT, check=True, capture_output=True, text=True)
+
+    releases = json.loads(out.read_text(encoding="utf-8"))["releases"]
+    assert [len(r["artifacts"]) for r in releases] == [1, 2, 1]
+    assert (releases[0]["version"], releases[2]["version"]) == ("9", "1")
+
+
 def test_missing_commit_sha_remains_compatible(tmp_path):
     artifacts_dir, out, cmd = _publish(tmp_path)
     _write_sidecar(artifacts_dir, platform="linux-x64", commit_sha=None)

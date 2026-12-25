@@ -61,6 +61,10 @@ LITTLE_ROOM = "little_room"
 # ``model`` takes no tools where it runs, so KT has it write its calls as text.
 CALLS_AS_TEXT = "calls_as_text"
 
+# The last request had about ``size`` tokens: more than the ``room`` that ``program`` gives
+# ``model``, which leaves out the rest without saying so.
+REQUEST_CUT = "request_cut"
+
 # What each start of the creature may tell of again.
 AT_EACH_START = frozenset(
     {MCP_MISSING, KEY_MISSING, PLUGIN_FAILED, LITTLE_ROOM, CALLS_AS_TEXT}
@@ -205,7 +209,8 @@ def file_note_text(note: dict) -> str:
             )
         case "picture_left_out":
             count, said = note["count"], note.get("said")
-            what = "a picture" if count == 1 else f"{count} pictures"
+            kind = "sound" if note.get("sound") else "picture"
+            what = f"a {kind}" if count == 1 else f"{count} {kind}s"
             why = f" It said: {said}" if said else ""
             who = (
                 f"sub-agent {agent}" if (agent := note.get("subagent")) else "creature"
@@ -246,6 +251,13 @@ def file_note_text(note: dict) -> str:
             return (
                 f"{note['model']} takes no tool calls where it runs, so KT has it write "
                 "them as text. That works less well than with a model that takes them."
+            )
+        case "request_cut":
+            return (
+                f"The last request was about {note['size']:,} tokens, and {note['program']} gives "
+                f"{note['model']} only {note['room']:,}. It leaves out the rest without "
+                "saying so, so the model has not read everything. A long text is better "
+                "kept in a file, which the creature reads in parts."
             )
         case "folder_gone":
             return (

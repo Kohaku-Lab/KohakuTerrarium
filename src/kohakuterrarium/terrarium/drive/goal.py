@@ -159,17 +159,9 @@ def budget_block_reason(spec: dict[str, Any], **used: float) -> str | None:
 
 
 _PROMPT = (
-    "Goal drives carry a durable objective. Pursue the stated objective as a "
-    "continuing commitment — never invent a new objective. On a recovery event, "
-    "inspect the current world before repeating any side effect. Report material "
-    "progress (or blocking) with evidence, and propose completion with evidence "
-    "rather than asserting it; one with `completion_policy: user_confirm` is "
-    "complete only when the user says so with `/goal complete`. When nothing can be "
-    "done until something happens, set the goal 'waiting', or 'blocked' when you "
-    "need the user, instead of ending one turn after another with nothing done. "
-    "Obey the goal's budgets; exhausting a budget stops continuation without "
-    "completing or resuming the goal — stop and report the state so the owner can "
-    "raise the budget; then it can be woken."
+    "Pursue the stated objective and never invent another one. A goal with "
+    "`completion_policy: user_confirm` is complete only when the user says so with "
+    "`/goal complete`."
 )
 
 # Per-field limits keep goal projections bounded before aggregate size checks.
@@ -260,12 +252,7 @@ class GoalDriveRegistration:
             lines.append("Success criteria:")
             lines.extend(f"- {c}" for c in criteria)
         lines.append(
-            "Act on this objective directly with your normal tools. The current "
-            "objective and Goal ID are already provided here; do not call "
-            "drive_status or group_drive merely to rediscover them. Use Drive "
-            "tools only when reporting progress, changing state, or when missing "
-            "details actually block the work. Propose completion with evidence; "
-            "do not assert it."
+            "Go on with it. Propose completion with evidence when it is reached."
         )
         return DriveProjection(
             event_type="drive_ready",

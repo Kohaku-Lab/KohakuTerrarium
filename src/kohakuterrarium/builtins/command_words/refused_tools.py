@@ -16,8 +16,8 @@ _IDS = {known.name: known.id for known in PROVIDERS.values()}
 _ENTER = "Enter one with {command}."
 _AGAIN = "Enter it again with {command}."
 _SIGN_IN = "Sign in with {command}."
-_PAY = "Pay for it at {page}."
-_PAY_THERE = "Pay for it there."
+_PAY = "Add credit at {page}."
+_PAY_THERE = "Add credit there."
 _COMES_BACK = "It comes back later, or you raise it in your account."
 _WAIT = "Try again a little later."
 _CONNECTION = "Check the connection of this computer."
@@ -71,6 +71,10 @@ _MCP_HELP = {
     "busy": _WAIT,
 }
 _SIGNS_IN = {"grok-subscription": "grok login"}
+# httpx for an address that is not reached: the title says it already
+_NO_WAY_THROUGH = "All connection attempts failed"
+_NOT_FOUND = "command not found: "
+_NO_COMMAND = "this computer has no command {command}"
 
 
 def said_title(refusal: Refusal, say: Callable[..., str]) -> str:
@@ -85,7 +89,7 @@ def said_service(
     """The title, what helps and the reason, a line each."""
     lines = [said_title(refusal, say)]
     lines += _help(refusal, say, tool)
-    if refusal.said:
+    if refusal.said and refusal.said != _NO_WAY_THROUGH:
         lines.append(said_reason(refusal, say))
     return lines
 
@@ -93,7 +97,10 @@ def said_service(
 def said_reason(refusal: Refusal, say: Callable[..., str]) -> str:
     """The service's own words, or the reason that KT found."""
     if refusal.kind in NOTICED_HERE:
-        return say(_REASON, said=refusal.said)
+        command = refusal.said.removeprefix(_NOT_FOUND)
+        known = command != refusal.said
+        said = say(_NO_COMMAND, command=command) if known else refusal.said
+        return say(_REASON, said=said)
     if not refusal.service:
         return refusal.said
     return say(_SAID, service=refusal.service, said=refusal.said)
@@ -151,7 +158,7 @@ _WORDS = {
     TITLES["no_sign_in"]: (
         "還沒有登入 {service}",
         "还没有登录 {service}",
-        "{service} にサインインしていません",
+        "{service} にログインしていません",
         "{service}에 로그인되어 있지 않습니다",
         "Bei {service} ist niemand angemeldet",
     ),
@@ -186,7 +193,7 @@ _WORDS = {
     TITLES["denied"]: (
         "{service} 需要有效的登入，不讓 KT 進去",
         "{service} 需要有效的登录，不让 KT 进去",
-        "{service} は有効なサインインがないと KT を受け付けません",
+        "{service} は有効なログインがないと KT を受け付けません",
         "{service}에 들어가려면 올바른 로그인이 필요합니다",
         "{service} lässt KT ohne gültige Anmeldung nicht hinein",
     ),
@@ -242,7 +249,7 @@ _WORDS = {
     _SIGN_IN: (
         "用 {command} 登入。",
         "用 {command} 登录。",
-        "{command} でサインインしてください。",
+        "{command} でログインしてください。",
         "{command}(으)로 로그인하세요.",
         "Melde dich mit {command} an.",
     ),
@@ -263,7 +270,7 @@ _WORDS = {
     _COMES_BACK: (
         "之後會恢復，你也可以在帳號裡提高上限。",
         "之后会恢复，你也可以在账号里提高上限。",
-        "あとで戻ります。アカウントで上限を上げることもできます。",
+        "時間がたつとまた使えます。アカウントで上限を上げることもできます。",
         "나중에 회복되며, 계정에서 한도를 올릴 수도 있습니다.",
         "Es kommt später wieder, oder du erhöhst es in deinem Konto.",
     ),
@@ -271,7 +278,7 @@ _WORDS = {
         "過一會兒再試。",
         "过一会儿再试。",
         "少し待ってからもう一度試してください。",
-        "잠시 뒤에 다시 해 보세요.",
+        "잠시 뒤 다시 시도하세요.",
         "Versuche es etwas später noch einmal.",
     ),
     _CONNECTION: (
@@ -292,7 +299,7 @@ _WORDS = {
         "換一個要求。",
         "换一个要求。",
         "別の内容を頼んでください。",
-        "다른 내용을 부탁하세요.",
+        "다른 내용으로 요청하세요.",
         "Bitte um etwas anderes.",
     ),
     _LESS: (
@@ -347,7 +354,7 @@ _WORDS = {
     _GIT: (
         "檢查網址。私人的要先在這台電腦上登入 Git，例如用 gh auth login。",
         "检查地址。私有的要先在这台电脑上登录 Git，例如用 gh auth login。",
-        "アドレスを確かめてください。非公開のものは、先にこのコンピューターで Git にサインインします。たとえば gh auth login です。",
+        "アドレスを確かめてください。非公開のものは、先にこのコンピューターで Git にログインします。たとえば gh auth login です。",
         "주소를 확인하세요. 비공개라면 먼저 이 컴퓨터에서 Git에 로그인하세요. 예: gh auth login",
         "Prüfe die Adresse. Für ein privates melde dich zuerst auf diesem Computer bei Git an, zum Beispiel mit gh auth login.",
     ),

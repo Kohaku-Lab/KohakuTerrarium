@@ -8,7 +8,7 @@ from typing import Any
 from kohakutui.ui import Confirm, Picker
 
 from kohakuterrarium.builtins.command_words.turn_error import said_reason
-from kohakuterrarium.builtins.ktui.around.deleting import delete_sessions
+from kohakuterrarium.builtins.ktui.around.saved import manage_sessions
 from kohakuterrarium.builtins.ktui.around.looks import change_look
 from kohakuterrarium.builtins.ktui.around.machines import show_machines
 from kohakuterrarium.builtins.ktui.around.space import show_space
@@ -22,6 +22,7 @@ from kohakuterrarium.builtins.ktui.pages.settings.sections import (
     PLUGINS,
 )
 from kohakuterrarium.builtins.ktui.palette.also import COMMANDS as ALSO
+from kohakuterrarium.builtins.ktui.room.finding import find_in_channel
 from kohakuterrarium.builtins.ktui.servers import (
     forget,
     someone_works,
@@ -63,8 +64,12 @@ LOCAL_COMMANDS = [
         "desc": "start another creature or a team in a session of its own (this one is saved)",
     },
     {"name": "resume", "desc": "continue another saved session (this one is saved)"},
-    {"name": "delete", "desc": "delete saved sessions"},
+    {
+        "name": "sessions",
+        "desc": "the saved sessions: rename, pin, hide or delete one",
+    },
     {"name": "older", "args": "[all]", "desc": "load the older turns not shown"},
+    {"name": "find", "desc": "a message of this channel, or what was decided in it"},
     {"name": "setup", "desc": "connect a model: what was found, and every other way"},
     {"name": "login", "desc": "sign in to a provider: /login <provider>"},
     {
@@ -134,13 +139,16 @@ def registry_of(entry: Any) -> dict:
 
 
 def command_list(
-    entry: Any, remote: bool = False, alone: bool = False
+    entry: Any, remote: bool = False, alone: bool = False, channel: bool = False
 ) -> list[dict[str, str]]:
     """The most used commands, then the rest of ktui's, then the creature's; ``also`` has the
     other names of each. ``/stop`` and ``/logout`` are ktui's only for a session in a server
     (``remote``), one of the creature's that is also called like one of ktui's is not listed
-    again, and ``/focus`` is for more than one creature (not ``alone``)."""
+    again, ``/focus`` is for more than one creature (not ``alone``), and ``/find`` for a
+    ``channel`` on screen."""
     left_out = {"focus"} if alone else set()
+    if not channel:
+        left_out.add("find")
     if not remote:
         left_out |= {"stop", "logout"}
     listed = [
@@ -234,6 +242,9 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
     if name == "older" and shell.chrome.channel is not None:
         await shell.chrome.channel.load_older()
         return
+    if name == "find" and shell.chrome.channel is not None:
+        await find_in_channel(shell)
+        return
     section = SECTION_OF.get(name)
     if section is not None and not args.strip() and shell.mode == "fullscreen":
         area = DETAIL if section else MAIN
@@ -318,8 +329,8 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
         case "space":
             await show_space(shell)
             return
-        case "delete":
-            await delete_sessions(shell)
+        case "sessions":
+            await manage_sessions(shell)
             return
         case "machines":
             await show_machines(shell)

@@ -11,7 +11,7 @@
 // English defaults those components used to carry.
 export default {
   en: {
-    "chat.media.notReady": "Wait for the Session to be ready before loading media",
+    "chat.media.notReady": "The session is not ready yet. Wait a moment before loading media.",
     "chat.media.prepareFailed": "Could not load {name}",
     "chat.media.loading": "Loading media…",
     "chat.media.open": "Open",

@@ -16,6 +16,7 @@ from kohakuterrarium.studio.node.sessions.here import (
 )
 from kohakuterrarium.studio.sessions.cluster import fold as cluster_fold
 from kohakuterrarium.studio.sessions.remote_meta import is_away
+from kohakuterrarium.studio.sessions.started_elsewhere import stopped_there
 from kohakuterrarium.studio.sessions.stop import marks
 from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.multi_node.replication import forget_graphs
@@ -249,7 +250,11 @@ async def stop_session(
         session_id=session_id,
         waits_for=sorted(set(absent.values())),
     )
-    return stop_absent(service, absent, meta, end_conversation=end_conversation)
+    waiting = stop_absent(service, absent, meta, end_conversation=end_conversation)
+    if not set(absent.values()).isdisjoint(service.connected_nodes()):
+        # A machine that is just back is told once its creatures are listed.
+        await service.list_creatures()
+    return waiting
 
 
 def stop_absent(
@@ -378,6 +383,7 @@ async def _unload_remote_sessions(service, session_ids, meta) -> None:
         if not isinstance(response, dict) or response.get("ok") is not True:
             raise RuntimeError(f"remote session unload failed: {response!r}")
         removed = set(response.get("removed", ()))
+        stopped_there(session_id, meta.get(session_id) or {}, removed)
         home = getattr(service, "_home", {})
         for creature_id in removed:
             home.pop(creature_id, None)

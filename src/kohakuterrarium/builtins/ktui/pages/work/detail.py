@@ -25,6 +25,7 @@ from kohakuterrarium.builtins.ktui.trace import Trace, step_props
 from kohakuterrarium.builtins.ktui.words import many, say
 
 if TYPE_CHECKING:
+    from kohakuterrarium.builtins.ktui.asked.elsewhere import Asked
     from kohakuterrarium.builtins.ktui.pending import Pending
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
     from kohakuterrarium.builtins.ktui.view import CreatureView
@@ -54,6 +55,20 @@ class Gone(Detail):
     def __init__(self, shell: "KtuiShell", text: str = say("no longer listed")):
         super().__init__(shell)
         self.doc.add(Text(say(text), tone="muted"))
+
+
+class FarQuestion(Detail):
+    """What waits in another session: answering it goes there."""
+
+    def __init__(self, shell: "KtuiShell", there: "Asked"):
+        super().__init__(shell)
+        self._there = there
+        self.doc.add(Text(there.text or there.creature, bold=True, tone="attention"))
+        said = say("asked in {session} · answering goes there", session=there.session)
+        self.doc.add(Text(said, tone="muted"))
+
+    def facts(self) -> str:
+        return self._there.creature
 
 
 class Question(Detail):

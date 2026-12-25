@@ -13,6 +13,7 @@ from kohakuterrarium.studio.gems.record.model import Gem
 from kohakuterrarium.studio.gems.record.settings import GemSettings
 from kohakuterrarium.studio.gems.rhythm.times import (
     days_from,
+    in_window,
     local,
     next_by_rule,
     next_clock_time,
@@ -26,8 +27,6 @@ SLOTS = {
     "patrol": ("09:00", "13:00", "17:00", "21:00"),
     "steady": ("09:00", "21:00"),
 }
-# the hour in which a new day begins for who is still up
-NIGHT_ENDS = 5
 MORNING = "morning: plan your day"
 EVENING = "evening: close your day"
 WEEK = "end of the week: look back at it"
@@ -122,13 +121,14 @@ def next_wake(gem: Gem, items: Iterable[WorkItem], now: float) -> Cause:
 def next_morning(settings: GemSettings, now: float) -> float:
     """When the next day of a Gem begins: the end of a rest.
 
-    The hours after midnight belong to the evening before.
+    A day has begun once the quiet hours are over, also before its first wake.
     """
-    zone = zone_of(settings.timezone)
-    today = local(now, zone)
-    if today.hour >= NIGHT_ENDS:
-        now = on_day(today.date() + timedelta(days=1), "00:00", zone) - 1
-    return next_clock_time(slot_times(settings)[0], now, zone)
+    zone, first = zone_of(settings.timezone), slot_times(settings)[0]
+    morning = next_clock_time(first, now, zone)
+    begun = not in_window(now, settings.quiet_from, settings.quiet_to, zone)
+    if begun and local(morning, zone).date() == local(now, zone).date():
+        return next_clock_time(first, morning, zone)
+    return morning
 
 
 def due(gem: Gem, items: Iterable[WorkItem], now: float) -> list[Cause]:

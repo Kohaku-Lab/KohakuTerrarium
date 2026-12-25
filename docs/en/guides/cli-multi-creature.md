@@ -127,26 +127,27 @@ the **focused** creature. For the graph:
 | `/spawn <creature>` | Start a new creature from a folder or an `@package/creatures/…` name (privileged focus only) |
 | `/jobs` | List the focused creature's running jobs |
 | `/channels` | List channels the focused creature participates in |
-| `/memory` | Show the notes in the focused creature's memory, the newest last; `/memory <name>`, `set <name> <text>`, `delete <name>` and `clear` read and change them, `share <name>` gives a note to the whole graph, `keep <name>` to later sessions too, and `from <project>` takes over the kept notes of a project whose folder was renamed |
+| `/memory` | Show the notes in the focused creature's memory, the newest last; `/memory <name>`, `set <name> <text>`, `delete <name>` and `clear` read and change them, `before <name>` shows what a note said before and `back <name>` saves that again, `share <name>` gives a note to the whole graph, `keep <name>` to later sessions too, and `from <project>` takes over the kept notes of a project whose folder was renamed |
 
 ## Ctrl+A: creature overlay
 
 Press `Ctrl+A` to open a full-list overlay grouped by state:
 
 ```
-╭──────────── Creatures ─────────────╮╭───────── physics (peek) ─────────╮
-│  Filter: (none)                    ││ Last 30s of output:              │
+╭──────────── Creatures ─────────────╮╭──────────── physics ─────────────╮
+│ filter: -                          ││ The last 30 seconds:             │
 │                                    ││                                  │
-│  Needs input                       ││   The box is hit from below.     │
-│    ⚠  power-up   ask               ││                                  │
+│ a question for you                 ││   The box is hit from below.     │
+│    ⚠  power-up  ask                ││                                  │
 │                                    ││ What you type below goes to this │
-│  Working                           ││ creature.                        │
-│    ●  clawd      Edit src/sprite.py│╰──────────────────────────────────╯
+│ working                            ││ creature.                        │
+│    ●  clawd     Edit src/sprite.py │╰──────────────────────────────────╯
 │                                    │
-│  Idle                              │
-│  ▸ ○  physics    idle              │
+│ idle                               │
+│ ▸ ○  physics   idle                │
 │                                    │
-│  ↑↓ select  Space peek  Enter …    │
+│ ↑↓ choose  Space look inside       │
+│ Enter go there  Esc close          │
 ╰────────────────────────────────────╯
 ```
 

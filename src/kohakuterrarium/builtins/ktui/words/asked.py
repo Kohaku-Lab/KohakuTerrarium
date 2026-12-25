@@ -1,6 +1,42 @@
 """What a creature puts to the user with ``ask``."""
 
 WORDS = {
+    # what waits in the other sessions of the server
+    "{n} in another session": (
+        "另一個工作階段有 {n} 項",
+        "另一个会话有 {n} 项",
+        "別のセッションに {n} 件",
+        "다른 세션에 {n}개",
+        "{n} in einer anderen Sitzung",
+    ),
+    "{n} in other sessions": (
+        "其他工作階段有 {n} 項",
+        "其他会话有 {n} 项",
+        "ほかのセッションに {n} 件",
+        "다른 세션에 {n}개",
+        "{n} in anderen Sitzungen",
+    ),
+    "waiting for you in other sessions": (
+        "其他工作階段中等你的事",
+        "其他会话中等你的事",
+        "ほかのセッションであなたを待っているもの",
+        "다른 세션에서 기다리는 항목",
+        "wartet in anderen Sitzungen auf dich",
+    ),
+    "needs you in other sessions": (
+        "其他工作階段需要你",
+        "其他会话需要你",
+        "ほかのセッションであなたの番",
+        "다른 세션에서 응답 필요",
+        "braucht dich in anderen Sitzungen",
+    ),
+    "asked in {session} · answering goes there": (
+        "在「{session}」提出 · 回答時會前往那裡",
+        "在“{session}”中提出 · 回答时会前往那里",
+        "「{session}」での質問 · 答えるとそこへ移ります",
+        "“{session}”에서 물었습니다 · 답하면 그곳으로 이동합니다",
+        "in {session} gefragt · zum Antworten geht es dorthin",
+    ),
     "In my own words": (
         "用自己的話回答",
         "用自己的话回答",
@@ -24,20 +60,27 @@ WORDS = {
         "전체 표시",
         "Alles zeigen",
     ),
-    "Pearl": ("珍珠", "珍珠", "パール", "펄", "Perle"),
+    "Pearl": ("珍珠", "珍珠", "パール", "진주", "Perle"),
     "Yes: {what}": (
         "按「是」會：{what}",
-        "按「是」会：{what}",
+        "按“是”会：{what}",
         "「はい」で：{what}",
         "‘예’를 누르면: {what}",
         "Ja: {what}",
     ),
     "After a yes, without asking again:": (
         "按「是」之後直接執行，不再問：",
-        "按「是」之后直接执行，不再问：",
+        "按“是”之后直接执行，不再问：",
         "「はい」の後、確認なしで実行：",
         "‘예’ 이후 다시 묻지 않고 실행:",
         "Nach einem Ja, ohne nochmals zu fragen:",
+    ),
+    "After a yes, in its own program:": (
+        "按「是」之後，在它自己的程式裡執行：",
+        "按「是」之后，在它自己的程序里执行：",
+        "「はい」の後、自分のプログラムで実行：",
+        "‘예’ 이후 자기 프로그램에서 실행:",
+        "Nach einem Ja, in seinem eigenen Programm:",
     ),
     "Until {when}": (
         "在這之前回答：{when}",
@@ -49,7 +92,7 @@ WORDS = {
     "{who} says: {text}": (
         "{who} 說：{text}",
         "{who} 说：{text}",
-        "{who}の意見：{text}",
+        "{who} の意見：{text}",
         "{who}의 의견: {text}",
         "{who} sagt: {text}",
     ),
@@ -95,9 +138,9 @@ WORDS = {
         "의견 {n}개 보내기",
         "Die {n} Anmerkungen senden",
     ),
-    "Say something to a line": (
-        "對某一行說意見",
-        "对某一行说意见",
+    "Comment on a line": (
+        "對某一行提意見",
+        "对某一行提意见",
         "行にコメントする",
         "특정 줄에 의견 남기기",
         "Etwas zu einer Zeile sagen",

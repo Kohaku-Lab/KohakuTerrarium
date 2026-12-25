@@ -15,6 +15,7 @@ from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.outside import Outside
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
 from kohakuterrarium.builtins.ktui.words import say
+from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.studio.symbionts.messages import last_deed
 from kohakuterrarium.utils.logging import get_logger
 
@@ -70,7 +71,9 @@ LATER_BUSY = "{name} has been busy since {since} and reads this when it is done.
 
 def guest_of(creature: Any) -> dict[str, Any] | None:
     """Last contact and whether it waits, for a creature whose agent runs outside KT."""
-    return getattr(creature, "guest", None)
+    if hasattr(creature, "guest"):
+        return creature.guest
+    return creature.agent.presence() if is_guest(creature) else None
 
 
 def presence(guest: dict[str, Any]) -> str:

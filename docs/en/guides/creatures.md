@@ -19,7 +19,7 @@ Concept primer: [what is an agent](../concepts/foundations/what-is-an-agent.md),
 
 | To do | Web page, desktop app | ktui | Command line |
 |---|---|---|---|
-| Make a new creature | **Studio** → **New** → **A creature** | | `kt setup --start own`, or a folder with a `config.yaml` |
+| Make a new creature | **Studio** → say what it shall do → **Raise it** | | `kt setup --start own`, or a folder with a `config.yaml` |
 | Change its prompt, tools and plugins | **Studio** → the creature | | A text editor; `kt edit @<package>/creatures/<name>` for one of a package |
 | Start it | **New session** → **One creature** | `/spawn <folder>` in a session | `kt-ui <folder>` |
 | Change a running one only | The session's **Settings** | In full screen (`ctrl+t`): Settings (`alt+5`), the part **This session** | |
@@ -252,9 +252,8 @@ tools:
       backend: duckduckgo
   # Expose a universal trigger as a setup tool: the LLM can install it
   # at runtime by calling this tool name. The framework wraps the trigger
-  # class with `CallableTriggerTool`; the short description is prefixed
-  # with "**Trigger**: " so the LLM knows it's installing a long-lived
-  # side-effect rather than running an immediate action.
+  # class with `CallableTriggerTool`. Each time it fires the creature gets a
+  # message `[Trigger <id> fired]`, until it calls `delete_trigger` with that id.
   - { name: add_timer, type: trigger }
   - { name: watch_channel, type: trigger }
   - { name: add_schedule, type: trigger }

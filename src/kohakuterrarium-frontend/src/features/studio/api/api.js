@@ -3,25 +3,21 @@
  *
  * Separate from platform/api/api.js by design: studio's backend is a
  * sibling router package, studio's frontend is an isolated
- * `/studio/**` tree. Shared axios transport is fine, but the
+ * `/studio/**` tree. The shared client is fine, but the
  * endpoints + shapes live here so runner code can't accidentally
  * depend on studio's surface.
  */
 
-import axios from "axios"
-
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { SLOW_READ_TIMEOUT_MS } from "@/platform/api/apiDeadlines"
+import { createClient } from "@/platform/api/client"
 import { hostHeaders } from "@/platform/api/hostHeaders"
 import { sayWhyRequestsFail } from "@/platform/api/readableErrors"
 import { noteSaved } from "@/platform/pageVersion/unsavedWork"
 
-// Dynamic baseURL: same-origin by default, route through the active
+// Same-origin by default, route through the active
 // host when one is selected.  Mirrors platform/api/api.js.
-const http = axios.create({
-  baseURL: "",
-  timeout: 30000,
-})
+const http = createClient({ timeout: 30000 })
 
 http.interceptors.request.use((config) => {
   let hosts = null
@@ -113,6 +109,8 @@ const raised = (name, step = "") => `/raise/creatures/${encodeURIComponent(name)
 export const raiseAPI = {
   /** Make an empty creature for the keeper to fill: `{name}`. */
   begin: () => run(http.post("/raise/creatures")),
+  /** Which creatures wait for the user or are at work: `{name: "asks" | "busy"}`. */
+  marks: () => run(http.get("/raise/creatures")),
   /** `{files, trial, keeper}`, or `{moved_to}` after it got another name. */
   look: (name) => run(http.get(raised(name))),
   open: (name, kind) =>

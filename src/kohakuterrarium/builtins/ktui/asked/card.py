@@ -78,12 +78,21 @@ def brief(spec: dict[str, Any]) -> str:
     if spec.get("yes"):
         parts.append(say("Yes: {what}", what=spec["yes"]))
     if then := spec.get("then"):
-        lines = "\n".join(f"  {entry['shown']}" for entry in then)
-        parts.append(f"{say('After a yes, without asking again:')}\n{lines}")
+        between = " " if len(then) == 1 else "\n  "
+        parts.append(
+            between.join([_after_a_yes(spec), *(one["shown"] for one in then)])
+        )
     if spec.get("until"):
         parts.append(say("Until {when}", when=spec["until"]))
     parts += said_lines(spec)
     return "\n".join(part for part in parts if part)
+
+
+def _after_a_yes(spec: dict[str, Any]) -> str:
+    """What stands above the commands of ``then``."""
+    if spec.get("outside"):
+        return say("After a yes, in its own program:")
+    return say("After a yes, without asking again:")
 
 
 def said_lines(spec: dict[str, Any], start: int = 0) -> list[str]:
@@ -121,7 +130,7 @@ def answers(
     found.append((OWN_WORDS, say("In my own words")))
     found.append((NO, say("No, or not now")))
     if any(map(_is_text, _all_shown(spec))):
-        found.append((REMARK, say("Say something to a line")))
+        found.append((REMARK, say("Comment on a line")))
     if clipped:
         found.append((SHOW_ALL, say("Show all of it")))
     return found
@@ -262,7 +271,7 @@ async def whole(
     if spec.get("yes"):
         parts.append(Text(say("Yes: {what}", what=spec["yes"])))
     if then := spec.get("then"):
-        parts.append(Text(say("After a yes, without asking again:")))
+        parts.append(Text(_after_a_yes(spec)))
         done = spec.get("done") or ()
         parts += [
             Code(value=("✓ " if index in done else "") + entry["shown"])

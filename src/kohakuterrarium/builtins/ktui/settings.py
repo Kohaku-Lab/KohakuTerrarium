@@ -267,9 +267,11 @@ class Settings:
         if told.get("can_separate"):
             forced = told["from_environment"]
             hint = (
-                say("KT_NODE_PROCESS={value} goes before this", value=forced)
+                say("KT_NODE_PROCESS={value} overrides this", value=forced)
                 if forced
-                else say("a crash does not take the page along · from the next start")
+                else say(
+                    "a crash does not take the page down with it · from the next start"
+                )
             )
             separate = told["process"] == SEPARATE
             label = say("Creatures in a process of their own")
@@ -396,7 +398,7 @@ class Settings:
         else:
             separate = kept.now(PROCESS)["process"] != SEPARATE
             await kept.save(PROCESS, {"process": SEPARATE if separate else SAME})
-            said = say("holds from the next start of KT")
+            said = say("applies from the next start of KT")
         notify(said, "success")
 
     async def open_page(self) -> None:
@@ -720,7 +722,7 @@ def _by_generation(told: dict) -> str:
 def _summaries(told: dict) -> str:
     """Who writes the summaries, and how often."""
     if forced := told.get("source_override"):
-        return say("KT_SESSION_SUMMARY_SOURCE={value} goes before this", value=forced)
+        return say("KT_SESSION_SUMMARY_SOURCE={value} overrides this", value=forced)
     if told["source"] == OFF:
         return say(OFF)
     writer = say("by {writer}", writer=say(WRITERS[told["source"]]))

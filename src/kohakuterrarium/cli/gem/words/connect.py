@@ -9,6 +9,13 @@ WORDS = {
         "토큰(표시되지 않음): ",
         "Token (wird nicht angezeigt): ",
     ),
+    "{app} does not keep what you write while KT is off. Write it again once KT runs.": (
+        "KT 關著時你寫的話，{app} 不會保留。KT 開著時請再寫一次。",
+        "KT 关着时你写的话，{app} 不会保留。KT 开着时请再写一次。",
+        "KT が動いていない間に書いたことは {app} に残りません。KT が動いているときにもう一度書いてください。",
+        "KT가 꺼져 있는 동안 쓴 내용은 {app}에 남지 않습니다. KT가 켜져 있을 때 다시 써 주세요.",
+        "{app} behält nicht, was du schreibst, während KT aus ist. Schreib es noch einmal, sobald KT läuft.",
+    ),
     "{name} is connected.": (
         "{name} 已連接。",
         "{name} 已连接。",
@@ -40,7 +47,7 @@ WORDS = {
     "Send this to {name}, so that it knows you: {code}": (
         "把這個傳給 {name}，讓它認得你：{code}",
         "把这个发给 {name}，让它认得你：{code}",
-        "これを {name} に送ると、あなただと分かります: {code}",
+        "これを {name} に送ると、あなただと分かります：{code}",
         "{name}에게 이것을 보내면 당신을 알아봅니다: {code}",
         "Schick das an {name}, damit es dich kennt: {code}",
     ),
@@ -48,14 +55,14 @@ WORDS = {
         "要讓它進伺服器或群組，打開：{url}",
         "要让它进服务器或群组，打开：{url}",
         "サーバーやグループに入れるには、こちらを開きます: {url}",
-        "서버나 그룹에 넣으려면 여세요: {url}",
+        "서버나 그룹에 넣으려면 이 링크를 여세요: {url}",
         "Für einen Server oder eine Gruppe öffne: {url}",
     ),
     "Then write to {name}: a direct message, or @{name} in a channel.": (
         "然後寫訊息給 {name}：私訊，或在頻道裡寫 @{name}。",
         "然后写消息给 {name}：私信，或在频道里写 @{name}。",
         "それから {name} に書いてください。ダイレクトメッセージか、チャンネルで @{name} です。",
-        "그런 다음 {name}에게 쓰세요. 다이렉트 메시지나 채널에서 @{name}입니다.",
+        "그런 다음 {name}에게 말을 거세요. 다이렉트 메시지를 보내거나 채널에서 @{name}(으)로 부르면 됩니다.",
         "Schreib dann an {name}: eine Direktnachricht, oder @{name} in einem Kanal.",
     ),
     "Waiting for it; ctrl+c leaves, and it works all the same.": (
@@ -63,7 +70,7 @@ WORDS = {
         "正在等你完成；按 ctrl+c 可以离开，之后照样有效。",
         "待っています。ctrl+c で離れても、そのまま使えます。",
         "기다리는 중입니다. ctrl+c로 나가도 그대로 작동합니다.",
-        "Warte darauf; ctrl+c beendet das Warten, es klappt trotzdem.",
+        "Wartet darauf; ctrl+c beendet das Warten, verbunden wird trotzdem.",
     ),
     "No installed package brings a chat app. For Discord, Telegram and QQ: {command}": (
         "已安裝的套件都沒有聊天軟體。要用 Discord、Telegram 和 QQ：{command}",
@@ -75,14 +82,14 @@ WORDS = {
     "Choose the chat app with --app: {names}": (
         "用 --app 選擇聊天軟體：{names}",
         "用 --app 选择聊天软件：{names}",
-        "--app でチャットアプリを選んでください: {names}",
+        "--app でチャットアプリを選んでください：{names}",
         "--app으로 채팅 앱을 고르세요: {names}",
         "Wähle die Chat-App mit --app: {names}",
     ),
     "No chat app '{name}'. There are: {names}": (
         "沒有聊天軟體「{name}」。有這些：{names}",
         "没有聊天软件“{name}”。有这些：{names}",
-        "チャットアプリ「{name}」はありません。あるのは: {names}",
+        "チャットアプリ「{name}」はありません。あるのは：{names}",
         "채팅 앱 '{name}'이(가) 없습니다. 있는 것: {names}",
         "Keine Chat-App „{name}“. Es gibt: {names}",
     ),
@@ -96,23 +103,23 @@ WORDS = {
     "only for you: the whole conversation appears there": (
         "只給你：整段對話都出現在那裡",
         "只给你：整段对话都出现在那里",
-        "自分だけ: 会話のすべてがそこに出ます",
+        "自分だけ：会話のすべてがそこに出ます",
         "나만: 대화 전체가 거기에 나타납니다",
         "nur für dich: Das ganze Gespräch erscheint dort",
     ),
     "a group: only what it says there appears there": (
         "一群人：只出現它在那裡說的話",
         "一群人：只出现它在那里说的话",
-        "グループ: そこで話したことだけが出ます",
+        "グループ：そこで話したことだけが出ます",
         "그룹: 거기서 한 말만 나타납니다",
         "eine Gruppe: Dort steht nur, was es dort sagt",
     ),
     "heard: {names}": (
         "它會聽的人：{names}",
         "它会听的人：{names}",
-        "話を聞く相手: {names}",
-        "말을 듣는 사람: {names}",
-        "Es hört auf: {names}",
+        "話を聞く相手：{names}",
+        "응답 대상: {names}",
+        "Gehört wird auf: {names}",
     ),
     "nobody": (
         "沒有人",
@@ -131,9 +138,9 @@ WORDS = {
     "wrote there and is not heard: {names}": (
         "在那裡寫過、但它不聽的人：{names}",
         "在那里写过、但它不听的人：{names}",
-        "そこに書いたが聞かない相手: {names}",
-        "거기에 썼지만 듣지 않는 사람: {names}",
-        "Hat dort geschrieben und wird nicht gehört: {names}",
+        "そこに書いたが、話を聞かない相手：{names}",
+        "거기에 썼지만 응답 대상이 아닌 사람: {names}",
+        "Dort geschrieben, aber nicht gehört: {names}",
     ),
     "{address} in {where}": (
         "{where} 的 {address}",
