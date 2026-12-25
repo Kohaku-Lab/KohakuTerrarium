@@ -653,7 +653,8 @@ def _gives_a_copy_and_leaves(browser, server, mira: _Person, jo: _Person) -> Non
         fields.nth(i).fill(text)
     page.get_by_role("button", name="Change password").click()
     page.locator("[data-test=password-done]").wait_for()
-    assert page.locator("[data-login=browser]").count() == 1
+    logins = page.locator("[data-login=browser]")
+    wait_until_sync(lambda: logins.count() == 1, what="the other logins to end")
     other.locator("[data-test=login-pane]").wait_for(timeout=30_000)
     assert mira.http.get("/api/auth/me").status_code == 401
     mira.account["password"] = new
