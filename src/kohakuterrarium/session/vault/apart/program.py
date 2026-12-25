@@ -27,6 +27,8 @@ _Row = tuple[bytes, bytes]
 _LOST_ROW = ("too big", "Could not decode")
 # SQLITE_IOERR_SHORT_READ: the page would lie past the end of the file.
 _PAST_THE_END = 522
+# What SQLite says when it cannot make the file of its shared memory.
+_NO_SHARED_MEMORY = "disk I/O error"
 _VECTOR_TABLE = re.compile(r"memory_vec_\d+d\Z")
 _CHUNK_TABLE = re.compile(r"_(?:chunks|vector_chunks\d+|metadatachunks\d+)\Z")
 
@@ -44,13 +46,17 @@ class Work:
 
     def _reader(self, path: str, immutable: bool = False) -> sqlite3.Connection:
         # An order may come from another thread than the one before.
-        return sqlite3.connect(
+        db = sqlite3.connect(
             _uri(path, immutable),
             uri=True,
             timeout=self._busy,
             check_same_thread=False,
             isolation_level=None,
         )
+        if immutable or not _lacks_shared_memory(db, path):
+            return db
+        db.close()
+        return self._reader(path, immutable=True)
 
     def read(self, path: str, queries: Sequence[tuple], immutable: bool = False) -> Any:
         """The rows of each ``(sql, *values)``, all from the same moment.
@@ -218,6 +224,18 @@ def is_corruption(error: BaseException) -> bool:
 def _uri(path: str, immutable: bool) -> str:
     mode = "immutable=1" if immutable else "mode=ro"
     return f"{Path(path).resolve().as_uri()}?{mode}"
+
+
+def _lacks_shared_memory(db: sqlite3.Connection, path: str) -> bool:
+    """Whether a full disk keeps ``path``, which nobody writes to, from being opened."""
+    try:
+        db.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchall()
+    except sqlite3.Error as error:
+        log = Path(f"{path}-wal")
+        return _NO_SHARED_MEMORY in str(error) and not (
+            log.exists() and log.stat().st_size
+        )
+    return False
 
 
 def _bring_into_memory(path: str) -> None:

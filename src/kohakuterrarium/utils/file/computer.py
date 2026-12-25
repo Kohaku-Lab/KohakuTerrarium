@@ -8,6 +8,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from kohakuterrarium.errors import ComputerRefusedError, KTError
+from kohakuterrarium.utils.file.room import is_full
 from kohakuterrarium.utils.file.share import can_lock, on_share
 
 FULL = "no_space"
@@ -96,6 +97,8 @@ def computer_refusal(
         return None
     said = str(error).lower()
     code = next((code for text, code in _DATABASE.items() if text in said), "")
+    if code == BROKEN and path and is_full(Path(path).parent):
+        code = FULL
     if isinstance(error, OSError):
         path = path or error.filename2 or error.filename or ""
         code = code or _code_of(error, path)
@@ -124,13 +127,25 @@ def cannot_lock(folder: Path) -> ComputerRefusedError | None:
     return None
 
 
+def unreadable_for_room(error: BaseException, folder: Path) -> bool:
+    """Whether a database in ``folder`` could not be opened because its disk is full."""
+    said = str(error).lower()
+    full = disk_full(error) is not None or "disk i/o error" in said
+    return full and is_full(folder)
+
+
 @contextmanager
 def opening_database(path: str | Path) -> Iterator[None]:
-    """Say of a database at ``path`` that fails in here when its share cannot lock files."""
+    """Say of a database at ``path`` that fails in here when that is because its disk is
+    full or its share cannot lock files.
+    """
+    folder = Path(path).parent
     try:
         yield
     except Exception as error:
-        if (refusal := without_locks(error, Path(path).parent)) is None:
+        if unreadable_for_room(error, folder):
+            raise ComputerRefusedError(FULL, _NOTHING_SAVED) from error
+        if (refusal := without_locks(error, folder)) is None:
             raise
         raise refusal from error
 
@@ -205,6 +220,7 @@ __all__ = [
     "is_cut_off",
     "make_folder_in",
     "opening_database",
+    "unreadable_for_room",
     "why_unreadable",
     "without_locks",
 ]

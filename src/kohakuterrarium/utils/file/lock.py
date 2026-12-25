@@ -135,9 +135,9 @@ class FileLock:
         try:
             fh.seek(0)
             fh.truncate()
-            fh.write(b"\n")  # anchor byte (offset 0)
-            fh.write(f"{os.getpid()}\n{time.time()}\n{process_name()}\n".encode())
-            fh.flush()
+            holder = f"{os.getpid()}\n{time.time()}\n{process_name()}\n"
+            # Past the buffer, which a full disk would leave for ``close`` to fail with.
+            os.write(fh.fileno(), b"\n" + holder.encode())
         except OSError:
             pass
 
