@@ -218,7 +218,7 @@ class LocalWorkspace:
         for child in sorted(self.creatures_dir.iterdir()):
             if not child.is_dir():
                 continue
-            cfg = _find_config_file(child)
+            cfg = find_config_file(child)
             if cfg is None:
                 continue
             try:
@@ -254,7 +254,7 @@ class LocalWorkspace:
     def load_creature(self, name: str) -> dict:
         name = sanitize_name(name)
         creature_dir = self.creatures_dir / name
-        cfg_path = _find_config_file(creature_dir)
+        cfg_path = find_config_file(creature_dir)
         if cfg_path is None:
             raise FileNotFoundError(name)
         data = load_creature_file(cfg_path)
@@ -381,7 +381,7 @@ class LocalWorkspace:
         missing = [
             c
             for c in plug_into or []
-            if _find_config_file(self.creatures_dir / sanitize_name(c)) is None
+            if find_config_file(self.creatures_dir / sanitize_name(c)) is None
         ]
         if missing:
             raise FileNotFoundError(", ".join(missing))
@@ -530,7 +530,7 @@ def _class_names(path: Path) -> set[str]:
     return loadable_names(path.read_text(encoding="utf-8"))
 
 
-def _find_config_file(creature_dir: Path) -> Path | None:
+def find_config_file(creature_dir: Path) -> Path | None:
     for name in ("config.yaml", "config.yml"):
         p = creature_dir / name
         if p.exists():
@@ -555,7 +555,7 @@ def _collect_prompts(creature_dir: Path) -> dict[str, str]:
 
 def creature_texts(creature_dir: Path) -> tuple[dict[str, Any], dict[str, str]]:
     """The config of the creature in ``creature_dir`` as its file has it, and its prompts."""
-    config = _find_config_file(creature_dir)
+    config = find_config_file(creature_dir)
     data = load_creature_file(config) if config is not None else {}
     return _coerce_plain(data), _collect_prompts(creature_dir)
 

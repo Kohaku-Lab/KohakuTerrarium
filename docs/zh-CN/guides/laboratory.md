@@ -410,7 +410,7 @@ info = await service.add_creature(cfg, on_node="worker-gpu-1")
 
 ## 多节点生态瓶
 
-一个*生态瓶*可以有分散在好几台 worker 上的生物，用频道连在一起。配方文件里（目前）不能写每只生物在哪一台；页面的**运行位置**（或 `apply_recipe(..., on_node="worker-1")`）会把整份配方放到一台 worker 上，会话也存在那里。同一份配方可以在好几台 worker 上运行：一个生物 id 同一时间只在一台上使用，第二个团队会得到带编号的 id（`coder_2`）。要让一个生态瓶跨越好几台，请在程序里一只一只建立：
+一个*生态瓶*可以有分散在好几台 worker 上的生物，用频道连在一起。配方文件里（目前）不能写每只生物在哪一台；页面的**运行位置**（或 `apply_recipe(..., on_node="worker-1")`）会把整份配方放到一台 worker 上，会话也存在那里。它的生物和写到的文件会一起过去，放在配方文件夹旁边的也会（`base_config: ../moss`）；超过 512 KB 的文件送不过去，错误会说是哪一个。同一份配方可以在好几台 worker 上运行：一个生物 id 同一时间只在一台上使用，第二个团队会得到带编号的 id（`coder_2`）。要让一个生态瓶跨越好几台，请在程序里一只一只建立：
 
 <!-- kt-docs: not run: needs a connected worker -->
 ```python
