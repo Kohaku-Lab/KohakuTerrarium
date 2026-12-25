@@ -19,10 +19,16 @@ _LONG_SHARE = "\\\\?\\UNC\\"
 def real_path(path: str | Path) -> Path:
     """The absolute ``path`` with its links followed, to be compared with others.
 
-    Windows leaves its long-path prefix on what appears at that moment.
+    Windows leaves its long-path prefix on what appears at that moment. A path into a
+    network share that does not answer stays as written.
     """
     path = Path(path)
-    text = str(path.resolve())
+    try:
+        text = str(path.resolve())
+    except OSError:
+        text = os.path.abspath(path)
+        if not text.startswith("\\\\"):
+            raise
     if text.startswith(_LONG) and not str(path).startswith(_LONG):
         if text.startswith(_LONG_SHARE):
             return Path("\\\\" + text[len(_LONG_SHARE) :])
