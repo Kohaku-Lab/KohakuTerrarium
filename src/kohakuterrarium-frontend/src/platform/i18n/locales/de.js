@@ -620,7 +620,7 @@ export default {
   "studio.creature.systemPrompt.modeReplace": "Ersetzt den Prompt der Kreatur, auf der sie aufbaut",
 
   "studio.creature.modules.title": "Was sie nutzt",
-  "studio.creature.modules.empty": "Noch nichts. Ein Klick links fügt etwas hinzu.",
+  "studio.creature.modules.empty": "Noch nichts. Was du unter „{add}“ anklickst, kommt hierher.",
   "studio.creature.modules.remove": "Entfernen",
   "studio.creature.modules.convertOverride": "Für diese Kreatur einstellen",
   "studio.creature.modules.inheritedFrom": "Kommt von der Kreatur, auf der sie aufbaut",

@@ -991,7 +991,7 @@ export default {
   "studio.creature.systemPrompt.modeReplace": "바탕이 된 크리처의 프롬프트를 대신합니다",
 
   "studio.creature.modules.title": "사용하는 것",
-  "studio.creature.modules.empty": "아직 없습니다. 왼쪽 항목을 클릭하면 추가됩니다.",
+  "studio.creature.modules.empty": "아직 없습니다. ‘{add}’ 아래 항목을 클릭하면 여기에 들어갑니다.",
   "studio.creature.modules.remove": "제거",
   "studio.creature.modules.convertOverride": "이 크리처용으로 설정",
   "studio.creature.modules.inheritedFrom": "바탕이 된 크리처에서 물려받음",
