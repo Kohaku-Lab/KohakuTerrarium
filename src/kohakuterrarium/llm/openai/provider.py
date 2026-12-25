@@ -10,6 +10,7 @@ from typing import Any, AsyncIterator
 from uuid import uuid4
 
 from kohakuterrarium import __version__
+from kohakuterrarium.launcher.outside.proxies import proxy_for
 from kohakuterrarium.llm.dialect import resolve_api_dialect
 from kohakuterrarium.llm.responses import ws_options
 from kohakuterrarium.llm.anthropic.cache import apply_anthropic_cache_markers
@@ -85,6 +86,7 @@ from kohakuterrarium.llm.stream.closing import closed_after
 from kohakuterrarium.llm.stream.foreign import FirstWords
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.outside.clients import sdk_client
 
 AsyncOpenAI = deferred("openai:AsyncOpenAI")
 Timeout = deferred("openai:Timeout")
@@ -224,6 +226,7 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
             timeout=self._patience(),
             max_retries=self._max_retries,
             default_headers=self._extra_headers,
+            http_client=sdk_client("openai", timeout=self._timeout),
         )
 
     def _patience(self) -> Any:
@@ -352,7 +355,9 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
                 return self._open_client().responses.connect(
                     max_retries=0,
                     **(self._prompt_cache_request_kwargs() if self._go_session else {}),
-                    websocket_connection_options=dict(self._ws_connection_options),
+                    websocket_connection_options=ws_options.on_the_way(
+                        self._ws_connection_options, self.base_url
+                    ),
                 )
 
             self._ws_session = ResponsesWSSession(_factory, **self._ws_session_options)
@@ -568,6 +573,7 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
 
         recovery = kwargs.get("_ws_recovery")
         if self._websocket_mode and not (recovery and recovery.http):
+            await asyncio.to_thread(proxy_for, self.base_url)
             session = self._ws_session_for_turn()
             if session is not None:
                 try:

@@ -969,7 +969,7 @@ export default {
   "studio.module.form.pluginName": "外掛名稱",
   "studio.module.form.pluginNameHint": "snake_case。生物在 plugins: 下面寫這個名稱。",
   "studio.module.form.priority": "優先順序",
-  "studio.module.form.priorityHint": "0-100。數字越小，pre-hook 越早執行，post-hook 越晚執行。",
+  "studio.module.form.priorityHint": "0-100。數字小的先執行，呼叫前和呼叫後的 hook 都一樣。",
   "studio.module.form.optionsSchema": "選項 schema",
   "studio.module.form.optionsSchemaHint":
     "生物可以在 `options:` 裡寫的鍵。儲存在 .py 旁邊的 <name>.schema.json，生物編輯器會為每個鍵顯示表單欄位。",

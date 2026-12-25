@@ -80,7 +80,8 @@ def test_a_sign_in_that_fails_says_why(client, monkeypatch, error, words):
 
     monkeypatch.setattr(codex, "login_async", fails)
     answer = client.post("/codex-login-stream")
-    assert _events(answer) == [{"event": "error", "message": words}]
+    [told] = _events(answer)
+    assert (told["event"], told["message"]) == ("error", words)
 
 
 def _refused(status: int) -> httpx.HTTPStatusError:

@@ -291,7 +291,11 @@ export default defineComponent({
         content = props.bare
           ? userContent
           : h("div", { class: "kt-conversation-user-bubble" }, [
-              h("div", { class: "kt-conversation-author" }, t(askerKey(message))),
+              h(
+                "div",
+                { class: "kt-conversation-author" },
+                message.writtenBy || t(askerKey(message)),
+              ),
               userContent,
             ])
       } else if (role === "clear") {

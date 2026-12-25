@@ -10,7 +10,7 @@
       <p v-if="note" class="m-0 text-[13px] leading-[19px] text-warm-700 dark:text-warm-200" data-test="history-note">{{ note }}</p>
       <dl v-if="row.lastUser || row.lastReply" class="kt-v2-canvas m-0 px-3 py-2 rounded-[10px] flex flex-col gap-1 text-[13.5px] leading-[19px] text-warm-800 dark:text-warm-100" data-test="history-last">
         <div v-if="row.lastUser" class="line-clamp-2 [overflow-wrap:anywhere]">
-          <dt class="inline mr-1.5 font-medium text-warm-600 dark:text-warm-400">{{ t("chat.you") }}</dt>
+          <dt class="inline mr-1.5 font-medium text-warm-600 dark:text-warm-400">{{ row.lastUserBy || t("chat.you") }}</dt>
           <dd class="inline m-0">{{ plainLine(row.lastUser) }}</dd>
         </div>
         <div v-if="row.lastReply" class="line-clamp-2 [overflow-wrap:anywhere]">

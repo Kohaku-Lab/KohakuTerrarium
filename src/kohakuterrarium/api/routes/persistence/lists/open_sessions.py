@@ -711,6 +711,18 @@ async def open_session_rows(
     return rows
 
 
+async def saved_open_rows(
+    service: TerrariumService, folders: SessionFolders, user_id: int | None
+) -> list[dict]:
+    """The user's conversations that are not ended, all as their files say.
+
+    For a node that is asleep: this does not wake it.
+    """
+    return await run_in_persistence_executor(
+        build_open_rows_with_projects, service, folders, {}, user_id
+    )
+
+
 def _to_decide(row: dict[str, Any]) -> int:
     """How much waits for the user in a session: every surface shows this number."""
     held = row.get("waiting") or ()

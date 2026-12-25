@@ -11,6 +11,7 @@ from typing import Any
 from kohakuterrarium.llm.profiles.types import TAKES
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.outside.clients import async_client
 
 httpx = deferred_module("httpx")
 
@@ -65,7 +66,7 @@ async def ask_server(
         return before
     headers = {"Authorization": f"Bearer {key}"} if key else {}
     try:
-        async with httpx.AsyncClient(timeout=_ANSWER_S, headers=headers) as client:
+        async with async_client(timeout=_ANSWER_S, headers=headers) as client:
             found = await _Asking(client, *place, load).answer(before)
     except (httpx.HTTPError, httpx.InvalidURL) as error:
         logger.debug("Model server tells nothing", url=base_url, error=str(error))

@@ -15,6 +15,7 @@ from pydantic import AnyUrl, ValidationError
 
 from kohakuterrarium.api.internet_only import NotOnInternetError, pinned
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.outside.clients import async_client
 
 logger = get_logger(__name__)
 
@@ -109,7 +110,7 @@ async def fetch_document(url: str) -> bytes:
     except NotOnInternetError as exc:
         raise NoDocumentError(str(exc)) from exc
     request["headers"]["Accept"] = "application/json"
-    async with httpx.AsyncClient(timeout=_FETCH_SECONDS) as http:
+    async with async_client(timeout=_FETCH_SECONDS) as http:
         async with http.stream("GET", **request) as answer:
             if answer.status_code != 200:
                 raise NoDocumentError(f"status {answer.status_code}")

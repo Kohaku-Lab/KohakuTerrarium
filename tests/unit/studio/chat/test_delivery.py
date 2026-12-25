@@ -305,8 +305,10 @@ async def test_an_answer_that_breaks_off(dm, chat, grows):
     """The user stops it, or KT ends: what is shown is ended, not left growing."""
     await grows(STORY[:30].strip())
     dm.door.wrote()
+    dm.door.say("stopped", source="0")
     ended = chat.messages["dm"][-1].id
-    await until(lambda: chat.sent[ended].draft)
+    await until(lambda: "Ruby: stopped" in chat.texts("dm"))
+    assert chat.sent[ended].draft, "it ended before anything came after it"
     await grows(STORY[:20])
     await dm.leave()
     assert chat.sent[chat.messages["dm"][-1].id].draft

@@ -16,9 +16,10 @@ from pydantic import BaseModel
 
 from kohakuterrarium.api.auth import User, get_optional_user
 from kohakuterrarium.api.auth.dependencies import get_current_user
+from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.file_answer import file_answer
-from kohakuterrarium.api.receiver import GiveRequest, receiver_of
+from kohakuterrarium.api.receiver import GiveRequest, reach_of, receiver_of
 from kohakuterrarium.api.routes.persistence._executor import (
     run_in_persistence_executor,
 )
@@ -307,18 +308,22 @@ async def give_pearl_copy(
     user: User = Depends(get_current_user),
     service: TerrariumService = Depends(get_service),
     folders: SessionFolders = Depends(get_session_folders),
+    paths: HostPaths = Depends(get_host_paths),
 ) -> dict[str, str]:
     """Copy the newest version, with what a page keeps, to the pearls of the person ``to``.
 
-    The copy is theirs alone, without the conversation and the earlier versions. ``to``
-    in the answer is how they write their name; 404 when nobody has it.
+    The copy is theirs alone, without the conversation and the earlier versions. The
+    pictures it shows go along, but for those on the machine that ``away`` in the answer
+    names, "" for none. ``to`` is how they write their name; 404 when nobody has it.
     """
     path, _ = await _find(folders, session_name)
     receiver = await receiver_of(request, body.to)
     pearl = path, creature, pearl_id
-    await give_pearl(service, *pearl, receiver.folder, user.username)
+    away = await give_pearl(
+        service, *pearl, receiver.folder, user.username, reach_of(paths)
+    )
     await receiver.look()
-    return {"to": receiver.user.username}
+    return {"to": receiver.user.username, "away": away}
 
 
 @router.delete(_PEARL)

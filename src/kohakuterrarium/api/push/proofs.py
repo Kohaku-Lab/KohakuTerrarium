@@ -18,7 +18,8 @@ from kohakuterrarium.api.auth.dependencies import (
 )
 from kohakuterrarium.api.auth.entrance_mark import device_of
 from kohakuterrarium.api.auth.models import User
-from kohakuterrarium.api.auth.sessions import get_session_user
+from kohakuterrarium.api.auth.sessions import get_session_user, session_ids_of
+from kohakuterrarium.api.auth.tokens import token_hashes_of
 from kohakuterrarium.api.auth.users import get_user_by_id
 from kohakuterrarium.api.deps import has_accounts, needs_login
 from kohakuterrarium.api.push.devices import PushDevice
@@ -69,16 +70,10 @@ def _is_logged_in(config: AuthConfig, device: PushDevice) -> bool:
     with connection() as db:
         if "token" in device.proof:
             user = get_user_by_id(db, device.user)
-            rows = db.execute(
-                "SELECT token_hash FROM api_tokens WHERE user_id = ?", (device.user,)
-            )
-            known = device.proof["token"] in [row["token_hash"] for row in rows]
+            known = device.proof["token"] in token_hashes_of(db, device.user)
             return known and user is not None and user.is_active
-        rows = db.execute(
-            "SELECT session_id FROM sessions WHERE user_id = ?", (device.user,)
-        ).fetchall()
         login = device.proof.get("login")
-        for session_id in (row["session_id"] for row in rows):
+        for session_id in session_ids_of(db, device.user):
             if _hash(session_id) == login:
                 idle = config.session_idle_minutes
                 return get_session_user(db, session_id, idle_minutes=idle) is not None

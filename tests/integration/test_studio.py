@@ -508,8 +508,8 @@ class TestStudioIntegration:
             assert {"max_turns", "timeout", "can_modify"} <= {
                 p["name"] for p in sub_schema["params"]
             }
-            plug_schema = studio.catalog.introspect.builtin_schema("plugins")
-            assert [p["name"] for p in plug_schema["params"]] == ["priority"]
+            plug_schema = studio.catalog.introspect.plugin_schema("permgate")
+            assert "gated_tools" in plug_schema["schema"]
             # introspect: a custom-schema AST-parse of the workspace tool
             # we authored — picks up the BaseTool subclass __init__.
             tool_src = (workspace_root / scaffolded_mod["path"]).read_text(

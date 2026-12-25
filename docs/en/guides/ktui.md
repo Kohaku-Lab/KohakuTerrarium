@@ -22,7 +22,9 @@ kt run my-creature --mode ktui         # the same from kt run
 
 The launcher lists the sessions that run, the saved ones, and what can be started. Type to search: a
 saved session is found by its title and by what was said in it. `enter` goes on with it, `→` offers to
-rename, delete or stop it, `esc` and `ctrl+c` leave.
+rename, pin, hide, delete or stop it, `esc` and `ctrl+c` leave. Hidden ones stand at the end, under
+**hidden sessions**. With `--url`, and with `/resume` in a session of a KT server, the list holds what
+that server has, its [other machines](laboratory.md) included; each session names its machine.
 
 ## Three layouts
 

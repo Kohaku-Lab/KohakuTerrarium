@@ -234,6 +234,7 @@ class PluginManager(
                 "priority": getattr(p, "priority", 50),
                 "enabled": getattr(p, "name", "") not in self._disabled,
                 "description": getattr(p, "description", ""),
+                "description_i18n": getattr(p, "description_i18n", {}),
             }
             for p in self._plugins
         ]
@@ -253,6 +254,7 @@ class PluginManager(
                 "priority": getattr(p, "priority", 50),
                 "enabled": getattr(p, "name", "") not in self._disabled,
                 "description": getattr(p, "description", ""),
+                "description_i18n": getattr(p, "description_i18n", {}),
                 "schema": self.ask(p, "option_schema") or {},
                 "options": self.ask(p, "get_options") or {},
                 "standing": self.ask(p, "standing") or "",

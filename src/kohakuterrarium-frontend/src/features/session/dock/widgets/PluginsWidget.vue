@@ -17,7 +17,7 @@
           <div v-for="m in g.items" :key="`${m.type}:${m.name}`" class="flex items-center gap-2 px-3 py-1.5 hover:bg-warm-200/60 dark:hover:bg-warm-800/60">
             <div class="min-w-0 flex-1">
               <div class="kt-text-body text-warm-800 dark:text-warm-100 truncate font-mono">{{ m.name }}</div>
-              <div v-if="m.description" class="kt-text-caption text-warm-500" :class="mode === 'side' ? '' : 'truncate'">{{ m.description }}</div>
+              <div v-if="descriptionOf(m)" class="kt-text-caption text-warm-500" :class="mode === 'side' ? '' : 'truncate'">{{ descriptionOf(m) }}</div>
             </div>
             <span v-if="m.priority != null" class="kt-text-micro text-warm-500 font-mono shrink-0">p{{ m.priority }}</span>
             <el-switch :aria-label="m.name" v-if="m.enabled === true || m.enabled === false" :model-value="m.enabled" size="small" :loading="toggling === `${m.type}:${m.name}`" @change="toggle(m)" />
@@ -35,6 +35,7 @@ import { tabKeyFor } from "@/features/session/model/creatureKeys"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/features/session/model/v2Strings"
 import { focusedCreature, moduleGroups } from "@/features/session/model/widgets/widgetData"
+import { moduleDescription } from "@/features/settings/modules/modulePresentation"
 import { moduleAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -43,7 +44,8 @@ defineProps({ mode: { type: String, default: "widget" } })
 
 const ctx = useSessionV2()
 const t = useV2T()
-const { t: it } = useI18n()
+const { t: it, describe } = useI18n()
+const descriptionOf = (module) => moduleDescription(module, it, describe)
 const modules = ref([])
 const loading = ref(false)
 const error = ref("")

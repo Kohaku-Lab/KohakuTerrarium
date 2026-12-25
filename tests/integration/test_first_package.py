@@ -13,12 +13,15 @@ from pathlib import Path
 import pytest
 
 from kohakuterrarium import Agent, Terrarium, errors, validate
+from kohakuterrarium.builtins.module_words import ModuleWords
 from kohakuterrarium.cli.extension.scaffold import scaffold_package
 from kohakuterrarium.core.config.words import in_all_languages
 from kohakuterrarium.core.turn import Activity
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.packages.install import install_package
 from kohakuterrarium.packages.manifest import manifest_notes
+from kohakuterrarium.studio.catalog.introspect import plugin_schema
+from kohakuterrarium.terrarium import LocalTerrariumService
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from tests.helpers.kt_here import kt_here
 
@@ -237,6 +240,24 @@ async def test_a_function_and_ready_objects_are_parts_too(package):
     assert one.subagent_manager.get_config("helper").description == "Counts pots."
     one.plugins.get_plugin("order_limit").set_options({"most": 5})
     assert other.plugins.get_plugin("order_limit").options["most"] == 1
+
+
+async def test_its_words_and_settings_are_shown(package):
+    """What the manifest says in another language, in the modules of a creature and in the
+    terminal, and the settings of its plugin in Studio."""
+    for part in ("class: ReserveTool", "class: OrderLimit"):
+        said = "description_i18n: {ja: 'KOTOBA'}"
+        _change(package, MANIFEST, part, f"{part}\n    {said}")
+    async with Terrarium() as engine:
+        clerk = await engine.add_creature(CLERK, llm=ScriptedLLM(["ok"]), io="headless")
+        rows = await LocalTerrariumService(engine).list_modules(clerk.creature_id)
+    shown = {one["name"]: one for one in rows}
+    for name in ("reserve", "order_limit"):
+        assert ModuleWords(shown[name], "ja").about == "KOTOBA"
+        assert ModuleWords(shown[name], "de").about == shown[name]["description"]
+    declared = plugin_schema("order_limit", "shopkit.plugins.order_limit")
+    assert declared["schema"]["most"]["type"] == "int"
+    assert plugin_schema("order_limit", "another.module") is None
 
 
 # What is wrong in a package -> file, the right text, the wrong one, and what the line
