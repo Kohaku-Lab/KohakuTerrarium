@@ -1577,6 +1577,9 @@ export default {
   "lab.history.status.running": "실행 중",
   "lab.history.status.crashed": "도중에 끊김",
   "lab.history.status.shutdown": "서버 중지됨",
+  "lab.history.status.ofPort": "포트 {port}에서 실행됨",
+  "lab.history.status.ofPortHint":
+    "포트 {port}의 KT에서 실행되고 있었습니다. 그 포트로 KT를 시작하면 저절로 돌아오고, 여기서 이어 갈 수도 있습니다",
   "lab.history.status.crashedHint": "이 세션이 실행되는 동안 서버가 꺼졌습니다",
   "lab.history.status.shutdownHint": "이 세션이 실행되는 동안 서버를 중지했습니다",
   "lab.history.status.elsewhereHint":

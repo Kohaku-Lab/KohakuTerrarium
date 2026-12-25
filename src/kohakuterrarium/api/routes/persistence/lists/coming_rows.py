@@ -11,6 +11,10 @@ from kohakuterrarium.session.files import normalize_session_stem
 from kohakuterrarium.session.store.lifecycle.lock import is_open_elsewhere
 from kohakuterrarium.studio.persistence.viewer.paths import resolve_session_path
 from kohakuterrarium.studio.sessions.live import live_sessions, path_key
+from kohakuterrarium.studio.sessions.live.registry import (
+    hosted_by_another_server,
+    port_of,
+)
 
 
 def is_restoring(app: Any) -> bool:
@@ -32,8 +36,9 @@ def say_coming(app: Any, folders: SessionFolders, rows: Iterable[dict]) -> None:
     """Give those of ``rows`` that wait to be brought back ``stop_reason`` ``coming``.
 
     One that another KT process has open gets ``elsewhere``; those that failed say why
-    in ``return_failed``. ``rows`` have the ``name`` of a session of ``folders``
-    (requires blocking).
+    in ``return_failed``. One that ran in a server with another port, which alone brings
+    it back, has that as ``of_port``. ``rows`` have the ``name`` of a session of
+    ``folders`` (requires blocking).
     """
     listed = {path_key(folder) for folder, _owner in folders.listed()}
     known = {
@@ -42,7 +47,8 @@ def say_coming(app: Any, folders: SessionFolders, rows: Iterable[dict]) -> None:
         if path_key(row.get("session_dir") or "") in listed and not is_back(row)
     }
     failed = {name: row for name, row in known.items() if _failed_now(row)}
-    waiting = known.keys() - failed.keys() if is_restoring(app) else ()
+    ours = {name for name, row in known.items() if not hosted_by_another_server(row)}
+    waiting = ours - failed.keys() if is_restoring(app) else ()
     for row in rows:
         why = failed.get(row.get("name"))
         if why is not None and row.get("stop_reason"):
@@ -59,6 +65,10 @@ def say_coming(app: Any, folders: SessionFolders, rows: Iterable[dict]) -> None:
             path = _file_of(folders, row.get("name") or "")
             if path is not None and is_open_elsewhere(path):
                 row["stop_reason"] = run_state.STOP_ELSEWHERE
+                continue
+        ran = known.get(row.get("name"))
+        if left and ran is not None and hosted_by_another_server(ran):
+            row["of_port"] = port_of(ran)
 
 
 def names_open_elsewhere(folders: SessionFolders, names: Iterable[str]) -> set[str]:

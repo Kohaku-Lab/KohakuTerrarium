@@ -91,7 +91,7 @@ terrarium/
 │   ├── remote.py          RemoteTerrariumService (Lab APP calls)
 │   └── dto.py  wire.py  history.py  history_remote.py  subagent.py  local_command.py  command_inventory.py
 ├── multi_node/            MultiNodeTerrariumService: one local engine plus N remote workers
-│   └── service.py  cluster.py  routing.py  soon.py  late.py  taking.py  runtime_options.py  channels/  away/  group/
+│   └── service.py  cluster.py  routing.py  soon.py  late.py  taking.py  runtime_options.py  channels/  away/  group/  own/
 ├── wiring/                deterministic turn-output routing (wiring.py, output.py resolver)
 ├── drive/                 the Drive runtime resource
 ├── commands/              /bud, /give-back, /drives, /spawn, /unsent: commands that act on a graph
@@ -128,6 +128,13 @@ An order is never decided from it, and nothing is said to be missing or to have 
 `list_until` and `channel_named` wait for the late machines before they say so, `list_soon`
 names those whose answer is an earlier one, and whoever cannot do without a machine names it,
 `list_creatures(nodes=...)`, or asks it by itself (`graphs_with`, `ask_each`).
+
+The node process of this computer can be held up by one step of one creature, or start again.
+What is read then comes through `unless_held_up` (`multi_node/own/held_up.py`): what is saved
+from the session file (`read_creature` for one creature, `read_live` for a session,
+`read_running` for Drives), and what only the process knows from its last answer (`let_last`
+names those operations). A new route that only reads goes the same way; one that changes
+something asks the process and waits for it.
 
 A team across machines is known by its links (`multi_node/record.py`). Studio keeps it
 in the host's copy of every member's session (`studio/sessions/cluster/saved_teams.py`),

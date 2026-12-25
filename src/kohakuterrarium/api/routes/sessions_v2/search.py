@@ -13,7 +13,7 @@ from kohakuterrarium.api.caller.session_folders import (
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.persistence.saved_parts import member_files_or_404
 from kohakuterrarium.api.routing import Router
-from kohakuterrarium.studio.persistence.live import SessionNotLiveError, ask_live
+from kohakuterrarium.studio.persistence.live import SessionNotLiveError, read_live
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.deferred import deferred
 
@@ -77,7 +77,7 @@ async def prepare_search_route(
 
     async def prepare(name: str, path: Path) -> dict[str, int]:
         try:
-            return await ask_live(service, "sessions.prepare_search", name, wait=wait)
+            return await read_live(service, "sessions.prepare_search", name, wait=wait)
         except SessionNotLiveError:
             return await prepare_search(path, wait=wait)
 
@@ -120,7 +120,7 @@ async def search_session_route(
 
     async def search(name: str, path: Path) -> dict[str, Any]:
         try:
-            return await ask_live(service, "sessions.search_history", name, **query)
+            return await read_live(service, "sessions.search_history", name, **query)
         except SessionNotLiveError:
             return await search_session_history(path, **query)
 

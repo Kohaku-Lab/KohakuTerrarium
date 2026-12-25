@@ -1636,6 +1636,9 @@ export default {
   "lab.history.status.running": "läuft",
   "lab.history.status.crashed": "abgebrochen",
   "lab.history.status.shutdown": "Server beendet",
+  "lab.history.status.ofPort": "lief auf Port {port}",
+  "lab.history.status.ofPortHint":
+    "Sie lief im KT auf Port {port}. Startet KT dort, kommt sie von selbst zurück; oder hier fortsetzen",
   "lab.history.status.crashedHint": "Der Server ist ausgefallen, während diese Sitzung lief",
   "lab.history.status.shutdownHint": "Der Server wurde beendet, während diese Sitzung lief",
   "lab.history.status.elsewhereHint":

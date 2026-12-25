@@ -5,11 +5,11 @@ It is for a KT that has no Python program to start, as inside the app of a phone
 
 import gc
 import os
+import select
 import signal
 import sqlite3
 from collections.abc import Callable
 from contextlib import closing, suppress
-from select import select
 from typing import BinaryIO
 
 from kohakuterrarium.session.vault.apart import program
@@ -66,16 +66,22 @@ def branch(busy: float) -> Branched:
     """
     for _ in range(_ATTEMPTS):
         copy = _branch(lambda source, target: _serve(busy, source, target))
-        if _says_ready(copy):
+        is_ready = False
+        try:
+            is_ready = _says_ready(copy)
+        finally:
+            if not is_ready:
+                copy.kill()
+                copy.__exit__()
+        if is_ready:
             return copy
-        copy.kill()
-        copy.__exit__()
     raise OSError("no copy of this process can read a session file")
 
 
 def _says_ready(copy: Branched) -> bool:
-    readable, _, _ = select([copy.stdout], [], [], READY_SECONDS)
-    return bool(readable) and copy.stdout.read(1) == READY
+    answer = select.poll()
+    answer.register(copy.stdout, select.POLLIN)
+    return bool(answer.poll(READY_SECONDS * 1000)) and copy.stdout.read(1) == READY
 
 
 def _serve(busy: float, source: BinaryIO, target: BinaryIO) -> None:

@@ -36,6 +36,7 @@ import { markEntries } from "@/features/history/list/markEntries"
 import { SHEET_ICON, SHEET_ROW } from "@/features/phone/sheet/look"
 import { machineText } from "@/state/sessions/saved/historyRows"
 import { momentLabel } from "@/state/machines/useMachineTexts"
+import { statusHint } from "@/features/history/list/statusText"
 import { recentUnder } from "@/features/history/list/touch/recentRow"
 import { resumeLabel } from "@/platform/api/resumeProgress"
 import { machineName } from "@/state/machines/machineName"
@@ -68,7 +69,7 @@ const note = computed(() => {
   if (props.row.damage) return t(`history.damage.${props.row.damage}`)
   if (props.takeover) return props.takeover
   const { live, status } = props.row
-  return !live && HINTS.includes(status) ? t(`lab.history.status.${status}Hint`) : ""
+  return !live && HINTS.includes(status) ? statusHint(props.row, t) : ""
 })
 const DELETE = { id: "delete", icon: "i-carbon-trash-can", text: "common.delete", red: true }
 const DOWNLOAD = { id: "download", icon: "i-carbon-download", text: "history.damage.download" }

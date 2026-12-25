@@ -23,7 +23,11 @@ from kohakuterrarium.api.caller.session_folders import (
     get_session_folders,
 )
 from kohakuterrarium.errors import SessionError
-from kohakuterrarium.studio.persistence.live import SessionNotLiveError, ask_live
+from kohakuterrarium.studio.persistence.live import (
+    SessionNotLiveError,
+    read_live,
+    running_file,
+)
 from kohakuterrarium.terrarium.drive.errors import DriveError
 from kohakuterrarium.terrarium.drive.requests import DriveQuery
 from kohakuterrarium.terrarium.drive.snapshot.saved import DriveSidecarMissingError
@@ -123,8 +127,10 @@ async def saved_session_drives(
 
 
 async def _is_live(service: TerrariumService, name: str) -> bool:
+    if running_file(service, name) is not None:
+        return True
     try:
-        await ask_live(service, "sessions.path", name)
+        await read_live(service, "sessions.path", name)
     except SessionNotLiveError:
         return False
     return True

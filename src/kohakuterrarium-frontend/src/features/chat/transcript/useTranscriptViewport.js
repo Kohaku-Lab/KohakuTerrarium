@@ -168,8 +168,8 @@ export function useTranscriptViewport({
     const page = tabKey.value ? chat.historyPageByTab?.[tabKey.value] : null
     if (page?.loadFailed && chat.machineAwayAt?.(tabKey.value)) return "away"
     if (page?.loadFailed || (earlierFailed.value && hasEarlier.value)) return "failed"
-    if (tabKey.value && !page && !chat._historyLoaded) return "loading"
-    if (page && !page.initialized) return page.pending ? "loading" : ""
+    if (!page && !chat._historyLoaded) return "loading"
+    if (page && !page.initialized) return page.pending || !chat._historyLoaded ? "loading" : ""
     if (hasEarlier.value) return loadingEarlier.value ? "loading" : "more"
     return page?.initialized && messages.value.length ? "start" : ""
   })

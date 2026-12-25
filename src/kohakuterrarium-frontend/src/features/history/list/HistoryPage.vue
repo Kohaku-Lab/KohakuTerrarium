@@ -89,7 +89,7 @@
                 <span :id="`history-label-${r.key}`" class="history-label kt-text-body font-medium text-warm-800 dark:text-warm-100" :title="r.label" data-test="history-label">{{ r.label }}</span>
                 <span v-if="r.pinned" class="i-carbon-pin-filled shrink-0 kt-text-micro text-warm-500" role="img" :aria-label="t('marks.pinned')" :title="t('marks.pinned')" data-test="history-pinned" />
                 <span v-if="r.hidden" class="shrink-0 kt-text-micro px-1.5 rounded bg-warm-500/10 text-warm-600 dark:text-warm-300" data-test="history-hidden">{{ t("marks.hidden") }}</span>
-                <span v-if="r.status && !r.damage" class="shrink-0 kt-text-micro px-1.5 rounded flex items-center gap-1" :class="STATUS_CHIP[r.status]" :title="r.status === 'running' ? '' : t(`lab.history.status.${r.status}Hint`)" :data-test="`history-status-${r.status}`"
+                <span v-if="r.status && !r.damage" class="shrink-0 kt-text-micro px-1.5 rounded flex items-center gap-1" :class="STATUS_CHIP[r.status]" :title="statusHint(r, t)" :data-test="`history-status-${r.status}`"
                   ><span class="shrink-0 w-1.5 h-1.5 rounded-full bg-current" /><span class="truncate max-w-40">{{ statusText(r, t) }}</span></span
                 >
                 <span v-if="r.status === 'running' && awayOn(r)" class="shrink-0 max-w-40 truncate kt-text-micro px-1.5 rounded" :class="STATUS_CHIP.away" :title="awayOn(r)" data-test="history-part-away">{{ t("lab.history.status.awayOn", { machine: awayOn(r) }) }}</span>
@@ -184,7 +184,7 @@ import { markEntries } from "@/features/history/list/markEntries"
 import KeptFromChip from "@/features/history/list/KeptFromChip.vue"
 import { awayOn, groupByProject, machineText, whenLabel } from "@/state/sessions/saved/historyRows"
 import SaidHere from "@/features/history/list/SaidHere.vue"
-import { statusText } from "@/features/history/list/statusText"
+import { statusHint, statusText } from "@/features/history/list/statusText"
 import { useIndexReading } from "@/state/sessions/saved/useIndexReading"
 import { PAGE, useSavedSessions } from "@/features/history/list/useSavedSessions"
 import TeamsHere from "@/features/history/list/TeamsHere.vue"

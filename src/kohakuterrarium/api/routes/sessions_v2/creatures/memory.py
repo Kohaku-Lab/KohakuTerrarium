@@ -5,7 +5,7 @@ from pydantic import BaseModel
 
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.sessions_v2._helpers import (
-    place_to_read,
+    read_creature,
     resolve_creature_id,
 )
 from kohakuterrarium.api.routing import Router
@@ -45,12 +45,16 @@ async def read_memory(
 
     ``kept`` is then empty: only that machine has what later sessions read.
     """
-    cid, copy = await place_to_read(service, session_id, creature_id)
-    if copy is not None:
-        return await copy.memory()
-    asked = {"creature_id": cid}
     try:
-        return await service.node_call("memory.read", asked, creature=cid)
+        return await read_creature(
+            service,
+            session_id,
+            creature_id,
+            lambda cid: service.node_call(
+                "memory.read", {"creature_id": cid}, creature=cid
+            ),
+            lambda copy: copy.memory(),
+        )
     except KeyError as exc:
         raise HTTPException(404, error_text(exc)) from exc
 
