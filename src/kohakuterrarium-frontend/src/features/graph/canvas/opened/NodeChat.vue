@@ -11,7 +11,7 @@ import { computed, inject, onBeforeUnmount, onMounted, onUnmounted, ref, toRef, 
 
 import { useChatStore } from "@/features/chat/store/chat"
 import { sizeInNode } from "@/features/looks/graph/standing"
-import ChatColumn from "@/features/session/chat/ChatColumn.vue"
+import ChatColumn from "@/features/chat/column/ChatColumn.vue"
 import { tabKeyFor } from "@/features/session/model/creatureKeys"
 import { createSessionV2, provideSessionV2 } from "@/features/session/model/sessionContext"
 import { useInstancesStore } from "@/features/shell/store/instances"
