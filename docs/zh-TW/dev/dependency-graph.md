@@ -34,7 +34,7 @@ tags:
 | builtins | `builtins`, `stickers`, `mcp` | 隨 KT 附帶的工具、sub-agent、外掛與指令。 |
 | runtime | `modules`, `prompt`, `skills`, `commands`, `core`, `session` | 生物執行所依賴的部分；這些套件可以互相匯入。 |
 | wire | `laboratory` | 電腦之間的連線。 |
-| llm | `llm` | 模型與它們的提供者。 |
+| llm | `llm` | 模型和它們的供應商。 |
 | pieces | `looks`, `skill_docs`, `parsing`, `screen`, `builtin_skills`, `packages`, `browser`, `computer` | 各是一種能力，可單獨使用。 |
 | utils | `utils` | 沒有自己主題的工具。 |
 | ground | `errors`, `link`, `launcher` | 獨立；其他程式與安裝器不需要其餘部分就能使用。 |
@@ -51,7 +51,7 @@ tags:
 
 1. **沒有循環。** 循環會導致初始化順序脆弱、部分匯入錯誤，以及在啟動時容易出問題的匯入期副作用。
 2. **可測試性。** 如果 `core/` 永遠不匯入 `terrarium/`，你就能在不啟動多 agent 執行期的情況下單元測試控制器。如果 `modules/` 只放協定，你就能很容易替換實作。
-3. **清楚的變更影響面。** 修改 `utils/` 時，所有東西都會重建。修改 `cli/` 時，其他部分都不會。分層讓你能預期變更的爆炸半徑。
+3. **清楚的變更影響面。** 修改 `utils/` 時，所有東西都會重建。修改 `cli/` 時，其他部分都不會。分層讓你知道一次修改會影響到哪裡。
 
 `core/__init__.py` 使用模組層級的 `__getattr__` 做延遲的公開匯出。函式內匯入要在 dep-graph allowlist 說明理由，而不是用來繞過循環。若模組只在某條路徑上需要較重的功能，請在檔案頂端用 `deferred("package.module:name")`（`utils/deferred.py`）寫出該函式：它在第一次呼叫時才匯入，而依賴圖與循環檢查仍會看到這條邊。
 

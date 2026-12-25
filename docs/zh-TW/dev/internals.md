@@ -24,7 +24,7 @@ tags:
 
 ### 1.1 agent 生命週期 (單隻生物)
 
-CLI 入口在 `cli/run/run.py:run_agent_cli()`。它會驗證設定檔路徑、挑一種 I/O 模式 (`cli` / TUI)，然後一切都走 Terrarium 引擎：`Terrarium(pwd=…)` 加 `engine.add_creature(…)` (配方則用 `engine.apply_recipe(…)`)，再把引擎交給 `run_engine_with_rich_cli()` / `run_engine_with_tui()`。程式化嵌入則直接用 `await Agent.build(…)` 建構 agent。
+CLI 入口在 `cli/run/run.py:run_agent_cli()`。它會驗證設定檔路徑、挑一種 I/O 模式 (`cli` / TUI)，然後一切都走 Terrarium 引擎：`Terrarium(pwd=…)` 加 `engine.add_creature(…)` (配方則用 `engine.apply_recipe(…)`)，再把引擎交給 `run_engine_with_rich_cli()` / `run_engine_with_tui()`。在程式裡嵌入時則直接用 `await Agent.build(…)` 建構 agent。
 
 `Agent.__init__` (`src/kohakuterrarium/core/agent/assembly.py`) 會依固定順序跑一連串 bootstrap：`_init_llm`、`_init_registry`、`_init_executor`、`_init_plugins`、`_init_subagents`、`_init_output`、`_init_skills`、`_init_controller`、`_init_input`、`_init_user_commands`、`_init_triggers`。這個類別由每個主題一個 mixin 組成，各自的用途見 `core/agent/README.md`。
 
@@ -150,7 +150,7 @@ Resume (`session/resume/resume.py`)：載入 `meta`、每個 agent 的 conversat
 
 `core/compact/manager.py:CompactManager` 在每次回答之後和每一輪結束時都會被詢問。`should_compact()` 判斷下一次請求有沒有超過 `max_context` 的 80% (可由 `compact.threshold` 與 `compact.max_tokens` 設定)。觸發時 `CompactRound` (`core/compact/round.py`) 會發一個 `compact_start` activity 事件、開一個背景 task 跑 summariser LLM (`core/compact/writing.py`：先用為壓縮選定的模型，沒有選或它失敗時用生物自己的模型)，然後原子地把摘要塞進對話。活動區（最後 `keep_recent_turns` 個輪次）永遠不會被摘要掉。
 
-期間若有人編輯了被摘要的訊息，就放棄這份摘要；期間新增的訊息會留在它後面。完整推理請看 [impl-notes/non-blocking-compaction.md](../concepts/impl-notes/non-blocking-compaction.md)。
+期間若有人編輯了被摘要的訊息，就放棄這份摘要；期間新增的訊息會留在它後面。完整的理由看 [impl-notes/non-blocking-compaction.md](../concepts/impl-notes/non-blocking-compaction.md)。
 
 ---
 
@@ -160,7 +160,7 @@ Resume (`session/resume/resume.py`)：載入 `meta`、每個 agent 的 conversat
 
 `terrarium/engine/engine.py:Terrarium` 是執行期引擎：每 process 一個，托管所有生物。引擎擁有：
 
-- `_topology: TopologyState`：純資料圖模型 (`terrarium/graph/topology.py`)，記錄哪些生物共用哪個圖、哪些頻道存在、誰 listen / send。
+- `_topology: TopologyState`：只有資料的圖模型 (`terrarium/graph/topology.py`)，記錄哪些生物共用哪個圖、哪些頻道存在、誰 listen / send。
 - `_creatures: dict[str, Creature]`：執行中的 wrapper (`terrarium/creature/host.py`)。
 - `_environments: dict[str, Environment]`：每個圖一份；持有 `shared_channels`。
 - `_session_stores: dict[str, SessionStore]`：每個掛著 store 的圖一份。
@@ -168,21 +168,21 @@ Resume (`session/resume/resume.py`)：載入 `meta`、每個 agent 的 conversat
 
 獨立 agent 是只有一隻生物的圖；recipe 是用頻道連起來的 connected graph。`Terrarium.with_creature(config)` 是獨立 agent 的捷徑；`Terrarium.from_recipe(recipe)` 透過 `terrarium/recipe/loader.py:apply_recipe` 走完一份 `TerrariumConfig` (宣告頻道、為每隻生物加一條 direct channel、若有 root 加 `report_to_root`、接 listen / send 邊、啟動一切)。生物除了透過頻道和 (選擇性的) 嵌進系統提示詞的拓樸提示外，不會知道自己處於生態瓶中。
 
-**頻道注入**。當一隻生物加入了一個有它要 listen 的頻道的圖，`terrarium/channels/channels.py:inject_channel_trigger` 會往它的 `trigger_manager` 加一個 `ChannelTrigger`。這是 layer 模型裡唯一被允許的向下注入：在圖裡的生物 *會* 知道自己有同伴 (它得知道)，但只透過引擎給它的 handle。獨立生物不會有任何注入。
+**頻道注入**。當一隻生物加入了一個有它要 listen 的頻道的圖，`terrarium/channels/channels.py:inject_channel_trigger` 會往它的 `trigger_manager` 加一個 `ChannelTrigger`。這是分層裡唯一允許由上往下塞東西的地方：在圖裡的生物 *會* 知道自己有同伴 (它得知道)，但只透過引擎給它的 handle。獨立生物不會有任何注入。
 
-**熱插拔**。拓樸可以在執行期變更。`Terrarium.connect(a, b, channel=...)` 可能合併兩個 graph (environment 取聯集，頻道彙集，掛著的對話儲存透過 `terrarium/session/coord.py:apply_merge` 合成一份)。`Terrarium.disconnect` 可能拆 graph (parent session 透過 `apply_split` 複製到兩邊)。`terrarium/graph/topology.py` 裡的純資料拓樸 mutator 回傳 `TopologyDelta`，其 `kind in {"nothing", "merge", "split"}` 驅動這些 live 更新。
+**熱插拔**。拓樸可以在執行期變更。`Terrarium.connect(a, b, channel=...)` 可能合併兩個 graph (environment 取聯集，頻道彙集，掛著的對話儲存透過 `terrarium/session/coord.py:apply_merge` 合成一份)。`Terrarium.disconnect` 可能拆 graph (parent session 透過 `apply_split` 複製到兩邊)。`terrarium/graph/topology.py` 裡只改資料的圖函式回傳 `TopologyDelta`，其 `kind in {"nothing", "merge", "split"}` 驅動這些 live 更新。
 
 **對話合併 / 分裂**。對話的單位是圖的連通分量。不影響圖成員的拓樸變更會沿用既有的 store。`terrarium/session/coord.py` 實作兩條分支並發出 `TOPOLOGY_CHANGED` 事件。
 
 **事件 bus**。`terrarium/events.py:EngineEvent` 說明結構發生了什麼事：拓樸與接線的變更、生物生命週期、頻道訊息、Drive，以及生物是否正在一個輪次裡。單一生物的文字、工具活動與錯誤則走 `Creature.run_stream` / `Creature.attach`。`Terrarium.subscribe(filter)` 回傳與 `EventFilter` 匹配的事件 async iterator。每個訂閱者各有一個 queue；取消 iterator 會自動撤銷訂閱。
 
-HTTP route 走 `api/deps.py:get_service()` 與 Studio 的 route / 對話模組。
+HTTP route 走 `api/deps.py:get_service()` 與 Studio 的 route 和對話模組。
 
 細節參考 [concepts/multi-agent/terrarium.md](../concepts/multi-agent/terrarium.md) 與 [concepts/multi-agent/privileged-node.md](../concepts/multi-agent/privileged-node.md)。
 
 ### 3.2 頻道
 
-`core/channel.py` 定義兩個原語：
+`core/channel.py` 定義兩種頻道：
 
 - `SubAgentChannel`：queue 結構，每則訊息一個消費者，FIFO。支援 `send` / `receive` / `try_receive`。
 - `AgentChannel`：broadcast。每個訂閱者透過 `ChannelSubscription` 持有自己的 queue。晚來的訂閱者拿不到舊訊息。生物在接上監聽的那一刻就訂閱，即使之後才啟動；啟動後會讀到這段期間的訊息。
@@ -202,9 +202,9 @@ HTTP route 走 `api/deps.py:get_service()` 與 Studio 的 route / 對話模組�
 
 ### 3.4 Studio 與 adapter 層
 
-`studio/` 是 Terrarium 引擎之上的管理門面。它擁有目錄、身份 / 設定、活動對話、已儲存對話的持久化、attach 政策與編輯器流程。`api/` route 與 CLI 指令應該把這些政策委派給 Studio 的命名空間，而不是各自複製。
+`studio/` 是 Terrarium 引擎上面的管理層。目錄、身分和設定、進行中的對話、存下對話的保存、attach 方式和編輯器流程都歸它管。`api/` 的 route 和命令列指令應該呼叫 Studio 的命名空間，不要各寫一份。
 
-`api/deps.py:get_service()` 給 route handler 發出請求的帳號的 `TerrariumService`；需要這台電腦的執行期圖時使用它的引擎。對話的聊天 / 控制 route 走 Studio 的對話模組與引擎支撐的 `Creature.chat()` 語意。
+`api/deps.py:get_service()` 給 route handler 發出請求的帳號的 `TerrariumService`；需要這台電腦的執行期圖時使用它的引擎。對話的聊天 / 控制 route 走 Studio 的對話模組與背後由引擎支撐的 `Creature.chat()`。
 
 `serving/` 放啟動輔助 (`web.py`、`desktop/`)；`hosting/` 放 tunnel (`tunnel/`) 和整個 process 的指標彙整 (`process_metrics.py`)。
 

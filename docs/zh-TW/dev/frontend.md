@@ -29,7 +29,7 @@ npm run format --prefix src/kohakuterrarium-frontend
 npm run test   --prefix src/kohakuterrarium-frontend
 ```
 
-要發布 KT 時，先跑 `npm run build` 把 `web_dist/` 填好，再 `pip install -e .` 或打包。Python 端會把 build 好的 bundle 當成套件的一部分一起發出去。
+要發布 KT 時，先跑 `npm run build` 把 `web_dist/` 填好，再 `pip install -e .` 或打包。build 好的 bundle 會跟著 Python 套件一起發布。
 
 ## 技術堆疊
 
@@ -39,7 +39,7 @@ npm run test   --prefix src/kohakuterrarium-frontend
 - **Element Plus 2.11** 提供 dialog、dropdown、select、tooltip
 - **Monaco Editor** 用來編程式碼
 - **Vditor** 用來編 markdown
-- **xterm.js** 撐終端機
+- **xterm.js** 做終端機
 - **highlight.js** 給 canvas code viewer
 
 ## 目錄結構

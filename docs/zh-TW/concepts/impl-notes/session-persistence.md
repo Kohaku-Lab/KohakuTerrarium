@@ -285,4 +285,5 @@ Sidecar 是可以直接刪除的；下次呼叫 `get_session_index_default` 就�
 ## 延伸閱讀
 
 - [歷史與壓縮](../modules/history-and-compaction.md)：概念層面的說明。
+- [圖與對話](graph-and-sessions.md)：生態瓶的圖合併和分開時，對話紀錄怎麼重建，以及恢復時為什麼以存下的清單為準、不是配方。
 - [命令列參考：kt resume, kt search, kt embedding](../../reference/cli.md)：使用者可見介面。
