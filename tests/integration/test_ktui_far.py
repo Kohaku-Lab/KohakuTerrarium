@@ -60,6 +60,7 @@ tools:
   - {name: vote, type: custom, module: ./tools.py, class: Vote}
   - {name: slow, type: custom, module: ./tools.py, class: Slow}
   - {name: ask}
+compact: {keep_recent_turns: 1}
 """
 TOOLS = """import asyncio
 from pathlib import Path
@@ -340,6 +341,7 @@ def test_two_in_one_session_see_what_the_other_does(monkeypatch, tmp_path):
         "now it is done",
         *[ScriptEntry("heard: {found}", find="(.+)")] * 3,
         "yes, it is me",
+        "",
         _slow("never"),
         "well then",
     ]
@@ -678,6 +680,12 @@ async def _together(
     await terminal.shows("message anna")
     terminal.line("is it you")
     await terminal.shows("yes, it is me")
+
+    # a summary that comes to nothing is told once, in the words of the user
+    terminal.line("/compact")
+    await terminal.shows("could not be compacted", "The model answered with")
+    await terminal.hides("compacting context")
+    assert "skipped" not in terminal.screen
 
     # the other one stops a turn, and clears while nothing gets through
     terminal.line("once more")

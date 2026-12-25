@@ -111,7 +111,7 @@ These work in every session, also in one that runs in ktui itself:
 | --- | --- |
 | `/gems` | Your [Gems](gems.md): set one up, talk to it, its diary and list, wake it or let it rest, its settings and chat apps. |
 | `/pearls` | The [pearls](canvas.md) of every session, found by name, text or creature: read one, its versions, copy, delete. |
-| `/studio` | [Creatures of your own](raising-creatures.md): raise one, change one by talking, try it, start it, make one of the creature you talk with. |
+| `/studio` | [Creatures of your own](raising-creatures.md): raise one, change one by talking, try it, start it, give it a login or a key it needs, make one of the creature you talk with. |
 | `/invite` | Agents from outside KT, in a session or managing the whole KT ([Symbionts](symbionts.md)): what each did last; write to one, take one out, invite one. |
 | `/sessions` | The saved sessions: rename, pin, hide, delete one, or go on with it. |
 | `/usage` | What all sessions used and cost, by day, model and session, and what is left of subscriptions. |
@@ -208,7 +208,7 @@ Besides the [commands every interface has](../reference/builtins.md#user-command
 | `/setup`, `/login <provider>` | Connect a model; sign in to a provider. What you send before a model is connected waits; if you leave first, it is there as "not sent" when you resume the session. |
 | `/theme`, `/renderer` | Colours and layout, remembered. `/theme auto` follows the terminal. |
 | `/new` | Start another creature or a team in a session of its own. |
-| `/look` | Another picture for this creature. The Graph page shows it. |
+| `/look` | Another picture for this creature. The Graph page shows it; `p` there changes that of the selected creature. |
 | `/resume` | Go on with another saved session, found by its title or by what was said in it; the row shows the place. Attached to a server these are the sessions of that server, with those of its other machines. |
 | `/rename <title>`, `/export [md\|html\|jsonl] [path]` | Title the session; write the conversation to a file. |
 | `/older`, `/copy` | Load older turns (`/older all`: all of them, so that `ctrl+f` finds them too), or older messages of the channel shown; copy the last reply. |

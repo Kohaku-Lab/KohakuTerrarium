@@ -52,6 +52,7 @@ Then a field for each stands above both conversations, and the keeper says what 
 where you get it. Do not write a password into the conversation. What you put into a field is
 kept with your API keys on this computer; the files of the creature and its sessions only have
 the name of it. You change or remove it under **From you**, below the parts.
+In ktui it is **From you** at the creature in `/studio`.
 
 In the config it is a `${NAME}`, so the value also counts for every other creature that names
 it, and before a variable of the same name in the environment. On a KT with accounts, an

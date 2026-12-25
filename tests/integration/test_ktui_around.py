@@ -154,6 +154,31 @@ async def _one_that_is_broken(terminal: Terminal, http: httpx.AsyncClient) -> No
     await terminal.line("finch")
     await terminal.shows("It is called finch now.")
     assert (own / "finch").is_dir() and not (own / "wren").exists()
+    # what it needs from its user is given there, and is in no file of it
+    config = own / "finch" / "config.yaml"
+    config.write_text(
+        "name: finch\nsystem_prompt: Read the mail of ${POST_USER} with ${POST_PASSWORD}.",
+        encoding="utf-8",
+    )
+    await _found(terminal, "own creatures", "/studio")
+    await terminal.shows("● finch")
+    await terminal.line("finch")
+    await terminal.shows("Not given yet: POST_USER, POST_PASSWORD")
+    terminal.keys("enter")
+    await terminal.shows("What finch needs from you")
+    await terminal.line("POST_USER")
+    await terminal.shows("Kept on this computer")
+    await terminal.line("me@example.org")
+    await terminal.shows("POST_USER  given", "POST_PASSWORD  not given yet")
+    await terminal.line("POST_PASSWORD")
+    await terminal.shows("Kept on this computer")
+    terminal.text("tide and moon")
+    await terminal.shows("•••")
+    assert "tide and moon" not in terminal.screen
+    terminal.keys("enter")
+    await terminal.shows("It has everything it needs from you.")
+    given = (await http.get("/api/studio/raise/creatures/finch")).json()["needs"]
+    assert [one["given"] for one in given] == ["kt", "kt"]
     await _found(terminal, "own creatures", "/studio")
     await terminal.shows("! gull", "Its files cannot be read.")
     terminal.keys("enter")

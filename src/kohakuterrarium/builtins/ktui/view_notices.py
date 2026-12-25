@@ -175,11 +175,14 @@ class NoticeCells:
             self._compacting = self.app.live.add(Status(label=label, tone="attention"))
 
     def _compact_end(
-        self, round_num: int, summary: str, skipped: str, by: str = ""
+        self, round_num: int, summary: str, skipped: str | None, by: str = ""
     ) -> None:
+        """``skipped`` is why it came to nothing, None when that was told before."""
         if self._compacting is not None:
             self._compacting.remove()
             self._compacting = None
+        if skipped is None:
+            return
         done = " · ".join(
             filter(
                 None,

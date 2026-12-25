@@ -21,8 +21,8 @@ def needs_line(needs: list[dict[str, Any]]) -> str:
     """What is still to be given, else the names of all."""
     lacking = [one["name"] for one in needs if not one["given"]]
     if lacking:
-        return f"{say(STATES[''])}: {', '.join(lacking)}"
-    return ", ".join(one["name"] for one in needs)
+        return say("Not given yet: {names}", names=say(", ").join(lacking))
+    return say(", ").join(one["name"] for one in needs)
 
 
 async def ask_for(shell: "KtuiShell", folder: str, needs: list[dict[str, Any]]) -> None:

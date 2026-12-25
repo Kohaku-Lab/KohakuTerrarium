@@ -12,7 +12,7 @@ from kohakuterrarium.builtins.command_words.trigger import trigger_name
 from kohakuterrarium.builtins.command_words.turn_error import said_in_short
 from kohakuterrarium.builtins.ktui.words import many, say
 from kohakuterrarium.core.constants import NO_MODEL
-from kohakuterrarium.core.compact.shown import because_words
+from kohakuterrarium.core.compact.shown import because_words, skipped_words
 from kohakuterrarium.core.jobs.label import (
     canonical_tool_name,
     delivery_labels,
@@ -250,6 +250,14 @@ def delivered_line(data: dict) -> str:
         "↙ background {n} results delivered · {summary}",
         summary=delivery_summary(names),
     )
+
+
+def skipped_line(data: dict, detail: str = "") -> str | None:
+    """Why a compaction came to nothing; None when an error of the turn has said so."""
+    reason = data.get("reason") or detail
+    if reason == "summary_failed" and not data.get("error"):
+        return None
+    return say(skipped_words(reason))
 
 
 def compacted_how(data: dict) -> str:

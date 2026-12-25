@@ -254,14 +254,6 @@ KEYS = (
         page="graph",
     ),
     Key(
-        "p",
-        "another picture for the creature",
-        GRAPH,
-        (("p", "graph_look"),),
-        _can("look", "picture"),
-        page="graph",
-    ),
-    Key(
         "t",
         "stop the creature, or start it again",
         GRAPH,
@@ -315,6 +307,14 @@ KEYS = (
         GRAPH,
         (("i", "graph_invite"),),
         _can("invite", "invite agent"),
+        page="graph",
+    ),
+    Key(
+        "p",
+        "another picture for the creature",
+        GRAPH,
+        (("p", "graph_look"),),
+        _can("look", "picture"),
         page="graph",
     ),
     Key(

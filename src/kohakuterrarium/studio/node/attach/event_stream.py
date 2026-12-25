@@ -511,6 +511,8 @@ _STREAM_METADATA_KEYS = (
     "failed_model",
     # What made KT compact by itself in an idle time.
     "because",
+    # Why a compaction came to nothing.
+    "reason",
     "session_id",
     "llm_name",
     "model",
