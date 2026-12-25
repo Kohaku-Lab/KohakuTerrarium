@@ -22,6 +22,7 @@ import ipaddress
 import logging
 import os
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -104,6 +105,7 @@ from kohakuterrarium.utils import user_path  # noqa: E402
 from kohakuterrarium.utils.logging import disable_stderr_logging
 from kohakuterrarium.utils.process_job import join_own_job  # noqa: E402
 from tests.helpers import resume_shadow, windows_runs  # noqa: E402
+from tests.helpers.closed_ports import ask_once  # noqa: E402
 from tests.helpers.browser_site import enforce_browser  # noqa: E402
 from tests.helpers.fake_winreg import FakeWinreg  # noqa: E402
 
@@ -167,9 +169,25 @@ if sys.platform == "win32":
 
     def _proactor_connect_audited(self, conn, address):
         _network_audit("socket.connect", (conn, address))
+        _ask_this_computer_once(conn, address)
         return _proactor_connect(self, conn, address)
 
     asyncio.IocpProactor.connect = _proactor_connect_audited
+
+    def _ask_this_computer_once(sock, address):
+        if isinstance(address, tuple) and _is_loopback(address[0]):
+            ask_once(sock)
+
+    def _connect(self, address):
+        _ask_this_computer_once(self, address)
+        return super(socket.socket, self).connect(address)
+
+    def _connect_ex(self, address):
+        _ask_this_computer_once(self, address)
+        return super(socket.socket, self).connect_ex(address)
+
+    socket.socket.connect = _connect
+    socket.socket.connect_ex = _connect_ex
 
 _REAL_CONFIG_SNAPSHOT: dict[str, real_config_guard.Stamp] | None = None
 
@@ -231,13 +249,6 @@ def pytest_xdist_auto_num_workers(config):
     raw = os.environ.get("KT_TEST_WORKERS", "").strip()
     count = int(raw) if raw else min(LOCAL_TEST_WORKERS, os.cpu_count() or 1)
     return max(0, min(count, MAX_TEST_WORKERS))
-
-
-def pytest_collection_modifyitems(config, items):
-    """Run the e2e tier as one serial group; its journeys share real clusters."""
-    for item in items:
-        if Path(str(item.path)).is_relative_to(_E2E_DIR):
-            item.add_marker(pytest.mark.xdist_group("e2e"))
 
 
 @pytest.fixture(autouse=True)

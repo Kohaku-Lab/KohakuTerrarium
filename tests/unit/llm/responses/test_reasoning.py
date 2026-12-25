@@ -1,144 +1,76 @@
-"""Unit tests for ``llm/responses/reasoning.py``."""
+"""``llm/responses/reasoning.py``: the thoughts of an answer, however they arrive."""
+
+import pytest
 
 from kohakuterrarium.llm.responses.reasoning import ResponsesReasoningCollector
+from tests.helpers.response_socket import Ev
 
 
-class Ev:
-    def __init__(self, **kwargs):
-        self.__dict__.update(kwargs)
+def delta(text, kind="text", **fields):
+    return Ev(type=f"response.reasoning_{kind}.delta", delta=text, **fields)
 
 
-class TestResponsesReasoningCollector:
-    def test_completed_item_replaces_partial_text_without_text_done(self):
-        collector = ResponsesReasoningCollector()
-        collector.consume(
-            Ev(type="response.reasoning_text.delta", item_id="r1", delta="Inspect ")
-        )
-        collector.consume(
-            Ev(
-                type="response.output_item.done",
-                item=Ev(
-                    type="reasoning",
-                    id="r1",
-                    content=[{"type": "reasoning_text", "text": "Inspect files."}],
-                ),
-            )
-        )
-        assert collector.fields()["reasoning_content"] == "Inspect files."
-        assert collector.fields()["_kt_assistant_segments"] == [
-            {
-                "type": "reasoning",
-                "source": "responses_text",
-                "key": "r1",
-                "text": "Inspect files.",
-            }
-        ]
+def done(text, **fields):
+    return Ev(type="response.reasoning_text.done", text=text, **fields)
 
-    def test_done_events_preserve_all_reasoning_items(self):
-        collector = ResponsesReasoningCollector()
-        for item_id, text in [("r1", "First thought"), ("r2", "Second thought")]:
-            collector.consume(
-                Ev(
-                    type="response.reasoning_text.delta",
-                    item_id=item_id,
-                    delta="partial",
-                )
-            )
-            collector.consume(
-                Ev(type="response.reasoning_text.done", item_id=item_id, text=text)
-            )
-            collector.consume(
-                Ev(
-                    type="response.output_item.done",
-                    item=Ev(
-                        type="reasoning",
-                        id=item_id,
-                        content=[{"type": "reasoning_text", "text": text}],
-                    ),
-                )
-            )
-        assert (
-            collector.fields()["reasoning_content"] == "First thought\nSecond thought"
-        )
 
-    def test_delta_events_are_accumulated(self):
-        collector = ResponsesReasoningCollector()
-        collector.consume(Ev(type="response.reasoning_text.delta", delta="think "))
-        collector.consume(Ev(type="response.reasoning_text.delta", delta="hard"))
-        collector.consume(
-            Ev(type="response.reasoning_summary_text.delta", delta="summary")
-        )
-        assert collector.fields() == {
-            "reasoning_content": "think hard",
-            "reasoning_summary": "summary",
-            "_kt_assistant_segments": [
-                {"type": "reasoning", "source": "responses_text", "text": "think hard"},
-                {"type": "reasoning", "source": "responses_summary", "text": "summary"},
+def item(text, summary="", **fields):
+    content = [{"type": "reasoning_text", "text": text}]
+    summaries = [{"type": "summary_text", "text": summary}] if summary else []
+    whole = Ev(type="reasoning", content=content, summary=summaries, **fields)
+    return Ev(type="response.output_item.done", item=whole)
+
+
+def segment(text, source="text", **fields):
+    kind = {"type": "reasoning", "source": f"responses_{source}"}
+    return {**kind, **fields, "text": text}
+
+
+@pytest.mark.parametrize(
+    ("events", "text", "summary", "segments"),
+    [
+        ([], None, None, None),
+        (
+            [delta("think "), delta("hard"), delta("brief", "summary_text")],
+            "think hard",
+            "brief",
+            [segment("think hard"), segment("brief", "summary")],
+        ),
+        (
+            [item("private", summary="brief")],
+            "private",
+            "brief",
+            [segment("brief", "summary"), segment("private")],
+        ),
+        ([delta("part"), done("whole")], "whole", None, [segment("whole")]),
+        (
+            [delta("part", item_id="r1"), item("whole", id="r1")],
+            "whole",
+            None,
+            [segment("whole", key="r1")],
+        ),
+        (
+            [
+                delta("part", item_id="r1"),
+                done("First", item_id="r1"),
+                item("First", id="r1"),
+                delta("part", item_id="r2"),
+                done("Second", item_id="r2"),
+                item("Second", id="r2"),
             ],
-        }
-
-    def test_done_event_replaces_accumulator(self):
-        collector = ResponsesReasoningCollector()
-        collector.consume(Ev(type="response.reasoning_text.delta", delta="partial"))
-        collector.consume(Ev(type="response.reasoning_text.done", text="complete"))
-        assert collector.fields()["reasoning_content"] == "complete"
-
-    def test_reasoning_item_summary_and_content_are_captured(self):
-        collector = ResponsesReasoningCollector()
-        item = Ev(
-            type="reasoning",
-            summary=[{"type": "summary_text", "text": "brief"}],
-            content=[{"type": "text", "text": "private"}],
-        )
-        collector.consume(Ev(type="response.output_item.done", item=item))
-        assert collector.fields() == {
-            "reasoning_content": "private",
-            "reasoning_summary": "brief",
-            "_kt_assistant_segments": [
-                {"type": "reasoning", "source": "responses_summary", "text": "brief"},
-                {"type": "reasoning", "source": "responses_text", "text": "private"},
-            ],
-        }
-
-    def test_completed_output_item_is_deduplicated_after_done_events(self):
-        collector = ResponsesReasoningCollector()
-        collector.consume(
-            Ev(
-                type="response.reasoning_text.delta",
-                delta="partial",
-                item_id="reasoning_1",
-            )
-        )
-        collector.consume(
-            Ev(
-                type="response.reasoning_text.done",
-                text="complete",
-                item_id="reasoning_1",
-            )
-        )
-        collector.consume(
-            Ev(
-                type="response.output_item.done",
-                item=Ev(
-                    type="reasoning",
-                    id="reasoning_1",
-                    summary=[{"type": "summary_text", "text": "brief"}],
-                    content=[{"type": "text", "text": "complete"}],
-                ),
-            )
-        )
-
-        assert collector.fields() == {
-            "reasoning_content": "complete",
-            "_kt_assistant_segments": [
-                {
-                    "type": "reasoning",
-                    "source": "responses_text",
-                    "key": "reasoning_1",
-                    "text": "complete",
-                }
-            ],
-        }
-
-    def test_empty_collector_returns_empty_fields(self):
-        assert ResponsesReasoningCollector().fields() == {}
+            "First\nSecond",
+            None,
+            [segment("First", key="r1"), segment("Second", key="r2")],
+        ),
+    ],
+)
+def test_each_thought_is_kept_once_and_whole(events, text, summary, segments):
+    collector = ResponsesReasoningCollector()
+    for event in events:
+        collector.consume(event)
+    kept = {
+        "reasoning_content": text,
+        "reasoning_summary": summary,
+        "_kt_assistant_segments": segments,
+    }
+    assert collector.fields() == {name: v for name, v in kept.items() if v is not None}

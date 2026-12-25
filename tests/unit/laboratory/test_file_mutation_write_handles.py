@@ -4,8 +4,6 @@ import pytest
 
 from kohakuterrarium.laboratory.adapters.terrarium import file_mutations as mut
 from kohakuterrarium.laboratory.adapters.terrarium.file_mutations import (
-    replace_enrolled,
-    unlink_enrolled,
     write_bytes_enrolled,
 )
 from kohakuterrarium.session.occupancy.gate import (
@@ -15,8 +13,12 @@ from kohakuterrarium.session.occupancy.gate import (
 )
 from tests.unit.laboratory.file_mutation_enrollment_helpers import (
     assert_idle,
-    plain_file,
 )
+from kohakuterrarium.laboratory.adapters.terrarium.file_mutations import (
+    replace_enrolled,
+    unlink_enrolled,
+)
+from tests.unit.laboratory.file_mutation_enrollment_helpers import plain_file
 
 
 class TestWriteCloseProof:
@@ -145,6 +147,7 @@ class TestUnknownOpenFactory:
 
 
 class TestHandleFreeRelease:
+
     def test_replace_error_still_releases(self, tmp_path, monkeypatch):
         src = plain_file(tmp_path, "src.bin", b"new")
         dst = plain_file(tmp_path, "dst.bin", b"old")

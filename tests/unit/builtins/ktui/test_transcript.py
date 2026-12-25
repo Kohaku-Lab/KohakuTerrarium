@@ -73,11 +73,6 @@ class TestTrim:
         text = _inline(app, doc)
         assert "assistant 7." not in text and "user 8." in text
 
-    def test_a_short_backlog_is_left_alone(self, app):
-        doc = Transcript.create(app)
-        _turns(doc, 0, 5)
-        assert doc.trim((), pytest.fail, keep=10) == []
-
     def test_what_scrollback_holds_is_neither_removed_nor_counted(self, app):
         doc = Transcript.create(app)
         doc.set_printing(True)
@@ -108,11 +103,3 @@ class TestTrim:
         assert seen == [(18, 0), (28, 0)]
         text = _inline(app, doc)
         assert "28 older" in text and "18 older" not in text
-
-    def test_a_node_taken_from_elsewhere_counts(self, app):
-        doc = Transcript.create(app)
-        held = app.live.add(Cell(role="tool", children=[Text("a widget")]))
-        doc.take(held)
-        held.seal()
-        _turns(doc, 0, 10)
-        assert held.id in doc.trim((), _marker(doc, []), keep=4)

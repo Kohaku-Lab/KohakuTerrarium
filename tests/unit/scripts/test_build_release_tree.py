@@ -1,6 +1,5 @@
 """Unit tests for ``scripts/build_release_tree.py``."""
 
-import importlib.util
 import os
 import re
 import subprocess
@@ -9,16 +8,9 @@ import sys
 import pytest
 
 from kohakuterrarium.launcher.downloader import extract_tarball
+from tests.helpers.scripts import load_script
 
-
-@pytest.fixture
-def script(scripts_dir):
-    spec = importlib.util.spec_from_file_location(
-        "build_release_tree", scripts_dir / "build_release_tree.py"
-    )
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+script = load_script("scripts/build_release_tree.py")
 
 
 def _library(path, *versions):
@@ -27,7 +19,7 @@ def _library(path, *versions):
     path.write_bytes(b"\x7fELF" + names + b"\0GLIBC_PRIVATE\0")
 
 
-def test_libraries_for_a_newer_glibc_are_named(script, tmp_path):
+def test_libraries_for_a_newer_glibc_are_named(tmp_path):
     _library(tmp_path / "old" / "a.abi3.so", "2.2.5", "2.17")
     _library(tmp_path / "edge" / "b.so.1", "2.28")
     _library(tmp_path / "bcrypt" / "_bcrypt.abi3.so", "2.9", "2.34")
@@ -35,7 +27,7 @@ def test_libraries_for_a_newer_glibc_are_named(script, tmp_path):
     assert script.newer_glibc_users(tmp_path) == {"bcrypt/_bcrypt.abi3.so": "2.34"}
 
 
-def test_a_tree_with_such_a_library_fails_the_build(script, tmp_path, monkeypatch):
+def test_a_tree_with_such_a_library_fails_the_build(tmp_path, monkeypatch):
     monkeypatch.setattr(script.sys, "platform", "linux")
     monkeypatch.setattr(script.subprocess, "run", lambda *a, **k: None)
     _library(tmp_path / "ok.so", "2.17")
@@ -45,9 +37,7 @@ def test_a_tree_with_such_a_library_fails_the_build(script, tmp_path, monkeypatc
         script.check_tree(tmp_path)
 
 
-def test_a_tree_whose_packages_do_not_import_fails_the_build(
-    script, tmp_path, monkeypatch
-):
+def test_a_tree_whose_packages_do_not_import_fails_the_build(tmp_path, monkeypatch):
     monkeypatch.setattr(script, "NATIVE_MODULES", ("kt_missing_native",))
     (tmp_path / "kohakuterrarium" / "cli").mkdir(parents=True)
     (tmp_path / "kohakuterrarium" / "__init__.py").write_text("")
@@ -56,7 +46,7 @@ def test_a_tree_whose_packages_do_not_import_fails_the_build(
         script.check_tree(tmp_path)
 
 
-def test_pip_is_told_which_wheels_to_refuse(script, tmp_path):
+def test_pip_is_told_which_wheels_to_refuse(tmp_path):
     env = script.glibc_pip_env(tmp_path)
     assert env["PYTHONPATH"].split(os.pathsep)[0] == str(tmp_path)
     code = (
@@ -69,14 +59,14 @@ def test_pip_is_told_which_wheels_to_refuse(script, tmp_path):
     assert result.stdout.strip() == "[True, True, False]"
 
 
-def test_the_installer_asks_for_the_same_glibc(script, repo_root):
+def test_the_installer_asks_for_the_same_glibc(repo_root):
     text = (repo_root / "packaging/terminal/install.sh").read_text(encoding="utf-8")
     floor = re.search(r"^MIN_GLIBC=(\S+)", text, re.M)[1]
     assert tuple(int(part) for part in floor.split(".")) == script.GLIBC_FLOOR
 
 
 @pytest.mark.parametrize("use_zstd", [False, True])
-def test_a_release_out_of_its_archive_compiles_nothing(script, tmp_path, use_zstd):
+def test_a_release_out_of_its_archive_compiles_nothing(tmp_path, use_zstd):
     """Python compiles a module again when the time of its source is another one."""
     if use_zstd:
         pytest.importorskip("zstandard")
