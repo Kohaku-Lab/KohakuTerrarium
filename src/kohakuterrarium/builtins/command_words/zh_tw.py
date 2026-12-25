@@ -31,7 +31,7 @@ WORDS = {
     "List or switch the live branch of a turn (regen / edit alternatives)": (
         "某一輪有好幾個版本時，列出或切換（由 regen / edit 產生）"
     ),
-    "Ask a context-aware side question; --continue/--open/--stop JOB_ID": (
+    "Ask a context-aware side question; --continue/--more/--open/--stop JOB_ID": (
         "就目前的對話順便問一個問題；--continue/--open/--stop JOB_ID"
     ),
     "List channels the focused creature participates in": "列出目前這隻生物參與的頻道",
@@ -134,8 +134,8 @@ WORDS = {
     ),
     "Not in the fork: {names}. It says why.": ("分支裡沒有：{names}。原因寫在分支裡。"),
     # /btw, /channels, /jobs
-    "Use --continue, --open, or --stop with a side conversation job ID": (
-        "--continue、--open 或 --stop 後面要接旁支對話的工作編號"
+    "Use --continue, --more, --open, or --stop with a side conversation job ID": (
+        "--continue、--more、--open 或 --stop 後面要接旁支對話的工作編號"
     ),
     "Side conversation stopped": "旁支對話已停止",
     "Side conversation is not running": "旁支對話沒有在執行",

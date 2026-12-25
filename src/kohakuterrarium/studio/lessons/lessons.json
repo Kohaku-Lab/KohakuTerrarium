@@ -39,8 +39,8 @@
     "needs": "two",
     "after": "They can write to several creatures at once in a channel and read what these tell each other there",
     "steps": [
-      {"control": "session.add-channel", "say": "add", "unless": "channel.open:"},
-      {"control": "session.create", "say": "create", "unless": "channel.open:"},
+      {"control": "session.add-channel", "say": "add", "makes": "channel.open:"},
+      {"control": "session.create", "say": "create", "makes": "channel.open:"},
       {"control": "channel.open:", "say": "open"},
       {"control": "session.say", "say": "write"}
     ]

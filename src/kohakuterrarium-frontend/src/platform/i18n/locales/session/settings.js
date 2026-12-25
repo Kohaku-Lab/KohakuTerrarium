@@ -49,6 +49,7 @@ export default {
     "set.cost.note":
       "Sub-agents are counted in the totals. Cached input costs less than new input.",
     "set.cost.subagents": "Sub-agents and helpers",
+    "set.cost.sides": "Side conversations (/btw)",
     "set.workspace.title": "Workspace",
     "set.workspace.hint":
       "The directory a creature's tools (read, glob, grep, edit, bash) work in. Sub-agents follow the change.",
@@ -111,6 +112,7 @@ export default {
     "set.cost.empty": "尚未使用任何 Token。",
     "set.cost.note": "總計包含子代理。快取的輸入比新的輸入便宜。",
     "set.cost.subagents": "子代理和輔助工作",
+    "set.cost.sides": "旁支對話（/btw）",
     "set.workspace.title": "工作區",
     "set.workspace.hint":
       "生物的工具（read、glob、grep、edit、bash）在這個資料夾裡工作。子代理會跟著換。",
@@ -171,6 +173,7 @@ export default {
     "set.cost.empty": "尚未使用任何 Token。",
     "set.cost.note": "总计包含子代理。缓存的输入比新的输入便宜。",
     "set.cost.subagents": "子代理和辅助工作",
+    "set.cost.sides": "旁支对话（/btw）",
     "set.workspace.title": "工作区",
     "set.workspace.hint":
       "生物的工具（read、glob、grep、edit、bash）在这个文件夹里工作。子代理会跟着换。",
@@ -234,6 +237,7 @@ export default {
     "set.cost.note":
       "合計にはサブエージェントの分も含まれます。キャッシュされた入力は新しい入力より安くなります。",
     "set.cost.subagents": "サブエージェントと補助処理",
+    "set.cost.sides": "サイド会話（/btw）",
     "set.workspace.title": "ワークスペース",
     "set.workspace.hint":
       "クリーチャーのツール（read、glob、grep、edit、bash）が作業するフォルダーです。変更するとサブエージェントにも反映されます。",
@@ -298,6 +302,7 @@ export default {
     "set.cost.empty": "아직 쓴 토큰이 없습니다.",
     "set.cost.note": "합계에는 하위 에이전트도 포함됩니다. 캐시된 입력은 새 입력보다 저렴합니다.",
     "set.cost.subagents": "하위 에이전트와 보조 작업",
+    "set.cost.sides": "곁가지 대화(/btw)",
     "set.workspace.title": "작업 공간",
     "set.workspace.hint":
       "크리처의 도구(read, glob, grep, edit, bash)가 작업하는 폴더입니다. 하위 에이전트에도 변경이 적용됩니다.",
@@ -363,6 +368,7 @@ export default {
     "set.cost.note":
       "Die Summen enthalten die Sub-Agenten. Eingaben aus dem Cache kosten weniger als neue.",
     "set.cost.subagents": "Sub-Agenten und Helfer",
+    "set.cost.sides": "Nebengespräche (/btw)",
     "set.workspace.title": "Arbeitsbereich",
     "set.workspace.hint":
       "Der Ordner, in dem die Werkzeuge einer Kreatur (read, glob, grep, edit, bash) arbeiten. Sub-Agenten folgen dem Wechsel.",

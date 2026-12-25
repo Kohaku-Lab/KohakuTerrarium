@@ -20,7 +20,7 @@ export const LISTS = {
   servers: "mcp_servers",
 }
 // The name goes with the folder and is changed at the top of the page.
-const ELSEWHERE = [
+export const ELSEWHERE = [
   "name",
   "triggers",
   "skills",
@@ -38,7 +38,7 @@ const union = (...tables) => [...new Set(tables.flatMap((one) => Object.keys(one
 const bare = (path) => String(path || "").replace(/^(\.\/|@\/)/, "")
 
 /** The part whose code is in `file`, seen in the configs before and now. */
-function partOfFile(file, configs) {
+export function partOfFile(file, configs) {
   if (skillOf(file)) return partId("skills", skillOf(file))
   for (const config of configs)
     for (const [kind, key] of Object.entries(LISTS)) {

@@ -31,7 +31,7 @@ WORDS = {
     "List or switch the live branch of a turn (regen / edit alternatives)": (
         "ターンの使用中の分岐を一覧・切り替え（regen / edit で生まれた別案）"
     ),
-    "Ask a context-aware side question; --continue/--open/--stop JOB_ID": (
+    "Ask a context-aware side question; --continue/--more/--open/--stop JOB_ID": (
         "今のコンテキストについてサイド会話で質問（--continue/--open/--stop JOB_ID）"
     ),
     "List channels the focused creature participates in": (
@@ -140,8 +140,8 @@ WORDS = {
         "分岐にいないもの：{names}。理由は分岐の中にあります。"
     ),
     # /btw, /channels, /jobs
-    "Use --continue, --open, or --stop with a side conversation job ID": (
-        "--continue、--open、--stop の後にはサイド会話のジョブ ID を付けてください"
+    "Use --continue, --more, --open, or --stop with a side conversation job ID": (
+        "--continue、--more、--open、--stop の後にはサイド会話のジョブ ID を付けてください"
     ),
     "Side conversation stopped": "サイド会話を停止しました",
     "Side conversation is not running": "サイド会話は実行中ではありません",

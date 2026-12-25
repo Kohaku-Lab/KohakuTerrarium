@@ -28,6 +28,7 @@ from kohakuterrarium.studio.persistence.viewer.rollups import (
     no_usage,
     own_usage,
     rollup_contributions,
+    side_total_usage,
     subagent_total_usage,
     turn_rows,
     usage_totals,
@@ -93,10 +94,11 @@ def _diagnostics(tally: TurnTally) -> dict[str, Any]:
 
 def _namespace_summary_stats(
     store: SessionStore, name: str, kind: str, *, for_graph: bool
-) -> tuple[list[Any], tuple[dict[str, Any], dict[str, Any]] | None, dict[str, Any]]:
+) -> tuple[list[Any], tuple[dict[str, Any], ...] | None, dict[str, Any]]:
     """Return turn rows, usage, and diagnostics for one namespace.
 
-    The usage is that of the whole namespace, and of its sub-agents alone.
+    The usage is that of the whole namespace, of its sub-agents alone, and of the side
+    conversations among these.
     """
     used, stored = Usage.of(store, name), store.list_turn_rollups(name)
     if not for_graph:
@@ -105,6 +107,7 @@ def _namespace_summary_stats(
     usage = (
         creature_total_usage(used.events, stored),
         subagent_total_usage(used.events),
+        side_total_usage(used.events),
     )
     return rows, usage, _diagnostics(used.tally)
 
@@ -113,21 +116,27 @@ def build_subagent_usage(store: SessionStore, session_name: str) -> dict[str, An
     """What the sub-agents used, and what each creature that left did, without the log.
 
     ``left`` holds the creatures that are in the record and not among the ``present``
-    ones of its graph. A record without a graph says neither.
+    ones of its graph. A record without a graph says neither. ``side_conversations`` is
+    the part of ``subagents`` that the user's own questions beside the chat used.
     """
-    used = no_usage()
+    used, sides = no_usage(), no_usage()
     creatures = (store.load_meta().get(MANIFEST_KEY) or {}).get("creatures") or ()
     present = {creature["name"] for creature in creatures}
     left = []
     for name, kind in list_agent_namespaces(store):
-        children = subagent_total_usage(with_costs(store.subagent_events(name)))
+        events = with_costs(store.subagent_events(name))
+        children = subagent_total_usage(events)
         _add_usage(used, children)
+        _add_usage(sides, side_total_usage(events))
         if present and kind == "main" and name not in present:
             own = usage_totals(own_usage(store, name))
             left.append({"name": name, **own, "subagents": usage_totals(children)})
     return {
         "session_name": session_name,
-        "totals": {"subagents": usage_totals(used)},
+        "totals": {
+            "subagents": usage_totals(used),
+            "side_conversations": usage_totals(sides),
+        },
         "present": sorted(present),
         "left": left,
     }
@@ -147,7 +156,7 @@ def build_summary_payload(
     names = list_agent_namespaces(store) if agent is None else [(agents[0], "main")]
     contributions: dict[str, list[Any]] = {}
     diagnostics: dict[str, dict[str, Any]] = {}
-    graph, subagents = no_usage(), no_usage()
+    graph, subagents, sides = no_usage(), no_usage(), no_usage()
     for name, kind in names:
         rows, usage, diag = _namespace_summary_stats(
             store, name, kind, for_graph=agent is None
@@ -155,8 +164,8 @@ def build_summary_payload(
         contributions[name] = rows
         diagnostics[name] = diag
         if usage is not None:
-            _add_usage(graph, usage[0])
-            _add_usage(subagents, usage[1])
+            for whole, part in zip((graph, subagents, sides), usage):
+                _add_usage(whole, part)
 
     if agent is None:
         flat_rollups = _aggregate_rollup_contributions(
@@ -174,7 +183,11 @@ def build_summary_payload(
         whole = usage_totals(graph)
         if whole["cost_usd"] is None:
             del whole["cost_usd"]
-        totals.update(whole, subagents=usage_totals(subagents))
+        totals.update(
+            whole,
+            subagents=usage_totals(subagents),
+            side_conversations=usage_totals(sides),
+        )
 
     def _hot_key(r: dict) -> tuple[bool, float]:
         cost = _as_float(r.get("cost_usd"))

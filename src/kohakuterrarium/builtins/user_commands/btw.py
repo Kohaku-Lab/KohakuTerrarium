@@ -2,6 +2,7 @@
 
 from kohakuterrarium.builtins.command_words import Say
 from kohakuterrarium.builtins.user_commands.registry import register_user_command
+from kohakuterrarium.modules.subagent.record import way_on
 from kohakuterrarium.modules.user_command.base import (
     BaseUserCommand,
     CommandLayer,
@@ -9,11 +10,15 @@ from kohakuterrarium.modules.user_command.base import (
     UserCommandResult,
 )
 
+_ACTIONS = ("--continue", "--more", "--open", "--stop")
+
 
 @register_user_command("btw")
 class BtwCommand(BaseUserCommand):
     name = "btw"
-    description = "Ask a context-aware side question; --continue/--open/--stop JOB_ID"
+    description = (
+        "Ask a context-aware side question; --continue/--more/--open/--stop JOB_ID"
+    )
     layer = CommandLayer.AGENT
     safe_while_busy = True
 
@@ -31,15 +36,16 @@ class BtwCommand(BaseUserCommand):
             return UserCommandResult(
                 output=say.usage(
                     "/btw QUESTION | /btw --continue JOB_ID QUESTION | "
-                    "/btw --open JOB_ID | /btw --stop JOB_ID"
+                    "/btw --more JOB_ID | /btw --open JOB_ID | /btw --stop JOB_ID"
                 )
             )
         if text.startswith("--"):
             pieces = text.split(None, 2)
-            if len(pieces) < 2 or pieces[0] not in {"--continue", "--open", "--stop"}:
+            if len(pieces) < 2 or pieces[0] not in _ACTIONS:
                 return UserCommandResult(
                     error=say(
-                        "Use --continue, --open, or --stop with a side conversation job ID"
+                        "Use --continue, --more, --open, or --stop with a side "
+                        "conversation job ID"
                     )
                 )
             action, job_id = pieces[:2]
@@ -48,6 +54,7 @@ class BtwCommand(BaseUserCommand):
                 stopped = await manager.cancel(job_id)
                 if stopped:
                     meta = {**meta, "status": "cancelled"}
+                    meta["way_on"] = way_on(meta)
                 return UserCommandResult(
                     output=(
                         say("Side conversation stopped")
@@ -62,6 +69,15 @@ class BtwCommand(BaseUserCommand):
                         error=say("A follow-up question is required")
                     )
                 await manager.continue_side(job_id, pieces[2])
+                _, meta = manager.side_conversation(job_id)
+                output = say("Continuing side conversation {id}", id=job_id)
+            elif action == "--more":
+                if not await manager.side_goes_on(job_id):
+                    return UserCommandResult(
+                        error=say(
+                            "The money limit is not reached, so nothing was changed."
+                        )
+                    )
                 _, meta = manager.side_conversation(job_id)
                 output = say("Continuing side conversation {id}", id=job_id)
             else:

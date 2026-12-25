@@ -71,7 +71,8 @@ export function hasLesson(id) {
   return needs !== "host" || useAuthStore().mayChangeHost
 }
 
-const creaturesIn = (session) => session?.creatures?.length || 0
+/** How many creatures `session` has; one that was not opened here has only their number. */
+const creaturesIn = (session) => session?.creatures?.length || session?.creature_count || 0
 
 /** The session on the shown tab. */
 function shownSession() {
