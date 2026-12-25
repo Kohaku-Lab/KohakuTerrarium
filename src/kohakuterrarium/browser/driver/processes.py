@@ -15,17 +15,20 @@ import sys
 import threading
 import weakref
 from collections.abc import Awaitable, Callable, Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
 TASKKILL_TIMEOUT_S = 5.0
+PS_TIMEOUT_S = 5.0
 _WIN_SYNCHRONIZE = 0x00100000
 _WIN_ACCESS = 0x0001 | _WIN_SYNCHRONIZE | 0x1000
 _WAIT_TIMEOUT = 0x102
 _ERROR_INVALID_PARAMETER = 87
+# Whether the system can name one exact process: a handle on Windows, a pidfd on Linux.
+_HAS_HOLDS = sys.platform == "win32" or hasattr(os, "pidfd_open")
 
 
 @functools.cache
@@ -132,8 +135,8 @@ class BrowserProcesses:
     """A launched browser's process ids (root first), held so a later kill hits only them.
 
     On Windows an open handle per process stops its id being reused; on
-    Linux a pidfd names the exact process. ``kill`` (once; later calls do
-    nothing) ends the root's tree only while the root is still the process
+    Linux a pidfd names the exact process, and where there is neither (macOS)
+    the time it began does. ``kill`` (once; later calls do nothing) ends the root's tree only while the root is still the process
     that was held, then each held process; ``running`` tells whether any may
     still run; ``release`` forgets the pids and gives the holds back, as
     garbage collection does. Any thread may call these; holds a running
@@ -144,6 +147,7 @@ class BrowserProcesses:
     def __init__(self, pids: list[int]) -> None:
         self.pids = list(pids)
         self._holds = [_hold(pid) for pid in self.pids]
+        self._began = {} if _HAS_HOLDS else _ask_ps(self.pids)
         self._killed = False
         self._lock = threading.Lock()
         self._users = 0
@@ -163,6 +167,15 @@ class BrowserProcesses:
                 kill_tree(pids[0])
             for pid, hold in zip(pids, holds):
                 _kill_held(hold, pid)
+            self._kill_by_begin(pids)
+
+    def _kill_by_begin(self, pids: list[int]) -> None:
+        """End those of ``pids`` that no hold names and that are still the same process."""
+        known = [pid for pid in pids if pid in self._began]
+        for pid, (_state, began) in _ask_ps(known).items():
+            if began == self._began[pid][1]:
+                with suppress(OSError):
+                    os.kill(pid, signal.SIGKILL)
 
     def running(self) -> bool:
         """Whether any held process may still run; one that cannot be checked counts."""
@@ -199,6 +212,26 @@ class BrowserProcesses:
                     self._release_due = False
             if drop:
                 self._finalizer()
+
+
+def _ask_ps(pids: list[int]) -> dict[int, tuple[str, str]]:
+    """The state of each of ``pids`` that exists and when it began, as ``ps`` tells."""
+    if not pids:
+        return {}
+    ask = ["ps", "-o", "pid=", "-o", "stat=", "-o", "lstart=", "-p"]
+    try:
+        told = subprocess.run(
+            [*ask, ",".join(map(str, pids))],
+            capture_output=True,
+            text=True,
+            timeout=PS_TIMEOUT_S,
+            check=False,
+        ).stdout
+    except (OSError, subprocess.SubprocessError) as exc:
+        logger.debug("ps failed", error=type(exc).__name__)
+        return {}
+    rows = [line.split(None, 2) for line in told.splitlines()]
+    return {int(row[0]): (row[1], row[2].strip()) for row in rows if len(row) == 3}
 
 
 def _hold(pid: int) -> int | None:
@@ -256,7 +289,9 @@ def _may_run(hold: int | None, pid: int) -> bool:
 
 
 def _awaiting_reaping(pid: int) -> bool:
-    """Whether ``pid`` has exited and only waits to be reaped (a Linux zombie)."""
+    """Whether ``pid`` has exited and only waits to be reaped (a zombie)."""
+    if not _HAS_HOLDS:
+        return _ask_ps([pid]).get(pid, ("", ""))[0].startswith("Z")
     try:
         with open(f"/proc/{pid}/stat", "rb") as stat:
             fields = stat.read().rpartition(b")")[2].split()
