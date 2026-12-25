@@ -820,7 +820,7 @@ class RichCLIApp(AppPickersMixin, AppOutputMixin, AppMultiCreatureMixin, AppDriv
                 total_out += completion
                 total_cached += cached
                 if prompt > 0:
-                    last_prompt = prompt
+                    last_prompt = int(data.get("context_tokens", 0) or prompt)
             elif etype == "session_info":
                 ctx = int(data.get("max_context", 0) or 0)
                 if ctx:

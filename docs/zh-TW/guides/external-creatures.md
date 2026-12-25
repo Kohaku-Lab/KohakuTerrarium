@@ -90,7 +90,7 @@ class MyHarnessCreature(ExternalCreature):
 | `interrupt` | `interrupt_turn()` 要求 harness 停止 | 中斷只標記輪次並取消它正在等待的 KT 工具呼叫；輪次在 harness 結束時結束 |
 | `resume` | 儲存並恢復 harness 狀態；在另一台機器上，或 `restore_harness` 拋出例外時，會開始新的對話，聊天裡會說明（類別上的 `resumes_anywhere = True`：狀態在每台機器上都有效） | 恢復的工作階段啟動新的 harness；工作階段歷史仍可見 |
 | `model` | 允許的切換會呼叫 `set_model()` | 拒絕切換模型並給出明確訊息 |
-| `usage` | `host.emit_usage()` 更新 Token 與上下文佔用；帶 `cost_usd` 時也更新代理程式回報的金額 | 沒有用量更新 |
+| `usage` | `host.emit_usage()` 更新 Token 與上下文佔用；帶 `cost_usd` 時也更新代理程式回報的金額。`prompt_tokens` 是這一輪的全部輸入，包括快取的部分；`context_used` 是上下文目前的佔用量 | 沒有用量更新 |
 | `activity` | `host.emit_activity()` 顯示內建工具呼叫 | 不顯示內建工具呼叫 |
 | `thoughts` | `host.emit_thought()` 顯示推理內容 | 捨棄推理內容 |
 | `images` | 傳入輸入圖片；`host.emit_image()` 顯示圖片 | 圖片以簡短說明取代；輸出圖片被捨棄 |

@@ -3907,7 +3907,8 @@ const _chatStoreOptions = {
             completion: prev.completion + (evt.completion_tokens || 0),
             total: prev.total + (evt.total_tokens || 0),
             cached: prev.cached + (evt.cached_tokens || 0),
-            lastPrompt: (isTokenEvt && evt.prompt_tokens) || prev.lastPrompt,
+            lastPrompt:
+              (isTokenEvt && (evt.context_tokens || evt.prompt_tokens)) || prev.lastPrompt,
             cost: sumCosts([prev.cost, costIn(evt, evt.total_tokens)]),
           }
         }

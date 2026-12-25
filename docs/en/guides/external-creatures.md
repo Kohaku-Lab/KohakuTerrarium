@@ -113,7 +113,7 @@ part of KT keeps working unchanged.
 | `interrupt` | `interrupt_turn()` asks the harness to stop | interrupt only marks the turn and cancels the KT tool calls it awaits; the turn ends when the harness ends |
 | `resume` | harness state saved and restored; on another machine, or when `restore_harness` raises, a new conversation begins and the chat says so (`resumes_anywhere = True` on the class: the state is valid on every machine) | a resumed session starts a fresh harness; the session history is still shown |
 | `model` | an allowed switch goes to `set_model()` | model switch is refused with a clear message |
-| `usage` | `host.emit_usage()` updates tokens, context fill and, with `cost_usd`, the dollars the agent reports | no usage updates |
+| `usage` | `host.emit_usage()` updates tokens, context fill and, with `cost_usd`, the dollars the agent reports. `prompt_tokens` is all input of the round, the cached part included; `context_used` is how full the context is | no usage updates |
 | `activity` | `host.emit_activity()` shows built-in tool calls | built-in tool calls are not shown |
 | `thoughts` | `host.emit_thought()` shows reasoning | reasoning is dropped |
 | `images` | input images are passed; `host.emit_image()` shows images | images are replaced by a short note; output images are dropped |
