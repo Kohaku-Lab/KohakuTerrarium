@@ -41,6 +41,7 @@ from kohakuterrarium.session.history.replay import (
 from kohakuterrarium.session.store.cut import Cut
 from kohakuterrarium.session.store.events.digest import job_of
 from kohakuterrarium.session.store.identity import CACHE_KEY, new_conversation_id
+from kohakuterrarium.session.store.latecomers import meta_without
 from kohakuterrarium.session.given import GIVEN_KEY
 from kohakuterrarium.session.machines.holder import HEARD_BY_KEY, TEAM_KEY, TOLD_KEY
 from kohakuterrarium.session.run_state import LIFECYCLE_KEY, RUN_PREFIX
@@ -324,11 +325,14 @@ def _fill_child(
 ) -> None:
     """Write everything that the child has beside its artifacts."""
     dest.meta["format_version"] = FORMAT_VERSION
+    cut = Cut(source, [one for one in in_range if one[1]["event_id"] <= at_event_id])
+    later = cut.latecomers()
+    of_later = tuple(f"{agent}:" for agent in later)
     # Child identity and lineage replace parent-local metadata after copying;
     # some records belong only to the parent.
     write_rows(
         dest.meta,
-        list(meta_of_its_own(parent_meta).items()),
+        list(meta_without(meta_of_its_own(parent_meta), later).items()),
         what="child meta key",
     )
 
@@ -395,11 +399,11 @@ def _fill_child(
 
     # Caches and event counters describe the parent's log; the child rebuilds
     # them from its truncated copy.
-    cut = Cut(source, [one for one in in_range if one[1]["event_id"] <= at_event_id])
     state_keys = [
         k
         for k in _iter_keys(source.state)
         if not is_of_one_file(k)
+        and not k.startswith(of_later)
         and cut.keeps_state(k)
         and not is_checkpoint_key(k)
         and not k.endswith(":branch_view")
@@ -411,6 +415,8 @@ def _fill_child(
     ]
     _copy_table(source.state, dest.state, keys=state_keys)
     for agent in saved_agents(source):
+        if agent in later:
+            continue
         clear_checkpoints(dest, agent)
         # The event at the fork point may be another one now.
         through = at_event_id if mutate is None else at_event_id - 1
