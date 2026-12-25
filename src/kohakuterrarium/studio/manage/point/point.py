@@ -307,7 +307,9 @@ async def _teach(here: Here, name: str) -> Outcome:
 def _has_lesson(here: Here, lesson: Lesson) -> bool:
     if lesson.needs == "host" and not here.runs_host:
         return False
-    return all(_is_there(here, control_of(s["control"])) for s in lesson.steps[:1])
+    # "channel.open:" is any one of them.
+    first = lesson.steps[0]["control"]
+    return _is_there(here, controls().get(first) or control_of(first))
 
 
 async def _lessons_there(here: Here) -> list[str]:
