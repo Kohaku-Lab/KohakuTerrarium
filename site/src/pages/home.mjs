@@ -7,7 +7,7 @@ import teams from '../data/teams.json' with { type: 'json' }
 import { plain, wordList, wordsFor } from '../words/index.mjs'
 import { config, data, escape, foot } from './bits.mjs'
 import { read, source } from './build/source.mjs'
-import { views } from './home/views.mjs'
+import { alive, kept } from './home/views.mjs'
 import { install } from './install.mjs'
 
 /** The lines of the shortest Python piece on the build page. */
@@ -50,14 +50,15 @@ ${install(t, code)}
 </section>`
 }
 
-/** The examples in short: each leads to its own place on their page. */
 /** The examples that the front page shows; all of them are on their own page. */
-const SHOWN = ['living_graph', 'another_machine', 'hand_in', 'swe_team', 'general', 'qq']
+const SHOWN = ['living_graph', 'swe_team', 'another_machine', 'general', 'web_tester', 'qq']
 
+/** What creatures do without you: the examples in short, each leading to its own place on their page, and what carries them. */
 function shelf(t, code) {
   const items = SHOWN.map((key) => `<li data-team="${key}"><h3><a href="/${code}/examples#${key}">${t(`shelf.${key}`)}</a></h3><p>${t(`shelf.${key}.p`)}</p></li>`)
-  return `<section class="shelf" id="shelf" aria-labelledby="shelf-h"><h2 id="shelf-h">${t('shelf.h')}</h2><p class="lead">${t('shelf.p')}</p>
-<ul class="teams">${items.join('\n')}</ul><p class="onward"><a class="button main" href="/${code}/examples">${t('shelf.all')}</a></p></section>`
+  return `<section class="shelf" id="shelf" aria-labelledby="shelf-h"><p class="theme">${t('theme.a')}${code === 'en' ? ' ' : ''}<b>${t('theme.b')}</b></p><h2 id="shelf-h">${t('shelf.h')}</h2><p class="lead">${t('shelf.p')}</p>
+<ul class="teams">${items.join('\n')}</ul><p class="onward"><a class="button main" href="/${code}/examples">${t('shelf.all')}</a></p>
+${alive(t, code)}</section>`
 }
 
 /** The way to the page for developers, with the shortest piece of code on it. */
@@ -89,11 +90,11 @@ const more = (t) => `<section class="more" aria-labelledby="more-h"><h2 id="more
 <dl>${PACKAGES.map(([name, address, key]) => `<div><dt><a href="${address}">${name}</a></dt><dd>${t(key)}</dd></div>`).join('')}</dl></div></section>`
 
 const reasons = (t, numbers) => `<ul>${numbers.map((n) => `<li>${t(`why.${n}`)}</li>`).join('')}</ul>`
-const why = (t) => `<section class="why" aria-labelledby="why-h"><h2 id="why-h">${t('why.h')}</h2><div><h3>${t('why.yes')}</h3>${reasons(t, [1, 2, 3, 4, 5])}</div><div><h3>${t('why.no')}</h3>${reasons(t, [6, 7, 8])}<p>${t('why.more')}</p></div></section>`
+const why = (t) => `<section class="why" aria-labelledby="why-h"><h2 id="why-h">${t('why.h')}</h2><div><h3>${t('why.yes')}</h3>${reasons(t, [1, 2, 3, 4])}</div><div><h3>${t('why.no')}</h3>${reasons(t, [6, 7, 8])}<p>${t('why.more')}</p></div></section>`
 
-const next = (t) => `<section class="next" aria-labelledby="next-h"><h2 id="next-h">${t('next.h')}</h2><ul>${['install', 'start', 'creature', 'team', 'build', 'code', 'talk'].map((name) => `<li>${t(`next.${name}`)}<p>${t(`next.${name}.p`)}</p></li>`).join('')}</ul></section>`
+const next = (t) => `<section class="next" aria-labelledby="next-h"><h2 id="next-h">${t('next.h')}</h2><ul>${['install', 'start', 'creature', 'team', 'code', 'talk'].map((name) => `<li>${t(`next.${name}`)}<p>${t(`next.${name}.p`)}</p></li>`).join('')}</ul></section>`
 
-/** The front page in one language: the ways in, the living graph, the examples in short, what one sees of creatures at work, a first piece of code, and how creatures evolve. */
+/** The front page in one language: the ways in, the living graph, what creatures do on their own, how one keeps them, a first piece of code, and how creatures evolve. */
 export function home({ code, asset }) {
   const t = wordsFor(code)
   const known = {
@@ -101,6 +102,6 @@ export function home({ code, asset }) {
     teams: Object.fromEntries(SHOWN.map((key) => [key, { who: teams[key].who, rows: teams[key].rows, machines: teams[key].machines }])),
     looks: looksOf(asset, EVERY),
   }
-  const html = `<div class="site front">${hero(t, code, asset)}${shelf(t, code)}${views(t, code, asset)}${developers(t, code)}${tree(t)}${birth(t)}${more(t)}${why(t)}${next(t)}${foot(t, code)}${data(known)}</div>`
+  const html = `<div class="site front">${hero(t, code, asset)}${shelf(t, code)}${kept(t, code, asset)}${developers(t, code)}${tree(t)}${birth(t)}${more(t)}${why(t)}${next(t)}${foot(t, code)}${data(known)}</div>`
   return { route: '', title: plain(t('home.title')), description: plain(t('home.lead')), html, script: './client/home.js' }
 }

@@ -61,8 +61,8 @@ release, so they never need a deploy. `/apt/` and `/rpm/` follow
 ## Pages
 
 - `/{lang}` is the front page: the two ways to install, the living graph, the examples in
-  short, seven things one sees of creatures at work, the first piece of code for a developer, the family tree and a creature that writes
-  a creature.
+  short with what keeps them going, how one installs, learns, makes and looks after them, the first piece of code for a
+  developer, the family tree and a creature that writes a creature.
 - `/{lang}/examples` has the eight examples, with a table of contents: a large picture of each, who is in it, how to start it.
 - `/{lang}/examples/session` is one session from start to end: a timeline of the same story, then seven
   recorded moments, each told in words beside the place in KT where it happens.
@@ -83,10 +83,12 @@ page below another one the page above it.
 system; without a script or with an unknown system both commands show and the app leads to
 the list of files, and a phone gets its own part. The switch above it is plain radio buttons.
 
-## Creatures at work, on the front page
+## The two themes, on the front page
 
-`src/pages/home/views.mjs` says seven things in words. Three have a cut-out: a proposal, a creature in
-Studio, and the number that computer and phone both show.
+Below the first screen the page follows what 3.0 is about. *They live on their own* (`#shelf`) has the examples
+in short and four texts about what keeps creatures going. *Anyone can keep one* (`#see`) has five texts, from
+installing to deciding; three have a cut-out: a proposal, a creature in Studio, and the number that computer and
+phone both show. Both are in `src/pages/home/views.mjs`.
 
 ## Words first, and the place where it happens
 

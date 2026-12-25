@@ -1,8 +1,37 @@
-/* What one sees of creatures at work: the words lead, a cut-out stands below its own. */
+/* What 3.0 is about, in one line. */
+.theme {
+  margin-bottom: clamp(28px, 3.6vw, 48px);
+  color: var(--kg-text-2);
+  font-size: var(--site-h2);
+  line-height: 1.4;
+}
+
+.theme b {
+  display: inline-block;
+  color: var(--kg-text);
+  font-weight: 700;
+}
+
+/* What 3.0 is about, in short texts: the words lead, a cut-out stands below its own. */
 .views {
   columns: 3 20rem;
   column-gap: clamp(28px, 3.4vw, 48px);
   margin-top: 24px;
+}
+
+/* A few texts of like length stand beside each other. */
+.views.row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 0 clamp(24px, 2.6vw, 36px);
+  columns: auto;
+  margin-top: 40px;
+}
+
+@media (min-width: 640px) and (max-width: 1239px) {
+  .views.row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .views article {
