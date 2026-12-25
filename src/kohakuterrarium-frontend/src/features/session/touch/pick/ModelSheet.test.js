@@ -220,6 +220,7 @@ describe("the phone's model sheet", () => {
     expect($((await open("lead")).wrapper, "model-asking").exists()).toBe(false)
     terrariumAPI.getAsking.mockResolvedValue({ asks: true, whose: "settings", settings: true })
     const { wrapper } = await open("lead")
+    await $(wrapper, "asking-now").trigger("click")
     const pressed = (id) => $(wrapper, `asking-${id}`).attributes("aria-pressed")
     expect([pressed("ask"), pressed("free"), pressed("settings")]).toEqual([
       "false",
