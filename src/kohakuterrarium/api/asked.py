@@ -21,6 +21,11 @@ class Asked:
         self.on_change: list[Callable[[], None]] = []
 
     @property
+    def waits(self) -> bool:
+        """Whether a request waits for its answer."""
+        return bool(self._waiting)
+
+    @property
     def lately(self) -> bool:
         """Whether a request waits, or got its answer a moment ago."""
         return bool(self._waiting) or time.monotonic() - self._answered < LATELY_SECONDS

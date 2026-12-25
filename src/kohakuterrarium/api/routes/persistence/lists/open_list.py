@@ -48,6 +48,11 @@ class OpenList:
         """What stands for the list as it is now; another one once a row differs."""
         return f"{self._name}.{self._number}"
 
+    @property
+    def rows(self) -> list[Row]:
+        """What was read last."""
+        return list(self._rows.values())
+
     async def refresh(
         self, read: Callable[[], Awaitable[list[Row]]], *, within: float = 0.0
     ) -> None:

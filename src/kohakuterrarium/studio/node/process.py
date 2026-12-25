@@ -1,6 +1,7 @@
 """What concerns the process of a node: its numbers and the settings it has read."""
 
 import asyncio
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -12,13 +13,6 @@ from kohakuterrarium.terrarium.service.node.registry import node_op
 from kohakuterrarium.terrarium.spawn import settings as spawn
 from kohakuterrarium.terrarium.spawn.host_settings import HostSettings
 from kohakuterrarium.terrarium.tools.group import sync_group_tools
-from kohakuterrarium.utils.file.look import stat_of
-from kohakuterrarium.utils.logging import get_logger
-
-logger = get_logger(__name__)
-
-# Whoever waits for an answer that is needed no more goes on after so many seconds.
-LOOKS_EVERY = 1.0
 
 
 @node_op("node.metrics")
@@ -58,32 +52,14 @@ async def take_settings(service: Any, *, settings: dict[str, Any]) -> None:
         asking.let_through()
 
 
-async def follow_settings(engine: Any) -> None:
-    """Take up what another process set: the spawn limits, when channels are read, and
-    that nobody asks."""
-    limits, answer = spawn.settings_path(), asking.host_file()
-    channels = attention.settings_path()
-    seen = await asyncio.to_thread(_stamps, limits, answer, channels)
-    while True:
-        await asyncio.sleep(LOOKS_EVERY)
-        now = await asyncio.to_thread(_stamps, limits, answer, channels)
-        try:
-            if now[limits] != seen[limits]:
-                engine.spawn_settings_changed()
-            if now[channels] != seen[channels]:
-                engine.attention_settings_changed()
-            if now[answer] != seen[answer]:
-                asking.let_through()
-        except Exception:
-            logger.exception("a changed setting was not taken up")
-        seen = now
-
-
-def _stamps(*paths: Path) -> dict[Path, tuple[int, int] | None]:
-    found = {path: stat_of(path) for path in paths}
+def settings_of_all(engine: Any) -> dict[Path, Callable[[], None]]:
+    """The files in which another process may set something for the creatures of
+    ``engine``, each with what takes it up: the spawn limits, when channels are read,
+    and that nobody asks."""
     return {
-        path: None if stat is None else (stat.st_mtime_ns, stat.st_size)
-        for path, stat in found.items()
+        spawn.settings_path(): engine.spawn_settings_changed,
+        attention.settings_path(): engine.attention_settings_changed,
+        asking.host_file(): asking.let_through,
     }
 
 
@@ -101,9 +77,9 @@ async def set_peers(service: Any, *, has_peers: bool) -> None:
 
 __all__ = [
     "attention_settings_changed",
-    "follow_settings",
     "know_peers",
     "set_peers",
+    "settings_of_all",
     "apply_drive_settings",
     "metrics",
     "spawn_settings_changed",

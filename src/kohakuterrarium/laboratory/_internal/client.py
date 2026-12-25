@@ -53,6 +53,7 @@ from kohakuterrarium.laboratory._internal.transport.base import (
     Transport,
 )
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.timing.together import until_next
 
 _log = get_logger(__name__)
 
@@ -748,7 +749,7 @@ class ClientConnector:
         )
         try:
             while not self._stopped:
-                await asyncio.sleep(interval)
+                await asyncio.sleep(until_next(interval))
                 if self._client_id is None:
                     continue
                 heartbeat = Envelope(

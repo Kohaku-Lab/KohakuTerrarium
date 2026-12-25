@@ -46,8 +46,8 @@ class LoopbackConnection:
         if self._closed or self._writer.is_closing():
             raise ConnectionClosed("the connection is closed")
         try:
-            self._writer.write(len(data).to_bytes(_LENGTH_BYTES, "big"))
-            self._writer.write(data)
+            # In one piece, so that a short frame wakes the other process once.
+            self._writer.write(len(data).to_bytes(_LENGTH_BYTES, "big") + data)
             await self._writer.drain()
         except OSError as exc:
             raise ConnectionClosed(str(exc)) from exc
