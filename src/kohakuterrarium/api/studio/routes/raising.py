@@ -13,6 +13,7 @@ from fastapi import Depends, HTTPException
 from pydantic import BaseModel
 
 from kohakuterrarium.api.account_folder import get_account_folder
+from kohakuterrarium.api.auth import verify_admin_token
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.catalog._deps import (
@@ -41,6 +42,10 @@ class KindBody(BaseModel):
 
 class FolderBody(BaseModel):
     folder: str
+
+
+class ValuesBody(BaseModel):
+    values: dict[str, str]
 
 
 class FilesBody(BaseModel):
@@ -163,6 +168,19 @@ async def work_in(
     """Have the trial work in another folder."""
     paths.check(body.folder, "write")
     return await ask_here(service, "raising.work_in", at=at, folder=body.folder)
+
+
+@router.post("/creatures/{name}/values", dependencies=[Depends(verify_admin_token)])
+async def give(
+    body: ValuesBody,
+    at: dict[str, str] = Depends(raised_creature),
+    service: Any = Depends(get_service),
+) -> dict:
+    """Keep values for the ``${VAR}`` of its config in the key store of KT.
+
+    An empty value is forgotten.
+    """
+    return await ask_here(service, "raising.give", at=at, values=body.values)
 
 
 @router.get("/creatures/{name}/before")

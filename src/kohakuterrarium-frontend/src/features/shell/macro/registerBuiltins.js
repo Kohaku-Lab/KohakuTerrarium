@@ -10,6 +10,13 @@
 
 import { GemTab } from "@/features/gems/lazy"
 import { drawConversationsWith } from "@/features/graph/canvas/opened/nodeConversation"
+import { openStudioWith } from "@/features/shell/rail/studioDoor"
+import {
+  StudioLink,
+  openCreatureInStudio,
+  openWorkspace,
+  useLeaving,
+} from "@/features/shell/rail/useOpenStudio"
 import { registerTabKind } from "@/features/shell/tabs/store/tabKindRegistry"
 import { lazyView } from "@/platform/pageVersion/lazyView"
 
@@ -88,5 +95,11 @@ export function registerBuiltinTabKinds() {
   registerTabKind({ kind: "graph", component: GraphTab })
   registerTabKind({ kind: "graph-editor", component: GraphTab })
   drawConversationsWith(NodeChat)
+  openStudioWith({
+    link: StudioLink,
+    openWorkspace,
+    openCreature: openCreatureInStudio,
+    ...useLeaving(),
+  })
   registerTabKind({ kind: "symbiont", component: SymbiontTab })
 }

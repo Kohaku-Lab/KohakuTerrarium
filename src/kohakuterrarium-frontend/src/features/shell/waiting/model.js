@@ -5,14 +5,10 @@
  */
 
 import { withQuestionsBeside } from "@/features/chat/store/questions"
-import { goesOn } from "@/features/questions/model"
+import { isPatient } from "@/features/questions/model"
 import { creatureNameFor } from "@/features/session/model/creatureKeys"
 import { otherMachine } from "@/features/session/model/creatures"
 import { isOpenPrompt } from "@/features/questions/open"
-
-/** Whether the creature of `item` goes on without its answer. */
-export const isPatient = (item) =>
-  item.message ? goesOn(item.message) : item.asked?.wait === false
 
 /** When `item` was asked, or null when nobody says. */
 export function askedAt({ message, asked }) {
