@@ -29,6 +29,8 @@ DISK = os.environ.get("KT_TEST_SMALL_DISK", "")
 pytestmark = [
     pytest.mark.timeout(600),
     pytest.mark.skipif(not DISK, reason="KT_TEST_SMALL_DISK names no small disk"),
+    # Each test fills the one disk.
+    pytest.mark.xdist_group("small-disk"),
 ]
 
 ANSWER = "Water it in the morning."
