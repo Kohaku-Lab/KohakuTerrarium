@@ -37,7 +37,13 @@ export function moduleSearchText(module) {
     .join(" ")
 }
 
-export function modulePresentation(module, values, t) {
+/** What the package of a module says of an option in the reader's language. */
+function packageWords(spec, locale) {
+  const { en, [locale]: own } = spec.i18n || {}
+  return { ...en, ...own, labels: { ...en?.labels, ...own?.labels } }
+}
+
+export function modulePresentation(module, values, t, locale) {
   const prefix = `settings.moduleInfo.${module.type}.${module.name}`
   const known = translated(t, prefix, null) !== null
   const reason = (message, why) => {
@@ -49,14 +55,24 @@ export function modulePresentation(module, values, t) {
   const fields = Object.fromEntries(
     Object.entries(module.schema || {}).map(([key, rawSpec]) => {
       const spec = rawSpec || {}
-      const fieldText = (part, fallback) =>
-        known
-          ? translated(
-              t,
-              `${prefix}.${key}.${part}`,
-              translated(t, `settings.moduleField.${key}.${part}`, fallback),
-            )
-          : fallback
+      const own = packageWords(spec, locale)
+      const fieldText = (part, fallback) => {
+        if (own[part] || !known) return own[part] || fallback
+        return translated(
+          t,
+          `${prefix}.${key}.${part}`,
+          translated(t, `settings.moduleField.${key}.${part}`, fallback),
+        )
+      }
+      const valueText = (value) => {
+        const fallback = own.labels[value] || spec.labels?.[value] || value
+        if (own.labels[value] || !known) return fallback
+        return translated(
+          t,
+          `${prefix}.${key}.value.${value}`,
+          translated(t, `settings.moduleValue.${value}`, fallback),
+        )
+      }
       return [
         key,
         {
@@ -64,18 +80,7 @@ export function modulePresentation(module, values, t) {
           doc: fieldText("doc", spec.doc || spec.description),
           hint: spec.hint,
           placeholder: fieldText("placeholder", spec.placeholder),
-          labels: Object.fromEntries(
-            (spec.values || []).map((value) => [
-              value,
-              known
-                ? translated(
-                    t,
-                    `${prefix}.${key}.value.${value}`,
-                    translated(t, `settings.moduleValue.${value}`, spec.labels?.[value] || value),
-                  )
-                : spec.labels?.[value] || value,
-            ]),
-          ),
+          labels: Object.fromEntries((spec.values || []).map((value) => [value, valueText(value)])),
           disabledValues: Object.fromEntries(
             Object.entries(spec.disabled_values || {}).map(([value, message]) => [
               value,

@@ -130,7 +130,7 @@ export default defineExtension((kt) => {
 | `kt.t(key, params)` | 套件 i18n 檔案裡的訊息（`{name}` 插值） |
 | `kt.assetUrl(path)` | UI 根目錄下某個檔案的 URL，帶目前有效的權杖（權杖在過期前更新） |
 | `await kt.freshAssetUrl(path)` | 取得新的資源權杖並回傳 URL；用於 iframe 導覽，或長時間閒置後載入資源。更新失敗或擴充／主機改變時會 reject。導覽時不要重用 iframe 舊的、帶權杖的 URL。 |
-| `kt.api.get/post/put/patch/delete/request` | 原始路由的備用方式，目前主機上的 `/api/ext/<pkg>/<path>`。得到 `{data, status, headers}`；被拒絕時丟出錯誤，`error.response` 的格式相同。最後一個參數可以帶 `params`、`headers`、`timeout`（毫秒）、`signal`、`responseType`（`text`、`blob`、`arraybuffer`）和 `onUploadProgress({loaded, total, progress})` |
+| `kt.api.get/post/put/patch/delete/request` | 原始路由的備用方式，目前主機上的 `/api/ext/<pkg>/<path>`。得到 `{data, status, headers}`；被拒絕時丟出錯誤，`error.response` 的格式相同。最後一個參數可以帶 `params`、`headers`、`timeout`（毫秒）、`signal`、`responseType`（`text`、`blob`、`arraybuffer`）和 `onUploadProgress({loaded, total, progress})`；其他選項不起作用，主控台會提示 |
 | `kt.ws(path)` | 連到 `/api/ext/<pkg>/<path>` 的 WebSocket（原始路由的備用方式） |
 | `kt.openTab(id)` | 用字串 id 打開套件自己的分頁貢獻；設定這類核心分頁請用 SDK 具名匯出的 `openTab` |
 | `kt.registerCommand(id, handler, options?)`、`kt.storage` | 提供[指令](#指令與快捷鍵)的處理函式；每個套件自己的[儲存](#主機服務) |

@@ -11,7 +11,7 @@ from kohakuterrarium.core.conversation.elide import (
 from kohakuterrarium.core.conversation.locator import is_summary_message
 from kohakuterrarium.core.conversation.text_size import closer_tokens
 from kohakuterrarium.llm.base import ToolSchema
-from kohakuterrarium.llm.media.played import PLAYED, played_tokens
+from kohakuterrarium.llm.media.played import PLAYED, kind_of, played_tokens
 from kohakuterrarium.llm.message import ImagePart
 from kohakuterrarium.llm.room import PICTURE_TOKENS, Room, room_of
 from kohakuterrarium.llm.senses import Senses, senses_of
@@ -74,8 +74,9 @@ def _recorded(messages: list[Any], senses: Senses) -> int:
         for given in message.content if isinstance(message.content, list) else ():
             parts = (getattr(given, "shown", None) or {}).get("parts") or ()
             size += played_tokens(parts, senses.played)
-            if senses.pictures and not senses.video:
-                frames = (part.get("meta", {}).get("frames") or () for part in parts)
+            shown = [one for one in parts if kind_of(one) not in senses.played]
+            if senses.pictures:
+                frames = (part.get("meta", {}).get("frames") or () for part in shown)
                 size += PICTURE_TOKENS * sum(map(len, frames))
     return size
 

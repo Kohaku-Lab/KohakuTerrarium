@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 from kohakutui import Event
 from kohakutui.ui import Footer, Node, Picker, Text
 
+from kohakuterrarium.builtins.ktui.frame.data import works_in
 from kohakuterrarium.builtins.ktui.frame.look import FRAME
 from kohakuterrarium.builtins.ktui.keys.arming import SECONDS, Arm, ctrl_c, escape
 from kohakuterrarium.builtins.ktui.keys.line import key_line
@@ -55,6 +56,7 @@ class Keys:
         chrome, entry = shell.chrome, shell.focused
         on_channel = chrome.channel is not None
         working = not on_channel and shell.is_busy(entry)
+        team_works = on_channel and works_in(shell, chrome.channel.name)
         command = None if on_channel else shell.last_command(entry)
         return KeyState(
             fullscreen=shell.mode == "fullscreen",
@@ -71,6 +73,7 @@ class Keys:
             editing=shell.messages.editing is not None,
             answering=on_channel and chrome.channel.answering is not None,
             working=entry.view.name if working else "",
+            team=chrome.channel.name if on_channel and team_works else "",
             command=command.title if command else "",
             outage=not on_channel and bool(entry.view.outage),
             converter=not on_channel and shell.converter.is_wanted(entry),
@@ -186,6 +189,8 @@ class Keys:
                 shell.chrome.channel.drop_answer()
             case "clear":
                 shell.composing.clear()
+            case "stop" if (channel := shell.chrome.channel) is not None:
+                shell.spawn(shell.chrome.rooms.stop(channel.name))
             case "stop":
                 if command := shell.last_command(shell.focused):
                     command.stop()

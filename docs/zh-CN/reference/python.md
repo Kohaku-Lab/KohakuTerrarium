@@ -394,7 +394,7 @@ async with await kt.Agent.build("@kt-biome/creatures/general", io="headless") as
 - `await engine.connect(sender, receiver, *, channel=None) -> ConnectionResult`：
   跨图连接会自动合并 (环境取联集、会话存储合并)。
 - `await engine.disconnect(sender, receiver, *, channel=None) -> DisconnectionResult`：
-  可能触发自动分割 (两侧各拿到一份 store 副本)。
+  接收方不再听；没有别的听众时，发送方也离开频道。可能触发自动分割 (两侧各拿到一份 store 副本)。
 - `engine.environment(graph) -> Environment`：图的实时环境公开
   handle (不认识的图会抛 `KeyError`)。
 - `engine.channel(graph, name)`：实时的广播频道 handle (或

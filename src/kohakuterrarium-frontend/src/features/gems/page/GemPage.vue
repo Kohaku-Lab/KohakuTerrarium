@@ -27,6 +27,7 @@
         </p>
         <p v-if="gem?.state === 'elsewhere'" class="m-0 kt-text-body text-warm-600 dark:text-warm-400">{{ t("gems.page.elsewhere") }}</p>
         <template v-else-if="gem">
+          <GemAsks v-if="view === 'diary'" class="max-w-2xl" :session="gem.session_id" />
           <GemDiary v-if="view === 'diary'" class="max-w-2xl" :entries="entries" :more="more" :working="gem.state === 'working'" :loaded="loaded" :unopened="seenNow" @open="openSession" @file="fetchFile" @older="loadOlder" @watch="talk" />
           <GemWork v-else-if="view === 'list'" :items="work" :soon="soon" v-on="onWork" />
           <GemSettings v-else-if="gem.settings" :gem="gem" :begin-chat="beginChat" @chat-begun="beginChat = false" @save="(draft) => act(gemsAPI.change(id, draft))" @remove="remove" />
@@ -46,6 +47,7 @@ import { useNarrow } from "@/design/split/useNarrow"
 import { useDensity } from "@/platform/device/useDensity"
 import { gemsAPI } from "@/features/gems/api"
 import { useNodeProcessStore } from "@/features/cluster/store/nodeProcess"
+import GemAsks from "@/features/gems/diary/GemAsks.vue"
 import GemDiary from "@/features/gems/diary/GemDiary.vue"
 import GemFace from "@/features/gems/face/GemFace.vue"
 import { looksShown } from "@/features/looks/store/shown"

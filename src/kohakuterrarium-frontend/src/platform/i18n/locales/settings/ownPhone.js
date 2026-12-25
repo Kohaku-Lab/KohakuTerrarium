@@ -53,7 +53,7 @@ export default {
       "スマートフォンのカメラでこのコードを読み取り、そこでログインします。スマートフォンはこの KT と同じネットワークにある必要があります。",
     "ownPhone.closed":
       "この KT にはスマートフォン用のアドレスがまだありません。管理者が設定の「スマホとリモート」で開けます。",
-    "ownPhone.address": "または、スマートフォンでこのアドレスを開きます:",
+    "ownPhone.address": "または、スマートフォンでこのアドレスを開きます：",
     "ownPhone.devices": "自分のスマートフォン",
     "ownPhone.of": "{name} のもの",
   },
@@ -77,13 +77,13 @@ export default {
     "ownPhone.title": "KT auf deinem Handy",
     "ownPhone.scan": "Scanne das mit der Kamera deines Handys.",
     "ownPhone.compare": "Vergleiche die Zahl auf dem Handy mit der hier und erlaube es.",
-    "ownPhone.login": "Melde dich dort mit Benutzername und Passwort an.",
+    "ownPhone.login": "Melde dich dort mit Nutzername und Passwort an.",
     "ownPhone.open":
       "Dieses KT lässt sich von außen benutzen. Ein Code lässt ein Handy von dir hinein.",
     "ownPhone.here":
       "Scanne das mit der Kamera deines Handys und melde dich dort an. Das Handy muss im selben Netz sein wie dieses KT.",
     "ownPhone.closed":
-      "Dieses KT hat noch keine Adresse für ein Handy. Ein Administrator öffnet eine in den Einstellungen unter „Handy und Fernzugriff“.",
+      "Dieses KT hat noch keine Adresse für ein Handy. Ein Administrator öffnet eine in den Einstellungen unter „Handy & Fernzugriff“.",
     "ownPhone.address": "Oder öffne dort diese Adresse:",
     "ownPhone.devices": "Deine Handys",
     "ownPhone.of": "Von {name}",

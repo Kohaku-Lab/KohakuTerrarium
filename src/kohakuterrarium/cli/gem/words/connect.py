@@ -24,15 +24,15 @@ WORDS = {
         "{name} ist verbunden.",
     ),
     "Or open this link, and press Start if it is there: {url}": (
-        "或打開這個連結，有「開始」就按一下：{url}",
+        "或開啟這個連結，有「開始」就按一下：{url}",
         "或打开这个链接，有“开始”就按一下：{url}",
         "またはこのリンクを開き、「開始」があれば押してください: {url}",
         "또는 이 링크를 열고 '시작'이 있으면 누르세요: {url}",
         "Oder öffne diesen Link und drücke „Starten“, wenn es da steht: {url}",
     ),
     "For a group: add {name} to it and write there once: @{name} {code}": (
-        "要用在群組：把 {name} 加進去，在那裡寫一次：@{name} {code}",
-        "要用在群里：把 {name} 加进去，在那里写一次：@{name} {code}",
+        "要在群組裡用，先把 {name} 加進去，再在那裡寫一次：@{name} {code}",
+        "要在群里用，先把 {name} 加进去，再在那里写一次：@{name} {code}",
         "グループで使うには: {name} を追加し、そこで一度こう書きます: @{name} {code}",
         "그룹에서 쓰려면: {name}을(를) 추가하고 거기에 한 번 쓰세요: @{name} {code}",
         "Für eine Gruppe: Nimm {name} dort auf und schreib einmal: @{name} {code}",

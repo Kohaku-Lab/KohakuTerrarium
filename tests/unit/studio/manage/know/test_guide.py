@@ -118,8 +118,8 @@ def test_a_changed_page_is_read_again(docs):
     assert "Oolong" in guide.read("en", "tea")
 
 
-def test_the_language_is_the_one_of_the_page(monkeypatch):
-    monkeypatch.setattr(guide, "system_language", lambda: "ja")
+def test_the_language_is_the_one_of_the_page():
+    save_prefs({"kt-locale": "ja"})
     assert guide.language_of_user(None) == "en"
     save_prefs({"kt-locale": "zh-CN"})
     assert guide.language_of_user(None) == "zh-CN"
@@ -179,6 +179,7 @@ def test_the_documentation_answers_what_newcomers_ask(asked, page):
 
 def test_the_page_whose_settings_follow_is_the_one_tagged_with_the_word():
     assert guide.search("en", "connect my phone")[1] == "use-from-outside"
+    assert guide.search("en", "how long are log files kept")[1] == "settings"
 
 
 @pytest.mark.parametrize("language", LANGUAGES)

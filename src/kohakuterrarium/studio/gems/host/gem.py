@@ -18,6 +18,7 @@ from kohakuterrarium.studio.gems.record.model import Gem
 from kohakuterrarium.studio.gems.rhythm.plan import (
     FIRST,
     GIVEN,
+    WEEK,
     Cause,
     due,
     next_morning,
@@ -466,6 +467,7 @@ class LivingGem:
                 looked_at=looked_at,
                 unopened=self.folder.results.unopened(),
                 around=around,
+                language=await self.desk.language(),
             )
             if replaced:
                 text += f"\n\nYour earlier conversation is lost: {replaced}."
@@ -567,7 +569,7 @@ class LivingGem:
                 "said": report.said,
                 "nothing": report.outcome == "done"
                 and not (did or report.changed or self.desk.wrote)
-                and not {FIRST, GIVEN}.intersection(reasons),
+                and not {FIRST, GIVEN, WEEK}.intersection(reasons),
                 "calls": report.calls,
                 "tokens": {
                     "in": report.tokens_in,
