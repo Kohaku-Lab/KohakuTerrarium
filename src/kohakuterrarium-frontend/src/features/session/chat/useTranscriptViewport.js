@@ -884,6 +884,7 @@ export function useTranscriptViewport({
     viewportEl,
     isNearBottom,
     messages,
+    tailSignature,
     processing,
     windowMessages,
     windowStart,

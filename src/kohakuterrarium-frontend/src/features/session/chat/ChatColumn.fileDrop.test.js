@@ -49,6 +49,7 @@ beforeEach(() => {
   state.viewport = {
     viewportEl: ref(null),
     messages: ref([]),
+    tailSignature: ref("0"),
     processing: ref(false),
     detach: vi.fn(),
     earlierState: ref(""),

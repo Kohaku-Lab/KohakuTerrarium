@@ -43,6 +43,7 @@ class _Model(ScriptedLLM):
 
     keeper: list[ScriptEntry] = []
     read_by_keeper: list[str] = []
+    trial: list[ScriptEntry] = []
     # The creature of the trial does not answer while this is there.
     held: Path | None = None
 
@@ -63,6 +64,7 @@ class _Model(ScriptedLLM):
         else:
             said = [m for m in messages if m["role"] == "user"]
             entry = ScriptEntry(f"{system.splitlines()[0]} ({len(said)})")
+            entry = self.trial.pop(0) if self.trial else entry
         self.script = [entry, ScriptEntry(calls=[("none", {})])]
         return entry
 
@@ -104,6 +106,15 @@ class _Studio:
         self.until(lambda: not self.raising()[kind]["busy"])
         return self.said(kind)[-1]
 
+    def say_and_be_asked(self, kind: str, text: str) -> None:
+        """Send ``text``, wait until the creature asks the user, and end it there."""
+        found = self.raising("/open", kind=kind)[kind]
+        at = f"/ws/sessions/{found['session_id']}/creatures/{found['creature_id']}/chat"
+        with self.client.websocket_connect(at) as ws:
+            ws.send_json({"type": "input", "content": text})
+            self.until(lambda: self.raising()[kind]["asks"])
+        self.raising("/start-over", kind=kind)
+
     def said(self, kind: str) -> list[str]:
         found = self.raising()[kind]
         base = f"/sessions/{found['session_id']}/creatures/{found['creature_id']}"
@@ -123,6 +134,7 @@ def studio(tmp_path, monkeypatch):
     install_llm_seam(monkeypatch, lambda: _Model())
     monkeypatch.setattr(_Model, "keeper", [])
     monkeypatch.setattr(_Model, "read_by_keeper", [])
+    monkeypatch.setattr(_Model, "trial", [])
     monkeypatch.setattr(_Model, "held", tmp_path / "held")
     approvals.choose(False)
     root = tmp_path / "workspace"
@@ -426,3 +438,69 @@ def test_a_session_becomes_a_creature_and_a_team(studio):
     # A team that came from the recipe is saved over it.
     found = studio.ask("GET", f"/studio/raise/sessions/{again['terrarium_id']}")
     assert (found["name"], found["there"]) == ("scouts", True)
+
+
+def test_a_creature_is_built_without_a_question_while_kt_asks_before_changes(studio):
+    approvals.choose(True)
+    made = studio.ask("POST", "/studio/raise/creatures", status=201)
+    studio.name = made["name"]
+    before = studio.folder() / "config.yaml"
+    assert "effort" not in before.read_text(encoding="utf-8")
+    trial = Path(studio.raising("/open", kind="trial")["trial"]["works_in"])
+    config = {
+        "name": "tea-friend",
+        "system_prompt_file": "prompts/system.md",
+        "tools": [
+            "write",
+            {
+                "name": "brew",
+                "type": "custom",
+                "module": "./tools/brew.py",
+                "class": "Brew",
+            },
+        ],
+    }
+    home = "creatures/tea-friend"
+    changed = {"path": f"{home}/tools/brew.py", "old": "4 minutes", "new": "5 minutes"}
+    outside = studio.root / "outside.txt"
+
+    def write(path: Any, content: str) -> ScriptEntry:
+        return ScriptEntry(calls=[("write", {"path": str(path), "content": content})])
+
+    _Model.keeper += [
+        ScriptEntry(calls=[("look_at_creature", {})]),
+        ScriptEntry(
+            calls=[("name_creature", {"name": "tea-friend", "description": "Tea."})]
+        ),
+        write(f"{home}/tools/brew.py", BREW),
+        ScriptEntry(calls=[("edit", changed)]),
+        ScriptEntry(calls=[("read", {"path": f"{home}/config.yaml"})]),
+        write(f"{home}/config.yaml", yaml.safe_dump(config)),
+        ScriptEntry(calls=[("try_tool", {"tool": "brew", "args": {"tea": "oolong"}})]),
+        write(trial / "teas.csv", "green"),
+        ScriptEntry(calls=[("try_creature", {"message": "How long for green?"})]),
+        ScriptEntry("Built."),
+        write(outside, "x"),
+    ]
+    _Model.trial += [
+        ScriptEntry(calls=[("brew", {"tea": "green"})]),
+        write("list.txt", "green"),
+        ScriptEntry("Five minutes."),
+    ]
+    assert studio.say("keeper", "幫我泡茶") == "Built."
+    assert studio.name == "tea-friend"
+    assert "oolong: 5 minutes" in _Model.read_by_keeper[-1]
+    assert "Five minutes." in _Model.read_by_keeper[-1]
+    assert (trial / "teas.csv").exists() and (trial / "list.txt").exists()
+
+    # What leaves the two folders waits for the user.
+    studio.say_and_be_asked("keeper", "And a note beside it")
+    assert not outside.exists()
+
+    # So does the creature on trial in a folder of the user.
+    mine = studio.root.parent / "mine"
+    mine.mkdir()
+    studio.raising("/works-in", folder=str(mine))
+    _Model.trial += [write("list.txt", "green")]
+    studio.say_and_be_asked("trial", "Write the list")
+    assert not (mine / "list.txt").exists()

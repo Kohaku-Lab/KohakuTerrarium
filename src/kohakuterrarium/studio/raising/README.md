@@ -11,6 +11,7 @@ raising/
 ├── from_session.py  a creature or a team made of a running session
 ├── ops.py           the node operations the API calls
 └── keeper/          desk (what its tools do), tools, offers (what a creature can be given),
+                     ordered (what runs without a question),
                      creature/ (config and prompt of the keeper)
 ```
 
@@ -24,5 +25,9 @@ raising/
 - After the loading the prompt is built anew and takes the place of the sent one.
 - What the user tried stands in front of their next message to the keeper, once
   (`Raising.tried`, `keeper/keeping.py`).
-- The keeper asks before changes as every creature does. `try_creature` runs in the trial
+- With "ask before changes" on, the keeper asks only for what leaves the folder of the
+  creature and the one made for its trial, and for commands of the shell; the trial asks for
+  nothing its own tools do in that folder (`keeper/ordered.py`, which the gate asks through
+  `builtins/plugins/permgate/ordered.py`). In a folder the user picked, both ask.
+- `try_creature` runs in the trial
   of the user and leaves it alone while it answers them.
