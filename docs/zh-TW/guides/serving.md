@@ -72,7 +72,7 @@ kt app --port 8002
 
 它會打開桌面視窗，終端機可以繼續使用。視窗用 `pywebview` 畫出，用 pip 或原始碼安裝時要加上 `desktop`：`pip install "kohakuterrarium[desktop]"`。
 
-關閉視窗後，伺服器也會一起停止。裡面住著 Gems 時，KT 會在沒有視窗的情況下繼續執行，見[桌面應用程式](desktop-app.md#kt-app-與-gems)。
+關閉視窗後，伺服器也會一起停止。裡面住著 Gems 時，KT 會在沒有視窗的情況下繼續執行，見[桌面應用程式](desktop-app.md#kt-app-和-gems)。
 
 ## `kt serve`
 

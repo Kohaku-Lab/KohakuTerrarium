@@ -812,7 +812,7 @@ kt app [--port 8001] [--log-level ...]
 kt app --quit
 ```
 
-- 裡面住著 Gems 時，關閉視窗後 KT 會繼續執行；下一次 `kt app` 會打開它的視窗。見[指南](../guides/desktop-app.md#kt-app-與-gems)。
+- 裡面住著 Gems 時，關閉視窗後 KT 會繼續執行；下一次 `kt app` 會打開它的視窗。見[指南](../guides/desktop-app.md#kt-app-和-gems)。
 - `--quit`：結束沒有視窗的 KT。視窗還開著時不做任何事，並以 1 結束；請在視窗裡結束。
 
 ### `kt serve`
