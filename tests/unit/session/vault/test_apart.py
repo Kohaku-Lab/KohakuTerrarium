@@ -2,11 +2,47 @@
 
 import os
 import sqlite3
+import subprocess
+import sys
 from contextlib import closing
 
 import pytest
+from kohakuvault import KVault
 
 from kohakuterrarium.session.vault.apart import process
+
+
+@pytest.fixture(autouse=True, params=["a computer", "the app of a phone"])
+def where(request, monkeypatch):
+    if request.param == "the app of a phone":
+        if os.name == "nt":
+            pytest.skip("Windows has no copy of a process")
+        monkeypatch.setenv("KT_PROFILE", "mobile")
+    return request.param
+
+
+# A reader that is a program of its own sees what lies in the file, not what is in memory.
+COUNTS = """
+import sqlite3, sys
+print(sqlite3.connect(sys.argv[1]).execute("SELECT count(*) FROM kv").fetchone()[0])
+"""
+
+
+def test_a_copy_beside_a_running_session_takes_nothing_from_it(tmp_path):
+    path, copy = tmp_path / "s.db", tmp_path / "copy.db"
+    vault = KVault(str(path), table="kv")
+    vault["before"] = b"1"
+    with process.watched(path) as changed:
+        process.database_copy(path, copy)
+        assert not changed()
+        vault["after"] = b"2"
+        assert changed()
+    counted = [
+        subprocess.check_output([sys.executable, "-c", COUNTS, str(file)], text=True)
+        for file in (copy, path)
+    ]
+    assert [int(one) for one in counted] == [1, 2]
+    vault.close()
 
 
 def test_an_error_of_the_database_arrives_as_that_error(tmp_path):
@@ -50,5 +86,6 @@ def test_a_reader_that_dies_is_an_error_of_the_database(tmp_path, monkeypatch):
     dies = tmp_path / "dies.py"
     dies.write_text("import os, sys\nsys.stdin.buffer.read(1)\nos.abort()\n")
     monkeypatch.setattr(process.program, "__file__", str(dies))
+    monkeypatch.setattr(process.program, "serve", lambda *_: os.abort())
     with pytest.raises(sqlite3.OperationalError, match="exit code"):
         process.run_apart("read", tmp_path / "s.db", [("SELECT 1",)], False)

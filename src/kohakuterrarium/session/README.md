@@ -125,7 +125,7 @@ One rule for session files, the session index and every other KohakuVault file:
 
 | What is needed                                   | Goes through                                                      |
 | ------------------------------------------------ | ----------------------------------------------------------------- |
-| a query, check, copy or repair by `sqlite3`      | `vault/apart/process.py`: a small process of its own (about 25 ms) |
+| a query, check, copy or repair by `sqlite3`      | `vault/apart/process.py`: a small process of its own (about 25 ms); inside the app of a phone, which has no Python program, a copy of KT's process (`branched.py`) |
 | `sqlite3` on a file nobody else can have open    | `connect_private` in the same module                              |
 | plain bytes of the file                          | `utils/file/beside.py`: `read_start`, `read_beside`, `open_beside`, `close_beside` |
 | opening it with KohakuVault                      | under an occupancy lease, a `FileHold` or `beside.using`          |
