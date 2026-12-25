@@ -461,7 +461,7 @@ kt resume ~/backups/graph_1a2b3c4d5e6f_7a8b9c0d.kohakutr
 - `kt resume` 會列出來並詢問一次。沒有終端機或用了 `--task` 時，不使用它們就繼續，並且會說明；加上 `--all-parts` 就會使用。
 - 在 Python 裡，`Terrarium.resume(...)` 會發出 `LeftOutWarning`；`use_all_parts=True` 就會使用。`guard_defaults={"permgate": {"enabled": True}}` 指定保護生物的外掛一開始的狀態；不寫就依設定。
 
-自己的工作階段不會詢問。KT 執行過的每個這類部分，以及你關掉或放寬的每個保護，都會用 KT 資料夾裡的金鑰（`own_sessions.json`）留下封印，所以檔案不能自稱是你的。封印在備份裡，以及整個 KT 資料夾[搬到新電腦](back-up-and-move.md)之後都有效。伺服器有帳號時，封印只對一個帳號有效：[別人送給你的副本](give-a-copy.md)，對你來說就是從別處來的工作階段。這個 KT 第一次執行時已經在工作階段資料夾裡的檔案，也算是你的。如果只把工作階段檔帶到新電腦，每個會詢問一次。已連線的 [worker](laboratory.md) 上的工作階段，會依那個 worker 認得的內容開啟；worker 離線時，就和從別處來的一樣詢問。
+自己的工作階段不會詢問。KT 執行過的每個這類部分，以及你關掉或放寬的每個保護，都會用 KT 資料夾裡的金鑰（`own_sessions.json`）留下封印，所以檔案不能自稱是你的。封印在備份裡，以及整個 KT 資料夾[搬到新電腦](back-up-and-move.md)之後都有效。伺服器有帳號時，封印只對一個帳號有效：[別人送給你的副本](give-a-copy.md)，對你來說就是從別處來的工作階段。這個 KT 第一次執行時已經在工作階段資料夾裡的檔案，也算是你的。如果只把工作階段檔帶到新電腦，每個會詢問一次。[worker](laboratory.md) 上的工作階段也是你的：主機保存的副本會為那個 worker 認得的一切留下封印，所以在別的機器上繼續時不會詢問，那個 worker 離線時也一樣。
 
 ## 從 Python 操作工作階段
 
