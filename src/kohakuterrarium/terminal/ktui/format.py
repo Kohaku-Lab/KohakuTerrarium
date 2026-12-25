@@ -24,6 +24,7 @@ from kohakuterrarium.llm.message import content_display_text
 from kohakuterrarium.session.given import WRITTEN_BY
 from kohakuterrarium.session.history.inbound import CRASHED, RESTARTED
 from kohakuterrarium.studio.gems.talk.kinds import reason
+from kohakuterrarium.utils.wording.answered import answered_line
 from kohakuterrarium.utils.wording.plain import plain_text
 
 _HEADING = re.compile(r"#{1,6}\s")
@@ -229,20 +230,26 @@ def size_text(count: float) -> str:
 # what tells calls of one tool apart in the labels of KT
 _JOB_ID = re.compile(r"\[[0-9a-f]{6}\]")
 
+# columns of the quote in the row of a message that waits
+QUOTE_WAITS = 30
 
-def with_files(said: str, files: int) -> str:
-    """The words of a queued message in one short line, after how many files it carries."""
-    carried = [many(files, "{n} file", "{n} files")] if files else []
+
+def with_files(said: str, files: int, quote: dict | None = None) -> str:
+    """The words of a queued message in one short line, after how the message it answers
+    begins and how many files it carries."""
+    carried = [one_line(answered_line(quote), QUOTE_WAITS)] if quote else []
+    carried += [many(files, "{n} file", "{n} files")] if files else []
     return " · ".join([*carried, *filter(None, [one_line(said, 70)])])
 
 
 def waiting_line(item: dict) -> tuple[str, str]:
     """The row (text, tone) of an event that waits for the creature's next round."""
     files = item.get("files") or ()
-    said = item.get("text" if files else "preview", "")
+    said = item.get("text" if "text" in item else "preview", "")
     if item.get("kind") not in ("user", "job"):
         said = said_line(said, 70)
-    said = with_files(said, len(files))
+    mine = item.get("kind") == "user"
+    said = with_files(said, len(files), item.get("quote") if mine else None)
     sender = str(item.get("from", "") or "")
     if line := restart_line(sender):
         return say("  queued · {restart_line}", restart_line=line), "faint"

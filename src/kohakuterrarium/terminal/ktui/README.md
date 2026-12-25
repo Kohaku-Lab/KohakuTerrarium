@@ -57,7 +57,7 @@ creature in it, `kt resume` goes on with a session.
 | `channels.py` | `ChannelView`: one channel as a conversation: its messages by day, who came and went, the line over what is new; answering a message, marking it as a decision |
 | `room/` | What a channel is to the user: `rooms` (new messages and decisions, as the session has them, here or in a server), `finding` (`/find`), `lines` (what stands between the messages) |
 | `history/gone.py` | `Gone`: the creatures that left the session: what each used, kept as it leaves or read from the record, and its conversation in a box over the input |
-| `messages.py` | Message actions: copy, edit, retry, branch versions; loading older turns |
+| `messages.py` | Message actions: copy, answer, edit, retry, branch versions; loading older turns |
 | `shell/attach.py` | `ComposerHelper`: `@` completion, file and image attachments, the external editor |
 | `shell/input.py` | `ShellInput`: submitting, queueing, which `!` command runs last |
 | `shell/user_command.py` | `UserCommand`: a `!` command, here or where the session is: runs until it ends or is stopped, is a job of the creature meanwhile, keeps the newest part of its output |

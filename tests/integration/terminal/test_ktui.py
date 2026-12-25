@@ -3497,6 +3497,28 @@ async def _edit(app: App, shell: KtuiShell, asked: str, more: str) -> None:
     await _until(lambda: again in "\n".join(app.screen()), again)
 
 
+# What the model reads of the message that is answered.
+TOLD = 'your message: "Back at the end.", written after "Are you there?"'
+
+
+async def _answer_the_last(app: App, shell: KtuiShell) -> None:
+    """The last reply is picked and answered; the answer keeps the quote when it is edited."""
+    await _until(lambda: not shell.is_busy(shell.focused), "the end of the turn")
+    screen = lambda: "\n".join(app.screen())  # noqa: E731
+    for taken_off in (True, False):
+        app.inject({"key": "ctrl+up"}, {"key": "a"})
+        await _until(lambda: "solo ↳ Back at the end." in screen(), "what is answered")
+        if taken_off:
+            app.inject({"key": "esc"})
+            await _until(lambda: "↳" not in screen(), "nothing answered")
+    await _type(app, "Really?")
+    await _until(lambda: "Yes, really." in screen(), "the reply to the answer")
+    assert "↳ solo: Back at the end." in screen() and "solo ↳" not in screen()
+    await _edit(app, shell, "Really?", " Truly?")
+    await _until(lambda: "Truly so." in screen(), "the reply to the edited answer")
+    assert "↳ solo: Back at the end." in screen()
+
+
 async def _fill_channel(engine: Terrarium, graph_id: str) -> None:
     await engine.add_channel(graph_id, "news")
     for n in range(30):
@@ -3578,6 +3600,8 @@ async def test_a_long_session_opens_at_its_end_and_loads_what_is_older(
         ScriptEntry("Through the gate."),
         ScriptEntry("Another way."),
         ScriptEntry("Back at the end."),
+        ScriptEntry("Yes, really.", match=TOLD),
+        ScriptEntry("Truly so.", match=TOLD),
     ]
     engine = await Terrarium.resume(path)
     (solo,) = engine.list_creatures()
@@ -3658,6 +3682,7 @@ async def test_a_long_session_opens_at_its_end_and_loads_what_is_older(
         # what is sent from further up is shown, with its answer
         await _type(app, "Are you there?")
         await _until(lambda: "Back at the end." in screen(), "the end after sending")
+        await _answer_the_last(app, shell)
         await _read_channel_back(app, shell)
 
         # Inline the scrollback gets the last messages, and on /older all of them.

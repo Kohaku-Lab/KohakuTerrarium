@@ -22,6 +22,7 @@ from kohakuterrarium.studio.persistence.viewer.export_pictures import (
     pictures_of,
     with_picture_bytes,
 )
+from kohakuterrarium.utils.wording.answered import answered_line, split_answered
 
 SUPPORTED_FORMATS = ("md", "html", "jsonl")
 
@@ -126,6 +127,8 @@ def _render_markdown(store: SessionStore, session_name: str, agent: str | None) 
                     lines.append("```")
                 lines.append("")
             elif role == "user":
+                if quote := split_answered(said)[0]:
+                    lines += [f"> {answered_line(quote)}", ""]
                 lines.append(f"**{msg.get(WRITTEN_BY) or 'User'}:** {content}")
                 lines.append("")
             elif role == "assistant":
@@ -168,6 +171,7 @@ pre { background: #f5f3ef; padding: 0.6em 0.8em; border-radius: 4px; overflow: a
 .tool { color: #b06000; font-family: monospace; font-size: 12px; }
 details { margin: 0.4em 0; }
 summary { cursor: pointer; color: #555; }
+blockquote { margin: 0.2em 0; padding-left: 0.7em; border-left: 3px solid #ddd; color: #666; }
 img { max-width: 100%; }
 hr { border: 0; border-top: 1px solid #ddd; margin: 2em 0; }
 </style>"""
@@ -216,6 +220,8 @@ def _render_html(store: SessionStore, session_name: str, agent: str | None) -> s
             cls = f"role role-{_esc(role)}"
             label = msg.get(WRITTEN_BY) or role.capitalize()
             out.append(f'<div class="{cls}">{_esc(label)}:</div>')
+            if quote := split_answered(msg.get("content"))[0]:
+                out.append(f"<blockquote>{_esc(answered_line(quote))}</blockquote>")
             if content:
                 if role in ("system", "tool"):
                     out.append(f"<pre>{_esc(content)}</pre>")
