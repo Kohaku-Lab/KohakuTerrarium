@@ -3,7 +3,7 @@
 WORDS: dict[str, tuple[str, ...]] = {
     # Why something was not done
     "the desktop app answers no page but its own window": (
-        "桌面程式只回應自己的視窗",
+        "桌面 app 只回應自己的視窗",
         "桌面应用只响应它自己的窗口",
         "デスクトップアプリは自分のウィンドウにしか応答しません",
         "데스크톱 앱은 자기 창에만 응답합니다",
@@ -171,14 +171,14 @@ WORDS: dict[str, tuple[str, ...]] = {
         "die Einrichtung ist fehlgeschlagen; siehe `{command}`",
     ),
     "the tunnel program ended": (
-        "通道程式結束了",
+        "tunnel 程式結束了",
         "隧道程序结束了",
         "トンネルのプログラムが終了しました",
         "터널 프로그램이 끝났습니다",
         "das Tunnelprogramm ist zu Ende gegangen",
     ),
     "the tunnel gave no address; see `{command}`": (
-        "通道沒有給出位址；請看 `{command}`",
+        "tunnel 沒有給出位址；請看 `{command}`",
         "隧道没有给出地址；请看 `{command}`",
         "トンネルのアドレスが得られませんでした。`{command}` を確認してください",
         "터널이 주소를 주지 않았습니다. `{command}`을(를) 보세요",
@@ -249,7 +249,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Erlaubt: Anfragen aus dem Internet erreichen dieses KT ohne Anmeldung.",
     ),
     "Your own tunnel or proxy decides who gets in. Undo: {command}": (
-        "誰能進來由你自己的通道或代理伺服器決定。取消：{command}",
+        "誰能進來由你自己的 tunnel 或 reverse proxy 決定。取消：{command}",
         "谁能进来由你自己的隧道或反向代理决定。取消：{command}",
         "誰が入れるかは自分のトンネルやプロキシが決めます。取り消すには: {command}",
         "누가 들어올지는 내 터널이나 프록시가 정합니다. 취소하려면: {command}",
@@ -583,7 +583,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "인터넷 요청이 로그인 없이 이 KT에 닿습니다(allow-public).",
         "Anfragen aus dem Internet erreichen dieses KT ohne Anmeldung (allow-public).",
     ),
-    "a tunnel": ("某個通道", "某个隧道", "トンネル", "터널", "einen Tunnel"),
+    "a tunnel": ("某個 tunnel", "某个隧道", "トンネル", "터널", "einen Tunnel"),
     "A request from the internet through {name} was refused: KT has no login.": (
         "拒絕了一個經由 {name} 的網際網路請求：KT 沒有登入。",
         "拒绝了一个经由 {name} 的互联网请求：KT 没有登录。",

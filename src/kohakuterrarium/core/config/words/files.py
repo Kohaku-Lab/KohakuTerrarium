@@ -138,7 +138,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "{path} nennt keine Kreaturen",
     ),
     "the recipe has a root, but this session already has a privileged node": (
-        "配方有 root，但這個工作階段已經有特權生物",
+        "配方有 root，但這個團隊已經有特權生物",
         "配方有 root，但这个对话已经有特权生物",
         "レシピに root がありますが、このセッションにはもう特権を持つクリーチャーがいます",
         "레시피에 root가 있지만 이 세션에는 이미 특권 크리처가 있습니다",

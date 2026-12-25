@@ -3,8 +3,7 @@
 WORDS: dict[str, tuple[str, ...]] = {
     "KohakuTerrarium {version} needs another Python than the one installed here. "
     "Install it from {site} over this one: sessions, settings and packages stay.": (
-        "KohakuTerrarium {version} 需要和這裡不同版本的 Python。請從 {site} "
-        "直接安裝在現有的上面；工作階段、設定和套件都會保留。",
+        "KohakuTerrarium {version} 需要和這裡不同版本的 Python。請從 {site} 直接安裝在現有的上面；紀錄、設定和套件都會保留。",
         "KohakuTerrarium {version} 需要和这里不同版本的 Python。请从 {site} 下载并直接覆盖安装；对话记录、设置和包都会保留。",
         "KohakuTerrarium {version} には、ここに入っているものとは別の Python が必要です。"
         "{site} から上書きで入れ直してください。セッション、設定、パッケージは残ります。",
@@ -217,13 +216,13 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "triggers": ("觸發器", "触发器", "トリガー", "트리거", "Trigger"),
     "subagents": (
-        "子代理",
+        "sub-agent",
         "子代理",
         "サブエージェント",
         "하위 에이전트",
         "Sub-Agents",
     ),
-    "skills": ("技能", "技能", "スキル", "스킬", "Skills"),
+    "skills": ("skill", "技能", "スキル", "스킬", "Skills"),
     "io": ("輸入與輸出", "输入与输出", "入出力", "입출력", "Ein- und Ausgabe"),
     "commands": ("指令", "命令", "コマンド", "명령", "Befehle"),
     "user_commands": (
@@ -270,7 +269,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "model": ("模型", "模型", "モデル", "모델", "Modell"),
     "tools": ("工具", "工具", "ツール", "도구", "Werkzeuge"),
     "sub-agents": (
-        "子代理",
+        "sub-agent",
         "子代理",
         "サブエージェント",
         "하위 에이전트",

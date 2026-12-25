@@ -2,7 +2,7 @@
 
 WORDS: dict[str, tuple[str, ...]] = {
     "Secrets, accounts and invitations of a server: for who runs it": (
-        "伺服器的金鑰、帳號和邀請：給架設伺服器的人",
+        "伺服器的 token、帳號和邀請：給架伺服器的人",
         "服务器的密钥、账号和邀请：给架设服务器的人",
         "サーバーの鍵、アカウント、招待：サーバーを運営する人向け",
         "서버의 비밀 값, 계정, 초대: 서버를 운영하는 사람용",
@@ -93,14 +93,14 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Einen Admin wieder zum normalen Nutzer machen",
     ),
     "Everything works for the account: commands, terminal, all folders. In effect it can read everything on this machine": (
-        "這個帳號什麼都能用：指令、終端機、所有資料夾。等於能讀這台機器上的一切",
+        "這個帳號什麼都能用：指令、終端機、所有資料夾。等於讀得到這台電腦上的一切",
         "这个账号什么都能用：命令、终端、所有文件夹。等于能读这台机器上的一切",
         "このアカウントでは何でも使えます：コマンド、ターミナル、すべてのフォルダー。事実上このマシンのすべてを読めます",
         "이 계정은 모든 것을 쓸 수 있습니다: 명령, 터미널, 모든 폴더. 사실상 이 컴퓨터의 모든 것을 읽을 수 있습니다",
         "Für das Konto geht alles: Befehle, Terminal, alle Ordner. Es kann praktisch alles auf dieser Maschine lesen",
     ),
     "The account gets its own work folder and the folders named here, and no commands. Its running creatures stop": (
-        "這個帳號只能用自己的工作資料夾和這裡列出的資料夾，不能執行指令。它執行中的生物會停止",
+        "這個帳號只能用自己的工作資料夾和這裡列出的資料夾，不能執行指令。它正在跑的生物會停下",
         "这个账号只能用自己的工作目录和这里列出的文件夹，不能执行命令。它运行中的生物会停止",
         "自分の作業フォルダーとここで指定したフォルダーだけを使え、コマンドは使えません。動作中のクリーチャーは止まります",
         "자기 작업 폴더와 여기 적은 폴더만 쓸 수 있고 명령은 쓸 수 없습니다. 실행 중인 크리처는 멈춥니다",
@@ -128,7 +128,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Ein neues Passwort setzen und das Konto überall abmelden",
     ),
     "Delete an account; its folder with the sessions stays": (
-        "刪除帳號；它放工作階段的資料夾會留著",
+        "刪除帳號；它放紀錄的資料夾會留著",
         "删除账号；它存对话记录的文件夹会留着",
         "アカウントを削除。セッションのフォルダーは残ります",
         "계정 삭제. 세션이 든 폴더는 남습니다",
@@ -184,7 +184,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Was es vor den Konten gab, in eines davon verschieben",
     ),
     "Move the settings of the page, the projects and the sessions": (
-        "搬移頁面的設定、專案和工作階段",
+        "搬移網頁的設定、專案和紀錄",
         "搬移页面的设置、项目和对话记录",
         "ページの設定、プロジェクト、セッションを移す",
         "페이지 설정, 프로젝트, 세션 옮기기",
@@ -205,14 +205,14 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Nur zeigen, was verschoben würde",
     ),
     "Own work folder and the folders named with --folder, no commands. Without it the account is trusted: everything works, and in effect it can read everything on this machine": (
-        "只能用自己的工作資料夾和 --folder 列出的資料夾，不能執行指令。不加的話就是受信任的帳號：什麼都能用，等於能讀這台機器上的一切",
+        "只能用自己的工作資料夾和 --folder 列出的資料夾，不能執行指令。不加的話就是受信任的帳號：什麼都能用，等於讀得到這台電腦上的一切",
         "只能用自己的工作目录和 --folder 列出的文件夹，不能执行命令。不加的话就是受信任的账号：什么都能用，等于能读这台机器上的一切",
         "自分の作業フォルダーと --folder のフォルダーだけを使え、コマンドは使えません。付けないと信頼されたアカウントになり、事実上このマシンのすべてを読めます",
         "자기 작업 폴더와 --folder로 적은 폴더만 쓰고 명령은 쓸 수 없습니다. 없으면 신뢰하는 계정이 되어 사실상 이 컴퓨터의 모든 것을 읽을 수 있습니다",
         "Nur der eigene Arbeitsordner und die mit --folder genannten, keine Befehle. Ohne die Option gilt das Konto als vertraut: Alles geht, und es kann praktisch alles auf dieser Maschine lesen",
     ),
     "A folder a limited account may use; repeat for more. '<machine>: <path>' names one of a connected machine": (
-        "受限帳號可以用的資料夾；可以重複指定好幾個。「<機器>: <路徑>」指的是連線機器上的資料夾",
+        "受限帳號可以用的資料夾；可以重複指定好幾個。「<電腦>: <路徑>」指的是連上的那台電腦上的資料夾",
         "受限账号可以用的文件夹；可以重复指定好几个。“<机器>: <路径>”指的是连接的机器上的文件夹",
         "制限付きアカウントが使えるフォルダー。複数指定できます。「<マシン>: <パス>」はつながっているマシンのフォルダーです",
         "제한된 계정이 쓸 수 있는 폴더. 여러 번 적을 수 있습니다. '<컴퓨터>: <경로>'는 연결된 컴퓨터의 폴더입니다",

@@ -29,25 +29,24 @@ export default {
     "sessionDelete.several.failed": "Not deleted: {names}. {message}",
   },
   "zh-TW": {
-    "sessionDelete.several.ask": "要刪除這 {n} 個工作階段嗎？",
+    "sessionDelete.several.ask": "要刪除這 {n} 段對話嗎？",
     "sessionDelete.several.more": "還有 {n} 個",
     "sessionDelete.several.running": "其中 {n} 個正在執行，會先停下來。",
-    "sessionDelete.several.joined": "併入它們的 {n} 個工作階段也會一起刪除。",
+    "sessionDelete.several.joined": "併進它們的對話也會一起刪除（{n} 段）。",
     "sessionDelete.several.files": "一併刪除它們的圖片、影片與其他檔案（{n} 個，{size}）",
     "sessionDelete.several.filesAway": "一併刪除它們在 {machine} 上可能有的圖片、影片與其他檔案",
     "sessionDelete.several.filesAndDesks":
       "一併刪除它們的圖片、影片與其他檔案（{n} 個，{size}），以及其中生物的桌面（{desks} 個）",
     "sessionDelete.several.desks": "一併刪除其中生物的桌面（{n} 個）",
     "sessionDelete.several.shared":
-      "留下來的工作階段可能還會顯示其中一些圖片與影片，那些檔案會留在磁碟上。",
-    "sessionDelete.several.pearls":
-      "裡面的 {n} 顆珍珠會一起刪除。分支出去的工作階段保有自己的珍珠。",
+      "留下來的對話可能還會顯示其中一些圖片和影片，那些檔案會留在硬碟上。",
+    "sessionDelete.several.pearls": "裡面的 {n} 顆珍珠會一起刪除。分支出去的對話保有自己的珍珠。",
     "sessionDelete.several.machine": "{machine} 上的副本也會刪除。",
-    "sessionDelete.several.machineAway": "{machine} 不在線：那裡的副本會在它回來後刪除。",
+    "sessionDelete.several.machineAway": "{machine} 離線中：那裡的副本等它回來後刪除。",
     "sessionDelete.several.machineWaits": "{machine} 上的副本會在它下次連線時刪除",
-    "sessionDelete.several.deleted": "已刪除 {n} 個工作階段",
-    "sessionDelete.several.kept": "檔案留在磁碟上",
-    "sessionDelete.several.desksLeft": "有桌面沒刪掉，仍列在設定裡",
+    "sessionDelete.several.deleted": "已刪除 {n} 段對話",
+    "sessionDelete.several.kept": "檔案留在硬碟上",
+    "sessionDelete.several.desksLeft": "有桌面沒刪成，還列在設定裡",
     "sessionDelete.several.failed": "沒有刪除：{names}。{message}",
   },
   "zh-CN": {

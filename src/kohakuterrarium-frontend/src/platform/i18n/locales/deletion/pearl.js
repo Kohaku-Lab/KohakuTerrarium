@@ -8,7 +8,7 @@ export default {
   "zh-TW": {
     "pearl.delete.inChat": "圖片本身會留在顯示它的那則訊息裡。",
     "pearl.delete.done": "已刪除「{name}」",
-    "pearl.delete.sessions": "從 {n} 個工作階段裡刪除。",
+    "pearl.delete.sessions": "從 {n} 段對話裡刪除。",
   },
   "zh-CN": {
     "pearl.delete.inChat": "图片本身会留在显示它的那条消息里。",

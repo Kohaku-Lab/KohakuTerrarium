@@ -44,7 +44,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Jetzt wecken",
     ),
     "Remove it, its list and its diary; sessions stay": (
-        "移除它、它的清單和日記；工作階段會留著",
+        "移除它、它的清單和日記；紀錄會留著",
         "移除它、它的清单和日记；对话都会留着",
         "Gems とそのリスト、日記を削除。セッションは残ります",
         "Gems와 목록, 일기를 제거. 세션은 남습니다",
@@ -220,7 +220,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Jetzt neu verbinden",
     ),
     "Remove a bot and its token": (
-        "移除一個機器人和它的權杖",
+        "移除一個機器人和它的 token",
         "移除一个机器人和它的 Token",
         "ボットとそのトークンを削除",
         "봇과 토큰 제거",

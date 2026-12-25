@@ -1,46 +1,46 @@
 """The Debug page: what KT logged and what a session recorded."""
 
 WORDS = {
-    "logs": ("日誌", "日志", "ログ", "로그", "Protokolle"),
+    "logs": ("log", "日志", "ログ", "로그", "Protokolle"),
     "events": ("事件", "事件", "イベント", "이벤트", "Ereignisse"),
-    "trace": ("軌跡", "轨迹", "トレース", "추적", "Ablauf"),
+    "trace": ("trace", "轨迹", "トレース", "추적", "Ablauf"),
     "Find in logs": (
-        "在日誌中搜尋",
+        "在 log 裡找",
         "在日志中搜索",
         "ログの中を検索",
         "로그에서 검색",
         "In den Protokollen suchen",
     ),
     "Find in events": (
-        "在事件中搜尋",
+        "在事件裡找",
         "在事件中搜索",
         "イベントの中を検索",
         "이벤트에서 검색",
         "In den Ereignissen suchen",
     ),
     "Find in prompt": (
-        "在提示詞中搜尋",
+        "在提示詞裡找",
         "在提示词中搜索",
         "プロンプトの中を検索",
         "프롬프트에서 검색",
         "Im Prompt suchen",
     ),
     "Find in trace": (
-        "在軌跡中搜尋",
+        "在 trace 裡找",
         "在轨迹中搜索",
         "トレースの中を検索",
         "추적에서 검색",
         "Im Ablauf suchen",
     ),
     "reading the records…": (
-        "正在讀取紀錄…",
+        "正在讀紀錄…",
         "正在读取记录…",
         "記録を読み込んでいます…",
         "기록을 읽는 중…",
         "Einträge werden gelesen…",
     ),
     "no events recorded": (
-        "沒有記錄事件",
+        "沒有任何事件",
         "没有记录事件",
         "記録されたイベントはありません",
         "기록된 이벤트 없음",
@@ -94,7 +94,7 @@ WORDS = {
     "from": ("來源", "来源", "出力元", "출처", "von"),
     "asked": ("要求", "要求", "依頼", "요청", "gefragt"),
     "in {prompt} ({pct}% cached) · out {out}": (
-        "輸入 {prompt}（快取 {pct}%） · 輸出 {out}",
+        "輸入 {prompt}（{pct}% 來自快取）· 輸出 {out}",
         "输入 {prompt}（缓存 {pct}%） · 输出 {out}",
         "入力 {prompt}（キャッシュ {pct}%） · 出力 {out}",
         "입력 {prompt}(캐시 {pct}%) · 출력 {out}",
@@ -241,14 +241,14 @@ WORDS = {
         "{n} Rundenwerte",
     ),
     "{n} sub-agent figure": (
-        "{n} 筆子代理數據",
+        "{n} 筆 sub-agent 數據",
         "{n} 条子代理数据",
         "サブエージェントの数値 {n} 件",
         "하위 에이전트 수치 {n}개",
         "{n} Sub-Agent-Wert",
     ),
     "{n} sub-agent figures": (
-        "{n} 筆子代理數據",
+        "{n} 筆 sub-agent 數據",
         "{n} 条子代理数据",
         "サブエージェントの数値 {n} 件",
         "하위 에이전트 수치 {n}개",
@@ -261,5 +261,5 @@ WORDS = {
         "누구의 기록",
         "Wessen Einträge",
     ),
-    "exit code": ("結束碼", "退出码", "終了コード", "종료 코드", "Exit-Code"),
+    "exit code": ("exit code", "退出码", "終了コード", "종료 코드", "Exit-Code"),
 }

@@ -15,10 +15,10 @@ export default {
     "remote.addressClosed":
       "這個網址已關閉。要繼續使用，請在電腦上重新開啟「手機與遠端」；如果網址變了，請掃描新的 QR code。",
     "remote.refused.unknownPage":
-      "這個 KT 不認得網站 {page}。如果是你自己的代理通到這裡，請在那台電腦的「設定 > 手機與遠端」按「我已自行保護」，或設定登入。",
+      "這個 KT 不認得網站 {page}。如果是你自己的 proxy 通到這裡，請在那台電腦的「設定 > 手機與遠端」按「我已自行保護」，或要求登入。",
     "remote.refused.foreignPage": "這個請求來自其他網頁，已被拒絕。",
     "remote.refused.loginNeeded": "登入後才能看到這裡。",
-    "remote.refused.adminNeeded": "這需要管理員權杖。",
+    "remote.refused.adminNeeded": "這需要管理員 token。",
   },
   "zh-CN": {
     "remote.silent": "KT 没有响应，这一页会自动重试。",

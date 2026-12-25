@@ -8,8 +8,8 @@ export default {
     "split.close": "Close",
   },
   "zh-TW": {
-    "split.one": "{names} 現在自成一個工作階段",
-    "split.some": "{names} 現在自成一個工作階段",
+    "split.one": "{names} 現在自成一段對話",
+    "split.some": "{names} 現在自成一段對話",
     "split.more": "另外 {n} 隻",
     "split.open": "開啟",
     "split.close": "關閉",

@@ -3,7 +3,7 @@ cannot."""
 
 WORDS: dict[str, tuple[str, ...]] = {
     "Ending what is still running…": (
-        "正在結束還在執行的工作…",
+        "正在結束還在跑的工作…",
         "正在结束还在运行的工作…",
         "実行中のものを終了しています…",
         "아직 실행 중인 작업을 끝내는 중…",
@@ -33,7 +33,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     # a task
     "--task needs a non-empty task": (
-        "--task 後面要寫任務",
+        "--task 後面要寫要做什麼",
         "--task 后面要写任务",
         "--task にはタスクの内容が必要です",
         "--task 옵션에는 작업 내용이 필요합니다",
@@ -82,14 +82,14 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Die Standardeingabe wurde nicht gelesen. Mit --task-file - bekommt die Kreatur sie zusammen mit der Aufgabe.",
     ),
     "There is a session in this file already. This run starts anew in it; to go on with it: {command}": (
-        "這個檔案裡已經有工作階段。這次會在裡面重新開始；要接著原來的做：{command}",
+        "這個檔案裡已經有紀錄。這次會在裡面重新開始；要接著原來的做：{command}",
         "这个文件里已经有对话记录了。这次会在里面重新开始；要接着原来的做：{command}",
         "このファイルにはすでにセッションがあります。今回はその中で新しく始めます。続きから始めるには: {command}",
         "이 파일에는 이미 세션이 있습니다. 이번 실행은 그 안에서 새로 시작합니다. 이어서 하려면: {command}",
         "In dieser Datei ist schon eine Sitzung. Dieser Lauf beginnt darin neu; um sie fortzusetzen: {command}",
     ),
     "The background work did not end within {seconds} s (--task-background-wait).": (
-        "背景工作在 {seconds} 秒內沒有結束（--task-background-wait）。",
+        "背景工作 {seconds} 秒內沒做完（--task-background-wait）。",
         "后台任务在 {seconds} 秒内没有结束（--task-background-wait）。",
         "バックグラウンドの作業が {seconds} 秒以内に終わりませんでした（--task-background-wait）。",
         "백그라운드 작업이 {seconds}초 안에 끝나지 않았습니다(--task-background-wait).",
@@ -154,7 +154,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Hier ist niemand, der antwortet: {question}",
     ),
     "Standard input was empty. The creature is asked what is piped in, or --task.": (
-        "標準輸入是空的。用管道傳進來的內容，或 --task 的內容，就是要交給生物的事。",
+        "標準輸入是空的。要交給生物的事，用 pipe 傳進來，或寫在 --task。",
         "标准输入是空的。用管道传进来的内容，或 --task 的内容，就是要交给生物的事。",
         "標準入力は空でした。パイプで渡した内容か --task の内容が、クリーチャーへの依頼になります。",
         "표준 입력이 비어 있었습니다. 크리처에게 맡길 일을 파이프나 --task의 값으로 주세요.",
@@ -169,28 +169,28 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     # opening a saved session
     "Opening session": (
-        "正在開啟工作階段",
+        "正在打開紀錄",
         "正在打开对话",
         "セッションを開いています",
         "세션을 여는 중",
         "Sitzung wird geöffnet",
     ),
     "Copying session": (
-        "正在複製工作階段",
+        "正在複製紀錄",
         "正在复制记录",
         "セッションをコピーしています",
         "세션을 복사하는 중",
         "Sitzung wird kopiert",
     ),
     "Migrating session": (
-        "正在轉換工作階段",
+        "正在轉換紀錄",
         "正在转换记录",
         "セッションを変換しています",
         "세션을 변환하는 중",
         "Sitzung wird umgewandelt",
     ),
     "Compacting session": (
-        "正在整理工作階段的檔案",
+        "正在整理紀錄檔",
         "正在整理记录文件",
         "セッションのファイルを整理しています",
         "세션 파일을 정리하는 중",
@@ -204,21 +204,21 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Kreaturen werden wiederhergestellt",
     ),
     "Session converted to the present format in {seconds} s; {name} stays as it was.": (
-        "工作階段已在 {seconds} 秒內轉換成目前的格式；{name} 保持原樣。",
+        "紀錄在 {seconds} 秒內轉成現在的格式；{name} 原樣不動。",
         "对话记录已在 {seconds} 秒内转换成现在的格式；{name} 保持原样。",
         "セッションを {seconds} 秒で現在の形式に変換しました。{name} は元のままです。",
         "세션을 {seconds}초 만에 지금 형식으로 변환했습니다. {name}은(는) 그대로 있습니다.",
         "Sitzung in {seconds} s ins heutige Format umgewandelt; {name} bleibt, wie sie war.",
     ),
     "No session matches '{query}'. All of them: {command}": (
-        "找不到符合「{query}」的工作階段。全部列出來：{command}",
+        "找不到符合「{query}」的對話。全部列出：{command}",
         "找不到符合“{query}”的对话。全部列出来：{command}",
         "「{query}」に合うセッションがありません。一覧: {command}",
         "'{query}'에 맞는 세션이 없습니다. 전체 목록: {command}",
         "Keine Sitzung passt zu „{query}“. Alle: {command}",
     ),
     "KT at {url} runs this session already, so it is shown from there.": (
-        "{url} 的 KT 已經在執行這個工作階段，所以直接接到那裡。",
+        "{url} 的 KT 已經開著這段對話，所以直接接過去看。",
         "{url} 的 KT 已经在运行这个对话，所以直接接到那里。",
         "このセッションは {url} の KT ですでに動いているので、そこから表示します。",
         "이 세션은 이미 {url}의 KT에서 실행 중이므로 거기에 연결해 보여 줍니다.",
@@ -284,21 +284,21 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     # a team in a terminal without an interface
     "Nothing starts this team by itself. Talk to it with: {command}": (
-        "這個團隊不會自己開始。用它和團隊對話：{command}",
+        "這個團隊不會自己開始。跟團隊說話：{command}",
         "这个团队不会自己开始。用它和团队聊天：{command}",
         "このチームは自分では動き始めません。これで話しかけられます: {command}",
         "이 팀은 스스로 시작하지 않습니다. 대화하려면: {command}",
         "Dieses Team beginnt nicht von selbst. Damit mit ihm sprechen: {command}",
     ),
     "You are talking to {name} (/exit to leave). See the whole team with: {command}": (
-        "你正在和 {name} 對話（/exit 離開）。用它看整個團隊：{command}",
+        "你正在跟 {name} 說話（/exit 離開）。看整個團隊：{command}",
         "你正在和 {name} 聊天（/exit 离开）。用它看整个团队：{command}",
         "{name} と話しています（/exit で終了）。チーム全体はこれで見られます: {command}",
         "{name}과(와) 대화 중입니다(/exit로 나가기). 팀 전체를 보려면: {command}",
         "Du sprichst mit {name} (/exit zum Verlassen). Das ganze Team zeigt: {command}",
     ),
     "KT at {url} runs this session already, so the work is done there.": (
-        "這個工作階段已經在 {url} 的 KT 執行，工作就交給它做。",
+        "這段對話已經在 {url} 的 KT 跑，工作就交給它。",
         "{url} 的 KT 已经在运行这个对话，事情就交给它做。",
         "このセッションは {url} の KT ですでに動いているので、作業はそちらで行われます。",
         "이 세션은 이미 {url}의 KT에서 실행 중이라 작업은 그쪽에서 합니다.",

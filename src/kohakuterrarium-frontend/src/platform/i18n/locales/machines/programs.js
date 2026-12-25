@@ -63,20 +63,20 @@ export default {
     "programs.title": "連接 Claude Code、Codex、agy…",
     "programs.section": "Claude Code、Codex、agy…",
     "programs.about":
-      "讓 Claude Code、Codex、agy 或其他 agent 在團隊裡工作、進工作階段，或管理 KT。",
+      "讓 Claude Code、Codex、agy 或其他 agent 在團隊裡工作、進某段對話，或管理整個 KT。",
     "programs.ask": "要它做什麼？",
     "programs.creature": "在團隊裡工作",
     "programs.creature.hint":
-      "由 KT 啟動，當工作階段裡的生物：Claude Code、Antigravity（agy），或用你的 ChatGPT 訂閱模型的生物。",
-    "programs.session": "進一個工作階段",
+      "KT 把它啟動起來，當這段對話裡的一隻生物：Claude Code、Antigravity（agy），或用你 ChatGPT 訂閱模型的生物。",
+    "programs.session": "進一段對話",
     "programs.session.hint":
       "從它自己的視窗：Claude Code、Codex、agy 或任何能跑指令的 agent。你把一段文字貼給它，之後你和你的生物就能和它說話。",
     "programs.manage": "管理整個 KT",
     "programs.manage.hint":
-      "從它自己的視窗，就像 Gems 一樣：開工作階段、和每隻生物說話、得知結果。任何能跑指令的 agent 都可以。",
-    "programs.where": "工作階段",
-    "programs.where.new": "新的工作階段",
-    "programs.where.none": "沒有開著的工作階段。請先開一個。",
+      "從它自己的視窗，身分跟 Gems 一樣：開對話、和每隻生物說話、知道事情進行得如何。能執行指令的 agent 都可以。",
+    "programs.where": "對話",
+    "programs.where.new": "新的對話",
+    "programs.where.none": "沒有開著的對話，請先開一個。",
     "programs.guide": "三種方式，什麼時候用哪一種",
     "programs.machine": "執行位置",
     "programs.looking": "正在找這些程式…",
@@ -89,8 +89,8 @@ export default {
     "programs.name": "名稱",
     "programs.folder": "工作資料夾",
     "programs.browse": "瀏覽…",
-    "programs.add": "加入工作階段",
-    "programs.begin": "開始工作階段",
+    "programs.add": "加進對話",
+    "programs.begin": "開始對話",
     "programs.adding": "正在加入…",
     "kept.about":
       "KT 會從原廠取得 {program}：大約下載 {download}，在這支手機上占 {size}。適用原廠的條款。",

@@ -9,7 +9,7 @@ WORDS = {
         ", ",
     ),
     "For a group: add {name} to it and write there once:": (
-        "要用在群組：把 {name} 加進去，在那裡寫一次：",
+        "要在群組用：把 {name} 加進群組，在裡面傳一次：",
         "想在群里用，先把 {name} 拉进群，再在群里发一次：",
         "グループで使うには、{name} を追加して一度こう書きます:",
         "그룹에서 쓰려면 {name}을(를) 추가하고 거기에 한 번 쓰세요:",
@@ -72,7 +72,7 @@ WORDS = {
         "Code kopieren",
     ),
     "Disconnect {name}?": (
-        "要中斷 {name} 嗎？",
+        "要解除 {name} 的連接嗎？",
         "要断开 {name} 吗？",
         "{name} を切断しますか？",
         "{name} 연결을 끊을까요?",
@@ -86,7 +86,7 @@ WORDS = {
         "Link öffnen",
     ),
     "a creature that wakes by itself, looks after your KT and tells you what is worth knowing": (
-        "會自己醒來、照顧你的 KT，並告訴你值得知道的事",
+        "會自己醒來、幫你顧 KT，有值得知道的事會告訴你",
         "会自己醒来、照顾你的 KT，并告诉你值得知道的事",
         "自分で目を覚まして KT の面倒を見て、知る価値のあることを伝えるクリーチャー",
         "스스로 깨어나 KT를 돌보고 알아 둘 만한 일을 알려 주는 크리처",
@@ -114,14 +114,14 @@ WORDS = {
         "bis morgen früh",
     ),
     "name, model, rhythm, times, what it looks after": (
-        "名字、模型、節奏、時間、特別留意什麼",
+        "名字、模型、節奏、時間、要留意什麼",
         "名字、模型、节奏、时间、特别留意什么",
         "名前、モデル、リズム、時刻、見守るもの",
         "이름, 모델, 리듬, 시간, 돌볼 것",
         "Name, Modell, Rhythmus, Zeiten, worauf es achtet",
     ),
     "Sessions it started": (
-        "它開的工作階段",
+        "它開的對話",
         "它开的对话",
         "開始したセッション",
         "시작한 세션",
@@ -163,14 +163,14 @@ WORDS = {
         "Entfernt: {name}",
     ),
     "in its own session": (
-        "在它自己的工作階段",
+        "在它自己的對話裡",
         "在它自己的对话里",
         "専用のセッションで",
         "자신의 세션에서",
         "in seiner eigenen Sitzung",
     ),
     "its sessions": (
-        "它的工作階段",
+        "它的對話",
         "它的对话",
         "セッション",
         "그 세션들",
@@ -191,21 +191,21 @@ WORDS = {
         "{name} wacht jetzt auf.",
     ),
     "Seconds it waits for more words before it answers": (
-        "回答前等幾秒，看你是不是還沒說完",
+        "回答前先等幾秒（你可能還沒打完）",
         "回答前等几秒，看你是不是还没说完",
         "答える前に続きを待つ秒数",
         "답하기 전에 말이 더 오는지 기다리는 초",
         "Sekunden, die es auf mehr Worte wartet, bevor es antwortet",
     ),
     "wrote there and is not heard: {names}": (
-        "在那裡寫過、它沒在聽的人：{names}",
+        "在那裡說話、但它不理的人：{names}",
         "在那里写过、它没在听的人：{names}",
         "書き込んだが聞いていない人：{names}",
         "썼지만 듣지 않는 사람: {names}",
         "schrieb dort und wird nicht gehört: {names}",
     ),
     "What appears here": (
-        "這裡會出現什麼",
+        "什麼會出現在這裡",
         "这里会出现什么",
         "ここに表示するもの",
         "여기에 나타나는 것",
@@ -226,7 +226,7 @@ WORDS = {
         "jedes Aufwachen liest es neu, kürzer kostet weniger",
     ),
     "nothing in particular; it sees all sessions and projects": (
-        "沒有特別指定，所有工作階段和專案它都看得到",
+        "沒特別指定；所有對話和專案它都看得到",
         "没有特别指定，所有对话和项目它都看得到",
         "特になし。すべてのセッションとプロジェクトが見えます",
         "특별히 없음; 모든 세션과 프로젝트를 봅니다",
@@ -247,7 +247,7 @@ WORDS = {
         "Wann wacht es auf jeden Fall auf? Zum Beispiel: 09:00 21:00",
     ),
     "Quiet hours, for example 22:00 08:00. It goes on working, and results ring when they are over. Empty: none": (
-        "安靜時間，例如 22:00 08:00。它照常工作，過了這段時間才通知你。留空：不設",
+        "安靜時間，例如 22:00 08:00。這段時間它照常做事，結果等時間過了才通知你。留空：不設",
         "安静时间，例如 22:00 08:00。它照常工作，过了这段时间才通知你。留空：不设",
         "おやすみ時間、例：22:00 08:00。作業は続き、結果はその後に通知されます。空欄：なし",
         "방해 금지 시간, 예: 22:00 08:00. 일은 계속하고 결과는 그 뒤에 알립니다. 비우면 없음",
@@ -261,7 +261,7 @@ WORDS = {
         "Ein neues Gems",
     ),
     "It wakes at once and looks around. All of this can be changed later.": (
-        "它會馬上醒來看一圈。這些之後都能改。",
+        "它會馬上醒來看一圈。這些之後都改得了。",
         "它会马上醒来看一圈。这些之后都能改。",
         "すぐに目を覚まして見て回ります。これらは後ですべて変更できます。",
         "바로 깨어나 둘러봅니다. 이 모든 것은 나중에 바꿀 수 있습니다.",
@@ -310,7 +310,7 @@ WORDS = {
         "{name} beginnt damit in ein, zwei Minuten.",
     ),
     "Change its words": (
-        "改寫",
+        "改內容",
         "改写",
         "文面を変える",
         "내용 바꾸기",
@@ -387,7 +387,7 @@ WORDS = {
         "{app} verbinden",
     ),
     "Disconnect": (
-        "中斷連接",
+        "解除連接",
         "断开连接",
         "接続を解除",
         "연결 해제",
@@ -429,7 +429,7 @@ WORDS = {
         "Schick {name} diesen Code:",
     ),
     "Token of the bot": (
-        "機器人的權杖（token）",
+        "機器人的 token",
         "机器人 Token",
         "ボットのトークン",
         "봇 토큰",
@@ -457,7 +457,7 @@ WORDS = {
         "Es ist zum ersten Mal wach und sieht sich um.",
     ),
     "Its diary and list go. Every session stays.": (
-        "它的日記和清單會刪掉，工作階段都會留著。",
+        "它的日記和清單會刪掉，對話都會留著。",
         "它的日记和清单会删掉，对话都会留着。",
         "日記とリストは消えます。セッションはすべて残ります。",
         "일기와 목록은 지워집니다. 세션은 모두 남습니다.",
@@ -492,7 +492,7 @@ WORDS = {
         "Jetzt wecken",
     ),
     "This Gems lives in another KT that runs on this computer. Look there.": (
-        "這隻 Gems 活在這台電腦的另一個 KT 裡，請到那邊看。",
+        "這隻 Gems 住在這台電腦的另一個 KT 裡，到那邊看。",
         "这只 Gems 活在这台电脑的另一个 KT 里，请到那边看。",
         "この Gems は、このコンピューターで動いている別の KT にいます。そちらで見てください。",
         "이 Gems는 이 컴퓨터에서 실행 중인 다른 KT에 있습니다. 그쪽에서 확인하세요.",
@@ -534,14 +534,14 @@ WORDS = {
         "Nur für mich: Das ganze Gespräch erscheint hier",
     ),
     "A group: only what it says there": (
-        "一群人：只出現它在這裡說的話",
+        "群組：只出現它在群組裡說的話",
         "群组：只出现它在那里说的话",
         "グループ：ここで話したことだけが出ます",
         "그룹: 여기서 한 말만 나타납니다",
         "Eine Gruppe: Hier steht nur, was es hier sagt",
     ),
     "Wait for more before it answers": (
-        "等訊息說完再回答",
+        "等對方說完再回答",
         "等消息说完再回答",
         "続きを待ってから返事",
         "말이 끝나길 기다렸다가 답하기",
@@ -562,7 +562,7 @@ WORDS = {
         "Wartet hier auf den Versand: {count}.",
     ),
     "Listen to everybody here": (
-        "聽這裡每個人說話",
+        "聽這裡所有人說的話",
         "听这里每个人说话",
         "ここにいる全員の話を聞く",
         "여기 있는 모든 사람의 말을 듣기",
@@ -590,7 +590,7 @@ WORDS = {
         "Nicht mehr auf {name} hören",
     ),
     "Look after this KT. Find what could be better, and do it.": (
-        "顧好這個 KT，找出能變好的地方，然後去做。",
+        "顧好這個 KT，找出可以更好的地方，動手做。",
         "照看好这个 KT，找出能变好的地方，然后去做。",
         "この KT を見守り、よくできるところを見つけて、実行してください。",
         "이 KT를 돌보고, 더 나아질 수 있는 점을 찾아 실행해 주세요.",
@@ -667,7 +667,7 @@ WORDS = {
         "Besonders beachten",
     ),
     "Up to {n}K tokens": (
-        "最多 {n}K Token",
+        "最多 {n}K token",
         "最多 {n}K Token",
         "最大 {n}K トークン",
         "최대 {n}K 토큰",
@@ -709,7 +709,7 @@ WORDS = {
         "Gemacht aus",
     ),
     "Length of its conversation": (
-        "對話留多長",
+        "對話保留多長",
         "聊天记录留多长",
         "会話の長さ",
         "대화 길이",
@@ -751,7 +751,7 @@ WORDS = {
         "Starten",
     ),
     "Holds from its next wake on.": (
-        "從它下次醒來開始算。",
+        "下次醒來起生效。",
         "从它下次醒来开始算。",
         "次に起きたときから有効です。",
         "다음에 일어날 때부터 적용됩니다.",
@@ -821,7 +821,7 @@ WORDS = {
         "Gezeigt, wie es geht: {what}",
     ),
     "Last {days} days, with the sessions it started: {tokens} tokens, {cost}": (
-        "最近 {days} 天，包含它開的工作階段：{tokens} 個 Token，{cost}",
+        "最近 {days} 天（含它開的對話）：{tokens} 個 token，{cost}",
         "最近 {days} 天，包括它开的对话：{tokens} Token，{cost}",
         "過去 {days} 日間（始めたセッションを含む）：{tokens} トークン、{cost}",
         "최근 {days}일(시작한 세션 포함): 토큰 {tokens}개, {cost}",
@@ -835,7 +835,7 @@ WORDS = {
         "{day} {time}",
     ),
     "Wakes {when} · {why}": (
-        "下次醒來：{when} · {why}",
+        "{when} 醒來 · {why}",
         "下次醒来：{when} · {why}",
         "次に起きる時刻：{when} · {why}",
         "다음 기상: {when} · {why}",

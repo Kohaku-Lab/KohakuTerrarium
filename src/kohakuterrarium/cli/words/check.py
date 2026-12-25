@@ -9,14 +9,14 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Konfigurationsordner beschreibbar",
     ),
     "way to the internet": (
-        "通往網際網路",
+        "連得到網際網路",
         "通往互联网",
         "インターネットへの経路",
         "인터넷으로 가는 길",
         "Weg ins Internet",
     ),
     "no proxy": (
-        "不經過代理",
+        "不走 proxy",
         "不经过网络代理",
         "プロキシなし",
         "프록시 없음",
@@ -30,7 +30,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "{path}, auf einer Netzwerkfreigabe",
     ),
     "through the proxy {proxy}": (
-        "經過代理 {proxy}",
+        "走 proxy {proxy}",
         "经过网络代理 {proxy}",
         "プロキシ {proxy} を経由",
         "프록시 {proxy} 경유",
@@ -282,7 +282,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Das KohakuTerrarium auf Port {port} hat nicht gesagt, was bei ihm offen ist: Sieh in seinen Einstellungen unter „Sicherheitscheck“ nach.",
     ),
     "No answer from the machine {name}.": (
-        "機器 {name} 沒有回應。",
+        "電腦 {name} 沒有回應。",
         "机器 {name} 没有响应。",
         "マシン {name} から返事がありません。",
         "컴퓨터 {name}에서 응답이 없습니다.",

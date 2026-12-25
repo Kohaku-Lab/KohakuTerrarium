@@ -72,7 +72,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "der Start des KT-Servers bei der Anmeldung",
     ),
     "the start of worker {name} at login": (
-        "登入時啟動工作機器 {name} 的設定",
+        "登入時啟動 worker {name} 的設定",
         "登录时启动 worker {name} 的设置",
         "ログイン時のワーカー {name} の起動",
         "로그인할 때 워커 {name}을(를) 시작하는 설정",
@@ -163,21 +163,21 @@ WORDS: dict[str, tuple[str, ...]] = {
         "{what}, Desktops von Kreaturen darin: {count}",
     ),
     "all sessions, settings, keys and packages: {folder}": (
-        "所有工作階段、設定、金鑰和套件：{folder}",
+        "所有紀錄、設定、金鑰和套件：{folder}",
         "所有对话记录、设置、密钥和包：{folder}",
         "すべてのセッション、設定、キー、パッケージ: {folder}",
         "모든 세션, 설정, 키, 패키지: {folder}",
         "alle Sitzungen, Einstellungen, Schlüssel und Pakete: {folder}",
     ),
     "sessions, settings, keys and packages: {folder}": (
-        "工作階段、設定、金鑰和套件：{folder}",
+        "紀錄、設定、金鑰和套件：{folder}",
         "对话记录、设置、密钥和包：{folder}",
         "セッション、設定、キー、パッケージ: {folder}",
         "세션, 설정, 키, 패키지: {folder}",
         "Sitzungen, Einstellungen, Schlüssel und Pakete: {folder}",
     ),
     "saved sessions: {folder}": (
-        "已儲存的工作階段：{folder}",
+        "存下來的紀錄：{folder}",
         "已保存的对话记录：{folder}",
         "保存済みのセッション: {folder}",
         "저장된 세션: {folder}",
@@ -219,7 +219,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "KohakuTerrarium ist entfernt.",
     ),
     "KT is still open (process {pids}). It goes on until it is closed.": (
-        "還有開著的 KT（程序 {pids}），它會繼續執行，直到你關掉它。",
+        "KT 還開著（process {pids}）。關掉它之前會一直跑。",
         "还有开着的 KT（进程 {pids}），它会继续运行，直到你关掉它。",
         "まだ開いている KT があります（プロセス {pids}）。閉じるまで動き続けます。",
         "아직 열려 있는 KT가 있습니다(프로세스 {pids}). 닫을 때까지 계속 실행됩니다.",

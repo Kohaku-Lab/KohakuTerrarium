@@ -44,14 +44,14 @@ WORDS = {
         "Jemand namens „{name}“ kümmert sich schon um KT",
     ),
     "the KT server did not start (log: {path})": (
-        "KT 伺服器沒有啟動（日誌：{path}）",
+        "KT 伺服器沒有啟動（log：{path}）",
         "KT 服务器没有启动（日志：{path}）",
         "KT サーバーが起動しませんでした（ログ: {path}）",
         "KT 서버가 시작되지 않았습니다(로그: {path})",
         "Der KT-Server ist nicht gestartet (Protokoll: {path})",
     ),
     "the KT server is not answering (log: {path})": (
-        "KT 伺服器沒有回應（日誌：{path}）",
+        "KT 伺服器沒有回應（log：{path}）",
         "KT 服务器没有响应（日志：{path}）",
         "KT サーバーが応答しません（ログ: {path}）",
         "KT 서버가 응답하지 않습니다(로그: {path})",
@@ -108,7 +108,7 @@ WORDS = {
         "Einen Ordner „{path}“ gibt es nicht",
     ),
     "Paste the token of the bot": (
-        "請貼上機器人的權杖（token）",
+        "請貼上機器人的 token",
         "请粘贴机器人 Token",
         "ボットのトークンを貼り付けてください",
         "봇의 토큰을 붙여 넣으세요",
@@ -172,7 +172,7 @@ WORDS = {
         "Keine Verbindung ({error}). KT versucht es weiter.",
     ),
     "The token is not in the key store any more. Paste it again.": (
-        "金鑰庫裡已經沒有這個權杖。再貼一次。",
+        "金鑰庫裡已經沒有這個 token。再貼一次。",
         "密钥库里已经没有这个 Token，请重新粘贴。",
         "トークンがキーの保管場所にもうありません。もう一度貼り付けてください。",
         "키 보관소에 토큰이 더 이상 없습니다. 다시 붙여 넣으세요.",

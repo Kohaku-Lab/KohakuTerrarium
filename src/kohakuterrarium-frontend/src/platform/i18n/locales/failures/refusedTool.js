@@ -44,12 +44,12 @@ export default {
     "chat.refusedTool.limit": "之後會恢復，你也可以在帳號裡提高上限。",
     "chat.refusedTool.wait": "過一會兒再試。",
     "chat.refusedTool.unreached":
-      "檢查這台電腦的網路連線。如果這個網路要經過代理，把 HTTPS_PROXY 設成代理的位址，再重新啟動 KT。",
+      "檢查這台電腦的網路。如果這裡的網路要經過 proxy，把 HTTPS_PROXY 設成 proxy 的位址，再重新啟動 KT。",
     "chat.refusedTool.untrusted":
       "這個網路可能把憑證換成了自己的。向管理網路的人要憑證檔案，加到系統的憑證裡，或把 SSL_CERT_FILE 設成它的路徑，再重新啟動 KT。",
-    "chat.refusedTool.proxy": "檢查代理的位址，或請管理網路的人放行這個連線。",
+    "chat.refusedTool.proxy": "檢查 proxy 的位址，或請管網路的人放行這個連線。",
     "chat.refusedTool.proxy_sign_in":
-      "把它們寫進代理的位址，HTTPS_PROXY=http://NAME:PASSWORD@HOST:PORT，再重新啟動 KT。",
+      "把它們寫進 proxy 的位址：HTTPS_PROXY=http://NAME:PASSWORD@HOST:PORT，再重新啟動 KT。",
     "chat.refusedTool.not_allowed": "它改為顯示自己的頁面。請管理網路的人放行這個位址。",
     "chat.refusedTool.model": "換一個模型。",
     "chat.refusedTool.content": "換一個要求。",
@@ -63,7 +63,7 @@ export default {
     "chat.refusedTool.mcpStarting":
       "第一次啟動時可能還在下載。過一會兒再試，或到 MCP 設定給它更多秒數。",
     "chat.refusedTool.mcpAddress": "確認它正在執行，並到 MCP 設定檢查它的網址。",
-    "chat.refusedTool.mcpSignIn": "到 MCP 設定填入有效的權杖。",
+    "chat.refusedTool.mcpSignIn": "到 MCP 設定填一個有效的 token。",
     "chat.refusedTool.reason": "原因：{said}",
     "chat.refusedTool.askHost": "這只有管理這個 KT 的人能改。",
     "chat.refusedTool.openMcp": "開啟 MCP 設定",

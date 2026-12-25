@@ -2,35 +2,35 @@
 
 WORDS = {
     "Give a creature a goal, and see all that goes on": (
-        "給生物一個目標，看見所有進行中的事",
+        "給生物一個目標，它忙些什麼一頁看到",
         "给生物一个目标，看见所有进行中的事",
         "クリーチャーに目標を与え、進み具合を一か所で見る",
         "크리처에게 목표를 주고, 진행되는 일을 한곳에서 보기",
         "Einer Kreatur ein Ziel geben und alles sehen, was läuft",
     ),
     "It keeps at it by itself, and you answer or stop it in one place.": (
-        "它會自己一直做下去，要回答或停下都在同一個地方。",
+        "它會自己一直做下去；要回答它、叫它停，都在同一個地方。",
         "它会自己一直做下去，要回答或停下都在同一个地方。",
         "自分で続けます。返事も停止も同じ場所でできます。",
         "스스로 계속합니다. 답하거나 멈추는 것도 한곳에서 합니다.",
         "Sie bleibt von selbst dran; antworten und anhalten kannst du an einer Stelle.",
     ),
     "n sets a goal. A creature keeps working at it by itself until it is reached.": (
-        "按 n 訂一個目標，生物會自己一直做到完成。",
+        "按 n 訂目標，生物會自己一直做到達成。",
         "按 n 订一个目标，生物会自己一直做到完成。",
         "n で目標を決めます。達成するまでクリーチャーが自分で続けます。",
         "n으로 목표를 정하세요. 이룰 때까지 크리처가 스스로 계속합니다.",
         "n setzt ein Ziel. Eine Kreatur arbeitet von selbst daran, bis es erreicht ist.",
     ),
     "↑↓ goes over what waits for you, what runs, what is planned and what is done.": (
-        "用 ↑↓ 看過等你回答的、進行中的、排好的和做完的。",
+        "用 ↑↓ 看在等你的、進行中的、排好的和做完的。",
         "用 ↑↓ 看过等你回答的、进行中的、排好的和做完的。",
         "↑↓ で、返事待ち、実行中、予定、完了したものを見ていけます。",
         "↑↓로 답을 기다리는 것, 진행 중인 것, 예정된 것, 끝난 것을 둘러보세요.",
         "↑↓ geht durch, was auf dich wartet, was läuft, was geplant und was fertig ist.",
     ),
     "enter opens it: read what happens, answer, pause or stop it.": (
-        "按 enter 打開它：看發生什麼事，回答、暫停或停下它。",
+        "按 enter 打開：看它在做什麼，回答它、暫停或停掉。",
         "按 enter 打开它：看发生什么事，回答、暂停或停下它。",
         "enter で開きます。様子を読み、返事をし、一時停止や停止ができます。",
         "enter로 엽니다. 무슨 일인지 읽고, 답하고, 멈추거나 끝낼 수 있습니다.",
@@ -65,14 +65,14 @@ WORDS = {
         "n benennt einen Kanal. Was dort gesagt wird, lesen alle.",
     ),
     "Go with ↑↓←→ to where a creature meets the channel. s: whether it sends there, l: whether it listens.": (
-        "用 ↑↓←→ 移到生物和頻道交會的地方。s：它能不能在那裡說話，l：它聽不聽。",
+        "用 ↑↓←→ 移到生物和頻道交叉的那一格。s 切換它能不能在那裡說話，l 切換它聽不聽。",
         "用 ↑↓←→ 移到生物和频道交会的地方。s：它能不能在那里发言，l：它收不收听。",
         "↑↓←→ でクリーチャーとチャンネルが交わる所へ。s は書くかどうか、l は聞くかどうかです。",
         "↑↓←→로 크리처와 채널이 만나는 곳으로 가세요. s: 거기에 쓰는지, l: 듣는지.",
         "Geh mit ↑↓←→ dorthin, wo Kreatur und Kanal sich treffen. s: ob sie dort schreibt, l: ob sie mitliest.",
     ),
     "enter on the name of the channel opens it. Write there, and all who listen read it.": (
-        "在頻道名字上按 enter 打開它。在裡面寫，有在聽的都看得到。",
+        "在頻道名稱上按 enter 打開它。你在那裡寫的，有在聽的都看得到。",
         "在频道名字上按 enter 打开它。在里面写，收听它的都看得到。",
         "チャンネル名で enter を押すと開きます。そこに書くと、聞いている全員が読みます。",
         "채널 이름에서 enter로 엽니다. 거기에 쓰면 듣는 모두가 읽습니다.",
@@ -121,7 +121,7 @@ WORDS = {
         "Was soll ktui dir zeigen?",
     ),
     "how the Work page, the Graph page or ctrl+k works, by doing it": (
-        "邊做邊看：工作頁、關係圖頁或 ctrl+k 怎麼用",
+        "親手做一次就懂：工作頁、關係圖頁或 ctrl+k 怎麼用",
         "边做边看：工作页、关系图页或 ctrl+k 怎么用",
         "作業ページ、グラフページ、ctrl+k の使い方を、やりながら",
         "작업 페이지, 그래프 페이지, ctrl+k 사용법을 직접 해 보며",

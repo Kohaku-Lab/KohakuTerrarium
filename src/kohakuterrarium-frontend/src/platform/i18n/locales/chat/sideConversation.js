@@ -8,8 +8,8 @@ export default {
     "btw.reopen": "Reopen:",
   },
   "zh-TW": {
-    "btw.title": "順便問一下",
-    "btw.from": "來自 {name} · 當時的上下文",
+    "btw.title": "順便問",
+    "btw.from": "來自 {name} · 當時的 context",
     "btw.about": "這是獨立的對話。關閉視窗不會停止它，也不會把回答送回原本的聊天。",
     "btw.reopen": "重新開啟：",
   },

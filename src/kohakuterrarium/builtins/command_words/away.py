@@ -16,14 +16,14 @@ HOST_AWAY = (
 # comes first: the other one fits it too.
 WORDS = {
     HOST_AWAY: (
-        "主機現在沒有連線，所以什麼都沒有改。等它回來後再試一次。",
+        "主機現在離線，所以什麼都沒改。等它回來再試一次。",
         "主机现在离线，什么都没改。等它回来后再试。",
         "ホストは現在接続されていないため、何も変更していません。戻ったらもう一度試してください。",
         "호스트가 지금 연결되어 있지 않아 아무것도 바꾸지 않았습니다. 돌아오면 다시 시도하세요.",
         "Der Host ist gerade nicht verbunden, es wurde nichts geändert. Versuche es noch einmal, wenn er wieder da ist.",
     ),
     AWAY: (
-        "{machine} 現在沒有連線，所以什麼都沒有改。等它回來後再試一次。",
+        "{machine} 現在離線，所以什麼都沒改。等它回來再試一次。",
         "{machine} 现在离线，什么都没改。等它回来后再试。",
         "{machine} は現在接続されていないため、何も変更していません。戻ったらもう一度試してください。",
         "{machine}이(가) 지금 연결되어 있지 않아 아무것도 바꾸지 않았습니다. 돌아오면 다시 시도하세요.",

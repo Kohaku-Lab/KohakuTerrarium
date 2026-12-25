@@ -40,7 +40,7 @@ export default {
     "keys.hasThem": "按鍵現在都送到這裡，按 Ctrl + Alt 收回。",
     "keys.terminal": "終端機",
     "keys.graph": "關係圖",
-    "keys.graphHow": "方向鍵在節點之間移動，Enter 開啟裡面的對話，Tab 走到它的連接點。",
+    "keys.graphHow": "方向鍵在節點間移動，Enter 打開裡面的對話，Tab 移到它的連接點。",
     "keys.line": "按 Enter 看這條線的用途。",
     "keys.editor": "在這裡按 Tab 會輸入定位字元，按 F6 離開編輯器。",
     "said.working": "{name} 正在工作。",

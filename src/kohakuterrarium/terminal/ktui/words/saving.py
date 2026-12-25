@@ -9,7 +9,7 @@ WORDS = {
         "Die Einstellungen konnten nicht gespeichert werden: {why}",
     ),
     "This session is saved again.": (
-        "這個工作階段又能儲存了。",
+        "這段對話又能存檔了。",
         "这个对话又能保存了。",
         "このセッションを再び保存できるようになりました。",
         "이 세션이 다시 저장되고 있습니다.",

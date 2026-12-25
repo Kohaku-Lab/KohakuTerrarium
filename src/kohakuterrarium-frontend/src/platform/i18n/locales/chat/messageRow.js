@@ -207,7 +207,7 @@ export default {
   "zh-TW": {
     "chat.row.folderMoved": "工作資料夾已從 {from} 改為 {to}",
     "chat.row.folderThere":
-      "上面的訊息是在 {machine} 的 {from} 裡做的。在那裡改的檔案不在 {to} 裡。",
+      "上面的訊息是在 {machine} 的 {from} 裡產生的。在那裡改的檔案不在 {to} 裡。",
     "chat.row.folderNow": "工作資料夾現在是 {to}",
     "chat.noModel.title": "還沒有連接模型",
     "chat.noModel.text": "接上一個，再把訊息送一次。對話都還在。",
@@ -216,7 +216,7 @@ export default {
     "chat.noModel.package.title": "{machine} 還沒有 {package}",
     "chat.noModel.package.text": "這隻生物的模型需要它。裝好後再把訊息送一次，對話都還在。",
     "chat.noModel.package.ask":
-      "這隻生物的模型需要它。請管理這個 KT 的人裝到那台機器，再把訊息送一次。",
+      "這隻生物的模型需要它。請管理這個 KT 的人裝到那台電腦，再把訊息送一次。",
     "chat.noModel.package.install": "安裝到 {machine}",
     "chat.noModel.package.running": "安裝中…",
     "chat.noModel.package.done": "裝好了，把訊息再送一次吧。",
@@ -234,7 +234,7 @@ export default {
     "trigger.kind.timer": "計時器",
     "trigger.kind.schedule": "排程",
     "trigger.kind.channel": "頻道",
-    "trigger.kind.context": "上下文變化",
+    "trigger.kind.context": "context 變化",
     "chat.row.queued": "排隊中",
     "chat.row.editHint": "Ctrl/Cmd+Enter 重新執行 · Esc 取消",
     "chat.row.saveRerun": "儲存並重新執行",
@@ -250,14 +250,14 @@ export default {
     "chat.row.nextRegen": "下一個回覆版本",
     "chat.row.regenerate": "重新產生",
     "chat.row.regenerateLabel": "重新產生回覆",
-    "chat.row.apart": "從這裡開新的工作階段繼續",
-    "chat.row.apartDone": "這是到那則回答為止的副本，原來的工作階段保持不變。",
+    "chat.row.apart": "從這裡開新的對話繼續",
+    "chat.row.apartDone": "這是到那則回答為止的副本，原本的對話不變。",
     "chat.row.apartFailed": "無法從這裡繼續：{message}",
-    "chat.row.compacting": "正在壓縮上下文…",
-    "chat.row.compactAway": "機器離線時正在壓縮上下文",
+    "chat.row.compacting": "正在壓縮 context…",
+    "chat.row.compactAway": "電腦離線時正在壓縮 context",
     "chat.row.compactSkipped": "已略過壓縮",
     "chat.row.memoryKept": "記憶逐字保留",
-    "chat.row.compactIdle": "在你離開時、模型的快取到期之前",
+    "chat.row.compactIdle": "在你離開時、模型快取過期之前",
     "chat.row.compactBy": "由 {model} 撰寫",
     "chat.row.compactInstead": "{failed} 失敗（{error}），改由 {model} 撰寫摘要",
     "chat.row.compactModelFailed": "{failed} 失敗（{error}）",
@@ -268,12 +268,12 @@ export default {
     "chat.compactSkip.closing": "KT 正在關閉",
     "chat.compactSkip.cancelled": "已取消",
     "chat.compactSkip.error": "發生錯誤",
-    "chat.row.compacted": "上下文已壓縮（第 {round} 次）",
+    "chat.row.compacted": "context 已壓縮（第 {round} 次）",
     "chat.row.youWrote": "你說過的話",
     "chat.row.youWroteNote": "逐字保留，最早的在前面。",
     "chat.row.messagesCompacted": "已摘要 {count} 則訊息",
     "chat.fileNote.goesOnHere":
-      "這個工作階段原本在 {machine} 上，現在在這裡繼續。{machine} 上若還有新的進展，重新連上後會以分支加入。想在 {machine} 上繼續，請從 KT 的應用程式或網頁開啟。",
+      "這段對話原本在 {machine} 上，現在改在這裡繼續。{machine} 上之後若有新進展，重新連上後會以分支併進來。想在 {machine} 上做，請用 App 或那台的網頁打開。",
     "chat.fileNote.answering": "{machine} 正在回答這則訊息時離線了。",
     "chat.fileNote.answerWaits": "如果它答完了，重新連上後回答會出現在這裡。",
     "chat.fileNote.answerAgain": "在這裡重新回答",
@@ -281,55 +281,55 @@ export default {
     "chat.fileNote.show": "顯示",
     "chat.fileNote.back": "返回",
     "chat.fileNote.wentOn":
-      "舊版 KT 在這個工作階段的舊檔案裡繼續了對話。那一段現在是工作階段「{session}」。",
-    "chat.fileNote.damaged": "這個工作階段的檔案損壞了。還能讀取的內容都在這裡。",
+      "舊版 KT 在這份紀錄的舊檔案裡繼續了對話。那一段現在是另一段對話「{session}」。",
+    "chat.fileNote.damaged": "這份對話紀錄的檔案損壞了。還讀得出來的都在這裡。",
     "chat.fileNote.damagedWithOld":
-      "這個工作階段的檔案損壞了。還能讀取的內容，加上舊檔案裡的內容，都在這裡。",
+      "這份對話紀錄的檔案損壞了。還讀得出來的，加上舊檔案裡有的，都在這裡。",
     "chat.fileNote.notSavedOn":
-      "這個工作階段無法存到 {machine} 上：{error}。KT 會自動重試；請到 {machine} 上排除問題。若在成功之前關閉那裡的 KT，只要 {machine} 還有空間，最近的對話會放在那裡的另一個資料夾，下次開啟這個工作階段時就會回來。",
+      "這段對話沒辦法存到 {machine}：{error}。KT 會自己一直重試；請到 {machine} 上排除原因。如果排除之前那邊的 KT 就關掉了，只要 {machine} 還有空間，最新的訊息會暫存在那裡的另一個資料夾，下次打開這段對話時會回來。",
     "chat.fileNote.notSaved":
-      "這個工作階段無法儲存：{error}。KT 會自動重試；若在成功之前關閉這個工作階段或 KT，只要還有空間，最近的對話會放在另一個資料夾，下次開啟這個工作階段時就會回來。",
+      "這段對話存不下來：{error}。KT 會自己一直重試。如果成功之前就關掉這段對話或 KT，只要還有空間，最新的訊息會暫存在另一個資料夾，下次打開時會回來。",
     "chat.fileNote.newElsewhere":
-      "這隻生物先前的對話在另一台機器上，所以它在這裡開始了新的對話，不知道之前說過什麼。",
+      "這隻生物原本的對話在另一台電腦上，所以它在這裡開了新的，不知道之前講過什麼。",
     "chat.fileNote.newConversation":
-      "這隻生物無法接續先前的對話，所以開始了新的對話，不知道之前說過什麼。",
+      "這隻生物沒辦法接著原本的對話做，所以開了新的，不知道之前講過什麼。",
     "chat.fileNote.pictureLeftOut":
       "{service} 拒絕了 {count} 張圖片，所以生物略過它們，繼續做下去。",
     "chat.fileNote.pictureLeftOutBy":
-      "{service} 拒絕了 {count} 張圖片，所以子代理 {agent} 略過它們，繼續做下去。",
+      "{service} 拒絕了 {count} 張圖片，所以 sub-agent {agent} 略過它們，繼續做下去。",
     "chat.fileNote.pictureLeftOutSide":
-      "{service} 拒絕了 {count} 張圖片，所以「順便問一下」略過它們，繼續做下去。",
+      "{service} 拒絕了 {count} 張圖片，所以「順便問」略過它們，繼續做下去。",
     "chat.fileNote.recordingLeftOut":
       "{service} 拒絕了 {count} 段錄音或影片，所以生物略過它們，繼續做下去。",
     "chat.fileNote.recordingLeftOutBy":
-      "{service} 拒絕了 {count} 段錄音或影片，所以子代理 {agent} 略過它們，繼續做下去。",
+      "{service} 拒絕了 {count} 段錄音或影片，所以 sub-agent {agent} 略過它們，繼續做下去。",
     "chat.fileNote.recordingLeftOutSide":
-      "{service} 拒絕了 {count} 段錄音或影片，所以「順便問一下」略過它們，繼續做下去。",
+      "{service} 拒絕了 {count} 段錄音或影片，所以「順便問」略過它們，繼續做下去。",
     "chat.fileNote.littleRoom":
-      "{program} 只給 {model} {room} Token 的上下文。放不下的 KT 會省略，所以這隻生物一次知道得比較少。這樣可以給它更多：{setting}",
+      "{program} 只給 {model} {room} token 的 context。放不下的 KT 會省略，所以這隻生物一次記得的比較少。要給它更多，這樣設定：{setting}",
     "chat.fileNote.lessRoom":
-      "{model} 最多可以有 {most} Token 的上下文，{program} 只給它 {room}。放不下的 KT 會省略，所以這隻生物一次知道得比較少。這樣可以給它更多：{setting}",
+      "{model} 最多能有 {most} token 的 context，{program} 只給它 {room}。放不下的 KT 會省略，所以這隻生物一次記得的比較少。要給它更多，這樣設定：{setting}",
     "chat.fileNote.requestCut":
-      "剛才的請求大約有 {size} Token，而 {program} 只給 {model} {room}。多出來的部分它不說一聲就省略，所以模型沒有讀到全部。",
+      "剛才的請求大約 {size} token，{program} 只給 {model} {room}。多出來的部分它默默丟掉，所以模型沒有讀到全部。",
     "chat.fileNote.longMessage":
-      "這則訊息大約有 {size} Token，對 {model} 的 {room} Token 上下文來說一次太多了。生物會拿到開頭、結尾，以及存有全文的檔案位置，可以分段讀。",
+      "這則訊息大約 {size} token，{model} 的 context 只有 {room} token，一次塞不下。生物會拿到開頭、結尾，和存了全文的檔案位置，可以分段讀。",
     "chat.fileNote.callsAsText":
-      "{model} 在它執行的地方不接受工具呼叫，所以 KT 讓它用文字寫出呼叫。效果比不上能直接呼叫工具的模型。",
+      "{model} 在它執行的地方不支援工具呼叫，KT 改讓它用文字寫出呼叫。效果比不上支援工具呼叫的模型。",
     "chat.fileNote.notInBranchWere":
-      "這個分支裡沒有 {names}。那時它們在團隊裡，但原本的工作階段沒有記下它們的設定。",
+      "這個分支裡沒有 {names}。那時它們在團隊裡，但原本的對話沒記下它們的設定。",
     "chat.fileNote.notInBranchMaybe":
-      "這個分支裡沒有 {names}。它們已離開團隊，但原本的工作階段沒有記下是什麼時候。",
+      "這個分支裡沒有 {names}。它們已經離開團隊，但原本的對話沒記下是什麼時候。",
     "chat.fileNote.notInBranchMachines":
       "這個分支裡沒有團隊在 {machines} 上的部分，那些檔案已經不在了。",
     "chat.fileNote.folderGone":
       "工作資料夾 {folder} 不在了。在它回來或換一個之前，這隻生物的檔案操作和指令都會失敗。",
     "chat.fileNote.mcpMissing": "這隻生物現在沒有 MCP 伺服器「{server}」可用。",
     "chat.fileNote.keyMissingFile":
-      "這隻生物現在沒有 {key} 可用，因為它執行所在的電腦上沒有這個值：把它寫進 {file}，再重新開啟工作階段。",
+      "這隻生物現在沒有 {key} 可用，因為它執行的那台電腦上沒有：把它寫進 {file}，再重新打開對話。",
     "chat.fileNote.keyMissingCommand":
-      "這隻生物現在沒有 {key} 可用，因為它執行所在的電腦上沒有這個值：在那裡用「{command}」輸入，再重新開啟工作階段。",
+      "這隻生物現在沒有 {key} 可用，因為它執行的那台電腦上沒有：在那台用「{command}」填入，再重新打開對話。",
     "chat.fileNote.keyMissingOptions":
-      "這隻生物現在沒有 {key} 可用，因為它執行所在的電腦上沒有這個值：在「{options}」的選項裡再填一次。",
+      "這隻生物現在沒有 {key} 可用，因為它執行的那台電腦上沒有：到「{options}」的選項裡再填一次。",
     "chat.fileNote.pluginFailed": "外掛「{plugin}」在 {hook} 出錯，所以沒有起作用。",
     "chat.fileNote.guardFailed": "外掛「{plugin}」出錯，在它恢復正常或被關掉之前，呼叫都會被拒絕。",
     "chat.fileNote.callUnchecked":
@@ -338,8 +338,8 @@ export default {
       "「{part}」在一分鐘內讓 KT 的其他工作等了 {seconds} 秒。它的作者可以改善：耗時的工作要放在 `await` 後面。",
     "chat.fileNote.outputFailed": "輸出「{part}」出錯，所以那裡會少一些內容。",
     "chat.fileNote.factsMissing":
-      "這個工作階段剛合併或分開，但 KT 沒能把這些寫進新檔案：{missing}。對話都還在。",
-    "chat.fileNote.fact.origin": "來自哪些工作階段",
+      "這段對話剛合併或分開，KT 沒能把這些寫進新檔案：{missing}。對話都還在。",
+    "chat.fileNote.fact.origin": "來自哪些對話",
     "chat.fileNote.fact.settings": "怎麼再次打開",
     "chat.fileNote.fact.owners": "屬於誰",
     "chat.fileNote.fact.team": "團隊裡有誰",
@@ -347,46 +347,46 @@ export default {
     "chat.fileNote.fact.trust": "你允許過什麼，所以 KT 可能會再問一次",
     "chat.fileNote.textRepeated": "外掛「{part}」每次請求都再給模型同一段文字，所以一次比一次貴。",
     "chat.row.notCompacted": "沒有壓縮",
-    "chat.fileNote.unreadable": "這個工作階段有一部分無法讀取：",
+    "chat.fileNote.unreadable": "這段對話紀錄有一部分讀不出來：",
     "chat.fileNote.entries": "{count} 筆歷史紀錄",
     "chat.fileNote.others": "{count} 筆其他紀錄",
     "chat.fileNote.conversation": "儲存的對話，已從歷史紀錄重新組成",
     "chat.fileNote.file": "未更動的檔案：",
-    "chat.row.cleared": "上下文已清除",
-    "chat.row.stoppedByYou": "已由你停止",
-    "chat.row.stoppedBy": "已由 {name} 停止",
+    "chat.row.cleared": "context 已清除",
+    "chat.row.stoppedByYou": "你按了停止",
+    "chat.row.stoppedBy": "{name} 停止了它",
     "chat.row.messagesCleared": "{count} 則訊息",
     "chat.row.thinking": "思考",
     "chat.row.generatedImage": "產生的圖片",
-    "chat.row.subagentResult": "子代理結果 · {label}",
+    "chat.row.subagentResult": "sub-agent 結果 · {label}",
     "chat.row.toolResult": "工具結果 · {label}",
     "chat.row.stopped": "已停止",
     "chat.row.error": "錯誤",
     "chat.stopped.repeat_refused": "同一個呼叫被拒絕了 {count} 次（{tool}）",
     "chat.stopped.budget.model_calls":
-      "模型呼叫已達上限 {count} 次（工作階段的「設定」→ 工具與外掛 → budget）",
+      "模型呼叫已達上限 {count} 次（這段對話的「設定」→ 工具與外掛 → budget）",
     "chat.stopped.budget.tool_calls":
-      "工具呼叫已達上限 {count} 次（工作階段的「設定」→ 工具與外掛 → budget）",
+      "工具呼叫已達上限 {count} 次（這段對話的「設定」→ 工具與外掛 → budget）",
     "chat.stopped.budget.seconds":
-      "執行時間已達上限 {count} 秒（工作階段的「設定」→ 工具與外掛 → budget）",
+      "執行時間已達上限 {count} 秒（這段對話的「設定」→ 工具與外掛 → budget）",
     "chat.stopped.budget.money":
-      "已達 {count} 的金額上限（工作階段的「設定」→ 工具與外掛 → budget）",
+      "已達 {count} 的金額上限（這段對話的「設定」→ 工具與外掛 → budget）",
     "chat.stopped.cost_reached_team":
-      "已達 ${limit} 的金額上限：已用了 ${used}，這個生物自己 ${own}，它生出的 ${team}（{who}）",
+      "已達 ${limit} 的金額上限：花了 ${used}，這隻生物自己 ${own}，它開出來的 ${team}（{who}）",
     "chat.fileNote.limitAbove":
-      "{name} 和它底下的生物共用的 ${limit} 金額上限已到。你讓 {name} 多用一些之後，這個生物就會繼續。",
-    "chat.stopped.cost_reached": "已達 ${limit} 的金額上限：連同子代理和 /btw 已用了 ${used}",
+      "{name} 和它開出來的生物共用的 ${limit} 金額上限到了。你讓 {name} 多用一些，這隻生物就會繼續。",
+    "chat.stopped.cost_reached": "已達 ${limit} 的金額上限：包含 sub-agent 和 /btw，花了 ${used}",
     "chat.stopped.goOn": "再加 ${more} 繼續",
     "chat.row.moreAllowed": "你提高了上限，生物會接著做下去。",
     "chat.fileNote.notCountedPrice": "KT 不知道 {model} 的價格，所以它花的錢不算進金額上限。",
     "chat.fileNote.notCountedPriceBy":
-      "有子代理或壓縮用了 KT 不知道價格的模型。那些花費不算進金額上限。",
+      "有 sub-agent 或壓縮用了 KT 不知道價格的模型。那些花費不算進金額上限。",
     "chat.fileNote.givePrice": "你可以在 設定 → 模型 的「價格」裡填寫，之後就會算。",
     "chat.fileNote.notCountedSubscription": "{model} 由你的訂閱支付，所以完全不算進金額上限。",
     "chat.fileNote.notCountedSubscriptionBy":
-      "有子代理或壓縮用了由你的訂閱支付的模型。那些完全不算進金額上限。",
+      "有 sub-agent 或壓縮用了由你訂閱支付的模型。那些完全不算進金額上限。",
     "chat.stopped.max_turns": "生物已結束：已達 {count} 輪的上限",
-    "chat.stopped.max_tokens": "生物已結束：已達 {limit} 個 Token 的上限",
+    "chat.stopped.max_tokens": "生物已結束：已達 {limit} 個 token 的上限",
     "chat.stopped.max_duration": "生物已結束：已達工作時間上限 {seconds} 秒",
     "chat.stopped.idle_timeout": "生物已結束：{seconds} 秒內沒有任何事發生",
     "chat.stopped.keyword": "生物已結束：它說了「{keyword}」",

@@ -27,7 +27,7 @@ export default {
     "palette.gemChat": "用聊天軟體和 Gems 說話",
     "shortcuts.title": "鍵盤快速鍵",
     "shortcuts.global": "所有頁面",
-    "shortcuts.session": "這個工作階段",
+    "shortcuts.session": "這段對話",
     "shortcuts.extensions": "擴充功能",
     "shortcuts.zoom": "縮放",
     "shortcuts.chat": "聊天",

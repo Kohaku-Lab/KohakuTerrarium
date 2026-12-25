@@ -10,7 +10,7 @@ export default {
       "不帶工具的生物。幫它設定性格和用途，之後再加入模組。",
     "studio.starters.creatures.coder.label": "在資料夾裡工作",
     "studio.starters.creatures.coder.summary":
-      "在工作資料夾裡讀取、編輯和執行檔案，還帶一個負責探索的助手。",
+      "在工作資料夾裡讀、改、執行檔案，還帶一個負責探索的小幫手。",
     "studio.starters.creatures.researcher.label": "上網研究",
     "studio.starters.creatures.researcher.summary": "搜尋並閱讀網頁，然後寫出附帶來源的研究結果。",
     "studio.starters.inputs.blank.label": "逐行讀取檔案",
@@ -31,9 +31,10 @@ export default {
     "studio.starters.plugins.tool_guard.summary":
       "在工具呼叫執行前攔下它；模型會把攔截原因當作工具結果收到。",
     "studio.starters.subagents.blank.label": "查資料",
-    "studio.starters.subagents.blank.summary": "生物把問題交給這個助手；它只讀取和搜尋，從不修改。",
+    "studio.starters.subagents.blank.summary":
+      "生物把問題交給這個助手；它只讀和搜尋，不改任何東西。",
     "studio.starters.subagents.editor.label": "做修改",
-    "studio.starters.subagents.editor.summary": "生物把任務交給這個助手；它可以讀取和編輯檔案。",
+    "studio.starters.subagents.editor.summary": "生物把任務交給這個助手，它可以讀和改檔案。",
     "studio.starters.tools.blank.label": "回傳一個值",
     "studio.starters.tools.blank.summary":
       "模型帶參數呼叫它，拿回一段文字。修改函式本體來實作具體功能。",
@@ -42,13 +43,14 @@ export default {
     "studio.starters.tools.web_api.label": "呼叫 Web API",
     "studio.starters.tools.web_api.summary": "透過 HTTP 請求一個 URL，把回應內容交給模型。",
     "studio.starters.tools.workspace_file.label": "操作工作區",
-    "studio.starters.tools.workspace_file.summary": "取得生物的上下文，路徑按它的工作資料夾解析。",
+    "studio.starters.tools.workspace_file.summary":
+      "拿到生物的 context，路徑照它的工作資料夾解析。",
     "studio.starters.triggers.blank.label": "定時喚醒",
     "studio.starters.triggers.blank.summary":
       "每隔幾秒用它的提示詞喚醒生物；在選項裡設定 interval。",
     "studio.starters.triggers.file_change.label": "檔案變更時喚醒",
     "studio.starters.triggers.file_change.summary":
-      "輪詢一個檔案，檔案被修改時喚醒生物；在選項裡設定 path。",
+      "一直檢查一個檔案，被改到就叫醒生物；在選項裡設定 path。",
   },
   "zh-CN": {
     "settings.drive.registration.generic.description": "按你写的内容去做，生物报告做完就结束。",

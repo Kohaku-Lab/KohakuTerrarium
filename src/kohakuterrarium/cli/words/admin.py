@@ -58,7 +58,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Steht in {path}",
     ),
     "Devices and workers with the old one are refused from then on. A server that runs uses the new one after a restart.": (
-        "用舊權杖的裝置和工作機器之後就連不上了。執行中的伺服器要重新啟動，才會用新的。",
+        "用舊 token 的裝置和 worker 之後就連不上。正在跑的伺服器要重新啟動才會用新的。",
         "用旧 Token 的设备和 worker 之后就连不上了。运行中的服务器要重新启动，才会用新的。",
         "古いトークンのデバイスやワーカーは、以後つながりません。動いているサーバーは、再起動すると新しいものを使います。",
         "이전 토큰을 쓰는 기기와 워커는 그때부터 거부됩니다. 실행 중인 서버는 다시 시작한 뒤부터 새 토큰을 씁니다.",
@@ -163,7 +163,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Solange das Konto Administrator ist, hat das keine Wirkung.",
     ),
     "On a running server its creatures stop at the account's next request; their sessions stay saved.": (
-        "如果伺服器正在執行，這個帳號下次操作時，它的生物就會停下；工作階段都還在。",
+        "伺服器正在跑的話，這個帳號下次操作時，它的生物就會停下；紀錄都還在。",
         "如果服务器正在运行，这个账号下次操作时，它的生物就会停下；对话记录都还在。",
         "動いているサーバーでは、このアカウントの次の操作でそのクリーチャーが止まります。セッションは保存されたままです。",
         "서버가 실행 중이면 이 계정의 다음 요청 때 크리처가 멈춥니다. 세션은 저장된 채로 남습니다.",
@@ -219,7 +219,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Das Konto {name} ist gelöscht.",
     ),
     "Its sessions and settings are still in {folder}. Delete that folder if nobody needs them.": (
-        "它的工作階段和設定還在 {folder}。沒有人需要的話，可以刪掉這個資料夾。",
+        "它的紀錄和設定還在 {folder}。沒有人要的話，可以刪掉這個資料夾。",
         "它的对话记录和设置还在 {folder}。没有人需要的话，可以删掉这个文件夹。",
         "セッションと設定はまだ {folder} にあります。不要ならこのフォルダーを削除してください。",
         "세션과 설정은 아직 {folder}에 있습니다. 필요 없으면 이 폴더를 삭제하세요.",
@@ -247,7 +247,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "zur Nutzung",
     ),
     "Give the token to the person: it is good for making one account.": (
-        "把權杖交給對方：可以用來註冊一個帳號。",
+        "把 token 給對方：可以用來註冊一個帳號。",
         "把 Token 交给对方：可以用来注册一个账号。",
         "トークンを相手に渡してください。アカウントを 1 つ作れます。",
         "토큰을 상대에게 주세요. 계정 하나를 만들 수 있습니다.",
@@ -338,7 +338,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "(nur gezeigt, nichts wurde geändert)",
     ),
     "{count} are open in a KT that runs now. Stop it, then run this again to move the rest.": (
-        "有 {count} 個正由執行中的 KT 開著。請先停止它，再執行一次，把剩下的搬過去。",
+        "有 {count} 個正由在跑的 KT 開著。先停掉它，再執行一次把剩下的搬過去。",
         "有 {count} 个正由运行中的 KT 开着。请先停止它，再运行一次，把剩下的搬过去。",
         "{count} 件が動作中の KT で開かれています。止めてからもう一度実行すると、残りを移します。",
         "{count}개가 실행 중인 KT에서 열려 있습니다. KT를 멈춘 뒤 다시 실행하면 나머지를 옮깁니다.",

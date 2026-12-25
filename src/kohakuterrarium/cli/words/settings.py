@@ -219,7 +219,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Modell",
     ),
     "Max context": (
-        "上下文上限",
+        "context 上限",
         "上下文上限",
         "最大コンテキスト",
         "최대 컨텍스트",
@@ -233,7 +233,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Max. Ausgabe",
     ),
     "Base URL": (
-        "基礎 URL",
+        "Base URL",
         "基础 URL",
         "ベース URL",
         "기본 URL",
@@ -506,14 +506,14 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Fassung",
     ),
     "There is no kind of Drive here.": (
-        "這裡沒有任何種類的驅力。",
+        "這裡沒有任何種類的 Drive。",
         "这里没有任何 Drive 种类。",
         "ドライブの種類がありません。",
         "드라이브 종류가 없습니다.",
         "Hier gibt es keine Art von Drive.",
     ),
     "Kinds of Drives:": (
-        "驅力的種類：",
+        "Drive 的種類：",
         "Drive 种类：",
         "ドライブの種類：",
         "드라이브 종류:",
@@ -555,7 +555,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Die Einstellungen stimmen nicht: {reason}",
     ),
     "The settings are right, and Drives are off. A running server ends them when it starts again.": (
-        "設定正確，驅力是關的。執行中的伺服器重新啟動時會結束它們。",
+        "設定沒問題，Drive 是關著的。跑著的伺服器重新啟動時會結束它們。",
         "设置正确，Drive 已关闭。运行中的服务器重新启动时会结束它们。",
         "設定は正しく、ドライブはオフです。動作中のサーバーは再起動時に終了させます。",
         "설정은 올바르고 드라이브는 꺼져 있습니다. 실행 중인 서버는 다시 시작할 때 끝냅니다.",
@@ -618,7 +618,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Die Anmeldung ließ sich nicht entfernen. Prüfe die Einstellungen des Servers und den Passwortspeicher dieses Systems.",
     ),
     "The sign-in for {name} is removed from this computer. Sessions that are open keep it until they start again.": (
-        "{name} 的登入資料已從這台電腦移除。開著的工作階段在重新啟動前仍會保留。",
+        "{name} 的登入資料已從這台電腦移除。開著的對話在重新啟動前仍會保留。",
         "{name} 的登录信息已从这台电脑移除。开着的对话在重新启动前仍会保留。",
         "{name} のログイン情報をこのコンピューターから削除しました。開いているセッションでは、再起動するまで残ります。",
         "{name}의 로그인 정보를 이 컴퓨터에서 제거했습니다. 열려 있는 세션은 다시 시작할 때까지 유지합니다.",
@@ -870,7 +870,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "MCP-Server {name}: HTTP {status} von {url}",
     ),
     "MCP server {name}: HTTP {status} from {url}; check the headers/token": (
-        "MCP 伺服器 {name}：{url} 回應 HTTP {status}；請檢查標頭或權杖",
+        "MCP 伺服器 {name}：{url} 回應 HTTP {status}；請檢查標頭或 token",
         "MCP 服务器 {name}：{url} 返回 HTTP {status}；请检查请求头或 Token",
         "MCP サーバー {name}: {url} の応答は HTTP {status} でした。ヘッダーかトークンを確認してください",
         "MCP 서버 {name}: {url}의 응답은 HTTP {status}. 헤더나 토큰을 확인하세요",

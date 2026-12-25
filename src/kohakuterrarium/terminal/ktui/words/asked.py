@@ -3,21 +3,21 @@
 WORDS = {
     # what waits in the other sessions of the server
     "{n} in another session": (
-        "另一個工作階段有 {n} 項",
+        "另一段對話有 {n} 件",
         "另一个对话里有 {n} 件",
         "別のセッションに {n} 件",
         "다른 세션에 {n}개",
         "{n} in einer anderen Sitzung",
     ),
     "{n} in other sessions": (
-        "其他工作階段有 {n} 項",
+        "其他對話有 {n} 件",
         "其他对话里有 {n} 件",
         "ほかのセッションに {n} 件",
         "다른 세션에 {n}개",
         "{n} in anderen Sitzungen",
     ),
     "waiting for you in other sessions": (
-        "其他工作階段中等你的事",
+        "其他對話裡在等你的事",
         "其他对话里等你的事",
         "ほかのセッションであなたを待っているもの",
         "다른 세션에서 기다리는 항목",
@@ -31,21 +31,21 @@ WORDS = {
         "beim Neustart von KT unterbrochen. Fortsetzen?",
     ),
     "{n} sessions were cut off when KT restarted": (
-        "KT 重新啟動時有 {n} 個工作階段中斷了",
+        "KT 重新啟動時有 {n} 段對話中斷了",
         "KT 重启时有 {n} 个对话中断了",
         "KT の再起動で {n} 件のセッションが途切れました",
         "KT가 다시 시작되면서 세션 {n}개가 끊겼습니다",
         "{n} Sitzungen wurden beim Neustart von KT unterbrochen",
     ),
     "cut off when the creatures' process ended. Continue?": (
-        "執行生物的程序結束時中斷了，要繼續嗎？",
+        "跑生物的 process 掛掉時中斷了，要接著做嗎？",
         "运行生物的进程退出时中断了，要继续吗？",
         "クリーチャーのプロセスが終了して途切れました。続けますか？",
         "크리처 프로세스가 종료되면서 끊겼습니다. 계속할까요?",
         "abgebrochen, als der Prozess der Kreaturen endete. Fortsetzen?",
     ),
     "{n} sessions were cut off when the creatures' process ended": (
-        "執行生物的程序結束時有 {n} 個工作階段中斷了",
+        "跑生物的 process 掛掉時，有 {n} 段對話被打斷",
         "运行生物的进程退出时有 {n} 个对话中断了",
         "クリーチャーのプロセスが終了し、{n} 件のセッションが途切れました",
         "크리처 프로세스가 종료되면서 세션 {n}개가 끊겼습니다",
@@ -59,14 +59,14 @@ WORDS = {
         "macht weiter: {names}",
     ),
     "needs you in other sessions": (
-        "其他工作階段需要你",
+        "其他對話在等你",
         "其他对话需要你",
         "ほかのセッションであなたの番",
         "다른 세션에서 응답 필요",
         "braucht dich in anderen Sitzungen",
     ),
     "asked in {session} · answering goes there": (
-        "在「{session}」提出 · 回答時會前往那裡",
+        "在「{session}」問的 · 回答時會跳到那裡",
         "在“{session}”中提出 · 回答时会前往那里",
         "「{session}」での質問 · 答えるとそこへ移ります",
         "“{session}”에서 물었습니다 · 답하면 그곳으로 이동합니다",
@@ -81,7 +81,7 @@ WORDS = {
         "{name} entsteht in Studio",
     ),
     "/studio has the rest of the making": (
-        "其餘的製作在 /studio",
+        "剩下的製作步驟在 /studio",
         "其余的制作在 /studio",
         "作成の続きは /studio で",
         "나머지 제작은 /studio 에서",
@@ -139,7 +139,7 @@ WORDS = {
         "Ja: {what}",
     ),
     "Until {when}": (
-        "在這之前回答：{when}",
+        "回答期限：{when}",
         "在这之前回答：{when}",
         "回答の期限：{when}",
         "답할 기한: {when}",
@@ -153,7 +153,7 @@ WORDS = {
         "sie macht ohne die Antwort weiter",
     ),
     "asked {when}": (
-        "{when}提出",
+        "{when}問的",
         "{when}提出",
         "{when}に質問",
         "{when}에 물어봄",
