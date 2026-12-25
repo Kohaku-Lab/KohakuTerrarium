@@ -186,6 +186,15 @@ def test_rest_moves_every_cause_to_its_end():
         assert cause.at == DAY + 33 * HOUR and cause.reason.startswith("morning")
 
 
+@pytest.mark.parametrize(
+    "pressed, ends",
+    [(8.5, 33), (10, 33), (23, 33), (25, 33), (29.5, 57)],
+    ids=["before the first time", "after it", "evening", "still up", "early"],
+)
+def test_a_rest_lasts_for_the_whole_day(pressed, ends):
+    assert next_morning(gem().settings, DAY + pressed * HOUR) == DAY + ends * HOUR
+
+
 def test_due_takes_what_follows_closely_and_not_the_floor():
     wake = {"kind": "daily", "at": "09:10"}
     items = [WorkItem("g1", "mail", wake=wake, woken_until=DAY)]

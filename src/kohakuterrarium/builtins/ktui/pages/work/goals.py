@@ -44,6 +44,27 @@ MORE = {
     "time": "How many more minutes",
 }
 
+# What became of a delivery to the creature, and what it was sent for.
+STATES = {
+    "pending": "not sent yet",
+    "claimed": "on its way",
+    "admitted": "delivered",
+    "acknowledged": "received",
+    "retry_wait": "is tried again",
+    "dead_letter": "could not be delivered",
+    "superseded": "a newer one replaced it",
+}
+REASONS = {
+    "activated": "it begins",
+    "ready": "it can go on",
+    "retry": "a new try",
+    "resume": "it goes on",
+    "recovery": "sent again after a restart",
+    "reassigned": "another creature has it now",
+    "dependency_ready": "what it waited for is done",
+    "manual_wake": "woken by hand",
+}
+
 
 class Goals:
     """The calls behind the drive keys; every one says how it went."""
@@ -128,7 +149,9 @@ class Goals:
         deliveries = await self.service.list_drive_deliveries(drive_id, **USER)
         items += [
             {
-                "label": say("replay the failed delivery · {why}", why=d.reason),
+                "label": say(
+                    "replay the failed delivery · {why}", why=say(REASONS[d.reason])
+                ),
                 "detail": one_line(d.last_error or "", 60) or None,
                 "value": f"replay:{d.delivery_id}",
             }
@@ -348,7 +371,7 @@ def _body(view: Any, progress: list, deliveries: list, history: list[str]) -> li
         parts.append(KV(fields=fields))
     notes = [f"{when(p.created_at)}  {p.summary}" for p in progress[-SHOWN:]]
     sent = [
-        f"{when(d.created_at)}  {d.state} · {d.reason}"
+        f"{when(d.created_at)}  {say(STATES[d.state])} · {say(REASONS[d.reason])}"
         + (f" · {say('attempt {attempt}', attempt=d.attempt)}" if d.attempt else "")
         + (f" · {one_line(d.last_error, 60)}" if d.last_error else "")
         for d in deliveries[-SHOWN:]

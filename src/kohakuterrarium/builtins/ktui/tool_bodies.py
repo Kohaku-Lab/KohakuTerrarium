@@ -16,9 +16,11 @@ from urllib.parse import urlencode
 from kohakutui.ui import Cell, Component, Diff, Image, Stack, Text
 from rich.cells import cell_len
 
+from kohakuterrarium.builtins.ktui.asked.answer import told
 from kohakuterrarium.builtins.ktui.change import compared, counts
 from kohakuterrarium.builtins.ktui.format import one_line, result_summary
 from kohakuterrarium.builtins.ktui.words import say
+from kohakuterrarium.llm.message import FilePart
 from kohakuterrarium.llm.media.reference import (
     artifact_reference,
     file_reference_path,
@@ -94,9 +96,9 @@ def tool_summary(
     """What the folded cell of a finished call says in ``limit`` columns; its title names
     the receiver."""
     if name == "canvas" and _made_pearl(args, output):
-        if place is not None and place.server:
-            return say("to see it: {url}", url=place.server)
-        return say("to see it: {command}, then Pearls", command="kt serve")
+        return say("to see it: {command}", command="/pearls")
+    if name == "ask":
+        return result_summary(told(output), limit)
     if name == "group_add_node" and (joined := _sent(output).get("name")):
         return one_line(say("{name} joined · @{name} or alt+↓", name=joined), limit)
     if name in SENDS and isinstance(args, dict) and args.get("message"):
@@ -193,6 +195,14 @@ def media_path(url: str, place: MediaPlace | None = None) -> Path | None:
     return path if path is not None and path.is_file() else None
 
 
+def _in_a_session(url: str) -> bool:
+    """Whether ``url`` names a file that a session keeps."""
+    try:
+        return artifact_reference(url) is not None
+    except ValueError:
+        return False
+
+
 def _target(url: str, path: Path | None, place: MediaPlace | None) -> str:
     """What a click on the media's line opens."""
     if path is not None:
@@ -258,6 +268,30 @@ def media_cell(url: str, name: str, kind: str, place: MediaPlace | None = None) 
     return Cell(
         role="system", icon=icon, title=f"{say(kind)} · {label}", children=children
     )
+
+
+def given_cell(url: str, name: str, place: MediaPlace | None = None) -> Cell | None:
+    """A file that came with a message: a link that opens it as it was given; nothing for
+    one that is not kept."""
+    path = media_path(url, place)
+    if path is None and not _in_a_session(url):
+        return None
+    label = name or url.rsplit("/", 1)[-1]
+    shown = str(path) if path is not None else say("{label} · open", label=label)
+    link = Text(shown, link=_target(url, path, place), tone="muted")
+    return Cell(role="system", icon="⎘", title=label, children=[link])
+
+
+def files_of(content: Any) -> list[tuple[str, str]]:
+    """(url, name) of the files in message content (parts or their dicts)."""
+    found = []
+    for part in content if isinstance(content, list) else ():
+        if isinstance(part, dict) and part.get("type") == "file":
+            file = part.get("file") or {}
+            found.append((str(file.get("path") or ""), str(file.get("name") or "")))
+        elif isinstance(part, FilePart):
+            found.append((part.path or "", part.name or ""))
+    return [(url, name) for url, name in found if url]
 
 
 def media_of(content: Any) -> list[tuple[str, str, str]]:

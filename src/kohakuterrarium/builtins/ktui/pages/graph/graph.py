@@ -9,6 +9,7 @@ from kohakutui import Event
 from kohakutui.ui import Cell, Divider, Field, Matrix, Node, Pane, Stack, Text
 
 from kohakuterrarium.builtins.ktui.absence import absence_of
+from kohakuterrarium.builtins.ktui.around.looks import Beside
 from kohakuterrarium.builtins.ktui.frame.look import FRAME
 from kohakuterrarium.builtins.ktui.frame.widths import about_columns, is_narrow
 from kohakuterrarium.builtins.ktui.guests import guest_of
@@ -118,6 +119,7 @@ class GraphPage:
             Pane(side="right", min=30, width=42, background=FRAME)
         )
         self._sentence = self._pane.add(Text("", bold=True))
+        self._picture = Beside(self.shell, self._pane)
         self._about = Sections(self._pane, gap=True)
         self._below = app.live.add(Stack([Divider()]))
         self._brief = [self._below.add(Text("", bold=True)), self._below.add(Text(""))]
@@ -188,6 +190,8 @@ class GraphPage:
         if (said,) != self._told:
             self._told = (said,)
             self._sentence.update(value=f"{said}\n", hidden=not said)
+        entry = self.shell.entries.get(at.column or at.direct or "")
+        self._picture.show(entry.creature if entry and not self.naming else None)
         self._about.show([] if self.naming else facts.about(self.shell, team, at))
 
     # -- keys -----------------------------------------------------------

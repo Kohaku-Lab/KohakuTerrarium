@@ -18,13 +18,13 @@ from kohakuterrarium.cli.words import (
     session,
     tunnel,
     uninstall,
-    usage,
 )
 from kohakuterrarium.cli.words.help import commands, daily, gem, running, server
 from kohakuterrarium.core.config import words as config_words
 from kohakuterrarium.packages.installed import newer_words
 from kohakuterrarium.session import machine_words
 from kohakuterrarium.session.repair import words as damage
+from kohakuterrarium.studio.usage import words as usage_words
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.computer import computer_refusal
 from kohakuterrarium.utils.sentences import LANGUAGES, Table, speaker
@@ -61,7 +61,7 @@ WORDS: Table = (
     | session.WORDS
     | tunnel.WORDS
     | uninstall.WORDS
-    | usage.WORDS
+    | usage_words.WORDS
 )
 say = speaker(WORDS)
 _REASONS: Table = (

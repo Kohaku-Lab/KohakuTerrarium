@@ -545,6 +545,9 @@ class Interactions:
         def typed(event: Event) -> None:
             if "draft" in (event.value or {}):
                 pending.typed = str(event.value["draft"])
+                if self._dialog is not None and self._dialog.kind == "card":
+                    # its line for words is there as long as something stands in it
+                    pending.in_words = bool(pending.typed)
 
         def opened(node: Node) -> None:
             self._dialog = node

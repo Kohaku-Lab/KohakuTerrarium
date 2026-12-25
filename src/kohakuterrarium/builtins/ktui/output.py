@@ -24,6 +24,7 @@ from kohakuterrarium.builtins.ktui.format import (
     args_preview,
     cleared_line,
     delivered_line,
+    drive_line,
     headed,
     model_shown,
     one_line,
@@ -35,7 +36,7 @@ from kohakuterrarium.builtins.ktui.format import (
 )
 from kohakuterrarium.builtins.ktui.replay import draw, replay
 from kohakuterrarium.builtins.ktui.spent import CHILD_KINDS, Usage, child_stats
-from kohakuterrarium.builtins.ktui.tool_bodies import images_of, media_of
+from kohakuterrarium.builtins.ktui.tool_bodies import files_of, images_of, media_of
 from kohakuterrarium.builtins.ktui.turns import (
     RESUME_TURNS,
     Part,
@@ -58,6 +59,7 @@ from kohakuterrarium.modules.output.widgets.legacy import (
     LEGACY_KINDS,
     render_widget_as_legacy,
 )
+from kohakuterrarium.session.pearls.record import PAGE_RENDERER
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -157,6 +159,9 @@ class KtuiOutput(BaseOutputModule):
             self.shell.tool_widgets.handle(event, self._router, self.view.ui, self)
             self.shell.refresh()
             return
+        if event.payload.get("renderer") == PAGE_RENDERER:
+            # the call that made it says where it is
+            return
         if event.type == "widget" and event.update_target:
             if event.payload.get("left_open"):
                 self.shell.interactions.goes_on(event.update_target)
@@ -219,6 +224,8 @@ class KtuiOutput(BaseOutputModule):
         self.view.render("user_message", text, pending_id, turn)
         for url, name in images_of(content):
             self.view.render("image", url, name)
+        for url, name in files_of(content):
+            self.view.render("given", url, name)
 
     async def on_user_input(self, text: str) -> None:
         self.view.render("user_message", text, None)
@@ -543,17 +550,7 @@ class KtuiOutput(BaseOutputModule):
             case "page_message":
                 view.render("notice", page_line(md), "attention", None)
             case "drive_turn":
-                label = say(
-                    "⟳ drive turn · {kind} {id}",
-                    kind=say(md.get("drive_kind") or "drive"),
-                    id=md.get("drive_id", ""),
-                )
-                view.render(
-                    "notice",
-                    f"{label} · {one_line(md.get('objective', ''), 60)}",
-                    "attention",
-                    None,
-                )
+                view.render("notice", drive_line(md), "attention", None)
             case "file_note":
                 note = md.get("note") or {}
                 line = file_note_line(note) if note else detail
@@ -574,7 +571,7 @@ class KtuiOutput(BaseOutputModule):
                 view.render("error", headed(*said))
             case "interrupt":
                 view.traces.interrupted()
-                view.render("close_open", "interrupted")
+                view.render("close_open", say("Stopped by you."))
                 view.render("notice", stop_line(md), "attention", None)
             case "command_result":
                 view.render("markdown_notice", f"/{_command(md)}", detail, False)

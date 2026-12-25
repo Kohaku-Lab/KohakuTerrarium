@@ -19,6 +19,7 @@ from kohakuterrarium.builtins.ktui.format import (
     args_preview,
     cleared_line,
     delivered_line,
+    drive_line,
     headed,
     model_shown,
     one_line,
@@ -28,7 +29,7 @@ from kohakuterrarium.builtins.ktui.format import (
     written_by,
 )
 from kohakuterrarium.builtins.ktui.spent import CHILD_KINDS, child_stats
-from kohakuterrarium.builtins.ktui.tool_bodies import images_of, media_of
+from kohakuterrarium.builtins.ktui.tool_bodies import files_of, images_of, media_of
 from kohakuterrarium.builtins.ktui.turns import (
     SAID_KINDS,
     SPOKEN_KINDS,
@@ -141,6 +142,11 @@ _GOES_ON = {
 _DRAW_SECONDS = 0.02
 
 
+def _between(began: float | None, ended: float | None) -> float:
+    """The seconds a call of the history took; 0 where its times are not recorded."""
+    return max(0.0, ended - began) if began and ended else 0.0
+
+
 def _is_line(widget: dict) -> bool:
     spec = widget.get("spec")
     drawn = widget.get("renderer") == RENDERER and isinstance(spec, dict)
@@ -209,6 +215,8 @@ class _Replay:
                     view.render("user_message", content, pending_id, turn)
                 for url, name in images_of(data.get("content")):
                     view.render("image", url, name)
+                for url, name in files_of(data.get("content")):
+                    view.render("given", url, name)
             case "text" | "text_chunk":
                 self.text.append(str(data.get("content", "") or ""))
                 turn, branch = data.get("turn_index"), data.get("branch_id")
@@ -242,7 +250,8 @@ class _Replay:
                     content_display_text(raw) if isinstance(raw, list) else str(raw)
                 )
                 view.render("tool_start", call_id, name, detail, False)
-                ended = (name, output, ending.error, 0.0, args, ending.state)
+                took = _between(self.called.pop(call_id, None), event.get("ts"))
+                ended = (name, output, ending.error, took, args, ending.state)
                 view.render("tool_end", call_id, *ended)
                 for media, url, label in media_of(parts):
                     if media == "image":
@@ -288,6 +297,9 @@ class _Replay:
             case "activity:interrupt" if data.get("stopped_by"):
                 self.flush_text()
                 view.render("notice", stop_line(data), "attention", None)
+            case "activity:drive_turn":
+                self.flush_text()
+                view.render("notice", drive_line(data), "attention", None)
             case "activity:page_message":
                 self.flush_text()
                 view.render("notice", page_line(data), "attention", None)

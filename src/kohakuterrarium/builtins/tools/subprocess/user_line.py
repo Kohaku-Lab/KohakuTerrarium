@@ -78,7 +78,7 @@ class UserLine:
         except asyncio.CancelledError:
             await command.end()
             raise
-        output.read()
+        output.read(ended=True)
         if stopped:
             self._end(stopped=True, left=left)
         else:

@@ -12,6 +12,7 @@ from rich.cells import cell_len
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.tool_bodies import (
     MediaPlace,
+    given_cell,
     image_cell,
     media_cell,
 )
@@ -148,6 +149,12 @@ class NoticeCells:
         self._artifact(kind, url, name)
         self._assistant_end()
         self._seal(media_cell(url, name, kind, self.media))
+
+    def _given(self, url: str, name: str) -> None:
+        cell = given_cell(url, name, self.media)
+        if cell is not None:
+            self._assistant_end()
+            self._seal(cell)
 
     def _image(self, url: str, name: str = "") -> None:
         """A picture: drawn in half blocks from a data URL or a file, a link otherwise."""

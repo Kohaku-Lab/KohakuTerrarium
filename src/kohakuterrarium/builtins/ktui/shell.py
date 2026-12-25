@@ -23,6 +23,11 @@ from kohakutui.ui import Button, Card, Component, Composer, Node
 
 from kohakuterrarium.builtins.command_words.turn_error import said_reason
 from kohakuterrarium.builtins.ktui.absence import absence_of
+from kohakuterrarium.builtins.ktui.around.gems.gems import Gems
+from kohakuterrarium.builtins.ktui.around.kt import Kt
+from kohakuterrarium.builtins.ktui.around.looks import Pictures
+from kohakuterrarium.builtins.ktui.around.made import Made
+from kohakuterrarium.builtins.ktui.around.pearls import Pearls
 from kohakuterrarium.builtins.ktui.attach import ComposerHelper
 from kohakuterrarium.builtins.ktui.board import Board
 from kohakuterrarium.builtins.ktui.frame import ground
@@ -142,12 +147,19 @@ class KtuiShell(ShellInput):
         self.forms = Forms(self)
         self.config_edit = ConfigEdit(self)
         self.sign_in = SignIn(self)
+        self.kt = Kt(self)
         self.guests = Guests(self)
         self.splits = Splits(self)
+        self.gems = Gems(self)
+        self.pearls = Pearls(self)
+        self.pictures = Pictures(self)
+        self.made = Made(self)
         # the session /resume chose: the launcher resumes it after this one ends
         self.next_session: str | None = None
         # this session, when it goes on in the KT server after this
-        self.next_in_server: str | None = None
+        self.next_in_server: tuple[str, str] | None = None
+        # a session of the KT server to show after this one: address, id, creature
+        self.next_there: tuple[str, str, str] | None = None
         # said once the screen is there
         self.opening_note = ""
         # the session of the same server to attach to after this one, the creature to show
@@ -718,6 +730,8 @@ class KtuiShell(ShellInput):
             name = ""
         if channel is not None:
             return name, say("you send as human")
+        if guest_of(self.focused.creature) is not None:
+            return name, say("outside KT")
         pct = view.usage.context_pct()
         model = self.models.called(view.usage.model)
         parts = (model, say("ctx {pct}%", pct=pct) if pct is not None else "")

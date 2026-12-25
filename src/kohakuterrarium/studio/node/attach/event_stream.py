@@ -116,6 +116,11 @@ def _stream_metadata(metadata: dict) -> dict:
     return out
 
 
+def is_shown(creature: Any) -> bool:
+    """Whether a client shows the conversation of ``creature`` now."""
+    return creature.agent.output_router.has_secondary(StreamOutput)
+
+
 class StreamOutput(OutputModule):
     """Queue source-tagged websocket frames as a secondary agent output.
 

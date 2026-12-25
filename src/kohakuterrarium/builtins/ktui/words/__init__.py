@@ -11,13 +11,16 @@ import kohakutui
 
 from kohakuterrarium.builtins.command_words import translations
 from kohakuterrarium.builtins.ktui.words import (
+    around,
     asked,
     blocks,
+    changed,
     chat,
     debug,
     dialogs,
     engine,
     files,
+    gems,
     graph,
     keys,
     providers,
@@ -32,6 +35,7 @@ from kohakuterrarium.packages.installed import newer_words
 from kohakuterrarium.session.repair import words as damage_words
 from kohakuterrarium.studio.gems.talk import kinds
 from kohakuterrarium.session import machine_words
+from kohakuterrarium.studio.usage import words as usage_words
 from kohakuterrarium.terrarium.service.node import words as unanswered_words
 from kohakuterrarium.utils.file.computer import computer_refusal
 from kohakuterrarium.utils.language import system_language
@@ -40,6 +44,10 @@ from kohakuterrarium.utils.template import values_of
 # the order of the translations of a sentence
 LANGUAGES = ("zh-TW", "zh-CN", "ja", "ko", "de")
 TABLES = (
+    around,
+    gems,
+    changed,
+    usage_words,
     asked,
     states,
     keys,

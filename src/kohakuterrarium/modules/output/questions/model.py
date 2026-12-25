@@ -10,8 +10,9 @@ from kohakuterrarium.modules.output.event import OutputEvent
 # Every version is a widget of its own; its id is the question's and a number.
 _VERSION_ID = re.compile(r"(q_[0-9a-f]{6})-(\d+)")
 _ADDRESS = re.compile(r'\[answer to q_[0-9a-f]{6} "[^\n]*?"(?: from [^\n\]]*)?\] ')
-_RUNS = ". The calls you listed run without asking again."
+RUNS = ". The calls you listed run without asking again."
 YES = "yes"
+NOT_NOW = "no, or not now"
 NO = "no"
 SUBMIT = "submit"
 # Source of the slips about questions.
@@ -110,9 +111,9 @@ def answer_words(answer: Answer) -> str:
     """The answer as the creature reads it."""
     match answer.kind:
         case "yes":
-            said = "yes"
+            said = YES
         case "no":
-            said = "no, or not now"
+            said = NOT_NOW
         case "option":
             said = f'picked "{", ".join(answer.options)}"'
         case _:
@@ -144,7 +145,7 @@ def answer_message(
     head = f"[answer to {named(widget_id, spec)}{f' from {by}' if by else ''}]"
     if answer.kind == YES and answer.pressed and spec.get("then"):
         words = answer_words(answer).removeprefix(YES)
-        return f"{head} yes{_RUNS}{words}"
+        return f"{head} yes{RUNS}{words}"
     return f"{head} {answer_words(answer)}"
 
 
@@ -178,7 +179,7 @@ def without_address(text: str) -> str:
     """The words of an answer message as a list shows them; other text unchanged."""
     if (found := _ADDRESS.match(text)) is None:
         return text
-    return text[found.end() :].replace(_RUNS, "", 1)
+    return text[found.end() :].replace(RUNS, "", 1)
 
 
 def in_full(spec: dict[str, Any]) -> str:
@@ -221,6 +222,8 @@ def _shown_line(one: dict[str, Any]) -> str:
 
 
 __all__ = [
+    "NOT_NOW",
+    "RUNS",
     "ANSWER_PREFIX",
     "MAX_TITLE",
     "NO",

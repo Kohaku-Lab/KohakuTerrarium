@@ -23,7 +23,16 @@ STARTS = {
     "subagent_runs": "subagent",
 }
 JOB_ENDS = {"tool_end": "tool", "subagent_end": "subagent"}
-NOTICES = {"notice", "error", "image", "media", "compact_end", "line", "open_question"}
+NOTICES = {
+    "notice",
+    "error",
+    "image",
+    "given",
+    "media",
+    "compact_end",
+    "line",
+    "open_question",
+}
 # drawn as it happens and from the history with times that differ a little
 TIMED = {"turn_took"}
 

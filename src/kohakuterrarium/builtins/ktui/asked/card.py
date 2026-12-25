@@ -15,6 +15,7 @@ from kohakuterrarium.builtins.ktui.asked.lines import (
 )
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.tool_bodies import image_cell, link_of, media_path
+from kohakuterrarium.builtins.ktui.asked.answer import told
 from kohakuterrarium.builtins.ktui.words import many, say
 from kohakuterrarium.modules.output.questions.model import NO, YES, ran_lines
 from kohakuterrarium.skills.user_slash import typed_line
@@ -141,7 +142,8 @@ def dialog(
             {"id": one, "label": f"{number} {label}"}
             for number, (one, label) in enumerate(offered, 1)
         ]
-        return Card(dock="input", title=title, actions=actions)
+        words = {"words": True, "esc": say("later")}
+        return Card(dock="input", title=title, actions=actions, **words)
     items = [{"label": label, "value": one} for one, label in offered]
     return Picker(dock="input", items=items, title=title, esc=say("later"))
 
@@ -197,7 +199,7 @@ def shown_message(text: str) -> str:
     if found is None:
         return typed_line(text)
     by = f" ({found['by']})" if found["by"] else ""
-    return f"{found['title']}{by}\n→ {text[found.end():]}"
+    return f"{found['title']}{by}\n→ {told(text[found.end():])}"
 
 
 async def since_asked(

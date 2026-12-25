@@ -73,7 +73,13 @@ NONE = "none"
 MORE = "more"
 
 # what enter does with a row of the kinds ``/config`` lists too
-ENTER = {"cfg": "actions", "model": "choose", "setup": "open", "page": "open"}
+ENTER = {
+    "cfg": "actions",
+    "model": "choose",
+    "setup": "open",
+    "page": "open",
+    "around": "open",
+}
 ADDS = {ADD_PROVIDER, "cfg:model:", "cfg:mcp:"}
 
 

@@ -63,6 +63,8 @@ resolve_drive_kwargs = deferred(
     "kohakuterrarium.studio.identity.drive_settings.settings:resolve_drive_kwargs"
 )
 resume_there = deferred("kohakuterrarium.cli.resume_there:resume_there")
+go_on_in_server = deferred("kohakuterrarium.cli.resume_there:go_on_in_server")
+gem_of = deferred("kohakuterrarium.studio.gems.saved:gem_of")
 wait_only_if_set = deferred("kohakuterrarium.core.outage:wait_only_if_set")
 _run_classes = deferred_module("kohakuterrarium.studio.sessions.live.run_classes")
 check_picked_model = deferred("kohakuterrarium.llm.profiles.resolve:check_picked_model")
@@ -110,8 +112,8 @@ def resume_cli(
 ) -> int:
     """Resume an agent or terrarium session via the engine.
 
-    One that a worker has is resumed on that machine by the running KT; ``here`` goes
-    on with the copy on this computer.
+    One that a worker has is resumed on that machine by the running KT, and that of a
+    Gems by the KT server; ``here`` goes on with the file on this computer.
 
     ``io_mode`` selects the resumed surface (see the module); no mode opens
     ktui. ``log_stderr="auto"`` skips stderr mirroring because every surface
@@ -153,6 +155,11 @@ def resume_cli(
         if code is not None:
             return code
         path = row.here
+    if not (here or _reads_lines(io_mode) or ktui_unavailable()):
+        if gem := gem_of(path):
+            home = "{name} is a Gems: it lives in the KT server, and so its conversation opens there."
+            print(say(home, name=gem), file=sys.stderr)
+            return go_on_in_server(str(path), llm)
 
     try:
         path = resolve_resume_path(path)

@@ -17,9 +17,10 @@ from urllib.parse import quote
 from kohakuterrarium.builtins.ktui.format import age, one_line
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
 from kohakuterrarium.builtins.ktui.said_search import SaidSearch, SavedEntry
+from kohakuterrarium.builtins.ktui.servers import running_everywhere
 from kohakuterrarium.builtins.ktui.words import many, say
 from kohakuterrarium.errors import SessionLockedError
-from kohakuterrarium.session.files import normalize_session_stem, same_session
+from kohakuterrarium.session.files import normalize_session_stem
 from kohakuterrarium.session.resume.held import held_as_it_is
 from kohakuterrarium.session.repair.words import ROWS, SENTENCES, UNREADABLE
 from kohakuterrarium.studio.persistence.listed.reach import away_words, out_of_reach
@@ -188,6 +189,16 @@ def damaged_line(path: str, damage: str = UNREADABLE) -> str:
     return say(SENTENCES[damage], name=Path(path).name)
 
 
+async def _running_as(path: Path) -> tuple[str, str, str] | None:
+    """The server that runs the saved session, and its id there."""
+    row = await asyncio.to_thread(row_in, session_dir(), path)
+    names = {normalize_session_stem(path), *(row.names if row else ())}
+    for one in await running_everywhere():
+        if names & {one["saved_name"], one["session_id"]}:
+            return one["url"], one["session_id"], ""
+    return None
+
+
 class Sessions:
     def __init__(self, shell: "KtuiShell"):
         self.shell = shell
@@ -200,16 +211,28 @@ class Sessions:
         engine = self.shell.engine
         return engine.session if getattr(engine, "keeps_running", False) else None
 
+    async def others(self) -> list[SavedEntry]:
+        """The saved sessions but this one."""
+        mine, rows = await self._mine(), await asyncio.to_thread(saved_sessions)
+        return [
+            row
+            for row in rows
+            if not mine
+            or not any(normalize_session_stem(Path(one)) == mine for one in row.files)
+        ]
+
+    async def _mine(self) -> str:
+        """The name this session is saved under; "" when that is not known."""
+        if (there := self._there()) is None:
+            path = getattr(self._store(), "path", None)
+            return normalize_session_stem(Path(path)) if path else ""
+        for one in await running_everywhere():
+            if one["session_id"] == there.session_id:
+                return one["saved_name"]
+        return ""
+
     async def resume(self) -> None:
         shell = self.shell
-        current = str(getattr(self._store(), "path", None) or "")
-
-        def others() -> list[SavedEntry]:
-            return [
-                e
-                for e in saved_sessions()
-                if not current or not same_session(e.action, current)
-            ]
 
         def changed() -> None:
             shell.palette.relist([*search.entries, *search.last_row])
@@ -217,7 +240,7 @@ class Sessions:
         search = SaidSearch(session_dir(), changed)
         hint = say("words from a session · this one is saved first")
         picked = await shell.palette.pick(
-            hint, say("reading the saved sessions…"), others, search
+            hint, say("reading the saved sessions…"), self.others, search
         )
         if not picked:
             return
@@ -228,7 +251,11 @@ class Sessions:
             await self._resume_there(Path(picked))
             return
         if why := await asyncio.to_thread(why_not_here, picked):
-            shell.app.notify(why, "warning", 8)
+            shell.next_there = await _running_as(Path(picked))
+            if shell.next_there is None:
+                shell.app.notify(why, "warning", 8)
+                return
+            shell.exit()
             return
         shell.next_session = str(picked)
         shell.exit()

@@ -152,15 +152,15 @@ class RemoteSession(FrameDispatch):
         params: dict[str, str] | None = None,
     ) -> Any:
         if timeout is None:
-            asked = self._request(method, path, body, timeout, params)
+            asked = self.request(method, path, body, timeout, params)
             response = await self._while_connected(asked)
         elif method == "GET":
             response = await self._asked_anew(
-                partial(self._request, method, path, body, timeout, params)
+                partial(self.request, method, path, body, timeout, params)
             )
         else:
             with self.line.doing():
-                response = await self._request(method, path, body, timeout, params)
+                response = await self.request(method, path, body, timeout, params)
         try:
             return response.json()
         except ValueError:
@@ -196,7 +196,7 @@ class RemoteSession(FrameDispatch):
     async def reached(self) -> bool:
         """Whether the server answers now."""
         try:
-            await self._request("GET", "/healthz", timeout=TRY_SECONDS / 2)
+            await self.request("GET", "/healthz", timeout=TRY_SECONDS / 2)
         except RemoteError as exc:
             return exc.status is not None
         return True
@@ -228,7 +228,7 @@ class RemoteSession(FrameDispatch):
                 "Content-Type": "application/octet-stream",
                 "Content-Length": str(size),
             }
-            response = await self._request(
+            response = await self.request(
                 "POST",
                 "/api/files/upload",
                 timeout=60,
@@ -238,7 +238,7 @@ class RemoteSession(FrameDispatch):
             )
         return str(response.json()["path"])
 
-    async def _request(
+    async def request(
         self,
         method: str,
         path: str,
@@ -266,7 +266,9 @@ class RemoteSession(FrameDispatch):
                 raise Unanswered(said_by_server(str(detail)), response.status_code)
             if isinstance(detail, dict):
                 detail = detail.get("message") or detail
-            raise RemoteError(said_by_server(str(detail)), response.status_code)
+            raise RemoteError(
+                said_by_server(str(detail)), response.status_code, said.get("problem")
+            )
         return response
 
     async def get(self, path: str, **params: Any) -> Any:
@@ -278,7 +280,7 @@ class RemoteSession(FrameDispatch):
         """The full recorded conversation of one creature, as the server's viewer saves it."""
         query = httpx.QueryParams({"format": fmt, "agent": agent})
         path = f"/api/sessions/{self.session_id}/export?{query}"
-        return (await self._request("GET", path, timeout=120)).text
+        return (await self.request("GET", path, timeout=120)).text
 
     async def title(self) -> str:
         """The name the session was given; empty when it has none."""
@@ -289,7 +291,7 @@ class RemoteSession(FrameDispatch):
     async def rename(self, title: str) -> None:
         """Gives the session its name, however long the server is away."""
         path = f"/api/sessions/{self.session_id}/title"
-        give = partial(self._request, "PUT", path, {"title": title}, TRY_SECONDS)
+        give = partial(self.request, "PUT", path, {"title": title}, TRY_SECONDS)
         with self.outbox.beside(title):
             await self.surely(give)
 

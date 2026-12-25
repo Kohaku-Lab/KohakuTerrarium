@@ -107,8 +107,13 @@ async def creature_from(
     """Make a creature of the workspace from one that runs.
 
     It descends from the config that one was started with, and has what was changed
-    in the session on top. ``conversation`` is a file with what was said.
+    in the session on top. ``conversation`` is a file with what was said. In a session
+    of several machines only one that runs here can be made from.
     """
+    for creature in service.engine.list_creatures():
+        if creature.creature_id == creature_id:
+            # what runs here of a session of several machines has an id of its own
+            session_id = creature.graph_id
     store, manifest = _session(service, session_id)
     item = next((c for c in manifest.creatures if c.creature_id == creature_id), None)
     if item is None:

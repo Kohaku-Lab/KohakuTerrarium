@@ -61,8 +61,12 @@ class Starting:
             say("reading what is installed…"),
             lambda: runnables() or [nothing],
         )
-        if not picked:
-            return
+        if picked:
+            await self.start(picked)
+
+    async def start(self, picked: str) -> None:
+        """Go on in a new session with ``<creature or terrarium>:<reference>``."""
+        shell = self.shell
         kind, _, ref = picked.partition(":")
         if not getattr(shell.engine, "keeps_running", False):
             shell.next_creature = ref

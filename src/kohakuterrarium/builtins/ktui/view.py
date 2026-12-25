@@ -20,6 +20,7 @@ from typing import Any
 from kohakutui import App
 from kohakutui.ui import (
     Cell,
+    Component,
     Node,
     Stack,
     Text,
@@ -31,7 +32,7 @@ from kohakuterrarium.builtins.command_words.outage import outage_line
 from kohakuterrarium.builtins.ktui.asked.card import shown_message
 from kohakuterrarium.builtins.command_words.turn_error import said_service_error
 from kohakuterrarium.builtins.ktui.above import Above, PlaceAbove
-from kohakuterrarium.builtins.ktui.call_ends import plain_end
+from kohakuterrarium.builtins.ktui.call_ends import exit_line, last_line, plain_end
 from kohakuterrarium.builtins.ktui.drawn import Drawn
 from kohakuterrarium.builtins.ktui.format import (
     args_preview,
@@ -727,8 +728,8 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
             self._closed.discard(job_id)
             return
         cell = self._cells.pop(job_id, None)
-        plain = plain_end(error)
-        error = plain or said_service_error(error, name)
+        plain, code = plain_end(error), exit_line(error)
+        error = plain or code or said_service_error(error, name)
         status = "error" if error else "ok"
         if plain:
             status = "interrupted"
@@ -736,33 +737,40 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
             status = "interrupted"
             self._runs.not_started(job_id)
         room = self.room(name if cell is None else "")
-        summary = (
-            one_line(error, room)
-            if error
-            else tool_summary(name, args, output, self.media, room)
-        )
+        if code:
+            why = " · ".join(filter(None, (code, last_line(output))))
+            summary = one_line(why, room)
+        elif error:
+            summary = one_line(error, room)
+        else:
+            summary = tool_summary(name, args, output, self.media, room)
+        body = None if error else tool_body(name, args, output)
+        inside: list[Component] = []
+        if error:
+            tone = "muted" if plain or ended == "not_started" else "danger"
+            inside.append(Text(error, tone=tone))
+        if body is not None:
+            inside.append(body)
+        elif output.strip() and output.strip() != error.strip():
+            inside.append(output_box(output))
+        how = {"status": status, "summary": summary, "trailer": duration(took)}
         if cell is None:
+            # backgrounded: the call's cell was never opened, or closed when it moved
             self._runs.done(job_id)
-        if cell is None:
-            # backgrounded: the call's cell was never opened
-            about = args_preview(name, args, room // 2)
-            left = room - cell_len(about) - 3 if about else room
-            told = " · ".join(p for p in (about, one_line(summary, left)) if p)
             spec = Cell(
-                role="tool", title=name, status=status, tone="tool", detail=told
+                role="tool",
+                title=name,
+                detail=args_preview(name, args, room) or None,
+                tone="tool",
+                collapsed=self.collapse_tools or None,
+                children=inside,
+                **how,
             )
             self._seal_late(spec)
             return
-
-        body = None if error else tool_body(name, args, output)
-        if error:
-            tone = "muted" if plain or ended == "not_started" else "danger"
-            cell.add(Text(error, tone=tone))
-        if body is not None:
-            cell.add(body)
-        elif output.strip() and output.strip() != error.strip():
-            cell.add(output_box(output))
-        cell.update(status=status, summary=summary, trailer=duration(took))
+        for part in inside:
+            cell.add(part)
+        cell.update(**how)
         cell.seal()
         if status == "ok":
             self._runs.succeeded(job_id, name, args)

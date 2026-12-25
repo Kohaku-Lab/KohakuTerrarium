@@ -57,7 +57,10 @@ from kohakuterrarium.utils.logging import (
     set_level,
 )
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
-from kohakuterrarium.terrarium.engine.cli.ktui_support import ktui_unavailable
+from kohakuterrarium.terrarium.engine.cli.ktui_support import (
+    goes_on_in_server,
+    ktui_unavailable,
+)
 from kohakuterrarium.terrarium.engine.cli.terminal_input import (
     reads_terminal,
     replace_input,
@@ -555,8 +558,9 @@ async def _run(
                     await asyncio.sleep(1)
         finally:
             if store is not None:
-                removable = session == "__auto__"
-                await run_end.leave(engine, graph_id, store, removable)
+                if not goes_on_in_server():
+                    removable = session == "__auto__"
+                    await run_end.leave(engine, graph_id, store, removable)
             if on_screen:
                 leaving.begin()
         return 0

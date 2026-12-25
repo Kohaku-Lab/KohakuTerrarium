@@ -1,5 +1,6 @@
 """Builds the pictures of KT's own looks from the drawings:
 build.py DRAWINGS [NAME...] [--sleepers FOLDER] [--quality N]
+build.py --terminal: only the small pictures for ktui, from those of the page
 
 ``looks.json`` of ``kohakuterrarium.looks`` says who there is. Each of them gets her leaning picture, her
 face and one sheet per loop. Beside a loop stands in ``loops.json`` how large it is drawn, in sizes of the
@@ -19,6 +20,7 @@ from scipy.signal import fftconvolve
 
 ROOT = Path(__file__).parents[2]
 LOOKS = ROOT / "src/kohakuterrarium/looks/looks.json"
+TERMINAL = LOOKS.parent / "small"
 PICTURES = ROOT / "src/kohakuterrarium-frontend/src/features/looks/pictures"
 GIRLS = PICTURES / "girls"
 ANIMALS = PICTURES / "animals"
@@ -27,6 +29,8 @@ COLUMNS = 4
 LEAN = 480
 FACE = 96
 ANIMAL = 176
+# How wide the picture for a terminal is, where a pixel is half a cell.
+NARROW = 64
 # The side of the pictures while heads are compared, and the sizes tried.
 SMALL = 104
 SIZES = np.arange(0.5, 1.13, 0.02)
@@ -186,6 +190,19 @@ def girl(name: str, asked: argparse.Namespace) -> tuple[dict, str]:
     return loops, ", ".join(said)
 
 
+def terminal(name: str) -> None:
+    """Writes her picture for a terminal, without the empty space around her."""
+    with Image.open(GIRLS / name / "still.webp") as still:
+        still = still.convert("RGBA")
+    area = still.getchannel("A").point(lambda a: 255 * (a > 60)).getbbox()
+    still = still.crop(area)
+    size = (NARROW, round(NARROW * still.height / still.width))
+    TERMINAL.mkdir(exist_ok=True)
+    still.resize(size, Image.LANCZOS).save(
+        TERMINAL / f"{name}.webp", lossless=True, method=6
+    )
+
+
 def animals(drawings: Path) -> None:
     said = {}
     for name in ("axolotl", "fish"):
@@ -213,11 +230,18 @@ def animals(drawings: Path) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("drawings", type=Path)
+    parser.add_argument("drawings", type=Path, nargs="?")
     parser.add_argument("names", nargs="*")
     parser.add_argument("--quality", type=int, default=75, help="of the loops")
     parser.add_argument("--sleepers", type=Path, help="where NAME-sleep.png are")
+    parser.add_argument("--terminal", action="store_true")
     asked = parser.parse_args()
+    if asked.terminal:
+        for name in json.loads(LOOKS.read_text(encoding="utf-8")):
+            terminal(name)
+        return
+    if asked.drawings is None:
+        parser.error("where are the drawings?")
     asked.sleepers = asked.sleepers or asked.drawings.parent / "acts"
     drawings, names = asked.drawings, asked.names
     girls = json.loads(LOOKS.read_text(encoding="utf-8"))
@@ -227,6 +251,7 @@ def main() -> None:
         animals(drawings)
     for name in names or girls:
         loops[name], said = girl(name, asked)
+        terminal(name)
         print(name, said, flush=True)
     write(measured, {name: loops[name] for name in girls})
 

@@ -166,8 +166,6 @@ class ComposerHelper:
         self._showing: str | None = None
         # the draft put aside while a sent message is edited (conversation, text)
         self._stash: tuple[str, str] | None = None
-        # a message KT put in the box: what is typed first behind it takes its place
-        self._suggested = ""
         # the word being typed whose completions are listed, such as ``@src/ma``
         self._completed = ""
         # a submit clears the box: that report belongs to the conversation it was sent in
@@ -199,7 +197,6 @@ class ComposerHelper:
             self.end_edit(show=False)
         if self._showing is not None and self.shell.composer is not None:
             self.shell.composer.update(value=self.drafts.get(key, ""))
-            self._suggested = ""
         self._showing = key
         self.show()
 
@@ -208,22 +205,11 @@ class ComposerHelper:
         if self.shell.composer is not None:
             self.shell.composer.update(value=text)
         self.drafts[self._conversation()] = text
-        self._suggested = ""
 
     def suggest(self, text: str) -> None:
         """Puts a message in the composer that enter sends and typing replaces."""
-        self.set_text(text)
-        self._suggested = text
-
-    def _without_suggestion(self, text: str) -> str:
-        """``text`` as it was reported; only what was typed when that stands behind the
-        suggestion. Any other change makes the suggestion the user's own text."""
-        typed = text.removeprefix(self._suggested)
-        if not self._suggested or not typed or typed == text:
-            self._suggested = ""
-            return text
-        self.shell.composer.update(value=typed)
-        return typed
+        self.shell.composer.update(value=text, gives_way=True)
+        self.drafts[self._conversation()] = text
 
     def replace(self, text: str) -> None:
         """Puts ``text`` in the composer; ↑ brings back what was there."""
@@ -271,13 +257,10 @@ class ComposerHelper:
             self.files.clear()
             self.show()
 
-    def submitted(self, text: str) -> str:
-        """The box was sent and is empty; the text without a suggestion typed over."""
-        typed = text.removeprefix(self._suggested) or text
+    def submitted(self) -> None:
+        """The box was sent and is empty."""
         self.drafts[self._showing or self._conversation()] = ""
-        self._suggested = ""
         self._sent = True
-        return typed
 
     def root(self) -> Path:
         return working_dir(self.shell.focused.agent)
@@ -312,9 +295,6 @@ class ComposerHelper:
                     self.add(image)
                 self.shell.keys.refresh()
                 return True
-            typed = self._without_suggestion(text)
-            if typed != text:
-                before, text = "", typed
             if self._sent and not text:
                 # the box cleared by a send: already recorded where it was sent
                 self._sent = False

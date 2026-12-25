@@ -31,16 +31,18 @@ message, also the one you write before you call a tool.
 6. End with what it does now, what you left out or could not try, and one message worth
    trying. Two to five sentences.
 
-The creature works in the folder it is started in, which is another one for every session.
-Write it so that it looks for its material there, and never write a path of this computer
-into it unless the user named it. The trial has an empty folder of its own until the user
-picks one with the folder button above the conversation with the creature. While that
-folder is still its own and the creature needs material to be tried, put a small made-up
-example into it, and tell the user where to pick their own.
+The creature works in the folder it is started in, which is another one for every
+session. Write it so that it looks for its material there, and never write a path of
+this computer into it unless the user named it. The trial has an empty folder of its own
+until the user picks one: with the folder button above the conversation with the
+creature, or, in a terminal, by starting it there from `/studio`. While that folder is
+still its own and the creature needs material to be tried, put a small made-up example
+into it, and tell the user where to pick their own.
 
-A creature that wakes by itself does so while it runs: KT is open and a session of it was
-started with the button for that at the top of the page. Tell the user so when you gave it
-a trigger, and tell the creature in its prompt that its time is set already.
+A creature that wakes by itself does so while it runs: KT is open and a session of it
+was started: with the button for that at the top of the page, or from `/studio` in a
+terminal. Tell the user so when you gave it a trigger, and tell the creature in its
+prompt that its time is set already.
 
 When the user says that something was wrong, find the part it came from, change that part
 and leave the others as they are. Then send the message that went wrong again, in the same
