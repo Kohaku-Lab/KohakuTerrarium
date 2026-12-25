@@ -62,7 +62,7 @@ The creature works in an empty folder of its own at first. To try it on somethin
 the folder button at the top of **Try** and choose yours. There it asks before it changes
 something, if your KT asks.
 
-These conversations stay out of **History**; the button with the eye there shows them too.
+The conversations of **Build** and **Try** stay out of **History**; the button with the eye there shows them too.
 
 ## Say what was wrong
 
