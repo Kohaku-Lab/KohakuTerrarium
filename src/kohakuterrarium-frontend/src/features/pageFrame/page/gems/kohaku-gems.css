@@ -232,8 +232,8 @@ input[role="switch"]:checked::after { transform: translateX(14px); background: v
 @media (max-width: 767px) {
 .kg-note > .kg-acts { grid-column: 2 / -1; margin: 6px 0 2px; }
 }
-.kg-note.waits { background: var(--kg-wash-amber); }
-.kg-note.waits > .kg-i { color: var(--kg-ink-amber); }
+.kg-note:is(.waits, .warn) { background: var(--kg-wash-amber); }
+.kg-note:is(.waits, .warn) > .kg-i { color: var(--kg-ink-amber); }
 .kg-note.failed { background: var(--kg-wash-coral); }
 .kg-note.failed > .kg-i { color: var(--kg-ink-coral); }
 .kg-note.done { background: var(--kg-wash-sage); }
@@ -379,12 +379,17 @@ dialog::backdrop { background: var(--kg-backdrop); }
 @keyframes kg-slide { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
 .kg-wait { display: inline-block; flex: none; width: 14px; height: 14px; border: 2px solid color-mix(in srgb, var(--kg-muted) 45%, transparent); border-inline-end-color: var(--kg-mark-aquamarine); border-radius: 50%; animation: kg-spin 1s steps(30) infinite; }
 .kg-dot { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--kg-mark-off); }
-.kg-dot.busy { background: var(--kg-mark-aquamarine); }
-.kg-dot.idle { background: var(--kg-mark-amber); }
+.kg-dot.warn { background: var(--kg-mark-amber); }
 .kg-dot.error { background: var(--kg-mark-coral); border-radius: 2px; }
 .kg-dot.done { background: var(--kg-mark-sage); }
-.kg-dot.waiting { background: none; box-shadow: inset 0 0 0 2px var(--kg-mark-amber); }
-.kg-dot.away { background: none; box-shadow: inset 0 0 0 1.5px var(--kg-mark-off); }
+.kg-dot.idle { background: none; box-shadow: inset 0 0 0 2px var(--kg-mark-aquamarine); }
+.kg-dot:is(.busy, .waiting, .away) { position: relative; background: none; }
+.kg-dot:is(.busy, .waiting, .away)::before { content: ""; position: absolute; inset: var(--out, -3px); background: var(--sign); -webkit-mask: var(--i) center / contain no-repeat; mask: var(--i) center / contain no-repeat; }
+.kg-dot.busy { --sign: var(--kg-mark-aquamarine); --out: -2px; }
+.kg-dot.busy::before { border-radius: 50%; -webkit-mask: radial-gradient(closest-side, #0000 calc(100% - 2.5px), #000 calc(100% - 2px)), repeating-conic-gradient(#000 0 38deg, #0000 42deg 56deg, #000 60deg); -webkit-mask-composite: source-in; mask: radial-gradient(closest-side, #0000 calc(100% - 2.5px), #000 calc(100% - 2px)) intersect, repeating-conic-gradient(#000 0 38deg, #0000 42deg 56deg, #000 60deg); animation: kg-spin 1s steps(30) infinite; }
+.kg-dot.waiting { --sign: var(--kg-mark-amber); }
+.kg-dot.waiting.patient { --sign: var(--kg-muted); }
+.kg-dot.away { --sign: var(--kg-mark-off); }
 :is(.kg-prose, .kg-table, .kg-card, .kg-note, .kg-item, .kg-dialog) code { padding: 0.1em 0.24em; border-radius: var(--kg-radius-code); background: var(--kg-code); font-size: 0.875em; overflow-wrap: anywhere; }
 .kg-table th code { font-size: 1em; }
 pre code { padding: 0 !important; background: none !important; font-size: 1em !important; }
@@ -450,11 +455,13 @@ pre code { padding: 0 !important; background: none !important; font-size: 1em !i
 .kg-i-chevron-right { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='currentColor' d='M22 16L12 26l-1.4-1.4l8.6-8.6l-8.6-8.6L12 6z'/%3E%3C/svg%3E"); }
 .kg-i-chevron-up { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='currentColor' d='m16 10l10 10l-1.4 1.4l-8.6-8.6l-8.6 8.6L6 20z'/%3E%3C/svg%3E"); }
 .kg-i-close { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='currentColor' d='M17.414 16L24 9.414L22.586 8L16 14.586L9.414 8L8 9.414L14.586 16L8 22.586L9.414 24L16 17.414L22.586 24L24 22.586z'/%3E%3C/svg%3E"); }
+.kg-i-cloud-offline, .kg-dot.away { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='currentColor' d='M24.8 12.136a8.9 8.9 0 0 0-.979-2.543L30 3.414L28.587 2L2 28.587L3.414 30l5-5H23.5a6.497 6.497 0 0 0 1.3-12.864M23.5 23H10.414l11.928-11.928a6.9 6.9 0 0 1 .6 2.071l.099.812l.815.064A4.498 4.498 0 0 1 23.5 23m-19.204.449l1.432-1.431a4.477 4.477 0 0 1 2.416-7.999l.816-.064l.099-.812a6.987 6.987 0 0 1 10.63-5.086l1.443-1.443A8.986 8.986 0 0 0 7.2 12.136A6.49 6.49 0 0 0 4.296 23.45'/%3E%3C/svg%3E"); }
 .kg-i-copy { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='currentColor' d='M28 10v18H10V10zm0-2H10a2 2 0 0 0-2 2v18a2 2 0 0 0 2 2h18a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2'/%3E%3Cpath fill='currentColor' d='M4 18H2V4a2 2 0 0 1 2-2h14v2H4Z'/%3E%3C/svg%3E"); }
 .kg-i-download { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='currentColor' d='M26 24v4H6v-4H4v4a2 2 0 0 0 2 2h20a2 2 0 0 0 2-2v-4Zm0-10l-1.41-1.41L17 20.17V2h-2v18.17l-7.59-7.58L6 14l10 10z'/%3E%3C/svg%3E"); }
 .kg-i-edit { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='currentColor' d='M2 26h28v2H2zM25.4 9c.8-.8.8-2 0-2.8l-3.6-3.6c-.8-.8-2-.8-2.8 0l-15 15V24h6.4zm-5-5L24 7.6l-3 3L17.4 7zM6 22v-3.6l10-10l3.6 3.6l-10 10z'/%3E%3C/svg%3E"); }
 .kg-i-error-outline { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='currentColor' d='M9 10.555L10.555 9L23 21.444L21.444 23z'/%3E%3Cpath fill='currentColor' d='M16 2A13.914 13.914 0 0 0 2 16a13.914 13.914 0 0 0 14 14a13.914 13.914 0 0 0 14-14A13.914 13.914 0 0 0 16 2m0 26a12 12 0 1 1 12-12a12.035 12.035 0 0 1-12 12'/%3E%3C/svg%3E"); }
 .kg-i-filter { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='currentColor' d='M18 28h-4a2 2 0 0 1-2-2v-7.59L4.59 11A2 2 0 0 1 4 9.59V6a2 2 0 0 1 2-2h20a2 2 0 0 1 2 2v3.59a2 2 0 0 1-.59 1.41L20 18.41V26a2 2 0 0 1-2 2M6 6v3.59l8 8V26h4v-8.41l8-8V6Z'/%3E%3C/svg%3E"); }
+.kg-i-help, .kg-dot.waiting { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='currentColor' d='M16 2a14 14 0 1 0 14 14A14 14 0 0 0 16 2m0 26a12 12 0 1 1 12-12a12 12 0 0 1-12 12'/%3E%3Ccircle cx='16' cy='23.5' r='1.5' fill='currentColor'/%3E%3Cpath fill='currentColor' d='M17 8h-1.5a4.49 4.49 0 0 0-4.5 4.5v.5h2v-.5a2.5 2.5 0 0 1 2.5-2.5H17a2.5 2.5 0 0 1 0 5h-2v4.5h2V17a4.5 4.5 0 0 0 0-9'/%3E%3C/svg%3E"); }
 .kg-i-image { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='currentColor' d='M19 14a3 3 0 1 0-3-3a3 3 0 0 0 3 3m0-4a1 1 0 1 1-1 1a1 1 0 0 1 1-1'/%3E%3Cpath fill='currentColor' d='M26 4H6a2 2 0 0 0-2 2v20a2 2 0 0 0 2 2h20a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2m0 22H6v-6l5-5l5.59 5.59a2 2 0 0 0 2.82 0L21 19l5 5Zm0-4.83l-3.59-3.59a2 2 0 0 0-2.82 0L18 19.17l-5.59-5.59a2 2 0 0 0-2.82 0L6 17.17V6h20Z'/%3E%3C/svg%3E"); }
 .kg-i-information { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='currentColor' d='M17 22v-8h-4v2h2v6h-3v2h8v-2zM16 8a1.5 1.5 0 1 0 1.5 1.5A1.5 1.5 0 0 0 16 8'/%3E%3Cpath fill='currentColor' d='M16 30a14 14 0 1 1 14-14a14 14 0 0 1-14 14m0-26a12 12 0 1 0 12 12A12 12 0 0 0 16 4'/%3E%3C/svg%3E"); }
 .kg-i-launch { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='currentColor' d='M26 28H6a2.003 2.003 0 0 1-2-2V6a2.003 2.003 0 0 1 2-2h10v2H6v20h20V16h2v10a2.003 2.003 0 0 1-2 2'/%3E%3Cpath fill='currentColor' d='M20 2v2h6.586L18 12.586L19.414 14L28 5.414V12h2V2z'/%3E%3C/svg%3E"); }
@@ -482,7 +489,7 @@ pre code { padding: 0 !important; background: none !important; font-size: 1em !i
 .kg-btn:has(> :is(.kg-i-arrow-left, .kg-i-arrow-right, .kg-i-calendar, .kg-i-checkmark, .kg-i-download, .kg-i-filter, .kg-i-image, .kg-i-list, .kg-i-redo, .kg-i-save, .kg-i-trash-can, .kg-i-undo)), :is(.kg-i-arrow-left, .kg-i-arrow-right, .kg-i-calendar, .kg-i-checkmark, .kg-i-download, .kg-i-filter, .kg-i-image, .kg-i-list, .kg-i-redo, .kg-i-save, .kg-i-trash-can, .kg-i-undo) { --ink-s: 0.125; --ink-e: 0.125; }
 .kg-btn:has(> :is(.kg-i-chevron-left)), :is(.kg-i-chevron-left) { --ink-s: 0.312; --ink-e: 0.331; }
 .kg-btn:has(> :is(.kg-i-chevron-right)), :is(.kg-i-chevron-right) { --ink-s: 0.331; --ink-e: 0.312; }
-.kg-btn:has(> :is(.kg-i-copy, .kg-i-edit, .kg-i-error-outline, .kg-i-information, .kg-i-meter, .kg-i-time)), :is(.kg-i-copy, .kg-i-edit, .kg-i-error-outline, .kg-i-information, .kg-i-meter, .kg-i-time) { --ink-s: 0.062; --ink-e: 0.062; }
+.kg-btn:has(> :is(.kg-i-cloud-offline, .kg-i-copy, .kg-i-edit, .kg-i-error-outline, .kg-i-help, .kg-i-information, .kg-i-meter, .kg-i-time)), :is(.kg-i-cloud-offline, .kg-i-copy, .kg-i-edit, .kg-i-error-outline, .kg-i-help, .kg-i-information, .kg-i-meter, .kg-i-time) { --ink-s: 0.062; --ink-e: 0.062; }
 .kg-btn:has(> :is(.kg-i-launch)), :is(.kg-i-launch) { --ink-s: 0.125; --ink-e: 0.062; }
 .kg-btn:has(> :is(.kg-i-play)), :is(.kg-i-play) { --ink-s: 0.188; --ink-e: 0.125; }
 .kg-btn:has(> :is(.kg-i-renew)), :is(.kg-i-renew) { --ink-s: 0.094; --ink-e: 0.094; }

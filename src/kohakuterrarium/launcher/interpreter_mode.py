@@ -34,7 +34,11 @@ def requested(argv: list[str]) -> bool:
 
 
 def activate_release(site_packages: str) -> None:
-    """Redirect framework imports to a release tree, keeping launcher modules."""
+    """Redirect framework imports to a release tree, keeping launcher modules.
+
+    Child processes find the same when ``PYTHONPATH`` already names the release: they
+    read none of its ``.pth`` files.
+    """
     if site_packages in sys.path:
         sys.path.remove(site_packages)
     sys.path.insert(0, site_packages)
@@ -45,6 +49,7 @@ def activate_release(site_packages: str) -> None:
     sys.path[1:] = release_paths + [
         entry for entry in sys.path[1:] if entry in previous
     ]
+    _export(release_paths, site_packages)
     activate_package_deps(site_packages)
     for name in list(sys.modules):
         if name == "kohakuterrarium" or (
@@ -70,11 +75,15 @@ def activate_package_deps(release_site: str) -> None:
         site.addsitedir(str(deps))
         active += [str(deps), *(entry for entry in sys.path if entry not in before)]
     sys.path[:] = _after_release(sys.path, active, release_site)
+    _export([str(deps) for deps in deps_dirs], release_site)
 
+
+def _export(block: list[str], release_site: str) -> None:
+    """Put ``block`` behind the release in ``PYTHONPATH``, if that names the release."""
     exported = os.environ.get("PYTHONPATH", "").split(os.pathsep)
     if any(_is_within(entry, release_site) for entry in exported):
         os.environ["PYTHONPATH"] = os.pathsep.join(
-            _after_release(exported, [str(deps) for deps in deps_dirs], release_site)
+            _after_release(exported, block, release_site)
         )
 
 

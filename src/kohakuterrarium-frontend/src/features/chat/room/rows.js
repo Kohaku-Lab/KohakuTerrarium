@@ -21,6 +21,12 @@ export const messageId = (row) => row?.message_id || row?.id || ""
 /** Whether the user wrote it: only creatures have a sender id. */
 export const isMine = (row) => row?.sender === "human" && !row.senderId
 
+/** The machine the creature `name` of `session` is on, "" for one that is not in it now. */
+export function machineOfSender(session, name) {
+  const creature = (session?.creatures || []).find((one) => one.name === name)
+  return creature ? creature.home_node || session.home_node || "_host" : ""
+}
+
 const timeOf = (row) => Date.parse(row?.timestamp || "") || 0
 const dayOf = (ms) => new Date(ms).toDateString()
 

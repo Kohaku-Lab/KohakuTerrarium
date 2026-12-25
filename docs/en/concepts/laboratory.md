@@ -269,6 +269,10 @@ node carry out its part. It answers a node only for the creatures that node runs
 A graph on one node asks the host only before it starts a creature, because one
 may be starting on another node.
 
+`/fork` asks the host too (`studio.fork`), wherever it was typed. The host has a copy
+of every part, so it copies the whole team, and the new session is on its computer. A
+session that is all on the host is copied where it runs.
+
 - While a node that a change needs is away, nothing changes and the answer says
   since when. It is not carried out later either. A `group_send` message waits.
 - When a creature is removed while the node of one of its children is away, that
@@ -298,7 +302,7 @@ is exactly one writer per session file. All events the creature
 generates land in that file first.
 
 At the moment the worker attaches the store, it also installs a
-**`SessionEventTee`** (`session/sync.py`). The tee:
+**`SessionEventTee`** (`session/sync/send.py`). The tee:
 
 1. Synchronously snapshots the store's `meta` and enqueues it as the
    first wire message.

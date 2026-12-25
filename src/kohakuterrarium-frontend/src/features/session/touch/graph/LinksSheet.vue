@@ -21,12 +21,13 @@
           <span class="flex-1 min-w-0 break-words text-[15.5px] leading-[21px] text-warm-800 dark:text-warm-100"
             >→ {{ other.name }}<span v-if="!waits && wireWaits(other)" class="block text-[13px] leading-[19px] text-warm-600 dark:text-warm-400">{{ wireWaits(other) }}</span></span
           >
-          <button type="button" class="kt-choice" :aria-pressed="!!wireTo(other)" :disabled="!!working || !!wireWaits(other)" :data-test="`links-wire-${other.name}`" @click="setWire(other)"><span :class="[wireTo(other) ? 'i-carbon-checkmark' : 'i-carbon-add', working === `wire:${other.id}` ? 'animate-pulse' : '']" />{{ t("touch.graph.gets") }}</button>
+          <button type="button" class="kt-choice" :aria-pressed="!!wireTo(other)" :disabled="!!working || !!wireWaits(other)" :data-test="`links-wire-${other.name}`" :data-control="wireTo(other) ? null : `graph.gets:${other.name}`" @click="setWire(other)"><span :class="[wireTo(other) ? 'i-carbon-checkmark' : 'i-carbon-add', working === `wire:${other.id}` ? 'animate-pulse' : '']" />{{ t("touch.graph.gets") }}</button>
         </div>
       </template>
       <template v-if="isCreature">
         <h3 :class="CAP" class="!pt-4">{{ t("graph.section.lineage") }}</h3>
         <p :class="NOTE" class="!pt-0" data-test="links-maker">{{ maker ? t("graph.team.madeBy", { name: maker.name }) : t("graph.team.addedByUser") }}</p>
+        <p v-if="item.budOf" :class="NOTE" class="!pt-0">{{ t("budding.cameOutOf", { name: item.budOf.name }) }}</p>
         <SpawnLimits touch :actions="actions" :creature="item" />
       </template>
       <template v-else>

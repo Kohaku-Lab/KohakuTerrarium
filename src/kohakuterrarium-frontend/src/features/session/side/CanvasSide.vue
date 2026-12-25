@@ -16,17 +16,17 @@
         <span class="i-carbon-chevron-down shrink-0 kt-text-micro text-warm-400" />
       </button>
       <span v-else class="canvas-title-text px-2">{{ v2t("side.canvas.title") }}</span>
-      <button v-if="version" type="button" class="canvas-version" :class="{ 'canvas-version-old': older }" :aria-expanded="menu === 'versions'" data-test="canvas-versions" @click="toggle('versions')">{{ t("pearl.version", { n: version.number }) }}</button>
+      <button v-if="version" type="button" class="canvas-version" :class="{ 'canvas-version-old': older }" :aria-expanded="menu === 'versions'" data-test="canvas-versions" data-control="canvas.versions" @click="toggle('versions')">{{ t("pearl.version", { n: version.number }) }}</button>
       <span v-if="active?.draft" class="canvas-draft" data-test="canvas-draft">{{ t("pearl.writing", { size: formatBytes(active.draft.chars) }) }}</span>
       <span class="flex-1" />
-      <button v-if="canPoint" type="button" class="canvas-btn canvas-point" :class="{ 'canvas-btn-on': pointing }" :title="t('pearl.point.title')" :aria-label="t('pearl.point.title')" :aria-pressed="pointing" data-test="canvas-point" @click="togglePointing">
+      <button v-if="canPoint" type="button" class="canvas-btn canvas-point" :class="{ 'canvas-btn-on': pointing }" :title="t('pearl.point.title')" :aria-label="t('pearl.point.title')" :aria-pressed="pointing" data-test="canvas-point" data-control="canvas.point" @click="togglePointing">
         <span class="i-carbon-touch-1" /><span class="canvas-point-text">{{ t("pearl.point.title") }}</span>
       </button>
       <TextSizeButton v-if="hasText" place="canvas" class="w-7 h-7 rounded-md text-warm-500 hover:bg-warm-500/14" />
       <button v-if="canEdit" type="button" class="canvas-btn" :title="t('pearl.edit')" :aria-label="t('pearl.edit')" data-test="canvas-edit" @click="edit"><span class="i-carbon-edit" /></button>
       <button v-if="hasSource" type="button" class="canvas-btn" :class="{ 'canvas-btn-on': source }" :title="sourceLabel" :aria-label="sourceLabel" :aria-pressed="source" data-test="canvas-source" @click="toggleSource"><span class="i-carbon-code" /></button>
       <button v-if="actions.length" type="button" class="canvas-btn" :title="t('pearl.more')" :aria-label="t('pearl.more')" :aria-expanded="menu === 'more'" data-test="canvas-more" @click="toggle('more')"><span class="i-carbon-overflow-menu-horizontal" /></button>
-      <button v-if="alone?.hasSession.value" type="button" class="canvas-btn canvas-session" :disabled="alone.opening.value" :title="t('pearl.openSession')" :aria-label="t('pearl.openSession')" data-test="canvas-session" @click="alone.openSession()">
+      <button v-if="alone?.hasSession.value" type="button" class="canvas-btn canvas-session" :disabled="alone.opening.value" :title="t('pearl.openSession')" :aria-label="t('pearl.openSession')" data-test="canvas-session" data-control="canvas.session" @click="alone.openSession()">
         <span class="i-carbon-chat" /><span class="canvas-point-text">{{ t(alone.opening.value ? "pearl.list.opening" : "pearl.openSession") }}</span>
       </button>
       <button v-else-if="!alone && active?.pearl" type="button" class="canvas-btn" :title="t('pearl.alone')" :aria-label="t('pearl.alone')" data-test="canvas-alone" @click="canvas.openAlone(active.pearl)"><span class="i-carbon-launch" /></button>
@@ -45,7 +45,7 @@
       <b class="kt-text-body font-medium text-warm-700 dark:text-warm-200">{{ t("pearl.empty") }}</b>
       <span class="kt-text-caption text-warm-500">{{ t("pearl.what") }} {{ t("pearl.emptyHint") }}</span>
     </div>
-    <div v-else class="flex-1 min-h-0">
+    <div v-else class="flex-1 min-h-0" :data-control="pointing ? 'canvas.page' : null">
       <PearlEditor v-if="editing" :key="active.key" :pearl="active.pearl" />
       <PearlViewer v-else-if="active.pearl" :key="active.key" ref="viewer" :pearl="active.pearl" :version="version" :source="source" :compare="comparing && older" :pointing="pointing" @pointed="pointed" />
       <DraftViewer v-else-if="active.draft" :key="`${active.key}:${active.draft.index}`" :draft="active.draft" />

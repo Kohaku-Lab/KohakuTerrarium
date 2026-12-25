@@ -1,7 +1,7 @@
 # builtins/user_commands/
 
 The slash commands. One command per file, registered with `@register_user_command(name)`
-(`registry.py`). `/drives`, `/spawn` and `/unsent` act on a whole graph and are in
+(`registry.py`). `/bud`, `/give-back`, `/drives`, `/spawn` and `/unsent` act on a whole graph and are in
 `terrarium/commands/`.
 
 | Command | Purpose |

@@ -135,10 +135,11 @@ const lineageDescription = computed(() => {
   return ""
 })
 
-const STATUSES = ["running", "paused", "completed", "crashed", "error"]
+const STATUSES = ["running", "completed", "crashed", "error"]
 const statusText = computed(() => {
   if (detail.standing) return t(`lab.history.status.${detail.standing}`)
   const status = summary.value.status
+  if (status === "paused") return t("common.status.stopped")
   return STATUSES.includes(status) ? t(`sessionViewer.status.${status}`) : status || "—"
 })
 

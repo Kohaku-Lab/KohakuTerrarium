@@ -7,9 +7,17 @@ from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.errors import InvalidRequestError, KTError
 from kohakuterrarium.llm.profiles import login_consent
-from kohakuterrarium.studio.setup import approvals, readiness, start, state, view
+from kohakuterrarium.studio.setup import (
+    approvals,
+    offers,
+    readiness,
+    start,
+    state,
+    view,
+)
 from kohakuterrarium.studio.setup.connect.request import ConnectRequest
 from kohakuterrarium.studio.setup.detect import Sources, find_sources
+from kohakuterrarium.studio.setup.problems import SetupProblem
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 
@@ -103,6 +111,29 @@ class SetupFlow:
     def chosen_start(self) -> str:
         """How this first run begins when the user has said so already, or empty."""
         return state.load().start if self.fresh() else ""
+
+    async def offers(
+        self, lang: str = "en", *, user_id: int | None = None
+    ) -> list[dict[str, Any]]:
+        """The recommended packages worth a word to this user, until taken or put away."""
+
+        def shown() -> list[dict[str, Any]]:
+            return [offer.view(lang) for offer in offers.waiting(user_id=user_id)]
+
+        return await asyncio.to_thread(shown)
+
+    async def take(self, package: str, lang: str = "en") -> dict[str, Any]:
+        """Install a recommended package: ``offer`` as it is then, and ``problem``."""
+        try:
+            offer = await offers.take(package)
+        except SetupProblem as failed:
+            return {"offer": None, "problem": failed.problem.view(lang)}
+        shown = await asyncio.to_thread(offer.view, lang)
+        return {"offer": shown, "problem": None}
+
+    def put_away(self, package: str, *, user_id: int | None = None) -> None:
+        """Do not mention a recommended package to this user again."""
+        offers.put_away(package, user_id=user_id)
 
     def way_back(self, lang: str) -> str:
         """One line that leads back to the demo; empty without one, or with a model."""

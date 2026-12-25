@@ -3,8 +3,6 @@
 from typing import Any
 
 from kohakuterrarium.core.jobs.job import running_jobs
-from kohakuterrarium.modules.user_command.base import UserCommandResult
-from kohakuterrarium.session.command_answers import keep_answer
 from kohakuterrarium.terrarium.service.node.registry import node_op
 from kohakuterrarium.terrarium.spawn.cut_off import take_back
 from kohakuterrarium.utils.logging import get_logger
@@ -66,15 +64,6 @@ async def message_subagent(
 ) -> dict[str, Any]:
     """Message a running sub-agent or continue a user-side thread."""
     return await service.send_to_subagent(creature_id, name, content, job_id=job_id)
-
-
-@node_op("creatures.keep_answer")
-async def keep_command_answer(
-    service: Any, *, creature_id: str, line: str, output: str, error: str | None
-) -> str:
-    """Record what a command typed at a creature was answered elsewhere; its id."""
-    agent = service.engine.get_creature(creature_id).agent
-    return keep_answer(agent, line, UserCommandResult(output=output, error=error))
 
 
 @node_op("creatures.mcp_connections")

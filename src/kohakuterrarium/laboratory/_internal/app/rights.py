@@ -89,6 +89,7 @@ _TABLE: dict[str, dict[str, dict[str, Rule]]] = {
             ),
             always,
         ),
+        "studio.fork": {"team": always},
         "terrarium.broadcast": _CHANNELS,
         "terrarium.group": dict.fromkeys(
             (

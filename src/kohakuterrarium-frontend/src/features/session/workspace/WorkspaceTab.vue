@@ -82,9 +82,9 @@ function setChat(open) {
   writeLocalPref(key("chat"), open ? "1" : "0")
 }
 
-function onOpenFile(path) {
+function onOpenFile(path, node) {
   only.value = "editor"
-  editorEl.value?.openFile(path)
+  editorEl.value?.openFile(path, node)
 }
 
 function onOpenDiff(diff) {

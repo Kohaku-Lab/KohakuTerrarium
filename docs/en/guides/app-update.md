@@ -168,6 +168,17 @@ Set it in **Settings → Version and updates → Automatic updates**.
 Side-by-side installs keep prior versions on disk. Rollback rewrites
 the pointer to the most-recent non-active version. No re-download.
 
+Going back lasts. The app does not bring the version you left again by itself, neither with its own
+release nor with `auto-on-launch`; a newer one comes as usual, and **Update** or `kt self-update` installs
+the one you left whenever you ask for it. If a version is pinned, the app brings no other.
+
+From 3.x back to 2.x, KT opens your conversations as 2.x left them: 3.0 keeps its own copy of each in a
+newer format. What was said and done in 3.x is there again once you return, and what you add to an old
+conversation in 2.x becomes a conversation of its own then. A conversation begun in 3.x is listed in 2.x
+but does not open there; its file stays untouched. Settings, keys and accounts stay. 2.x does
+not know accounts that may only use some folders: there they can use all folders and run
+commands. Where there are such accounts, the page and `kt self-update --rollback` say how many.
+
 ```
 kt self-update --rollback
 ```

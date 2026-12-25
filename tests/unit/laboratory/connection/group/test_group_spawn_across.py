@@ -40,7 +40,7 @@ from kohakuterrarium.terrarium.tools.lifecycle import (
 )
 from kohakuterrarium.terrarium.tools.permission import own_ids
 from kohakuterrarium.terrarium.tools.send import GroupSendTool
-from kohakuterrarium.terrarium.tools.spawn import GroupAddNodeTool
+from kohakuterrarium.terrarium.tools.spawn.spawn import GroupAddNodeTool
 from kohakuterrarium.terrarium.tools.status import GroupStatusTool
 from tests.helpers.machines.two_workers import read_by, team_of_two, two_workers
 from tests.helpers.waiting import wait_until

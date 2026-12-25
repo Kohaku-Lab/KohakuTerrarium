@@ -597,7 +597,8 @@ async def resume_cluster(
     roster: tuple = ()
     if callable(list_creatures):
         try:
-            roster = tuple(await list_creatures())
+            nodes = {node for _sid, _meta, node in resumed.values()}
+            roster = tuple(await list_creatures(nodes=nodes))
         except asyncio.CancelledError as exc:
             rollback_errors = await rollback_cluster_resume(
                 service,

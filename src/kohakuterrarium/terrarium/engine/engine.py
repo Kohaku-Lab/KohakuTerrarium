@@ -58,6 +58,7 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.open import finish_owned, open_owned_store
 from kohakuterrarium.terrarium.attention.settings import watch_attention_settings
 from kohakuterrarium.terrarium.attention.watch import look_again
+from kohakuterrarium.terrarium.budding.asked import BudAsked
 from kohakuterrarium.terrarium.channels.rename import rename_live_channel
 from kohakuterrarium.terrarium.creature.host import (
     Creature,
@@ -108,6 +109,8 @@ from kohakuterrarium.terrarium.spawn.host_settings import HostSettings
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.config import TerrariumConfig
 
+_bud = deferred("kohakuterrarium.terrarium.budding.bud:bud")
+_give_back = deferred("kohakuterrarium.terrarium.budding.give_back:give_back")
 _creature_info = deferred("kohakuterrarium.terrarium.creature.info:creature_info")
 _pearls_of = deferred("kohakuterrarium.terrarium.creature.team_pearls:pearls_of")
 
@@ -556,6 +559,24 @@ class Terrarium:
         """Undo the add of ``creature``, unless it was removed meanwhile."""
         if creature.creature_id in self:
             await self.remove_creature(creature, split=False)
+
+    async def bud(
+        self, creature: CreatureRef, asked: BudAsked | None = None, **how: Any
+    ) -> Creature:
+        """Make a second creature out of ``creature``, which goes on undisturbed.
+
+        The bud has its settings and its conversation up to now, or up to the end of
+        ``turn``, and is in the same graph. ``asked`` or the fields of a
+        :class:`BudAsked` as keywords say how it shall be. It needs a session.
+        """
+        return await _bud(self, self._creature(creature), asked or BudAsked(**how))
+
+    async def give_back(self, creature: CreatureRef) -> Creature:
+        """Have a bud write its original what it learned; returns the original.
+
+        The bud is removed after that turn.
+        """
+        return await _give_back(self, self._creature(creature))
 
     async def settle(self, creature: CreatureRef) -> None:
         """Give an added creature the settings it waits for, and record that it has them."""

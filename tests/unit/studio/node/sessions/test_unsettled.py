@@ -22,7 +22,7 @@ from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
 from kohakuterrarium.terrarium.commands.spawn import SpawnCommand
 from kohakuterrarium.terrarium.config import CreatureConfig
 from kohakuterrarium.terrarium.session.observers import observe_session_stores
-from kohakuterrarium.terrarium.tools.spawn import GroupAddNodeTool
+from kohakuterrarium.terrarium.tools.spawn.spawn import GroupAddNodeTool
 from tests.unit.studio.sessions.conftest import creature_dir, scripted  # noqa: F401
 
 

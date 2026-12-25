@@ -10,6 +10,9 @@ export const DROPPED_REFERENCE = "ktDroppedReference"
 // Where the page around a chat provides {offered(), busy, from({turn, branch, agent})}: to go on
 // from an answer in a new session.
 export const CONTINUE_APART = "ktContinueApart"
+// Where a running session provides {offered(agent), from({turn, branch, agent, answer})}: the
+// creature becomes two, the second one knowing everything up to that answer.
+export const BECOME_TWO = "ktBecomeTwo"
 
 export function provideMessageActions(actions) {
   provide(MESSAGE_ACTIONS_KEY, actions)

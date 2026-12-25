@@ -43,6 +43,14 @@ def test_every_sentence_has_its_values_in_every_language():
             assert _fields(other) <= _fields(text), (text, other)
 
 
+def test_a_sentence_is_not_taken_for_another_with_the_same_beginning():
+    """What the shorter sentence lets stand for a name would be left in English."""
+    told = "quarry: github.com has no such repository, or it is private.\nGit clone failed: no"
+    assert "such repository" not in translated(told, "zh-TW")
+    assert "github.com" in translated(told, "zh-TW")
+    assert "kohaku.yaml" in translated("/my work/x has no kohaku.yaml", "zh-TW")
+
+
 def _written(node):
     """The sentence of a literal, with stand-ins for its values; None for another node."""
     if isinstance(node, ast.Constant) and isinstance(node.value, str):

@@ -13,7 +13,13 @@ Switching versions redraws the whole transcript on the chosen branch.
 
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.terminal.ktui.remote.absence import absence_of
+from kohakuterrarium.terminal.ktui.view.drawn import Recorded
+from kohakuterrarium.terminal.ktui.notices import EDIT, tell_about
+from kohakuterrarium.terminal.ktui.remote.errors import RemoteError
+from kohakuterrarium.terminal.ktui.pages.graph.budding import bud_of
 from kohakuterrarium.terminal.ktui.history.replay import draw, draw_above
+from kohakuterrarium.terminal.ktui.view.calls.tool_bodies import MediaPlace
 from kohakuterrarium.terminal.ktui.history.spent import Usage
 from kohakuterrarium.terminal.ktui.history.turns import (
     ALL_TURNS,
@@ -25,10 +31,6 @@ from kohakuterrarium.terminal.ktui.history.turns import (
     shown_branches,
     versions_at,
 )
-from kohakuterrarium.terminal.ktui.notices import EDIT, tell_about
-from kohakuterrarium.terminal.ktui.remote.absence import absence_of
-from kohakuterrarium.terminal.ktui.remote.errors import RemoteError
-from kohakuterrarium.terminal.ktui.view.drawn import Recorded
 from kohakuterrarium.terminal.ktui.words import say
 from kohakuterrarium.utils.logging import get_logger
 
@@ -115,6 +117,15 @@ class MessageActions:
             self._redraw(entry, turns=2 * more, running=is_open(entry.agent))
         finally:
             self._loading.discard(cid)
+
+    def begin_as_recorded(self, entry: "Entry") -> None:
+        """Show what a bud that joined while ktui runs knows, once it has its record."""
+        store, view = getattr(entry.agent, "session_store", None), entry.view
+        if view.saved or store is None or not bud_of(entry.creature):
+            return
+        view.saved = True
+        view.media = MediaPlace(session_path=store.path)
+        self._redraw(entry, running=is_open(entry.agent))
 
     def _there(self, entry: "Entry") -> bool:
         """Whether the creature's machine can be asked; says so when it is away."""

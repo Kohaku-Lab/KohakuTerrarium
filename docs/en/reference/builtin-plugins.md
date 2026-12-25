@@ -362,7 +362,7 @@ Implementation: `src/kohakuterrarium/builtins/plugins/budget/plugin.py`.
 | `turn_budget` | `[soft, hard]` ints or null | null | Cap on LLM turns. Soft = warn; hard = block. With hard `0` nothing is blocked and the warning repeats every `soft` turns; the same holds for the other axes. |
 | `tool_call_budget` | `[soft, hard]` ints or null | null | Cap on total tool calls. |
 | `walltime_budget` | `[soft, hard]` seconds or null | null | Cap on the seconds spent in model calls; tools and waits for approval do not count. |
-| `cost_budget` | `{soft, hard}` or `[soft, hard]` in US dollars, or null | null | What the session may cost, sub-agents and compaction included. At hard the turn ends. |
+| `cost_budget` | `{soft, hard}` or `[soft, hard]` in US dollars, or null | null | What the session may cost, sub-agents, `/btw` and compaction included. At hard the turn ends. |
 
 At the soft number of an axis the model reads a reminder beside its newest message. At
 the hard one every further tool call and sub-agent is refused with a message that names

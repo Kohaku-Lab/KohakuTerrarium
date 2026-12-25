@@ -18,6 +18,8 @@ _PREFIX = ".part-"
 _RUNS = "-runs"
 # In the metadata of a part: the session it belongs to, and the machine it is from.
 PART_KEY = "part_of"
+# In that: seconds that the clock of the machine was ahead of the one of the host.
+AHEAD_KEY = "clock_ahead"
 # Set once the machine has sent everything.
 COMPLETE_KEY = "part_complete"
 
@@ -80,6 +82,7 @@ def complete_parts(folder: Path) -> list[str]:
 
 
 __all__ = [
+    "AHEAD_KEY",
     "COMPLETE_KEY",
     "PARTS_FOLDER",
     "PART_KEY",

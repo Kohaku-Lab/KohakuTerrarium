@@ -810,6 +810,8 @@ class RemoteTerrariumService(
                     "language": language,
                     "typed": typed,
                 },
+                # It may copy the sessions of a whole team.
+                timeout=TURN_REQUEST_TIMEOUT,
             )
         )
         return body

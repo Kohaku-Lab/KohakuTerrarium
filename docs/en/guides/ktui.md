@@ -41,6 +41,9 @@ that server has, its [other machines](laboratory.md) included; each session name
 
 `alt+1` to `alt+5` go to a page, `esc` goes back.
 
+The first time you open Graph, Work or `ctrl+k`, a line above the input says what to press, a few steps, with the real
+keys. `alt+l` or leaving the page ends it, and it does not come back by itself. `/lesson` shows one again.
+
 **On a Mac**, `alt` is the Option key, and the terminal has to pass it on. As it comes, Terminal writes a
 sign such as `™` instead, and `alt` with an arrow is the arrow alone. In Terminal tick **Settings > Profiles >
 Keyboard > Use Option as Meta Key**; in iTerm2 set **Settings > Profiles > Keys > Left Option key** to
@@ -93,6 +96,7 @@ than 15 minutes.
 | `ctrl+z` | On Linux and macOS: put KT aside; `fg` brings it back. |
 | `ctrl+c` | Clear the draft, otherwise stop at once, otherwise close the open dialog. Twice when there is nothing of that: leave. |
 | `ctrl+d` | Leave, in an empty input. |
+| `alt+l` | End the short lesson above the input. |
 
 The last line of the screen shows the keys that work where you are. `F1` lists all of them.
 
@@ -172,6 +176,7 @@ On the Graph page, the arrow keys move over the creatures, the channels and wher
 | `s`, `l` | The creature sends to the channel or listens to it, or no longer. |
 | `n`, `a` | A new channel, on which everyone sends and listens at first; a new creature. |
 | `m`, `b`, `t` | The creature's model; whether it asks before changes; stop it or start it again. |
+| `d`, `g` | The creature [becomes two](become-two.md); one that came out of another gives back what it learned and leaves. |
 | `e` | Change the channel and when its messages are read; on a crossing, when this creature reads them there; on a creature, how many it may spawn. |
 | `x` | Remove the creature or the channel. |
 | `i` | Invite an agent from outside KT, a [Symbiont](symbionts.md). |
@@ -215,7 +220,8 @@ Besides the [commands every interface has](../reference/builtins.md#user-command
 | --- | --- |
 | `/agents` | Creatures, sub-agents, jobs and approvals. |
 | `/config` | The settings. |
-| `/setup`, `/login <provider>` | Connect a model; sign in to a provider. What you send before a model is connected waits; if you leave first, it is there as "not sent" when you resume the session. |
+| `/setup`, `/login <provider>` | Connect a model, or install the packages KT recommends (`kt-biome`); sign in to a provider. What you send before a model is connected waits; if you leave first, it is there as "not sent" when you resume the session. |
+| `/lesson [work\|graph\|palette]` | Show how the Work page, the Graph page or `ctrl+k` works, by doing it. |
 | `/theme`, `/renderer` | Colours and layout, remembered. `/theme auto` follows the terminal. |
 | `/new` | Start another creature or a team in a session of its own. |
 | `/look` | Another picture for this creature. The Graph page shows it; `p` there changes that of the selected creature. |

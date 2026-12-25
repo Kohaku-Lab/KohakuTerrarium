@@ -46,6 +46,10 @@ class LiveReadView(EventReadMixin):
         self.path = store.path
         self.unsaved_since = store.unsaved_since
         self._keys = scan_keys(store.events)
+        # The keys of the buds, whose history begins with rows of another name.
+        self._inherited = {
+            bud: scan_keys(store.events, f"{bud}:e") for bud in store.own_starts()
+        }
         self._meta = dict(read_prefix(store.meta, what="meta key"))
         self._rollups = list(read_prefix(store.turn_rollup, what="turn rollup row"))
         chosen = [k for k in scan_keys(store.state) if key_text(k).endswith(_CHOSEN)]
@@ -90,9 +94,19 @@ class LiveReadView(EventReadMixin):
         if strict:
             raise NotImplementedError("strict event reads run on the store itself")
         prefix = f"{agent}:e".encode("utf-8")
+        if agent in self._inherited:
+            keys = self._inherited[agent]
+            yield from self._newer(self._read(keys, 0, len(keys)), since_event_id)
+            return
         at = bisect_left(self._sorted_keys, prefix)
         end = bisect_left(self._sorted_keys, prefix + _AFTER)
-        for key, event in self._read(self._keys, at, end):
+        yield from self._newer(self._read(self._keys, at, end), since_event_id)
+
+    @staticmethod
+    def _newer(
+        rows: Iterator[tuple[Any, dict]], since_event_id: int | None
+    ) -> Iterator[tuple[Any, dict]]:
+        for key, event in rows:
             if since_event_id is not None:
                 eid = event.get("event_id") if isinstance(event, dict) else None
                 if not isinstance(eid, int) or eid <= since_event_id:

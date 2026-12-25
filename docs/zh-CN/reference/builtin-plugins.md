@@ -241,7 +241,7 @@ plugins:
 | `turn_budget` | `[soft, hard]` ints 或 null | null | LLM 轮次数上限。soft = 警告；hard = 阻挡。hard 为 `0` 时不阻挡，每 `soft` 个轮次再警告一次；其他轴也一样。 |
 | `tool_call_budget` | `[soft, hard]` ints 或 null | null | 总工具调用数上限。 |
 | `walltime_budget` | `[soft, hard]` 秒 或 null | null | 模型调用所花秒数的上限；不含工具与等待审批的时间。 |
-| `cost_budget` | `{soft, hard}` 或 `[soft, hard]` 美元，或 null | null | 会话可以花的钱，含子代理与压缩。到 hard 时这一轮结束。 |
+| `cost_budget` | `{soft, hard}` 或 `[soft, hard]` 美元，或 null | null | 会话可以花的钱，含子代理、`/btw` 与压缩。到 hard 时这一轮结束。 |
 
 到达一个轴的 soft 时，模型会在最新的消息旁边读到提醒。到达 hard 之后，每个工具调用和子代理都会被拒绝，消息会说是哪个轴；模型就用手上有的东西回答，它仍然可以被询问。同一个回答里的调用是一起开始的，所以只要第一个还有额度，就会全部运行。
 

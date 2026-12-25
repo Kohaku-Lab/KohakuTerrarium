@@ -21,7 +21,10 @@ router = Router()
 
 
 def node_state(node: HostNode | None) -> dict[str, Any]:
-    """What a page shows of ``node``; ``since`` is a time of day in seconds."""
+    """What a page shows of ``node``; ``since`` is a time of day in seconds.
+
+    One that ``hangs`` is busy for so long that it may never answer again.
+    """
     if not isinstance(node, ApartNode):
         return {"separate": False, "state": READY}
     status = node.keeper.status
@@ -33,6 +36,7 @@ def node_state(node: HostNode | None) -> dict[str, Any]:
         "exit_code": status.exit_code,
         "next_try": status.next_try and int(status.next_try),
         "left_out": [Path(path).stem for path in status.left_out],
+        "hangs": status.hangs,
     }
 
 

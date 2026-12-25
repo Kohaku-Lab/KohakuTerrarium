@@ -12,6 +12,8 @@ raising/
 ├── needs.py         what it needs from its user: the ${VAR} in its config
 ├── from_session.py  a creature or a team made of a running session
 ├── ops.py           the node operations the API calls
+├── facts/           what can be told of it: every trial with its cost (trials), what the
+│                    loaded one reads each time and one call of a tool (trial), its skills
 └── keeper/          desk (what its tools do), tools, offers (what a creature can be given),
                      ordered and within (what runs without a question),
                      creature/ (config and prompt of the keeper)
@@ -47,6 +49,15 @@ raising/
 - A generation is kept in `.generations/` of the creature: when the keeper has answered,
   and what the user wrote into the files before the next request, comparison or going back.
   `before` of `look` is the one the keeper found. A file that did not change is stored once.
+- `Generations.changed` tells what differs between any two generations, the present state
+  among them; without the other one, between a generation and the one before it.
+- The size of a part is counted on the loaded trial, a plugin only there. What a tool,
+  sub-agent or trigger of the shelf would add is in `studio/catalog/sizes.py`; the hooks of
+  a plugin are read from its source by `studio/catalog/plugin_steps.py`.
+- A tool that the user tries runs in the executor of the trial, with its plugins, limits and
+  folder. The gate asks as it does for the creature. Nothing of it enters the conversation.
+- `trials_of` reads the saved files, in the process of the server. An ended trial of a
+  creature that got another name later is found by the name it had.
 - Going back makes a new generation, so nothing is lost; the keeper hears of it once.
 - What is compared runs from a copy (`<studio>/compared/`) without its triggers, in a copy
   of the folder of the trial. A folder over 200 MB or 5000 files is not copied: both work

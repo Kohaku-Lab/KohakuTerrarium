@@ -865,6 +865,10 @@ async def test_the_first_start_without_a_model(monkeypatch, tmp_path) -> None:
         with fake_model_server() as server, real_llm_providers():
             server.reply = "hello from the server"
             run = asyncio.create_task(shell.run())
+            await _until(lambda: "What would you like first?" in screen(), "the ways")
+            await _until(lambda: "A Gems that looks" in screen(), "both of them")
+            await _settled()
+            app.inject({"key": "enter"})
             await _until(lambda: "Connect a model · No key" in screen(), "the offer")
             await _until(lambda: "My own server or" in screen(), "the open list")
             app.inject({"key": "esc"})

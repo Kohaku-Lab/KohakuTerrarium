@@ -2,14 +2,14 @@
   <div v-if="error" class="kt-v2-b rounded-lg border border-coral/30 bg-coral/10 px-3 py-2 kt-text-body text-coral-shadow dark:text-coral-light" role="alert">{{ error }}</div>
   <SettingsGroup v-if="value" data-place="computer-browser" :title="t('browser.title')" :description="t('browser.hint')">
     <SettingsRow :title="t('browser.open')" :hint="t('browser.open.hint')" :status="value.open && !ready && !going ? t('browser.open.missing') : ''" tone="warn" inline>
-      <el-switch :model-value="value.open" :disabled="busy" :aria-label="t('browser.open')" data-option="browser" @change="run(() => browserAPI.save(node, $event))" />
+      <el-switch :model-value="value.open" :disabled="busy" :aria-label="t('browser.open')" :data-control="value.open ? null : 'browser.switch'" data-option="browser" @change="run(() => browserAPI.save(node, $event))" />
     </SettingsRow>
     <SettingsRow :title="t('browser.program')" :status="programText" :tone="programTone" data-test="browser-program">
       <el-select v-if="ready && program.there?.length > 1" :model-value="taken" size="small" class="!w-40" :disabled="busy || logins.signing_in" :aria-label="t('browser.program.use')" data-option="program" @change="run(() => browserAPI.use(node, $event))">
         <el-option v-for="name in program.there" :key="name" :value="name" :label="NAMES[name]" />
       </el-select>
       <KButton v-if="program.fetched && !going" size="sm" variant="ghost" :disabled="busy" data-action="remove" @click="run(() => browserAPI.remove(node))">{{ t("browser.program.remove") }}</KButton>
-      <KButton v-for="one in offers" :key="one.key" size="sm" :variant="one.first ? 'primary' : 'secondary'" :disabled="busy" :data-action="one.key" @click="fetchIt(one.chromium)">{{ one.label }}</KButton>
+      <KButton v-for="one in offers" :key="one.key" size="sm" :variant="one.first ? 'primary' : 'secondary'" :disabled="busy" :data-control="one.first ? 'browser.program' : null" :data-action="one.key" @click="fetchIt(one.chromium)">{{ one.label }}</KButton>
     </SettingsRow>
     <SettingsRow v-if="ready || logins.used" :title="t('browser.logins')" :hint="t('browser.logins.hint')" :status="loginsText" :tone="logins.elsewhere?.length ? 'warn' : signedIn ? 'ok' : 'muted'" data-test="browser-logins">
       <el-popconfirm v-if="logins.used" :title="t('browser.logins.empty.confirm')" width="280" @confirm="run(() => browserAPI.empty(node))">
@@ -18,8 +18,8 @@
         </template>
       </el-popconfirm>
       <KButton v-if="logins.signing_in" size="sm" variant="primary" :disabled="busy" data-action="signed-in" @click="run(() => browserAPI.signedIn(node))">{{ t("browser.logins.done") }}</KButton>
-      <KButton v-else-if="ready && logins.window" size="sm" :disabled="busy" data-action="sign-in" @click="run(() => browserAPI.signIn(node))">{{ t("browser.logins.signIn") }}</KButton>
-      <KButton v-if="ready && !logins.signing_in && !here" size="sm" data-action="sign-in-here" @click="here = true">{{ t("browser.logins.here") }}</KButton>
+      <KButton v-else-if="ready && logins.window" size="sm" :disabled="busy" data-action="sign-in" data-control="browser.sign-in" @click="run(() => browserAPI.signIn(node))">{{ t("browser.logins.signIn") }}</KButton>
+      <KButton v-if="ready && !logins.signing_in && !here" size="sm" data-action="sign-in-here" :data-control="logins.window ? null : 'browser.sign-in'" @click="here = true">{{ t("browser.logins.here") }}</KButton>
     </SettingsRow>
   </SettingsGroup>
   <SignInHere v-if="here && ready && !logins.signing_in" :key="node" :node="node" @done="here = false" />

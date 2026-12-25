@@ -36,7 +36,9 @@ Concept primer: [history and compaction](../concepts/modules/history-and-compact
 
 A branch is the team as it was at that moment. A creature you removed later is in it, with
 its conversation, channels and wiring; one that joined later is not. Without an event,
-`/fork` copies the team as it is now. A session from an older KT may not know enough of
+`/fork` copies the team as it is now. It copies the whole team also when that is on several
+machines, wherever you type it, and saves the new session on the computer that runs KT for
+all of them. A session from an older KT may not know enough of
 somebody who left: then the branch says who is missing.
 
 ## When a creature stops
@@ -528,7 +530,7 @@ A session that another KT has open, such as `kt run` in a terminal, says so in i
 Search, choose a project, a month or a creature, and sort by **Recently active**,
 **Newest** or, for a search, **Best match** on that page. The search covers all saved
 sessions, not only the ones on the screen: their titles, summaries, folders and creatures,
-and what you and the creatures said in them. What tools returned is found by the search
+who gave you a copy, and what you and the creatures said in them. What tools returned is found by the search
 inside a session. A row found by what was said shows that place, and **View** opens the
 **Find** tab with the same words searched. There a click on a result opens the place in the conversation, and the
 small button on it the turn in **Trace**.
@@ -559,6 +561,9 @@ the first. A team spread over several machines is copied as a whole: each part s
 and ends at the same moment. A creature that joined after that answer is not in the new session.
 There is no button while one of its machines is away, or for the
 session a Gems lives in.
+
+To go on from an answer in the same session, with both creatures in one team, let the creature
+[become two](become-two.md).
 
 ## Projects
 

@@ -67,7 +67,7 @@ class HostPolicyMixin:
         except Exception:
             context = None
         try:
-            with counting(creature._turn_waits):
+            with self._call_runs(), counting(creature._turn_waits):
                 value = await plugins.run_pre_hooks(
                     "pre_tool_execute",
                     dict(original),
@@ -123,7 +123,7 @@ class HostPolicyMixin:
                 "default": fallback,
             },
         )
-        with counting(self.creature._turn_waits):
+        with self._call_runs(), counting(self.creature._turn_waits):
             reply = await self.creature.output_router.emit_and_wait(
                 event, timeout_s=timeout_s
             )

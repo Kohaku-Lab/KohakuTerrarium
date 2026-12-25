@@ -95,6 +95,7 @@ def leave_closed(paths: Iterable[Path], *, ended: bool) -> None:
         _live.live_sessions().remove(path)
         if ended:
             marks.mark_copies([path], marks.stopped_mark(end_conversation=True))
+        marks.note_stopped([path])
 
 
 @node_op("sessions.records_sent")

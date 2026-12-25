@@ -46,6 +46,7 @@ from kohakuterrarium.studio.sessions.live.run_classes import (
     read_unread_mail,
     read_waiting_inputs,
 )
+from kohakuterrarium.studio.sessions.stop import marks
 from kohakuterrarium.terrarium.drive.store.migration import drive_sidecar_family
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY, parse_manifest
@@ -306,13 +307,15 @@ class TerrariumSessionAdapter:
         graph_id = str(body.get("graph_id") or "")
         if not graph_id:
             raise ValueError("unload requires graph_id")
+        path = body.get("session_path")
         ended = await self._engine.arrivals.end_in(graph_id)
         if ended and graph_id not in self._engine._topology.graphs:
             # It had only begun to start or to resume.
             self._forget_graph_tokens(graph_id)
-            return {"ok": True, "removed": []}
+            if path:
+                await asyncio.to_thread(marks.note_stopped, [Path(path)])
+            return {"ok": True, "removed": [], "ran": False}
         store = self._engine._session_stores.get(graph_id)
-        path = body.get("session_path")
         if store is None and graph_id not in self._engine._topology.graphs:
             # A previous successful unload may have lost its reply. Only the
             # matching saved graph can establish that this retry is complete.
@@ -326,9 +329,11 @@ class TerrariumSessionAdapter:
             manifest = parse_manifest(read_session_meta(path).get(MANIFEST_KEY))
             if manifest.graph_id != graph_id:
                 raise ValueError("session_path does not match the saved graph")
+            await asyncio.to_thread(marks.note_stopped, [Path(path)])
             return {
                 "ok": True,
                 "removed": sorted(c.creature_id for c in manifest.creatures),
+                "ran": False,
             }
         if path and (store is None or session_key(store.path) != session_key(path)):
             raise ValueError("session_path does not match the live graph")

@@ -3,6 +3,15 @@ the six languages of KT."""
 
 # by the name of the command
 COMMANDS = {
+    "bud": (
+        "become two split divide twin duplicate copy clone second branch off parallel fork 分化 出芽 "
+        "分身 複製 兩隻 分頭 另一隻 复制 两只 分头 另一只 分ける 分身 複製 もう一つ 芽 나누기 복제 분신 둘 teilen "
+        "verdoppeln kopie klon ableger"
+    ),
+    "give-back": (
+        "take back return merge learned leave 收回 交回 合併 合并 回收 戻す 返す 回収 돌려주기 거두기 zurückgeben "
+        "zurückholen"
+    ),
     "new": (
         "start chat conversation agent begin task 開始 新增 聊天 對話 任務 新對話 开始 新建 对话 任务 "
         "新对话 新規 チャット 会話 タスク 시작 새로 채팅 대화 작업 starten neu gespräch aufgabe"
@@ -67,6 +76,10 @@ COMMANDS = {
         "schlüssel anmeldung abo first run tutorial demo help guide learn begin 教學 "
         "導覽 示範 說明 新手 怎麼用 練習 教程 导览 演示 说明 怎么用 练习 チュートリアル デモ 使い方 初めて 튜토리얼 데모 사용법 연습 처음 "
         "hilfe anleitung üben einstieg"
+    ),
+    "lesson": (
+        "learn teach how to use tutorial guide show help begin beginner 教學 示範 怎麼用 新手 說明 導覽 "
+        "学习 演示 怎么用 说明 导览 使い方 案内 ヘルプ 初めて 사용법 안내 배우기 처음 anleitung lernen zeigen hilfe"
     ),
     "login": (
         "model provider key login subscription api 模型 供應商 提供者 金鑰 登入 訂閱 供应商 提供商 密钥 "

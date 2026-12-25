@@ -16,6 +16,7 @@ async for event in flow.connect(ConnectRequest("key", key=typed), "zh-TW").event
 | `view.py` | the plain data a screen draws |
 | `readiness.py` | whether something answers, whether setup opens by itself |
 | `start.py` | first creature and folder, ready-made or own |
+| `offers.py` | the packages KT recommends: which are missing here, installing one, putting it away for an account |
 | `state.py` | `setup.json`: what setup remembers |
 | `detect/` | what is on this computer |
 | `connect/` | one attempt: find the place that answers (`locate`), reach, ask, save; `look` checks a saved provider without asking a model |

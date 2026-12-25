@@ -510,6 +510,8 @@ class BasePlugin(UIOwnerMixin):
     # Options that the creature's own instance holds for its sub-agents too, so a copy
     # goes without them.
     kept_by_creature: frozenset[str] = frozenset()
+    # The keys of its state that a bud of the creature begins without.
+    not_for_buds: frozenset[str] = frozenset()
     # In a sub-agent, whether its runtime services go before those of the creature,
     # which it is given in the context.
     joins_services: bool = False

@@ -60,10 +60,11 @@
         </button>
         <button class="kt-graph-action" :title="t('graph.toolbar.relayout')" @click="$emit('relayout')"><span class="i-carbon-renew" /></button>
         <button class="kt-graph-action" :title="t('graph.toolbar.fit')" @click="$emit('fit')"><span class="i-carbon-fit-to-screen" /></button>
+        <LessonEntry id="graph" :busy="view.isSample" />
         <div class="relative">
-          <button class="kt-graph-action kt-graph-action--primary" :aria-expanded="addOpen" @click="addOpen = !addOpen"><span class="i-carbon-add" />{{ compact ? "" : t("graph.toolbar.add") }}</button>
+          <button class="kt-graph-action kt-graph-action--primary" data-control="graph.add" :aria-expanded="addOpen" @click="addOpen = !addOpen"><span class="i-carbon-add" />{{ compact ? "" : t("graph.toolbar.add") }}</button>
           <div v-if="addOpen" class="absolute right-0 top-full mt-1 z-30 min-w-44 rounded-lg border border-solid border-warm-200 dark:border-warm-700 bg-white dark:bg-warm-900 shadow-lg py-1" @mouseleave="addOpen = false">
-            <button v-for="item in addItems" :key="item.id" class="w-full text-left px-3 py-1.5 kt-text-body flex items-center gap-2 hover:bg-warm-200/60 dark:hover:bg-warm-800 disabled:opacity-40" :disabled="item.disabled" @click="pickAdd(item.id)"><span :class="item.icon" />{{ item.label }}</button>
+            <button v-for="item in addItems" :key="item.id" class="w-full text-left px-3 py-1.5 kt-text-body flex items-center gap-2 hover:bg-warm-200/60 dark:hover:bg-warm-800 disabled:opacity-40" :disabled="item.disabled" :data-control="item.id === 'creature' ? 'graph.add-creature' : null" @click="pickAdd(item.id)"><span :class="item.icon" />{{ item.label }}</button>
           </div>
         </div>
       </div>
@@ -79,6 +80,7 @@ import { EDGE_COLOR } from "@/features/graph/graphTheme"
 import { EDGE_STYLES, GROUP_MODES, VIEW_LAYERS, useGraphViewStore } from "@/features/graph/store/view"
 import { SAMPLE_PRESETS } from "@/features/graph/model/data/sample"
 import { PRIVILEGED_LINK_MODES } from "@/features/graph/model/views/flow"
+import LessonEntry from "@/features/pointing/lessons/LessonEntry.vue"
 import { toCanvas } from "@/features/graph/canvas/opened/toCanvas"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -122,6 +124,7 @@ const LAYER_LINES = {
   channels: { color: EDGE_COLOR.channel },
   wires: { color: EDGE_COLOR.wire },
   lineage: { color: EDGE_COLOR.lineage, dash: "2 4" },
+  buds: { color: EDGE_COLOR.lineage, dash: "2 4" },
   privilegedListen: { color: EDGE_COLOR.control },
   privilegedSend: { color: EDGE_COLOR.control },
   direct: { color: EDGE_COLOR.direct, dash: "6 2 2 2" },

@@ -18,6 +18,7 @@ from kohakuterrarium.llm.profiles.access import (
     creature_capabilities,
     normalize_capabilities,
 )
+from kohakuterrarium.terrarium.budding.descent import bud_of
 from kohakuterrarium.terrarium.creature.screens import screens_of
 from kohakuterrarium.terrarium.spawn.budget import Place
 
@@ -160,6 +161,8 @@ class CreatureInfo:
     )
     # Contact with the outside agent when the creature is a guest's seat.
     guest: dict[str, Any] | None = field(default=None, compare=False)
+    # ``creature_id`` (empty when it is gone) and ``name`` of what it is a bud of.
+    bud_of: dict[str, str] | None = field(default=None, compare=False)
     # The folder it works in, on its own machine.
     pwd: str = field(default="", compare=False)
     # Its place in the line of creators; see ``spawn.budget.Place``.
@@ -250,6 +253,7 @@ def creature_to_info(creature: CreatureLike) -> CreatureInfo:
         context_tokens=tokens["context_tokens"],
         capabilities=creature_capabilities(agent),
         guest=agent.presence() if is_guest(agent) else None,
+        bud_of=bud_of(creature),
         pwd=_folder(agent),
         place=Place.of(creature).to_dict() if hasattr(creature, "spawn") else None,
         screens=tuple(screens_of(agent)),

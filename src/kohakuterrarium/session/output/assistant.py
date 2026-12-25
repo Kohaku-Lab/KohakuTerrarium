@@ -33,6 +33,7 @@ class AssistantOutputMixin:
         self._assistant_round_anchor = self._append_event_at(
             "assistant_round_start", {}, *self._assistant_round_stamps
         )
+        self._set_boundary(self._assistant_round_anchor, is_open=True)
 
     def _rebind_assistant_round(
         self, event_id: Callable[[int], int | None] | None

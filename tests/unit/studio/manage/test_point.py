@@ -136,3 +136,21 @@ async def test_what_a_saved_key_leaves_the_user_with_is_told(
     open_page.cancel()
     assert "It is shown now" in told
     assert says in told if says else "new creatures" not in told
+
+
+async def test_a_lesson_begins_in_the_page_and_an_account_gets_none_of_the_host(
+    tmp_path,
+):
+    node, page = _Node(), _PageThatShows()
+    open_page = asyncio.ensure_future(pages_of(node).follow(page))
+    await asyncio.sleep(0)
+    told = (
+        await point(node, _reach(tmp_path, runs_host=True), {"lesson": "studio"})
+    ).text
+    assert "The lesson has begun" in told
+    guide = pages_of(node).last_guide()
+    assert guide.lesson == "studio" and guide.steps[0]["control"] == "studio.sentence"
+    user = _reach(tmp_path, id=2, runs_host=False, accounts={"on": True, "name": "bob"})
+    with pytest.raises(InvalidRequestError, match="no lesson 'outside'.*graph"):
+        await point(node, user, {"lesson": "outside"})
+    open_page.cancel()

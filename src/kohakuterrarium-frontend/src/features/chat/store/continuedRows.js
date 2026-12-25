@@ -6,6 +6,8 @@
 /** The row can only have come from the live stream: no record of the log is in it. */
 const isLive = (row) => !!row && !row._historyKeys?.length
 
+const lastOf = (rows) => rows.findLastIndex((row) => row && row.role !== "command_result")
+
 const jobsOf = (row) =>
   (row.parts || []).filter((part) => part?.type === "tool" && part.jobId).map((part) => part.jobId)
 
@@ -53,11 +55,41 @@ export function continuedRows(prev, next) {
     if (after === undefined || !between.every((row) => logged.has(row?.id))) return
     if (sameSaid(prev[after], fresh) !== false) take(index, after)
   })
-  const lastOf = (rows) => rows.findLastIndex((row) => row && row.role !== "command_result")
   const [last, end] = [lastOf(next), lastOf(prev)]
   if (last >= 0 && !found.has(last) && free.has(end) && !places.has(next[last]?.id))
     if (sameSaid(prev[end], next[last]) !== false) take(last, end)
   return found
+}
+
+/** The parts of `old` after the last one that `fresh` has too, and the longer one of a text both have. */
+function keepParts(old, fresh) {
+  const known = placesOfParts(fresh.parts || [])
+  const places = placesOfParts(old.parts || [])
+  known.forEach((place, i) => {
+    const before = old.parts?.[places.indexOf(place)]
+    const now = fresh.parts[i]
+    if (now?.type === "text" && before?.content?.startsWith(now.content || ""))
+      fresh.parts[i] = { ...now, content: before.content }
+  })
+  const last = places.findLastIndex((place) => known.includes(place))
+  const rest = (old.parts || []).slice(last + 1)
+  if (rest.length) fresh.parts = [...(fresh.parts || []), ...rest]
+}
+
+/**
+ * `next` with the end of an answer that only `prev` shows: the log was read from the copy of
+ * a machine that left in the middle of it, and `continued` are the `continuedRows` of both.
+ */
+export function withCutAnswer(prev, next, continued) {
+  const at = lastOf(next)
+  const known = at < 0 ? null : (continued.get(at) ?? prev.find((row) => row?.id === next[at].id))
+  if (!known) return next
+  if (known.role === "assistant" && next[at].role === "assistant") keepParts(known, next[at])
+  const shown = new Set(next.map((row) => row?.id))
+  const tail = prev
+    .slice(prev.indexOf(known) + 1)
+    .filter((row) => isLive(row) && row.role === "assistant" && !shown.has(row.id))
+  return tail.length ? [...next, ...tail] : next
 }
 
 /** Where each part stands in its row: a call by its job, another part by the call before it. */
