@@ -46,6 +46,7 @@ from kohakuterrarium.session.store.records.artifacts import (
 )
 from kohakuterrarium.session.store.records.secret_rows import MOVED_KEY, is_secret_row
 from kohakuterrarium.session.store.records.state_rows import EMBEDDING_KEY
+from kohakuterrarium.session.store.team.steps import CONFIG_PREFIX, is_team_row
 from kohakuterrarium.session.store.workspace_move import commit_workspace_move
 from kohakuterrarium.session.vault.io import (
     key_text,
@@ -235,7 +236,7 @@ def _copy_conversation(
             names |= {name for name, _artifact in addresses_in(str(event))}
         if not last:
             raise InvalidRequestError("Nothing was said in this session yet.")
-        child = store.fork(str(made), at_event_id=last)
+        child = store.fork(str(made), at_event_id=last, moment=float("inf"))
         try:
             if places:
                 _name_places(child, places)
@@ -326,6 +327,13 @@ def _go_to_work_folder(
     records = manifest.get("creatures") or [] if isinstance(manifest, dict) else []
     if records:
         updates[MANIFEST_KEY] = {**manifest, "creatures": [*map(creature, records)]}
+    # What stays behind of a creature that left already is not told.
+    told = len(left)
+    gone = [
+        (key, creature(row)) for key, row in read_prefix(store.state, CONFIG_PREFIX)
+    ]
+    write_rows(store.state, gone, what="config of a creature that left")
+    del left[told:]
     before = {one["name"]: str(one.get("pwd") or "") for one in records}
     before = before or dict.fromkeys(
         meta.get("agents") or ["agent"], str(meta.get("pwd") or "")
@@ -354,7 +362,7 @@ def _change_state(store: Any, *, harmless: bool) -> None:
             name == EMBEDDING_KEY
             # An agent outside KT goes on with one conversation of its own.
             or setting == HARNESS_STATE_SUFFIX
-            or (harmless and setting not in _HARMLESS_ROWS)
+            or (harmless and setting not in _HARMLESS_ROWS and not is_team_row(name))
         ):
             store.state.delete(key)
         elif is_secret_row(name):
