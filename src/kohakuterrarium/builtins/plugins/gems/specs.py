@@ -48,7 +48,7 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
             "type": "object",
             "properties": {
                 "task": _text("All it needs to know; it sees nothing of yours."),
-                "title": _text("For the lists of the user."),
+                "title": _text("For the user's lists."),
                 "with": _text(
                     "Creature or team from kt_look at='catalog', or a saved session. "
                     "Empty: one with files and commands."
@@ -93,8 +93,8 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
     {
         "name": "kt_change",
         "description": (
-            "Change a session, its graph or when a creature wakes. Use it when work "
-            "must stop, repeat or move. Arguments: info('gems:change')."
+            "Change a session, its graph or when creatures wake. Use it when work "
+            "must stop, repeat or move. More: info('gems:change')."
         ),
         "parameters": {
             "type": "object",
@@ -127,7 +127,7 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
         "name": "kt_set",
         "description": (
             "Change a setting of KT, install or remove a package, add an MCP server. "
-            "Use it when the user asks for that."
+            "Use it when the user asks."
         ),
         "parameters": {
             "type": "object",
