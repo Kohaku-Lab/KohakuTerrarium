@@ -307,6 +307,8 @@ describe("installExternalLinkGuard in a native shell", () => {
     expect(downloads).toEqual([
       { href: "http://localhost/api/sessions/s/artifacts/exports/bundle.zip", name: "bundle.zip" },
     ])
+    click('<a href="/api/sessions/s/export?format=md">talk</a>')
+    expect(downloads[1].name).toBe("")
     expect(document.querySelector("[data-kt-image-lightbox]")).toBeNull()
     expect(hostOpened).toEqual([])
     expect(browserOpened).toEqual([])

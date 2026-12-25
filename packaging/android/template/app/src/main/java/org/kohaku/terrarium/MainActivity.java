@@ -37,7 +37,8 @@
  * stops the URI replay loop.  Vue's ``useConnectIntent.consume()``
  * calls the bridge as part of the consume step.
  *
- * What the page asks of the app (``platform/device/phoneApp.js``):
+ * What the page asks of the app (``platform/device/phoneApp.js``); only the
+ * page itself can, see ``PageBridge``:
  *
  *   ``KohakuBridge.place()``        where it is, see ``Places.toJson``
  *   ``KohakuBridge.nameComputer(name)``, ``.forgetComputer(address)``
@@ -50,8 +51,8 @@
  *                                   ``#place=<show>`` in its address
  *   ``ktapp://share?text=``         the share sheet of the phone
  *
- * The bridge is in every frame of a page, so what moves the app is an
- * address instead: only the page itself can go to one, not a frame in it.
+ * A frame in the page has ``KohakuBridge.saveBegin``, ``.savePart`` and
+ * ``.saveEnd``, and ``.saveUrl`` for ``data:``: it saves what it made itself.
  */
 package org.kohaku.terrarium;
 
@@ -115,6 +116,7 @@ public class MainActivity extends Activity {
     private TextView statusView;
     private Button computerButton;
     private Places places;
+    private final PageBridge pageBridge = new PageBridge();
     private Look look;
     private Saves saves;
     private FilePicker files;
@@ -326,7 +328,7 @@ public class MainActivity extends Activity {
                 replayConnectUri();
             }
         });
-        webView.addJavascriptInterface(new JsBridge(), "KohakuBridge");
+        pageBridge.connect(webView, new ForPage(), new ForFrames());
 
         LinearLayout.LayoutParams webParams = new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
@@ -623,29 +625,8 @@ public class MainActivity extends Activity {
             .replace("\r", "\\r") + "\"";
     }
 
-    private final class JsBridge {
-        @JavascriptInterface
-        public String place() {
-            return places.toJson();
-        }
-
-        @JavascriptInterface
-        public void nameComputer(String name) {
-            mainHandler.post(() -> places.setName(name));
-        }
-
-        @JavascriptInterface
-        public void forgetComputer(String address) {
-            mainHandler.post(() -> places.forget(address));
-        }
-
-        @JavascriptInterface
-        public void ground(String colour) {
-            mainHandler.post(() -> {
-                if (!destroyed) look.setGround(colour);
-            });
-        }
-
+    /** What a frame in the page may ask too, such as that of a Pearl. */
+    private final class ForFrames {
         @JavascriptInterface
         public int saveBegin(String name, String type) {
             return saves.begin(name, type);
@@ -661,23 +642,50 @@ public class MainActivity extends Activity {
             saves.end(id, whole);
         }
 
-        /**
-         * Data, or a file of the KohakuTerrarium on the page.  Every frame can call this, and
-         * the file is fetched with the logins of the user: no other address is taken.
-         */
         @JavascriptInterface
         public void saveUrl(String address, String name) {
+            saves.data(address, name);
+        }
+    }
+
+    /** What only the page itself may ask: each call brings the word of ``PageBridge``. */
+    private final class ForPage {
+        private void ask(String word, Runnable what) {
+            if (!pageBridge.isPage(word)) return;
             mainHandler.post(() -> {
-                if (destroyed || address == null) return;
-                String from = Places.originOf(address);
-                boolean ofPage = !from.isEmpty() && from.equals(Places.originOf(webView.getUrl()));
-                if (address.startsWith("data:") || ofPage) saves.url(address, name, "", "");
-                else Log.w(TAG, "not a file of the page: " + from);
+                if (!destroyed) what.run();
             });
         }
 
         @JavascriptInterface
-        public String licences() {
+        public String place(String word) {
+            return pageBridge.isPage(word) ? places.toJson() : "{}";
+        }
+
+        @JavascriptInterface
+        public void nameComputer(String word, String name) {
+            ask(word, () -> places.setName(name));
+        }
+
+        @JavascriptInterface
+        public void forgetComputer(String word, String address) {
+            ask(word, () -> places.forget(address));
+        }
+
+        @JavascriptInterface
+        public void ground(String word, String colour) {
+            ask(word, () -> look.setGround(colour));
+        }
+
+        /** Data, or a file of the KohakuTerrarium on the page, fetched with the logins of the user. */
+        @JavascriptInterface
+        public void saveUrl(String word, String address, String name) {
+            ask(word, () -> saves.url(address, name, "", ""));
+        }
+
+        @JavascriptInterface
+        public String licences(String word) {
+            if (!pageBridge.isPage(word)) return "[]";
             try (InputStream text = getAssets().open(LICENCES)) {
                 byte[] bytes = new byte[text.available()];
                 int read = 0;
@@ -693,9 +701,8 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public void ackConnectUri() {
-            mainHandler.post(() -> {
-                if (destroyed) return;
+        public void ackConnectUri(String word) {
+            ask(word, () -> {
                 pendingConnectUri = null;
                 Log.i(TAG, "JS acked connect URI; stopping replay");
             });

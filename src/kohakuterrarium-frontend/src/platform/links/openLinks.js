@@ -21,6 +21,7 @@ import { downloadUrl, openImageLightbox } from "./imageLightbox.js"
 
 const SANDBOX_SCHEME = /^sandbox:/i
 const SANDBOX_DATA_DIR = "/mnt/data/"
+const HAS_ENDING = /^[^?#]*\.\w+(?:[?#]|$)/
 
 /** Whether an app shows this page, a native shell, VS Code or that of a phone: such a page has no new tab. */
 const embedded = () => hasDesktopHost() || inEditor() || inPhoneApp()
@@ -85,7 +86,9 @@ export function openBackendResource(url) {
     return
   }
   if (isImageUrl(url)) openImageLightbox(url)
-  else downloadUrl(url)
+  else if (HAS_ENDING.test(url)) downloadUrl(url)
+  // The server says the name that the address does not.
+  else downloadUrl(url, "")
 }
 
 function message(key) {
