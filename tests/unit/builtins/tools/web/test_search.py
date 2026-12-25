@@ -76,6 +76,10 @@ async def test_the_search_package_comes_before_the_page(web, monkeypatch):
     class Package:
         fails = False
 
+        def __init__(self, **way):
+            # Of the system: a proxy, or the file with its certificates.
+            assert way.keys() <= {"proxy", "verify"}
+
         def __enter__(self):
             return self
 
