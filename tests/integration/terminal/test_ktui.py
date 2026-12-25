@@ -3092,6 +3092,10 @@ class TestKtuiWorkflow:
         body = saved.read_text(encoding="utf-8")
         assert "served answer" in body and "you said blue" in body
         assert "served again" not in body
+        # without a path it goes into the folder ktui was started in
+        monkeypatch.chdir(tmp_path)
+        await _type(app, "/export jsonl")
+        await _until(lambda: list(tmp_path.glob("*.jsonl")), "the file beside it")
 
         # what another client says while the connection is gone is all that is drawn after it
         shown = shell.focused.view.doc
@@ -3508,8 +3512,6 @@ async def test_a_long_session_opens_at_its_end_and_loads_what_is_older(
         "name: solo\nsystem_prompt: test\ntool_format: bracket\n", encoding="utf-8"
     )
     script[:] = [ScriptEntry(f"Answer {n}.") for n in range(170)]
-    form = '<ui title="Cost"><stat label="Seats">8</stat></ui>'
-    script[3] = ScriptEntry(f"Answer 3.\n\n{form}\n\nAnd the end of it.")
     script[-1].usage = {"prompt_tokens": 40_000, "completion_tokens": 5}
     async with Terrarium() as engine:
         solo = await engine.add_creature(str(folder), session=str(path))
@@ -3582,7 +3584,6 @@ async def test_a_long_session_opens_at_its_end_and_loads_what_is_older(
                 await _load_older(app, shell)
         await _type(app, "/older all")
         await _until(lambda: shell.focused.view.turns_shown >= 170, "all of them")
-        assert (await _up_to(app, "And the end of it."))[0] <= 4
         assert (await _up_to(app, "Question 0."))[0] == 0
         assert "older turns" not in screen()
         assert not whole, "the whole history was read"

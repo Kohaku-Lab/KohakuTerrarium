@@ -840,6 +840,12 @@ def run_server_internal(args: argparse.Namespace) -> int:
     )
     if getattr(args, "in_terminal", False):
         tell_unsaved(since)
+        return 0
+    state = _load_state()
+    # The recorded process may be the launcher of the environment, which waits for this one.
+    # Whose work ended stays for the command that asked for the stop.
+    if state.get("pid") in (os.getpid(), os.getppid()) and not state.get("ending"):
+        _remove_runtime_files()
     return 0
 
 

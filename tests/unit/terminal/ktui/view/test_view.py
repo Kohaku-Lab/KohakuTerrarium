@@ -534,6 +534,21 @@ def test_a_typed_command_leaves_every_block_of_a_running_reply_whole(app, block)
         assert [r.lstrip(" ●") for r in told] == [r.lstrip(" ●") for r in rows], cut
 
 
+def test_an_older_reply_with_a_form_is_drawn_to_its_end(app):
+    app.set_mode("fullscreen")
+    ui = UiContext(UiHost(), lambda _: None, lambda: False, lambda: None)
+    view = CreatureView(app, "c", "coder", ui=ui)
+    view.render("older", 1)
+    view.render("text", "The newest reply")
+    above = view.above()
+    above.view.render("text", REPLY.format(block=BLOCKS[2]))
+    above.done(0, False)
+    app.sync()
+    shown = "\n".join(app.screen())
+    order = [shown.index(part) for part in ("First words", "Last words", "The newest")]
+    assert order == sorted(order), shown
+
+
 def test_a_time_stands_only_where_the_conversation_paused_and_after_a_long_turn(app):
     """The same for what is read from the history and for what is said now."""
     app.inject({"resize": (80, 60)})
