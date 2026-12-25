@@ -14,9 +14,10 @@ function failure(t, err) {
   return false
 }
 
-async function ask(t, message, title, value) {
+/** `entry` is the menu entry that led here; without its dots it is the title. */
+async function ask(t, message, entry, value) {
   try {
-    const { value: text } = await ElMessageBox.prompt(message, title, {
+    const { value: text } = await ElMessageBox.prompt(message, entry.replace(/…$/, ""), {
       inputValue: value || "",
       confirmButtonText: t("common.save"),
       cancelButtonText: t("common.cancel"),

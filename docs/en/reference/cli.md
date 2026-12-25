@@ -34,6 +34,19 @@ paths, see [guides/getting-started](../guides/getting-started.md) and
 | `--version` | Print version, install source, package path, Python version, executable, and git commit (in a checkout with its branch). |
 | `--verbose` | With `--version`, also print the full commit, the system, the processor, the current folder, and `$VIRTUAL_ENV`. |
 
+## Language
+
+`kt`, its help and its questions speak the language of the computer: English, Traditional or
+Simplified Chinese, Japanese, Korean or German, [found as for the slash commands](builtins.md#user-commands).
+For one command in another language set `LC_ALL`:
+
+```bash
+LC_ALL=en_US.UTF-8 kt serve status
+```
+
+In PowerShell that is `$env:LC_ALL = "en_US.UTF-8"`, for all commands that follow. Exit codes, the
+fields of `--json` and the log are the same in every language.
+
 ---
 
 ## Core commands
@@ -1325,6 +1338,7 @@ All of them take `--home-dir <path>` (another config folder), and all except
 | `<PROVIDER>_API_KEY` | Whatever `api_key_env` each provider references. |
 | `KT_LOOP_STALL_MS` | Server processes: log where the event loop is once it has not responded for this many milliseconds. Default `500`, at least `20`; `0` turns it off. See [Serving](../guides/serving.md#when-the-server-stops-responding). |
 | `KT_LOOP_STALL_LOG_SECONDS` | Server processes: the shortest time between two such log records. Default `10`. |
+| `KT_LOOP_END_SECONDS` | Server processes, `kt run`, `kt resume`: end code of a package that has run this long without an `await`; a call that waits gets ten times as long. Default `60`; `0` ends nothing. |
 | `KT_SECRET_STORE` | Where API keys are kept: `file` or `keychain`. Goes before the switch in Settings, which is then locked. |
 | `KT_NODE_PROCESS` | Server processes: `separate` runs the creatures in a process of their own, `same` in the server. Goes before `node.json`; see [Node process](configuration.md#node-process-nodejson). |
 | `KT_<SHELL>_PATH` | Override a specific shell executable (for example, `KT_BASH_PATH`); takes precedence over `KT_SHELL_PATH`. |

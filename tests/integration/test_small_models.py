@@ -5,6 +5,8 @@ old messages without a word, so a request that is too long fails nowhere: the se
 tells what it had to leave out.
 """
 
+import json
+import re
 import shutil
 from pathlib import Path
 
@@ -13,10 +15,12 @@ import pytest
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.llm.profiles.resolve import save_backend, save_profile
 from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset
+from kohakuterrarium.llm.senses import senses_of
 from kohakuterrarium.session.file_note import (
     CALLS_AS_TEXT,
     FILE_NOTE,
     LITTLE_ROOM,
+    LONG_MESSAGE,
     REQUEST_CUT,
 )
 from kohakuterrarium.terrarium import Terrarium
@@ -28,6 +32,7 @@ pytestmark = pytest.mark.timeout(180)
 
 CREATURE = Path(__file__).parent.parent / "fixtures" / "creatures" / "budget_ref"
 CODE = "4711"
+PLACE = r"All of it is in (\S+): read it in parts from line (\d+)"
 LINE = "def handler_{}(request, context):  # gives back the value of the key\n"
 
 
@@ -61,7 +66,8 @@ async def test_a_creature_works_within_the_context_of(
         if "You are summarizing" in seen.text:
             known = CODE if CODE in seen.text else "nothing"
             return Answer(f"### Key Facts\nThe code is {known}\n")
-        return plan.pop(0) if plan else Answer("Done.")
+        answer = plan.pop(0) if plan else Answer("Done.")
+        return answer(seen) if callable(answer) else answer
 
     def call(name: str, arguments: str) -> Answer:
         if not tools:
@@ -116,6 +122,19 @@ async def test_a_creature_works_within_the_context_of(
             asked = await turn(host, "check", call("critic", task), look, critic)
             assert any("handler_1000(" in one.text for one in asked)
 
+            # One message that is longer than the context is told of, and nothing of it
+            # is lost: the model gets its ends and reads the middle in a file.
+            words = [f"word{number}" for number in range(room // 2)]
+
+            def reads(seen: Seen) -> Answer:
+                path, line = re.search(PLACE, seen.text).groups()
+                return call("read", json.dumps({"path": path, "offset": int(line)}))
+
+            long = await turn(host, " ".join(words), reads, Answer("Read."))
+            assert words[-1] in long[0].text and words[room // 4] not in long[0].text
+            shown = re.findall(r"word\d+(?= )", re.split(PLACE, long[0].text)[0])
+            assert words[words.index(shown[-1]) + 2] in long[-1].text.split()
+
             # A server throws away the call of a tool that the request does not have.
             wanted = Answer(reasoning="I will use the drive_create tool.")
             asked = await turn(host, "goal", wanted, Answer("It is set."))
@@ -130,19 +149,17 @@ async def test_a_creature_works_within_the_context_of(
             store = host.agent.session_store
             saved, name = store.path, host.agent.config.name
             events = store.get_events(name)
+            senses = senses_of(host.agent.llm)
+            hears = kind == "llamacpp" and tells
+            assert (senses.pictures, senses.sound) == (not hears, hears)
             notes = {e["kind"]: e for e in events if e["type"] == FILE_NOTE}
+            begun = [e.get("kind") or e["type"] for e in events]
+            begun = begun[begun.index(LONG_MESSAGE) :]
+            assert "tool_call" in begun[: begun.index("user_message")]
             # What the displays measure the conversation against.
             told = [e for e in events if e["type"] == "activity:session_info"]
             assert told[-1]["max_context"] == room
             lost = [seen.lost for seen in server.seen]
-
-            if kind == "ollama":
-                # One message that no context has room for is not cut without a word.
-                await turn(host, "word " * room)
-                [cut] = [
-                    e for e in store.get_events(name) if e.get("kind") == REQUEST_CUT
-                ]
-                assert cut["room"] == room < cut["size"]
 
         async with await Terrarium.resume(str(saved), pwd=str(work)) as engine:
             again = await turn(engine.list_creatures()[0], "And now?")
@@ -155,5 +172,62 @@ async def test_a_creature_works_within_the_context_of(
     assert len(server.refused) == (not tells) + (not tools and kind != "ollama")
     assert (CALLS_AS_TEXT in notes) == (not tools)
     assert (LITTLE_ROOM in notes) == (tells and room < 32_000)
+    assert notes[LONG_MESSAGE]["room"] == room < notes[LONG_MESSAGE]["size"]
     if LITTLE_ROOM in notes:
         assert notes[LITTLE_ROOM]["room"] == room
+
+
+async def test_what_no_context_has_room_for_is_told(tmp_path):
+    creature = tmp_path / "creature"
+    creature.mkdir()
+    prompt = "Be kind to everybody who asks. " * 1_500
+    config = f"name: kind\ncontroller: {{llm: own/small}}\nsystem_prompt: {prompt}\n"
+    (creature / "config.yaml").write_text(config, "utf-8")
+    with (
+        real_llm_providers(),
+        small_server("ollama", 4_096, lambda seen: Answer("Hello.")) as server,
+    ):
+        save_backend(LLMBackend("own", "openai", base_url=server.base_url))
+        save_api_key("own", "any")
+        save_profile(LLMPreset("small", model=server.name, provider="own"))
+        async with Terrarium(session_dir=str(tmp_path / "s")) as engine:
+            host = await engine.add_creature(str(creature), pwd=str(tmp_path))
+            await host.run("Hi.", timeout=60)
+            events = host.agent.session_store.get_events(host.agent.config.name)
+    [note] = [e for e in events if e.get("kind") == REQUEST_CUT]
+    assert note["room"] == 4_096 < note["size"]
+
+
+async def test_a_long_message_is_cut_once_the_server_has_told_its_context(tmp_path):
+    """The context is known only from the refusal of the request with the message."""
+    creature = tmp_path / "creature"
+    creature.mkdir()
+    config = "name: kind\ncontroller: {llm: own/small}\nsystem_prompt: Be kind.\n"
+    (creature / "config.yaml").write_text(config, "utf-8")
+    words = " ".join(f"word{number}" for number in range(12_000))
+
+    def model(seen: Seen) -> Answer:
+        is_summary = "You are summarizing" in seen.text
+        return Answer("### Key Facts\nNone\n" if is_summary else "Read.")
+
+    with (
+        real_llm_providers(),
+        small_server("llamacpp", 8_192, model, tells=False) as server,
+    ):
+        save_backend(LLMBackend("own", "openai", base_url=server.base_url))
+        save_api_key("own", "any")
+        preset = LLMPreset("small", model=server.name, provider="own")
+        preset.max_context = 256_000
+        save_profile(preset)
+        async with Terrarium(session_dir=str(tmp_path / "s")) as engine:
+            host = await engine.add_creature(str(creature), pwd=str(tmp_path))
+            await host.run("One note. " * 400, timeout=60)
+            await host.run("Another one. " * 300, timeout=60)
+            assert not server.refused
+            told = await host.run(words, timeout=60)
+            events = host.agent.session_store.get_events(host.agent.config.name)
+    assert told.text == "Read." and len(server.refused) == 1
+    [note] = [e for e in events if e.get("kind") == LONG_MESSAGE]
+    assert note["room"] == 8_192 < note["size"]
+    path, _ = re.search(PLACE, server.seen[-1].text).groups()
+    assert Path(path).read_text("utf-8").replace("\n", "") == words

@@ -1,5 +1,5 @@
 <template>
-  <QuestionView v-if="found" :key="payload.id" class="h-full" :message="found.message" :versions="found.versions" :show="payload.show || ''" :away-at="ctx.chat.machineAwayAt?.(found.tab) || ''" @answer="answer" @pearl="questions.openPearl" />
+  <QuestionView v-if="found" :key="payload.id" class="h-full" :message="found.message" :versions="found.versions" :show="payload.show || ''" :away="ctx.chat.machineAwayAt(found.tab)" :next="next?.payload.title || ''" @next="questions.open(next.eventId)" @answer="answer" @pearl="questions.openPearl" />
   <p v-else class="m-0 p-6 text-center kt-text-body text-warm-500">{{ t("question.notHere") }}</p>
 </template>
 
@@ -10,7 +10,7 @@ import { ElMessage } from "element-plus"
 import { isOpenQuestion } from "@/features/chat/widgets/widgetModel"
 import QuestionView from "@/features/questions/QuestionView.vue"
 import { useQuestionHost } from "@/features/questions/questionHost"
-import { findQuestion } from "@/features/session/model/questions"
+import { findQuestion, openQuestions } from "@/features/session/model/questions"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -28,6 +28,8 @@ watch(
   { immediate: true },
 )
 const found = computed(() => named.value && { ...named.value, ...(goesAlong.value && { message: named.value.versions.at(-1) }) })
+
+const next = computed(() => openQuestions(ctx.chat).find((one) => one.eventId !== found.value?.message.eventId))
 
 function answer(action, values) {
   if (!ctx.chat.submitUIReply(found.value.tab, found.value.message.eventId, action, values)) return ElMessage.error(t("touch.ask.notSent"))

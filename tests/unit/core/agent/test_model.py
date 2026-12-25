@@ -77,7 +77,7 @@ async def test_go_session_header_survives_model_switches(
 
     def capturing_client(**options):
         client = httpx.AsyncClient(transport=httpx.MockTransport(capture))
-        return AsyncOpenAI(**options, http_client=client)
+        return AsyncOpenAI(**{**options, "http_client": client})
 
     monkeypatch.setattr(
         "kohakuterrarium.llm.openai.provider.AsyncOpenAI", capturing_client

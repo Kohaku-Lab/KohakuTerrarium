@@ -17,6 +17,7 @@ import { useNotificationsStore } from "@/features/attention/store/notifications"
 import { unsentKeyFor } from "@/features/chat/store/unanswered"
 import { isOpenQuestion } from "@/features/chat/widgets/widgetModel"
 import { answerGiven } from "@/features/questions/answerGiven"
+import { keepRemarks } from "@/features/questions/remarks"
 import { promptSummary } from "@/features/shell/waiting/approval"
 import { terrariumAPI } from "@/platform/api/api"
 import { translate } from "@/platform/i18n/i18n"
@@ -103,6 +104,7 @@ export const answerActions = {
     this._answers.set(eventId, entry)
     this._keepAnswer(eventId, entry)
     if (message) showAnswer(message, answer, { given: true, waits: false })
+    keepRemarks(eventId, [])
     this._sendAnswer(eventId, entry)
     return true
   },
@@ -211,6 +213,7 @@ export const answerActions = {
   /** Forget an answer that nobody got; its question is open again. */
   _reopen(eventId, entry) {
     this._settleAnswer(eventId)
+    keepRemarks(eventId, entry.answer.repliedValues?.remarks || [])
     const message = this._findWidgetMessage(entry.tab, eventId)
     if (message?.answerOut) showAnswer(message, entry.answer, { given: false, waits: false })
   },

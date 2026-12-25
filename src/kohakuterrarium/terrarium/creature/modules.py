@@ -4,41 +4,17 @@ from typing import Any
 
 from kohakuterrarium.builtins.plugin_catalog import resolve_plugin_specs
 from kohakuterrarium.core.agent.history.selection import persist_plugin_selection
-from kohakuterrarium.core.agent.tools.enablement import switch_tool, tool_switch_state
+from kohakuterrarium.core.agent.tools.enablement import switch_tool
 from kohakuterrarium.core.agent.tools.options import (
     agent_set_tool_options,
     agent_tool_inventory,
 )
-from kohakuterrarium.core.tools.switch import subagent_inventory, switch_subagent
-
-
-def agent_native_tool_inventory(agent: Any) -> list[dict[str, Any]]:
-    registry = getattr(agent, "registry", None)
-    if registry is None:
-        return []
-    helper = getattr(agent, "native_tool_options", None)
-    out: list[dict[str, Any]] = []
-    for name in registry.list_tools():
-        tool = registry.get_tool(name)
-        if tool is None or not getattr(tool, "is_provider_native", False):
-            continue
-        schema_fn = getattr(type(tool), "provider_native_option_schema", None)
-        try:
-            schema = schema_fn() if callable(schema_fn) else {}
-        except Exception:
-            schema = {}
-        values = helper.get(name) if helper else {}
-        out.append(
-            {
-                "name": name,
-                "description": getattr(tool, "description", "") or "",
-                "option_schema": schema,
-                "values": values,
-                **tool_switch_state(agent, name),
-            }
-        )
-    out.sort(key=lambda entry: entry["name"])
-    return out
+from kohakuterrarium.core.tools.switch import (
+    native_tool_inventory as agent_native_tool_inventory,
+    subagent_inventory,
+    switch_subagent,
+)
+from kohakuterrarium.utils.language import with_words
 
 
 def agent_get_native_tool_options(agent: Any) -> dict[str, dict[str, Any]]:
@@ -113,6 +89,7 @@ def agent_get_plugin_options(agent: Any, plugin_name: str) -> dict[str, Any]:
         except Exception:
             schema = {}
     values = plugin.get_options() if hasattr(plugin, "get_options") else {}
+    schema = with_words(schema, getattr(plugin, "option_words", {}))
     return {"name": plugin_name, "schema": schema, "options": values}
 
 
@@ -283,6 +260,7 @@ def _inventory_plugins(agent: Any) -> list[dict[str, Any]]:
             "type": "plugin",
             "name": entry["name"],
             "description": entry.get("description", ""),
+            "description_i18n": entry.get("description_i18n", {}),
             "schema": entry.get("schema", {}),
             "options": entry.get("options", {}),
             "enabled": entry.get("enabled", True),
@@ -300,6 +278,7 @@ def _inventory_native_tools(agent: Any) -> list[dict[str, Any]]:
             "type": "native_tool",
             "name": entry["name"],
             "description": entry.get("description", ""),
+            "description_i18n": entry.get("description_i18n", {}),
             "schema": entry.get("option_schema", {}),
             "options": entry.get("values", {}),
             "enabled": entry.get("enabled", True),
@@ -315,6 +294,7 @@ def _inventory_tools(agent: Any) -> list[dict[str, Any]]:
             "type": "tool",
             "name": entry["name"],
             "description": entry.get("description", ""),
+            "description_i18n": entry.get("description_i18n", {}),
             "schema": entry.get("option_schema", {}),
             "options": entry.get("values", {}),
             "enabled": entry.get("enabled", True),

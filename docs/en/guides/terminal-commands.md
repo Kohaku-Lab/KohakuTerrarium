@@ -125,7 +125,7 @@ The launcher lists, in one picker:
 
 - **running**: sessions in the background KT server; `enter` attaches to one, `→` offers to stop it.
 - **recent**: saved sessions, found by their title or by what was said in them; `enter` goes on with one,
-  `→` offers to rename or delete it.
+  `→` offers to rename, pin, hide or delete it.
   Its pictures, videos and other files are deleted only when you choose that.
 - each package's **creatures and terrariums**, to start.
 

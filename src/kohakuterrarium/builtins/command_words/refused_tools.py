@@ -5,10 +5,16 @@ from collections.abc import Callable
 from kohakuterrarium.core.jobs.job import FINAL_STATE_LABELS
 from kohakuterrarium.llm.profiles.companies import PROVIDERS
 from kohakuterrarium.utils.config_dir import to_run
-from kohakuterrarium.utils.refusal import NOTICED_HERE, TITLES, Refusal, told_apart
+from kohakuterrarium.utils.outside import words as outside_words
+from kohakuterrarium.utils.outside.words import ON_THE_WAY, REASON
+from kohakuterrarium.utils.refusal import (
+    MCP,
+    NOTICED_HERE,
+    TITLES,
+    Refusal,
+    told_apart,
+)
 
-# The end of the name of an MCP server.
-MCP = " (MCP)"
 _ASK_A_SITE = "web_fetch"
 _CHOICE = ("web_search", _ASK_A_SITE)
 _IDS = {known.name: known.id for known in PROVIDERS.values()}
@@ -20,7 +26,6 @@ _PAY = "Add credit at {page}."
 _PAY_THERE = "Add credit there."
 _COMES_BACK = "It comes back later, or you raise it in your account."
 _WAIT = "Try again a little later."
-_CONNECTION = "Check the connection of this computer."
 _OTHER_MODEL = "Choose another model."
 _ASK_ELSE = "Ask for something else."
 _LESS = "Give it less at once."
@@ -39,7 +44,6 @@ _GIT = (
     "for example with gh auth login."
 )
 _SAID = "{service} said: {said}"
-_REASON = "The reason: {said}"
 
 _HELP = {
     "no_key": _ENTER,
@@ -51,7 +55,7 @@ _HELP = {
     "limit": _COMES_BACK,
     "busy": _WAIT,
     "away": _WAIT,
-    "unreached": _CONNECTION,
+    **ON_THE_WAY,
     "model": _OTHER_MODEL,
     "content": _ASK_ELSE,
     "size": _LESS,
@@ -100,7 +104,7 @@ def said_reason(refusal: Refusal, say: Callable[..., str]) -> str:
         command = refusal.said.removeprefix(_NOT_FOUND)
         known = command != refusal.said
         said = say(_NO_COMMAND, command=command) if known else refusal.said
-        return say(_REASON, said=said)
+        return say(REASON, said=said)
     if not refusal.service:
         return refusal.said
     return say(_SAID, service=refusal.service, said=refusal.said)
@@ -127,7 +131,8 @@ def said_tool_error(text: str, say: Callable[..., str], tool: str = "") -> str:
 def _help(refusal: Refusal, say: Callable[..., str], tool: str) -> list[str]:
     kind, service = refusal.kind, refusal.service
     if service.endswith(MCP):
-        return [say(_MCP_HELP[kind])] if kind in _MCP_HELP else []
+        sentence = (ON_THE_WAY | _MCP_HELP).get(kind)
+        return [say(sentence)] if sentence else []
     provider = _IDS.get(service, "")
     if kind == "no_key" and not provider or kind not in _HELP:
         return []
@@ -148,6 +153,7 @@ def _chosen(service: str) -> bool:
 
 # In Traditional and Simplified Chinese, Japanese, Korean and German.
 _WORDS = {
+    **outside_words.WORDS,
     TITLES["no_key"]: (
         "還沒有 {service} 的金鑰",
         "还没有 {service} 的密钥",
@@ -161,13 +167,6 @@ _WORDS = {
         "{service} にログインしていません",
         "{service}에 로그인되어 있지 않습니다",
         "Bei {service} ist niemand angemeldet",
-    ),
-    TITLES["unreached"]: (
-        "連不上 {service}",
-        "连不上 {service}",
-        "{service} に接続できません",
-        "{service}에 연결할 수 없습니다",
-        "{service} ist nicht erreichbar",
     ),
     TITLES["gone"]: (
         "{service} 沒有這個頁面",
@@ -281,13 +280,6 @@ _WORDS = {
         "잠시 뒤 다시 시도하세요.",
         "Versuche es etwas später noch einmal.",
     ),
-    _CONNECTION: (
-        "檢查這台電腦的網路連線。",
-        "检查这台电脑的网络连接。",
-        "このコンピューターの接続を確かめてください。",
-        "이 컴퓨터의 인터넷 연결을 확인하세요.",
-        "Prüfe die Verbindung dieses Computers.",
-    ),
     _OTHER_MODEL: (
         "換一個模型。",
         "换一个模型。",
@@ -364,13 +356,6 @@ _WORDS = {
         "{service} からの返事：{said}",
         "{service}의 답: {said}",
         "{service} sagt: {said}",
-    ),
-    _REASON: (
-        "原因：{said}",
-        "原因：{said}",
-        "原因：{said}",
-        "이유: {said}",
-        "Der Grund: {said}",
     ),
 }
 

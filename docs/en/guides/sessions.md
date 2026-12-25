@@ -65,7 +65,8 @@ A creature works in KT, not in the window. It goes on as long as the KT it runs 
 | The lid: the computer sleeps | They stand still and go on when it wakes. **Keep the computer awake** in Settings → **Desktop** prevents that |
 
 Sessions that ran come back when the same KT starts again, and a creature that was in the
-middle of a turn goes on with it. Anything else you open from **History** → **Resume**.
+middle of a turn goes on with it. One that you had paused or stopped stays so. Each is told once which of
+its jobs ended with KT, and what others wrote to it that it had not read. Anything else you open from **History** → **Resume**.
 
 ## When you deleted a session
 
@@ -109,7 +110,7 @@ When history is stable, editing and regenerating a user turn rebuild its origina
 
 Saved assistant messages and settled tool results retain their structured content and call/result pairing. A failed tool may return diagnostic media or partial files; its saved output remains structured, with error and exit status recorded separately. Replaying a settled result does not execute the tool again. Different generated image bytes use different artifact paths, so a new sibling does not overwrite the earlier generated image. A settled background result is available to compatible branches that retain its call, but not to a branch that excludes that call; saving a result does not itself continue an unselected branch.
 
-Inline bytes are immutable copies: data URLs and inline file contents, including binary `FilePart.data_base64`, are retained in saved history, so mutating a derived workspace copy of an extracted file does not change later replay. Binary files are not reduced to display placeholders before storage. Request preparation still uses the existing file reader and provider capabilities; saving bytes does not imply that every MIME type is readable by the model, and display previews continue to omit base64 payloads. Live workspace paths (`file://` and similar) remain dynamic and are reread from disk when a request is prepared.
+Inline bytes are immutable copies: data URLs and inline file contents, including binary `FilePart.data_base64`, are retained in saved history, so mutating a derived workspace copy of an extracted file does not change later replay. The bytes of a sound or a video that a tool returns become a file beside the session instead. Binary files are not reduced to display placeholders before storage. Request preparation still uses the existing file reader and provider capabilities; saving bytes does not imply that every MIME type is readable by the model, and display previews continue to omit base64 payloads. Live workspace paths (`file://` and similar) remain dynamic and are reread from disk when a request is prepared.
 
 Generated artifacts live beside the session file in `<session>.artifacts/` (`generated_images/`, `generated_videos/`, `tool_outputs/`). An explicit `--session` path, programmatic `session=`, or `Terrarium(session_dir=...)` owns those artifacts even when `KT_SESSION_DIR` points at a different default directory. Outgoing provider requests resolve stored artifact URLs to data URLs at the provider boundary; the conversation snapshot keeps the compact session-relative reference. Local images are resolved only for the content the provider selects: images removed by an existing request budget, or from roles the provider does not send as images, do not need to be readable for that request.
 
@@ -502,8 +503,10 @@ synchronize this marker with the saved store before the rail refreshes.
 
 Resume is singleflight per saved session: concurrent browser requests share
 one server operation, while cancellation of one waiter does not cancel the
-shared resume. A failed operation can be retried. Cluster resume is all-or-error:
-if any member cannot resume or any saved link cannot be restored, the server
+shared resume. A failed operation can be retried. In a team over several
+machines, members whose machine is away do not hold up the others and
+[join later](laboratory.md#resume). For the others the resume is all-or-error:
+if one of them cannot resume or any saved link cannot be restored, the server
 compensates already resumed members, removes partial runtime metadata, preserves
 the original saved lifecycle, and returns a non-success response rather than a
 degraded partial cluster.
@@ -547,9 +550,9 @@ is merged into another one, that one is pinned.
 The branch button under an answer copies the session up to that answer into a new one and
 opens it. The first session stays as it is. The new one has the files, turns and token
 counts up to there. **View** → **Diff** compares the two, and **Session tree** beside it
-shows what came from what. The copy of a session on [another machine](laboratory.md) goes on on
-that machine, and while the machine is away it is made from what this computer has of it. The copy
-of the session a Gems lives in is an ordinary session; the Gems stays in its own.
+shows what came from what. The new one starts on the machine of
+the first. There is no button for a team spread over several machines, while that machine is away,
+or for the session a Gems lives in.
 
 ## Projects
 
@@ -570,10 +573,10 @@ its filter shows one project only.
 - **Order:** pinned projects first, then those used last. Drag a project to put it where
   you want it; a new one then comes first. The sessions of a project are dragged the same way.
 - **Move a session to another project** by dragging it there: its creatures work in that
-  folder from then on. A running one moves when its turn has ended. A session on
-  another machine moves to projects of that machine, while it is connected. Not possible with
-  [external creatures](external-creatures.md), with creatures in different folders, or with a
-  sandbox that locks the folder.
+  folder from then on. A running one moves when its turn has ended. A
+  session on another machine moves between the projects of that machine while it is connected. Not
+  possible for a team spread over several machines, with [external creatures](external-creatures.md),
+  with creatures in different folders, or with a sandbox that locks the folder.
 - Sessions with no folder (older sessions, terrariums whose creatures use
   different folders) are listed as **unassigned**.
 

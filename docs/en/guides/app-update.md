@@ -215,8 +215,8 @@ one-line warning rather than wedging the launcher.
 - PyPI: only the configured feed (github_releases or custom) is queried
 - Any third-party HTTP client: `urllib` only
 
-The only optional third-party dep is `zstandard` for `.tar.zst`
-support. `.tar.gz` is the fallback path; everything works without
+The optional third-party deps are `zstandard` for `.tar.zst` support, and `truststore` and `PySocks` for
+the certificates of the system and SOCKS proxies ([company networks](company-networks.md)). `.tar.gz` is the fallback path; everything works without
 `zstandard` if your mirror serves `.tar.gz` artifacts.
 
 ## Developer note

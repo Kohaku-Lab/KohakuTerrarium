@@ -88,7 +88,8 @@ class KeptInput:
     async def take(self) -> bool:
         """Write it down; False when the input sent under this id was here before.
 
-        The pictures and files of ``entry`` are files of the session afterwards.
+        It outlasts a power cut then. The pictures and files of ``entry`` are files of
+        the session afterwards.
         """
         inbox = getattr(self._creature.agent, "_event_inbox", None)
         waiting = inbox.envelopes() if inbox is not None else ()
@@ -100,9 +101,15 @@ class KeptInput:
         if self.entry is not None:
             self.entry["content"] = as_session_files(self.entry["content"], store)
             entry = {"id": self.input_id, **self.entry}
-        return typed_inputs.take(
+        is_new = typed_inputs.take(
             store, agent, entry, sent_as=self.sent_as, queued=queued
         )
+        store.secure()
+        return is_new
+
+    async def is_there(self) -> None:
+        """Return once what was taken before outlasts a power cut."""
+        await self._on_disk(lambda store, _agent: store.secure())
 
     async def settle(self) -> None:
         await self._on_disk(typed_inputs.settle, self.input_id)
@@ -113,6 +120,7 @@ class KeptInput:
 
     def _withdraw(self, store: Any, agent: str, waiting: list[Any]) -> None:
         content = typed_inputs.settle(store, agent, self.input_id)
+        store.secure()
         drop_unused(content, store, waiting)
 
     async def change(self, content: Any) -> None:
@@ -121,6 +129,7 @@ class KeptInput:
     def _change(self, store: Any, agent: str, content: Any, waiting: list[Any]) -> None:
         content = as_session_files(content, store)
         before = typed_inputs.change(store, agent, self.input_id, content)
+        store.secure()
         drop_unused(before, store, waiting)
 
     def _waiting(self) -> list[Any]:

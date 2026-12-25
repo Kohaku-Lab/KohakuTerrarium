@@ -12,11 +12,13 @@ import pytest
 
 from kohakuterrarium.builtins.ktui.format import trigger_line
 from kohakuterrarium.core.tools.gate import visible_tool_names
+from kohakuterrarium.modules.output.event import UIReply
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.session.pearls.read import list_pearls
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.gems.host import session as gem_session
 from kohakuterrarium.studio.gems.rhythm.plan import GIVEN
+from kohakuterrarium.studio.identity.ui_prefs import save_prefs
 from kohakuterrarium.studio.manage import letters
 from kohakuterrarium.studio.manage.catalog import OWN_KIND
 from kohakuterrarium.studio.manage.unattended import started_by
@@ -453,6 +455,55 @@ async def test_its_own_question_is_closed_too(life, ruby):
     ruby.wake_now()
     await life.pass_time(31 * 60)
     assert life.wakes()[-1]["outcome"] == "done"
+
+
+async def test_a_card_rings_once_until_it_is_answered(life, ruby):
+    """Else each new version of what waits for the user is one more message."""
+    start, desk = life.clock.now(), ruby.session.creature.agent.output_router.widgets
+
+    async def wakes_and(*calls):
+        life.minds.gem = [*calls, "It waits."]
+        ruby.wake_now()
+        await life.settled()
+        await life.pass_time(60)
+        return [r["text"] for r in ruby.folder.results.newest(9)]
+
+    card = {"title": "Merge it?", "yes": "It is in main.", "then": ["git merge x"]}
+    (told,) = await wakes_and(call("ask", **card, text="It is ready."))
+    assert told == "Merge it?\n\nIt is ready."
+    (question,) = desk.questions.open_events()
+    name = question.payload["question_id"]
+    told = await wakes_and(call("ask", id=name, **card, text="It fits main again."))
+    assert told == ["Merge it?\n\nIt fits main again."]
+
+    (question,) = desk.questions.open_events()
+    life.minds.gem = ["I change it."]
+    ruby.session.creature.agent.output_router.submit_reply(
+        UIReply(question.id, "submit", {"text": "smaller, please"})
+    )
+    await life.settled()
+    told = await wakes_and(call("ask", id=name, **card, text="It is smaller."))
+    assert told == ["Merge it?\n\nIt is smaller.", "Merge it?\n\nIt fits main again."]
+    asked = [[d["do"] for d in wake["did"]] for wake in life.wakes(start)]
+    assert asked == [["asked"], [], ["asked"]]
+
+
+async def test_a_wake_that_only_tidies_its_list_found_nothing(life, ruby):
+    start = life.clock.now()
+    for says in ({"what": "the tests"}, {"item": "g1", "note": "still red"}):
+        life.minds.gem = [call("kt_work", **says), "Noted."]
+        ruby.wake_now()
+        await life.settled()
+        await life.pass_time(60)
+    assert [wake["nothing"] for wake in life.wakes(start)] == [False, True]
+
+
+async def test_it_is_told_the_language_of_the_page_of_its_user(life, ruby):
+    """Else a small model writes English to everybody, as its instructions are."""
+    save_prefs({"kt-locale": "ja"})
+    ruby.wake_now()
+    await life.settled()
+    assert "in Japanese" in str(life.minds.read[-1])
 
 
 async def test_a_letter_goes_into_the_turn_it_is_in(life, ruby):

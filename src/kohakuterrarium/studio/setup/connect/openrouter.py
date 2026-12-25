@@ -10,6 +10,7 @@ from urllib.parse import urlencode
 from kohakuterrarium.llm.sign_in.failure import SignInFailed
 from kohakuterrarium.studio.setup.problems import problem
 from kohakuterrarium.utils.deferred import deferred, deferred_module
+from kohakuterrarium.utils.outside.clients import async_client
 
 httpx = deferred_module("httpx")
 Callback = deferred("kohakuterrarium.llm.sign_in.callback:Callback")
@@ -70,7 +71,7 @@ async def _with_browser(
 
 
 async def _exchange(code: str, verifier: str) -> str:
-    async with httpx.AsyncClient(timeout=30) as client:
+    async with async_client(timeout=30) as client:
         response = await client.post(
             EXCHANGE_URL,
             json={

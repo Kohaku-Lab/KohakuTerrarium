@@ -3,12 +3,14 @@
     <div class="flex-1 min-h-0 flex flex-col" :class="item ? '' : 'overflow-y-auto'">
       <nav v-if="files.length" class="shrink-0 flex items-center gap-1 px-2 py-1.5 border-b kt-v2-line overflow-x-auto" :aria-label="t('question.look')">
         <button type="button" class="kt-question-tab" :class="item ? '' : 'is-on'" :aria-pressed="!item" data-test="question-tab-text" @click="key = ''">{{ t("question.whole") }}</button>
-        <button v-for="one in files" :key="one.key" type="button" class="kt-question-tab" :class="item?.key === one.key ? 'is-on' : ''" :aria-pressed="item?.key === one.key" :title="one.name" :data-test="`question-tab-${one.key}`" @click="key = one.key"><span :class="shownIcon(one)" />{{ one.path ? baseName(one.name) : one.name }}</button>
+        <button v-for="one in files" :key="one.key" ref="tabs" type="button" class="kt-question-tab" :class="item?.key === one.key ? 'is-on' : ''" :aria-pressed="item?.key === one.key" :title="one.name" :data-test="`question-tab-${one.key}`" @click="key = one.key"><span :class="shownIcon(one)" />{{ one.path ? baseName(one.name) : one.name }}</button>
       </nav>
-      <ShownFile v-if="item" :key="`${message.eventId}:${item.key}`" class="flex-1" :item="item" :former="formerOf(item, message, versions)" :marks="marks" :closed="!open" :picking="picking" @pick="picking = $event" />
+      <ShownFile v-if="item" :key="`${message.eventId}:${item.key}`" class="flex-1" :item="item" :former="formerOf(item, message, versions)" :number="spec.number" :version="leaves" :marks="marks" :closed="!open" :picking="picking" @pick="picking = $event" />
       <div v-else class="px-4 py-3">
-        <h3 class="m-0 mb-2 kt-text-title font-semibold text-warm-800 dark:text-warm-100">{{ spec.title }}</h3>
-        <QuestionText full :spec="spec"><ShownList :items="shown" @open="openItem" /></QuestionText>
+        <h3 class="m-0 mb-2 kt-text-title font-semibold text-warm-800 dark:text-warm-100">
+          {{ spec.title }}<span v-if="spec.number > 1" class="ml-2 kt-text-caption font-normal text-warm-500">{{ t("pearl.version", { n: spec.number }) }}</span>
+        </h3>
+        <QuestionText full :spec="spec"><ShownList :items="shown" :version="leaves" @open="openItem" /></QuestionText>
         <details v-if="earlier.length" open class="mt-4 kt-text-caption" data-test="question-earlier">
           <summary class="cursor-pointer text-warm-500">{{ t("question.earlier", { n: earlier.length }) }}</summary>
           <ol class="m-0 mt-1.5 p-0 list-none flex flex-col gap-1.5">
@@ -30,7 +32,7 @@
           <el-button type="primary" :disabled="!remark.trim()" data-test="question-remark-add" @click="addRemark">{{ t("question.addRemark") }}</el-button>
         </div>
       </form>
-      <p v-else-if="open && item && markable && !remarks.length" class="m-0 kt-text-caption text-warm-500">{{ t(shownKind(item) === "image" ? "question.hintArea" : "question.hintLine") }}</p>
+      <p v-else-if="open && item && markable && !remarks.length" class="m-0 kt-text-caption text-warm-500">{{ t(shownKind(item) === "image" ? "question.hintArea" : shownKind(item) === "markdown" ? "question.hintText" : "question.hintLine") }}</p>
       <ol v-if="open && remarks.length" class="m-0 p-0 list-none flex flex-col gap-1" data-test="question-remarks">
         <li v-for="(one, i) in remarks" :key="i" class="flex items-start gap-2 kt-text-caption">
           <span class="text-warm-500">{{ i + 1 }}</span>
@@ -40,9 +42,12 @@
           <button type="button" class="kt-tap-around shrink-0 border-0 bg-transparent p-0 text-warm-500 hover:text-coral cursor-pointer" :aria-label="t('common.delete')" @click="dropRemark(i)"><span class="i-carbon-close" /></button>
         </li>
       </ol>
-      <p v-if="open && awayAt" class="m-0 kt-text-caption text-warm-500" data-test="question-later">{{ t("interaction.getsLater", { machine: awayAt }) }}</p>
+      <p v-if="open && away" class="m-0 kt-text-caption text-warm-500" data-test="question-later">{{ t("interaction.getsLater", { machine: away }) }}</p>
       <QuestionAnswer v-if="open" :id="message.eventId" :key="message.eventId" :spec="spec" @answer="(action, values) => $emit('answer', action, values)" />
       <AnswerGiven v-else :spec="spec" :resolution="resolution" />
+      <button v-if="!open && next" type="button" class="kt-question-tab self-start !max-w-full -ml-2.5" data-test="question-next" @click="$emit('next')">
+        <span class="shrink-0 i-carbon-arrow-right" /><span class="truncate">{{ t("question.next", { title: next }) }}</span>
+      </button>
     </footer>
   </div>
 </template>
@@ -55,7 +60,7 @@ import { isOpenQuestion, widgetFromLegacyMessage } from "@/features/chat/widgets
 import AnswerGiven from "@/features/questions/AnswerGiven.vue"
 import QuestionAnswer from "@/features/questions/QuestionAnswer.vue"
 import QuestionText from "@/features/questions/QuestionText.vue"
-import { allShown, endOf, formerOf, shownIcon, shownKind } from "@/features/questions/model"
+import { allShown, endOf, formerOf, hasParts, shownIcon, shownKind } from "@/features/questions/model"
 import { keepRemarks, remarksOf } from "@/features/questions/remarks"
 import ShownFile from "@/features/questions/shown/ShownFile.vue"
 import ShownList from "@/features/questions/shown/ShownList.vue"
@@ -65,24 +70,26 @@ import { useI18n } from "@/platform/i18n/i18n"
 /**
  * All of one question: its text and each file it shows, with remarks on places of them,
  * and the answers below. `versions` are its other versions, `show` the key of the thing
- * to begin with. Emits `answer(action, values)` and `pearl(item)`.
+ * to begin with, `away` the machine that gets the answer once it is back, `next` the
+ * title of another one that waits. Emits `answer(action, values)`, `pearl(item)` and `next`.
  */
 const props = defineProps({
   message: { type: Object, required: true },
   versions: { type: Array, default: () => [] },
   show: { type: String, default: "" },
-  // The machine of its creature while that is away: it gets the answer later.
-  awayAt: { type: String, default: "" },
+  away: { type: String, default: "" },
+  next: { type: String, default: "" },
 })
-const emit = defineEmits(["answer", "pearl"])
+const emit = defineEmits(["answer", "pearl", "next"])
 
-const MARKABLE = ["diff", "text", "image"]
+const MARKABLE = ["diff", "text", "image", "markdown"]
 
 const { t } = useI18n()
 const key = ref(props.show)
 const picking = ref(null)
 const remark = ref("")
 const field = ref(null)
+const tabs = ref([])
 
 const spec = computed(() => props.message.payload || {})
 const open = computed(() => isOpenQuestion(props.message))
@@ -91,6 +98,7 @@ const shown = computed(() => allShown(spec.value))
 const files = computed(() => shown.value.filter((one) => one.kind === "file"))
 const item = computed(() => files.value.find((one) => one.key === key.value) || null)
 const markable = computed(() => item.value && MARKABLE.includes(shownKind(item.value)))
+const leaves = computed(() => (open.value && hasParts(spec.value) ? props.message.eventId : ""))
 const earlier = computed(() => props.versions.filter((one) => one.payload.number < spec.value.number))
 const remarks = computed(() => remarksOf(props.message.eventId))
 const marks = computed(() => {
@@ -103,7 +111,12 @@ watch(
   () => props.show,
   (show) => (key.value = show),
 )
-watch(key, () => (picking.value = null))
+watch(key, async () => {
+  picking.value = null
+  await nextTick()
+  const chosen = tabs.value.find((tab) => tab.classList.contains("is-on"))
+  chosen?.scrollIntoView({ block: "nearest", inline: "nearest" })
+})
 watch(picking, async (now) => {
   if (!now) return
   await nextTick()

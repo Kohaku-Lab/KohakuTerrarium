@@ -74,7 +74,7 @@ const connected = computed(() =>
     icon: site.isHost ? "i-carbon-home text-warm-500" : "i-carbon-bare-metal-server text-warm-500",
     status: t(machineStatus(site).label),
     tone: machineStatus(site).text,
-    count: site.creatures === null ? "" : `${t("cluster.settings.headers.creatures")}: ${site.creatures}`,
+    count: site.creatures === null ? "" : t("common.fact", { label: t("cluster.settings.headers.creatures"), value: site.creatures }),
     why: loginNote(site.nodeId, false),
     clock: clockNote(cluster.clocks[site.nodeId], t, locale.value),
     test: `site-${site.nodeId}`,

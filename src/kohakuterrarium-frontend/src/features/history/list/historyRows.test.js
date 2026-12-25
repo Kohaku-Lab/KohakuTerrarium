@@ -163,6 +163,14 @@ describe("history rows and projects", () => {
     expect(historyRow({ name: "a", kept_by: null }).gemId).toBe("")
   })
 
+  it("calls one that Studio raises by its creature, not by the files it lies in", () => {
+    const studio = { creature: "tea-friend", folder: "/w/creatures/a1", part: "trial", now: true }
+    const made = { name: "raising_a1", config_path: "/w/creatures/a1", pwd: "/kt/raising/a1/works" }
+    const row = historyRow({ ...made, studio })
+    expect([row.studio, row.config, row.chip, row.pwdName]).toEqual([studio, "", "", ""])
+    expect(historyRow(made).pwdName).toBe("works")
+  })
+
   it("shows what a Gem said last, and never the notes that wake it", () => {
     const woken = {
       name: "gem_ab12",
@@ -183,6 +191,12 @@ describe("history rows and projects", () => {
     })
     const named = historyRow({ ...woken, summary: "Tidying", summary_source: "model" })
     expect(named).toMatchObject({ label: "Tidying", summaryFrom: "model" })
+  })
+
+  it("names the giver of a copy until its new owner has asked something", () => {
+    const given = { kind: "session", by: "mira", asked: true }
+    expect(historyRow({ name: "a", given }).lastUserBy).toBe("mira")
+    expect(historyRow({ name: "a", given: { ...given, asked: false } }).lastUserBy).toBe("")
   })
 
   it("names who started a session for the user", () => {

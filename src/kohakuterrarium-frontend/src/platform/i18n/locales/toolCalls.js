@@ -3,6 +3,8 @@ export default {
   en: {
     "chat.call.tool": "Tool",
     "chat.call.subagent": "Sub-agent",
+    "chat.call.sub": "sub",
+    "chat.call.exited": "exit code {code}",
     "chat.call.model": "model: {name}",
     "chat.call.promote": "Move to background — creature continues working",
     "chat.call.promoteLabel": "Move task to background",
@@ -47,6 +49,8 @@ export default {
   "zh-TW": {
     "chat.call.tool": "工具",
     "chat.call.subagent": "子代理",
+    "chat.call.sub": "子代理",
+    "chat.call.exited": "結束碼 {code}",
     "chat.call.model": "模型：{name}",
     "chat.call.promote": "移到背景——生物會繼續工作",
     "chat.call.promoteLabel": "將工作移到背景",
@@ -91,6 +95,8 @@ export default {
   "zh-CN": {
     "chat.call.tool": "工具",
     "chat.call.subagent": "子代理",
+    "chat.call.sub": "子代理",
+    "chat.call.exited": "退出码 {code}",
     "chat.call.model": "模型：{name}",
     "chat.call.promote": "移到后台——生物会继续工作",
     "chat.call.promoteLabel": "将任务移到后台",
@@ -135,6 +141,8 @@ export default {
   ja: {
     "chat.call.tool": "ツール",
     "chat.call.subagent": "サブエージェント",
+    "chat.call.sub": "サブ",
+    "chat.call.exited": "終了コード {code}",
     "chat.call.model": "モデル：{name}",
     "chat.call.promote": "バックグラウンドへ移す（クリーチャーは作業を続けます）",
     "chat.call.promoteLabel": "タスクをバックグラウンドへ移す",
@@ -179,6 +187,8 @@ export default {
   ko: {
     "chat.call.tool": "도구",
     "chat.call.subagent": "하위 에이전트",
+    "chat.call.sub": "하위",
+    "chat.call.exited": "종료 코드 {code}",
     "chat.call.model": "모델: {name}",
     "chat.call.promote": "백그라운드로 옮기기 — 크리처는 계속 작업합니다",
     "chat.call.promoteLabel": "작업을 백그라운드로 옮기기",
@@ -223,6 +233,8 @@ export default {
   de: {
     "chat.call.tool": "Werkzeug",
     "chat.call.subagent": "Sub-Agent",
+    "chat.call.sub": "Sub",
+    "chat.call.exited": "Exit-Code {code}",
     "chat.call.model": "Modell: {name}",
     "chat.call.promote": "In den Hintergrund – die Kreatur arbeitet weiter",
     "chat.call.promoteLabel": "Aufgabe in den Hintergrund verschieben",

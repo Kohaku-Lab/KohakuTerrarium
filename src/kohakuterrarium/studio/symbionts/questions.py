@@ -45,12 +45,9 @@ class SymbiontDesk:
         """The entries of those that wait for the user, oldest first."""
         return list(self._open.values())
 
-    def the_only_one(self) -> str:
-        """The one question that words of the user may answer, "" without or with several."""
-        if len(self._open) != 1:
-            return ""
-        [entry] = self._open.values()
-        return named(entry["id"], entry["spec"])
+    def named_open(self) -> list[str]:
+        """The open questions that words of the user may answer."""
+        return [named(entry["id"], entry["spec"]) for entry in self._open.values()]
 
     async def put(self, event: OutputEvent) -> None:
         self._open[event.id] = self._add(

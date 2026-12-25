@@ -27,6 +27,7 @@ import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { inSight } from "@/platform/device/pageInSight"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { setAppMode, useAppMode } from "@/features/shell/rail/useAppMode"
+import { tellNotResumed } from "@/features/shell/resume/notResumed"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { translate } from "@/platform/i18n/i18n"
 import { lastingWatch } from "@/platform/reactivity/lastingWatch"
@@ -42,7 +43,7 @@ function create() {
   const { nameOf } = useSessionNames()
   const tabs = useTabsStore()
   const symbionts = useSymbiontsStore()
-  const { appMode } = useAppMode()
+  const { inStudio } = useAppMode()
   const open = ref(false)
   const targets = shallowRef([])
   const finished = shallowRef({})
@@ -124,7 +125,7 @@ function create() {
   const items = computed(() => all.value.filter((item) => !isPatient(item)))
   // What holds up the session on the screen is asked there.
   const beside = ({ sessionId, scope }) =>
-    appMode.value === "studio" || (!tabs.showsSession(scope) && !tabs.showsSession(sessionId))
+    inStudio.value || (!tabs.showsSession(scope) && !tabs.showsSession(sessionId))
   const elsewhere = computed(() =>
     all.value.filter((item) => !inSight.value || isPatient(item) || beside(item)),
   )
@@ -188,6 +189,18 @@ function create() {
     void conversations.fetchAll()
   }
 
+  /** Open the saved session of `row`; null, with the list and why, when it cannot run here now. */
+  async function wake(row) {
+    try {
+      return await conversations.openSurface(row, "chat")
+    } catch (error) {
+      const locale = useLocaleStore().current || "en"
+      tabs.openTab({ kind: "waiting", id: "waiting" })
+      tellNotResumed((key, params) => translate(locale, key, params), error)
+      return null
+    }
+  }
+
   /** Show the conversation `item` waits in, a question of `ask` as a whole, at the thing `shown` of it. */
   async function show(item, shown = "") {
     open.value = false
@@ -198,9 +211,7 @@ function create() {
       return
     }
     const asleep = item.row && !item.row.is_live
-    const target = asleep
-      ? await conversations.openSurface(item.row, "chat")
-      : item.scope || item.sessionId
+    const target = asleep ? await wake(item.row) : item.scope || item.sessionId
     if (!target) return
     const question = questionId(item)
     if (question) wantedQuestions[target] = { id: question, show: shown }

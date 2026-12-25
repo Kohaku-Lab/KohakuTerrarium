@@ -15,7 +15,6 @@ from kohakutui import App
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.builtins.ktui import interactions, shell
-from kohakuterrarium.builtins.ktui.asked import managers
 from kohakuterrarium.studio.setup import approvals
 from kohakuterrarium.terrarium.drive.goal import build_goal_spec
 from kohakuterrarium.terrarium.engine.cli.ktui_remote import attach_ktui
@@ -119,7 +118,6 @@ def test_who_manages_kt_is_seen_and_answered_in_ktui(monkeypatch, tmp_path):
     sessions.mkdir()
     monkeypatch.setenv("KT_SESSION_DIR", str(sessions))
     monkeypatch.setattr(interactions, "SETTLE_SECONDS", 0.1)
-    monkeypatch.setattr(managers, "LOOKS_EVERY", 0.1)
     minds = Minds()
     install_llm_seam(monkeypatch, lambda: Mind(minds))
     for name in ("alice", "bob", "jewel"):
@@ -159,6 +157,7 @@ async def _story(url: str, folder: Path, minds: Minds, monkeypatch) -> None:
             terminal = _Terminal(apps[0])
             await terminal.shows("message alice")
             await _versions(terminal, boss)
+            await _a_part_left_out(terminal, boss)
             await _a_remark_of_a_manager(terminal, guest, boss)
             await _a_gems(terminal, http, minds, folder / "jewel")
             await _the_list(terminal, boss)
@@ -217,6 +216,24 @@ async def _versions(terminal: _Terminal, boss: Machine) -> None:
     )
     await terminal.says("go on")
     assert "go on" in (await boss.run("wait", "--for", "20"))[1]
+
+
+async def _a_part_left_out(terminal: _Terminal, boss: Machine) -> None:
+    (boss.folder / "wall.md").write_text("White walls", encoding="utf-8")
+    both = ("--show", "lamp.diff", "--show", "wall.md")
+    await boss.run("ask", "user", "Take both?", "--yes", "I do it", *both)
+    await terminal.shows("Take both?", "wall.md")
+    await terminal.answers("Leave a part out")
+    await terminal.shows("Which part to leave out?")
+    terminal.text("wall")
+    await asyncio.sleep(0.2)
+    terminal.keys("enter")
+    # The first remark moves no answer to another key.
+    await terminal.shows("1 Yes, with the 1 remark", "3 No, or not now")
+    await terminal.presses("Yes, with the 1 remark")
+    heard = (await boss.run("wait", "--for", "20"))[1]
+    assert "yes" in heard and "- wall.md: Leave this out" in heard
+    await terminal.hides("Take both?")
 
 
 async def _a_remark_of_a_manager(terminal, guest: Machine, boss: Machine) -> None:

@@ -30,6 +30,7 @@ src/
 │   ├── guests/                      # outside agents invited into a session
 │   ├── drives/                      # drives
 │   ├── canvas/                      # canvas cards
+│   ├── converter/                   # what opens sounds and videos: offered in the chat, its settings
 │   ├── memory/                      # memory of a creature
 │   ├── history/                     # saved sessions and their viewer
 │   ├── studio/                      # creature and module editing

@@ -26,7 +26,10 @@ from kohakuterrarium.studio.identity.codex.account import (
     list_reset_credits,
 )
 from kohakuterrarium.utils.config_dir import to_run
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
+
+translated = deferred("kohakuterrarium.core.config.words:translated")
 
 logger = get_logger(__name__)
 
@@ -98,7 +101,7 @@ def run_login_blocking(way: str = "") -> int:
         print("\nCancelled")
         return 0
     except Exception as e:
-        print(f"Not signed in: {e}")
+        print(f"Not signed in: {translated(str(e))}")
         return 1
 
 

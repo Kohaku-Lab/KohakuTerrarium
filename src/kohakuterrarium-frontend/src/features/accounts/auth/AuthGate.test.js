@@ -61,6 +61,15 @@ it("asks for the token at the start and loads the page again with the right one"
   expect(reload).toHaveBeenCalledOnce()
 })
 
+it("begins again when another page of the browser logged out", async () => {
+  stubServers({ "": {} })
+  await open()
+  const forgotten = JSON.stringify({ host: "", at: Date.now() })
+  const event = { key: "kt.unsent.forgotten", newValue: forgotten }
+  window.dispatchEvent(new StorageEvent("storage", event))
+  expect(reload).toHaveBeenCalledOnce()
+})
+
 it("says that it makes an account while it does", async () => {
   stubServers({ "": { accounts: "required" } })
   await open()

@@ -1,6 +1,6 @@
 <template>
   <div class="kt-v2 kt-v2-canvas h-full w-full flex flex-col overflow-hidden" :data-studio-frame="frameId">
-    <header v-if="$slots.head" class="kt-v2-line shrink-0 h-12 flex items-center gap-2 px-4 border-b">
+    <header v-if="$slots.head" class="kt-v2-line shrink-0 h-12 [@media(pointer:coarse)]:h-14 flex items-center gap-2 px-4 border-b">
       <slot name="head" />
     </header>
 

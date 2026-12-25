@@ -2,7 +2,7 @@
 
 import pytest
 
-from kohakuterrarium.api.auth import invitations, sessions, tokens, users
+from kohakuterrarium.api.auth import invitations, logins, tokens, users
 from kohakuterrarium.api.auth.db import (
     _reset_migration_state_for_tests,
     connection,
@@ -47,7 +47,10 @@ def _ticket(_folder):
 OF_ACCOUNTS = {
     "token": (64, lambda conn, user: tokens.create_token(conn, user, "t")[0]),
     "invitation": (64, lambda conn, user: invitations.create(conn, created_by=user)[0]),
-    "login": (43, lambda c, user: sessions.create_session(c, user, expire_hours=1)[0]),
+    "login": (
+        43,
+        lambda c, user: logins.begin_login(c, user, expire_hours=1)[0].session_id,
+    ),
 }
 OF_THE_SERVER = {
     "machines": (32, _machines),

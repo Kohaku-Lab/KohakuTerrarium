@@ -162,7 +162,7 @@ stands for `/api/sessions/wiring/{session_id}/creatures/{creature_id}`.
 | `GET {topology}/channels` | The channels of the session. `attendance` lists who joined and left each, oldest first: `{creature_id, name, ts, joined}`. |
 | `POST {topology}/channels` | Add one. Body: [`ChannelAdd`](#channeladd). |
 | `GET \| PATCH \| DELETE {topology}/channels/{channel}` | Read one; change its `description` or `closed`; remove it. Removing or cutting may split the session in two. |
-| `POST {topology}/channels/{channel}/rename` | Rename it: `{name}`, on every machine of the team. 409 `machine_away` while one of them is away, `name_taken` for a name of another channel or creature. |
+| `POST {topology}/channels/{channel}/rename` | Rename it: `{name}`, on every machine of the team; one that is away does it when it is back. 409 `name_taken` for a name of another channel or creature. |
 | `POST {topology}/channels/{channel}/send` | Send a message. Body: [`ChannelSend`](#channelsend). Returns `{"message_id", "status": "sent"}`. `held_for` names machines that are away and get it when they are back, `not_delivered_to` those it did not reach. |
 | `POST {topology}/creatures/{creature_id}/wire` | Let a creature listen to a channel or send on it. Body: [`WireChannel`](#wirechannel). |
 | `DELETE {topology}/creatures/{creature_id}/wire` | Take that back, with the same body. |
@@ -640,8 +640,9 @@ is gone, while this one has no kept notes; `POST .../memory/take-over` with
 `{"texts": [...]}`, each like a note.
 
 `PUT` takes `{"name", "text", "base", "where"}` and returns the notes; a note of
-the session saved with `"where": "team"` or `"kept"` moves there; `text: null`
-deletes the note. With `base`, the `change_id` you edited (`""` for a new
+the session saved with `"where": "team"` or `"kept"` moves there, and one of these saved
+with `"where": "session"` and its own `change_id` as `base` moves into the session;
+`text: null` deletes the note. With `base`, the `change_id` you edited (`""` for a new
 note), a note that changed since is left as it is and comes back in `conflict`;
 without it the text is saved in any case. `stale` (`[{"words", "name", "where"}]`)
 names the other notes that still say what the new text replaced. A name that cannot be used is a 400.
@@ -662,6 +663,7 @@ privileged), `first` and `ratio` the rule of the line. `null` is unlimited.
 | `POST /api/sessions/topology/{session_id}/channels/{channel}/send` | Send a message: body `content`, `sender` (default `"human"`) and `reply_to`, the id of the message it answers. With `message_id`, the id it shall have, a message that is sent again counts once. Returns `message_id`, with `held_for` / `not_delivered_to` naming machines that do not have it. |
 | `GET /api/sessions/rooms` | Per running session and channel: the `last` message, how many are `new` to the user from `first_new` on, and how many `decisions` there are. |
 | `POST /api/sessions/rooms/{session_id}/{channel}/read` | The user has read up to `message_id`; without it, everything. |
+| `POST /api/sessions/rooms/{session_id}/{channel}/stop` | Stop all members at once. What they told each other until then waits for the next message that is not a teammate's. |
 | `GET /api/sessions/rooms/{session_id}/{channel}/decisions` | The messages that settled something, newest first. `PUT` or `DELETE` on `…/decisions/{message_id}` sets or takes the mark. |
 | `GET /api/sessions/rooms/{session_id}/{channel}/find?q=` | The newest messages with every word of `q` in them or their sender; at most `limit`. |
 | `GET /api/sessions/{session_id}/creatures/ch:{channel}/history` | A page of the channel's messages; `around=<message_id>` gives the page that shows that message. A message that answers another has `reply_to` and `quote` (`sender`, `sender_id` and the first 120 characters). |
@@ -1250,11 +1252,12 @@ deleted (`400`).
 
 #### `GET /api/settings/profiles`
 
-`{"profiles": [...]}` with fields `name, model, provider, backend_type, base_url, api_key_env, max_context, max_output, temperature, reasoning_effort, service_tier, extra_body`.
+`{"profiles": [...]}` with fields `name, model, provider, backend_type, base_url, api_key_env, max_context, max_output, temperature, reasoning_effort, service_tier, extra_body, takes`.
 
 #### `POST /api/settings/profiles`
 
-- Body: `ProfileRequest`.
+- Body: `ProfileRequest`. `takes` is a list of `image`, `audio` and `video`, what the model gets
+  beside text; `null`: KT finds out. Left out, it stays as it is.
 - Response: `{"status": "saved", "name"}`.
 
 #### `DELETE /api/settings/profiles/{provider}/{name}`
@@ -1493,7 +1496,10 @@ From the server:
 - First the messages the channels already had (`history: true`), then an `activity`
   with `activity_type: "session_info"` for each creature: model, context size,
   tokens, `capabilities`, what waits, and `given`: what the model gets of files: `pictures`
-  (whether it sees them), `whole_text`, `lines`, `line_chars` (up to so many bytes,
+  (whether it sees them), `sound`, `video` (whether it gets the recording itself), `frames`
+  (whether it gets pictures from a video), `converts` (whether every kind of recording can be
+  opened; else `formats`, `played_bytes`: the sounds beside WAV and MP3 that it gets as they are, up to
+  that size, and `converter_mb`: what to download for the rest, 0 where there is nothing), `whole_text`, `lines`, `line_chars` (up to so many bytes,
   lines and characters in a line it gets all of a text) and
   `read_bytes` (above it only the place of a file is told).
 - `user_input`: a message, also of another client. `input_queued`: it waits

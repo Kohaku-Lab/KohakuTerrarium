@@ -1,0 +1,48 @@
+"""A uvicorn server that sleeps while nothing happens."""
+
+import asyncio
+
+import uvicorn
+
+# How often the Date header is made anew.
+_TICK_SECONDS = 1.0
+# Uvicorn does its work of a second on every tenth tick.
+_TICKS_A_SECOND = 10
+
+
+class QuietServer(uvicorn.Server):
+    """Wakes once a second, and at once when ``should_exit`` is set by any thread."""
+
+    _ends = False
+    _loop: asyncio.AbstractEventLoop | None = None
+    _woken: asyncio.Event | None = None
+
+    @property
+    def should_exit(self) -> bool:
+        return self._ends
+
+    @should_exit.setter
+    def should_exit(self, ends: bool) -> None:
+        self._ends = ends
+        loop, woken = self._loop, self._woken
+        if not ends or loop is None or woken is None:
+            return
+        try:
+            loop.call_soon_threadsafe(woken.set)
+        except RuntimeError:
+            # The loop has closed, so the server has ended already.
+            pass
+
+    async def main_loop(self) -> None:
+        self._woken = asyncio.Event()
+        self._loop = asyncio.get_running_loop()
+        count = 0
+        while not await self.on_tick(count):
+            count += _TICKS_A_SECOND
+            try:
+                await asyncio.wait_for(self._woken.wait(), _TICK_SECONDS)
+            except asyncio.TimeoutError:
+                pass
+
+
+__all__ = ["QuietServer"]

@@ -10,7 +10,7 @@
         <template v-else-if="one.type === 'schedule'">
           <KSelect :model-value="kindOf(daysOf(one))" :options="dayKinds(one)" :aria-label="t('raise.at.days')" data-test="raise-schedule-days" @update:model-value="setDayKind(at, $event)" />
           <KSelect :model-value="timeOf(one).key" :options="kinds" :aria-label="t('raise.at.when')" data-test="raise-schedule-kind" @update:model-value="setTime(at, $event, FIRST[$event])" />
-          <KInput :class="timeOf(one).key === 'daily_at' ? '!w-32' : '!w-20'" :type="timeOf(one).key === 'daily_at' ? 'time' : 'number'" :min="RANGE[timeOf(one).key]?.[0]" :max="RANGE[timeOf(one).key]?.[1]" :aria-label="t('raise.at.when')" :model-value="timeOf(one).value" data-test="raise-schedule-time" @update:model-value="typeTime(at, timeOf(one).key, $event)" />
+          <KInput :class="timeOf(one).key === 'daily_at' ? '!w-36' : '!w-20'" :type="timeOf(one).key === 'daily_at' ? 'time' : 'number'" :min="RANGE[timeOf(one).key]?.[0]" :max="RANGE[timeOf(one).key]?.[1]" :aria-label="t('raise.at.when')" :model-value="timeOf(one).value" data-test="raise-schedule-time" @update:model-value="typeTime(at, timeOf(one).key, $event)" />
         </template>
         <span v-else class="kt-text-body font-medium text-warm-800 dark:text-warm-100">{{ one.name || one.type }}</span>
         <span class="flex-1" />
