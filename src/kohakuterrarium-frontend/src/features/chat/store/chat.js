@@ -1,5 +1,6 @@
 import { ElMessage } from "element-plus"
 import { getCurrentInstance, markRaw, shallowReactive, toRaw, watch } from "vue"
+import { folderMoved } from "@/features/chat/message/folderMoved"
 import { snapshotContent } from "@/features/chat/message/contentSnapshot"
 import { extractReasoning, mergeReasoningSegments } from "@/features/chat/message/chatReasoning"
 import {
@@ -840,10 +841,12 @@ function _restartRow(evt, id) {
 }
 
 function _workspaceMoveMessage(notice, eventId, fallbackId) {
+  const content = notice.replace(/^\[system\] /, "")
   return {
     id: typeof eventId === "number" ? `workspace_moved_${eventId}` : fallbackId,
     role: "system",
-    content: notice.replace(/^\[system\] /, ""),
+    content,
+    moved: folderMoved(content),
     timestamp: "",
   }
 }

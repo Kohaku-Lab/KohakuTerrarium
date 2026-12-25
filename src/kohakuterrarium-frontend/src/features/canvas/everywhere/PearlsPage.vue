@@ -36,7 +36,7 @@
       <ul v-if="cards.length" class="pearl-grid">
         <li v-for="pearl in cards" :key="pearl.same_as" class="pearl-place">
           <div class="pearl-tile" :aria-busy="opening === pearl" :data-test="`pearl-tile-${pearl.pearl_id}`" @click="open(pearl)">
-            <PearlLook :pearl="pearl" :scroller="root" :running="runningOf(pearl)" />
+            <PearlLook :pearl="pearl" :scroller="root" :from="placeOf(pearl)" />
             <div class="pearl-tile-words">
               <button type="button" class="pearl-tile-open kt-tap-around" :title="pearl.title">
                 <template v-for="(part, i) in nameParts(pearl)" :key="i">{{ part }}<wbr /></template>
@@ -82,7 +82,7 @@ import { ElMessage } from "element-plus"
 
 import Segments from "@/design/choice/Segments.vue"
 import AppSheet from "@/design/sheet/AppSheet.vue"
-import { canGive, givePearl } from "@/features/accounts/people/giveCopy"
+import { canGive, givePearl } from "@/features/accounts/giving/giveCopy"
 import { settleDeletions } from "@/features/attention/deleteWithUndo"
 import { pearlTab } from "@/features/canvas/alone/pearlTab"
 import { deletePearl } from "@/features/canvas/deletion/deletePearl"
@@ -171,9 +171,10 @@ function makerOf(pearl) {
 const madeBy = (pearl) => (giverOf(pearl) ? sessionOf(pearl) : pearl.made_by === "user" ? t("pearl.list.byYou") : t("pearl.list.by", { name: pearl.creature }))
 /** The most telling first: a narrow card leaves out the last. */
 const factsOf = (pearl) => [t(`pearl.kind.${pearl.kind}`), whenOf(pearl), pearl.latest > 1 && t("pearl.version", { n: pearl.latest }), makerOf(pearl)].filter(Boolean)
-function runningOf({ session, creature }) {
+/** The creature whose folder has the pictures of a pearl, in the running session if there is one. */
+function placeOf({ session, creature }) {
   const live = conversations.liveBySavedName.get(session)
-  return live ? { session: live.runtime_id, creature } : null
+  return { session: live ? live.runtime_id : session, creature }
 }
 const whenOf = (pearl) => relativeTime((pearl.made_at || NaN) * 1000, locale.value)
 
@@ -293,7 +294,7 @@ function remove(pearl) {
 
 const ACTS = [
   { id: "session", icon: "i-carbon-chat", text: "pearl.openSession", run: openSession },
-  { id: "give", icon: "i-carbon-share", text: "give.action", run: (pearl) => givePearl(t, () => ({ ...pearl, pearl: pearl.pearl_id })) },
+  { id: "give", icon: "i-carbon-share", text: "give.action", run: (pearl) => givePearl(pearl.title || t("pearl.name"), () => ({ ...pearl, pearl: pearl.pearl_id })) },
   { id: "delete", icon: "i-carbon-trash-can", text: "common.delete", red: true, run: remove },
 ]
 /** One that came by itself has no conversation; a copy needs somebody to give it to. */

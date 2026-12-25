@@ -19,7 +19,7 @@ import { pearlsAPI } from "@/features/canvas/store/pearlsApi"
 import { useWantedPearl } from "@/features/canvas/store/wantedPearl"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
-import { useAuthStore } from "@/platform/hosts/auth"
+import { useGivenStore } from "@/features/accounts/giving/given"
 import PearlsPage from "./PearlsPage.vue"
 
 const made = (id, session, extra = {}) => ({
@@ -103,9 +103,7 @@ describe("PearlsPage", () => {
     const found = answer([made("d1", "s1"), made("g1", "pearl_1", { made_by: "user" })])
     found.sessions.pearl_1 = { name: "pearl_1", given: { kind: "pearl", by: "mira" } }
     pearlsAPI.everywhere.mockResolvedValue(found)
-    const auth = useAuthStore()
-    auth.capabilitiesByHost = { _same_origin: { multi_user: { enabled: true } } }
-    auth.sameOriginUser = { id: 2, username: "jo" }
+    useGivenStore().people = ["mira"]
     const w = mount(PearlsPage)
     await flushPromises()
     expect(tile(w, "g1").text()).toContain("From mira")
@@ -115,7 +113,7 @@ describe("PearlsPage", () => {
       )
     expect(offered("g1")).toEqual(["give", "delete"])
     expect(offered("d1")).toEqual(["session", "give", "delete"])
-    auth.sameOriginUser = null
+    useGivenStore().people = []
     await flushPromises()
     expect(offered("d1")).toEqual(["session", "delete"])
   })

@@ -163,7 +163,7 @@ def test_people_give_copies_and_go_on_alone(client, people, tmp_path):
     assert wrong.status_code == 404
     assert wrong.json()["detail"]["error"] == "no_such_person"
     for title in ("Plan", "Clock"):
-        assert mira.does(f"{_at(mine[title])}/give", {"to": " jo "}) == {"to": "jo"}
+        assert mira.does(f"{_at(mine[title])}/give", {"to": " jo "})["to"] == "jo"
     given = jo.pearls()
     assert set(given) == {"Plan", "Clock"} and ada.pearls() == {}
     assert {one["from"]["given"]["by"] for one in given.values()} == {"mira"}
@@ -189,7 +189,7 @@ def test_people_give_copies_and_go_on_alone(client, people, tmp_path):
     assert before == 2 * USED["total_tokens"] and jo.used() == 0
     gift = f"/api/sessions/{garden['name']}/give"
     assert jo.asks("POST", gift, json={"to": "ada"}).status_code == 404
-    assert mira.does(gift, {"to": "jo"}) == {"to": "jo"}
+    assert mira.does(gift, {"to": "jo"})["to"] == "jo"
     [copy] = jo.saved()
     assert (copy["title"] or copy["name"], copy["given"]["by"]) == (
         garden["title"] or garden["name"],

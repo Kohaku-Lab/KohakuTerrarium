@@ -1147,6 +1147,7 @@ Every command takes `--home-dir PATH`: the folder of the server, when it was sta
 | `kt admin users grant <username>` / `kt admin users demote <username>` | Make a user an admin, or an admin a user. |
 | `kt admin users trust <username>` | Everything works for the account. |
 | `kt admin users limit <username> [--folder PATH]` | Limit it to its own work folder and each `--folder`, without commands. Its running creatures stop. |
+| `kt admin users give <username> <session>` | Give the account [a copy of a session](../guides/give-a-copy.md) of this computer: a file, its name or its title. |
 | `kt admin users reset-password <username>` | Asks for a new password twice and signs the user out. Their sessions stay. |
 | `kt admin users disable <username>` / `kt admin users enable <username>` | Disabling also revokes the user's sessions. |
 | `kt admin users delete <username> [--yes]` | Also deletes the user's login sessions and API tokens. `--yes` skips the question. |

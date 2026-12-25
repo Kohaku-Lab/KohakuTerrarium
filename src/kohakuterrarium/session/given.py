@@ -5,6 +5,8 @@ from collections.abc import Iterable, Mapping
 from typing import Any, Literal
 
 GIVEN_KEY = "given"
+# Where the artifacts of a pearl have the pictures of the folder it was made in.
+FOLDER_FILES = "folder"
 
 Kind = Literal["session", "pearl"]
 
@@ -29,4 +31,4 @@ def is_only_a_pearl(row: Mapping[str, Any]) -> bool:
     return given_in(row).get("kind") == "pearl"
 
 
-__all__ = ["GIVEN_KEY", "given_by", "given_in", "is_only_a_pearl"]
+__all__ = ["FOLDER_FILES", "GIVEN_KEY", "given_by", "given_in", "is_only_a_pearl"]

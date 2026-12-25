@@ -22,7 +22,7 @@ from kohakuterrarium.api.deps import get_service_factory
 from kohakuterrarium.api.file_answer import file_answer
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.schemas import FileDelete, FileMkdir, FileRename, FileWrite
-from kohakuterrarium.errors import InvalidRequestError
+from kohakuterrarium.errors import InvalidRequestError, WorkspaceFileError
 from kohakuterrarium.studio.attach.workspace import files as workspace_files
 from kohakuterrarium.studio.attach.workspace import scoped as scoped_files
 from kohakuterrarium.studio.attach.workspace.machine import NodeFiles
@@ -206,7 +206,9 @@ async def read_file_raw(
 ):
     """Serve a file's bytes with its media type; how ``file://`` media loads.
 
-    ``session`` and ``creature`` name the reader as in :func:`read_file`; then only a ``download`` may be larger than what a page shows. ``conversation`` and
+    ``session`` and ``creature`` name the reader as in :func:`read_file`; then only a
+    ``download`` may be larger than what a page shows, and a session that does not run
+    gives the files below its folder. ``conversation`` and
     ``speaker`` name the session and creature that show the file, so that it is read
     on their machine.
     """
@@ -216,15 +218,25 @@ async def read_file_raw(
         )
     if not _is_scoped(session, creature):
         return file_answer(await files.open(path), request.headers)
-    source = await scoped_files.open_file(
-        service(),
-        session,
-        creature,
-        path,
-        limit=None if download else scoped_files.MAX_SHOWN_BYTES,
-        private_closed=not paths.everything,
-        here=paths.places(),
-    )
+    limit = None if download else scoped_files.MAX_SHOWN_BYTES
+    try:
+        source = await scoped_files.open_file(
+            service(),
+            session,
+            creature,
+            path,
+            limit=limit,
+            private_closed=not paths.everything,
+            here=paths.places(),
+        )
+    except WorkspaceFileError as exc:
+        if exc.code != "not_running":
+            raise
+        source = await media.open_in_folder(session, creature, path)
+        if source is None:
+            raise
+        if limit is not None and source.size > limit:
+            raise WorkspaceFileError("too_large", f"{path} is too large.") from None
     return file_answer(source, request.headers)
 
 

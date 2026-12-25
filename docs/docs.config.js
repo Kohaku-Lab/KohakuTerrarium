@@ -83,6 +83,7 @@ const sidebarStructure = {
     "guides/split-tabs.md",
     "guides/multi-chat.md",
     "guides/giving-files.md",
+    "guides/give-a-copy.md",
   ],
   conceptsRoot: ["concepts/README.md"],
   conceptsFoundations: [

@@ -6,6 +6,7 @@ once per change of that file.
 """
 
 import asyncio
+from functools import partial
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
@@ -18,7 +19,18 @@ from kohakuterrarium.api.auth import User, get_optional_user
 from kohakuterrarium.api.auth.dependencies import get_current_user
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.file_answer import file_answer
-from kohakuterrarium.api.receiver import GiveRequest, receiver_of
+from kohakuterrarium.api.conversation_media import (
+    ConversationMedia,
+    get_conversation_media,
+)
+from kohakuterrarium.api.given.receiver import (
+    GiveAnswer,
+    GiveRequest,
+    answer,
+    folders_of,
+    receiver_of,
+    tell,
+)
 from kohakuterrarium.api.routes.persistence._executor import (
     run_in_persistence_executor,
 )
@@ -303,22 +315,26 @@ async def give_pearl_copy(
     creature: str,
     pearl_id: str,
     body: GiveRequest,
-    request: Request,
     user: User = Depends(get_current_user),
     service: TerrariumService = Depends(get_service),
     folders: SessionFolders = Depends(get_session_folders),
-) -> dict[str, str]:
+    media: ConversationMedia = Depends(get_conversation_media),
+) -> GiveAnswer:
     """Copy the newest version, with what a page keeps, to the pearls of the person ``to``.
 
-    The copy is theirs alone, without the conversation and the earlier versions. ``to``
-    in the answer is how they write their name; 404 when nobody has it.
+    They are told of it. The copy is theirs alone, without the conversation and the
+    earlier versions, and has the pictures of the working folder that it shows;
+    ``pictures`` names those it goes without. 404 when nobody is called ``to``.
     """
     path, _ = await _find(folders, session_name)
-    receiver = await receiver_of(request, body.to)
-    pearl = path, creature, pearl_id
-    await give_pearl(service, *pearl, receiver.folder, user.username)
-    await receiver.look()
-    return {"to": receiver.user.username}
+    person = await receiver_of(body.to)
+    into = await asyncio.to_thread(folders_of, person, user)
+    shown = partial(media.open_in_folder, session_name, creature)
+    made = await give_pearl(
+        service, path, creature, pearl_id, into.sessions, user.username, shown
+    )
+    await asyncio.to_thread(tell, person, made, user.username)
+    return answer(person, made)
 
 
 @router.delete(_PEARL)

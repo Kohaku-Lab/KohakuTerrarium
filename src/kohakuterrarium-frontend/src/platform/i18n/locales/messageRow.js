@@ -1,6 +1,8 @@
 // Texts of one row of the conversation: where it came from, its edit form, its versions.
 export default {
   en: {
+    "chat.row.folderMoved": "The working folder was changed from {from} to {to}",
+    "chat.row.folderNow": "The working folder is now {to}",
     "chat.noModel.title": "No model is connected",
     "chat.noModel.text": "Connect one, then send the message again. The conversation is kept.",
     "chat.noModel.ask":
@@ -147,6 +149,8 @@ export default {
     "chat.stopped.max_iterations": "The creature has ended: its budget of model calls is used up",
   },
   "zh-TW": {
+    "chat.row.folderMoved": "工作資料夾已從 {from} 改為 {to}",
+    "chat.row.folderNow": "工作資料夾現在是 {to}",
     "chat.noModel.title": "還沒有連接模型",
     "chat.noModel.text": "接上一個，再把訊息送一次。對話都還在。",
     "chat.noModel.ask": "請管理這個 KT 的人接上一個，再把訊息送一次。對話都還在。",
@@ -283,6 +287,8 @@ export default {
     "chat.stopped.max_iterations": "生物已結束：模型呼叫的額度用完了",
   },
   "zh-CN": {
+    "chat.row.folderMoved": "工作文件夹已从 {from} 改为 {to}",
+    "chat.row.folderNow": "工作文件夹现在是 {to}",
     "chat.noModel.title": "还没有连接模型",
     "chat.noModel.text": "接上一个，再把消息发一次。对话都还在。",
     "chat.noModel.ask": "请管理这个 KT 的人接上一个，再把消息发一次。对话都还在。",
@@ -418,6 +424,8 @@ export default {
     "chat.stopped.max_iterations": "生物已结束：模型调用的额度用完了",
   },
   ja: {
+    "chat.row.folderMoved": "作業フォルダーを {from} から {to} に変更しました",
+    "chat.row.folderNow": "作業フォルダーは {to} になりました",
     "chat.noModel.title": "モデルが接続されていません",
     "chat.noModel.text":
       "モデルを接続してから、メッセージをもう一度送ってください。会話はそのまま残っています。",
@@ -562,6 +570,8 @@ export default {
       "クリーチャーは終了しました：モデル呼び出しの予算を使い切りました",
   },
   ko: {
+    "chat.row.folderMoved": "작업 폴더를 {from}에서 {to}(으)로 바꿨습니다",
+    "chat.row.folderNow": "이제 작업 폴더는 {to}입니다",
     "chat.noModel.title": "연결된 모델이 없습니다",
     "chat.noModel.text": "모델을 연결한 뒤 메시지를 다시 보내세요. 대화는 그대로 남아 있습니다.",
     "chat.noModel.ask":
@@ -704,6 +714,8 @@ export default {
     "chat.stopped.max_iterations": "크리처가 종료되었습니다: 모델 호출 한도를 다 썼습니다",
   },
   de: {
+    "chat.row.folderMoved": "Der Arbeitsordner wurde von {from} zu {to} geändert",
+    "chat.row.folderNow": "Der Arbeitsordner ist jetzt {to}",
     "chat.noModel.title": "Kein Modell ist verbunden",
     "chat.noModel.text":
       "Verbinde eins und schick die Nachricht noch einmal. Das Gespräch bleibt erhalten.",

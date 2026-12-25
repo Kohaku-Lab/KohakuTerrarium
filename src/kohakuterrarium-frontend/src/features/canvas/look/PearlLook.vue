@@ -27,13 +27,13 @@ import { provideFileMedia } from "@/features/session/model/files/workspaceMedia"
 /**
  * What a listed pearl looks like, small: its page, document, code or picture as the canvas
  * draws it. It is there while it is near what `scroller` shows, and an icon until it is
- * drawn or when it cannot be read. `running` is the `{session, creature}` it runs in now;
- * only then the files of its folder can be read.
+ * drawn or when it cannot be read. `from` is the `{session, creature}` whose folder has the
+ * files it names.
  */
 const props = defineProps({
   pearl: { type: Object, required: true },
   scroller: { type: Object, default: null },
-  running: { type: Object, default: null },
+  from: { type: Object, default: null },
 })
 
 // So wide is what is drawn: like the canvas beside a chat, or a phone for a narrow card.
@@ -55,7 +55,7 @@ const detail = shallowRef(null)
 const broken = ref(false)
 // Width by height of a picture, which stands whole in the card.
 const ratio = ref(1.6)
-provideFileMedia(() => props.running)
+provideFileMedia(() => props.from)
 
 const drawnWidth = computed(() => (size.width < NARROW_CARD ? NARROW : WIDE))
 const scale = computed(() => size.width / drawnWidth.value)

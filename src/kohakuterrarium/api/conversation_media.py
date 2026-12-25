@@ -2,7 +2,7 @@
 
 import asyncio
 from collections.abc import Callable
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
 
 from fastapi import Depends
@@ -11,6 +11,8 @@ from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.deps import get_service_factory
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.errors import WorkspaceFileError
+from kohakuterrarium.session.given import FOLDER_FILES, GIVEN_KEY, is_only_a_pearl
+from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.store.records.artifacts import (
     artifacts_folder,
     carried_name,
@@ -19,6 +21,8 @@ from kohakuterrarium.studio.attach.session_creature import find_session_creature
 from kohakuterrarium.studio.attach.workspace.files import find_file
 from kohakuterrarium.studio.attach.workspace.machine import NodeFiles
 from kohakuterrarium.studio.attach.workspace.source import FileSource, file_here
+from kohakuterrarium.studio.persistence.giving.pictures import place_within
+from kohakuterrarium.studio.persistence.saved_folders import saved_folder_of
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.terrarium.multi_node.service import HOST_NODE
 from kohakuterrarium.terrarium.service.service import TerrariumService
@@ -57,6 +61,29 @@ class ConversationMedia:
             )
         files = NodeFiles(service, node, private_closed=not self._paths.everything)
         return await files.open(path)
+
+    async def open_in_folder(
+        self, session: str, creature: str, name: str
+    ) -> FileSource | None:
+        """The file ``name`` below the folder the saved ``creature`` worked in.
+
+        A pearl that somebody gave has those it shows with it. ``None`` for a name that
+        leads elsewhere, and for an unknown creature.
+        """
+        within = place_within(name)
+        saved = await asyncio.to_thread(self._folders.exact, session)
+        if within is None or saved is None:
+            return None
+        meta = await asyncio.to_thread(read_session_meta, saved, keys=(GIVEN_KEY,))
+        if is_only_a_pearl(meta):
+            file = artifacts_folder(saved) / FOLDER_FILES / within
+            return await asyncio.to_thread(file_here, file) if file.is_file() else None
+        folder = await asyncio.to_thread(saved_folder_of, saved, creature)
+        if not folder:
+            return None
+        windows = "\\" in folder or PureWindowsPath(folder).drive
+        path = (PureWindowsPath if windows else PurePosixPath)(folder, within)
+        return await self.open(session, creature, str(path))
 
     async def _place(
         self, service: Any, session: str, creature: str

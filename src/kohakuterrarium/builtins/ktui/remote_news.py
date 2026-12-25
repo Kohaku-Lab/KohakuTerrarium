@@ -1,5 +1,6 @@
 """The server's change feed (``/ws/changes``): it says at once that the attached session has
-other creatures, channels, models or turns. Without it ktui looks on every beat of its own.
+other creatures, channels, models or turns, and that the user was given something. Without
+it ktui looks on every beat of its own.
 """
 
 import asyncio
@@ -33,12 +34,16 @@ async def follow_news(session: "RemoteSession") -> None:
                 while True:
                     if watched != session.session_id:
                         watched = session.session_id
-                        await ws.send(json.dumps({"watch": [f"session:{watched}"]}))
+                        await ws.send(
+                            json.dumps({"watch": [f"session:{watched}", "given"]})
+                        )
                     told = json.loads(await ws.recv())
                     kinds = told.get("kinds") or ()
                     if f"session:{watched}" in kinds:
                         session.hears = True
                         await session.spawn(session.look())
+                    if "given" in kinds:
+                        session.spawn(session.on_given())
         except (
             OSError,
             asyncio.TimeoutError,

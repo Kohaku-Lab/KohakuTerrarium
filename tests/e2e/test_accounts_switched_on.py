@@ -610,7 +610,7 @@ def _whom_to_ask(browser, server, ada: _Person) -> None:
 def _gives_a_copy_and_leaves(browser, server, mira: _Person, jo: _Person) -> None:
     """``mira`` gives a session to ``jo``, takes a new password and logs out in the page.
 
-    The copy is ``jo``'s; the other browser of ``mira`` is asked for the password, and
+    The copy is ``jo``'s, who is told of it; the other browser of ``mira`` is asked for the password, and
     what she typed and did not send is not left in the first one.
     """
     page, other = _page_of(browser, server, mira), _page_of(browser, server, mira)
@@ -618,18 +618,21 @@ def _gives_a_copy_and_leaves(browser, server, mira: _Person, jo: _Person) -> Non
     row = page.locator(".history-row", has_text="pair")
     row.get_by_title("More", exact=True).click()
     page.locator("[data-test=history-give]:visible").click()
-    box = page.locator(".el-message-box")
-    for name in ("joe", "jo"):
-        box.locator("input").fill(name)
-        box.locator(".el-button--primary").click()
-        if name == "joe":
-            box.get_by_text("joe").wait_for()
-    box.wait_for(state="hidden")
+    page.locator("[data-test=give-to-jo]").click()
+    page.locator("[data-test=give-now]").click()
+    page.locator("[data-test=give-dialog]").wait_for(state="hidden")
     assert [
         (saved["agents"], saved["given"]["by"])
         for saved in jo.saved()
         if saved.get("given")
     ] == [(["gamma", "delta"], "mira")]
+    told = _page_of(browser, server, jo)
+    told.get_by_text("mira gave you a copy of a session").wait_for()
+    told.locator("[data-test=toast-action]").click()
+    told.locator("[data-test=overview-give]").or_(
+        told.get_by_text("gamma")
+    ).first.wait_for()
+    told.context.close()
 
     session = next(
         row["session_id"]

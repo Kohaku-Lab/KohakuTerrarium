@@ -87,6 +87,7 @@ tags:
 - [前端版面](frontend-layout.md)：网页界面里，一个会话有哪些页面。
 - [同时看两个对话](multi-chat.md)：在第一个对话旁边打开第二个。
 - [把文件交给生物](giving-files.md)：图片、文档和其他文件，模型各会收到什么。
+- [把副本送给别人](give-a-copy.md)：把会话或珍珠送给同一台服务器上的另一个账号。
 - [并排显示标签页](split-tabs.md)：并排多个标签页。
 - [网页聊天的 slash 命令](web-chat-slash-commands.md)
 - [命令行与网页对照](cli-and-ui-equivalents.md)：每个 `kt` 命令在网页上的位置。

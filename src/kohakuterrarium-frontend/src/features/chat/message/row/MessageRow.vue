@@ -1,6 +1,6 @@
 <template>
   <!-- System message -->
-  <ConversationMessage v-if="message.role === 'system'" :message="message" :render-text="renderSharedText" />
+  <ConversationMessage v-if="message.role === 'system'" :message="{ ...message, content: systemText(message, t) }" :render-text="renderSharedText" />
 
   <CommandResultMessage v-else-if="message.role === 'command_result'" :message="message" />
 
@@ -267,6 +267,7 @@ import { knowsRefusal } from "./refusal.js"
 import { isSettled } from "@/features/chat/message/fileNote.js"
 import AssistantText from "./AssistantText.vue"
 import CommandResultMessage from "@/features/chat/message/CommandResultMessage.vue"
+import { systemText } from "@/features/chat/message/folderMoved"
 import ConversationMessage from "./ConversationMessage.js"
 import InboundMessages from "./InboundMessages.vue"
 import ToolCallBatch from "@/features/chat/tools/ToolCallBatch.vue"
