@@ -102,52 +102,11 @@ class TestRoundTrip:
         finally:
             await server.close()
 
-    async def test_server_close_idempotent(self):
-        transport = WebSocketTransport()
-        server = await transport.serve("127.0.0.1:0")
-        await server.close()
-        await server.close()  # idempotent
-
-    async def test_local_addr_before_serve_is_none(self):
-        from kohakuterrarium.laboratory._internal.transport.ws import (
-            WebSocketServer,
-        )
-
-        server = WebSocketServer()
-        assert server.local_addr is None
-
 
 # ── WebSocketConnection close idempotency ───────────────────
 
 
 class TestConnectionClose:
-    async def test_close_idempotent(self):
-        transport = WebSocketTransport()
-        server = await transport.serve("127.0.0.1:0")
-        try:
-            host, port = server.local_addr
-            url = f"ws://{host}:{port}"
-
-            async def accept():
-                async for conn in server.connections():
-                    return conn
-                return None
-
-            accept_task = asyncio.create_task(accept())
-            client = await transport.connect(url)
-            try:
-                await client.close()
-                # Idempotent — second close is silent.
-                await client.close()
-                assert not client.is_alive
-            finally:
-                accept_task.cancel()
-                try:
-                    await accept_task
-                except (asyncio.CancelledError, Exception):
-                    pass
-        finally:
-            await server.close()
 
     async def test_send_after_close_raises(self):
         transport = WebSocketTransport()

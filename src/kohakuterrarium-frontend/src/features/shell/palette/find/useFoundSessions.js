@@ -1,6 +1,7 @@
 /**
  * Saved and running sessions for the search of the shell, by the same request as History: the
- * latest ones without those put away, and all that answer `text()`. What another server said is not shown.
+ * latest ones without those put away, and all that answer `text()`, in Studio its own
+ * conversations too. What another server said is not shown.
  */
 
 import { computed, ref, watch } from "vue"
@@ -11,7 +12,8 @@ import { openSaved } from "@/features/history/list/openSaved"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useSessionMarksStore } from "@/features/shell/store/sessionMarks"
 import { useAsked } from "@/features/shell/palette/find/useAsked"
-import { setAppMode } from "@/features/shell/rail/useAppMode"
+import { openCreatureInStudio, placeIn } from "@/features/shell/rail/studioDoor"
+import { setAppMode, useAppMode } from "@/features/shell/rail/useAppMode"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { sessionAPI } from "@/platform/api/api"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
@@ -22,6 +24,7 @@ const FOUND = 8
 
 export function useFoundSessions(isOpen, text) {
   const { t } = useI18n()
+  const { inStudio } = useAppMode()
   const conversations = useConversationsStore()
   const marks = useSessionMarksStore()
   const recent = ref({ scope: null, sessions: [], total: 0 })
@@ -29,7 +32,12 @@ export function useFoundSessions(isOpen, text) {
     isOpen,
     text,
     async (search, read) => {
-      const answer = await sessionAPI.list({ search, limit: FOUND, read })
+      const answer = await sessionAPI.list({
+        search,
+        limit: FOUND,
+        read,
+        studio: inStudio.value,
+      })
       if (!read) return answer
       // What is on the screen stays where it is, and what is found later comes below.
       const shown = found.value.answer?.sessions || []
@@ -81,6 +89,7 @@ export function useFoundSessions(isOpen, text) {
       icon: "i-carbon-chat",
       label: row.label,
       description: [
+        row.studio && t(`history.studio.${row.studio.part}`, { name: row.studio.creature }),
         marks.isHidden(row.key) && t("marks.hidden"),
         whenLabel(row.lastActive, t),
         row.damage && t(`history.damage.${row.damage}`),
@@ -91,7 +100,9 @@ export function useFoundSessions(isOpen, text) {
         .filter(Boolean)
         .join(" · "),
       live: Boolean(live),
-      run: () => {
+      run: async () => {
+        const place = row.studio?.now && placeIn(row.studio)
+        if (place && (await openCreatureInStudio(place))) return
         setAppMode("terrarium")
         return live ? conversations.openSurface(live, "chat") : openSaved(row, search)
       },
@@ -103,8 +114,8 @@ export function useFoundSessions(isOpen, text) {
     icon: "i-carbon-recently-viewed",
     label: t("find.all", { n: total }),
     run: () => {
+      const tab = { kind: "saved-sessions", id: "saved-sessions", studio: inStudio.value }
       setAppMode("terrarium")
-      const tab = { kind: "saved-sessions", id: "saved-sessions" }
       useTabsStore().openTab({ ...tab, search, project: "" })
     },
   })

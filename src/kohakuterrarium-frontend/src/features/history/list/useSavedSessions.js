@@ -52,7 +52,8 @@ const BEST = { value: "relevance", label: "history.bestMatch" }
  * (`more`) and is read again as far as it is shown. `place` is an earlier
  * `leave()` to go on from. A search shows what is found at once and goes on while the
  * server still reads what was said (`unread`). Pinned sessions stand first, and those put away
- * are left out and counted (`away`) unless `showAway` is on; a search finds them.
+ * are left out and counted (`away`) unless `showAway` is on; a search finds them. The
+ * conversations of Studio are among those left out, also of a search.
  */
 export function useSavedSessions(tab, { endless = false, place = null } = {}) {
   const { t } = useI18n()
@@ -74,13 +75,14 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
   const adding = ref(false)
   const error = ref("")
   const moreError = ref("")
+  const withStudio = Boolean(tab()?.studio)
   const wanted = tabs.takeSearch(tab()?.id)
   const search = ref(wanted || place?.search || "")
   const sort = ref(place?.sort || SORTS[0].value)
   const unread = ref(0)
   const reading = ref(false)
   const away = ref(place?.away || 0)
-  const showAway = ref(Boolean(place?.showAway))
+  const showAway = ref(withStudio || Boolean(place?.showAway))
   const resumeOn = ref(place?.resumeOn || "")
   const narrowing = useNarrowing(place)
   const project = ref(tab()?.project || "")
@@ -126,6 +128,7 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
     return sessionAPI.list({
       search: search.value.trim(),
       sort: sort.value,
+      studio: showAway.value,
       ...params,
       ...filter,
       ...listed,
@@ -283,7 +286,9 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
   watch(
     () => tab()?.search,
     (value) => {
-      if (value) search.value = tabs.takeSearch(tab().id)
+      if (!value) return
+      if (tab().studio) showAway.value = true
+      search.value = tabs.takeSearch(tab().id)
     },
   )
   watch(

@@ -142,6 +142,8 @@ def _what(used: Used, say: Say) -> str:
 def _session(session: Session, used: Used) -> str:
     title = " ".join(session.title.split())
     title = title if len(title) <= TITLE else title[: TITLE - 1] + "…"
+    if not session.name:
+        return title
     return f'{session.name} "{title}"' if title else session.name
 
 

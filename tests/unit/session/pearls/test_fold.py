@@ -61,27 +61,23 @@ def _image(event_id, path, artifact, lang="png"):
 
 
 def test_versions_are_numbered_and_restores_name_the_version_they_bring_back():
+    of_another_branch = {"kind": "restored", "from": "elsewhere"}
     (pearl,) = fold_pearls(
         [
             _recorded("v1"),
             _recorded("v2", "apps/docs/b.html", change={"kind": "edited", "edits": 2}),
             _recorded("v3", change={"kind": "restored", "from": "v1"}, made_by="user"),
+            _recorded("v4", "apps/docs/c.html", change=of_another_branch),
         ]
     )
-    assert [v["number"] for v in pearl["versions"]] == [1, 2, 3]
+    assert [v["number"] for v in pearl["versions"]] == [1, 2, 3, 4]
     assert [v["change"] for v in pearl["versions"]] == [
         {"kind": "made"},
         {"kind": "edited", "edits": 2},
         {"kind": "restored", "number": 1},
+        {"kind": "restored", "number": None},
     ]
     assert pearl["versions"][2]["made_by"] == "user"
-
-
-def test_a_restore_of_a_version_outside_the_branch_has_no_number():
-    (pearl,) = fold_pearls(
-        [_recorded("v1", change={"kind": "restored", "from": "elsewhere"})]
-    )
-    assert pearl["versions"][0]["change"] == {"kind": "restored", "number": None}
 
 
 def test_the_widget_event_and_the_record_of_one_version_count_once():

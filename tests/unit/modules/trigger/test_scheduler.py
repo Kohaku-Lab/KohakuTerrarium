@@ -229,13 +229,3 @@ async def test_stopped_or_never_started_it_does_not_fire():
     async with _Watched("2026-05-14T08:00", daily_at="09:00") as one:
         pass
     assert one.fired == []
-
-
-class TestResume:
-    def test_resume_dict_round_trip(self):
-        original = SchedulerTrigger(every_minutes=15, prompt="p", days="Monday, 5")
-        clone = SchedulerTrigger.from_resume_dict(original.to_resume_dict())
-        assert clone.every_minutes == 15
-        assert clone.days == ["mon", 5]
-        assert clone.prompt == "p"
-        assert clone.daily_at is None

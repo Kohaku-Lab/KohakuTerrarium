@@ -241,6 +241,25 @@ describe("HistoryPage: sessions kept on top or put away", () => {
     expect(says("one")).toBe(true)
   })
 
+  it("asks for the conversations of Studio with the eye, beside a search as well", async () => {
+    const raised = { creature: "tea", folder: "/w/creatures/tea", part: "compared", now: false }
+    const rows = [{ name: "own" }, { name: "try", studio: raised }]
+    api.list.mockImplementation(async ({ studio }) =>
+      studio
+        ? { sessions: rows, total: 2, hidden: 0 }
+        : { sessions: [rows[0]], total: 1, hidden: 1 },
+    )
+    const w = mountPage()
+    await flushPromises()
+    vi.useFakeTimers()
+    await w.find('[data-test="history-search"]').setValue("tulips")
+    await vi.advanceTimersByTimeAsync(400)
+    expect(row(w, "try").exists()).toBe(false)
+    await w.find('[data-test="history-show-hidden"]').trigger("click")
+    await vi.advanceTimersByTimeAsync(400)
+    expect(row(w, "try").find('[data-test="history-studio"]').text()).toBe("Studio · tea")
+  })
+
   it("does not wait for the server to look through its files", async () => {
     const looks = []
     const answer = { sessions: listed("one", "two"), total: 2 }

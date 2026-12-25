@@ -1,24 +1,20 @@
-"""Unit tests for :mod:`kohakuterrarium.validate` (+ ``kt doctor``).
-
-The validators are the raise-instead-of-warn re-exposure of existing
-logic (E4) — every test pins that failures RAISE typed errors and that
-successes return real data.
-"""
+"""The checks before a start: what is wrong is raised, or said by ``kt doctor``."""
 
 import sys
 
 import pytest
 
 from kohakuterrarium import validate
+from kohakuterrarium.cli import doctor
+from kohakuterrarium.cli.doctor import doctor_cli
 from kohakuterrarium.errors import (
+    ConfigError,
     ConfigNotFoundError,
     ExternalBackendBindingError,
     LLMNotConfiguredError,
     PackageNotInstalledError,
 )
-from kohakuterrarium.cli.doctor import doctor_cli
 from kohakuterrarium.llm.codex.auth import CodexTokens
-from kohakuterrarium.llm.profiles.types import LLMProfile
 from kohakuterrarium.testing.llm import ScriptedLLM
 
 from tests.unit._fakes.package_backend import (
@@ -41,55 +37,55 @@ def _write_creature(tmp_path, name="vtest"):
     return tmp_path
 
 
+@pytest.fixture
+def echo(kt_home):
+    """Install the backend ``echo`` with one model; ``fails`` is what its check raises."""
+
+    def install(fails: str = "") -> str:
+        source = PROVIDER_SOURCE
+        if fails:
+            source = source.replace(
+                'return "echo ready"', f"raise RuntimeError({fails!r})"
+            )
+        install_backend_package(
+            kt_home,
+            "p",
+            [echo_backend(credentials="external")],
+            source=source,
+            presets=[{"name": "echo-m", "provider": "echo", "model": "m"}],
+        )
+        return "echo/echo-m"
+
+    return install
+
+
 class TestValidateConfig:
     def test_valid_folder_returns_config(self, tmp_path):
-        cfg = validate.config(_write_creature(tmp_path))
-        assert cfg.name == "vtest"
+        assert validate.config(_write_creature(tmp_path)).name == "vtest"
 
-    def test_missing_folder_raises(self, tmp_path):
+    def test_what_is_not_there_raises(self, kt_home, tmp_path):
         with pytest.raises(ConfigNotFoundError):
             validate.config(tmp_path / "ghost")
-
-    def test_uninstalled_package_ref_raises(self, tmp_path, monkeypatch):
-        from kohakuterrarium.packages import locations as loc_mod
-
-        monkeypatch.setattr(loc_mod, "PACKAGES_DIR", tmp_path / "none")
         with pytest.raises(PackageNotInstalledError):
             validate.config("@ghost/creatures/x")
-
-    def test_broken_base_config_raises(self, tmp_path):
-        (tmp_path / "config.yaml").write_text(
-            "name: x\nbase_config: creatures/ghost\n", encoding="utf-8"
-        )
+        config = _write_creature(tmp_path) / "config.yaml"
+        config.write_text("name: x\nbase_config: creatures/ghost\n", encoding="utf-8")
         with pytest.raises(ConfigNotFoundError, match="base_config"):
             validate.config(tmp_path)
 
 
 class TestValidateLLM:
-    def test_unresolvable_selector_raises(self, monkeypatch):
-        import kohakuterrarium.validate as v_mod
+    @pytest.mark.parametrize(
+        "selector, reason",
+        [("ghost/selector", "ghost"), ("ghost", "ghost"), (None, "kt setup")],
+    )
+    def test_a_model_nobody_set_up_raises(self, kt_home, selector, reason):
+        with pytest.raises(LLMNotConfiguredError, match=reason):
+            validate.llm(selector)
 
-        monkeypatch.setattr(v_mod, "resolve_controller_llm", lambda *a, **kw: None)
-        with pytest.raises(LLMNotConfiguredError):
-            validate.llm("ghost/selector")
-
-    def test_no_default_raises_with_hint(self, monkeypatch):
-        import kohakuterrarium.validate as v_mod
-
-        monkeypatch.setattr(v_mod, "resolve_controller_llm", lambda *a, **kw: None)
-        with pytest.raises(LLMNotConfiguredError, match="kt setup"):
-            validate.llm(None)
-
-    def test_resolvable_returns_identifier(self, monkeypatch):
-        import kohakuterrarium.validate as v_mod
-
-        profile = LLMProfile(
-            name="p", model="gpt-4", provider="openai", backend_type="openai"
-        )
-        monkeypatch.setattr(v_mod, "resolve_controller_llm", lambda *a, **kw: profile)
-        monkeypatch.setattr(v_mod, "_create_from_profile", lambda p: object())
-        out = validate.llm("p")
-        assert "gpt-4" in out or "p" in out
+    async def test_a_model_is_named_and_answers(self, echo):
+        assert validate.llm(echo()) == "echo/echo-m"
+        assert "pong" in await validate.ping(ScriptedLLM(["pong"]))
 
 
 class TestValidateCreature:
@@ -97,10 +93,9 @@ class TestValidateCreature:
         report = validate.creature(
             _write_creature(tmp_path), llm_binding=ScriptedLLM(["x"])
         )
-        assert report.name == "vtest"
+        assert (report.name, report.warnings) == ("vtest", [])
         assert "bash" in report.tools
         assert report.config_path == str(tmp_path.resolve())
-        assert report.warnings == []
 
     def test_a_key_that_means_nothing_is_a_warning(self, tmp_path):
         config = _write_creature(tmp_path) / "config.yaml"
@@ -114,128 +109,47 @@ class TestValidateCreature:
         assert "'response'" in gone and "response" not in report.subagents
 
     def test_unknown_tool_fails_loudly(self, tmp_path):
-        from kohakuterrarium.errors import ConfigError
-
-        (tmp_path / "config.yaml").write_text(
-            "name: bad\n"
-            "input:\n  type: none\n"
-            "output:\n  type: none\n"
-            "tools:\n  - name: definitely_no_tool\n",
-            encoding="utf-8",
-        )
+        config = _write_creature(tmp_path) / "config.yaml"
+        text = config.read_text(encoding="utf-8").replace("bash", "definitely_no_tool")
+        config.write_text(text, encoding="utf-8")
         with pytest.raises(ConfigError, match="Unknown built-in tool"):
             validate.creature(tmp_path, llm_binding=ScriptedLLM(["x"]))
 
 
-class TestValidatePing:
-    async def test_ping_round_trip_with_instance(self):
-        reply = await validate.ping(ScriptedLLM(["pong"]))
-        assert "pong" in reply
-
-
 class TestDoctorCli:
-    def test_doctor_all_green(self, tmp_path, monkeypatch, capsys):
-        import kohakuterrarium.cli.doctor as doc_mod
-
-        monkeypatch.setattr(doc_mod, "config_dir", lambda: tmp_path / "cfg")
-        monkeypatch.setattr(doc_mod, "list_packages", lambda: [])
-        monkeypatch.setattr(doc_mod, "get_default_model", lambda: "m")
-        monkeypatch.setattr(doc_mod.validate, "llm", lambda sel: "prov/m")
-        rc = doctor_cli()
-        out = capsys.readouterr().out
-        assert rc == 0
-        assert "All checks passed." in out
-
-    def test_doctor_reports_package_backend_status(self, kt_home, monkeypatch, capsys):
-        install_backend_package(
-            kt_home,
-            "p",
-            [echo_backend(credentials="external")],
-            presets=[{"name": "echo-m", "provider": "echo", "model": "m"}],
-        )
-        rc = doctor_cli(llm="echo/echo-m")
-        out = capsys.readouterr().out
-        assert rc == 0, out
+    def test_a_sound_setup_and_what_its_creature_does_not_use(
+        self, echo, tmp_path, capsys
+    ):
+        creature = tmp_path / "agent"
+        creature.mkdir()
+        with (_write_creature(creature) / "config.yaml").open("a") as f:
+            f.write("subagents:\n  - {name: critic, max_turn: 3}\n")
+        code, out = doctor_cli(str(creature), llm=echo()), capsys.readouterr().out
+        assert code == 0, out
         assert "backend status (echo)" in out and "echo ready" in out
+        assert "vtest" in out and "All checks passed." in out
+        assert " ! Sub-agent 'critic' sets `max_turn`" in out
+        assert "did you mean `max_turns`?" in out
 
-    def test_doctor_red_when_package_backend_check_fails(
-        self, kt_home, monkeypatch, capsys
+    def test_a_backend_that_is_not_ready_fails_it(self, echo, capsys):
+        code, out = doctor_cli(llm=echo("Not logged in")), capsys.readouterr().out
+        assert code == 1 and "FAILED" in out and "Not logged in" in out
+
+    def test_a_compiled_package_that_does_not_load_is_named(
+        self, echo, tmp_path, monkeypatch, capsys
     ):
-        source = PROVIDER_SOURCE.replace(
-            'return "echo ready"', 'raise RuntimeError("Not logged in")'
-        )
-        install_backend_package(
-            kt_home,
-            "p",
-            [echo_backend(credentials="external")],
-            source=source,
-            presets=[{"name": "echo-m", "provider": "echo", "model": "m"}],
-        )
-        rc = doctor_cli(llm="echo/echo-m")
-        out = capsys.readouterr().out
-        assert rc == 1
-        assert "Not logged in" in out
-
-    def test_doctor_names_a_compiled_package_that_does_not_load(
-        self, tmp_path, monkeypatch, capsys
-    ):
-        import kohakuterrarium.cli.doctor as doc_mod
-
         broken = "from nowhere_at_all import missing\n"
         (tmp_path / "kt_broken_native.py").write_text(broken, encoding="utf-8")
         monkeypatch.syspath_prepend(str(tmp_path))
-        names = ("kt_not_installed", "kt_broken_native", "json")
-        monkeypatch.setattr(doc_mod, "COMPILED_PACKAGES", names)
-        ok, detail = doc_mod._check("x", doc_mod._compiled_packages)
-        assert not ok and "kt_broken_native: No module" in detail
-        monkeypatch.setattr(doc_mod, "COMPILED_PACKAGES", names[::2])
-        assert doc_mod._check("x", doc_mod._compiled_packages) == (True, "json")
-
-    def test_doctor_red_on_llm_failure(self, tmp_path, monkeypatch, capsys):
-        import kohakuterrarium.cli.doctor as doc_mod
-
-        def _boom(sel):
-            raise LLMNotConfiguredError("no profile")
-
-        monkeypatch.setattr(doc_mod, "config_dir", lambda: tmp_path / "cfg")
-        monkeypatch.setattr(doc_mod, "list_packages", lambda: [])
-        monkeypatch.setattr(doc_mod, "get_default_model", lambda: "m")
-        monkeypatch.setattr(doc_mod.validate, "llm", _boom)
-        rc = doctor_cli()
-        out = capsys.readouterr().out
-        assert rc == 1
-        assert "FAILED" in out
-        assert "no profile" in out
-
-    def test_doctor_creature_target(self, tmp_path, monkeypatch, capsys):
-        import kohakuterrarium.cli.doctor as doc_mod
-
-        creature_dir = tmp_path / "agent"
-        creature_dir.mkdir()
-        _write_creature(creature_dir, name="doc-agent")
-        monkeypatch.setattr(doc_mod, "config_dir", lambda: tmp_path / "cfg")
-        monkeypatch.setattr(doc_mod, "list_packages", lambda: [])
-        monkeypatch.setattr(doc_mod, "get_default_model", lambda: "m")
-        monkeypatch.setattr(doc_mod.validate, "llm", lambda sel: "prov/m")
-        # The creature dry-run hits the REAL validate.creature — config
-        # parsing, tool registration, the lot.  Bind a ScriptedLLM so no
-        # model resolution is needed.  (Capture the real function first
-        # — the patched attribute IS ``validate.creature``.)
-        real_creature = validate.creature
-        monkeypatch.setattr(
-            doc_mod.validate,
-            "creature",
-            lambda t: real_creature(t, llm_binding=ScriptedLLM(["x"])),
-        )
-        with (creature_dir / "config.yaml").open("a", encoding="utf-8") as f:
-            f.write("subagents:\n  - {name: critic, max_turn: 3}\n")
-        rc = doctor_cli(str(creature_dir))
-        out = capsys.readouterr().out
-        assert rc == 0
-        assert "doc-agent" in out
-        assert " ! Sub-agent 'critic' sets `max_turn`" in out
-        assert "did you mean `max_turns`?" in out
-        assert "All checks passed." in out
+        model = echo()
+        for names, code in (
+            (("kt_not_installed", "kt_broken_native", "json"), 1),
+            (("kt_not_installed", "json"), 0),
+        ):
+            monkeypatch.setattr(doctor, "COMPILED_PACKAGES", names)
+            assert doctor_cli(llm=model) == code
+            out = capsys.readouterr().out
+            assert ("kt_broken_native: No module" in out) is bool(code)
 
 
 class TestBoundBackends:

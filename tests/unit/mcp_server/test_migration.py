@@ -1,83 +1,93 @@
 """Migration is explicit, preserves the source and never broadens its credential."""
 
-import json
 import hashlib
+import json
 import os
 
 import pytest
 
-from kohakuterrarium.mcp_server.endpoint import EndpointStore
+from kohakuterrarium.mcp_server.legacy import LegacyConnectionSource
 from kohakuterrarium.mcp_server.migration import migrate
 from kohakuterrarium.utils.file.lock import FileLock
 
 
-def test_stopped_legacy_migration_preserves_source_and_rekeys(tmp_path):
-    workspace = tmp_path / "project"
-    workspace.mkdir()
+@pytest.fixture
+def workspace(tmp_path):
+    folder = tmp_path / "project"
+    folder.mkdir()
+    return folder
+
+
+@pytest.fixture
+def legacy(tmp_path, workspace):
+    """A saved version-one record of ``workspace``; yields its path and content."""
     identity = os.path.normcase(str(workspace.resolve()))
-    directory = tmp_path / "legacy" / hashlib.sha256(identity.encode()).hexdigest()[:32]
-    directory.mkdir(parents=True)
-    record_path = directory / "connection.json"
+    key = hashlib.sha256(identity.encode()).hexdigest()[:32]
+    path = tmp_path / "legacy" / key / "connection.json"
+    path.parent.mkdir(parents=True)
+    data = {
+        "workspace": identity,
+        "public_origin": "https://example.com",
+        "secret": "a" * 43,
+    }
+    path.write_text(json.dumps(data), encoding="utf-8")
+    return path, data
+
+
+@pytest.mark.parametrize("encoding", ["utf-8", "utf-8-sig", "utf-16"])
+def test_a_legacy_record_is_read_in_any_encoding(tmp_path, workspace, legacy, encoding):
+    path, data = legacy
+    path.write_text(json.dumps(data), encoding=encoding)
+    record = LegacyConnectionSource(workspace, tmp_path / "legacy").load()
+    assert record.model_dump(include=set(data)) == data
+    assert (record.port, record.tunnel) == (8765, "ngrok")
+
+
+def test_stopped_legacy_migration_preserves_source_and_rekeys(
+    tmp_path, store, workspace, legacy
+):
+    path, data = legacy
     config = tmp_path / "tools.json"
     config.write_text(
         json.dumps({"workspace": str(workspace), "tools": [{"name": "read"}]})
     )
-    old = {
-        "version": 1,
-        "workspace": identity,
-        "public_origin": "https://example.com",
-        "secret": "a" * 43,
-        "port": 9123,
-        "tunnel": "external",
-        "ngrok_bin": "ngrok",
-        "ngrok_config": None,
-        "tools_config": str(config),
-    }
-    record_path.write_text(json.dumps(old), encoding="utf-8")
-    before = record_path.read_bytes()
-    target = EndpointStore(tmp_path / "home")
-    with FileLock(directory / "instance.lock"):
+    old = {**data, "port": 9123, "tunnel": "external", "tools_config": str(config)}
+    path.write_text(json.dumps(old), encoding="utf-8")
+    before = path.read_bytes()
+    with FileLock(path.with_name("instance.lock")):
         with pytest.raises(RuntimeError, match="Stop"):
-            migrate(target, workspace, "project", tmp_path / "legacy")
-    assert not target.record_path.exists()
-    result = migrate(target, workspace, "project", tmp_path / "legacy")
+            migrate(store, workspace, "project", tmp_path / "legacy")
+    assert not store.record_path.exists()
+    result = migrate(store, workspace, "project", tmp_path / "legacy")
     assert result["migrated"] and not result["running"]
-    new = target.load()
-    assert new.secret != old["secret"] and new.public_origin == old["public_origin"]
-    assert new.port == old["port"] and new.tunnel == old["tunnel"]
-    assert [t.name for t in target.tools(new).tools] == ["read"]
-    assert target.registry.read()["project"].path == identity
-    assert record_path.read_bytes() == before
+    new = store.load()
+    for field in ("public_origin", "port", "tunnel"):
+        assert getattr(new, field) == old[field]
+    assert new.secret != old["secret"]
     assert old["secret"] not in str(result) and new.secret not in str(result)
+    assert [t.name for t in store.tools(new).tools] == ["read"]
+    assert store.registry.read()["project"].path == data["workspace"]
+    assert path.read_bytes() == before
     with pytest.raises(ValueError, match="empty"):
-        migrate(target, workspace, "other", tmp_path / "legacy")
+        migrate(store, workspace, "other", tmp_path / "legacy")
 
 
-@pytest.mark.parametrize("invalid", ["missing", "corrupt", "foreign", "version"])
-def test_invalid_legacy_source_never_creates_endpoint(tmp_path, invalid):
-    workspace = tmp_path / "project"
-    workspace.mkdir()
-    identity = os.path.normcase(str(workspace.resolve()))
-    directory = tmp_path / "legacy" / hashlib.sha256(identity.encode()).hexdigest()[:32]
-    directory.mkdir(parents=True)
-    record_path = directory / "connection.json"
-    if invalid == "corrupt":
-        record_path.write_text("{broken", encoding="utf-8")
-    elif invalid != "missing":
-        record_path.write_text(
-            json.dumps(
-                {
-                    "version": 7 if invalid == "version" else 1,
-                    "workspace": "elsewhere" if invalid == "foreign" else identity,
-                    "public_origin": "https://example.com",
-                    "secret": "a" * 43,
-                }
-            ),
-            encoding="utf-8",
-        )
-    before = record_path.read_bytes() if record_path.exists() else None
-    target = EndpointStore(tmp_path / "home")
+@pytest.mark.parametrize(
+    "change",
+    [None, "{broken", {"workspace": "elsewhere"}, {"version": 7}],
+    ids=["missing", "corrupt", "of another folder", "unknown version"],
+)
+def test_invalid_legacy_source_never_creates_endpoint(
+    tmp_path, store, workspace, legacy, change
+):
+    path, data = legacy
+    if change is None:
+        path.unlink()
+    else:
+        text = change if isinstance(change, str) else json.dumps({**data, **change})
+        path.write_text(text, encoding="utf-8")
+    before = path.read_bytes() if path.exists() else None
     with pytest.raises(ValueError):
-        migrate(target, workspace, "project", tmp_path / "legacy")
-    assert not target.record_path.exists() and not target.registry.read()
-    assert (record_path.read_bytes() if record_path.exists() else None) == before
+        migrate(store, workspace, "project", tmp_path / "legacy")
+    assert not store.record_path.exists() and not store.registry.read()
+    assert (path.read_bytes() if path.exists() else None) == before
