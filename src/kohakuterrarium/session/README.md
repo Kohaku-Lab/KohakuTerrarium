@@ -84,6 +84,16 @@ messages, questions, the calls that a yes still lets run once, and team. What th
 allowed (`store/records/allowed.py`) is in no copy that somebody else gets, and not in an
 imported session.
 
+The graph record in the metadata is the team as it is now. Each change of it leaves a row
+`team_step:<time>:<graph>` in the `state` table with what it takes to undo that change, and
+the config of a creature that left in `team_config:<digest>`; `team_steps_since` says since
+when these rows tell everything, 0 for a session that has them from its start. A fork undoes
+the steps after its cut (`store/team/then.py`), so it has the team of that moment, also one
+that was merged or split since. In a file that was merged or split the ids of events rise
+within each creature only, so there the others are cut by time. Who left before
+`team_steps_since` is not guessed: a `file_note` of the fork names them. The parts of a team
+on several machines are kept with their times in `cluster_was` (`machines/holder.py`).
+
 Locks are taken in this order: the occupancy of the file, its writer lock, the lock of its
 Drives; inside a running store the thread of the store, the flush lock, the lock of the
 rows that wait. An engine takes its topology lock before any of them.

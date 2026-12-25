@@ -16,7 +16,7 @@ from kohakuterrarium.api.schemas import ForkRequest, ForkResponse
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.session.machines.holder import NODE_KEY, is_of_worker
 from kohakuterrarium.session.readonly.metadata import read_session_meta
-from kohakuterrarium.studio.persistence.teams import Part
+from kohakuterrarium.studio.persistence.teams import Part, had_team
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions.cluster import fork_team as _fork
 from kohakuterrarium.terrarium.multi_node.record import teams_saved
@@ -49,7 +49,8 @@ async def fork_session(
     Invalid fork points or mutations return 400, splitting an in-flight job
     returns 409, and an unknown source returns 404. The fork of a running session
     holds everything written so far; that of one on another machine goes on there, and
-    that of a team on several machines is a team on the same ones.
+    that of a team on several machines is a team on the same ones. It has the team as
+    it was at that place.
     """
     mutate = payload.mutate
     at = {
@@ -63,9 +64,11 @@ async def fork_session(
     await teams_saved(service)
     parts = await parts_or_404(session_name, service, folders)
     there = [part for part in parts if part.path is not None]
-    if len(there) > 1:
+    if len(parts) > 1 or await asyncio.to_thread(had_team, there[0].path):
         asked = await _part_asked(service, session_name, there, folders)
-        result = await _fork.fork_team(service, there, asked, name=payload.name, **at)
+        result = await _fork.fork_team(
+            service, there, asked, name=payload.name, find=folders.exact, **at
+        )
     else:
         result = await _fork.fork_session(
             service, session_name, there[0].path, name=payload.name, **at
@@ -78,4 +81,6 @@ async def fork_session(
         path=result["path"],
         name=normalize_session_stem(child),
         on_node=meta[NODE_KEY] if is_of_worker(meta) else "",
+        missing=result.get("missing") or [],
+        machines_missing=result.get("machines_missing") or [],
     )
