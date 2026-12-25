@@ -81,7 +81,7 @@ async with Terrarium(drive_registrations=[GenericDriveRegistration()]) as engine
 ## `/goal` 的所有命令
 
 ```text
-/goal set [autonomy=continue_when_ready] [policy=user_confirm] [criteria=a;b] <objective>
+/goal [set] [autonomy=continue_when_ready] [policy=user_confirm] [criteria=a;b] <objective>
 /goal show [id]
 /goal list
 /goal pause  [id]
@@ -91,7 +91,7 @@ async with Terrarium(drive_registrations=[GenericDriveRegistration()]) as engine
 /goal assign <id> <creature>
 ```
 
-`/goal` 是用你的身分做事，不是插件或生物的身分。它自己不存任何东西，每次 `show` 和 `list` 看到的都是现在的状态。不写 id 时，指的是这只生物最近的那一个；要指定别的就写 id。`/goal set` 一定会创建新的。
+`/goal` 是用你的身分做事，不是插件或生物的身分。它自己不存任何东西，每次 `show` 和 `list` 看到的都是现在的状态。不写 id 时，指的是这只生物最近的那一个；要指定别的就写 id。`/goal set` 一定会创建新的；不写动作、直接写一句话也一样：`/goal 让测试全部通过`。
 
 `/goal set` 默认是 `autonomy=manual`：生物现在做一轮，之后每次 `/goal resume` 再做一轮。写 `autonomy=continue_when_ready` 时，它会自己一直做下去。`/goal list` 列出同一张图里所有还没结束的驱力，也写出交给了谁，所以交给其他生物的也看得到。`/goal resume` 让暂停、等待或受阻的驱力继续，并马上做一轮；加上 id，也能重新开始已取消的，原来的内容都还在。已经有其他驱力时，创建新的会顺便告诉你。每只生物能同时进行的数量有上限，到了时会请你先暂停或取消一个。
 

@@ -95,7 +95,8 @@ def parse(argv: list[str], prog: str = "kt-ui") -> argparse.Namespace:
         parser.add_argument(
             "--url",
             default=None,
-            help="Address of a KT server whose sessions are shown too",
+            help="Address of a KT server whose sessions are shown too; with --daemon "
+            "the one that runs the session",
         )
         parser.add_argument(
             "--daemon",

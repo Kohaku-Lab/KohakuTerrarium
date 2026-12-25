@@ -9,7 +9,7 @@ class RemoteError(RuntimeError):
     answer; None when it was not reached or gave none."""
 
     def __init__(self, detail: str, status: int | None = None):
-        super().__init__(detail)
+        super().__init__(detail or (f"HTTP {status}" if status else ""))
         self.status = status
         self.detail = detail
 
