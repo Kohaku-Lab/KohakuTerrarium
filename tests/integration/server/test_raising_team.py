@@ -343,3 +343,28 @@ def test_the_session_of_a_team_has_the_faces_it_has_in_studio(team):
     for _ in range(2):
         begun = page.ask("POST", "/sessions/active/terrarium", **where)
         assert {one["name"]: one["look"] for one in begun["creatures"]} == faces
+
+    # One that is picked for the second is that of its place, and the creature keeps its own.
+    [second] = [one for one in begun["creatures"] if one["name"] == "two"]
+    at = (
+        f"/sessions/active/{begun['session_id']}/creatures/{second['creature_id']}/look"
+    )
+    page.ask("POST", at, look="shell")
+    assert team.look()["looks"] == {"one": face, "two": "shell"}
+    assert page.ask("GET", "/studio/raise/faces")["heron"] == face
+
+
+def test_creatures_with_the_same_face_keep_it_in_a_team(team):
+    page = team.page
+    for name in ("heron", "otter"):
+        _made(page, name, "You watch.", look="shell")
+        assert page.raising()["looks"][""] == "shell"
+    team.name = "pond"
+    both = [
+        {"name": name, "base_config": f"../../creatures/{name}"}
+        for name in ("heron", "otter")
+    ]
+    team.recipe().parent.mkdir(parents=True)
+    body = {"terrarium": {"name": "pond", "creatures": both}}
+    team.recipe().write_text(yaml.safe_dump(body), encoding="utf-8")
+    assert team.look()["looks"] == {"heron": "shell", "otter": "shell"}

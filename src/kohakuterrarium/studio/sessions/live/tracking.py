@@ -29,6 +29,7 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 _face_of = deferred("kohakuterrarium.studio.raising.faces:face_of")
+_pick_face = deferred("kohakuterrarium.studio.raising.faces:pick_face")
 
 # In the mark of a session that Studio compares: which generation runs there.
 GENERATION = "generation"
@@ -150,6 +151,7 @@ def track(engine: Any) -> None:
 
         setattr(engine, _LISTENER_ATTR, listener)
         engine.look_kept = partial(_face_of, engine)
+        engine.keep_look = partial(_pick_face, engine)
         stores = observe_session_stores(
             engine, listener, opening=opening, saved=saved, emptied=emptied
         )

@@ -233,6 +233,15 @@ async def begin(
     return {"name": name}
 
 
+@router.get("/faces")
+async def faces(
+    ws: Workspace = Depends(get_workspace), service: Any = Depends(get_service)
+) -> dict[str, str]:
+    """The id of the picture of every creature of the workspace, by their folders."""
+    folder = str(Path(ws.root) / FOLDERS["creatures"])
+    return await ask_here(service, "raising.looks", creatures=folder)
+
+
 @router.get("/{of}")
 async def marks(
     of: Of, ws: Workspace = Depends(get_workspace), service: Any = Depends(get_service)
