@@ -7,6 +7,7 @@ a translation it stays in English.
 
 from typing import Any
 
+from kohakuterrarium.builtins.command_words import standing as standing_words
 from kohakuterrarium.builtins.command_words import translations
 from kohakuterrarium.builtins.ktui.words import (
     around,
@@ -75,6 +76,7 @@ TABLES = (
     unanswered_words,
     machine_words,
     newer_words,
+    standing_words,
     discovery_words,
 )
 # what the server says by itself

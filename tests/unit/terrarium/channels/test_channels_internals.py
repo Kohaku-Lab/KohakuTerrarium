@@ -53,6 +53,9 @@ class TestPersistTimestampFallback:
             def __init__(self):
                 self.saved = []
 
+            def submit(self, write, *args):
+                write(*args)
+
             def save_channel_message(self, name, payload):
                 self.saved.append(payload)
 

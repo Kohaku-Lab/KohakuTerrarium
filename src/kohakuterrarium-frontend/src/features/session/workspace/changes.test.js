@@ -151,7 +151,7 @@ async function open() {
       provideChanges(() => "alice")
       return () => [
         h(ToolCallBlock, { tc: MESSAGES[1].parts[0], expanded: true }),
-        h(TurnChanges, { messages: MESSAGES, index: 1, creature: "alice" }),
+        h(TurnChanges, { messages: MESSAGES, index: 1, creature: "alice", folded: true }),
       ]
     },
   })

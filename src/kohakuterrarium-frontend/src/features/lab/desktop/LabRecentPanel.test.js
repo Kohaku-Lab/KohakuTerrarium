@@ -89,7 +89,7 @@ afterEach(() => {
 })
 
 describe("LabRecentPanel", () => {
-  it("leads each row with its summary, names it only by the user's title, and shows no config, members or id", async () => {
+  it("leads each row with the name the user gave, else its summary, and shows no config, members or id", async () => {
     const w = mountPanel()
     await flushPromises()
     expect(api.list).toHaveBeenCalledWith({
@@ -100,17 +100,29 @@ describe("LabRecentPanel", () => {
     })
     expect(w.get("[data-test='lab-recent-count']").text()).toBe("40")
     const row = w.find("[data-test='lab-recent-saved_ab12']")
-    expect(row.find("[data-test='lab-recent-headline']").text()).toBe("Triaging CI")
-    expect(row.find("[data-test='lab-recent-title']").text()).toBe("Nightly triage")
+    expect(row.find("[data-test='lab-recent-headline']").text()).toBe("Nightly triage")
+    expect(row.find("[data-test='lab-recent-asked']").text()).toBe("Triaging CI")
     expect(row.find("[data-test='lab-recent-status-crashed']").exists()).toBe(true)
     const plain = w.find("[data-test='lab-recent-plain_cd34']")
     expect(plain.find("[data-test='lab-recent-headline']").text()).toBe("plain")
-    expect(plain.find("[data-test='lab-recent-title']").exists()).toBe(false)
+    expect(plain.find("[data-test='lab-recent-asked']").exists()).toBe(false)
     const machine = (one) => one.find("[data-test='lab-recent-machine']").exists()
     expect([machine(row), machine(plain)]).toEqual([true, false])
     for (const hidden of ["general", "agentCount", "turns", "plain_cd34", "saved_ab12"]) {
       expect(w.find("[data-test='lab-recent']").text()).not.toContain(hidden)
     }
+  })
+
+  it("reads on when all of the newest run", async () => {
+    const running = ["one", "two"].map((name) => ({ name, agents: ["a"], status: "running" }))
+    api.list.mockImplementation(async ({ limit }) => ({
+      total: 3,
+      sessions: limit > RECENT_LIMIT ? [...running, { name: "old_ab12", agents: ["a"] }] : running,
+    }))
+    const w = mountPanel()
+    await flushPromises()
+    expect(w.find("[data-test='lab-recent-old_ab12']").exists()).toBe(true)
+    expect(w.find("[data-test='lab-recent-running']").exists()).toBe(false)
   })
 
   it("counts only what it lists, and is not empty without a word when all of them run", async () => {
@@ -143,7 +155,7 @@ describe("LabRecentPanel", () => {
     await flushPromises()
     useSessionRenameStore().completed = { name: "saved_ab12", title: "Morning triage" }
     await flushPromises()
-    const title = w.find("[data-test='lab-recent-saved_ab12'] [data-test='lab-recent-title']")
+    const title = w.find("[data-test='lab-recent-saved_ab12'] [data-test='lab-recent-headline']")
     expect(title.text()).toBe("Morning triage")
   })
 

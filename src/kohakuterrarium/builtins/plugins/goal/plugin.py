@@ -46,6 +46,7 @@ class GoalPlugin(BasePlugin):
     """Contributes the ``/goal`` command; the Drive runtime explains goals itself."""
 
     name = "goal"
+    listed = False
     description = (
         "The /goal command: give a creature a goal it keeps at over many turns."
     )

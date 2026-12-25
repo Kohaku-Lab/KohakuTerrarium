@@ -107,6 +107,11 @@ presets: `src/kohakuterrarium/modules/sandbox/presets.py`.
 
 ### Behaviour
 
+- **When the sandbox itself fails**: a call whose check crashes is refused, also when the
+  options of the sandbox are wrong. The creature reads that the sandbox is at fault, not its
+  call. A warning with the reason stands over the conversation until the sandbox works again;
+  its button switches the sandbox off (`/plugin disable sandbox` in a terminal). With
+  `backend: audit` or `off` the call goes on.
 - **Path scopes**: `workspace` allows the working directory (for writes
   also the system temp directories and the user caches); `broad` allows
   anywhere; `deny` blocks all paths. Under every scope the deny-list wins:
@@ -693,7 +698,7 @@ Implementation: `src/kohakuterrarium/builtins/plugins/view/plugin.py` and
 `src/kohakuterrarium/builtins/tools/view/adjust.py`.
 
 The plugin is **off by default**. Turn it on with an entry in `plugins:` or
-in the session's **Settings → Tools & Plugins**.
+with `/plugin enable ui.view` in the chat.
 
 ### Options
 

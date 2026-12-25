@@ -220,6 +220,14 @@ def test_a_colleague_is_told_and_goes_on_in_a_folder_of_their_own(
     session, live, pearls = _started(mia, home)
     to_tom = {"to": "tom"}
 
+    # She is told before what comes along from outside her folder.
+    outside = {"outside": ["../above.png"]}
+    assert _ok(mia.get(f"/api/sessions/{session}/give")) == outside
+    of_pearl = f"/api/pearls/{session}/alice"
+    assert _ok(mia.get(f"{of_pearl}/{pearls['Plan']}/give")) == outside
+    assert _ok(mia.get(f"{of_pearl}/{pearls['Clock']}/give")) == {"outside": []}
+    assert tom.get(f"/api/sessions/{session}/give").status_code == 404
+
     # Given while it runs. What has its code in the folder of Mia is named to her.
     made = _ok(mia.post(f"/api/sessions/{session}/give", json=to_tom))
     gone = {"left": ["ruler"], "pictures": ["pics/gone.png"], "away": ""}

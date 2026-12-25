@@ -75,6 +75,7 @@ from kohakuterrarium.external.access import selectable_entries
 from kohakuterrarium.llm.profiles.resolve import list_all as list_all_presets
 from kohakuterrarium.llm.room import room_of
 from kohakuterrarium.modules.user_command.base import parse_slash_command
+from kohakuterrarium.session.command_answers import keep_answer
 from kohakuterrarium.terrarium.creature.kept_inputs import inject_typed
 from kohakuterrarium.utils.logging import get_logger
 
@@ -752,6 +753,7 @@ class RichCLIApp(AppPickersMixin, AppOutputMixin, AppMultiCreatureMixin, AppDriv
             self._commit_text(f"[red]{escape(unknown)}[/red]")
             return
 
+        keep_answer(target_agent, text, result)
         if result.error:
             self._commit_text(f"[red]{escape(str(result.error))}[/red]")
         elif result.output and result.consumed:

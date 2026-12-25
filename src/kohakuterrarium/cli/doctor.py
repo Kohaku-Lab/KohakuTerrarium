@@ -16,7 +16,7 @@ from kohakuterrarium.cli.install.shims import shims_summary
 from kohakuterrarium.cli.install.told import several_lines
 from kohakuterrarium.cli.open_things import open_things_lines
 from kohakuterrarium.cli.validate import fault_line, summary
-from kohakuterrarium.cli.way_out import PLACES, out_of_reach, way_out
+from kohakuterrarium.cli.way_out import out_of_reach, places, way_out
 from kohakuterrarium.cli.words import WORDS, say, told
 from kohakuterrarium.cli.words.layout import cells
 from kohakuterrarium.errors import KTError, PackageError
@@ -276,11 +276,12 @@ def doctor_cli(
         print(f" ! {told(warning, WORDS, say)}")
     for line in in_package:
         print(f" ! {line}")
-    closed = out_of_reach()
+    asked = places()
+    closed = out_of_reach(asked)
     for text in closed:
         first, *more = text.splitlines()
         print("\n".join([f" ! {first}", *(f"     {one}" for one in more)]))
-    for line in _packages_behind(ask=len(closed) < len(PLACES)):
+    for line in _packages_behind(ask=len(closed) < len(asked)):
         print(f" ! {line}")
 
     if several := several_lines():

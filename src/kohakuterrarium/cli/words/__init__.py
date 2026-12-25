@@ -7,6 +7,7 @@ table. One without a translation is said in English.
 from collections.abc import Callable
 
 import kohakuterrarium.cli.installs_words as installs_words
+from kohakuterrarium.builtins.command_words import standing
 from kohakuterrarium.cli.select import words as choice
 from kohakuterrarium.cli.words import (
     admin,
@@ -89,6 +90,7 @@ WORDS: Table = (
     | service.WORDS
     | session.WORDS
     | settings.WORDS
+    | standing.WORDS
     | tunnel.WORDS
     | uninstall.WORDS
     | usage_words.WORDS

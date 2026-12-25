@@ -2,12 +2,14 @@
  * Whether the reader moves a scroll view themselves: a wheel or a key upwards, a
  * finger, the scroll bar, or a selection drawn past the edge. A scroll the reader
  * set going (a flick, a smooth key step) belongs to the gesture until it rests.
- * `toEnd` is called for a key that asks for the end of the view.
+ * `toEnd` is called for a key that asks for the end of the view, `down` for one that
+ * goes on towards it.
  */
 
 // How long after its last sign a gesture may still move the view.
 const GESTURE_MS = 200
 const UP_KEYS = ["ArrowUp", "PageUp", "Home"]
+const DOWN_KEYS = ["ArrowDown", "PageDown", " "]
 
 export const isUpKey = (event) =>
   UP_KEYS.includes(event.key) || (event.key === " " && !!event.shiftKey)
@@ -16,7 +18,7 @@ const isEndKey = (event) => event.key === "End" || (event.metaKey && event.key =
 /** A field that takes text has the keys, in which they move the caret. */
 export const isWriting = (target) => !!target.closest?.("input, textarea, [contenteditable=true]")
 
-export function createReaderGesture({ toEnd } = {}) {
+export function createReaderGesture({ toEnd, down } = {}) {
   let view = null
   let held = false
   let onBar = false
@@ -42,7 +44,9 @@ export function createReaderGesture({ toEnd } = {}) {
   function onKey(event) {
     if (event.target !== document.body && !view?.contains(event.target)) return
     if (isUpKey(event)) sign()
-    else if (isEndKey(event) && !isWriting(event.target)) toEnd?.()
+    else if (isWriting(event.target)) return
+    else if (isEndKey(event)) toEnd?.()
+    else if (DOWN_KEYS.includes(event.key)) down?.()
   }
   const LISTENERS = [
     ["pointerdown", onDown],

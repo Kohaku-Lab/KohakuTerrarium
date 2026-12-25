@@ -34,6 +34,8 @@ export HTTPS_PROXY=http://name:password@proxy.example:3128
 $env:HTTPS_PROXY = "http://name:password@proxy.example:3128"
 ```
 
+这样设置的变量只在这个终端里有效。要让新的终端也有，把这一行写进 shell 启动时读的文件（`~/.profile`、`~/.zshrc`），在 Windows 上则写进你账号的环境变量。一行安装会说出哪些还没有保存。
+
 一行安装也用同一个变量。在 Windows 上，它还会用你的 Windows 账号登录系统设置的代理。
 
 **需要 Windows 账号的代理**（NTLM、Kerberos）：在电脑上运行一个替你登录的小程序，例如 Px 或 Cntlm，再把 `HTTPS_PROXY` 指向它。
@@ -49,7 +51,18 @@ $env:HTTPS_PROXY = "http://name:password@proxy.example:3128"
 | Debian、Ubuntu | 把 `.crt` 复制到 `/usr/local/share/ca-certificates/`，再运行 `sudo update-ca-certificates` |
 | Fedora | 复制到 `/etc/pki/ca-trust/source/anchors/`，再运行 `sudo update-ca-trust` |
 
-没有权限这样做时，`SSL_CERT_FILE` 可以指定一个文件，里面是所有要接受的证书。KT 就只接受这些，并让它启动的程序也这样做。所以除非网络会打开每一个连接，否则这个文件也要包含公开的证书。
+没有权限这样做时，`SSL_CERT_FILE` 可以指定一个文件，里面是所有要接受的证书。KT 就只接受这些，并让它启动的程序也这样做。这个文件必须是 PEM 格式：以 `-----BEGIN CERTIFICATE-----` 开头的文本。所以除非网络会打开每一个连接，否则这个文件也要包含公开的证书。
+
+## 网络拦下的地址
+
+许多网络对不允许的网站会改为显示自己的页面。KT 这时会说“这个网络不让 KT 连到 …”。管理网络的人可以放行这些地址：
+
+| 地址 | 谁需要它 |
+|---|---|
+| `github.com`、`*.githubusercontent.com` | 安装、更新、包库，以及包本身 |
+| `pypi.org`、`files.pythonhosted.org` | KT 的包所需要的 Python 包 |
+| 供应商的地址，例如 `api.openai.com` | 模型 |
+| `auth.openai.com`、`chatgpt.com` | 用 ChatGPT 登录，以及它的模型 |
 
 ## 镜像，以及没有直接的互联网
 
@@ -65,6 +78,8 @@ $env:HTTPS_PROXY = "http://name:password@proxy.example:3128"
 | [贴纸](stickers.md) | `KT_STICKERS_URL` |
 | 用 npm 安装的程序 | npm 自己的 `registry` 设置 |
 | 内部网络里的模型 | 有自己地址的供应商，见[模型与密钥](models-and-keys.md)。设了代理时，`NO_PROXY` 要写上它的主机 |
+
+`kt doctor` 询问的是你设置的镜像，而不是它们所代替的地址。
 
 git 的 `insteadOf` 例如：
 

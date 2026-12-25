@@ -1,6 +1,8 @@
 // Texts of the page of a Gem: its row, diary and list.
 export default {
   en: {
+    "gems.row.more": "{n} more",
+    "gems.row.fewer": "Show fewer",
     "gems.row.setUp": "Set up",
     "gems.row.working": "Working",
     "gems.row.results": "Has news",
@@ -98,6 +100,8 @@ export default {
     "gems.work.done": "Done ({n})",
   },
   "zh-TW": {
+    "gems.row.more": "還有 {n} 隻",
+    "gems.row.fewer": "收起",
     "gems.row.setUp": "設定一隻",
     "gems.row.working": "工作中",
     "gems.row.results": "有結果",
@@ -193,6 +197,8 @@ export default {
     "gems.work.done": "做完的（{n}）",
   },
   "zh-CN": {
+    "gems.row.more": "还有 {n} 只",
+    "gems.row.fewer": "收起",
     "gems.row.setUp": "设置一只",
     "gems.row.working": "工作中",
     "gems.row.results": "有结果",
@@ -288,6 +294,8 @@ export default {
     "gems.work.done": "做完的（{n}）",
   },
   ja: {
+    "gems.row.more": "あと{n}匹",
+    "gems.row.fewer": "折りたたむ",
     "gems.row.setUp": "設定する",
     "gems.row.working": "作業中",
     "gems.row.results": "お知らせあり",
@@ -385,6 +393,8 @@ export default {
     "gems.work.done": "完了（{n}）",
   },
   ko: {
+    "gems.row.more": "{n}마리 더",
+    "gems.row.fewer": "접기",
     "gems.row.setUp": "설정하기",
     "gems.row.working": "작업 중",
     "gems.row.results": "새 소식 있음",
@@ -482,6 +492,8 @@ export default {
     "gems.work.done": "완료 ({n})",
   },
   de: {
+    "gems.row.more": "{n} weitere",
+    "gems.row.fewer": "Weniger anzeigen",
     "gems.row.setUp": "Einrichten",
     "gems.row.working": "Arbeitet",
     "gems.row.results": "Hat Neuigkeiten",

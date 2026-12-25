@@ -6,6 +6,7 @@ import threading
 
 import pytest
 
+from kohakuterrarium.session.errors import SessionNotReadyError
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence import session_index as pkg
 from kohakuterrarium.studio.persistence.session_index import reconcile as reconcile_mod
@@ -38,6 +39,26 @@ def _make_session(session_dir: Path, name: str, *, preview: str = "") -> Path:
     finally:
         s.close()
     return path
+
+
+def test_a_session_that_is_just_being_opened_is_listed(tmp_path, monkeypatch):
+    """The first look comes while the store of one of two sessions opens."""
+    for name in ("alice", "bob"):
+        _make_session(tmp_path, name)
+    opening, real = ["alice.kohakutr"], reconcile_mod.SessionReadView
+
+    def view(path):
+        if Path(path).name in opening:
+            opening.clear()
+            raise SessionNotReadyError(str(path))
+        return real(path)
+
+    monkeypatch.setattr(reconcile_mod, "SessionReadView", view)
+    listed = get_session_index_default(tmp_path).matching()
+    assert sorted(row["filename"] for row in listed) == [
+        "alice.kohakutr",
+        "bob.kohakutr",
+    ]
 
 
 def test_live_hook_attaches_during_bootstrap_without_stale_overwrite(

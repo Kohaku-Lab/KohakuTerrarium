@@ -1036,6 +1036,7 @@ class TerrariumRuntimeAdapter:
                         OpenFolders.from_body(folders) if folders is not None else None
                     ),
                     language=msg.body.get("language", DEFAULT),
+                    typed=msg.body.get("typed", ""),
                 )
 
             case _:

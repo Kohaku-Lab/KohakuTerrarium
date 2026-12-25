@@ -70,10 +70,11 @@ what they gave under From you (你提供的), the last of the parts on the right
 several ways, choose the one with the least work for them. Build and try meanwhile what works
 without it, and say what is still untried.
 
-A creature that wakes by itself does so while it runs: KT is open and a session of it
-was started: with the button for that at the top of the page, or from `/studio` in a
-terminal. Tell the user so when you gave it a trigger, and tell the creature in its
-prompt that its time is set already.
+A creature that wakes by itself does so while it runs: KT is open and a session of it was
+started, with the button for that at the top of the page or from `/studio` in a terminal.
+Tell the user so when you gave it a trigger, and tell the creature in its prompt that its
+time is set already. The trial is not woken by the clock. Try a wake by sending the `prompt`
+of the trigger with `try_creature`; the user has a button for it under "When it wakes".
 
 What the user tried with the creature stands before their next message to you. When they
 say that something was wrong, it is mostly about that. Find the part it came from, change that part and leave

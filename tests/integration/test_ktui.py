@@ -2254,9 +2254,13 @@ class TestKtuiWorkflow:
             def newts():
                 return [e for e in shell.entries.values() if e.view.name == "newt"]
 
-            await _until(newts, "the added creature")
+            await _until(lambda: "added newt" in screen(), "the added creature")
             [newt] = [e.creature for e in newts()]
+            # it stays in the session the user put it in, without a line too
+            await engine.connect(helper, newt, channel="passing")
+            await engine.disconnect(helper, newt, channel="passing")
             assert newt.graph_id == helper.graph_id
+            await engine.remove_channel(helper.graph_id, "passing")
             await engine.remove_creature(newt)
             await _until(lambda: not newts(), "it gone again")
 
@@ -2373,6 +2377,8 @@ class TestKtuiWorkflow:
                     then,
                 )
 
+            # a plugin with a number to set, shown as one that a user wrote would be
+            helper.agent.plugins.get_plugin("repeat_guard").listed = True
             app.inject({"key": "alt+5"})
             await says("Your KT", "Model for helper", "1 of ", "openai · all")
             # what still arrives would change the page like a tab does
@@ -2515,6 +2521,7 @@ class TestKtuiWorkflow:
             # the Graph page: who sends and who listens, changed where the picture shows it
             other = _creature(monkeypatch, tmp_path, [], "other")
             await engine.add_creature(other, graph=helper.graph_id)
+            await engine.enroll_members(helper.graph_id)
             await _until(lambda: "other" in shell.entries, "another creature")
             graph = engine.get_graph(helper.graph_id)
             app.inject({"key": "alt+2"})
@@ -3185,7 +3192,10 @@ class TestKtuiWorkflow:
 
         # /plugin without a name opens the Settings page there; what it sets is set in the server
         await _type(app, "/plugin")
-        await _until(lambda: "[✓] repeat_guard" in screen(), "the plugins")
+        await _until(lambda: "[ ] budget" in screen(), "the plugins")
+        # one with nothing for a user to decide is not shown, and works
+        assert "repeat_guard" not in screen()
+        assert focus.agent.plugins.is_enabled("repeat_guard")
         # two plugins are one entry there: its name, a switch for each and what each does
         rows = shell.chrome.pages.settings.modules.rows(shell.focused, ("plugin",))
         at = next(i for i, row in enumerate(rows) if row.action == "page:computer")
@@ -3197,21 +3207,21 @@ class TestKtuiWorkflow:
         assert rows[at + 1].detail.startswith("No computer to work at is turned on.")
         app.inject({"key": "/"})
         await _until(lambda: "Find a setting" in screen(), "the finder")
-        app.inject({"text": "repeat_guard"})
-        await _until(lambda: "› repeat_guard" in screen(), "the words")
+        app.inject({"text": "budget"})
+        await _until(lambda: "› budget" in screen(), "the words")
         app.inject({"key": "enter"})
         # the finder is gone a moment before the page takes the keys again
-        await _until(lambda: "› [✓] repeat_guard" in screen(), "the row")
+        await _until(lambda: "› [ ] budget" in screen(), "the row")
         app.inject({"key": "space"})
-        await _until(lambda: "[ ] repeat_guard" in screen(), "the plugin off")
+        await _until(lambda: "[✓] budget" in screen(), "the plugin on")
         # a connection lost while a page is shown: its transcript is redrawn behind the page
         redrawn.clear()
         await session.drop()
         await _until(lambda: bool(redrawn) and session.connected, "reconnected again")
         await asyncio.sleep(0.3)
-        assert "[ ] repeat_guard" in screen() and "back again" not in screen()
+        assert "[✓] budget" in screen() and "back again" not in screen()
         listed = await session.engine.remote_service.list_modules(focus.creature_id)
-        assert not next(m for m in listed if m["name"] == "repeat_guard")["enabled"]
+        assert next(m for m in listed if m["name"] == "budget")["enabled"]
         # what holds for the whole KT is read and saved there too
         page = shell.chrome.pages.settings
         for name, values in KEPT_IN_SERVER.items():
@@ -3253,7 +3263,8 @@ class TestKtuiWorkflow:
         (info,) = await session.get(f"/api/sessions/active/{session_id}/creatures")
         assert info["llm_name"] == "acme/fresh-model"
 
-        # another session joined to this one and cut off again: ktui says where it went
+        # another session joined to this one, and its line taken off: ktui says where it
+        # went, and undo brings it back
         config = tmp_path / "alice"
         other = await session.post(
             "/api/sessions/active/agents", {"config_path": str(config), "name": "bob"}
@@ -3261,8 +3272,20 @@ class TestKtuiWorkflow:
         base = f"/api/sessions/topology/{session_id}"
         await session.post(f"{base}/merge/{other['session_id']}?channel=tips")
         await _until(lambda: len(shell.entries) == 2, "both in one session", 20)
-        await session.delete(f"{base}/channels/tips")
-        await _until(lambda: "of its own" in screen(), "where the other went", 20)
+        (bob,) = [cid for cid in shell.entries if cid != focus.creature_id]
+        edits = shell.chrome.pages.graph.edits
+        for again in (False, True):
+            edits.start(edits.toggle(bob, "tips", "listen"))
+            await _until(lambda: bob not in shell.entries, "the other gone", 20)
+            await _until(lambda: "of its own" in screen(), "where the other went", 20)
+            if not again:
+                edits.start(edits.undo())
+                await _until(
+                    lambda: bob in shell.entries
+                    and session.creatures[bob].listen_channels == ["tips"],
+                    "the other back on its line",
+                    20,
+                )
         assert len(shell.entries) == 1
         ((_, there),) = session.moved.items()
         assert there.session_id not in ("", session_id)

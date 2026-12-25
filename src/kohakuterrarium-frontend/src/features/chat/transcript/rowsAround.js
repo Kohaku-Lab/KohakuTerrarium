@@ -1,7 +1,8 @@
 /**
  * The part of a conversation that is mounted around a reader who is above its
- * end: rows below follow as they scroll down, and once they rest, rows far from
- * them on either side leave. `rows` is what `useChatRenderWindow` gives.
+ * end: rows below follow as they scroll down, rows far below leave as they
+ * scroll up, and once they rest, rows far from them on either side leave.
+ * `rows` is what `useChatRenderWindow` gives.
  *
  * `view()` is the scrolling element while it is shown, `end(el)` where its text
  * ends, `ahead()` how many px below the view stay mounted, `slow()` whether the
@@ -30,6 +31,8 @@ const KEPT_SLOW = { unitBudget: 125, messageLimit: 20 }
 const REST_MS = 600
 // Fewer rows than this are not worth a change.
 const WORTH = 20
+// How many rows leave in one frame, on each side.
+const LEAVING = 12
 
 /** The key of the row of `message`. */
 export const idOf = (message) => String(message?.id ?? message?.eventId ?? message?.clientId)
@@ -96,7 +99,13 @@ export function createRowsAround({ messages, rows, view, end, ahead, slow, moved
   let frame = null
   let waiting = null
   let resting = null
+  // The offset the view has while far rows leave it; null while none do.
+  let still = null
+  // How many rows were mounted when it was last looked whether some are far below.
+  let counted = 0
   function stop() {
+    still = null
+    counted = 0
     if (frame !== null) cancelAnimationFrame(frame)
     if (waiting !== null) notWhenIdle(waiting)
     clearTimeout(resting)
@@ -155,6 +164,20 @@ export function createRowsAround({ messages, rows, view, end, ahead, slow, moved
     })
   }
 
+  /** Rows came above a reader who scrolls: as many of those far below leave, and some more. */
+  function leaveBelow(el) {
+    const count = windowEnd.value - windowStart.value
+    if (count < counted + LEAVING) {
+      counted = Math.min(counted, count)
+      return
+    }
+    counted = count
+    const { last } = far(el)
+    if (windowEnd.value - last < LEAVING || inUse(el, windowStart.value, last)) return
+    showRows(windowStart.value, Math.max(last, windowEnd.value - 2 * LEAVING))
+    counted = windowEnd.value - windowStart.value
+  }
+
   async function tidy() {
     resting = null
     const el = view()
@@ -163,16 +186,36 @@ export function createRowsAround({ messages, rows, view, end, ahead, slow, moved
     const above = first - windowStart.value >= WORTH
     const below = windowEnd.value - last >= WORTH
     if ((!above && !below) || inUse(el, first, last)) return
-    const line = above ? captureReadingAnchor(el) : null
-    showRows(above ? first : windowStart.value, below ? last : windowEnd.value)
-    await nextTick()
-    if (view() !== el) return
-    if (line && restoreReadingAnchor(el, line)) moved(el)
-    follow()
+    const count = messages.value.length
+    still = el.scrollTop
+    // Each step looks first whether the reader went on: the event of a scroll comes later.
+    while (view() === el && el.scrollTop === still && messages.value.length === count) {
+      const start = above ? Math.min(first, windowStart.value + LEAVING) : windowStart.value
+      const end = below ? Math.max(last, windowEnd.value - LEAVING) : windowEnd.value
+      if (start === windowStart.value && end === windowEnd.value) {
+        still = null
+        return follow()
+      }
+      const line = above ? captureReadingAnchor(el) : null
+      showRows(start, end)
+      await nextTick()
+      if (view() !== el || still === null) break
+      if (line && restoreReadingAnchor(el, line)) moved(el)
+      still = el.scrollTop
+      await new Promise(requestAnimationFrame)
+    }
+    still = null
+    if (view() === el) resting ??= setTimeout(tidy, REST_MS)
   }
 
   /** The reader scrolled: look below, and tidy up once they rest. */
   function scrolled() {
+    if (still !== null) {
+      if (view()?.scrollTop === still) return
+      still = null
+    }
+    const el = view()
+    if (el) leaveBelow(el)
     follow()
     clearTimeout(resting)
     resting = setTimeout(tidy, REST_MS)

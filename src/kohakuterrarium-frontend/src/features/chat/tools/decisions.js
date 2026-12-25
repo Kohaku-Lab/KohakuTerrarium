@@ -28,7 +28,10 @@ export function decisionsOf(messages) {
 export function provideDecisions(messages) {
   const decisions = computed(() => decisionsOf(messages()))
   provide(KEY, decisions)
-  return { isDecision: (message) => decisions.value.get(message?.payload?.job_id) === message }
+  return {
+    isDecision: (message) =>
+      decisions.value.size > 0 && decisions.value.get(message?.payload?.job_id) === message,
+  }
 }
 
 /** The answer to the approval of a tool call in words, "" without one. */

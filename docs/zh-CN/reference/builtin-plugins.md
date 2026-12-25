@@ -83,6 +83,7 @@ plugins:
 
 ### 行为
 
+- **沙箱自己出错时**：检查崩溃的调用会被拒绝，沙箱的选项写错时也一样。生物会读到是沙箱出错，不是它的调用有问题。对话上方有一条写着原因的警告，直到沙箱恢复正常；上面的按钮可以关掉沙箱（终端里用 `/plugin disable sandbox`）。`backend` 是 `audit` 或 `off` 时，调用照常继续。
 - **路径范围**：`workspace` 允许工作文件夹（写入时还包括系统临时目录与用户缓存）；`broad` 到处都允许；`deny` 挡下所有路径。不论哪个范围，拒绝列表都优先：内置列表包含凭据与 shell 启动文件、`/etc` 与 KohakuTerrarium 的设置目录，再加上你的 `fs_deny`。选项写 `default` 表示使用配置文件的值。
 - **网络闸门**：当 `network=allow` 且设置了 `network_allowlist` 时，
   只有列表上的主机能过；否则在网络允许时全过。当 `network=deny` 时，
@@ -504,7 +505,7 @@ plugins:
 
 提供 `adjust_view` 工具：Agent 对发送消息的那个 web UI 窗口中的某个视图提出修改，例如在 Trace 标签页上“只显示错误”。用户在该窗口套用之前什么都不会改变；工具返回实际发生的结果。只有在已连接的客户端会渲染 `kt.view` 时，模型才看得到这个工具及其说明。实现：`src/kohakuterrarium/builtins/plugins/view/plugin.py` 与 `src/kohakuterrarium/builtins/tools/view/adjust.py`。
 
-此插件**默认关闭**。在 `plugins:` 中加一项，或在会话的 **设置 → 工具与插件** 打开。
+此插件**默认关闭**。在 `plugins:` 中加一项，或在聊天输入 `/plugin enable ui.view`。
 
 ### Options
 

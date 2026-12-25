@@ -5,6 +5,7 @@
  */
 
 import { baseName } from "@/design/folders/paths"
+import { shownWho } from "@/features/shell/waiting/shownWho"
 
 export const LONG_LINES = 8
 const LONG_CHARS = 600
@@ -182,14 +183,15 @@ export function askOf(item) {
 export function waitLine(item, name, t) {
   const ask = askOf(item) || {}
   const { tool = "", text = "" } = ask
+  const who = item.who === name ? name : shownWho(item)
   if (item.drive) {
     const line = t("drive.stop.line", { status: t("drive.status.stopped"), why: text })
-    return item.who === name ? line : `${item.who} · ${line}`
+    return who === name ? line : `${who} · ${line}`
   }
   const what =
     wholeDeedOf(ask, t) || [tool && text ? `${tool}:` : tool, text].filter(Boolean).join(" ")
-  if (what) return item.who === name ? what : `${item.who} · ${what}`
-  if (item.who !== name) return t("touch.lab.waits", { who: item.who })
+  if (what) return who === name ? what : `${who} · ${what}`
+  if (who !== name) return t("touch.lab.waits", { who })
   const waits = t("touch.ask.waits")
   return waits[0].toUpperCase() + waits.slice(1)
 }

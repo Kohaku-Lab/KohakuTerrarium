@@ -15,6 +15,7 @@ from kohakuterrarium.session.building import (
     fold_in,
     place,
 )
+from kohakuterrarium.session.own.seals import goes_on_as
 from kohakuterrarium.session.pearls.record import is_by_others, is_deletion
 from kohakuterrarium.session.repair.mark import SOURCE_KEY
 from kohakuterrarium.session.store.records.allowed import GRANTED
@@ -41,6 +42,7 @@ from kohakuterrarium.session.history.replay import (
 from kohakuterrarium.session.store.cut import Cut
 from kohakuterrarium.session.store.events.digest import job_of
 from kohakuterrarium.session.store.identity import CACHE_KEY, new_conversation_id
+from kohakuterrarium.session.store.latecomers import meta_without
 from kohakuterrarium.session.given import GIVEN_KEY
 from kohakuterrarium.session.machines.holder import HEARD_BY_KEY, TEAM_KEY, TOLD_KEY
 from kohakuterrarium.session.run_state import LIFECYCLE_KEY, RUN_PREFIX
@@ -61,8 +63,9 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 # Its format, the file it was converted from, its forks, what a resume made of it, which
-# manager of the whole KT started it or who gave it, its team on other machines, what its machine told
-# of it and who hears its channels, who visits it from outside, what it asks the user, and whether it runs.
+# manager of the whole KT started it, whether its clock rests, who gave it, its team on other
+# machines, what its machine told of it and who hears its channels, who visits it from outside,
+# what it asks the user, and whether it runs.
 _PARENT_ONLY_META = frozenset(
     {
         "format_version",
@@ -70,6 +73,7 @@ _PARENT_ONLY_META = frozenset(
         "forked_children",
         "resume_successor",
         "started_by",
+        "clock_rests",
         GIVEN_KEY,
         "lent_name",
         TEAM_KEY,
@@ -324,11 +328,14 @@ def _fill_child(
 ) -> None:
     """Write everything that the child has beside its artifacts."""
     dest.meta["format_version"] = FORMAT_VERSION
+    cut = Cut(source, [one for one in in_range if one[1]["event_id"] <= at_event_id])
+    later = cut.latecomers()
+    of_later = tuple(f"{agent}:" for agent in later)
     # Child identity and lineage replace parent-local metadata after copying;
     # some records belong only to the parent.
     write_rows(
         dest.meta,
-        list(meta_of_its_own(parent_meta).items()),
+        list(meta_without(meta_of_its_own(parent_meta), later).items()),
         what="child meta key",
     )
 
@@ -395,11 +402,11 @@ def _fill_child(
 
     # Caches and event counters describe the parent's log; the child rebuilds
     # them from its truncated copy.
-    cut = Cut(source, [one for one in in_range if one[1]["event_id"] <= at_event_id])
     state_keys = [
         k
         for k in _iter_keys(source.state)
         if not is_of_one_file(k)
+        and not k.startswith(of_later)
         and cut.keeps_state(k)
         and not is_checkpoint_key(k)
         and not k.endswith(":branch_view")
@@ -411,6 +418,8 @@ def _fill_child(
     ]
     _copy_table(source.state, dest.state, keys=state_keys)
     for agent in saved_agents(source):
+        if agent in later:
+            continue
         clear_checkpoints(dest, agent)
         # The event at the fork point may be another one now.
         through = at_event_id if mutate is None else at_event_id - 1
@@ -446,21 +455,23 @@ def perform_fork(
     mutate: Callable[[dict[str, Any]], dict[str, Any]] | None = None,
     name: str | None = None,
     pending_job_ids: set[str] | None = None,
+    may_be_empty: bool = False,
 ) -> SessionStoreLike:
     """Fork a session through one event, optionally rewriting that event.
 
     The child receives independent metadata, events, state, artifacts, and
     lineage, and the saved conversations up to the fork point, without any Drive
-    commitment. It has its name once it is complete.
+    commitment. It has its name once it is complete. With ``may_be_empty`` 0 stands for
+    the place before the first event.
     """
-    if at_event_id < 1:
+    if at_event_id < (0 if may_be_empty else 1):
         raise ValueError(
             f"at_event_id must be >= 1 (event_ids start at 1, got {at_event_id})"
         )
 
     source.flush()
     in_range, fork_point_event = _collect_copy_range(source, at_event_id)
-    if not in_range:
+    if not in_range and not may_be_empty:
         raise ValueError(
             f"No events found with event_id <= {at_event_id}; refusing to fork"
         )
@@ -515,6 +526,7 @@ def perform_fork(
         if target.exists():
             raise FileExistsError(target)
         place(building, target)
+    goes_on_as(source.path, target)
 
     # A file of an older format belongs to the KT that wrote it; the child names it.
     version = parent_meta.get("format_version", FORMAT_VERSION)

@@ -215,6 +215,18 @@ describe("what waits", () => {
     ])
   })
 
+  it("names the creature that Studio makes, and still knows who asks", () => {
+    const asks = [{ creature: "keeper", tool: "", text: "Which tea?" }]
+    const [item] = waitingItems({
+      targets: [],
+      rows: [{ ...row("g3", ["keeper"]), asks, called: { keeper: "tea-friend" } }],
+      chatOf,
+    })
+    expect(item.who).toBe("keeper")
+    expect(waitLine(item, "", (key) => key)).toBe("tea-friend · Which tea?")
+    expect(waitLine(item, "tea-friend", (key) => key)).toBe("Which tea?")
+  })
+
   it("has the newest first of those nobody stands still for", () => {
     const asked = (id, at) => ({ creature: "solo", id, text: id, asked_at: at })
     const waits = { creature: "lead", tool: "", text: "held" }
@@ -234,17 +246,32 @@ describe("what waits", () => {
     expect([item.asked.text, item.scope, more.length]).toEqual(["Which?", "s", 0])
   })
 
-  it("asks for one whose machine is away only what is known here", () => {
+  it("has what a machine that is away asks from the page or the server, each once", () => {
     const away = { ...chat, machineAwayAt: (tab) => (tab === "root" ? "desk" : "") }
     const targets = [{ scope: "s", tab: "root" }]
-    const rows = [row("g1", ["lead", "coder"])]
-    const itemsOf = (one) =>
-      waitingItems({ targets, rows, chatOf: () => one }).map((i) => [i.who, i.awayAt || ""])
-    expect(itemsOf(away)).toEqual([
-      ["lead", "desk"],
-      ["coder", ""],
-    ])
-    expect(itemsOf({ ...away, messagesByTab: {} })).toEqual([["coder", ""]])
+    const asked = (id, who) => ({ creature: who, id, tool: "bash", wait: true, away_at: "desk" })
+    const rows = [
+      { ...row("g1", ["coder"]), is_live: true, questions: [asked("e1", "lead")] },
+      { saved_name: "s2", is_live: false, questions: [asked("e2", "solo")], _receivedAt: 5 },
+    ]
+    const itemsOf = (one, answered) =>
+      waitingItems({ targets, rows, chatOf: () => one, answered }).map((i) => [
+        i.sessionId,
+        i.who,
+        i.awayAt || "",
+        !!i.message,
+        isPatient(i),
+      ])
+    const others = [
+      ["g1", "coder", "", false, false],
+      ["s2", "solo", "desk", false, false],
+    ]
+    expect(itemsOf(away)).toEqual([["g1", "lead", "desk", true, false], ...others])
+    // Its conversation is not loaded yet, or it has an answer that waits.
+    const unread = { ...away, messagesByTab: {} }
+    expect(itemsOf(unread)).toHaveLength(3)
+    expect(itemsOf(unread)).toContainEqual(["g1", "lead", "desk", false, false])
+    expect(itemsOf(unread, (item) => item.asked?.id === "e1")).toEqual(others)
   })
 
   it.each([

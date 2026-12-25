@@ -22,6 +22,7 @@ GIVEN = "given"
 # A long session takes a while to copy.
 COPY_SECONDS = 300
 TO = "Give a copy of this session to · its files and your keys stay with you"
+OUTSIDE = "also goes along, from outside the folder: {names}"
 KINDS = {
     "session": "{name} gave you a copy of the session “{title}” · /resume opens it",
     "pearl": "{name} gave you a copy of the Pearl “{title}” · /pearls shows it",
@@ -36,18 +37,21 @@ async def give(shell: "KtuiShell", name: str) -> None:
         if not people:
             shell.app.notify(say("there is nobody else on this server"), "info", 6)
             return
-        if name:
-            wanted = name.casefold()
-            to = next((one for one in people if one.casefold() == wanted), None)
-        else:
-            to = await _chosen(shell, people)
-        if to is None:
-            if name:
-                said = say("no account named {name} on this server", name=name)
-                shell.app.notify(said, "error")
+        wanted = name.casefold()
+        to = next((one for one in people if one.casefold() == wanted), None)
+        if name and to is None:
+            said = say("no account named {name} on this server", name=name)
+            shell.app.notify(said, "error")
             return
-        name = (await session.opened()).get("saved_name") or session.session_id
-        path = f"/api/sessions/{name}/give"
+        saved = (await session.opened()).get("saved_name") or session.session_id
+        path = f"/api/sessions/{saved}/give"
+        outside = (await session.get(path, timeout=COPY_SECONDS))["outside"]
+        also = outside and say(OUTSIDE, names=", ".join(outside))
+        if to is None:
+            if (to := await _chosen(shell, people, also or None)) is None:
+                return
+        elif also:
+            shell.focused.view.render("notice", f"! {also}", "attention", None)
         made = await session.post(path, {"to": to}, COPY_SECONDS)
     except RemoteError as exc:
         why = one_line(exc.detail, 120)
@@ -61,8 +65,10 @@ async def give(shell: "KtuiShell", name: str) -> None:
     shell.app.notify(" · ".join(said), "success", 8)
 
 
-async def _chosen(shell: "KtuiShell", people: list[str]) -> str | None:
-    items = [{"label": one, "value": one} for one in people]
+async def _chosen(
+    shell: "KtuiShell", people: list[str], also: str | None
+) -> str | None:
+    items = [{"label": one, "value": one, "detail": also} for one in people]
     return await shell.panel(Picker(items=items, title=say(TO), max_visible=10))
 
 

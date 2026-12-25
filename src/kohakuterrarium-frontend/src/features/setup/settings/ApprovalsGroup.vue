@@ -3,6 +3,7 @@
     <SettingsRow :title="t('behaviour.ask')" :hint="t('behaviour.ask.hint')" :status="error" tone="error" inline>
       <el-switch :model-value="approvals.chosen === 'ask'" :disabled="busy" :aria-label="t('behaviour.ask')" data-test="setup-asks" @change="save" />
     </SettingsRow>
+    <GateOptions v-if="approvals.chosen === 'ask'" />
   </SettingsGroup>
 </template>
 
@@ -11,6 +12,7 @@ import { computed, ref } from "vue"
 
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
+import GateOptions from "@/features/setup/settings/GateOptions.vue"
 import { errorOf } from "@/features/setup/sessions"
 import { setupAPI } from "@/features/setup/setupApi"
 import { loadSetup, setup } from "@/features/setup/state"

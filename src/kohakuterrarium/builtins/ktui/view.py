@@ -29,6 +29,7 @@ from rich.cells import cell_len
 
 from kohakuterrarium.builtins.kt_ui.spec import SpecError, validate_spec
 from kohakuterrarium.builtins.command_words.outage import outage_line
+from kohakuterrarium.builtins.command_words.silence import silence_line, silence_of
 from kohakuterrarium.builtins.ktui.asked.card import shown_message
 from kohakuterrarium.builtins.command_words.turn_error import said_service_error
 from kohakuterrarium.builtins.ktui.above import Above, PlaceAbove
@@ -146,10 +147,14 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
         self._children: dict[str, list[tuple[str, Node]]] = {}
         # calls already closed (cancelled, interrupted): their late end events are dropped
         self._closed: set[str] = set()
+        # answers of commands that stand there, by their ids
+        self._answers: set[str] = set()
         # what it does now is said there while it is on screen
         self._row = row or LiveRow(app)
         # the wait for its model's service, as the creature's ``outage`` tells it
         self.outage: dict[str, Any] | None = None
+        # the requests a service has not begun to answer, as ``SilenceDesk`` tells them
+        self.silence: list[dict[str, Any]] = []
         # a sentence that stands below the conversation, and its row while it is shown
         self._standing: tuple[str, Any] = ("", None)
         self._compacting: Node | None = None
@@ -185,6 +190,17 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
         self.drawn = Drawn()
 
     # -- jobs -----------------------------------------------------------
+
+    def takes_answer(self, answer_id: str | None) -> bool:
+        """Whether an answer of a command is new here; from then on it is not.
+
+        Who typed the command gets it twice, as the reply and as everybody who watches.
+        """
+        if not answer_id:
+            return True
+        new = answer_id not in self._answers
+        self._answers.add(answer_id)
+        return new
 
     def job(self, job_id: str) -> Job | None:
         """Running or finished."""
@@ -260,6 +276,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
         self._waiting_draw()
         if self.processing:
             self._status_on()
+        self._draw_silence()
         self._draw_outage()
         self.stand(self._standing[0])
 
@@ -582,6 +599,30 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
         elif not self.processing:
             self._row.stop()
 
+    def _silence(self, told: list[dict[str, Any]]) -> None:
+        was = bool(silence_of(self.silence))
+        self.silence = told
+        if self.focused and was and not silence_of(told):
+            self._row.say()
+        self._draw_silence()
+        self._tell_silent_jobs()
+
+    def _draw_silence(self) -> None:
+        if self.focused and (one := silence_of(self.silence)):
+            self._row.say(silence_line(one, say, time_first=True))
+
+    def time_passes(self) -> None:
+        """Move the times of the requests that a service has not begun to answer."""
+        if self.silence:
+            self._draw_silence()
+            self._tell_silent_jobs()
+
+    def _tell_silent_jobs(self) -> None:
+        for job in self.jobs.values():
+            was, job.silence = job.silence, silence_of(self.silence, job.job_id)
+            if was or job.silence:
+                self._tool_waits(job.job_id, job.told)
+
     def stand(self, words: str) -> None:
         """Shows ``words`` below the conversation until others or none are given."""
         said, node = self._standing
@@ -734,7 +775,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
 
     def tell_wait(self, job: Job) -> None:
         """Says at the call of ``job`` what it waits for, or nothing when it goes on."""
-        self.render("tool_waits", job.job_id, job.where if job.waits else "")
+        self.render("tool_waits", job.job_id, job.told)
 
     def _tool_waits(self, job_id: str, said: str) -> None:
         cell = self._cells.get(job_id)

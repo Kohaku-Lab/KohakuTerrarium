@@ -86,8 +86,25 @@ src/kohakuterrarium-frontend/src/
 `features/chat/transcript/` 决定挂载哪些行、怎么跟着结尾、读到哪里，以及怎么加载较早的消息。某一处的行需要不同的样子时，传入
 `draw(row, message, context)`，不加开关。会话的输入框是 `features/session/chat/ChatComposer.vue`。
 
+一轮改了哪些文件，在每个地方都是同一张卡片 `features/session/chat/TurnChanges.vue`：地方够大时整张显示，加上 `folded`
+（图上的节点、工作区侧栏）时是可以打开的一行，手机有单独看一个改动的页面，所以传入 `show`。用户输入的命令得到的回答是记录里的一行
+（`session/command_answers.py`），重新加载和已保存的对话都看得到。它同时发给所有开着这个对话的窗口，各窗口以 `answer_id` 认出已经有的那份；读到记录之前，页面显示自己留的那份（`chat/store/commandResults.js`）。
+
+工具失败时，如果那句话是 KT 自己写的，`chat/tools/saidErrors.js` 会找到页面语言的文字（`platform/i18n/locales/toolErrors.js`），
+打开那次调用，下面就是工具的原文。它的测试会读 Python 源码里的句子：在那边改了一句，这边也要改。程序或服务说的话不翻译。
+
 记录接替实时流时，每一行沿用原来的消息对象（`chat/store/continuedRows.js`），读者打开或选中的东西都留着。所以行的状态不要用消息的
 id 来存。
+
+往上滚动很长的对话时之所以流畅，是因为没有变化的行不会重画：
+
+- `keptRows` 在一行的消息、或 `draw` 读过的响应式数据变化之前，一直把同一个 vnode 交给 Vue。所以 `draw` 不要读整个列表；
+  一行需要从列表得知的事经过 `perMessage`（`transcript/places.js`），只有这条消息的答案变了才会通知这一行。
+- 只在指针下出现的部分（`useLaterParts`）等各行静止之后才画；指针或键盘到了那一行则立刻画。
+- 列表每次绘制时要向每一行问的事经过 `rowFacts`，一条消息在变化之前只读一次。
+- 两帧之间只挂载一批行，慢的电脑一批更少。读者往上滚动时，上方来了新的行，下方离得远的行就离开；停下来时，两边离得远的行每帧离开几行。
+- 较早的一页在显示之前先重放（`readyOlderHistory`），分成几段，段与段之间可以画一帧。结果只对当时的记录与分支有效：之后有变化，放入这一页时会重新重放。
+- 每一行自成一个布局范围（`.kt-conversation-row`），上方加入行时只会移动它。行里会盖住整页的部分要写进那条规则。
 
 ## 文件放哪里
 

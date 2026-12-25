@@ -67,7 +67,7 @@ def said_args(args: list[dict[str, Any]]) -> str:
 def _said_arg(arg: dict[str, Any]) -> dict[str, Any]:
     name, value = arg["name"], arg["value"]
     if name in _SWITCHES and value in ("True", "False"):
-        value = say("yes" if value == "True" else "no")
+        value = say("on" if value == "True" else "off")
     return {**arg, "name": argument_name(name), "value": value}
 
 

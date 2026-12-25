@@ -4,6 +4,7 @@
     <div class="kt-pane shrink-0" data-region><SessionBar @stop="$emit('stop')" /></div>
     <MachineNotice v-if="machine" strip :machine="machine" :session-name="sessionName" />
     <SplitNotice />
+    <StandingNotes />
     <ConfigNotes />
     <div class="flex-1 min-h-0 relative overflow-hidden" data-region>
       <KeepAlive :include="kept">
@@ -22,6 +23,7 @@ import { provideContinueApart } from "@/features/history/apart/useContinueApart"
 import SessionBar from "@/features/session/bar/SessionBar.vue"
 import ConfigNotes from "@/features/session/ConfigNotes.vue"
 import SplitNotice from "@/features/session/SplitNotice.vue"
+import StandingNotes from "@/features/session/StandingNotes.vue"
 import ChatTab from "@/features/session/chat/ChatTab.vue"
 import { provideSessionCanvas } from "@/features/session/model/canvas/sessionCanvas"
 import { provideSessionQuestions } from "@/features/session/model/questions"
@@ -76,13 +78,13 @@ const ctx = provideSessionV2(
 )
 const conversations = useConversationsStore()
 const cluster = useClusterStore()
-// A copy goes on at one machine, so a team on several has none.
+// A copy goes on where the first is.
 provideContinueApart(() => {
   const row = conversations.rows.find((one) => one.runtime_id === props.instanceId)
   if (!row) return ""
   const nodes = (props.instance?.creatures || []).map((one) => one.home_node || row.node_id)
-  const node = cluster.oneThere([row.node_id, ...nodes])
-  return node && (row.saved_name || (node === "_host" ? "" : row.runtime_id))
+  if (![row.node_id, ...nodes].every(cluster.isThere)) return ""
+  return row.saved_name || (!row.node_id || row.node_id === "_host" ? "" : row.runtime_id)
 })
 provideSessionQuestions(ctx, provideSessionCanvas(ctx, { phone: isCompact }))
 useUnseenWork(ctx)

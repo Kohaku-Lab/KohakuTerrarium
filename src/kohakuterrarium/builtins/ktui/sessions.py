@@ -25,6 +25,8 @@ from kohakuterrarium.builtins.ktui.words import many, say
 from kohakuterrarium.errors import SessionLockedError
 from kohakuterrarium.session.files import (
     normalize_session_stem,
+    same_session,
+    session_key,
 )
 from kohakuterrarium.session.open_elsewhere import said_open_in
 from kohakuterrarium.session.resume.held import held_as_it_is
@@ -49,6 +51,7 @@ from kohakuterrarium.studio.persistence.viewer.export import (
 )
 from kohakuterrarium.studio.sessions.summary.edit import set_title
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.file.look import one_look
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import get_logger
 
@@ -73,6 +76,11 @@ def saved_sessions(limit: int | None = None) -> list[SavedEntry]:
     and how far, on which other machine, when. One that was merged into another is found under
     that one. Those put away come last and ``apart``. ``limit`` is for each of the two. Blocking.
     """
+    with one_look():
+        return _saved_sessions(limit)
+
+
+def _saved_sessions(limit: int | None) -> list[SavedEntry]:
     root = session_dir()
     files = saved_files(root) if root.exists() else []
     if not files:
@@ -122,7 +130,15 @@ def _entry(row: Row, seconds: float, known: CurrentEntries) -> SavedEntry:
     turns = turns if about else say("nothing said yet")
     giver = saved.given.get("by")
     given = say("from {name}", name=giver) if giver else ""
-    said = (to_decide(parts), _open_in(row), given, who, turns, where)
+    said = (
+        to_decide(parts),
+        one_line(saved.below, 60),
+        _open_in(row),
+        given,
+        who,
+        turns,
+        where,
+    )
     if saved.damage:
         said = (say(ROWS[saved.damage]), who, where)
     return SavedEntry(
@@ -183,6 +199,24 @@ def saved_name(session: str) -> str:
 
 def _plain(text: str) -> str:
     return " ".join(text.split()).casefold()
+
+
+def without(current: str, entries: list[SavedEntry]) -> list[SavedEntry]:
+    """``entries`` but the one of the session at ``current``, if there is one. Blocking."""
+    if not current:
+        return entries
+    named = normalize_session_stem(session_key(current))
+
+    def is_current(path: str) -> bool:
+        named_so = os.path.normcase(normalize_session_stem(path)) == named
+        return named_so and same_session(path, current)
+
+    # a team has a file for each of its parts
+    return [
+        one
+        for one in entries
+        if not any(is_current(str(path)) for path in {one.action, *one.files})
+    ]
 
 
 def damage_in(path: str) -> str:
@@ -258,13 +292,8 @@ class Sessions:
         return next(rows, None)
 
     async def _here(self) -> list[SavedEntry]:
-        path = getattr(self._store(), "path", None)
-        mine = normalize_session_stem(Path(path)) if path else ""
-        return [
-            row
-            for row in await asyncio.to_thread(saved_sessions)
-            if mine not in (normalize_session_stem(Path(one)) for one in row.files)
-        ]
+        current = str(getattr(self._store(), "path", None) or "")
+        return await asyncio.to_thread(lambda: without(current, saved_sessions()))
 
     async def _listed_there(self, there: Any) -> list[SavedEntry]:
         rows, own = await asyncio.gather(

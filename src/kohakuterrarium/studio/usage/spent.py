@@ -110,15 +110,17 @@ def spent(
         index = current_index(folder)
         owner = (owners or {}).get(folder)
         rows += [
-            (index.path_of(row["filename"]), row, index)
+            (row, index)
             for row in index.matching(every_file=True)
-            if owner is None or owner in (row.get("owners") or ())
+            if row.get("file_mtime", 0) >= start
+            and (owner is None or owner in (row.get("owners") or ()))
         ]
     # The latest session comes first and keeps what others are copies of.
-    rows.sort(key=lambda one: one[1].get("last_active") or "", reverse=True)
+    rows.sort(key=lambda one: one[0].get("last_active") or "", reverse=True)
     marks: set[tuple[Any, ...]] = set()
-    for path, row, index in rows:
-        if not path.is_file() or row.get("file_mtime", 0) < start:
+    for row, index in rows:
+        path = index.path_of(row["filename"])
+        if not path.is_file():
             continue
         try:
             if started_by and starter_in(path, index) != started_by:

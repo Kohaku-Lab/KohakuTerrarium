@@ -9,6 +9,7 @@ from functools import partial
 from typing import Any, AsyncIterator
 
 from kohakuterrarium.llm.anthropic.binding import (
+    THINKING_BLOCK_TYPES,
     is_binding_refusal,
     tolerate_stale_thinking,
     with_beta,
@@ -68,6 +69,7 @@ from kohakuterrarium.llm.served import Served
 from kohakuterrarium.llm.stream.closing import closed_after
 from kohakuterrarium.llm.stream.foreign import FirstWords
 from kohakuterrarium.llm.stream.replay import ReplayFilter
+from kohakuterrarium.llm.stream.signs import Sign, sign_hooks, tell_sign
 from kohakuterrarium.llm.stream.tool_progress import ToolCallProgress
 from kohakuterrarium.llm.stream.segments import inject_anthropic_segments
 from kohakuterrarium.utils.config_dir import to_run
@@ -210,7 +212,9 @@ class AnthropicProvider(SdkClientMixin, BaseLLMProvider):
             timeout=self._patience(),
             max_retries=self._max_retries,
             default_headers=default_headers,
-            http_client=sdk_client("anthropic", timeout=self._timeout),
+            http_client=sdk_client(
+                "anthropic", timeout=self._timeout, event_hooks=sign_hooks()
+            ),
         )
 
     def _patience(self) -> Any:
@@ -415,6 +419,8 @@ class AnthropicProvider(SdkClientMixin, BaseLLMProvider):
                     blocks[idx] = normalise_started_block(
                         block_to_dict(getattr(event, "content_block", None))
                     )
+                    if blocks[idx].get("type") in THINKING_BLOCK_TYPES:
+                        tell_sign(Sign.THINKS)
                     continue
                 if event_type == "content_block_delta":
                     idx = int(getattr(event, "index", len(blocks)))

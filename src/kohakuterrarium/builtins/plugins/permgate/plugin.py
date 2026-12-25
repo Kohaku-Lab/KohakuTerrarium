@@ -38,7 +38,7 @@ from kohakuterrarium.utils.tool_names import (
 logger = get_logger(__name__)
 
 _NEVER_ASK = {
-    "id": "never_ask",
+    "id": asking.NEVER_ASK,
     "label": "Allow everything, never ask again",
     "description": "no creature asks any more; Settings turns it back on",
     "style": "secondary",
@@ -77,6 +77,7 @@ class PermGatePlugin(BasePlugin):
     """Block risky tool calls until the user explicitly approves."""
 
     name = "permgate"
+    listed = False
     description = "Asks you before a tool runs, and waits for your answer."
     priority = 100  # Approval sees the arguments after earlier plugins rewrite them.
     inherit_fork_policy = True
@@ -183,7 +184,7 @@ class PermGatePlugin(BasePlugin):
         self._context = context
         if self._turned_on_by_hand:
             self._turned_on_by_hand = False
-            asking.turned_on_by_hand(asking.file_for(context))
+            asking.ask_again(context)
         host = context.host_agent
         if host is not None and getattr(host, "output_router", None) is None:
             logger.warning(
@@ -237,7 +238,7 @@ class PermGatePlugin(BasePlugin):
         saved = remembered.allowed_tools(ctx) if ctx is not None else ()
         if remembered.covers((*self._session_approvals, *saved), tool_name):
             return False
-        return ctx is None or not asking.is_off(asking.file_for(ctx))
+        return ctx is None or not asking.never_asks(ctx)
 
     def _asked_name(
         self,
@@ -267,7 +268,7 @@ class PermGatePlugin(BasePlugin):
         if questions is None:
             return False
         name = current_tool_name(tool_name)
-        return questions.take_grant(name, call_key(name, args), cwd)
+        return questions.take_grant(name, call_key(name, args, cwd), cwd)
 
     async def pre_tool_execute(self, args: dict, **kwargs: Any) -> dict | None:
         """Gate the tool call on user consent."""
@@ -290,7 +291,7 @@ class PermGatePlugin(BasePlugin):
         asked = {"tool": tool_name, "args": shown, "subagent": subagent}
         always = _allowed_as(tool, tool_name)
         in_folder = getattr(tool, "runs_in_folder", True)
-        event_id = f"permgate_{uuid4().hex[:12]}"
+        event_id = f"{asking.EVENT_PREFIX}{uuid4().hex[:12]}"
         choice_file = asking.file_for(ctx)
         event = OutputEvent(
             type="confirm",
@@ -351,8 +352,8 @@ class PermGatePlugin(BasePlugin):
             self._always_allow(always)
             asking.let_through()
             return None
-        if action == "never_ask" and choice_file is not None:
-            asking.turn_off(choice_file)
+        if action == asking.NEVER_ASK and choice_file is not None:
+            asking.never_ask_again(ctx, choice_file)
             return None
         if action == "allow_once":
             return None

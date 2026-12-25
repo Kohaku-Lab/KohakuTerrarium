@@ -4,6 +4,7 @@ from typing import Any
 
 from kohakuterrarium.builtins.plugin_catalog import resolve_plugin_specs
 from kohakuterrarium.core.agent.history.selection import persist_plugin_selection
+from kohakuterrarium.core.agent.part_notes import check_lost_limits
 from kohakuterrarium.core.agent.tools.enablement import switch_tool
 from kohakuterrarium.core.agent.tools.options import (
     agent_set_tool_options,
@@ -14,6 +15,7 @@ from kohakuterrarium.core.tools.switch import (
     subagent_inventory,
     switch_subagent,
 )
+from kohakuterrarium.modules.plugin.listing import same_place
 from kohakuterrarium.utils.language import with_words
 
 
@@ -138,6 +140,7 @@ async def agent_toggle_plugin(
         agent,
         [p["name"] for p in pm.list_plugins() if p.get("enabled")],
     )
+    check_lost_limits(agent)
     return {"name": plugin_name, "enabled": target}
 
 
@@ -265,9 +268,7 @@ def _inventory_plugins(agent: Any) -> list[dict[str, Any]]:
             "options": entry.get("options", {}),
             "enabled": entry.get("enabled", True),
             "priority": entry.get("priority"),
-            "group": entry.get("group", ""),
-            "group_order": entry.get("group_order", 0),
-            "settings_at": entry.get("settings_at", ""),
+            **same_place(entry),
             "standing": entry.get("standing", ""),
             "gaps": entry.get("gaps", []),
         }

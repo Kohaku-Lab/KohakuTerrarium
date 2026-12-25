@@ -291,10 +291,10 @@ class RemoteSession(FrameDispatch):
             raise RemoteError(told, status, said.get("problem"))
         return response
 
-    async def get(self, path: str, **params: Any) -> Any:
+    async def get(self, path: str, *, timeout: Any = 30, **params: Any) -> Any:
         if params:
             path = f"{path}?{httpx.QueryParams(params)}"
-        return await self._call("GET", path)
+        return await self._call("GET", path, timeout=timeout)
 
     async def export(self, agent: str, fmt: str) -> str:
         """The full recorded conversation of one creature, as the server's viewer saves it."""
@@ -565,7 +565,7 @@ class RemoteSession(FrameDispatch):
                 await held.read(ask, anew)
                 creature.agent._branch_view = dict(held.branches)
                 if held.answered or absence_of(creature) is not None:
-                    held.answered = await self._answered(creature)
+                    held.answered = await self.answers_held(creature)
         except RemoteError as exc:
             if exc.status is not None and absence_of(creature) is None:
                 self.on_state(
@@ -577,7 +577,7 @@ class RemoteSession(FrameDispatch):
         self.outbox.known({str(event.get("pending_id")) for event in held.events})
         return list(held.events)
 
-    async def _answered(self, creature: RemoteCreature) -> set[str]:
+    async def answers_held(self, creature: RemoteCreature) -> set[str]:
         """The questions of a creature whose answers the server holds for its machine."""
         cid = creature.creature_id
         body = await self.get(f"/api/sessions/{self.session_id}/creatures/{cid}/input")

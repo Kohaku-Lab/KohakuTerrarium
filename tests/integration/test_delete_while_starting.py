@@ -15,9 +15,13 @@ from fastapi.testclient import TestClient
 
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.deps import set_service
+from kohakuterrarium.laboratory.adapters.terrarium.session import (
+    TerrariumSessionAdapter,
+)
 from kohakuterrarium.session import run_state
 from kohakuterrarium.studio.persistence import one_resume
 from kohakuterrarium.studio.persistence.session_index import close_session_index
+from kohakuterrarium.terrarium.multi_node.record import record_of
 from tests.helpers.host_and_worker import host_and_worker
 from tests.helpers.slow_start import SlowCreature
 from tests.helpers.waiting import wait_until, wait_until_sync
@@ -346,3 +350,75 @@ async def test_a_start_on_another_machine_gives_way(tmp_path, monkeypatch):
         (session,) = one.engine._topology.graphs
         await done("DELETE", f"/{session}")
         assert await gave_way(starting, "deleted") and await nothing_is_left()
+
+
+@pytest.mark.parametrize(
+    ("team", "halfway"), [(False, "workspace_preflight"), (True, "resume")]
+)
+async def test_a_stop_goes_before_the_return_of_a_machine(
+    tmp_path, monkeypatch, team, halfway
+):
+    """the program of a worker ends → it is there again and ``halfway`` in bringing back
+    what it ran → the user stops that → it stays stopped, now and after the next time.
+
+    In a ``team`` with a creature here, that one stays stopped too."""
+    answers, received = asyncio.Event(), TerrariumSessionAdapter._received
+    answers.set()
+    asked = []
+
+    async def slowly(self, message):
+        if message.type.startswith(halfway):
+            asked.append(message)
+            await answers.wait()
+        return await received(self, message)
+
+    monkeypatch.setattr(TerrariumSessionAdapter, "_received", slowly)
+    snail = SlowCreature(tmp_path / "snail", "snail")
+    snail.let_go()
+    async with host_and_worker(tmp_path, monkeypatch) as one:
+
+        async def running() -> list:
+            return (await one.http.get("/sessions/active")).json()
+
+        body = {"config_path": str(snail.folder), "pwd": str(tmp_path)}
+        made = await one.http.post(
+            "/sessions/active/creature", json={**body, "on_node": "w1"}
+        )
+        session = made.json()["session_id"]
+        if team:
+            crab = SlowCreature(tmp_path / "crab", "crab")
+            crab.let_go()
+            near = await one.http.post(
+                "/sessions/active/creature",
+                json={**body, "config_path": str(crab.folder), "on_node": "_host"},
+            )
+            ends = [row.json()["creatures"][0]["creature_id"] for row in (near, made)]
+            await one.service.connect(*ends, channel="line")
+
+        answers.clear()
+        await one.leave()
+        await one.restart_worker()
+        await wait_until(lambda: asked, what="the worker to be asked")
+        stopping = asyncio.create_task(one.http.delete(f"/sessions/active/{session}"))
+        for _ in range(20):
+            await running()
+        answers.set()
+        stopped = await stopping
+        assert stopped.status_code == 200, stopped.text
+        assert stopped.json()["waiting"] == []
+        returns = record_of(one.service).returns
+        await wait_until(
+            lambda: not (returns.settling or returns.coming or returns.rejoining),
+            what="the end of the return",
+        )
+        assert await running() == []
+
+        await one.leave()
+        await one.restart_worker()
+        again = await one.http.post(
+            "/sessions/active/creature", json={**body, "on_node": "w1"}
+        )
+        assert [row["session_id"] for row in await running()] == [
+            again.json()["session_id"]
+        ]
+        assert len(one.engine) == 1 and session not in one.engine._topology.graphs

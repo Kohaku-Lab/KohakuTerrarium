@@ -124,6 +124,8 @@ export default {
       "This creature works without {key}, which is not on the computer it runs on: give it again in the options of “{options}”.",
     "chat.fileNote.pluginFailed":
       "The plugin “{plugin}” failed in {hook}, so it did nothing there.",
+    "chat.fileNote.guardFailed":
+      "The plugin “{plugin}” failed, so calls are refused until it works again or is switched off.",
     "chat.fileNote.callUnchecked":
       "The plugin “{plugin}” failed, so this call of {tool} went on without its check.",
     "chat.fileNote.heldUp":
@@ -281,6 +283,7 @@ export default {
     "chat.fileNote.keyMissingOptions":
       "這隻生物現在沒有 {key} 可用，因為它執行所在的電腦上沒有這個值：在「{options}」的選項裡再填一次。",
     "chat.fileNote.pluginFailed": "外掛「{plugin}」在 {hook} 出錯，所以沒有起作用。",
+    "chat.fileNote.guardFailed": "外掛「{plugin}」出錯，在它恢復正常或被關掉之前，呼叫都會被拒絕。",
     "chat.fileNote.callUnchecked":
       "外掛「{plugin}」出錯，所以這次 {tool} 呼叫沒有經過它的檢查就繼續了。",
     "chat.fileNote.heldUp":
@@ -433,6 +436,7 @@ export default {
     "chat.fileNote.keyMissingOptions":
       "这只生物现在没有 {key} 可用，因为它运行所在的电脑上没有这个值：在“{options}”的选项里再填一次。",
     "chat.fileNote.pluginFailed": "插件“{plugin}”在 {hook} 出错，所以没有起作用。",
+    "chat.fileNote.guardFailed": "插件“{plugin}”出错，在它恢复正常或被关掉之前，调用都会被拒绝。",
     "chat.fileNote.callUnchecked":
       "插件“{plugin}”出错，所以这次 {tool} 调用没有经过它的检查就继续了。",
     "chat.fileNote.heldUp":
@@ -592,6 +596,8 @@ export default {
       "このクリーチャーは {key} なしで動いています。動いているコンピューターにその値がありません。「{options}」のオプションでもう一度入力してください。",
     "chat.fileNote.pluginFailed":
       "プラグイン「{plugin}」は {hook} で失敗し、そこでは何もしませんでした。",
+    "chat.fileNote.guardFailed":
+      "プラグイン「{plugin}」が失敗したため、直るかオフにするまで呼び出しは拒否されます。",
     "chat.fileNote.callUnchecked":
       "プラグイン「{plugin}」が失敗したため、この {tool} の呼び出しはそのチェックを受けずに進みました。",
     "chat.fileNote.heldUp":
@@ -753,6 +759,8 @@ export default {
       "이 크리처는 {key} 없이 작동합니다. 실행 중인 컴퓨터에 그 값이 없습니다. ‘{options}’의 옵션에서 다시 입력하세요.",
     "chat.fileNote.pluginFailed":
       "플러그인 ‘{plugin}’이(가) {hook}에서 실패해 그곳에서 아무 일도 하지 않았습니다.",
+    "chat.fileNote.guardFailed":
+      "플러그인 ‘{plugin}’이(가) 실패해 다시 작동하거나 꺼질 때까지 호출이 거부됩니다.",
     "chat.fileNote.callUnchecked":
       "플러그인 ‘{plugin}’이(가) 실패해 이번 {tool} 호출은 그 검사 없이 진행되었습니다.",
     "chat.fileNote.heldUp":
@@ -919,6 +927,8 @@ export default {
       "Diese Kreatur arbeitet ohne {key}, das auf ihrem Computer nicht vorhanden ist: Gib es in den Optionen von „{options}“ noch einmal ein.",
     "chat.fileNote.pluginFailed":
       "Das Plugin „{plugin}“ ist in {hook} gescheitert und hat dort nichts getan.",
+    "chat.fileNote.guardFailed":
+      "Das Plugin „{plugin}“ ist gescheitert, daher werden Aufrufe abgelehnt, bis es wieder läuft oder ausgeschaltet ist.",
     "chat.fileNote.callUnchecked":
       "Das Plugin „{plugin}“ ist gescheitert, daher lief dieser Aufruf von {tool} ohne seine Prüfung weiter.",
     "chat.fileNote.heldUp":

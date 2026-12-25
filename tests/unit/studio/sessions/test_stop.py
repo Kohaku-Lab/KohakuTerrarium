@@ -500,7 +500,7 @@ async def test_cluster_links_go_only_after_every_member_has_stopped(tmp_path):
 
 
 @pytest.mark.parametrize("entry", [None, {}, {"on_node": ""}])
-async def test_remote_unload_validates_all_targets_before_requests(entry):
+async def test_a_stop_validates_all_members_before_requests(tmp_path, entry):
     class Host:
         def __init__(self):
             self.calls = []
@@ -517,7 +517,13 @@ async def test_remote_unload_validates_all_targets_before_requests(entry):
     if entry is not None:
         meta["missing"] = entry
     with pytest.raises(RuntimeError, match="missing.*(metadata|node)"):
-        await stop._unload_remote_sessions(service, ["first", "missing"], meta)
+        await stop.stop_members(
+            service,
+            ["first", "missing"],
+            meta=meta,
+            mirror_dir=tmp_path,
+            end_conversation=False,
+        )
     assert service._host.calls == []
 
 

@@ -239,6 +239,15 @@ the state as the `service_outage` activity and can end the wait or ask at once.
 Time limits on work stand still meanwhile (`utils/work_clock.py`). How long a
 provider is waited for is a setting (`llm/profiles/outage.py`).
 
+A request that is out and has no answer yet is something else: nothing failed.
+The creature's `SilenceDesk` (`core/silence.py`) tells it after 20 seconds as the
+`service_silence` activity and changes nothing about it. `chat_with_recovery`
+opens each request there, of the creature or of a sub-agent, and closes it with
+the first word or tool call. What the service does until then comes from the
+provider through `llm/stream/signs.py`: the request went out, bytes came, the
+model thinks. The hooks of `sign_hooks` read the first two from the connection,
+because the SDKs drop keep-alives.
+
 ---
 
 ## 2. Persistence & memory

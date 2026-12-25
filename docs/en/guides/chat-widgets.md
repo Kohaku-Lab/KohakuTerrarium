@@ -38,8 +38,7 @@ This guide covers:
 
 | To do | Web page, desktop app | ktui | Files |
 |---|---|---|---|
-| Switch inline UI or the canvas on for a running creature | The session's **Settings** → **Tools & Plugins** → **Plugins** → `ui.declarative`, `ui.apps` | `/plugin` | |
-| Default for every new session | Settings → **Tools & Plugins** | | |
+| Switch inline UI or the canvas off or on for a running creature | `/plugin disable ui.declarative` in its chat; `ui.apps` | the same | |
 | Part of a creature | **Studio** → the creature → **Habits** | | `plugins:` in its config |
 
 ## Presenting your answer

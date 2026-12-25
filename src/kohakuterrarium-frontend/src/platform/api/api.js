@@ -647,14 +647,15 @@ export const terrariumAPI = {
     return data
   },
 
-  /** Execute a slash command on a terrarium creature */
-  async executeCreatureCommand(id, name, command, args = "") {
+  /** Execute a slash command on a terrarium creature; the answer to a line `typed` into its conversation stays there */
+  async executeCreatureCommand(id, name, command, args = "", typed = "") {
     const { data } = await detached.post(
       `/sessions/${id}/creatures/${encodeTarget(name)}/command`,
       {
         command,
         args,
         language: useLocaleStore().locale,
+        typed,
       },
     )
     return data
@@ -1166,6 +1167,12 @@ export const sessionAPI = {
 
   async stopActive(id) {
     const { data } = await detached.delete(`/sessions/active/${encodeTarget(id)}`)
+    return data
+  },
+
+  /** Load a session from elsewhere again with all that its file names; it stays so. */
+  async useAllParts(id) {
+    const { data } = await detached.post(`/sessions/active/${encodeTarget(id)}/use-all-parts`)
     return data
   },
 

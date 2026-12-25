@@ -1,11 +1,11 @@
 """Bootstrap plugin loading — config + package discovery."""
 
+import importlib
 from typing import Any
 
 from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.bootstrap.problems import config_note, config_problem
 from kohakuterrarium.bootstrap.unknown import (
-    gone_plugin,
     misnamed_hooks,
     no_plugin,
     unknown_options,
@@ -19,9 +19,11 @@ from kohakuterrarium.builtins.plugin_catalog import (
 )
 from kohakuterrarium.core.loader import CodeLeftOutError, ModuleLoader, Part
 from kohakuterrarium.modules.plugin.base import BasePlugin
+from kohakuterrarium.modules.plugin.listing import SAID
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
-from kohakuterrarium.packages.resolve import ensure_package_importable
-from kohakuterrarium.packages.walk import is_gone, list_packages
+from kohakuterrarium.packages.gone import gone_plugin, lost_limits
+from kohakuterrarium.packages.resolve import declared_by, ensure_package_importable
+from kohakuterrarium.packages.walk import is_gone, is_shown, list_packages
 from kohakuterrarium.packages.words import said_by_package
 from kohakuterrarium.utils.logging import get_logger
 
@@ -188,7 +190,12 @@ def _load_one(
 
     if configured and name and lookup_plugin(name) is None:
         if gone := gone_plugin(name, module):
-            config_note(gone)
+            in_use = cfg.get("enabled") is not False
+            limits = lost_limits(name, options) if in_use else []
+            for note in limits:
+                config_note(note, first=True)
+            if not limits:
+                config_note(gone)
             return None
 
     ptype = cfg.get("type", "package")
@@ -224,6 +231,12 @@ def _load_one(
             said = said_by_package("plugin", plugin.name, _options_of(plugin))
             plugin.description_i18n = said.about
             plugin.option_words = said.options
+            _, declared = declared_by("plugins", plugin.name) or ("", {})
+            for key in SAID:
+                if key in declared:
+                    setattr(plugin, key, declared[key])
+            if not is_shown(declared):
+                plugin.listed = False
         if configured:
             for note in unknown_options(plugin, options or {}):
                 config_note(note)
@@ -242,7 +255,23 @@ def _load_one(
             f"Failed to load plugin {name!r} ({module}.{class_name}): {e}", cause=e
         )
         logger.debug("Plugin failure", plugin_name=name, exc_info=True)
+        return _guard_that_fails(module, class_name, name, e) if configured else None
+
+
+def _guard_that_fails(
+    module: str, class_name: str, name: str, error: Exception
+) -> BasePlugin | None:
+    """In the place of a guard of KT that its config cannot make: it refuses each call."""
+    if not module.startswith("kohakuterrarium."):
         return None
+    try:
+        guard = getattr(importlib.import_module(module), class_name)()
+    except Exception:
+        return None
+    if not isinstance(guard, BasePlugin) or not guard.refuses_unchecked:
+        return None
+    guard.name, guard.fault = name or guard.name, error
+    return guard
 
 
 def _options_of(plugin: BasePlugin) -> dict[str, Any]:

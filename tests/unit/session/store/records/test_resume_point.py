@@ -233,13 +233,12 @@ def test_raw_history_reset_prevents_staged_publication(tmp_path, reset):
         assert reader.state.get(POINT_KEY) is None
 
 
-def test_hook_timing_is_non_conversation_tail(tmp_path):
+@pytest.mark.parametrize("shown", ["plugin_hook_timing", "activity:command_result"])
+def test_what_is_only_shown_is_non_conversation_tail(tmp_path, shown):
     path = tmp_path / "timing.kohakutr"
     store = staged_store(path)
     old_watermark = store._resume_candidate["watermark"]
-    store.append_event(
-        "plain", "plugin_hook_timing", {"hook": "on_stop"}, turn_index=1, branch_id=1
-    )
+    store.append_event("plain", shown, {"hook": "on_stop"}, turn_index=1, branch_id=1)
     assert store._resume_candidate["watermark"] == old_watermark
     assert store._resume_candidate["closed_event_id"] > old_watermark
     store.close(update_status=False)
