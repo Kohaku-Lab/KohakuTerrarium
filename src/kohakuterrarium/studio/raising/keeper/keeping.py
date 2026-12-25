@@ -1,4 +1,4 @@
-"""Keeping the creature as it was when the user asked the keeper for something."""
+"""What happens around a request to the keeper: the creature is kept as it was."""
 
 from typing import Any
 
@@ -7,7 +7,8 @@ from kohakuterrarium.studio.raising.keeper.desk import DESK_KEY, KeeperDesk
 
 
 class KeepsBefore(BasePlugin):
-    """Has the desk keep the files of the creature before each request of the user."""
+    """Before each request of the user, has the desk keep the files of the creature and
+    tells the keeper what the user tried."""
 
     name = "keeps_before"
     description = "Keeps the creature as it was, so that a change can be taken back."
@@ -23,6 +24,9 @@ class KeepsBefore(BasePlugin):
     async def on_event(self, event: Any) -> None:
         if event.type == "user_input" and (desk := self._desk()) is not None:
             await desk.keep()
+            if tried := await desk.tried():
+                agent = self._context.host_agent
+                agent.add_slip(tried, source=self.name, key="tried")
 
     async def on_turn_end(self, event: Any, interrupted: bool) -> None:
         if (desk := self._desk()) is not None:

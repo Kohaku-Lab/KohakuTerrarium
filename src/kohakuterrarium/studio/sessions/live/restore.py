@@ -19,6 +19,7 @@ import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.session.files import session_key
 from kohakuterrarium.session.readonly.metadata import read_session_meta
+from kohakuterrarium.session.resume.kept import bring_up_to_date
 from kohakuterrarium.session.resume.target import (
     SUCCESSOR_KEY,
     current_file,
@@ -113,6 +114,7 @@ async def restore_row(
             refusal = await asyncio.to_thread(refusal_for, session_dir, target)
             if refusal:
                 raise SessionNotResumableError(refusal)
+        await asyncio.to_thread(bring_up_to_date, target)
         last_run = await asyncio.to_thread(read_whole_run, target)
         session = await resume_session(service, target, restore_runs=False)
     except Exception as exc:  # noqa: BLE001 - recorded for the Lab's Retry
