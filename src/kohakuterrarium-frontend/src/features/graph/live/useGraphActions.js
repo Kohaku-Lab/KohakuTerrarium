@@ -4,8 +4,10 @@
  * call refreshes the live snapshot and reports failures as toasts.
  */
 
+import { askName } from "@/design/dialog/askName"
 import { noteDelivery } from "@/features/chat/store/channelDelivery"
 import { channelMessageId, idFor, placeOf, sendUnder } from "@/features/chat/store/sentAgain"
+import { channelNodeId } from "@/features/graph/model/data/model"
 import { useGraphLiveStore } from "@/features/graph/store/live"
 import { useNotificationsStore } from "@/features/attention/store/notifications"
 import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
@@ -13,7 +15,7 @@ import { useWaitingToast } from "@/features/cluster/away/useWaitingToast"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
-import { sessionAPI, terrariumAPI, wiringAPI } from "@/platform/api/api"
+import { agentAPI, sessionAPI, terrariumAPI, wiringAPI } from "@/platform/api/api"
 import { unansweredFrom } from "@/platform/api/refusals"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -205,6 +207,24 @@ export function useGraphActions(view) {
     run(t("graph.toast.updateFailed"), () =>
       terrariumAPI.updateChannel(ch.sessionId, ch.name, changes),
     )
+  async function renameCreature(c) {
+    if (mustWait(c)) return null
+    const name = await askName(t, c.name, t("graph.quickAdd.name"))
+    if (!name) return null
+    return run(t("graph.toast.actionFailed"), () => agentAPI.renameWithin(c.sessionId, c.id, name))
+  }
+
+  async function renameChannel(ch) {
+    if (mustWait(unattended(ch.sessionId))) return null
+    const name = await askName(t, ch.name, t("graph.quickAdd.channelName"))
+    if (!name) return null
+    return run(t("graph.toast.actionFailed"), async () => {
+      const done = await terrariumAPI.renameChannel(ch.sessionId, ch.name, name)
+      const now = done?.name || name
+      view.renameNode?.(ch.id, channelNodeId(ch.sessionId, now))
+    })
+  }
+
   const removeChannel = async (ch) =>
     !mustWait(unattended(ch.sessionId)) &&
     run(t("graph.toast.removeFailed"), () => terrariumAPI.removeChannel(ch.sessionId, ch.name))
@@ -299,6 +319,8 @@ export function useGraphActions(view) {
     setSpawnBudget,
     updateChannel,
     removeChannel,
+    renameCreature,
+    renameChannel,
     interrupt,
     start,
     stop,

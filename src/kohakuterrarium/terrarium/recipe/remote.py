@@ -37,6 +37,7 @@ class RemoteRecipeServiceMixin:
         models: Collection[str] | None = None,
         defaults: dict[str, Any] | None = None,
         session_name: str = "",
+        deployed: str = "",
     ) -> tuple[GraphTopology, list[CreatureInfo]]:
         """Apply one complete recipe on this worker without cross-node splitting.
 
@@ -45,7 +46,8 @@ class RemoteRecipeServiceMixin:
         in use on other nodes, which the worker then does not give out. ``models``
         are the selectors of the members, None when they are not known here. With
         module ``defaults`` they start as :meth:`add_creature` says. The session is
-        saved as ``session_name`` before its creatures start.
+        saved as ``session_name`` before its creatures start. ``deployed`` is the
+        folder there that was sent for it.
         """
         order = {
             "recipe_path": recipe_path,
@@ -57,6 +59,8 @@ class RemoteRecipeServiceMixin:
             "taken_ids": sorted(taken_ids),
             "models": None if models is None else list(models),
         }
+        if deployed:
+            order["deployed"] = deployed
         if session_name:
             order["session_name"] = session_name
         if defaults:

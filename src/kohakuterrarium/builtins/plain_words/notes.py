@@ -177,6 +177,27 @@ WORDS: dict[str, tuple[str, ...]] = {
         "{service}에서 음성·동영상 {n}개를 거부해 곁가지 질문이 그것들 없이 계속합니다.",
         "{service} hat {n} Aufnahmen abgelehnt, darum geht die Nebenfrage ohne sie weiter.",
     ),
+    "Not in this branch: {names}. They were in the team at that moment, but the first session does not know how they were set up.": (
+        "這個分支裡沒有 {names}。那時牠們在團隊裡，但原本的工作階段沒有記下牠們的設定。",
+        "这个分支里没有 {names}。那时它们在团队里，但原来的会话没有记下它们的设置。",
+        "この分岐に {names} はいません。その時点ではチームにいましたが、元のセッションに設定が残っていません。",
+        "이 분기에 없음: {names}. 그때는 팀에 있었지만 원래 세션에 설정이 남아 있지 않습니다.",
+        "Nicht in diesem Zweig: {names}. Sie waren damals im Team, aber die erste Sitzung weiß nicht, wie sie eingerichtet waren.",
+    ),
+    "Not in this branch: {names}. They left the team, and the first session does not know when.": (
+        "這個分支裡沒有 {names}。牠們已離開團隊，但原本的工作階段沒有記下是什麼時候。",
+        "这个分支里没有 {names}。它们已离开团队，但原来的会话没有记下是什么时候。",
+        "この分岐に {names} はいません。チームを離れていますが、いつ離れたかは元のセッションに残っていません。",
+        "이 분기에 없음: {names}. 팀을 떠났지만 언제 떠났는지 원래 세션에 남아 있지 않습니다.",
+        "Nicht in diesem Zweig: {names}. Sie haben das Team verlassen, und die erste Sitzung weiß nicht, wann.",
+    ),
+    "Not in this branch: what the team had on {machines}. The files of that are gone.": (
+        "這個分支裡沒有團隊在 {machines} 上的部分，那些檔案已經不在了。",
+        "这个分支里没有团队在 {machines} 上的部分，那些文件已经不在了。",
+        "この分岐には、チームが {machines} に持っていた部分がありません。そのファイルはもうありません。",
+        "이 분기에는 팀이 {machines}에 두었던 부분이 없습니다. 그 파일은 이제 없습니다.",
+        "Nicht in diesem Zweig: was das Team auf {machines} hatte. Die Dateien davon sind weg.",
+    ),
     "The working folder {folder} is not there. What this creature does with files or commands fails until it is back or another is chosen.": (
         "工作資料夾 {folder} 不在了。在它回來或換一個之前，這隻生物的檔案操作和指令都會失敗。",
         "工作文件夹 {folder} 不在了。在它回来或换一个之前，这只生物的文件操作和命令都会失败。",

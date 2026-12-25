@@ -66,3 +66,14 @@ export function chosenOf(told) {
   if (told?.whose !== "here") return ""
   return told.asks ? "ask" : "free"
 }
+
+const WHOSE = {
+  here: "asking.whoseHere",
+  settings: "asking.whoseSettings",
+  start: "asking.whoseStart",
+}
+
+/** The keys of the words for what holds now, and for whose choice that is. */
+export function nowKeys(told) {
+  return [told.asks ? "asking.first" : "asking.ahead", WHOSE[told.whose]]
+}

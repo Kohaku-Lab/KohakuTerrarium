@@ -77,7 +77,7 @@ const kinds = computed(() => props.payload.kinds)
 const creatures = computed(() => ctx.instance.value?.creatures || [])
 const focused = focusedCreature(ctx.instance.value, ctx.chat.activeTab, ctx.chat._rootSourceName)
 const first = creatures.value.find((c) => c.name === focused) || creatures.value[0]
-const form = reactive({ kind: kinds.value[0], what: "", creatureId: first?.creature_id || NOBODY, goesOn: false, confirm: false, criteria: "", constraints: "", maxTurns: "", spec: "{}" })
+const form = reactive({ kind: kinds.value[0], what: "", creatureId: first?.creature_id || NOBODY, goesOn: true, confirm: false, criteria: "", constraints: "", maxTurns: "", spec: "{}" })
 
 const isGoal = computed(() => form.kind === "goal")
 const who = computed(() => [...creatures.value.map((c) => ({ key: c.creature_id, label: c.name, icon: "i-carbon-bot" })), ...(isGoal.value ? [] : [{ key: NOBODY, label: t("touch.drive.nobody"), icon: "i-carbon-unlink" }])])

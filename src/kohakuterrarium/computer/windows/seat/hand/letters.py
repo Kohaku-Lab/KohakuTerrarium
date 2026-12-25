@@ -20,6 +20,7 @@ _TO_SCAN_CODE, _LEAVE_STATE = 4, 0x4
 
 _ASK_METHOD = 0x283
 _GET_MODE, _SET_MODE, _GET_OPEN, _SET_OPEN = 0x1, 0x2, 0x5, 0x6
+_GET_OF = {_SET_MODE: _GET_MODE, _SET_OPEN: _GET_OPEN}
 # The own letters of a language, and letters of full width.
 _NOT_PLAIN = 0x1 | 0x8
 _IF_NOT_HUNG, _ANSWER_MS = 0x2, 500
@@ -29,6 +30,8 @@ _CHANGE_LAYOUT = 0x50
 _CHANGED_S, _ASK_EVERY_S = 0.5, 0.005
 # A program takes keys from its queue later than it hears of the change back.
 _KEYS_TAKEN_S = 0.3
+# An input method says that it has switched a little before it has.
+_SWITCHED_S = 0.1
 
 
 class Stroke(NamedTuple):
@@ -52,7 +55,8 @@ class Letters:
     """Which characters go as keys. While it is entered, the input method of the window
     in front can be taken out of their way.
 
-    One that composes and cannot make way would take the keys of a text: none go then.
+    One that composes and cannot make way would take the keys of a text: none go then,
+    and it is set to plain letters, as a Japanese one composes characters too.
     ``is_slow`` when it leaves them alone but looks at each one, so that a program that
     reads the keys by itself sees Shift too late.
     """
@@ -96,8 +100,7 @@ class Letters:
         for window, layout in self._layouts.items():
             self._change(window, layout)
         for method, settings in self._modes.items():
-            for setting in settings:
-                self._ask(method, *setting)
+            self._switch(method, settings)
 
     def stroke(self, char: str) -> Stroke | None:
         """The key for ``char``; ``None`` when there is no single one, in a field for
@@ -159,7 +162,10 @@ class Letters:
         window = self._focus(front)
         if self._has_plain_layout(window):
             return True
+        if self._method.ImmGetDefaultIMEWnd(window) in self._modes:
+            return False
         leaves = not self._composes(window)
+        self._to_letters(window)
         self.is_slow = self.is_slow or leaves
         return leaves
 
@@ -206,10 +212,19 @@ class Letters:
         opened, mode = self._ask(method, _GET_OPEN), self._ask(method, _GET_MODE)
         if opened is None or mode is None:
             return
-        self._modes.setdefault(method, [(_SET_OPEN, opened), (_SET_MODE, mode)])
-        self._ask(method, _SET_MODE, mode & ~_NOT_PLAIN)
-        if (self._ask(method, _GET_MODE) or 0) & _NOT_PLAIN:
-            self._ask(method, _SET_OPEN, 0)
+        self._modes.setdefault(method, [(_SET_OPEN, opened)])
+        if not self._switch(method, [(_SET_OPEN, 0)]):
+            self._modes[method].append((_SET_MODE, mode))
+            self._switch(method, [(_SET_MODE, mode & ~_NOT_PLAIN)])
+
+    def _switch(self, method: int, settings: list[tuple[int, int]]) -> bool:
+        """Change an input method, and wait until it has."""
+        for what, value in settings:
+            self._ask(method, what, value)
+        time.sleep(_SWITCHED_S)
+        return all(
+            self._ask(method, _GET_OF[what]) == value for what, value in settings
+        )
 
     def _layout(self, window: int) -> int:
         return self._user.GetKeyboardLayout(self._thread(window)) or 0

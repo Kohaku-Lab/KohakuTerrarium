@@ -133,6 +133,7 @@ WORDS = {
     "Forked at event {event} → {path}\nResume with: kt resume {path}": (
         "已从事件 {event} 分支 → {path}\n用这个继续：kt resume {path}"
     ),
+    "Not in the fork: {names}. It says why.": ("分支里没有：{names}。原因写在分支里。"),
     # /btw, /channels, /jobs
     "Use --continue, --open, or --stop with a side conversation job ID": (
         "--continue、--open 或 --stop 后面要接旁支对话的任务编号"
@@ -513,6 +514,9 @@ WORDS = {
     "note: {text}": "附注：{text}",
     "autonomy=manual: one turn now; /goal resume wakes the next": (
         "autonomy=manual：现在进行一轮，用 /goal resume 进行下一轮"
+    ),
+    "goes on by itself until it is reached; /goal pause holds it": (
+        "会自己一直做到达成为止；用 /goal pause 暂停"
     ),
     "(+{n} more)": "（还有 {n} 个）",
     "{n} other live drive stays assigned here: {drives}; pause or cancel it with /goal pause|cancel <id>": "这里还有 {n} 个进行中的驱力：{drives}；可用 /goal pause|cancel <id> 暂停或取消",

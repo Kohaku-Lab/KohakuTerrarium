@@ -51,19 +51,28 @@ class DriveRuntimePromptPlugin(BasePlugin):
         self._snapshot = snapshot
         self._on_user_turn: Callable[[], Awaitable[None]] | None = None
         self._on_other_turn: Callable[[], None] | None = None
+        self._on_stop: Callable[[], Awaitable[None]] | None = None
 
     def set_turn_callbacks(
-        self, on_user: Callable[[], Awaitable[None]], on_other: Callable[[], None]
+        self,
+        on_user: Callable[[], Awaitable[None]],
+        on_other: Callable[[], None],
+        on_stop: Callable[[], Awaitable[None]],
     ) -> None:
-        """Set what runs when a turn opens on the user's own input, and what runs
-        when one opens on anything but a drive."""
+        """Set what runs when a turn opens on the user's own input, when one opens on
+        anything but a drive, and when the user stops the creature."""
         self._on_user_turn, self._on_other_turn = on_user, on_other
+        self._on_stop = on_stop
 
     async def on_event(self, event: Any) -> None:
         if self._on_other_turn is not None and not event.type.startswith("drive_"):
             self._on_other_turn()
         if self._on_user_turn is not None and event.type == "user_input":
             await self._on_user_turn()
+
+    async def on_interrupt(self) -> None:
+        if self._on_stop is not None:
+            await self._on_stop()
 
     def set_snapshot(self, snapshot: EnabledRegistrySnapshot | None) -> None:
         """Replace the enabled-registration snapshot used for prompt content."""

@@ -16,6 +16,7 @@ applies live registry reconfigures (§8.6). The engine keeps only thin call site
 import asyncio
 import random
 import uuid
+from collections import defaultdict
 from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
@@ -132,6 +133,8 @@ class _EngineDriveSink:
         # Deliveries on their way into a queue, and those called back meanwhile.
         self._giving: set[str] = set()
         self._called_back: set[str] = set()
+        # Creatures the user just stopped, until their drives are paused.
+        self.stopping: set[str] = set()
 
     async def deliver(
         self, creature_id: str, event: Any, *, delivery_id: str
@@ -160,6 +163,7 @@ class _EngineDriveSink:
         creature = self._engine._creatures.get(creature_id)
         if (
             creature is None
+            or creature_id in self.stopping
             or creature.stop_requested
             or getattr(creature, "paused", False)
             or not getattr(creature, "restoration_ready", True)
@@ -189,7 +193,7 @@ class _EngineDriveSink:
         )
         # The task's first step puts the event on the queue.
         await asyncio.sleep(0)
-        if delivery_id in self._called_back:
+        if delivery_id in self._called_back or creature_id in self.stopping:
             creature.withdraw_event(delivery_id)
             return DeliveryOutcome.rejected_stopped()
 
@@ -262,6 +266,8 @@ class DriveRuntime:
         self._reconcile_tasks: dict[str, set[asyncio.Task]] = {}
         # A creature may have only one barrier-gated reconcile pending at once.
         self._reconcile_creatures: set[str] = set()
+        # By creature: a stop is through before the user's next turn undoes it.
+        self._stops: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
         self._registry = _GraphScopedDriveRegistry(
             engine=engine,
             config=config,
@@ -511,12 +517,30 @@ class DriveRuntime:
                     creature_id, timeout=_SETTLE_POLL_S
                 ):
                     break
-            await manager.resume_user_interrupted(creature_id)
+            async with self._stops[creature_id]:
+                await manager.resume_user_interrupted(creature_id)
         except DriveRepositoryClosedError:
             return
         except DriveStorageAwayError as error:
             # The chat already says that the session cannot be saved.
             logger.warning("Paused drives wait for a later turn", error=str(error))
+
+    async def on_stopped_by_user(self, creature_id: str) -> None:
+        """Pause the drives that would start the creature again, until the user is back."""
+        manager = self._manager_for_creature(creature_id)
+        if manager is None:
+            return
+        self._sink.stopping.add(creature_id)
+        try:
+            async with self._stops[creature_id]:
+                await manager.pause_going_on(creature_id)
+        except DriveRepositoryClosedError:
+            return
+        except DriveStorageAwayError as error:
+            # The chat already says that the session cannot be saved.
+            logger.warning("Drives cannot be paused now", error=str(error))
+        finally:
+            self._sink.stopping.discard(creature_id)
 
     def on_other_turn(self, creature_id: str) -> None:
         """Hear that the creature has a turn that no drive opened."""

@@ -111,6 +111,16 @@ class ManagerReadinessMixin:
         )
         return DriveOperation.CREATE_SELF if is_self else DriveOperation.CREATE_GRAPH
 
+    def _fill_spec(
+        self, kind: str, spec: dict[str, Any], before: dict[str, Any] | None = None
+    ) -> dict[str, Any]:
+        """The spec with what its registration writes down for fields left out."""
+        entry = self._snapshot.for_kind(kind) if self._snapshot else None
+        if entry is None or not entry.available:
+            return spec
+        fill = getattr(entry.registration, "fill_spec", None)
+        return fill(spec, before) if callable(fill) else spec
+
     def _validate_spec(self, kind: str, spec: dict[str, Any]) -> None:
         entry = self._snapshot.for_kind(kind) if self._snapshot else None
         if entry is None or not entry.available:
