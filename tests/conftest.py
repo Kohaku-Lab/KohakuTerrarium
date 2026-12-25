@@ -260,8 +260,7 @@ def isolate_global_state():
         from kohakuterrarium.api import deps
 
         snapshots["deps._service"] = deps._service
-        snapshots["deps._engine_legacy"] = deps._engine_legacy
-        snapshots["deps._engine_legacy_warned"] = set(deps._engine_legacy_warned)
+        snapshots["deps._node"] = deps._node
     except Exception:
         pass
 
@@ -294,8 +293,7 @@ def isolate_global_state():
         from kohakuterrarium.api import deps
 
         deps._service = snapshots.get("deps._service")
-        deps._engine_legacy = snapshots.get("deps._engine_legacy")
-        deps._engine_legacy_warned = snapshots.get("deps._engine_legacy_warned", set())
+        deps._node = snapshots.get("deps._node")
     except Exception:
         pass
 

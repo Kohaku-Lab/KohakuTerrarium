@@ -134,8 +134,8 @@ KINDS = {
     "refused in the background": ("slow", _Execute, "not this one"),
     "unknown tool": ("ghost", None, "ghost"),
     "failed start": ("viewer", None, "no such model"),
-    "turned off": ("probe", None, "turned off"),
-    "turned off in the background": ("slow", None, "turned off"),
+    "turned off": ("probe", None, "off. Use another"),
+    "turned off in the background": ("slow", None, "off. Use another"),
 }
 
 

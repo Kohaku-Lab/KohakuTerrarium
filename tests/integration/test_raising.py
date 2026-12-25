@@ -418,7 +418,11 @@ def test_the_keeper_builds_one_that_descends_and_wakes_by_itself(studio):
         "base_config": "../watcher",
         "tools": ["glob"],
         "triggers": [
-            {"type": "schedule", "options": {"daily_at": "09:00"}, "prompt": "Look."}
+            {
+                "type": "schedule",
+                "options": {"daily_at": "09:00", "days": [5]},
+                "prompt": "Look.",
+            }
         ],
     }
     path = f"creatures/{studio.name}/config.yaml"
@@ -445,7 +449,7 @@ def test_the_keeper_builds_one_that_descends_and_wakes_by_itself(studio):
     told = studio.ask("GET", url)
     assert told["description"] == config["description"]
     assert datetime.fromtimestamp(told["wakes_at"]).strftime("%H:%M") == "09:00"
-    assert 0 < told["wakes_at"] - time.time() <= 25 * 3600
+    assert 0 < told["wakes_at"] - time.time() <= 31 * 86400
     body = {"config_path": str(studio.folder()), "pwd": str(studio.root)}
     run = studio.ask("POST", "/sessions/active/agents", **body)
     place = f"/sessions/{run['session_id']}/creatures/{run['agent_id']}/triggers"

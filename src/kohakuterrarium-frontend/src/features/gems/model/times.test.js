@@ -17,5 +17,8 @@ it("says the rule of an entry", () => {
   expect(ruleText(null, t, "en", NOW)).toBe("")
   expect(ruleText({ kind: "once", at: at(24, 9) }, t, "en", NOW)).toBe("tomorrow 9:00")
   expect(ruleText({ kind: "weekdays", at: "09:00" }, t, "en", NOW)).toBe("Weekdays 09:00")
-  expect(ruleText({ kind: "weekly", day: 0, at: "09:00" }, t, "en", NOW)).toBe("Mondays 09:00")
+  expect(ruleText({ kind: "weekly", day: 0, at: "09:00" }, t, "en", NOW)).toBe("Every Monday 09:00")
+  expect(ruleText({ kind: "monthly", days: [5, 31], at: "09:00" }, t, "en", NOW)).toBe(
+    "Every month on day 5 and the last day 09:00",
+  )
 })
