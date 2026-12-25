@@ -25,7 +25,7 @@ from kohakuterrarium.packages.locations import (
     project_dir,
 )
 from kohakuterrarium.packages.manifest import _load_manifest
-from kohakuterrarium.packages.walk import list_packages
+from kohakuterrarium.packages.walk import is_gone, list_packages
 from kohakuterrarium.utils.file.look import once
 from kohakuterrarium.utils.file.scope import share_of
 from kohakuterrarium.utils.logging import get_logger
@@ -216,13 +216,13 @@ def ensure_module_importable(module_path: str) -> bool:
 def declared_names(kind: str) -> list[str]:
     """The names that installed packages list under ``kind`` of their manifests.
 
-    One that is only there to say what has replaced it is left out.
+    One that is gone is left out.
     """
     entries = (one for pkg in list_packages() for one in pkg.get(kind) or ())
     return [
         one["name"]
         for one in entries
-        if isinstance(one, dict) and "name" in one and not one.get("replaced_by")
+        if isinstance(one, dict) and "name" in one and not is_gone(one)
     ]
 
 

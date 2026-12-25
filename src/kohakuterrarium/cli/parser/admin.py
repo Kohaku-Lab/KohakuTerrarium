@@ -84,6 +84,15 @@ def add_admin_subparser(subparsers: argparse._SubParsersAction) -> None:
     )
     limit.add_argument("username")
     _add_folder_argument(limit)
+    give = users_sub.add_parser(
+        "give",
+        help=(
+            "Give an account a copy of a session of this computer; the files of its "
+            "working folder and your keys do not come along"
+        ),
+    )
+    give.add_argument("username")
+    give.add_argument("session", help="File, name or title of the session")
     disable = users_sub.add_parser(
         "disable", help="Turn an account off and sign it out everywhere"
     )

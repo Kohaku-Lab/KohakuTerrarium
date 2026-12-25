@@ -300,7 +300,7 @@ const canPromote = computed(() => {
 })
 
 const ended = computed(() => {
-  const plain = props.tc.status === "error" || props.tc.status === "interrupted" ? plainEnd(props.tc.result) : null
+  const plain = props.tc.status === "error" || props.tc.status === "interrupted" ? plainEnd(props.tc.result, props.tc.writtenBy) : null
   return plain ? t(plain.key, plain.values) : ""
 })
 

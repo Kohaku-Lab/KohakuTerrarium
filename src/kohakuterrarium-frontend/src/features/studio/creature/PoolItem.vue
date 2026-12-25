@@ -3,7 +3,7 @@
     <!-- Wired indicator dot -->
     <span :class="['shrink-0 w-1.5 h-1.5 rounded-full', wired ? 'bg-iolite-mark' : 'bg-transparent border border-warm-300 dark:border-warm-600']" aria-hidden="true" />
     <div v-if="icon" :class="[icon, 'kt-text-body shrink-0 opacity-70']" />
-    <span :class="[described ? 'shrink-0 max-w-[45%]' : 'flex-1', 'truncate font-mono kt-text-code', wired && 'font-medium']" @click.stop="$emit('click')">
+    <span :class="[described ? 'shrink-0 max-w-[45%]' : 'flex-1', 'truncate kt-text-code', plain ? '' : 'font-mono', wired && 'font-medium']" @click.stop="$emit('click')">
       {{ label }}
     </span>
     <span v-if="described" class="flex-1 min-w-0 truncate kt-text-caption text-warm-500">{{ description }}</span>
@@ -27,6 +27,8 @@ const props = defineProps({
   icon: { type: String, default: "" },
   /** "builtin" | "workspace" | "workspace-manifest" | "package:<name>" | "" */
   source: { type: String, default: "" },
+  /** The label is a word, not a name in a file. */
+  plain: Boolean,
   /** The description stands beside the name. */
   described: Boolean,
 })

@@ -256,8 +256,19 @@ picture is put together from the windows of the desk alone.
   moves, twice for the top one, every two seconds for the others.
 - **The menu bar** belongs to the program in front and is not on the desk; a `menu` step
   chooses from it by name through Accessibility.
+- **Signs as keys.** The driver knows letters, digits and the signs a key writes alone.
+  `system/letters.py` reads the layout in use, and `keys.py` finds the keys for `*` or `?`.
+- **Open and Save panels** that are windows of their own are drawn by another program of
+  macOS, which the driver sends no keys. Escape and Return press their buttons instead.
+- **The end** closes each window by its own button, where a document that was never saved
+  asks. TextEdit closes such a one without a question when it quits as a whole.
+- **Refused by the driver:** clicks in Tk, which asks the real pointer where it is.
 - **Words** need the onnxruntime wheel for Apple silicon and macOS 14.
-- **Tried** so far with tests alone. `scripts/mac_trial/` does the steps on GitHub's Macs.
+- **Tried** with `scripts/mac_trial/` on GitHub's Macs with macOS 15.8, Apple silicon and
+  Intel: opening beside the user, typing with Pinyin on, menus, the wheel, waiting, Safari,
+  and on Apple silicon words and ktui. Not seen yet: the three points above on signs,
+  panels and the end, drags, clicks at an exact point, menus of the right button, the live
+  view, sound, macOS 26. No person has used it.
 
 ## The program beside a Linux screen
 

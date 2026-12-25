@@ -11,6 +11,7 @@ tools:
   - { name: look_at_creature, type: package, module: kohakuterrarium.studio.raising.keeper.tools, class: LookAtCreature }
   - { name: find_parts, type: package, module: kohakuterrarium.studio.raising.keeper.tools, class: FindParts }
   - { name: name_creature, type: package, module: kohakuterrarium.studio.raising.keeper.tools, class: NameCreature }
+  - { name: work_in, type: package, module: kohakuterrarium.studio.raising.keeper.tools, class: WorkIn }
   - { name: try_tool, type: package, module: kohakuterrarium.studio.raising.keeper.tools, class: TryTool }
   - { name: try_creature, type: package, module: kohakuterrarium.studio.raising.keeper.tools, class: TryCreature }
   - { name: read_guide, type: package, module: kohakuterrarium.studio.raising.keeper.tools, class: ReadGuide }

@@ -17,7 +17,7 @@
         <button v-if="channel" type="button" class="shrink-0 min-w-11 h-11 px-2.5 flex items-center justify-center gap-1.5 rounded-full text-[14px] font-mono text-warm-600 dark:text-warm-400 active:bg-warm-200/60 dark:active:bg-warm-800" :aria-label="v2t('room.members', { n: members })" data-test="touch-room-members" @click="ctx.openSheet('members', { channel })"><span class="i-carbon-user-multiple text-lg" />{{ members }}</button>
       </template>
     </TouchHeader>
-    <MachineNotice v-if="machine && !room.keyboard.value" strip :machine="machine" :session-name="sessionName" />
+    <MachineNotice v-if="machine" v-show="!room.keyboard.value" strip :machine="machine" :session-name="sessionName" />
     <SplitNotice v-show="!room.keyboard.value" />
     <ConfigNotes v-show="!room.keyboard.value" />
     <div class="flex-1 min-h-0 relative overflow-hidden">

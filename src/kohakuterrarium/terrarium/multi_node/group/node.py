@@ -8,6 +8,7 @@ from kohakuterrarium.laboratory.delivery.seen import SeenMessages
 from kohakuterrarium.session.unread_mail import until_kept
 from kohakuterrarium.terrarium.drive.tools.common import DriveCall
 from kohakuterrarium.terrarium.drive.tools.registration import DRIVE_TOOLS
+from kohakuterrarium.terrarium.graph.ownership import kin_elsewhere
 from kohakuterrarium.terrarium.graph.part import graph_part
 from kohakuterrarium.terrarium.multi_node.group.joined import joined_context
 from kohakuterrarium.terrarium.service.node.registry import node_op
@@ -45,6 +46,8 @@ class RemoteSender:
 
     name: str
     is_guest: bool = False
+    # Known only of the creator of the one it writes to.
+    creature_id: str | None = None
 
 
 @node_op(PART)
@@ -86,7 +89,9 @@ async def deliver(
     if not target.is_running:
         return f"target {target.name!r} is not running"
     with _seen.taking(key):
-        source = RemoteSender(sender, from_guest)
+        creator = kin_elsewhere(service.engine, creature_id).get("creator")
+        known = target.parent_creature_id if sender == creator else None
+        source = RemoteSender(sender, from_guest, known)
         deliver_direct(source, target, message, kind, other_machine=True)
     await until_kept(target.agent)
     return ""

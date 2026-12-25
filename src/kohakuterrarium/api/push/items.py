@@ -8,10 +8,11 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
+from urllib.parse import quote
 
 from kohakuterrarium.modules.output.widgets.question import summarize_question
 
-WAITS, ENDED, TOLD = "waits", "ended", "told"
+WAITS, ENDED, TOLD, GIVEN = "waits", "ended", "told", "given"
 # Begins the row of an agent outside KT, and of a Gems.
 OUTSIDE, GEMS = "symbiont:", "gem:"
 # How a turn ends that its user stopped, which is no news to them.
@@ -21,13 +22,16 @@ _GOES_ON = ("running", "waiting")
 
 @dataclass(frozen=True)
 class Item:
-    """A question (``waits``), the end of a turn that a person asked for (``ended``), or
-    the newest result of a Gems that nobody opened (``told``).
+    """A question (``waits``), the end of a turn that a person asked for (``ended``), the
+    newest result of a Gems that nobody opened (``told``), or a copy that another account
+    gave and the user has not seen (``given``).
 
     ``row`` is the id of its session in the list, ``scope`` the one a page opens it by,
     ``names`` all it is known by there and ``saved`` that of its file. ``how`` is the state the turn ended in, ``more``
     how many other results wait beside this one, ``since`` the time from which a result
-    may be told; 0 where the list does not say it, and ``at`` when a turn ended. ``here``: whether its session runs in
+    may be told; 0 where the list does not say it, and ``at`` when a turn ended.
+    ``place``: where a tap leads, as the page names its places, if not to the session.
+    ``here``: whether its session runs in
     this server, and is not only read from its file.
     """
 
@@ -46,6 +50,7 @@ class Item:
     at: float = 0.0
     here: bool = True
     saved: str = ""
+    place: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -225,9 +230,48 @@ def told_items(
     return found, times
 
 
+def _seconds(at: Any) -> float:
+    try:
+        return datetime.fromisoformat(at).timestamp()
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def given_items(given: list[dict[str, Any]]) -> dict[str, Item]:
+    """The copies that the user was given and has not seen, from the list of an account.
+
+    ``who`` gave it, ``session`` is its title and ``how`` its kind.
+    """
+    found = {}
+    for one in given:
+        if one.get("seen"):
+            continue
+        id, name = f"{GIVEN}:{one['id']}", str(one["session"])
+        place = ("history", name)
+        if one["kind"] == "pearl":
+            names = (name, one["creature"], one["pearl"])
+            place = ("pearl", *(quote(str(part), safe="") for part in names))
+        found[id] = Item(
+            id=id,
+            kind=GIVEN,
+            row=id,
+            scope=name,
+            names=(name,) if one["kind"] == "session" else (),
+            session=str(one.get("title") or ""),
+            who=str(one.get("by") or ""),
+            how=str(one["kind"]),
+            since=_seconds(one.get("at")),
+            here=False,
+            saved=name,
+            place=place,
+        )
+    return found
+
+
 __all__ = [
     "ENDED",
     "GEMS",
+    "GIVEN",
     "OUTSIDE",
     "STOPPED_BY_USER",
     "TOLD",
@@ -235,6 +279,7 @@ __all__ = [
     "Item",
     "Read",
     "end_id",
+    "given_items",
     "is_elsewhere",
     "outside_items",
     "read_items",

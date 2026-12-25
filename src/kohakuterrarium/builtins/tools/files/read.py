@@ -12,11 +12,14 @@ from typing import Any, TextIO
 from kohakuterrarium.builtins.tools.files.binary import is_not_text, not_text
 from kohakuterrarium.builtins.tools.files.missing import file_not_found, refused
 from kohakuterrarium.builtins.tools.registry import register_builtin
+from kohakuterrarium.core.conversation.text_size import closer_tokens
 from kohakuterrarium.core.given.played.facts import recording_of
 from kohakuterrarium.core.given.played.recording import NotPlayable, may_be_played
+from kohakuterrarium.core.given.unseen import agent_sees
 from kohakuterrarium.core.tools.output_size import beginning, output_size
 from kohakuterrarium.llm.media.played import clock
 from kohakuterrarium.llm.message import FilePart, ImagePart, TextPart
+from kohakuterrarium.llm.room import PICTURE_TOKENS, current_room
 from kohakuterrarium.modules.tool.base import (
     MAX_DEFAULT_LINES,
     MAX_LINE_CHARS,
@@ -42,6 +45,7 @@ logger = get_logger(__name__)
 
 # Of the answer, room for the remark on how to go on.
 _REMARK_BYTES = 300
+_PAGE_HEAD_BYTES = 40
 MAX_IMAGE_BYTES = 20 * 1024 * 1024
 
 
@@ -148,6 +152,24 @@ def _whole_number(given: Any, name: str) -> int:
         raise ValueError(f"{name} must be a whole number") from None
 
 
+class _PagesThatFit:
+    """Counts the pages of a PDF, a text and a picture each, for a small context."""
+
+    def __init__(self, limit: int, sees: bool) -> None:
+        self._limit = limit
+        self._of_picture = PICTURE_TOKENS if sees else 0
+        self._most = current_room().result
+        self._words = self._tokens = 0.0
+
+    def take(self, text: str) -> bool:
+        """Whether there is room for one more page with ``text``."""
+        self._words += output_size(text, self._limit) + _PAGE_HEAD_BYTES
+        self._tokens += closer_tokens(text) + self._of_picture
+        return not self._most or (
+            self._words <= self._limit and self._tokens <= self._most
+        )
+
+
 @register_builtin("read")
 class ReadTool(BaseTool):
     """Read files with line ranges and multimodal handling where supported."""
@@ -202,7 +224,9 @@ class ReadTool(BaseTool):
 
         # PDFs interpret the text-range arguments as first page and page count.
         if file_path.suffix.lower() == ".pdf":
-            return await self._read_pdf(file_path, path, offset, limit)
+            agent = context.agent if context and not context.subagent else None
+            sees = agent is None or agent_sees(agent)
+            return await self._read_pdf(file_path, path, offset, limit, sees)
 
         if not file_path.is_file():
             return ToolResult(error=f"Not a file: {path}")
@@ -251,6 +275,7 @@ class ReadTool(BaseTool):
         original_path: str,
         page_offset: int,
         page_limit: int,
+        sees: bool,
     ) -> ToolResult:
         """Extract PDF text and render the selected pages as images."""
         try:
@@ -306,10 +331,15 @@ class ReadTool(BaseTool):
         zoom = dpi / 72
         mat = pymupdf.Matrix(zoom, zoom)
 
+        fits = _PagesThatFit(self.output_limit, sees)
         for page_num in range(start, end):
             page = doc[page_num]
+            said = page_text(page)
+            if not fits.take(said) and page_num > start:
+                end = page_num
+                break
             text_sections.append(f"\n--- Page {page_num + 1}/{total_pages} ---\n")
-            if said := page_text(page):
+            if said:
                 text_sections.append(said)
             await asyncio.sleep(0)
 
@@ -341,7 +371,7 @@ class ReadTool(BaseTool):
             text_content = "(No extractable text — check the page images below.)"
 
         header = f"PDF: {original_path} ({total_pages} pages"
-        if page_offset > 0 or page_limit > 0:
+        if page_offset > 0 or page_limit > 0 or end < total_pages:
             header += f", showing pages {start + 1}-{end}"
         if end < total_pages:
             header += f"; offset={end + 1} goes on"

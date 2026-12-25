@@ -37,8 +37,10 @@ async def lab_status(
     ``creatures`` with what it does to each then (``stop``, ``kill``, ``pause`` or "").
 
     ``returning`` lists the connected workers with sessions that ran there and are still
-    being brought back. ``newer`` lists the machines that could not join because their
-    laboratory is newer than the one of this host, which has to be updated first.
+    being brought back. ``going_on`` are the ids of teams that run on without the machine
+    of their first part, which has the same id among its sessions. ``newer`` lists the
+    machines that could not join because their laboratory is newer than the one of this
+    host, which has to be updated first.
 
     The route performs no worker round trips, so it is safe for frequent
     deployment-dashboard polling.
@@ -53,6 +55,7 @@ async def lab_status(
         "clients": [],
         "away": [],
         "returning": [],
+        "going_on": [],
         "newer": [],
     }
     if not has_workers(state, service):
@@ -81,6 +84,7 @@ async def lab_status(
         for node_id in sorted(connected)
         if (sessions := record_of(service).returning(service, node_id))
     ]
+    out["going_on"] = sorted(record_of(service).going_on(service))
     out["newer"] = [
         {"node_id": name, "kt_version": version}
         for name, version in sorted(host.newer_machines().items())

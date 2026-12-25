@@ -625,11 +625,11 @@ async def stream_subscribe(service: "MultiNodeTerrariumService", filter):
             ev = await queue.get()
             if isinstance(ev, str):
                 active -= 1
-                if ev in started:
-                    started.discard(ev)
-                    # A process that sleeps is not woken: its next start is told.
-                    if ev != HOST_NODE or own is None or not own.asleep:
-                        hear(ev)
+                # Asking a process that sleeps would wake it; it is heard at its start.
+                sleeps = ev == HOST_NODE and own is not None and own.asleep
+                if ev in started and not sleeps:
+                    hear(ev)
+                started.discard(ev)
                 continue
             yield ev
     finally:

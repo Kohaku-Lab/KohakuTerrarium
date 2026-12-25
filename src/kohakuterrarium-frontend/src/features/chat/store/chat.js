@@ -1,5 +1,6 @@
 import { ElMessage } from "element-plus"
 import { getCurrentInstance, markRaw, shallowReactive, toRaw, watch } from "vue"
+import { folderMoved } from "@/features/chat/message/folderMoved"
 import { snapshotContent } from "@/features/chat/message/contentSnapshot"
 import { extractReasoning, mergeReasoningSegments } from "@/features/chat/message/chatReasoning"
 import {
@@ -15,6 +16,7 @@ import { reduceModelRecovery } from "./recovery"
 import { inlineUiActions } from "./inlineUi"
 import { widgetStateActions } from "./widgetStates"
 import { chatNameActions } from "./names"
+import { keepTabs, keptTabs } from "./keptTabs"
 import { isStillThere, releaseRoster, syncRoster } from "./roster"
 import { awayActions } from "./away"
 import { guestWordsActions } from "./guestWords"
@@ -109,7 +111,6 @@ import {
   widgetFromMessage,
 } from "@/features/chat/widgets/widgetModel"
 import { helloRenderers, watchHelloRenderers } from "@/ext/kinds/widgets"
-import { readLocalJsonPref, writeLocalJsonPref } from "@/platform/prefs/uiPrefs"
 import { asShown, isRestartNote, RESTARTED } from "@/features/chat/store/inbound/inboundMessage"
 import { syncQueuedMessages } from "@/features/chat/store/inbound/waitingEvents"
 import { nextToolDraft } from "@/features/chat/tools/toolDraft"
@@ -743,6 +744,9 @@ function _mergeMessageInPlace(oldMsg, freshMsg, { live = false } = {}) {
   if (!freshParts) delete oldMsg.parts
   if (live) _dropRest(oldMsg, freshMsg)
   Object.assign(oldMsg, freshMsg)
+  // A question that has ended in the log: no answer to it is on its way any more.
+  if (freshMsg.role === "ui_event" && !isOpenQuestion(freshMsg))
+    Object.assign(oldMsg, { answerOut: false, answerWaits: false, answerWaitsFor: "" })
 }
 
 /** The last row of the conversation itself; the answer to a command splits no reply. */
@@ -863,10 +867,12 @@ function _restartRow(evt, id) {
 }
 
 function _workspaceMoveMessage(notice, eventId, fallbackId) {
+  const content = notice.replace(/^\[system\] /, "")
   return {
     id: typeof eventId === "number" ? `workspace_moved_${eventId}` : fallbackId,
     role: "system",
-    content: notice.replace(/^\[system\] /, ""),
+    content,
+    moved: folderMoved(content),
     timestamp: "",
   }
 }
@@ -1554,7 +1560,8 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
     if (step === "tool_start") {
       keyOwningRow(addSubagentTool(name, { info: detail }, evt), evt)
     } else if (step === "tool_done" || step === "tool_error") {
-      const opts = step === "tool_error" ? { ..._madeBy(evt), error: true } : _madeBy(evt)
+      const failed = step === "tool_error" && { error: true, writtenBy: evt.written_by }
+      const opts = { ..._madeBy(evt), ...failed }
       keyOwningRow(updateSubagentTool(name, detail, opts, evt), evt)
     }
   }
@@ -1592,6 +1599,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
         tc.resultParts = payload.resultParts
         tc.resultMeta = payload.resultMeta
         if (opts?.error) tc.status = "error"
+        if (opts?.writtenBy) tc.writtenBy = opts.writtenBy
         return tc
       }
     }
@@ -1643,6 +1651,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       const isInterrupted = opts?.interrupted || opts?.finalState === "interrupted"
       if (opts?.finalState === "cancelled") tc.stopped = true
       if (opts?.finalState === "not_started") tc.notStarted = true
+      if (opts?.writtenBy) tc.writtenBy = opts.writtenBy
       if (isInterrupted) {
         tc.status = "interrupted"
       } else if (opts?.error) {
@@ -2058,7 +2067,8 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       pushKeyed(_driveTurnMessage(evt, stableId("drv_"), ""), evt)
     } else if (t === "activity:interrupt" && evt.stopped_by) {
       cur = null
-      pushKeyed({ id: stableId("stop_"), role: "stopped", timestamp: "" }, evt)
+      const writtenBy = evt.written_by
+      pushKeyed({ id: stableId("stop_"), role: "stopped", writtenBy, timestamp: "" }, evt)
     } else if (t === "activity:page_message") {
       cur = null
       pushKeyed(_pageMessage(evt, stableId("h_"), ""), evt)
@@ -2103,6 +2113,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
           error: evt.error ? true : false,
           interrupted: !!evt.interrupted,
           finalState: evt.final_state,
+          writtenBy: evt.written_by,
           output_meta: evt.output_meta,
           result_meta: evt.result_meta,
           metadata: evt.metadata,
@@ -2144,6 +2155,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
             error: evt.error ? true : false,
             interrupted: !!evt.interrupted,
             finalState: evt.final_state,
+            writtenBy: evt.written_by,
             tools_used: evt.tools_used,
             turns: evt.turns,
             duration: evt.duration,
@@ -2510,6 +2522,8 @@ const _chatStoreOptions = {
     memoryRevision: 0,
     /** @type {string | null} */
     activeTab: null,
+    // The conversation that was read, while its creature is not back yet.
+    _awaitedTab: null,
     /** @type {string | null} The conversation beside the active one, see chatSecondTab.js. */
     secondTab: null,
     secondTabShown: false,
@@ -3016,7 +3030,8 @@ const _chatStoreOptions = {
       // (sorted by creature_id) would yank focus to whichever creature
       // happens to sort first.
       const willReInit = !this._ws || this._instanceId !== instance.id || typeChanged || hostChanged
-      const preservedActiveTab = willReInit && !hostChanged ? this.activeTab : null
+      const preservedActiveTab =
+        willReInit && !hostChanged ? this._awaitedTab || this.activeTab : null
       if (this._instanceId === instance.id && this._ws && !typeChanged && !hostChanged) {
         syncRoster(this, instance)
         if (initialTab && initialTab !== this.activeTab) {
@@ -3153,12 +3168,19 @@ const _chatStoreOptions = {
         }
       }
       if (!this.activeTab) this.activeTab = this.tabs[0] || null
+      // The next start may name another creature first.
+      const kept = keptTabs(this._instanceId)
+      if (this.activeTab && !kept) this._saveTabs()
+      // A team that comes back has the creatures of other machines a moment later.
+      const read = preservedActiveTab || kept?.activeTab
+      if (read && !isStillThere(instance, read)) this._awaitedTab = read
       this._noteAway(instance)
     },
 
     openTab(tabKey) {
       this._addTab(tabKey)
       this._keepSecondTabApart(tabKey)
+      this._awaitedTab = null
       this.activeTab = tabKey
       delete this.unreadCounts[tabKey]
       this._saveTabs()
@@ -3190,6 +3212,7 @@ const _chatStoreOptions = {
 
     setActiveTab(tab) {
       this._keepSecondTabApart(tab)
+      this._awaitedTab = null
       this.activeTab = tab
       if (tab) delete this.unreadCounts[tab]
       this._saveTabs()
@@ -5426,9 +5449,13 @@ const _chatStoreOptions = {
      * navigator will catch up on resync).
      *
      * ``carriedFrom`` names the branch whose earlier answers and joined
-     * messages (the user's and others') the new one keeps.
+     * messages (the user's and others') the new one keeps. ``writtenBy`` is
+     * another person who wrote the message.
      */
-    _injectOptimisticBranch(tab, { turnIndex, branchId, content, requestId, carriedFrom }) {
+    _injectOptimisticBranch(
+      tab,
+      { turnIndex, branchId, content, requestId, carriedFrom, writtenBy },
+    ) {
       if (!tab || typeof turnIndex !== "number" || typeof branchId !== "number") {
         return false
       }
@@ -5461,6 +5488,7 @@ const _chatStoreOptions = {
       const userInput = {
         type: "user_input",
         content,
+        written_by: writtenBy,
         request_id: requestId,
         event_id: baseId,
         turn_index: turnIndex,
@@ -5471,6 +5499,7 @@ const _chatStoreOptions = {
       const userMessage = {
         type: "user_message",
         content,
+        written_by: writtenBy,
         request_id: requestId,
         event_id: baseId - 1,
         turn_index: turnIndex,
@@ -5830,6 +5859,7 @@ const _chatStoreOptions = {
           content: originalContent,
           requestId: owner.requestId,
           carriedFrom: targetUserMsg?.locator?.branchId ?? knownLatestBranch,
+          writtenBy: targetUserMsg?.writtenBy,
         })
         if (injected) {
           this.branchViewByTab[tab] = {
@@ -6066,6 +6096,7 @@ const _chatStoreOptions = {
           content: normalized.content,
           contentParts: normalized.contentParts,
           rawContent: normalized.rawContent,
+          writtenBy: undefined,
         }
         msgs.splice(messageIdx, msgs.length - messageIdx, editedRow)
         if (tab) this._rebuildMessageIndexes(tab)
@@ -7431,6 +7462,7 @@ const _chatStoreOptions = {
 
     _cleanup() {
       this.activeTab = null
+      this._awaitedTab = null
       this.secondTab = null
       this._historyLoaded = false
       this._wsBuffer = []
@@ -7494,11 +7526,7 @@ const _chatStoreOptions = {
 
     _saveTabs() {
       if (!this._instanceId) return
-      const key = `chat-tabs-${this._instanceId}`
-      // Per-instance tab state is transient UI state, not a UI
-      // setting — keep it in localStorage only so tab churn never
-      // reaches the ui-prefs API.
-      writeLocalJsonPref(key, {
+      keepTabs(this._instanceId, {
         tabs: this.tabs,
         activeTab: this.activeTab,
         ...(this.secondTab ? { secondTab: this.secondTab } : {}),
@@ -7508,8 +7536,7 @@ const _chatStoreOptions = {
     /** Opens what was open last, without those who left the session since. */
     _restoreTabs(instance) {
       if (!this._instanceId) return
-      const key = `chat-tabs-${this._instanceId}`
-      const saved = readLocalJsonPref(key, null)
+      const saved = keptTabs(this._instanceId)
       if (saved?.tabs?.length) {
         for (const tab of saved.tabs) {
           if (isStillThere(instance, tab)) this._addTab(tab)

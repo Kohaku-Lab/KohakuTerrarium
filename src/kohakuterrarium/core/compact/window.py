@@ -17,6 +17,9 @@ from kohakuterrarium.llm.message import ImagePart
 from kohakuterrarium.llm.room import PICTURE_TOKENS, Room, room_of
 from kohakuterrarium.llm.senses import Senses, senses_of
 
+# No estimate is more than so many times too high.
+_LEAST_SCALE = 0.5
+
 
 class PromptMeasure(NamedTuple):
     """A provider-reported prompt size and the messages that bound its prompt."""
@@ -36,8 +39,10 @@ def _head(conversation: Any) -> Any:
 
 
 def note_request(host: Any) -> None:
-    """Remember which history the request has that goes out now."""
+    """Remember which history the request has that goes out now, when and to whom."""
     host._sent_head = _head(host.conversation)
+    if callable(elapsed := getattr(host, "elapsed", None)):
+        host.sent_at, host.sent_to = elapsed(), host.llm
 
 
 def compacted_since_sent(host: Any) -> bool:
@@ -63,14 +68,20 @@ def _unestimated(host: Any, messages: list[Any], tools: bool) -> int:
     request fits there.
     """
     llm = getattr(host, "llm", None)
-    size = _recorded(messages, senses_of(llm))
+    senses = senses_of(llm)
+    size = _recorded(messages, senses)
     if not room_of(llm).small:
         return size
-    size += PICTURE_TOKENS * sum(map(_pictures, messages))
-    schemas = getattr(host, "_sent_tools", None) if tools else None
-    for schema in schemas or ():
-        size += int(closer_tokens(json.dumps(schema.to_api_format())))
-    return size
+    size += PICTURE_TOKENS * sum(map(_pictures, messages)) * senses.pictures
+    return size + (_tool_tokens(host) if tools else 0)
+
+
+def sizes_beside_text(host: Any, messages: list[Any]) -> list[int]:
+    """What each of ``messages`` takes beside its text; nothing for a large context,
+    in which it does not decide what a compaction keeps."""
+    if not room_of(getattr(host, "llm", None)).small:
+        return []
+    return [_unestimated(host, [message], tools=False) for message in messages]
 
 
 def _recorded(messages: list[Any], senses: Senses) -> int:
@@ -88,10 +99,14 @@ def _recorded(messages: list[Any], senses: Senses) -> int:
 
 
 def _pictures(message: Any) -> int:
-    content = message.content
-    if not isinstance(content, list):
-        return 0
-    return sum(isinstance(part, ImagePart) for part in content)
+    """The pictures of a message, those that stand for the pages of a file too."""
+    content = message.as_sent().content
+    count = 0
+    for part in content if isinstance(content, list) else ():
+        shown = (getattr(part, "shown", None) or {}).get("parts") or ()
+        count += isinstance(part, ImagePart)
+        count += sum(one["type"] == "image_url" for one in shown)
+    return count
 
 
 def counted_tokens(host: Any) -> int:
@@ -128,6 +143,31 @@ def request_tokens(host: Any) -> int:
     messages = host.conversation.get_messages()
     size = estimate_messages_tokens(messages) + _pinned_tokens(host)
     return size + _unestimated(host, messages, tools=True)
+
+
+def history_tokens(host: Any, messages: list[Any]) -> int:
+    """The estimated tokens of ``messages``, with what they take beside their text."""
+    return estimate_messages_tokens(messages) + sum(sizes_beside_text(host, messages))
+
+
+def history_scale(host: Any, size: int) -> float:
+    """How many tokens one estimated token of the history is, in a request of ``size``.
+
+    Not every message says all that is sent with it, such as the thinking of a model.
+    """
+    messages = host.conversation.get_messages()
+    history = history_tokens(host, messages[1:])
+    if not history or not counted_tokens(host):
+        return 1.0
+    fixed = history_tokens(host, messages[:1]) + _pinned_tokens(host)
+    fixed += _tool_tokens(host)
+    return max(_LEAST_SCALE, (size - fixed) / history)
+
+
+def _tool_tokens(host: Any) -> int:
+    """About what the tool list of the last request takes."""
+    schemas = getattr(host, "_sent_tools", None) or ()
+    return int(sum(closer_tokens(json.dumps(one.to_api_format())) for one in schemas))
 
 
 def _pinned_tokens(host: Any) -> int:

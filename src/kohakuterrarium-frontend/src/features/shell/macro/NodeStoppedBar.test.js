@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from "pinia"
 import { afterEach, expect, it, vi } from "vitest"
 import { nextTick } from "vue"
 
+import DiskFullBar from "./DiskFullBar.vue"
 import NodeStoppedBar from "./NodeStoppedBar.vue"
 import { useNodeProcessStore } from "@/features/cluster/store/nodeProcess"
 
@@ -30,6 +31,28 @@ it("pushes the page down while the creatures are stopped, says when they come ba
   expect(bar.text()).toContain("14:20")
   await bar.get("[data-test=node-start]").trigger("click")
   await vi.waitFor(() => expect(bar.text()).toBe(""))
+  expect(room()).toBe("")
+  bar.unmount()
+})
+
+it("says that the disk is full until there is room, and leaves the place to a stopped process", async () => {
+  setActivePinia(createPinia())
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(34)
+  const bar = mount(DiskFullBar)
+  const node = useNodeProcessStore()
+  const look = async (now) => {
+    get.mockResolvedValue(now)
+    await node.refresh()
+    await nextTick()
+    return bar.find("[data-test=disk-full]").exists()
+  }
+  const ready = { separate: true, state: "ready" }
+  expect(await look(ready)).toBe(false)
+  expect(await look({ ...ready, disk_full: true })).toBe(true)
+  expect(room()).toBe("34px")
+  expect(await look({ ...STOPPED, disk_full: true })).toBe(false)
+  expect(await look({ ...ready, disk_full: true })).toBe(true)
+  expect(await look({ ...ready, disk_full: false })).toBe(false)
   expect(room()).toBe("")
   bar.unmount()
 })
