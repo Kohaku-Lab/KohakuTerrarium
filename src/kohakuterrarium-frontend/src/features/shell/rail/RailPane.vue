@@ -55,6 +55,8 @@
         </template>
       </div>
 
+      <RailWaiting v-if="inStudio" class="shrink-0 mr-3 mb-1" />
+
       <!-- Footer -->
       <div class="mx-3 shrink-0 border-t border-warm-200 dark:border-warm-700" />
       <div class="kt-tap flex shrink-0 items-center gap-1 px-1.5 pt-1.5">
@@ -94,6 +96,7 @@ import RailAppSwitch from "@/features/shell/rail/RailAppSwitch.vue"
 import RailNav from "@/features/shell/rail/RailNav.vue"
 import RailProjects from "@/features/shell/rail/RailProjects.vue"
 import RailRunning from "@/features/shell/rail/RailRunning.vue"
+import RailWaiting from "@/features/shell/rail/RailWaiting.vue"
 import { setAppMode, useAppMode } from "@/features/shell/rail/useAppMode"
 import { useRailView } from "@/features/shell/rail/useRailView"
 import { StudioRailNav, goStudio, useGoToApp } from "@/features/shell/rail/useOpenStudio"

@@ -49,6 +49,7 @@ it.each([
     [logged("h1", "assistant"), logged("h3", "assistant")],
     {},
   ],
+  ["nothing where the conversation begins empty", [live("a1", "assistant")], [], {}],
 ])("goes on with %s", (_, prev, next, expected) => {
   expect(ids(prev, next)).toEqual(expected)
 })

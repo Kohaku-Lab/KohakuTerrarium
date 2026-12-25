@@ -28,6 +28,9 @@ from kohakuterrarium.api.routes.persistence.resume.coordinator import (
     resume_coordinator,
     session_coordination_key,
 )
+from kohakuterrarium.api.routes.persistence.lists.without_process import (
+    say_what_files_say,
+)
 from kohakuterrarium.api.routes.persistence.lists.worker_rows import judge_worker_rows
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
@@ -722,6 +725,7 @@ async def open_session_rows(
                 row["turn"], row["waiting"], row["asks"] = None, [], []
                 row["questions"], row["stopped_drives"] = [], []
                 row["asked_at"] = None
+    await run_in_persistence_executor(say_what_files_say, service, folders.own, rows)
     for row in rows:
         row["to_decide"] = _to_decide(row)
     return rows
