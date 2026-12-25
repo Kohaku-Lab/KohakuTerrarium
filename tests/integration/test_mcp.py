@@ -128,6 +128,12 @@ def icon() -> bytes:
     return bytes(range(10))
 
 
+@mcp.resource("greeter://voice", mime_type="audio/x-wav")
+def voice() -> bytes:
+    """How the greeter sounds."""
+    return b"RIFF" + bytes(9)
+
+
 @mcp.resource("greeter://cards/{name}")
 def card(name: str) -> str:
     """A greeting card for one person."""
@@ -841,10 +847,11 @@ class TestMcpIntegration:
         assert resources.error is None
         assert resources.output.splitlines() == [
             "Resources on MCP server: greeter",
-            "Total: 3 resources, showing 1-3.",
+            "Total: 4 resources, showing 1-4.",
             "",
             "  - greeter://last — The person greeted most recently.",
             "  - greeter://icon — The greeter's icon.",
+            "  - greeter://voice — How the greeter sounds.",
             "  - greeter://cards/{name} (template) — A greeting card for one person.",
         ]
         for uri, text in {
@@ -857,6 +864,14 @@ class TestMcpIntegration:
                 {"server": "greeter", "uri": uri}, context=ctx
             )
             assert read.error is None and re.fullmatch(text, read.output)
+        # A sound comes as one, for a model that hears.
+        (sound,) = (
+            await read_resource._execute(
+                {"server": "greeter", "uri": "greeter://voice"}, context=ctx
+            )
+        ).output
+        assert (sound.name, sound.mime) == ("greeter://voice.wav", "audio/wav")
+        assert base64.b64decode(sound.data_base64) == b"RIFF" + bytes(9)
         unknown = await read_resource._execute(
             {"server": "greeter", "uri": "greeter://nope"}, context=ctx
         )

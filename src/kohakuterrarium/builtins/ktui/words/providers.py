@@ -426,6 +426,20 @@ WORDS = {
         "비워 두면 제공자 값",
         "leer: die des Anbieters",
     ),
+    "Takes beside text": (
+        "除了文字還收",
+        "除了文字还收",
+        "テキスト以外に受け取るもの",
+        "텍스트 외에 받는 것",
+        "Nimmt außer Text",
+    ),
+    "auto: KT finds out": (
+        "auto：由 KT 判斷",
+        "auto：由 KT 判断",
+        "auto：KT が調べます",
+        "auto: KT가 알아냄",
+        "auto: KT findet es heraus",
+    ),
     "Service tier": (
         "服務層級",
         "服务层级",

@@ -32,7 +32,9 @@ def _codex(
 
 CODEX: Shelf = {
     "gpt-6.2-sol": _codex("gpt-6.2-sol", "medium"),
-    "gpt-6.3-astra": _codex("gpt-6.3-astra", "medium", CODEX_SPEEDS),
+    "gpt-6.3-astra": _codex(
+        "gpt-6.3-astra", "medium", CODEX_SPEEDS, takes="image audio"
+    ),
     "gpt-6.1-terra": _codex("gpt-6.1-terra", "xhigh", CODEX_SPEEDS),
     "gpt-6-luna": _codex("gpt-6-luna", "high", CODEX_SPEEDS, small=True),
     "gpt-6.2-astra": _codex("gpt-6.2-astra", "xhigh", instead="gpt-6.3-astra"),

@@ -14,7 +14,7 @@ from kohakuterrarium.builtins.plugins.computer.plugin import (
 from kohakuterrarium.computer.desks import kept_desks
 from kohakuterrarium.computer.errors import PlaceUnavailableError, ScreenLostError
 from kohakuterrarium.computer.settings import save_settings
-from kohakuterrarium.llm import model_registry
+from kohakuterrarium.llm import senses
 from kohakuterrarium.llm.model_registry import VendorModel
 from tests.helpers.fake_computer import FakePlace
 
@@ -37,7 +37,7 @@ def context(tmp_path, session_id="saved-1", model="", engine=None):
         session_store=store,
         host_agent=None,
         creature=SimpleNamespace(called="alice", working_dir=tmp_path),
-        model_identity=SimpleNamespace(model=model),
+        host_agent=SimpleNamespace(llm=SimpleNamespace(model=model)),
         environment={"terrarium_engine": engine} if engine else None,
     )
 
@@ -244,7 +244,7 @@ def facts_of(*kinds) -> VendorModel:
 async def test_only_a_model_known_to_be_blind_gets_words(
     monkeypatch, tmp_path, facts, sees
 ):
-    monkeypatch.setattr(model_registry, "known_model", lambda model: facts)
+    monkeypatch.setattr(senses, "known_model", lambda model: facts)
     plugin = ComputerPlugin()
     await plugin.on_load(context(tmp_path, model="m"))
     assert plugin.sees is sees

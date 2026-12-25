@@ -29,6 +29,11 @@ from kohakuterrarium.llm.recovery.errors import (
     own_words,
     told_room,
 )
+from kohakuterrarium.llm.recovery.recordings import (
+    refusal_of,
+    refused_by,
+    remember_refused,
+)
 from kohakuterrarium.llm.recovery.request_budget import (
     MAX_REQUEST_SHRINKS,
     RequestCeiling,
@@ -245,6 +250,13 @@ class BaseLLMProvider:
     _request_max_bytes: int | None = None
     _last_request_measure: RequestMeasure | None = None
 
+    # What the model takes beside text, as names in ``types.TAKES``: ``takes`` from its
+    # preset, ``told_takes`` from the server that runs it; None where nothing says it.
+    takes: tuple[str, ...] | None = None
+    told_takes: tuple[str, ...] | None = None
+    # The kinds of recordings that requests of this provider have a place for.
+    plays: frozenset[str] = frozenset()
+
     # Supported native tools auto-register unless the creature explicitly disables them.
     provider_native_tools: frozenset[str] = frozenset()
 
@@ -264,10 +276,6 @@ class BaseLLMProvider:
         """Seconds after a request in which its prompt may still be in a cache."""
         return UNSTATED
 
-    def takes_sounds(self) -> bool:
-        """Whether a request may carry sounds, for a model that hears."""
-        return False
-
     def takes_added_tools(self) -> bool:
         """Whether a user message may bring tools, as ``ADDED_TOOLS_KEY`` holds them.
 
@@ -278,6 +286,11 @@ class BaseLLMProvider:
     def _can_add_tools(self) -> bool:
         """Whether the API and model are documented to take added tools."""
         return False
+
+    @property
+    def refused_kinds(self) -> frozenset[str]:
+        """The kinds of recordings that the service refused for this model."""
+        return refused_by(self._endpoint())
 
     def _endpoint(self) -> tuple[str, str, str]:
         base = str(getattr(self, "base_url", "") or "")
@@ -306,7 +319,7 @@ class BaseLLMProvider:
             return None
         served = await ask_server(base_url, self.config.model, key, load=True)
         if served is not None:
-            self.told_window = served.room
+            self.told_window, self.told_takes = served.room, served.takes
         return served
 
     async def close(self) -> None:
@@ -413,6 +426,13 @@ class BaseLLMProvider:
             )
             remember_refusal(self._endpoint())
             raise AddedToolsRefused from exc
+        if cls in (ErrorClass.CONTENT, ErrorClass.USER_ERROR, ErrorClass.SERVER):
+            if refused := refusal_of(own_words(exc), current):
+                logger.warning(
+                    "provider_recording_refused", kinds=sorted(refused.kinds)
+                )
+                remember_refused(self._endpoint(), refused.kinds)
+                raise refused from exc
         if cls is ErrorClass.OVERFLOW:
             self.told_window = told_room(complaint_of(exc))[0] or self.told_window
             return await self._recover_from_overflow(current, state)

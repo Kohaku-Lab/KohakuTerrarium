@@ -49,7 +49,9 @@ PIECE_SECONDS = 0.1
 # What the creature does not get of a file, as :func:`not_given` names it.
 NOT_GIVEN = {
     "picture": "{name}: this model does not see pictures; it gets the name and place",
-    "sound": "{name}: the creature gets its name and place; it does not see or hear it",
+    "sound": "{name}: this model does not hear; it gets the name, place, length and loudness",
+    "frames": "{name}: this model does not watch videos; it gets pictures from it",
+    "video": "{name}: this model does not watch videos; it gets the name, place and length",
     "pages": "{name}: of a long PDF the creature reads the pages it needs",
     "rest": "{name}: the creature gets the beginning and reads on where it needs to",
     "content": "{name}: the creature gets its name and place and opens what it needs",

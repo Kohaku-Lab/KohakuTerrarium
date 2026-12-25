@@ -61,7 +61,7 @@
     <MessageDecorators position="header" :message="messageInfo" />
     <div class="kt-conversation-user-bubble" :class="{ 'opacity-70': message.queued, 'user-message-editing': editing, 'is-sticker': sticker }" @click="onBubbleTap">
       <div v-if="!sticker || message.queued" class="kt-text-caption text-warm-500 mb-1 flex items-center gap-1.5">
-        <span v-if="!sticker">{{ t(askerKey(message)) }}</span>
+        <span v-if="!sticker">{{ message.writtenBy || t(askerKey(message)) }}</span>
         <span v-if="message.queued" class="px-1.5 py-0.5 rounded kt-text-micro font-medium bg-amber/15 text-amber-shadow dark:text-amber-light leading-none">{{ t("chat.row.queued") }}</span>
       </div>
       <!-- Edit mode -->

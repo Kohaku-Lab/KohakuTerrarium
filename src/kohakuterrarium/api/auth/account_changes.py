@@ -15,6 +15,7 @@ from kohakuterrarium.api.auth.db import open_connection
 from kohakuterrarium.api.auth.scopes import AccountShutError, Scopes
 from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.auth.open_sockets import open_sockets
+from kohakuterrarium.api.auth.unsaved_logins import unsaved_logins
 from kohakuterrarium.api.auth.users import list_users
 from kohakuterrarium.utils.logging import get_logger
 
@@ -115,10 +116,15 @@ class _Watch:
         return self._conn.execute("PRAGMA data_version").fetchone()[0]
 
     def look(self) -> bool:
-        """Follow what changed since the last look; whether an account did."""
+        """Follow what changed since the last look; whether an account did.
+
+        Saves the logins that waited for room on the disk.
+        """
         with self._lock:
             if self._conn is None:
                 return False
+            if unsaved := unsaved_logins(self._conn):
+                unsaved.save(self._conn)
             version = self._version()
             if version == self._seen:
                 return False

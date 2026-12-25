@@ -66,11 +66,15 @@ class FilePart:
     data_base64: str | None = None
     encoding: Literal["utf-8", "base64"] | None = None
     is_inline: bool = False
+    # Of a sound or a video, from which second on and how many; None for all of it.
+    start: float | None = None
+    seconds: float | None = None
     # What the model gets of it: its ``path`` on this machine and the ``parts``.
     shown: dict[str, Any] | None = None
     type: Literal["file"] = "file"
 
     def to_dict(self) -> dict[str, Any]:
+        part = {"start": self.start, "seconds": self.seconds}
         return _part_wire(
             self,
             {
@@ -84,6 +88,7 @@ class FilePart:
                     "data_base64": self.data_base64,
                     "encoding": self.encoding,
                     "is_inline": self.is_inline,
+                    **{key: value for key, value in part.items() if value},
                 },
             },
         )
@@ -163,6 +168,8 @@ def content_part_from_dict(data: dict[str, Any]) -> ContentPart | None:
             data_base64=file_data.get("data_base64"),
             encoding=file_data.get("encoding"),
             is_inline=bool(file_data.get("is_inline", False)),
+            start=file_data.get("start"),
+            seconds=file_data.get("seconds"),
             shown=data.get("shown"),
         )
     else:

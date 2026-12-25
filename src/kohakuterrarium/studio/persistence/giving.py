@@ -7,7 +7,7 @@ two: who gave it keeps the original as it was, and what changes later reaches no
 import re
 import shutil
 import threading
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import ExitStack, contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -36,6 +36,7 @@ from kohakuterrarium.session.store.records.artifacts import (
     artifacts_folder,
     is_incoming,
 )
+from kohakuterrarium.session.written_by import sign
 from kohakuterrarium.studio.persistence.viewer.paths import (
     normalize_session_stem,
     resolve_session_path,
@@ -58,17 +59,22 @@ def addresses_in(text: str) -> set[tuple[str, str]]:
 
 
 def give_session(
-    source: Path, folder: Path, by: str, work_in: Callable[[str], str]
+    source: Path,
+    folder: Path,
+    by: str,
+    work_in: Callable[[str], str],
+    along: Mapping[str, Path | bytes],
 ) -> str:
     """Copy the session at ``source`` into ``folder`` and return the name it has there.
 
     The copy is a session of its own, closed, with the artifacts, and without secrets,
     Drives or who else was in it. ``work_in`` turns the folder it worked in, "" for one of
-    another machine, into the one it goes on in.
+    another machine, into the one it goes on in. ``along`` are files that become artifacts
+    of the copy, by their names.
     """
     source = current_file(source)
     try:
-        return _give_session(source, folder, by, work_in)
+        return _give_session(source, folder, by, work_in, along)
     except Exception as exc:
         if shows_damage(exc):
             raise damaged_error(source) from exc
@@ -76,18 +82,33 @@ def give_session(
 
 
 def _give_session(
-    source: Path, folder: Path, by: str, work_in: Callable[[str], str]
+    source: Path,
+    folder: Path,
+    by: str,
+    work_in: Callable[[str], str],
+    along: Mapping[str, Path | bytes],
 ) -> str:
     name = normalize_session_stem(source)
     with ExitStack() as cleanup, being_made(folder, name) as made:
         copy = copy_for_others(source)
         cleanup.callback(discard, copy)
-        names = _copy_conversation(copy, made)
+        names, turns = _copy_conversation(copy, made, by)
         names.add(artifacts_folder(source).name.removesuffix(".artifacts"))
-        _make_own(made, given_by(by, "session", names), work_in)
+        _make_own(made, given_by(by, "session", names, turns), work_in)
         beside = Path(f"{made}.coming")
         copy_artifacts(source, made, beside, leave_out=_on_their_way)
+        _keep(artifacts_folder(made), along)
         return put_into(folder, made, name)
+
+
+def _keep(folder: Path, files: Mapping[str, Path | bytes]) -> None:
+    for name, content in files.items():
+        into = folder / name
+        into.parent.mkdir(parents=True, exist_ok=True)
+        if isinstance(content, Path):
+            shutil.copyfile(content, into)
+        else:
+            into.write_bytes(content)
 
 
 @contextmanager
@@ -138,8 +159,14 @@ def _on_their_way(_folder: str, names: list[str]) -> set[str]:
     return {name for name in names if is_incoming(name)}
 
 
-def _copy_conversation(copy: Path, made: Path) -> set[str]:
-    """Write all that was said in ``copy`` to ``made``; the sessions its addresses name."""
+def _copy_conversation(
+    copy: Path, made: Path, by: str
+) -> tuple[set[str], dict[str, int]]:
+    """Write all that was said in ``copy`` to ``made``, what its user said as words of ``by``.
+
+    Returns the sessions its addresses name, and the last turn of that user with each
+    creature.
+    """
     store = SessionStore.open_readonly(copy)
     try:
         last, names = 0, set()
@@ -148,8 +175,11 @@ def _copy_conversation(copy: Path, made: Path) -> set[str]:
             names |= {name for name, _artifact in addresses_in(str(event))}
         if not last:
             raise InvalidRequestError("Nothing was said in this session yet.")
-        store.fork(str(made), at_event_id=last).close(update_status=False)
-        return names
+        child = store.fork(str(made), at_event_id=last)
+        try:
+            return names, sign(child, by)
+        finally:
+            child.close(update_status=False)
     finally:
         store.close(update_status=False)
 

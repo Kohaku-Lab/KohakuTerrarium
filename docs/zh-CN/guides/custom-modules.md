@@ -172,11 +172,13 @@ class ShowBoardTool(BaseTool):
 
 ### 工具结果里的媒体
 
+`ImagePart` 让模型看到图片。`FilePart` 带着声音或视频的 `path`，或把内容放在 `data_base64` 并写上 `mime`，就会直接给听得懂、看得懂的模型；其他模型收到长度、响度和从中截取的图片。`start` 与 `seconds` 可以只选一段。
+
 返回 `ImagePart` / `FilePart` 媒体的工具，可用
 `media_policy = MediaPolicy(...)` (`kohakuterrarium.modules.tool.media_policy`)
 声明三个独立开关：
 
-- `persist` (默认 `True`)：内嵌的 `data:` 图片会复制进会话的 artifact
+- `persist` (默认 `True`)：内嵌的 `data:` 图片，以及声音和视频的内容会复制进会话的 artifact
   store，并列在“已保存的 artifacts”里。`persist=False` 则什么都不写，part 原样传递。
 - `pinned` (默认 `True`)：预览常驻在工具块下方。`pinned=False` 则把预览折进
   块的展开内容里。
@@ -496,7 +498,8 @@ class MyChat(ChatApp):
 - `ids_differ = True` 用在同一个人在每个群里编号都不同的应用。所有者在群里把 KT 的短代码写给
   机器人，就连上那个群。
 - `message.last` 和 `message.last_at` 是那里会被听到的人的最后一条消息和它的时间，给只在一段时间内
-  接受回复的应用使用。
+  接受回复的应用使用。有些应用在那之后还收一条：`message.interim` 表示真正的回答还没来，
+  `message.if_last` 是 KT 里还有东西在等时，要加在文字下面的话。
 - `message.speaker` 有值时，内容是用户在 KT 里写的话。应用无法显示时设
   `shows_user = False`。
 - `private_place(owner_id)` 打开只有所有者的聊天，用于机器人可以先开口的应用。机器人连上时
@@ -555,6 +558,10 @@ class MyChat(ChatApp):
 - `can` 放的是每个应用都用同一个名字的能力：`FILES`（没有它时只写出文件名）、`REACT` 对应
   `react()`、`REPLY` 是回复某一条消息：在 `send()` 里，那条消息的 id 是 `message.reply_to`。
   那条消息已经不在时，请照样发送文字。
+- `STREAM` 给能在回答还在写时就显示的应用：KT 大约每半秒用目前的文字调用一次
+  `write(place, message, draft)`。请返回它的 id，下一次调用时就是 `draft`；那个地点做不到时返回
+  `""`。每一次的文字都以上一次的开头。带有 `message.draft` 的 `send()` 表示回答完成；回答中断时
+  KT 也会调用它。
 - `actions` 是你的应用自己的动作。第二段文字用半句话说什么时候用；参数等生物查阅这个动作时才会
   读到。`optional` 列出可以省略的参数。KT 会先检查名字和参数再调用 `act()`，生物会读到它的
   返回值。

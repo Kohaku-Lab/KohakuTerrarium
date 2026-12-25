@@ -35,7 +35,7 @@ GOES_ON_HERE = "goes_on_here"
 # is on another machine (``elsewhere``) or could not be gone on with.
 NEW_CONVERSATION = "new_conversation"
 
-# ``count`` pictures were left out of what the model gets: ``service`` refused them and
+# ``count`` pictures, or sounds and videos (``recording``), were left out of what the model gets: ``service`` refused them and
 # ``said`` why. The model is that of the creature, or of its sub-agent ``subagent``;
 # ``side`` when that answers a side question.
 PICTURE_LEFT_OUT = "picture_left_out"
@@ -209,7 +209,7 @@ def file_note_text(note: dict) -> str:
             )
         case "picture_left_out":
             count, said = note["count"], note.get("said")
-            kind = "sound" if note.get("sound") else "picture"
+            kind = "recording" if note.get("recording") else "picture"
             what = f"a {kind}" if count == 1 else f"{count} {kind}s"
             why = f" It said: {said}" if said else ""
             who = (

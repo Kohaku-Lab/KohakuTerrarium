@@ -262,6 +262,12 @@ well.
 In a setup with several machines the page has a choice of the machine; each has
 places of its own.
 
+### Sound and video
+
+A creature does not listen to a desktop while it works. It saves or records what it made as a file, into
+`/work` on a Linux desktop, and opens it with `read`: a model that hears gets the sound, any other its
+loudness and peak. See [Give a creature files](giving-files.md#sound-and-video).
+
 ### For one creature only
 
 The plugin `computer` takes places of its own, which count instead of those of

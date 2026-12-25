@@ -54,11 +54,13 @@ Direct.
 
 ### File operations
 
-**`read`**: Read text, image, or PDF content. Records read-state per
+**`read`**: Read text, image, PDF, sound or video content. Records read-state per
 file. Images are returned as `base64` data URLs. PDF support requires
-`pymupdf`. Direct.
+`pymupdf`. A sound or a video is played to a model that takes it; others get its length
+and loudness, and pictures from a video ([more](../guides/giving-files.md#sound-and-video)). Direct.
 
-- Args: `path` (str), `offset` (int, optional), `limit` (int, optional).
+- Args: `path` (str), `offset` (int, optional), `limit` (int, optional): lines, pages of a
+  PDF, or seconds of a recording.
 
 **`write`**: Create or overwrite a file. Creates parent directories.
 Blocks overwrites unless the file was read first. Direct.
