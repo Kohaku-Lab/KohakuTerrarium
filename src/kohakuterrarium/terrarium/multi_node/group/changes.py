@@ -128,7 +128,8 @@ class ClusterChanges:
                 ids = (one, *member.former_ids)
                 self._group.kin.removed(ids, heir, absent)
         finally:
-            await self._service.list_creatures()
+            team = {part["machine"] for part in self._parts}
+            await self._service.list_creatures(nodes=team)
             await self._settle(changed)
         return {"waiting": waiting}
 
@@ -344,7 +345,7 @@ class ClusterChanges:
         if not has_end:
             given = {"creature_id": other, "channel": edge["channel"]}
             await self._ask(beside, "unwire", direction=back, **given)
-        await self._service.list_creatures()
+        await self._service.list_creatures(nodes={beside["machine"]})
         return done
 
     async def _settle(self, changed: Iterable[str]) -> Settled:

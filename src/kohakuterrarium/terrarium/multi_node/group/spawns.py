@@ -314,7 +314,7 @@ class HostSpawns:
     ) -> dict[str, Any]:
         """Join the new creature to its team, wire it, and give it its task."""
         service = self._group.service
-        await service.list_creatures()
+        await service.list_creatures(nodes={machine, to})
         await self._group.kin.settled()
         async with service._cluster_lock():
             parts, gctx = await self._group._joined(machine, creature_id)

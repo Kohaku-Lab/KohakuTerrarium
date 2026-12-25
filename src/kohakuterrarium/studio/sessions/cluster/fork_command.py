@@ -15,6 +15,7 @@ from kohakuterrarium.studio.persistence.live import (
 from kohakuterrarium.studio.persistence.teams.teams import Part, had_team
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions.cluster.fork_team import fork_team
+from kohakuterrarium.terrarium.multi_node.routing import creature_graph_id
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -67,11 +68,8 @@ async def fork_by_command(
 
 async def _part_of(service: Any, creature_id: str, parts: Sequence[Part]) -> str:
     """The name of the part that a running creature is in."""
-    graph_id = next(
-        one.graph_id
-        for one in await service.list_creatures()
-        if one.creature_id == creature_id
-    )
+    if (graph_id := await creature_graph_id(service, creature_id)) is None:
+        raise LookupError(f"{creature_id!r} does not run")
     names = {part.name for part in parts}
     try:
         path = Path((await ask_live(service, "sessions.team", graph_id))["path"])

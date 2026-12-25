@@ -6,6 +6,7 @@ from kohakuterrarium.studio.attach.session_creature import earlier_names
 from kohakuterrarium.studio.persistence.artifacts.kept_copy import KeptCopy, kept_copy
 from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.multi_node.routing import (
+    creatures_called,
     creatures_in,
     unheard_creature,
 )
@@ -27,7 +28,7 @@ async def resolve_connect_target_id(
 ) -> str:
     """Allow an explicit runtime ID across graphs, never a name fallback."""
     try:
-        creatures = await service.list_creatures()
+        creatures = await creatures_called(service, name_or_id)
     except Exception as exc:  # noqa: BLE001 — all service failures map to 503
         raise HTTPException(503, f"service unavailable: {text_of(exc)}") from exc
     for info in creatures:
@@ -61,7 +62,7 @@ async def resolve_creature_id(
             scope = record_of(service).team_of(service, session_id)
             creatures = await creatures_in(service, scope)
         else:
-            creatures = await service.list_creatures()
+            creatures = await creatures_called(service, name_or_id)
     except Exception as exc:  # noqa: BLE001 — all service failures map to 503
         raise HTTPException(503, f"service unavailable: {text_of(exc)}") from exc
 

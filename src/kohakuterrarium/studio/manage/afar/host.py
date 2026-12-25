@@ -477,7 +477,7 @@ class ManagedAfar:
         service = self._service
         if machine != HOST_NODE:
             await self._must_take(machine)
-        await ask_workers(service)
+        await ask_workers(service, [file])
         running = await where_running(service, file)
         if running is not None:
             if running[1] == machine:

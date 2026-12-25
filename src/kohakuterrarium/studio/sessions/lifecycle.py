@@ -652,7 +652,7 @@ async def set_look(
             "sessions.set_look", asked, creature=creature_id
         )
         # The host gives nobody else in the team this look.
-        await service.list_creatures()
+        await service.list_creatures(nodes={service.home_of(creature_id)})
         return given
 
 

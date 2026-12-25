@@ -20,7 +20,7 @@ from kohakuterrarium.studio.persistence.artifacts.source import artifact_source
 from kohakuterrarium.studio.persistence.resume.running import where_running
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions.pearls.copies import away_machine, owner_of
-from kohakuterrarium.terrarium.multi_node.routing import creature_graph_id
+from kohakuterrarium.terrarium.multi_node.routing import creature_graph_id, creatures_in
 
 
 async def pearl_of(
@@ -42,9 +42,8 @@ async def running_as(service: Any, path: Path, creature: str) -> dict[str, str] 
     """The ``session`` and ``creature`` ids of a creature of the session at ``path`` that runs."""
     if (found := await where_running(service, path)) is None:
         return None
-    for one in await service.list_creatures():
-        names = (one.name, *one.former_names)
-        if one.graph_id == found[0] and creature in names:
+    for one in await creatures_in(service, {found[0]}):
+        if creature in (one.name, *one.former_names):
             return {"session": found[0], "creature": one.creature_id}
     return None
 
