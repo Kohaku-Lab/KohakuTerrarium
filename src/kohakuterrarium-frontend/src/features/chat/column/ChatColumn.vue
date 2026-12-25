@@ -114,7 +114,7 @@ import { serverSilent } from "@/platform/ws/serverSilent"
  * One chat column of the session: the transcript of the active
  * conversation (or, as `second`, of the one beside it) in a centered reading
  * column and the composer under it; an empty conversation shows a greeting with the composer centered.
- * A channel is a room (`features/room/`) with its own composer.
+ * A channel is a room with its own composer.
  * `narrow` fits it to the Workspace tab's side column; `strip` shows the
  * conversation chips above it where no rail lists them. On a phone the
  * `above` slot (props `atEnd`, `find(messageId)`) lies on the composer, which
