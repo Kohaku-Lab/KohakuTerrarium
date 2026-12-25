@@ -35,7 +35,7 @@ async def _command(creature, args="", engine=True):
 
 
 async def _on_disk(creature):
-    await asyncio.gather(*kept_inputs._running)
+    await asyncio.gather(*(kept_inputs._running & asyncio.all_tasks()))
     store = creature.agent.session_store
     return [one["id"] for one in await store.run(left_waiting, store, "a")]
 

@@ -4,8 +4,10 @@ import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("@/platform/api/api", () => ({ default: { request: vi.fn() } }))
+vi.mock("@/features/attention/store/noticeWorker", () => ({ readyNotices: async () => null }))
 
 import api from "@/platform/api/api"
+import { keepPush } from "@/features/attention/push/kept"
 import { useHostsStore } from "@/platform/hosts/hosts"
 
 import PushRows from "./PushRows.vue"
@@ -64,6 +66,26 @@ describe("PushRows", () => {
     await flushPromises()
     const asked = api.request.mock.calls.map(([call]) => `${call.method} ${call.url}`)
     expect(asked).toContain("delete /push/devices/a")
+  })
+
+  it("is on before the server has answered, and a tap switches off what the worker renewed", async () => {
+    browser()
+    keepPush({ id: "old", works: true })
+    const renewed = { body: { was: "new" } }
+    const cache = { match: async () => ({ json: async () => renewed }), delete: vi.fn() }
+    vi.stubGlobal("caches", { open: async () => cache })
+    let answer
+    api.request.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+    const page = mounted()
+    await page.vm.$nextTick()
+    const button = page.find("[data-push-switch]")
+    expect(button.classes()).toContain("is-checked")
+    await button.trigger("click")
+    await flushPromises()
+    const asked = api.request.mock.calls.map(([call]) => `${call.method} ${call.url}`)
+    expect(asked).toContain("delete /push/devices/new")
+    expect(asked.filter((call) => call.startsWith("put"))).toEqual([])
+    answer({ data: { key: "k", devices: [], off: [] } })
   })
 
   it("has none for a page of another KT", async () => {
