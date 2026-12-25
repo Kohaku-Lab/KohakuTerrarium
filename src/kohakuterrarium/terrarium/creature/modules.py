@@ -127,7 +127,11 @@ def agent_set_plugin_options(
 
 
 async def agent_toggle_plugin(
-    agent: Any, plugin_name: str, enabled: bool | None = None
+    agent: Any,
+    plugin_name: str,
+    enabled: bool | None = None,
+    *,
+    by_hand: bool = True,
 ) -> dict[str, Any]:
     """Set a plugin's enabled state.  Returns ``{name, enabled}``.
 
@@ -135,7 +139,8 @@ async def agent_toggle_plugin(
     to that target (idempotent — the studio/HTTP surface posts a desired
     state, not a flip request). Raises ``KeyError`` if the creature has
     no plugin registered under ``plugin_name`` — a name the creature
-    doesn't have is a 404, never a fabricated success.
+    doesn't have is a 404, never a fabricated success. ``by_hand`` is
+    False where stored settings are applied and no user asked just now.
     """
     pm = getattr(agent, "plugins", None)
     if pm is None:
@@ -144,7 +149,7 @@ async def agent_toggle_plugin(
         raise KeyError(plugin_name)
     target = (not pm.is_enabled(plugin_name)) if enabled is None else enabled
     if target:
-        pm.enable(plugin_name)
+        pm.enable(plugin_name, by_hand=by_hand)
         if hasattr(pm, "load_pending"):
             await pm.load_pending()
     else:
