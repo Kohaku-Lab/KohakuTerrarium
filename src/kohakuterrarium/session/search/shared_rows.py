@@ -4,23 +4,12 @@ An event is indexed once, for the creature it was recorded for. A bud whose hist
 begins with it finds it there.
 """
 
-from collections.abc import Iterable
 from dataclasses import replace
 from typing import Any
 
 from kohakuterrarium.core.conversation.continuation import load_persisted_branch_view
 from kohakuterrarium.session.search.results import SearchResult
 from kohakuterrarium.session.search.tables.state import IndexState
-
-
-def with_originals(store: Any, names: Iterable[str]) -> list[str]:
-    """``names`` and everyone whose rows their histories begin with."""
-    found = dict.fromkeys(names)
-    for name in list(found):
-        while (begun := store.beginning_of(name)) is not None:
-            name = begun.of
-            found.setdefault(name)
-    return list(found)
 
 
 class SharedRows:
@@ -49,7 +38,7 @@ class SharedRows:
         with self._store.digest_lock:
             shared = {pair for pair, row in digest.pairs.items() if row[0] < own_start}
         found = set()
-        for name in with_originals(self._store, [self._agent])[1:]:
+        for name in self._store.with_originals([self._agent])[1:]:
             if (other := index.known_agent(name)) is None:
                 continue
             for (turn, branch, _), group in index.lineage(other).groups.items():

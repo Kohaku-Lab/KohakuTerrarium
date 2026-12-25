@@ -14,11 +14,13 @@ from kohakuterrarium.session.run_state import (
     read_lifecycle,
     stop_reason,
 )
+from kohakuterrarium.session.store.inherited.begun import BUDDED
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-_ENDS = frozenset({"processing_end", "processing_error", "context_cleared"})
+# What comes before a bud was the question of another one.
+_ENDS = frozenset({"processing_end", "processing_error", "context_cleared", BUDDED})
 
 
 def cut_short(

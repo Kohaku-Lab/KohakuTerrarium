@@ -1,7 +1,7 @@
 """The buds of an open ``SessionStore``: their history begins with another one's."""
 
 import threading
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from typing import Any
 
 from kohakuterrarium.session.store.events.branch_index import BranchIndex
@@ -85,6 +85,15 @@ class InheritedHistoryMixin:
             return 0 if one is None else depth(one.of) + 1
 
         return {agent: self._begun[agent] for agent in sorted(self._begun, key=depth)}
+
+    def with_originals(self, names: Iterable[str]) -> list[str]:
+        """``names`` and everyone whose rows their histories begin with."""
+        found = dict.fromkeys(names)
+        for name in list(found):
+            while (begun := self._begun.get(name)) is not None:
+                name = begun.of
+                found.setdefault(name)
+        return list(found)
 
     def sequence_after(self, agent: str, event_id: int) -> int:
         """The sequence number behind the last event of ``agent`` up to ``event_id``."""

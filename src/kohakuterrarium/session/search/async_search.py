@@ -17,7 +17,6 @@ from kohakuterrarium.session.search.results import (
     fuse,
     keywords_only,
 )
-from kohakuterrarium.session.search.shared_rows import with_originals
 from kohakuterrarium.session.search.spent import record_tokens
 from kohakuterrarium.session.search.write_lock import IndexBusyError
 from kohakuterrarium.utils.limits import keeping_limits
@@ -233,7 +232,7 @@ class LiveHistoryIndex:
         That is ``(indexed, recorded)`` events, or None when all are indexed. The
         work goes on, slower while nobody waits for it.
         """
-        names = await self._store.run(with_originals, self._store, names)
+        names = await self._store.run(self._store.with_originals, names)
         self._awaited += wait > 0
         try:
             ended = await self._bring_up(
