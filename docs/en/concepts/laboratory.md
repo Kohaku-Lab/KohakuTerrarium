@@ -325,6 +325,10 @@ At the moment the worker attaches the store, it also installs a
    before the session counts as sent, because a resume reads it from
    the mirror. A value over 8 MiB, or one that is no plain data, stays
    on the worker, and its log says so.
+   The conversation as the model reads it goes the same way (types
+   `conversation` and `conversation_piece`; a row up to 48 MiB). A
+   session that goes on elsewhere sends the same system prompt and
+   messages again, so the provider's cache of them still applies.
    The Drives beside the session file go the same way, row by row
    (types `drives` and `drives_piece`). So the Drives can be read while
    the machine is away, and they are there wherever the session is

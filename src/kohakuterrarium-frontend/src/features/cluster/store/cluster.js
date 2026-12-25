@@ -27,6 +27,8 @@
  *     their first part, which has the same id, is away or brings it back.
  *   - ``newer`` names the ones that cannot join until this server is updated.
  *   - ``silent`` names the ones that are connected and do not answer.
+ *   - ``clocks`` has by how many seconds the clock of a connected one is ahead of the
+ *     server's, negative for behind.
  *
  * Polling:
  *   - 15 s by default.  Each poll fans out N RPCs on the backend
@@ -100,6 +102,7 @@ export const useClusterStore = defineStore("cluster", () => {
   const connected = ref(null)
   const newer = ref([])
   const silent = ref([])
+  const clocks = ref({})
 
   let interval = null
   let stopWatching = null
@@ -206,6 +209,9 @@ export const useClusterStore = defineStore("cluster", () => {
     }
     if (status?.mode) mode.value = status.mode
     connected.value = here
+    clocks.value = Object.fromEntries(
+      (status?.clients || []).map((client) => [client.node_id, client.clock_ahead || 0]),
+    )
     newer.value = (status?.newer || [])
       .map((machine) => machine.node_id)
       .filter((nodeId) => !connected.value.includes(nodeId))
@@ -236,6 +242,7 @@ export const useClusterStore = defineStore("cluster", () => {
     connected.value = null
     newer.value = []
     silent.value = []
+    clocks.value = {}
   }
 
   function colorFor(nodeId) {
@@ -376,6 +383,7 @@ export const useClusterStore = defineStore("cluster", () => {
     connected,
     newer,
     silent,
+    clocks,
     // getters
     isCluster,
     siteCount,

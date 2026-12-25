@@ -66,7 +66,7 @@ describe("AppFrame", () => {
     window.dispatchEvent(new MessageEvent("message", { data, source: frame.element.contentWindow }))
     await flushPromises()
     expect(away.send).toHaveBeenCalledTimes(1)
-    expect(w.text()).toContain("can be answered once desk is back")
+    expect(w.text()).toContain("can be used once desk is back")
     w.unmount()
   })
 

@@ -2,6 +2,7 @@
 
 import asyncio
 from collections.abc import Callable
+from contextlib import suppress
 
 from kohakuterrarium.computer.errors import ScreenError
 from kohakuterrarium.computer.places.protocol import Screen
@@ -48,6 +49,8 @@ class Listening:
         ]
 
     async def drop(self) -> None:
+        """End those that run; one whose screen is lost ends by itself."""
         running, self._running = self._running, []
         for _, _, recording in running:
-            await recording.drop()
+            with suppress(ScreenError):
+                await recording.drop()

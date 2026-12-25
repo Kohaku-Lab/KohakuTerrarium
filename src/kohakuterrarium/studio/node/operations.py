@@ -108,6 +108,7 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
             "gems.options",
             "gems.remove",
             "gems.remove_link",
+            "gems.month",
             "gems.remove_look",
             "gems.remove_place",
             "gems.remove_work",
@@ -218,6 +219,7 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
         ("media.remove", "media.set_up", "media.settings"),
         (),
     ),
+    "kohakuterrarium.studio.node.creature.task": ((), ("creatures.task",)),
     "kohakuterrarium.studio.node.package_code": (("package.call",), ()),
     "kohakuterrarium.studio.node.staying": (("node.stays_for",), ()),
     "kohakuterrarium.studio.node.at_login": (

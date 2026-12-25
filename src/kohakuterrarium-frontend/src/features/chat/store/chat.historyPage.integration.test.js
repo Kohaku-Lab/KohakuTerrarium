@@ -418,11 +418,10 @@ describe("paged history consumers", () => {
       expect(wrapper.find('[title="Waiting for you"]').text()).toBe("!")
       expect(decodeURIComponent(favicon.href)).toContain("#dc2626")
 
-      // Nobody can answer while the machine of the creature is away.
+      // It can be answered while the machine of the creature is away.
       chat.awayByTab = { root: "desk" }
       await nextTick()
-      expect(wrapper.find('[title="Waiting for you"]').exists()).toBe(false)
-      expect(favicon.getAttribute("href")).toBe("/favicon.ico")
+      expect(wrapper.find('[title="Waiting for you"]').exists()).toBe(true)
       chat.awayByTab = {}
       await nextTick()
       expect(wrapper.find('[title="Waiting for you"]').exists()).toBe(true)

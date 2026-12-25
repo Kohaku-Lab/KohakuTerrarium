@@ -795,6 +795,12 @@ async def test_what_it_read_at_earlier_wakes_is_not_paid_for_again(life, ruby, p
     told = "only the first lines are left" in life.minds.read[-1]
     assert told is (pause == "long")
     assert "line 0 of" in got
+    # Of the wakes before, why and when stay; their lists are out of date.
+    told = life.minds.given.count("[Your list and what ran then are left out.]")
+    assert told == (2 if pause == "long" else 0)
+    assert life.minds.given.count("You wake up.") == 3
+    lists = life.minds.given.count("\nYour list:\n")
+    assert lists == (1 if pause == "long" else 3)
 
 
 async def _reads(life, ruby, says: str) -> str:

@@ -41,6 +41,7 @@ from kohakuterrarium.core.conversation.conversation import (
     ConversationConfig,
 )
 from kohakuterrarium.core.events import EventType, TriggerEvent
+from kohakuterrarium.core.controller.beside import message_marks
 from kohakuterrarium.core.controller.context import (
     format_events_for_context,
     message_origin_metadata,
@@ -246,6 +247,10 @@ class Controller:
         self._remake: Callable[[], Awaitable[list[dict[str, Any]]]] | None = None
         # The estimated size of the last request to a model whose server told its context.
         self.sent_tokens = 0
+        # The marks of the messages that request had, see ``message_marks``.
+        self.sent_marks: list[int] = []
+        # The tools in it that run at the provider.
+        self.sent_native: list[Any] = []
         self._measured_prompt: Any = None
         # Capture the Message returned by append, not a later conversation tail.
         self._completed_assistant_message = None
@@ -481,7 +486,7 @@ class Controller:
         """
         assistant_content = ""
 
-        provider_native_tools = self._get_provider_native_tools()
+        self.sent_native = provider_native_tools = self._get_provider_native_tools()
 
         with time_llm_call(self.llm) as _t:
             try:
@@ -608,7 +613,7 @@ class Controller:
         progress, calls = ToolCallProgress(), 0
         assistant_content = ""
 
-        provider_native_tools = self._get_provider_native_tools()
+        self.sent_native = provider_native_tools = self._get_provider_native_tools()
 
         with time_llm_call(self.llm) as _t:
             try:
@@ -768,6 +773,7 @@ class Controller:
         tool_schemas = self._sent_tools = list(self._request_schemas())
         self._remake = partial(self._request, injected, tool_schemas)
         messages = await self._remake()
+        self.sent_marks = message_marks(messages)
 
         self.sent_tokens = sent_tokens(self.llm, messages, tool_schemas)
         logger.info("Generating response...")

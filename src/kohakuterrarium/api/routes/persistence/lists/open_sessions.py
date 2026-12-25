@@ -69,6 +69,7 @@ from kohakuterrarium.studio.sessions.cluster.fold import (
 from kohakuterrarium.studio.sessions.live.registry import live_sessions
 from kohakuterrarium.studio.sessions.live.tracking import kept_by
 from kohakuterrarium.terrarium.multi_node.channels import cluster_members_for
+from kohakuterrarium.terrarium.multi_node.clocks import clock_ahead, times_here
 from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.terrarium.session.shown_name import name_in_meta
@@ -577,14 +578,18 @@ async def _node_turns(
         creatures = await asyncio.wait_for(worker.list_creatures(), 1.0)
     except Exception:
         return by_graph
+    ahead = clock_ahead(service, node) if node else 0.0
     for creature in creatures:
         turn = creature.turn
         by_graph.setdefault(creature.graph_id, []).append(
-            {
-                **turn,
-                "creature": creature.name,
-                "stopped_drives": creature.stopped_drives,
-            }
+            times_here(
+                {
+                    **turn,
+                    "creature": creature.name,
+                    "stopped_drives": creature.stopped_drives,
+                },
+                ahead,
+            )
             if turn is not None
             else None
         )

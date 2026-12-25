@@ -25,6 +25,8 @@ _mcp_test_cli = deferred("kohakuterrarium.cli.identity.mcp:test_cli")
 _mcp_delete_cli = deferred("kohakuterrarium.cli.identity.mcp:delete_cli")
 _mcp_list_cli = deferred("kohakuterrarium.cli.identity.mcp:list_cli")
 _moved_cli = deferred("kohakuterrarium.cli.identity.moved:moved_cli")
+_compaction_set_cli = deferred("kohakuterrarium.cli.identity.compaction:set_cli")
+_compaction_show_cli = deferred("kohakuterrarium.cli.identity.compaction:show_cli")
 _drive_apply_cli = deferred("kohakuterrarium.cli.identity.drive:apply_cli")
 _drive_regs_cli = deferred("kohakuterrarium.cli.identity.drive:registrations_cli")
 _drive_set_cli = deferred("kohakuterrarium.cli.identity.drive:set_cli")
@@ -167,6 +169,10 @@ def config_cli(args):
             return _spawn_set_cli(args.field, args.value)
         case "spawn":
             return _spawn_show_cli()
+        case "compaction" if getattr(args, "config_compaction_command", None) == "set":
+            return _compaction_set_cli(args.field, args.value)
+        case "compaction":
+            return _compaction_show_cli()
         case "node" if getattr(args, "config_node_command", None) == "set":
             return _node_set_cli(args.field, args.value)
         case "node":
