@@ -145,8 +145,10 @@ async function newestId(kept) {
   return (await answer?.json())?.body.was || kept.id
 }
 
+/** Show what this browser remembers, until the server has said what it knows. */
 function takeWishes() {
   const kept = keptPush()
+  push.on = !!kept
   for (const what of ["ended", "told", "given"]) push[what] = kept?.[what] ?? push[what]
 }
 
@@ -187,7 +189,8 @@ export async function switchPushOn(allow) {
 }
 
 async function leave() {
-  const { id } = keptPush() || {}
+  const kept = keptPush()
+  const id = kept && (await newestId(kept))
   keepPush(null)
   await keepForWorker(null)
   const worker = await readyNotices()
