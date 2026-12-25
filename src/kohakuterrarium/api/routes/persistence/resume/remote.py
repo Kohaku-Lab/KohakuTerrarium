@@ -14,6 +14,7 @@ from kohakuterrarium.session.machines.holder import (
     TEAM_KEY,
     TOLD_KEY,
     given_to,
+    leave_team,
 )
 from kohakuterrarium.session.machines.told import note_told, restore_marks
 from kohakuterrarium.session.readonly.metadata import read_session_meta
@@ -102,7 +103,7 @@ def persist_remote_workspace_meta(
         store.meta.update(updates | given_to(store.meta, on_node, ends))
         note_told(store.meta, updates)
         if leaves_team:
-            store.meta[TEAM_KEY] = []
+            leave_team(store.meta)
         store.checkpoint()
         if push_index_update(store, index) is None:
             raise RuntimeError("session index update failed")

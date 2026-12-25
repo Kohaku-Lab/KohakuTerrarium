@@ -133,6 +133,7 @@ WORDS = {
     "Forked at event {event} → {path}\nResume with: kt resume {path}": (
         "已从事件 {event} 分支 → {path}\n用这个继续：kt resume {path}"
     ),
+    "Not in the fork: {names}. It says why.": ("分支里没有：{names}。原因写在分支里。"),
     # /btw, /channels, /jobs
     "Use --continue, --open, or --stop with a side conversation job ID": (
         "--continue、--open 或 --stop 后面要接旁支对话的任务编号"

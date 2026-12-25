@@ -376,11 +376,15 @@ Copy a session up to one place into a new one.
 - Body: `at_turn` with `agent` (default: the primary creature) and `branch` (the version of
   the turn, when it has several), or `at_event_id`; optional `name` and `mutate`
   (`{"kind", "args"}`).
-- Response: `{"session_id", "fork_point", "path", "name", "on_node"}`; the new session is opened by
-  `name`, on the machine `on_node` (empty for this one).
+- Response: `{"session_id", "fork_point", "path", "name", "on_node", "missing", "machines_missing"}`;
+  the new session is opened by `name`, on the machine `on_node` (empty for this one).
 - A team on several machines is copied as a whole: each part on its machine, up to the same moment.
-- A creature that joined after that place is not in the new session, nor are the channels it made.
   `at_event_id` counts in the session that is asked. The answer is about the copy of that one.
+- The new session has the team as it was at that place: who joined later is not in it, who left
+  later is, and channels, wiring, names and creators are those of then.
+- `missing` names creatures that were in the team then, or may have been, and are not in the new
+  session because the first one, from an older KT, does not know enough of them.
+  `machines_missing` names machines whose files of the team are gone. The new session says so too.
 - Status codes: `201`, `400` (no such place), `404`, `409` (a job runs across that place, or what
   another machine wrote last has not arrived here yet).
 

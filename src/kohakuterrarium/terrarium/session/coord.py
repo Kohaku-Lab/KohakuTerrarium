@@ -58,10 +58,12 @@ from kohakuterrarium.terrarium.session.split_name import (
 from kohakuterrarium.terrarium.session.successor import stage_successor
 from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.session.attach.service import attached_outputs
+from kohakuterrarium.session.machines.holder import TEAM_WAS_KEY
 from kohakuterrarium.session.store.identity import new_conversation_id
 from kohakuterrarium.session.store.owners import OWNERS_KEY, add_owners, owners_of
 from kohakuterrarium.session.store.records.guests import places_of
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.team.steps import BEFORE_KEY, graph_before
 from kohakuterrarium.terrarium.creature.naming import (
     is_renamed,
     pin_wiring,
@@ -96,6 +98,7 @@ _RESUMABLE_META_KEYS: tuple[str, ...] = (
     "viewer_default_agent",
     OWNERS_KEY,
     LEFT_KEY,
+    TEAM_WAS_KEY,
 )
 
 # Per source store, the id every copied event has in the new store.
@@ -481,6 +484,7 @@ def apply_merge(
         for gid, store in source_stores.items()
     }
     event_ids: EventIds = {}
+    before = graph_before(old_stores, changed)
     _flush_graph_outputs(engine, old_stores)
     owned = getattr(engine, "_owned_sessions", None)
     owned_source_gids = {
@@ -550,6 +554,7 @@ def apply_merge(
             _call_like(kept, named, metas.get(named.graph_id, {}))
         name_joined(kept, [m for gid, m in metas.items() if gid != named.graph_id])
         _refresh_graph_meta(engine, keep_gid, kept)
+        _begin_after(kept, before)
     except BaseException:
         prepared.abandon()
         raise
@@ -636,6 +641,7 @@ def apply_split(
         called.update(_shown_names(engine, gid))
     base = base_name(before, called)
     event_ids: list[EventIds] = []
+    whole = graph_before([parent])
     new_stores = (
         split_session_store(
             parent, [p for _, p in fresh], live, event_ids, _prepared(engine)
@@ -649,6 +655,7 @@ def apply_split(
         else:
             name_split_off(store, base, _shown_names(engine, gid))
         _refresh_meta_for_split_graph(engine, gid, store)
+        _begin_after(store, whole)
         engine._session_stores[gid] = store
     for (gid, _), store, copied in zip(fresh, new_stores, event_ids):
         _attach_store_to_graph(engine, gid, store, copied)
@@ -674,6 +681,11 @@ def apply_split(
         if reuse_gid is not None and parent_owned:
             owned.add(reuse_gid)
     _topo_leftovers.distribute_leftovers(engine, parent_gid, list(delta.new_graph_ids))
+
+
+def _begin_after(store: SessionStore, before: dict[str, Any]) -> None:
+    """Have a file that others were copied into say how the team was until then."""
+    store.state[BEFORE_KEY] = before
 
 
 def _meta_of(store: SessionStore) -> dict:

@@ -34,6 +34,11 @@ Concept primer: [history and compaction](../concepts/modules/history-and-compact
 | Do not save this one | | | `--no-session` |
 | Choose who writes the one-line summaries | Settings → **Behaviour** → **Advanced** → **Session summaries** | | |
 
+A branch is the team as it was at that moment. A creature you removed later is in it, with
+its conversation, channels and wiring; one that joined later is not. Without an event,
+`/fork` copies the team as it is now. A session from an older KT may not know enough of
+somebody who left: then the branch says who is missing.
+
 ## When a creature stops
 
 The end of its chat says which of these it is:

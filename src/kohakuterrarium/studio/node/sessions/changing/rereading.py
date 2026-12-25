@@ -21,10 +21,12 @@ from kohakuterrarium.studio.persistence.resume import resume_session
 from kohakuterrarium.studio.sessions.module_defaults import session_defaults
 from kohakuterrarium.terrarium.creature.host import _with_terrarium_plugin_defaults
 from kohakuterrarium.terrarium.creature.kept_inputs import has_input
+from kohakuterrarium.session.store.team.steps import note_step
 from kohakuterrarium.terrarium.graph.manifest import (
     GraphManifest,
     ManifestCreature,
     load_manifest,
+    manifest_to_dict,
     save_manifest,
 )
 from kohakuterrarium.terrarium.service.node.registry import node_op
@@ -172,7 +174,11 @@ def write_into(
         before = load_manifest(store)
         if not choices:
             manifest = replace(manifest, creatures=_unchosen(store, manifest))
-        save_manifest(store, replace(manifest, revision=before.revision + 1))
+        now = replace(manifest, revision=before.revision + 1)
+        note_step(
+            store, before.graph_id, manifest_to_dict(now), manifest_to_dict(before)
+        )
+        save_manifest(store, now)
         return before
     finally:
         store.close(update_status=False)

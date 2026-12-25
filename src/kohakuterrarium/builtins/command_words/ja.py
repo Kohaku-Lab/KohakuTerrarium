@@ -137,6 +137,9 @@ WORDS = {
     "Forked at event {event} → {path}\nResume with: kt resume {path}": (
         "イベント {event} で分岐しました → {path}\n再開：kt resume {path}"
     ),
+    "Not in the fork: {names}. It says why.": (
+        "分岐にいないもの：{names}。理由は分岐の中にあります。"
+    ),
     # /btw, /channels, /jobs
     "Use --continue, --open, or --stop with a side conversation job ID": (
         "--continue、--open、--stop の後にはサイド会話のジョブ ID を付けてください"

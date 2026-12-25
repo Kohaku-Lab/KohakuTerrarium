@@ -47,8 +47,8 @@ from kohakuterrarium.session.left_open import Unused
 from kohakuterrarium.session.machines.holder import (
     HOST_KEYS,
     MACHINE_KEYS,
-    TEAM_KEY,
     ends_left_by,
+    name_team,
     workers_of,
 )
 from kohakuterrarium.session.machines.parts import (
@@ -1043,7 +1043,7 @@ class SessionMirrorWriter:
         # Sessions being resumed, whose metadata does not name their worker yet.
         self._handed_to: dict[str, tuple[str, object]] = {}
         # The teams of sessions that have sent nothing yet.
-        self._teams: dict[str, list[dict[str, str]]] = {}
+        self._teams: dict[str, tuple[list[dict[str, str]], float | None]] = {}
         # Told of each part that is complete.
         self.on_part: Callable[[str], None] = lambda _part_id: None
         # Per session, the workers whose messages about it were refused.
@@ -1249,24 +1249,26 @@ class SessionMirrorWriter:
                 "session-sync: failed to close mirror store %r", session_id
             )
 
-    async def note_team(self, session_id: str, members: list[dict[str, str]]) -> None:
-        """Save the team of a session, empty for none.
+    async def note_team(
+        self, session_id: str, members: list[dict[str, str]], at: float | None = None
+    ) -> None:
+        """Save the team that a session is in since ``at``, empty for none.
 
         A file that is not open is closed again, and one that is missing is not made:
         it gets its team with the first message of its worker.
         """
         is_open = session_id in self._stores
         if not is_open and not self.path_of(session_id).exists():
-            self._teams[session_id] = members
+            self._teams[session_id] = members, at
             return
         self._teams.pop(session_id, None)
         store = self.store_for(session_id)
         if is_open:
-            await store.run(_set_team, store, members)
+            await store.run(name_team, store.meta, members, at)
             return
         # Without a pause, in which a message of the worker could begin to use it.
         try:
-            _set_team(store, members)
+            name_team(store.meta, members, at)
         finally:
             self.release(session_id)
 
@@ -1347,7 +1349,7 @@ class SessionMirrorWriter:
             if sender and session_id not in self._saved_paths:
                 store.meta.setdefault("on_node", sender)
             if (team := self._teams.pop(session_id, None)) is not None:
-                _set_team(store, team)
+                name_team(store.meta, *team)
             if isinstance(kept := body.get(_KEPT), dict):
                 kept = {k: v for k, v in kept.items() if k not in _OWN_META}
                 kept |= self._times_here(store, kept, sender)
@@ -1701,13 +1703,6 @@ def _write_waiting(store: SessionStore, waiting: deque) -> None:
         events = [waiting.popleft() for _ in range(count)]
         store.append_together(events)
         keep_from_events(store, [{**data, "type": kind} for _, kind, data in events])
-
-
-def _set_team(store: SessionStore, members: list[dict[str, str]]) -> None:
-    if members:
-        store.meta[TEAM_KEY] = members
-    else:
-        store.meta.pop(TEAM_KEY, None)
 
 
 def _is_file_name(session_id: Any) -> bool:

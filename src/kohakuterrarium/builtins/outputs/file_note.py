@@ -52,6 +52,12 @@ ALONE = (
 NOT_OPENED = "The creature did not get to hear or see {names}: the computer it runs on has nothing that opens it."
 NOT_OPENED_BY = "The sub-agent {agent} did not get to hear or see {names}: the computer it runs on has nothing that opens it."
 
+NOT_KNOWN = "Not in this branch: {names}. They were in the team at that moment, but the first session does not know how they were set up."
+LEFT_SOMETIME = "Not in this branch: {names}. They left the team, and the first session does not know when."
+FILES_GONE = (
+    "Not in this branch: what the team had on {machines}. The files of that are gone."
+)
+
 LITTLE_ROOM = "{program} gives {model} only {room} tokens of context. KT leaves out what does not fit, so the creature knows less at a time. This gives it more: {setting}"
 LESS_ROOM = "{program} gives {model} only {room} of the {most} tokens of context it can have. KT leaves out what does not fit, so the creature knows less at a time. This gives it more: {setting}"
 AS_TEXT = "{model} takes no tool calls where it runs, so KT has it write them as text. That works less well than with a model that takes them."
@@ -119,6 +125,15 @@ def _without_key(note: dict) -> str:
         key=note["key"],
         command=note["command"],
     )
+
+
+def _not_in_branch(note: Mapping[str, Any]) -> Iterator[str]:
+    if were := note.get("were"):
+        yield say(NOT_KNOWN, names=", ".join(were))
+    if maybe := note.get("maybe"):
+        yield say(LEFT_SOMETIME, names=", ".join(maybe))
+    if machines := note.get("machines"):
+        yield say(FILES_GONE, machines=", ".join(machines))
 
 
 def _left_out(note: Mapping[str, Any]) -> Iterator[str]:
@@ -203,6 +218,8 @@ def file_note_line(note: Mapping[str, Any]) -> str:
                     or "",
                 )
             ]
+        case "not_in_branch":
+            said = [*_not_in_branch(note)]
         case "folder_gone":
             said = [
                 say(

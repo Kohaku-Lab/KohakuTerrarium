@@ -43,6 +43,11 @@ from kohakuterrarium.session.store.records.snapshot import (
     saved_agents,
 )
 from kohakuterrarium.session.store.records.state_rows import is_of_one_file
+from kohakuterrarium.session.store.team.steps import (
+    ROWS as TEAM_ROWS,
+    STEP_PREFIX,
+    renamed_step,
+)
 from kohakuterrarium.session.vault.io import (
     READ_CHUNK,
     key_text,
@@ -89,6 +94,7 @@ _UNOWNED_PREFIXES = (
     ROW_PREFIX,
     READ_PREFIX,
     DECIDED_PREFIX,
+    *TEAM_ROWS,
 )
 
 
@@ -293,6 +299,8 @@ def _copy_state(
                 value = remap_state(after[1:], value, ids)
             if target != name and after == ":triggers" and isinstance(value, list):
                 value = [retarget_trigger(item, name, target) for item in value]
+        elif key.startswith(STEP_PREFIX):
+            value = renamed_step(value, renames)
         rows[key] = value
     if rows:
         dst.state.put_many(list(rows.items()))

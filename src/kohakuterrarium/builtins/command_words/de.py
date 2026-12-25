@@ -159,6 +159,9 @@ WORDS = {
     "Forked at event {event} → {path}\nResume with: kt resume {path}": (
         "Bei Ereignis {event} abgezweigt → {path}\nFortsetzen mit: kt resume {path}"
     ),
+    "Not in the fork: {names}. It says why.": (
+        "Nicht in der Abzweigung: {names}. Warum, steht in ihr."
+    ),
     # /btw, /channels, /jobs
     "Use --continue, --open, or --stop with a side conversation job ID": (
         "Nach --continue, --open oder --stop gehört die Aufgaben-ID eines Nebengesprächs"
