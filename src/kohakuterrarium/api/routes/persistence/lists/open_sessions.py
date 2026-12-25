@@ -38,8 +38,8 @@ from kohakuterrarium.laboratory.node.apart.keeper import NodeStoppedError
 from kohakuterrarium.session.files import lasting_path, session_key
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.staged import sent_name
-from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.node.sessions.letting_go import let_go
+from kohakuterrarium.studio.persistence.ended import end_saved
 from kohakuterrarium.studio.persistence.given_names import show_given
 from kohakuterrarium.studio.persistence.live import live_facts
 from kohakuterrarium.studio.persistence.one_resume import one_end
@@ -58,7 +58,6 @@ from kohakuterrarium.studio.persistence.session_index.folding import PARTS
 from kohakuterrarium.studio.persistence.session_index.refresh import reconcile_guarded
 from kohakuterrarium.studio.persistence.session_index.store import SessionIndex
 from kohakuterrarium.studio.persistence.store import resolve_session_path_in
-from kohakuterrarium.studio.persistence.teams import parts_of
 from kohakuterrarium.studio.persistence.viewer.paths import (
     normalize_session_stem,
     resolve_session_path,
@@ -69,7 +68,6 @@ from kohakuterrarium.studio.sessions.cluster.fold import (
     home_member,
     naming_member,
 )
-from kohakuterrarium.studio.sessions.live.registry import live_sessions
 from kohakuterrarium.studio.sessions.live.tracking import kept_by
 from kohakuterrarium.terrarium.multi_node.channels import cluster_members_for
 from kohakuterrarium.terrarium.multi_node.clocks import clock_ahead, times_here
@@ -297,41 +295,6 @@ def _dormant_row(
     }
 
 
-def _end_saved_conversation(path: Path, session_dir: Path) -> None:
-    """End every part of the session's team, rolling back partial marker writes.
-
-    None of them comes back by itself any more.
-    """
-    parts = parts_of(
-        path, lambda name: resolve_session_path(name, session_dir, partial=False)
-    )
-    updated: list[tuple[Path, bool, str]] = []
-    try:
-        for member_path in [part.path for part in parts if part.path]:
-            store = SessionStore(member_path)
-            try:
-                original_open = bool(store.meta.get("conversation_open"))
-                original_status = str(store.meta.get("status") or "running")
-                updated.append((member_path, original_open, original_status))
-                store.set_conversation_open(False)
-                store.update_status("completed")
-                store.checkpoint()
-            finally:
-                store.close(update_status=False)
-    except Exception:
-        for member_path, original_open, original_status in reversed(updated):
-            store = SessionStore(member_path)
-            try:
-                store.set_conversation_open(original_open)
-                store.update_status(original_status)
-                store.checkpoint()
-            finally:
-                store.close(update_status=False)
-        raise
-    for member_path, _open, _status in updated:
-        live_sessions().remove(member_path)
-
-
 def build_open_session_rows(
     service: TerrariumService, session_dir: Path, facts: dict[str, dict[str, Any]]
 ) -> list[dict[str, Any]]:
@@ -486,7 +449,11 @@ async def end_open_conversation(
         path = resolve_session_path_in(saved_name, session_dir=session_dir)
         if path is None:
             raise HTTPException(status_code=404, detail="saved conversation not found")
-        await asyncio.to_thread(_end_saved_conversation, path, session_dir)
+        await asyncio.to_thread(
+            end_saved,
+            path,
+            lambda name: resolve_session_path(name, session_dir, partial=False),
+        )
         parts = {str(part["name"]) for part in row.get("parts") or ()}
         record_of(service).returns.settle_graphs({saved_name, *parts})
         await run_in_persistence_executor(_look_again, session_dir)

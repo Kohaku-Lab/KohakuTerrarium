@@ -68,3 +68,22 @@ def test_everything_the_user_said_and_nothing_else_is_signed(tmp_path):
     senders = [row["sender"] for row in store.get_channel_messages("room")]
     assert senders == ["mira", "moss", "user"]
     store.close()
+
+
+@pytest.mark.parametrize(
+    "kind, event, is_named",
+    [
+        ("tool_result", {"error": "no", "output": ""}, True),
+        ("tool_result", {"error": "no", "written_by": "ada"}, True),
+        ("tool_result", {"output": "ok", "final_state": "done"}, False),
+        ("subagent_result", {"interrupted": True}, True),
+        ("subagent_result", {"output": "ok"}, False),
+        ("subagent_tool", {"activity": "tool_error", "detail": "no"}, True),
+        ("subagent_tool", {"activity": "tool_done", "detail": "ok"}, False),
+    ],
+)
+def test_a_call_that_did_not_end_well_says_who_was_its_user(kind, event, is_named):
+    """They may have refused or stopped it."""
+    event = {"type": kind, "job_id": "j", **event}
+    named = event | {"written_by": event.get("written_by", "mira")}
+    assert named_event(event, "mira") == (named if is_named else event)
