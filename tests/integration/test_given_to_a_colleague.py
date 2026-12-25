@@ -30,6 +30,8 @@ from kohakuterrarium.bootstrap import agent_init, llm as bootstrap_llm
 from kohakuterrarium.builtins.ktui import shell
 from kohakuterrarium.builtins.ktui.servers import let_in
 from kohakuterrarium.cli import main
+from kohakuterrarium.core.config.foreign.parts import wider_part
+from kohakuterrarium.session.own.seals import seal
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.engine.cli import ktui_remote
 from kohakuterrarium.testing.llm import ScriptedLLM
@@ -340,7 +342,7 @@ def _said_of(store):
 
 def _file_of(server, who, session):
     """The file of a session of an account."""
-    (file,) = user_session_dir(server.ids[who]).glob(f"{session}.kohakutr*[0-9r]")
+    (file,) = user_session_dir(server.ids[who]).glob(f"{session}.kohakut*[0-9r]")
     return file
 
 
@@ -355,7 +357,18 @@ def _standing(client, live):
     }
 
 
-def test_a_copy_does_what_its_giver_chose_only_when_told(server, tmp_path):
+def _sealed_for_nobody(path):
+    """Have the file at ``path`` say what an earlier KT, without owners, said in it."""
+    with contextlib.closing(SessionStore(path)) as store:
+        options = store.state["alice:plugin_options"]["permgate"]
+        known = dict(store.meta["own_parts"])
+        del known[wider_part("permgate", "alice", options).fingerprint]
+        known[wider_part("permgate", "", options).fingerprint] = []
+        store.meta["own_parts"] = {one: [seal(one, owner=None)] for one in known}
+
+
+def _unguarded(server, tmp_path):
+    """Mia's session with a program, her sandbox off and fewer questions; its name."""
     folder = tmp_path / "home"
     folder.mkdir()
     guarded = CREATURE + "plugins:\n  - {name: sandbox}\n"
@@ -366,37 +379,52 @@ def test_a_copy_does_what_its_giver_chose_only_when_told(server, tmp_path):
     base = f"/api/sessions/{made['session_id']}/creatures/{made['agent_id']}"
     off = f"{base}/modules/plugin/sandbox/toggle"
     _ok(server.mia.post(off, json={"enabled": False}))
+    fewer = {"values": {"allowlist": ["write"]}}
+    _ok(server.mia.put(f"{base}/modules/plugin/permgate/options", json=fewer))
     _ok(server.mia.post(f"{base}/chat", json={"message": "hello"}))
     _ok(server.mia.delete(f"/api/sessions/active/{made['session_id']}"))
     (session,) = _saved(server.mia)
+    return session
 
-    def resumed(client, name):
-        live = _ok(client.post(f"/api/sessions/{name}/resume"))["instance_id"]
-        return live, _standing(client, live)
 
-    live, left = resumed(server.mia, session)
+def _resumed(client, name):
+    """The session as it runs, and what is left out of it."""
+    live = _ok(client.post(f"/api/sessions/{name}/resume"))["instance_id"]
+    return live, _standing(client, live)
+
+
+@pytest.mark.parametrize("earlier", [False, True], ids=["now", "before an update"])
+def test_a_copy_does_what_its_giver_chose_only_when_told(server, tmp_path, earlier):
+    session = _unguarded(server, tmp_path)
+    if earlier:
+        _sealed_for_nobody(_file_of(server, "mia", session))
+    live, left = _resumed(server.mia, session)
     assert left == set()
     _ok(server.mia.delete(f"/api/sessions/active/{live}"))
 
     # What she chose waits for the one permission of whoever has the copy.
     _ok(server.mia.post(f"/api/sessions/{session}/give", json={"to": "tom"}))
     (copy,) = _saved(server.tom)
-    waits = {("guard_off", "sandbox"), ("mcp_server", "notes")}
-    live, left = resumed(server.tom, copy)
+    waits = {
+        ("guard_off", "sandbox"),
+        ("guard_options", "permgate"),
+        ("mcp_server", "notes"),
+    }
+    live, left = _resumed(server.tom, copy)
     assert left == waits
     used = _ok(server.tom.post(f"/api/sessions/active/{live}/use-all-parts"))
     live = used["session_id"]
     assert _standing(server.tom, live) == set()
     _ok(server.tom.delete(f"/api/sessions/active/{live}"))
-    live, left = resumed(server.tom, copy)
+    live, left = _resumed(server.tom, copy)
     assert left == set()
     _ok(server.tom.delete(f"/api/sessions/active/{live}"))
 
     # Given back, it is a copy of somebody else for her; her own stays as it was.
     _ok(server.tom.post(f"/api/sessions/{copy}/give", json={"to": "mia"}))
     (back,) = _saved(server.mia).keys() - {session}
-    assert resumed(server.mia, back)[1] == waits
-    assert resumed(server.mia, session)[1] == set()
+    assert _resumed(server.mia, back)[1] == waits
+    assert _resumed(server.mia, session)[1] == set()
 
 
 def test_a_pearl_tells_its_giver_what_stayed(server, tmp_path):

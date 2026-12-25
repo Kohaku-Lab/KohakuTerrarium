@@ -5,7 +5,8 @@ start of a KT that seals: the session files that are there then are its own.
 
 A seal also says whose it is. The sessions of an account lie in its own folder,
 ``users/<number>`` of the KT home; every other session is of the owner of the KT, whose
-number is empty.
+number is empty. A seal of an earlier KT names nobody and counts for whoever the session
+belongs to.
 """
 
 import hashlib
@@ -65,9 +66,12 @@ def whose(path: str | Path) -> str:
     return number if _NUMBER.fullmatch(number) else ""
 
 
-def seal(fingerprint: str, *, owner: str = "", limited: bool = False) -> str:
-    """What this KT writes for ``owner`` beside the fingerprint of a part that it ran."""
-    under = f"{_LIMITED if limited else ''}{f'@{owner}' if owner else ''}"
+def seal(fingerprint: str, *, owner: str | None = "", limited: bool = False) -> str:
+    """What this KT writes for ``owner`` beside the fingerprint of a part that it ran.
+
+    With None it names nobody, as an earlier KT wrote it.
+    """
+    under = f"{_LIMITED if limited else ''}{'' if owner is None else f'@{owner}'}"
     said = f"{under}:{fingerprint}".encode()
     with _lock:
         key = bytes.fromhex(_known()["key"])
@@ -84,7 +88,9 @@ def is_sealed(
     given = {one for one in seals if isinstance(one, str)} if _is_list(seals) else set()
     kinds = (False, True) if limited else (False,)
     return bool(given) and any(
-        seal(fingerprint, owner=owner, limited=one) in given for one in kinds
+        seal(fingerprint, owner=who, limited=one) in given
+        for who in (owner, None)
+        for one in kinds
     )
 
 

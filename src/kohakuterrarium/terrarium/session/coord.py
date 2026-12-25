@@ -267,7 +267,9 @@ def _join_parts(
     With one from elsewhere in it, it is one from elsewhere too.
     """
     for source in sources:
-        share_seals(source, store, renamed_guards(sources, renames.get(source, {})))
+        share_seals(
+            source, store, renamed_guards(source, sources, renames.get(source, {}))
+        )
     if not all(is_from_here(source) for source in sources):
         comes_from_elsewhere(store)
 
