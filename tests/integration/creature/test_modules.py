@@ -3460,8 +3460,9 @@ class TestModulesIntegration:
                     timeout=10,
                 )
 
-                totals = ann.agent.session_store.token_usage(
-                    "ann", include_subagents=True
+                store = ann.agent.session_store
+                totals = await store.run(
+                    store.token_usage, "ann", include_subagents=True
                 )
                 own = [
                     usage["total_tokens"]
