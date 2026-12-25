@@ -57,7 +57,7 @@ final class Look {
     void setGround(String colour) {
         try {
             said = Color.parseColor(colour) | 0xFF000000;
-        } catch (IllegalArgumentException | NullPointerException e) {
+        } catch (RuntimeException e) {
             return;
         }
         kept.edit().putInt("ground", said).putBoolean("night", night).apply();

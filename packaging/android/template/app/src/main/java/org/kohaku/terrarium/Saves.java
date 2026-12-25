@@ -124,9 +124,9 @@ final class Saves {
     void url(String address, String name, String disposition, String type) {
         try {
             if (address.startsWith("data:")) {
-                worker.execute(() -> decode(address, name));
+                later(name, () -> decode(address, name));
             } else if (places.isPhone(address) || orElse(name, disposition).isEmpty()) {
-                worker.execute(() -> fetch(address, name));
+                later(orElse(name, lastOf(address)), () -> fetch(address, name));
             } else if (!Places.originOf(address).isEmpty()) {
                 enqueue(address, orElse(name, nameIn(disposition), lastOf(address)), type);
             } else {
@@ -137,31 +137,44 @@ final class Saves {
         }
     }
 
-    private void decode(String address, String name) {
+    private interface Work {
+        void run() throws IOException;
+    }
+
+    /** Do ``task`` in the worker; what goes wrong there is told and does not end the app. */
+    private void later(String name, Work task) {
+        worker.execute(() -> {
+            try {
+                task.run();
+            } catch (IOException | RuntimeException | OutOfMemoryError e) {
+                failed(name, e);
+            }
+        });
+    }
+
+    private void decode(String address, String name) throws IOException {
         int comma = address.indexOf(',');
-        String head = comma < 0 ? "" : address.substring("data:".length(), comma);
+        if (comma < 0) throw new IOException("a data address without data");
+        String head = address.substring("data:".length(), comma);
         String body = address.substring(comma + 1);
         byte[] bytes = head.endsWith(";base64")
-            ? Base64.decode(Uri.decode(body), Base64.DEFAULT)
+            // Android's own decoder leaves out what is no base64 and would save the rest.
+            ? java.util.Base64.getDecoder().decode(Uri.decode(body).replaceAll("\\s", ""))
             : Uri.decode(body).getBytes(StandardCharsets.UTF_8);
         write(name, head.split(";")[0], new ByteArrayInputStream(bytes));
     }
 
-    private void fetch(String address, String name) {
-        try {
-            HttpURLConnection answer = (HttpURLConnection) new URL(address).openConnection();
-            String cookies = CookieManager.getInstance().getCookie(address);
-            if (cookies != null) answer.setRequestProperty("Cookie", cookies);
-            try (InputStream from = answer.getInputStream()) {
-                String said = nameIn(answer.getHeaderField("Content-Disposition"));
-                String kept = orElse(name, said, lastOf(address));
-                if (!places.isPhone(address)) tell("file_saving", kept);
-                write(kept, answer.getContentType(), from);
-            } finally {
-                answer.disconnect();
-            }
-        } catch (IOException | RuntimeException e) {
-            failed(orElse(name, lastOf(address)), e);
+    private void fetch(String address, String name) throws IOException {
+        HttpURLConnection answer = (HttpURLConnection) new URL(address).openConnection();
+        String cookies = CookieManager.getInstance().getCookie(address);
+        if (cookies != null) answer.setRequestProperty("Cookie", cookies);
+        try (InputStream from = answer.getInputStream()) {
+            String said = nameIn(answer.getHeaderField("Content-Disposition"));
+            String kept = orElse(name, said, lastOf(address));
+            if (!places.isPhone(address)) tell("file_saving", kept);
+            write(kept, answer.getContentType(), from);
+        } finally {
+            answer.disconnect();
         }
     }
 
@@ -253,8 +266,12 @@ final class Saves {
             } catch (IOException e) {
                 Log.i(TAG, "not closed: " + e);
             }
-            if (row != null) context.getContentResolver().delete(row, null, null);
-            if (file != null) file.delete();
+            try {
+                if (row != null) context.getContentResolver().delete(row, null, null);
+                if (file != null) file.delete();
+            } catch (RuntimeException e) {
+                Log.i(TAG, "not removed: " + e);
+            }
         }
 
         /** What Android calls it; a second file of one name gets a number. */
@@ -321,8 +338,8 @@ final class Saves {
     }
 
     private static String lastOf(String address) {
-        String part = Uri.parse(address).isHierarchical()
-            ? Uri.parse(address).getLastPathSegment() : "";
+        if (address == null || !Uri.parse(address).isHierarchical()) return "";
+        String part = Uri.parse(address).getLastPathSegment();
         return part == null ? "" : part;
     }
 
@@ -331,7 +348,7 @@ final class Saves {
         return "";
     }
 
-    private void failed(String name, Exception why) {
+    private void failed(String name, Throwable why) {
         Log.w(TAG, "a file was not saved", why);
         tell("file_not_saved", plain(name, ""));
     }

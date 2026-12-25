@@ -1,8 +1,8 @@
 /**
  * Hands what the page in `win` saves to the KT app of a phone, whose browser view saves
  * nothing itself (`packaging/android`, `Saves`): a click on a link with `download`, and one
- * from code on a link that is in no page. Elsewhere it does nothing. For a link without a
- * name the server says what the file is called.
+ * from code on a link that is in no page. Elsewhere it does nothing, and neither for a link
+ * to another server. For a link without a name the server says what the file is called.
  *
  * The frame of an app takes this function as text, so it uses nothing from around it.
  */
@@ -46,11 +46,16 @@ export function savesToPhone(win) {
     }
   }
 
+  /** Whether `link` leads to data, or to the server the page is from. */
+  const own = (link) =>
+    link.protocol === "data:" ||
+    (/^https?:$/.test(link.protocol) && link.origin === new URL(document.baseURI).origin)
+
   /** Whether the app takes what `link` leads to. */
   function save(link) {
     const blob = made.get(link.href)
     if (blob) void give(blob, link.download)
-    else if (/^(https?|data):/i.test(link.href)) app.saveUrl(link.href, link.download)
+    else if (own(link)) app.saveUrl(link.href, link.download)
     else return false
     return true
   }

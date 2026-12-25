@@ -661,10 +661,18 @@ public class MainActivity extends Activity {
             saves.end(id, whole);
         }
 
+        /**
+         * Data, or a file of the KohakuTerrarium on the page.  Every frame can call this, and
+         * the file is fetched with the logins of the user: no other address is taken.
+         */
         @JavascriptInterface
         public void saveUrl(String address, String name) {
             mainHandler.post(() -> {
-                if (!destroyed) saves.url(address, name, "", "");
+                if (destroyed || address == null) return;
+                String from = Places.originOf(address);
+                boolean ofPage = !from.isEmpty() && from.equals(Places.originOf(webView.getUrl()));
+                if (address.startsWith("data:") || ofPage) saves.url(address, name, "", "");
+                else Log.w(TAG, "not a file of the page: " + from);
             });
         }
 

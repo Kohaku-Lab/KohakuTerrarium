@@ -31,6 +31,7 @@ function pageIn(app) {
   win.URL.createObjectURL = () => `blob:kt/${(made += 1)}`
   win.URL.revokeObjectURL = () => {}
   win.KohakuBridge = app
+  win.document.head.innerHTML = '<base href="https://kt.example/">'
   // The frame of an app gets the function as text.
   new Function(`return ${savesToPhone}`)()(win)
   const browserSaves = vi.fn((event) => event.preventDefault())
@@ -67,7 +68,7 @@ it("ends a file that the phone has no room for", async () => {
   await vi.waitFor(() => expect(app.kept.files).toEqual({ "a.txt": null }))
 })
 
-it("gives the app the address of a file, and leaves an ordinary link alone", () => {
+it("gives the app the address of a file, and leaves an ordinary link and another server alone", () => {
   const app = phone()
   const { save, browserSaves } = pageIn(app)
   save("https://kt.example/a", "", false)
@@ -75,7 +76,8 @@ it("gives the app the address of a file, and leaves an ordinary link alone", () 
   save("data:text/plain,hi", "c.txt", true)
   expect(browserSaves).not.toHaveBeenCalled()
   save("https://kt.example/page", null, true)
-  expect(browserSaves).toHaveBeenCalledOnce()
+  save("https://elsewhere.example/d", "d", true)
+  expect(browserSaves).toHaveBeenCalledTimes(2)
   expect(app.kept.urls).toEqual([
     ["https://kt.example/a", ""],
     ["https://kt.example/b", "b.md"],

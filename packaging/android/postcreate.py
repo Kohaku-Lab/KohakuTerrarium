@@ -33,7 +33,8 @@ It:
      into the generated tree's same path.
      and the files of ``template/app/src/main/res/`` over the generated ones.
   2. Copies the ``lib*.so`` of ``bin/`` into ``jniLibs`` and the rest into
-     ``build/.../app/src/main/assets/sandbox/bin/``.
+     ``build/.../app/src/main/assets/sandbox/bin/``, and KT's own licence
+     into ``assets/``.
   3. Removes Briefcase's default placeholder Activity (it ships
      ``org.beeware.android.MainActivity``; we use our own).
   4. Patches the generated ``AndroidManifest.xml`` so the launcher
@@ -115,6 +116,7 @@ def main(argv: list[str] | None = None) -> int:
     rc |= copy_sandbox_jni_libs(args.sandbox, gen, args.skip_sandbox_check)
     rc |= copy_sandbox_assets(args.sandbox, gen, args.skip_sandbox_check)
     rc |= check_licences(args.sandbox)
+    rc |= copy_own_licence(gen)
     rc |= build_pure_wheels(gen)
     rc |= patch_android_requirements(gen)
     rc |= patch_launcher_activity(gen)
@@ -808,6 +810,15 @@ def patch_launcher_activity(generated: Path) -> int:
 
     manifest.write_text(text, encoding="utf-8")
     print(f"  manifest  launcher activity -> {OUR_PACKAGE}.MainActivity")
+    return 0
+
+
+def copy_own_licence(generated: Path) -> int:
+    """Put KT's own licence in the assets: Briefcase leaves it out of the package."""
+    assets = generated / "src" / "main" / "assets"
+    assets.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(REPO_ROOT / "LICENSE", assets / "LICENSE")
+    print("  asset  LICENSE")
     return 0
 
 

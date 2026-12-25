@@ -72,6 +72,7 @@ def test_the_project_gets_our_activity_and_the_programs_of_the_sandbox(project):
     manifest = (main / "AndroidManifest.xml").read_text(encoding="utf-8")
     assert 'android:name="org.kohaku.terrarium.MainActivity"' in manifest
     assert '".MainActivity"' not in manifest
+    assert (main / "assets" / "LICENSE").read_bytes() == (ROOT / "LICENSE").read_bytes()
     # The page stays when the phone turns dark or is turned.
     changes = re.search(r'android:configChanges="([^"]*)"', manifest)[1].split("|")
     assert {"uiMode", "orientation", "screenSize", "keyboardHidden"} <= set(changes)
