@@ -63,8 +63,8 @@ curl http://你的區網IP:8001/api/auth/capabilities
 
 ```bash
 kt admin set-host-token
-# host_token saved (length 64 chars).
-# written to: /home/you/.kohakuterrarium/config.toml
+# host_token 已儲存（64 個字元）。
+# 寫在 /home/you/.kohakuterrarium/config.toml
 ```
 
 這會產生 32 個隨機位元組，寫進 `config.toml` 的 `[auth] host_token`。
@@ -132,7 +132,8 @@ kt serve restart             # 已經連上的會斷線，要用新的權杖
 
 ```bash
 kt admin set-admin-token
-# admin_token saved (length 64 chars).
+# admin_token 已儲存（64 個字元）。
+# 寫在 /home/you/.kohakuterrarium/config.toml
 ```
 
 重新啟動伺服器。
@@ -209,9 +210,9 @@ loopback_bypass = false         # 前面有反向代理時才要
 
 ```bash
 kt admin users add operator --role admin
-# Password: ************
-# Confirm password: ************
-# user created: id=1 username=operator role=admin kind=-
+# 密碼：************
+# 再輸入一次密碼：************
+# 已建立帳號 operator（id 1，角色 admin，類型 -）。
 ```
 
 帳號存在 `~/.kohakuterrarium/auth.db`（SQLite，密碼以 bcrypt 雜湊）。
@@ -224,9 +225,10 @@ kt admin users add operator --role admin
 
 ```bash
 kt admin invitations create --role user --expires-in-hours 168
-# invitation created (id=1, role=user, kind=trusted):
-#   token: 9f3a8b7e2c1d4f5a6b9c8e7d2f1a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a
-#   expires_at: 2026-05-29T12:00:00+00:00
+# 已建立邀請 1（角色 user，類型 trusted）。
+#   token:  9f3a8b7e2c1d4f5a6b9c8e7d2f1a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a
+#   有效到: 2026-05-29 12:00
+# 把 token 交給對方：可以用來註冊一個帳號。
 ```
 
 把每一份邀請用安全的方式交給那個人。每份只能用一次，也可以設定期限。
@@ -313,8 +315,8 @@ kt admin migrate --from-shared-state --to-user operator
 
 ```bash
 kt admin users disable alice
-#   (dropped 2 active session(s))
-# user 'alice' disabled
+# 已在 2 台裝置上登出。
+# alice 不能再登入了。
 ```
 
 他會馬上被登出，之後也登入不了，直到你執行 `kt admin users enable alice`。
@@ -325,8 +327,8 @@ kt admin users disable alice
 
 ```bash
 kt admin users delete alice --yes
-# user 'alice' deleted (id=2).
-# note: per-user dir /home/you/.kohakuterrarium/users/2 kept (rm -rf to discard the user's sessions / prefs).
+# 已刪除帳號 alice。
+# 它的工作階段和設定還在 /home/you/.kohakuterrarium/users/2。沒有人需要的話，可以刪掉這個資料夾。
 ```
 
 他的檔案**不會**一起刪掉。不想留的話，自己把那個資料夾刪除。
@@ -346,21 +348,21 @@ kt admin users demote alice   # alice → 普通使用者
 
 ```bash
 kt admin users list
-# ID    USERNAME                  ROLE      ACTIVE    LAST_LOGIN                        KIND
-# ----------------------------------------------------------------------------------------------------
-# 1     operator                  admin     yes       2026-05-22T14:32:01+00:00         -
-# 2     alice                     user      yes       2026-05-22T13:50:11+00:00         trusted
-# 3     bob                       user      no        -                                 limited
+# id  名稱      角色   能登入  上次登入          種類
+# --  --------  -----  ------  ----------------  -------
+# 1   operator  admin  是      2026-05-22 14:32  -
+# 2   alice     user   是      2026-05-22 13:50  trusted
+# 3   bob       user   否      -                 limited
 ```
 
 ### 重設密碼（管理員）
 
 ```bash
 kt admin users reset-password alice
-# New password: ************
-# Confirm password: ************
-#   (dropped 1 active session(s))
-# user 'alice' has a new password
+# 新密碼：************
+# 再輸入一次密碼：************
+# 已在一台裝置上登出。
+# alice 的密碼已更新。
 ```
 
 帳號與工作階段都保留；這個人需要重新登入。

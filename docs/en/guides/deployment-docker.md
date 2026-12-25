@@ -320,7 +320,7 @@ frontend's connection state machine discovers what's enabled.
 ## Troubleshooting
 
 - **A worker is missing** from `/api/nodes` → check the worker
-  container logs for `lab-client: missing required configuration`
+  container logs for `This worker lacks:`
   (no token) or `connection refused` (wrong `KT_HOST_URL`).
 - **Host logs show repeated `rejecting client: auth failed`** → worker tokens diverge
   from the host's. Re-generate, re-distribute the file secret.

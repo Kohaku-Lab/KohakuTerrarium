@@ -305,7 +305,7 @@ AIO 映像檔內建的 worker 會等到有管理員之後再連線，並歸該�
 
 ## 故障排除
 
-- **worker 一直沒有出現** → 看 worker 容器的日誌。`lab-client: missing required configuration` 是少了權杖或位址；`connection refused` 是 `KT_HOST_URL` 寫錯了。
+- **worker 一直沒有出現** → 看 worker 容器的日誌。`This worker lacks:` 是少了權杖或位址；`connection refused` 是 `KT_HOST_URL` 寫錯了。
 - **主機的日誌一直出現 `rejecting client: auth failed`** → worker 的權杖和主機的不一樣。重新產生一個，兩邊都換掉。
 - **`/healthz` 回 200，`/readyz` 卻回 503** → worker 要連的連接埠還沒打開。等一下，或看主機的日誌。
 - **瀏覽器的每個請求都是 401** → 設了主機權杖，但這個瀏覽器還沒有輸入。打開網頁時會要求你輸入；自己寫的程式要送 `Authorization: Bearer`。
