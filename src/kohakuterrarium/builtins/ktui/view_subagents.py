@@ -29,6 +29,7 @@ class SubagentCells:
         self, job_id: str, name: str, task: str, background: bool
     ) -> None:
         self._assistant_end()
+        self._status_label()
         if background:
             self._notice(
                 say(
