@@ -73,6 +73,8 @@ def test_an_agent_is_invited_from_a_session_in_ktui_itself(
 
     async def asks_for_an_agent(screen: Screen) -> None:
         await screen.type("/invite")
+        await screen.shows("Into this session")
+        screen.app.inject({"key": "enter"})
         await screen.shows("Go on there", "kt attach comes back")
         screen.app.inject({"key": "enter"})
 

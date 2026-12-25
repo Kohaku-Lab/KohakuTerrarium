@@ -69,6 +69,7 @@ from kohakuterrarium.session.output.text_buffer import (
     record_cut_off_texts,
 )
 from kohakuterrarium.session.named import NAME_BY_KEY, named_by_user
+from kohakuterrarium.session.own.copies import KNOWN_KEY, known_to_tell, sealed_here
 from kohakuterrarium.session.path_list import PathList
 from kohakuterrarium.session.run_state import LIFECYCLE_KEY, read_lifecycle, stop_reason
 from kohakuterrarium.session.state_sync.receive import StateReceiver
@@ -949,13 +950,15 @@ async def announce_copy(
     """
     meta = await asyncio.to_thread(read_session_meta, path)
     meta.pop(SUCCESSOR_KEY, None)
-    body = {"session_id": session_id, "meta": json_safe(meta | dict(changes))}
+    meta |= known_to_tell(meta, path) | dict(changes)
+    body = {"session_id": session_id, "meta": json_safe(meta)}
     await node.notify(to_node="_host", namespace=NAMESPACE, type="meta", body=body)
 
 
 def _told_meta(store: SessionStore) -> dict[str, Any]:
-    """The metadata of a session, and what is chosen for its creatures."""
-    return store.load_meta() | _choices(store)
+    """The metadata of a session, what is chosen for its creatures and what is known."""
+    meta = store.load_meta()
+    return meta | _choices(store) | known_to_tell(meta, store.path)
 
 
 def _choices(store: SessionStore) -> dict[str, Any]:
@@ -1337,6 +1340,7 @@ class SessionMirrorWriter:
             return None
         meta = {key: value for key, value in meta.items() if key not in _OWN_META}
         views, settings = meta.pop(_VIEWS_KEY, None), meta.pop(_SETTINGS_KEY, None)
+        known = meta.pop(KNOWN_KEY, None)
         # The end of a session whose copy was deleted does not bring it back.
         if body.get("last") and not self.path_of(session_id).exists():
             return None
@@ -1354,7 +1358,9 @@ class SessionMirrorWriter:
                 kept = {k: v for k, v in kept.items() if k not in _OWN_META}
                 kept |= self._times_here(store, kept, sender)
                 chosen = kept.pop(_VIEWS_KEY, None), kept.pop(_SETTINGS_KEY, None)
+                known = kept.pop(KNOWN_KEY, known)
                 meta = take_news(store, kept, *chosen) | meta
+            meta |= sealed_here(store, meta, known)
             if named_by_user(store.meta) and not named_by_user(meta):
                 # A person gave it that name here, while its machine knew nothing of it.
                 meta = {k: v for k, v in meta.items() if k not in ("name", NAME_BY_KEY)}
