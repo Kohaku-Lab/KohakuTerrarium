@@ -54,7 +54,7 @@ LINK = {
         ),
         (
             {"text": "Discord does not know it.", "key": "token", "values": {"n": "3"}},
-            "不認得這個 token，第 3 次",
+            "這裡 (https://x)不認得這個 token，第 3 次",
         ),
     ],
     ids=["the words of KT", "the words of the package"],
@@ -63,7 +63,12 @@ def test_what_a_chat_app_refuses_is_said_in_the_language_of_the_user(
     server, typed, capsys, problem, words
 ):
     _asked, answers = server
-    app = {**APP, "errors_i18n": {"zh-TW": {"token": "不認得這個 token，第 {n} 次"}}}
+    app = {
+        **APP,
+        "errors_i18n": {
+            "zh-TW": {"token": "[這裡](https://x)不認得這個 token，第 {n} 次"}
+        },
+    }
     refused = {"detail": problem["text"], "problem": problem}
     answers[CHAT] = (200, {"apps": [app], "links": []})
     answers[f"{CHAT}/links"] = (400, refused)
@@ -97,7 +102,7 @@ def test_connect_waits_for_the_first_word(server, typed, capsys):
     out, err = capsys.readouterr()
     assert "1. Open the page (https://x.y) and press New." in err
     assert "! Click Save (https://s)." in err and "https://invite" in err
-    assert "press Start: https://t/start=c0de" in err
+    assert "https://t/start=c0de" in err and "knows you: c0de" in err
     assert "#work in Office  a group" in out
     assert "secret" not in out + err
 
@@ -186,3 +191,36 @@ def test_who_is_heard(server, capsys):
     assert "--place" in capsys.readouterr().err
     assert run("chat", "ruby", "--place", "#work", "--hear", "Bob") == 1
     assert "Those who did: Eve" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("piped", ["a1:s3cret\n", "a1\ns3cret\n"])
+def test_a_token_in_two_parts(server, typed, capsys, monkeypatch, piped):
+    """Asked for one by one at a terminal; a script gives it in one line or two."""
+    asked, answers = server
+    app = {**APP, "token_parts": ["AppID", "AppSecret"]}
+    answers[CHAT] = (200, {"apps": [app], "links": []})
+    answers[f"{CHAT}/links"] = (200, {**LINK, "places": [PLACE]})
+    monkeypatch.setattr("sys.stdin", io.StringIO(piped))
+    assert run("connect", "ruby") == 0
+    terminal = io.StringIO(" a1 \n")
+    terminal.isatty = lambda: True
+    monkeypatch.setattr("sys.stdin", terminal)
+    questions = []
+    secret = lambda question: questions.append(question) or "s3cret"  # noqa: E731
+    monkeypatch.setattr(chat_module.getpass, "getpass", secret)
+    assert run("connect", "ruby", "--app", "discord") == 0
+    sent = [body["token"] for method, _, body in asked if method == "POST"]
+    assert (sent, questions) == (["a1:s3cret", "a1:s3cret"], ["AppSecret: "])
+
+
+def test_what_waits_and_how_to_link_a_group(server, capsys):
+    _, answers = server
+    why = {"text": "Only after you wrote.", "key": "window", "values": {}}
+    place = {**PLACE, "waits": {"count": 2, "why": why}}
+    link = {**LINK, "place_code": "c0de42", "places": [place]}
+    answers[CHAT] = (200, {"apps": [APP], "links": [link]})
+    assert run("chat", "ruby") == 0
+    out = capsys.readouterr().out
+    assert "@Rubybot c0de42" in out
+    assert "knows you: c0de" in out, "for who left kt gems connect too early"
+    assert "to be sent: 2. Only after you wrote." in out

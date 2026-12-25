@@ -61,6 +61,7 @@ __all__ = [
     "open_session_index",
     "push_index_update",
     "read_entry_from_disk",
+    "ready_indexes",
     "sidecar_path_for",
 ]
 
@@ -160,6 +161,12 @@ def open_session_index(session_dir: Path | None = None) -> SessionIndex:
         instance = SessionIndex(sidecar_path_for(folder), folder)
         _singletons[cache_key] = instance
         return instance
+
+
+def ready_indexes() -> list[SessionIndex]:
+    """The open indexes whose first look at the session files is over."""
+    with _singleton_lock:
+        return [one for one in _singletons.values() if one._startup_reconciled]
 
 
 def close_session_index() -> None:

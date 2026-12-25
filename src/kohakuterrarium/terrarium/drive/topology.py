@@ -30,8 +30,10 @@ into the destination graph(s).
 from contextlib import nullcontext
 from dataclasses import dataclass, replace
 from datetime import datetime
+from functools import partial
 from typing import Any
 
+from kohakuterrarium.terrarium.drive.delivery.delivery import RunningTurn
 from kohakuterrarium.terrarium.drive.errors import DriveError, DriveValidationError
 from kohakuterrarium.terrarium.drive.models import (
     SYSTEM_ACTOR,
@@ -153,20 +155,36 @@ async def drain(runtime: Any) -> None:
     for entry in pending:
         if entry[0] == "merge":
             keep_gid, sources = entry[1], entry[2]
-            await runtime._drain_reconcile(keep_gid)
-            for gid in sources:
-                await runtime._drain_reconcile(gid)
-            await _apply_merge(runtime, keep_gid, sources)
-        elif entry[0] == "split":
-            await runtime._drain_reconcile(entry[1])
-            await _apply_split(runtime, entry[1], entry[2], entry[3])
+            before, after = {keep_gid, *sources}, [keep_gid]
+            apply = partial(_apply_merge, runtime, keep_gid, sources)
+        else:
+            before, after = {entry[1]}, entry[2]
+            apply = partial(_apply_split, runtime, *entry[1:])
+        for gid in before:
+            await runtime._drain_reconcile(gid)
+        managers = [m for gid in before if (m := runtime.registry.peek(gid))]
+        turns = [turn for m in managers for turn in m.dispatcher.give_up_turns()]
+        try:
+            await apply()
+        finally:
+            _take_over(runtime, turns)
+        for gid in after:
+            await _reconcile_graph(engine, runtime.registry, gid)
+
+
+def _take_over(runtime: Any, turns: list[RunningTurn]) -> None:
+    """Have the graph each creature is in now settle the Drive turn it is working on."""
+    for turn in turns:
+        creature = runtime._engine._creatures.get(turn.delivery.assignee_creature_id)
+        manager = runtime.registry.peek(creature.graph_id) if creature else None
+        if manager is not None:
+            manager.dispatcher.take_over(turn)
 
 
 async def _apply_merge(
     runtime: Any, keep_gid: str, sources: dict[str, _DriveSource]
 ) -> None:
     registry = runtime.registry
-    engine = runtime._engine
     payloads = [await src.export() for src in sources.values()]
     merged = _combine(payloads)
     if not merged["drives"]:
@@ -203,7 +221,6 @@ async def _apply_merge(
     for gid in sources:
         if gid != keep_gid:
             await registry.detach_and_stop(gid)
-    await _reconcile_graph(engine, registry, keep_gid)
 
 
 async def _apply_split(
@@ -252,8 +269,6 @@ async def _apply_split(
         )
     with record:
         await _install_children_atomic(engine, registry, live_children, per_child)
-    for gid in live_children:
-        await _reconcile_graph(engine, registry, gid)
 
 
 def _place_drives(

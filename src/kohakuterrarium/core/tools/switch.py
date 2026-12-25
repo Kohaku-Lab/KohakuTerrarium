@@ -1,4 +1,4 @@
-"""The tools of an agent as a list, and turning one of them off or on."""
+"""The tools and sub-agents of an agent as lists, and turning one off or on."""
 
 from typing import Any
 
@@ -52,6 +52,36 @@ def switch_tool(
     }
 
 
+def switch_subagent(agent: Any, name: str, enabled: bool | None) -> dict[str, Any]:
+    """Turn a sub-agent on, off, or flip it (``enabled=None``), as :func:`switch_tool`."""
+    registry = getattr(agent, "registry", None)
+    if registry is None or registry.get_subagent(name) is None:
+        raise NotFoundError(f"Unknown sub-agent: {name!r}")
+    target = (not agent.is_tool_enabled(name)) if enabled is None else bool(enabled)
+    agent.set_tool_enabled(name, target)
+    return {"name": name, "enabled": target, "warning": ""}
+
+
+def subagent_inventory(agent: Any) -> list[dict[str, Any]]:
+    """Every sub-agent of ``agent`` as a module: its origin, and whether it is on."""
+    registry = getattr(agent, "registry", None)
+    if registry is None:
+        return []
+    return [
+        {
+            "type": "subagent",
+            "name": name,
+            "description": registry.get_subagent(name).description,
+            "schema": {},
+            "options": {},
+            "enabled": agent.is_tool_enabled(name),
+            "origin": registry.get_subagent_origin(name).to_dict(),
+            "priority": None,
+        }
+        for name in sorted(registry.list_subagents())
+    ]
+
+
 def framework_tool_warning(name: str) -> str:
     """Warning text for turning off a framework tool; empty for other tools."""
     effect = FRAMEWORK_TOOL_EFFECTS.get(name)
@@ -95,6 +125,8 @@ def agent_tool_inventory(agent: Any) -> list[dict[str, Any]]:
 __all__ = [
     "agent_tool_inventory",
     "framework_tool_warning",
+    "subagent_inventory",
+    "switch_subagent",
     "switch_tool",
     "tool_switch_state",
 ]

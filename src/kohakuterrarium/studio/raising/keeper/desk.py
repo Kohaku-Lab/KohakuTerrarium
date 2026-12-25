@@ -5,7 +5,10 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.core.config.load import load_agent_config
+from kohakuterrarium.core.events import TriggerEvent, create_user_input_event
 from kohakuterrarium.core.loader import ModuleLoader
+from kohakuterrarium.core.pending_input import PENDING_ID_KEY, new_pending_id
+from kohakuterrarium.core.ways import KT, WAY
 from kohakuterrarium.errors import InvalidRequestError, KTError
 from kohakuterrarium.modules.tool.base import ToolContext, ToolResult
 from kohakuterrarium.studio.editors.creature_files import own_files
@@ -15,6 +18,8 @@ from kohakuterrarium.studio.raising.keeper.offers import offers
 DESK_KEY = "raising.keeper"
 SECTION = "raising.keeper"
 RESULT_CHARS = 600
+# How the record of the trial names the one that sent a message.
+KEEPER = "keeper"
 
 
 _TRIED = "[What the user tried with the creature since, and what it answered:]"
@@ -118,7 +123,7 @@ class KeeperDesk:
             )
         if not trial["current"]:
             return ToolResult(error=tried + _IN_USE)
-        result = await creature.run(text, raise_on_error=False)
+        result = await creature.inject_event(_asked(text))
         await self._raising.heard()
         lines = [f"{tried}[Now your message:]"] if tried else []
         lines += [f"[{_call(one)}]" for one in result.tool_calls]
@@ -157,6 +162,14 @@ class KeeperDesk:
         if not name or name == "guide":
             return await asyncio.to_thread(guide.contents, guide.ENGLISH)
         return await asyncio.to_thread(guide.read, guide.ENGLISH, name)
+
+
+def _asked(text: str) -> TriggerEvent:
+    """``text`` as a message of the user, which the page shows as sent by the keeper."""
+    event = create_user_input_event(text, source=KEEPER)
+    event.context[PENDING_ID_KEY] = new_pending_id()
+    event.context[WAY] = {"name": KT, "by": KEEPER}
+    return event
 
 
 def _listed(what: str, names: list[str]) -> str:

@@ -11,7 +11,9 @@ import { sessionAPI } from "@/platform/api/api"
 
 it("opens a copy up to that version of the answer, and is not offered without a session here", async () => {
   setActivePinia(createPinia())
-  const fork = vi.spyOn(sessionAPI, "forkAfter").mockResolvedValue({ name: "saved-fork-1" })
+  const fork = vi
+    .spyOn(sessionAPI, "forkAfter")
+    .mockResolvedValue({ name: "saved-fork-1", on_node: "desk" })
   const create = vi.spyOn(useTabsStore(), "createSession").mockResolvedValue("graph_2")
   vi.spyOn(useInstancesStore(), "fetchAll").mockResolvedValue()
   const saved = ref("")
@@ -41,5 +43,9 @@ it("opens a copy up to that version of the answer, and is not offered without a 
   await buttons()[0].trigger("click")
   await flushPromises()
   expect(fork).toHaveBeenCalledWith("saved", { turn: 2, branch: 3, agent: "alice" })
-  expect(create.mock.lastCall[0]).toMatchObject({ kind: "resume", sessionName: "saved-fork-1" })
+  expect(create.mock.lastCall[0]).toMatchObject({
+    kind: "resume",
+    sessionName: "saved-fork-1",
+    onNode: "desk",
+  })
 })

@@ -54,6 +54,7 @@ Task-oriented docs: "how do I do X". The full list is in [Guides](guides/README.
 - [Cost](guides/cost.md): what a session spends, and how to spend less.
 - [Terminal interface](guides/ktui.md): the pages, keys and commands of ktui.
 - [Terminal commands](guides/terminal-commands.md): install with one line, `kt-ui` and its launcher, sessions that outlive the terminal.
+- [KT in scripts](guides/scripts.md): one task from a shell script, CI, cron or PowerShell, its answer and exit code.
 - [Desktop app](guides/desktop-app.md): the installed app and `kt app`, the terminal command, how the local server is protected, first-run approval.
 - [VS Code](guides/vscode.md): your creatures beside your code, installed and started from the editor.
 - [Canvas](guides/canvas.md): see, compare and keep the pages, documents, code and images your creatures make.
@@ -83,6 +84,7 @@ Task-oriented docs: "how do I do X". The full list is in [Guides](guides/README.
 
 **Build your own**
 
+- [Raise a creature](guides/raising-creatures.md): say in Studio what a creature shall do, try it, say what was wrong, run it.
 - [Creatures](guides/creatures.md): anatomy, inheritance, prompt files, tool/subagent wiring, packaging.
 - [Terrariums](guides/terrariums.md): the runtime engine for solo and multi-creature graphs.
 - [Configuration](guides/configuration.md): task-oriented "how do I configure X" recipes.

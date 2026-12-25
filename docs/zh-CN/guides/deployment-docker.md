@@ -288,10 +288,13 @@ volumes:
 
 ```bash
 mkdir -p secrets
-python -c "import secrets;print(secrets.token_hex(32))" > secrets/host_token
-python -c "import secrets;print(secrets.token_hex(32))" > secrets/admin_token
+openssl rand -hex 32 > secrets/host_token
+openssl rand -hex 32 > secrets/admin_token
 chmod 600 secrets/*
+sudo chown -R 1000 secrets     # KT 在容器里用这个用户运行
 ```
+
+KT 必须读得到这些文件，否则令牌就当作没有设置，日志里会说明。
 
 接着打开网页：它会要求主机令牌，然后让你创建第一个管理员。也可以用命令：
 
@@ -305,7 +308,7 @@ AIO 镜像内置的 worker 会等到有管理员之后再连接，并归该管�
 
 ## 故障排查
 
-- **worker 一直没有出现** → 看 worker 容器的日志。`lab-client: missing required configuration` 是少了令牌或地址；`connection refused` 是 `KT_HOST_URL` 写错了。
+- **worker 一直没有出现** → 看 worker 容器的日志。`This worker lacks:` 是少了令牌或地址；`connection refused` 是 `KT_HOST_URL` 写错了。
 - **主机的日志一直出现 `rejecting client: auth failed`** → worker 的令牌和主机的不一样。重新生成一个，两边都换掉。
 - **`/healthz` 回 200，`/readyz` 却回 503** → worker 要连的端口还没打开。等一下，或看主机的日志。
 - **浏览器的每个请求都是 401** → 设了主机令牌，但这个浏览器还没有输入。打开网页时会要求你输入；自己写的程序要送 `Authorization: Bearer`。

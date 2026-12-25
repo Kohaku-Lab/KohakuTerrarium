@@ -140,6 +140,7 @@ from tests.helpers.two_job_protocol import (
 )
 from tests.helpers.response_stream import InterruptedResponseLLM
 from tests.helpers.memory_journey import exercise_memory
+from tests.helpers.shown_branch import show_branch
 from tests.helpers.stable_compact_history import exercise_compact_media_history
 
 # ---------------------------------------------------------------------------
@@ -157,7 +158,7 @@ def _said_by_user(rows):
         for row in rows
         if row[0] == "user"
         and "background-finished" not in row[1]
-        and not row[1].startswith("[Tool ")
+        and not row[1].startswith(("[Tool ", "[Sub-agent "))
     ]
 
 
@@ -352,8 +353,7 @@ class _SlowBackgroundTool(BaseTool):
 class _FailingTool(BaseTool):
     """DIRECT tool that always returns an error result.
 
-    Drives the executor's error-result path and the error branches of
-    ``_emit_direct_completion_activity``, distinct from a tool that *raises*.
+    Drives the executor's error-result path, distinct from a tool that *raises*.
     """
 
     @property
@@ -1438,7 +1438,7 @@ async def _exercise_settled_media_history(tmp_path):
             assert stored[0]["name"] == prepared[0]["name"] == "slowbg"
             stored_parts, parts = stored[0]["content"], prepared[0]["content"]
             if error:
-                failure = {"type": "text", "text": f"Error: {error}"}
+                failure = {"type": "text", "text": f"Error: {error}\n"}
                 assert stored_parts[0] == parts[0] == failure
                 stored_parts, parts = stored_parts[1:], parts[1:]
             said = [{k: v for k, v in p.items() if k != "shown"} for p in stored_parts]
@@ -1689,8 +1689,8 @@ class TestCoreIntegration:
             # The plugin's pre_tool_dispatch rewrite landed: the executed
             # tool saw the appended marker, so its output carries it.
             assert "echoed:ping-rewritten" in convo_text
-            # A chat input carries no pending id, so the tool saw none.
-            assert echo.turn_input_ids == [()]
+            # The tool is told which message its turn answers, and only while it runs.
+            assert [len(ids) for ids in echo.turn_input_ids] == [1]
             assert agent.turn_input_ids == ()
             # The controller looped exactly twice for turn 1 (call, wrap-up).
             assert agent.llm.call_count == 2
@@ -1770,7 +1770,7 @@ class TestCoreIntegration:
                     ScriptEntry("processed media", match="caption-for-the-snapshot"),
                     # Turn 7b: the model calls a tool that is turned off.
                     ScriptEntry("[/fail][fail/]", match="fail while off"),
-                    ScriptEntry("fail is off", match="is turned off for this agent"),
+                    ScriptEntry("fail is off", match="The user turned 'fail' off"),
                     # Turn 8: framework commands — ##jobs## lists jobs,
                     # ##info## fetches a tool's docs, ##read_job## on a
                     # ghost id errors, ##info## on an unknown tool errors.
@@ -1945,7 +1945,7 @@ class TestCoreIntegration:
             # call is refused with a tool error, and toggling turns it on.
             service = LocalTerrariumService(engine)
             off = await service.execute_command("solo", "module", "disable fail")
-            assert off["output"] == "Tool 'fail' turned off."
+            assert "'fail' turned off" in off["output"]
             assert agent.disabled_tools == frozenset({"fail"})
             schema_names = {s.name for s in agent.controller._get_native_tool_schemas()}
             assert "fail" not in schema_names and "echo" in schema_names
@@ -1961,7 +1961,7 @@ class TestCoreIntegration:
                 m.get_text_content()
                 for m in agent.controller.conversation.get_messages()
             )
-            assert "Tool 'fail' is turned off for this agent" in convo7b
+            assert "The user turned 'fail' off" in convo7b
             assert convo7b.count("deliberate failure") == failures_before
             on = await service.toggle_module("solo", "tool", "fail")
             assert on == {"name": "fail", "enabled": True, "warning": ""}
@@ -2298,7 +2298,7 @@ class TestCoreIntegration:
             await _drain_chat(creature, "please have it written")
             await _settle(lambda: "scribe finished" in _assistant_text(agent))
             assert [e.payload["prompt"] for e in asked] == [
-                "Allow tool: write? (sub-agent scribe)"
+                f"Allow it to write {target.name}? (sub-agent scribe)"
             ]
             assert not target.exists()
 
@@ -2426,7 +2426,7 @@ class TestCoreIntegration:
                 await _drain_chat(creature, f"turn {word}")
             sent = agent.controller.llm.call_log[-1]
             assert sent[1]["content"] == "PINNED-PERSONA"
-            agent._reload_conversation_under_branch_view({1: 1})
+            show_branch(agent, {1: 1})
             conversation = agent.controller.conversation
             before_drop = conversation.snapshot_messages()
             assert any(msg.get("metadata", {}).get("turn_index") for msg in before_drop)
@@ -3367,8 +3367,8 @@ class TestCoreIntegration:
                 promoted.run("launch", timeout=5, raise_on_error=False)
             )
             await asyncio.wait_for(promoted_tool.started.wait(), 5)
-            job_id, handle = next(iter(promoted_agent._active_handles.items()))
-            assert handle.promote()
+            job_id = next(iter(promoted_agent._active_handles))
+            assert promoted_agent._promote_handle(job_id)
             await promoted_agent.stop()
             await turn
             paired = [
@@ -3377,7 +3377,7 @@ class TestCoreIntegration:
                 if m.get("tool_call_id") == "promoted_call"
             ]
             assert len(paired) == 1
-            assert "Agent stopped" in paired[0]["content"]
+            assert "running in background" in paired[0]["content"]
             results = [
                 event
                 for event in promoted_agent.session_store.get_events("promoted_stop")
@@ -3442,12 +3442,14 @@ class TestCoreIntegration:
                 start=True,
             )
             agent = builder.agent
-            waits = []
+            waits, moved = [], []
             notify = agent.output_router.notify_activity
 
             def seen(kind, detail, metadata=None):
                 if kind == "tool_waiting":
                     waits.append(metadata["waiting_for"])
+                if kind == "task_promoted":
+                    moved.append(metadata["job_id"])
                 notify(kind, detail, metadata)
 
             monkeypatch.setattr(agent.output_router, "notify_activity", seen)
@@ -3464,6 +3466,7 @@ class TestCoreIntegration:
             assert (workspace / "behind.txt").exists()
             assert (workspace / "note.txt").exists()
             assert waits == [job_id, ""]
+            assert moved == [job_id]
             (workspace / "go").touch()
             await wait_until(lambda: agent.llm.call_count == 4, timeout=15)
             assert "built" in str(agent.llm.call_log[3])
@@ -3733,7 +3736,7 @@ class TestCoreIntegration:
             told = [
                 m
                 for m in agent.controller.conversation.to_messages()
-                if m["role"] == "user" and "## Running Jobs" in str(m["content"])
+                if m["role"] == "user" and "Still running in" in str(m["content"])
             ]
             assert len(told) <= 1
             asked = agent.llm.call_count
@@ -5731,7 +5734,7 @@ class TestCoreIntegration:
 
             # --- multimodal user input through inject_input ------------
             # ``inject_input`` accepts a list of ContentParts; the
-            # controller's ``_format_events_for_context`` keeps the text
+            # controller's ``format_events_for_context`` keeps the text
             # part and threads image parts through as multimodal content.
             mm_llm = ScriptedLLM(
                 [ScriptEntry("saw the picture", match="describe-this")]

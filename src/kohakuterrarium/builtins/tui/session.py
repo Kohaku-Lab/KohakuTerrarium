@@ -8,6 +8,7 @@ from textual.widget import Widget
 from textual.widgets import Markdown, Static
 
 from kohakuterrarium.builtins.kt_ui.inline_text import inline_ui_text
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.builtins.tui.app import IDLE_STATUS, AgentTUI, _safe_id
 from kohakuterrarium.builtins.tui.model_info import TabModelRegistryMixin
 from kohakuterrarium.builtins.tui.widgets import (
@@ -254,7 +255,7 @@ class TUISession(TabModelRegistryMixin):
             chat.mount(LoadOlderButton(available), before=0 if chat.children else None)
         elif culled > 0:
             header = Static(
-                f"[{culled} earlier messages not available]",
+                say("… {dropped} earlier lines not kept", dropped=culled),
                 classes=CULL_HEADER,
             )
             chat.mount(header, before=0 if chat.children else None)
@@ -306,9 +307,7 @@ class TUISession(TabModelRegistryMixin):
     ) -> None:
         """Add a prominent processing error notice."""
         text = f"{error_type}: {error_msg}"
-        self.add_system_notice(
-            text, command="Processing Error", error=True, target=target
-        )
+        self.add_system_notice(text, command=say("Error"), error=True, target=target)
 
     def add_trigger_message(
         self, label: str, content: str = "", target: str = ""
@@ -514,7 +513,7 @@ class TUISession(TabModelRegistryMixin):
                         else child.tool_name == tool_name
                     ):
                         if error:
-                            child.mark_error(error)
+                            child.mark_error(error, output)
                         else:
                             child.mark_done(output)
                         return

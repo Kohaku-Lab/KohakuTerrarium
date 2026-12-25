@@ -13,6 +13,10 @@ from kohakuterrarium.builtins.command_words.turn_error import (
     said_service_error,
     said_subagent_error,
 )
+from kohakuterrarium.builtins.ktui.questions import said_options, said_prompt
+from kohakuterrarium.builtins.ktui.call_ends import plain_end
+from kohakuterrarium.builtins.ktui.file_note import file_note_line
+from kohakuterrarium.builtins.ktui.words import many, say
 from kohakuterrarium.builtins.tui import attention
 from kohakuterrarium.builtins.tui._injection import handle_user_input_injected
 from kohakuterrarium.builtins.tui.kt_ui_output import TUIKtUiMixin
@@ -45,7 +49,6 @@ from kohakuterrarium.modules.output.questions.model import (
     left_open,
 )
 from kohakuterrarium.modules.output.widgets.legacy import render_widget_as_legacy
-from kohakuterrarium.utils.counted import counted
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -240,11 +243,11 @@ class TUIOutput(TUIKtUiMixin, BaseOutputModule):
                 await self.on_resume(event.payload.get("events", []))
             case "confirm":
                 await self._handle_confirm_event(event)
-            case "ask_text" | "selection" if (card := as_card(event)) is not None:
+            case "ask_text" | "selection" if (card := as_card(event, say)) is not None:
                 self._handle_card_event(card)
             case "selection" if (event.payload or {}).get("question_id"):
                 # Its numbered options stand in the text, beside room for own words.
-                prompt = {"prompt": in_full(event.payload)}
+                prompt = {"prompt": in_full(event.payload, say)}
                 asked = replace(event, payload={**event.payload, **prompt})
                 await self._handle_ask_text_event(asked)
             case "ask_text":
@@ -278,9 +281,9 @@ class TUIOutput(TUIKtUiMixin, BaseOutputModule):
         def _build_and_push() -> None:
             # Modal construction requires Textual's active_app context.
             modal = BusConfirmModal(
-                prompt=payload.get("prompt", ""),
+                prompt=said_prompt(payload),
                 detail=payload.get("detail", ""),
-                options=payload.get("options", []),
+                options=said_options(payload),
             )
 
             def _on_dismissed(result: dict | None) -> None:
@@ -341,7 +344,7 @@ class TUIOutput(TUIKtUiMixin, BaseOutputModule):
 
         def _build_and_push() -> None:
             modal = BusSelectionModal(
-                prompt=payload.get("prompt", ""),
+                prompt=said_prompt(payload),
                 options=payload.get("options", []),
                 multi=bool(payload.get("multi", False)),
                 default=payload.get("default"),
@@ -495,10 +498,12 @@ class TUIOutput(TUIKtUiMixin, BaseOutputModule):
         t = self._target
 
         match activity_type:
-            case "btw_started" | "btw_result":
+            case "btw_started":
+                pass  # the answer to /btw tells it
+            case "btw_result":
                 self._tui.add_system_notice(
                     name_detail or str(metadata.get("error") or ""),
-                    command=f"btw · side conversation {job_id}",
+                    command=say("btw · side conversation {id}", id=job_id),
                     error=bool(metadata.get("error")),
                     target=t,
                 )
@@ -507,13 +512,13 @@ class TUIOutput(TUIKtUiMixin, BaseOutputModule):
             case "tool_done":
                 self._handle_tool_done(name, rest, job_id, t, metadata)
             case "tool_error":
-                self._handle_tool_error(name, rest, job_id, t)
+                self._handle_tool_error(name, rest, job_id, t, metadata)
             case "subagent_start":
                 self._handle_subagent_start(name, rest, job_id, t, metadata)
             case "subagent_done":
                 self._handle_subagent_done(name, rest, job_id, t, metadata)
             case "subagent_error":
-                self._handle_subagent_error(name, rest, job_id, t)
+                self._handle_subagent_error(name, rest, job_id, t, metadata)
             case s if s.startswith("subagent_tool_"):
                 self._handle_subagent_tool(s, name, rest, t, metadata)
             case "trigger_fired":
@@ -528,14 +533,13 @@ class TUIOutput(TUIKtUiMixin, BaseOutputModule):
                 self._handle_compact_activity(activity_type, t, metadata)
             case "background_result":
                 labels = delivery_labels(metadata)
-                kind = metadata.get("kind", "tool")
-                prefix = "" if kind == "mixed" else f"{kind} "
-                noun = "result" if len(labels) <= 1 else f"results ({len(labels)})"
-                self._tui.add_trigger_message(
-                    f"background {prefix}{noun} delivered: {delivery_summary(labels)}",
-                    "",
-                    target=t,
+                said = many(
+                    max(1, len(labels)),
+                    "↙ background result delivered · {summary}",
+                    "↙ background {n} results delivered · {summary}",
+                    summary=delivery_summary(labels),
                 )
+                self._tui.add_trigger_message(said, "", target=t)
             case "session_info":
                 self._handle_session_info(metadata)
             case "job_cancelled":
@@ -546,12 +550,17 @@ class TUIOutput(TUIKtUiMixin, BaseOutputModule):
             case "context_cleared":
                 msgs_cleared = metadata.get("messages_cleared", 0)
                 self._tui.add_system_notice(
-                    f"Context cleared ({counted(msgs_cleared, 'message')} removed)",
-                    command="Clear",
+                    say(
+                        "context cleared · {messages}",
+                        messages=many(msgs_cleared, "{n} message", "{n} messages"),
+                    ),
+                    command="/clear",
                     target=t,
                 )
             case "file_note":
-                self._tui.add_system_notice(name_detail, command="Session", target=t)
+                note = metadata.get("note")
+                line = file_note_line(note) if note else name_detail
+                self._tui.add_system_notice(line, command=say("Session"), target=t)
             case "processing_error":
                 error_type = metadata.get("error_type", "Error")
                 error_msg = metadata.get("error", rest)
@@ -564,7 +573,7 @@ class TUIOutput(TUIKtUiMixin, BaseOutputModule):
                 self._tui.add_error_block(*said, target=t)
             case "service_outage" if metadata["outage"]:
                 self._tui.add_system_notice(
-                    outage_line(metadata["outage"]), command="Service", target=t
+                    outage_line(metadata["outage"]), command=say("Service"), target=t
                 )
             case "command_result":
                 self._tui.add_system_notice(
@@ -616,9 +625,15 @@ class TUIOutput(TUIKtUiMixin, BaseOutputModule):
         self._tui.update_tool_block(name, output=output, tool_id=job_id, target=t)
         self._tui.update_running(job_id or name, name, remove=True)
 
-    def _handle_tool_error(self, name: str, rest: str, job_id: str, t: str) -> None:
-        error = said_service_error(rest, name)
-        self._tui.update_tool_block(name, error=error, tool_id=job_id, target=t)
+    def _handle_tool_error(
+        self, name: str, rest: str, job_id: str, t: str, metadata: dict
+    ) -> None:
+        said = str(metadata.get("error") or rest)
+        error = plain_end(said) or said_service_error(said, name)
+        output = metadata.get("output_preview") or metadata.get("output") or ""
+        self._tui.update_tool_block(
+            name, output=str(output), error=error, tool_id=job_id, target=t
+        )
         self._tui.update_running(job_id or name, name, remove=True)
 
     def _handle_subagent_start(
@@ -628,7 +643,7 @@ class TUIOutput(TUIKtUiMixin, BaseOutputModule):
         self._turn_started = False
         task = metadata.get("task", rest)
         self._tui.add_subagent_block(name, task, job_id, target=t)
-        self._tui.update_running(job_id or name, f"[sub] {name}")
+        self._tui.update_running(job_id or name, f"↳ {name}")
 
     def _handle_subagent_done(
         self, name: str, rest: str, job_id: str, t: str, metadata: dict
@@ -643,8 +658,10 @@ class TUIOutput(TUIKtUiMixin, BaseOutputModule):
         )
         self._tui.update_running(job_id or name, name, remove=True)
 
-    def _handle_subagent_error(self, name: str, rest: str, job_id: str, t: str) -> None:
-        error = said_subagent_error(rest)
+    def _handle_subagent_error(
+        self, name: str, rest: str, job_id: str, t: str, metadata: dict
+    ) -> None:
+        error = said_subagent_error(str(metadata.get("error") or rest))
         self._tui.end_subagent_block(error=error, target=t, agent_id=job_id)
         self._tui.update_running(job_id or name, name, remove=True)
 
@@ -656,17 +673,17 @@ class TUIOutput(TUIKtUiMixin, BaseOutputModule):
             self._tui.update_running(job_id, job_name, remove=True)
         self._tui.update_tool_block(
             job_name,
-            error="Background task was cancelled by user.",
+            error=say("cancelled by user"),
             tool_id=job_id,
             target=t,
         )
         self._tui.end_subagent_block(
-            error="Background sub-agent was cancelled by user.",
+            error=say("cancelled by user"),
             target=t,
             agent_id=job_id,
         )
         self._tui.add_system_notice(
-            f"Cancelled: {job_name}", command="cancel", target=t
+            say("{name}: cancelled", name=job_name), command=say("Session"), target=t
         )
 
     def _handle_subagent_tool(
@@ -708,10 +725,10 @@ class TUIOutput(TUIKtUiMixin, BaseOutputModule):
         self._tui.add_trigger_message(page, content, target=t)
 
     def _handle_drive_turn(self, t: str, metadata: dict) -> None:
-        kind = metadata.get("drive_kind") or "drive"
-        label = (
-            f"drive turn · {kind} {metadata.get('drive_id', '')} "
-            f"({metadata.get('delivery_reason', '')})"
+        label = say(
+            "⟳ drive turn · {kind} {id}",
+            kind=metadata.get("drive_kind") or say("drive"),
+            id=metadata.get("drive_id", ""),
         )
         self._tui.add_trigger_message(label, metadata.get("objective", ""), target=t)
 
@@ -729,12 +746,15 @@ class TUIOutput(TUIKtUiMixin, BaseOutputModule):
             self._tui.end_streaming(target=t)
             self._turn_started = False
             round_num = metadata.get("round", 0)
-            self._tui.add_compact_summary(round_num, "(compacting...)", target=t)
-            self._tui.update_running("compact", "compacting context")
+            self._tui.add_compact_summary(
+                round_num, f"({say('summarizes older messages')}…)", target=t
+            )
+            self._tui.update_running("compact", say("summarizes older messages"))
         else:
             round_num = metadata.get("round", 0)
             if activity_type == "compact_skipped":
-                summary = f"(skipped: {skipped_words(metadata.get('reason', ''))})"
+                why = say(skipped_words(metadata.get("reason", "")))
+                summary = say("compaction skipped: {skipped}", skipped=why)
             else:
                 summary = signed_summary(metadata)
             self._tui.update_compact_summary(round_num, summary, target=t)
@@ -848,7 +868,5 @@ def _parse_detail(detail: str) -> tuple[str, str]:
 def _command_name(metadata: dict) -> str:
     """Return a compact slash-command label for command activity notices."""
     raw = str(metadata.get("command", "") or "").strip()
-    if not raw:
-        return "command"
-    name = raw.lstrip("/").split(None, 1)[0]
-    return name or "command"
+    name = (raw.lstrip("/").split(None, 1) or [""])[0]
+    return f"/{name}" if name else ""

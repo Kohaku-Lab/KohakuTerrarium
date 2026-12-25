@@ -3,7 +3,7 @@
 import asyncio
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import Depends, HTTPException, Request, Response
 from pydantic import Field
 
 import kohakuterrarium.api.auth.users as users_db
@@ -23,12 +23,13 @@ from kohakuterrarium.api.auth.routes import (
     name_refused,
     start_session,
 )
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.utils import switches
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-router = APIRouter(dependencies=[Depends(verify_admin_token)])
+router = Router(dependencies=[Depends(verify_admin_token)])
 
 REQUIRED = "required"
 OFF = "off"
@@ -129,7 +130,7 @@ async def turn_on(
                 if earlier is None:
                     users_db.delete_user(conn, user.id)
                 raise
-            return start_session(conn, response, user, req.client_kind, config)
+            return start_session(conn, request, response, user, req.client_kind, config)
 
     return await _turn(request, True, save)
 

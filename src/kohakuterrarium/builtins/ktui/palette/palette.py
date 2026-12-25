@@ -7,7 +7,7 @@ a line of its own and leaves the draft alone.
 
 import asyncio
 from collections.abc import Callable
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Protocol
 
 from kohakutui import Event
 from kohakutui.ui import Composer, Node, Text, Tree
@@ -35,6 +35,19 @@ def list_rows(lines: int) -> int:
     return max(3, min(12, (lines - 1) // 2 - 4))
 
 
+class Search(Protocol):
+    """Finds more of the ``rows`` of a list than their own words do, as words are typed."""
+
+    rows: list[Entry]
+
+    @property
+    def entries(self) -> list[Entry]: ...
+
+    def typed(self, query: str) -> None: ...
+
+    def close(self) -> None: ...
+
+
 class Palette:
     """``KtuiShell.palette``."""
 
@@ -53,6 +66,7 @@ class Palette:
         self._choose: Callable[[Entry], None] | None = None
         # answers :meth:`pick`
         self._waiting: asyncio.Future | None = None
+        self._search: Search | None = None
 
     @property
     def is_open(self) -> bool:
@@ -96,21 +110,36 @@ class Palette:
             self._entries = entries(self.shell)
             self._draw(keep=here)
 
+    def relist(self, listed: list[Entry]) -> None:
+        """Shows ``listed`` in the list of :meth:`pick`, which stays on its entry."""
+        if self._waiting is not None and self._search is not None and self._search.rows:
+            here = self._here()
+            self._entries = listed
+            self._draw(keep=here)
+
     async def pick(
-        self, hint: str, loading: str, read: Callable[[], list[Entry]]
+        self,
+        hint: str,
+        loading: str,
+        read: Callable[[], list[Entry]],
+        search: Search | None = None,
     ) -> str | None:
         """Lists what ``read`` returns (it runs in a thread) and waits: the chosen action, or
-        None when closed."""
+        None when closed. ``search`` hears what is typed and answers by :meth:`relist`.
+        """
         done: asyncio.Future = asyncio.get_running_loop().create_future()
         await self.shell.close_dialogs()
         self._open([Entry(name=loading, tone="muted")], hint, done.set_result)
-        self._waiting = done
+        self._waiting, self._search = done, search
         try:
             rows = await asyncio.to_thread(read)
         except BaseException:
             self.close()
             raise
         if self._waiting is done:
+            if search is not None:
+                search.rows = rows
+                rows = search.entries
             self._entries = rows
             self._draw()
         entry = await done
@@ -168,6 +197,9 @@ class Palette:
                 node.remove()
         self._line = self._list = self._space = self._before = None
         done, self._waiting = self._waiting, None
+        search, self._search = self._search, None
+        if search is not None:
+            search.close()
         if done is not None and not done.done():
             done.set_result(None)
         if not covered:
@@ -193,6 +225,8 @@ class Palette:
     def _typed(self, query: str) -> None:
         self.query, self.at = query, 0
         self._draw()
+        if self._search is not None:
+            self._search.typed(query)
 
     def _draw(self, keep: Entry | None = None) -> None:
         """Always the same height, so the input box above it does not move. ``keep``: the entry
@@ -311,6 +345,8 @@ class Palette:
                 shell.chrome.open(entry.action)
             case "job" | "trace":
                 shell.chrome.choose(entry.action)
+            case "stop" if which in shell.entries:
+                shell.entries[which].agent.interrupt()
             case "add" if which == "channel":
                 shell.chrome.go(Place(page=GRAPH, area=NAME))
             case "add":

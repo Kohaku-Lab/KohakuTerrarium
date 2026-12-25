@@ -20,7 +20,7 @@ tool_format
 """.split())
 CREATURE_KEYS = CONTROLLER_KEYS | frozenset("""
 name version description controller system_prompt system_prompt_file
-prompt_context_files input triggers tools subagents fork_enabled output compact
+prompt_context_files input triggers tools subagents fork_enabled project_subagents output compact
 startup_trigger termination max_iterations default_plugins session_key mcp_servers
 plugins memory history output_wiring skills disable_provider_tools
 skill_index_budget_bytes framework_hint_overrides framework_hints subagent_models
@@ -55,7 +55,7 @@ _LIST_KEYS = {
 }
 _TRIGGER_KEYS = {
     "timer": {"interval", "immediate"},
-    "schedule": {"daily_at", "hourly_at", "every_minutes"},
+    "schedule": {"daily_at", "hourly_at", "every_minutes", "days"},
     "context": {"debounce_ms"},
     "channel": {"channel", "filter_sender"},
 }

@@ -19,6 +19,7 @@ from rich.panel import Panel
 
 from kohakuterrarium.builtins.command_words.outage import outage_line
 from kohakuterrarium.builtins.command_words.turn_error import said_error
+from kohakuterrarium.builtins.ktui.words import many, say
 from kohakuterrarium.builtins.terminal_attention import set_attention
 from kohakuterrarium.core.compact.shown import skipped_words
 
@@ -96,8 +97,8 @@ class AppOutputMixin:
             self.committer.block_renderable(committed)
         self._invalidate()
 
-    def on_tool_error(self, job_id: str, error: str = "") -> None:
-        committed = self.live_region.update_tool_error(job_id, error)
+    def on_tool_error(self, job_id: str, error: str = "", output: str = "") -> None:
+        committed = self.live_region.update_tool_error(job_id, error, output)
         if committed is not None:
             self.committer.block_renderable(committed)
         self._invalidate()
@@ -152,13 +153,14 @@ class AppOutputMixin:
 
     def on_compact_end(self, messages: int = 0, by: str = "") -> None:
         """Say in the scrollback that older messages were summarized, and by whom."""
-        count = f"{messages} message{'s' if messages != 1 else ''} summarized"
-        said = ("context compacted", count if messages else "", by)
+        count = many(messages, "{n} message", "{n} messages")
+        said = (say("older messages summarized"), count if messages else "", by)
         self._compact_notice(" · ".join(filter(None, said)))
 
     def on_compact_skipped(self, reason: str) -> None:
         """Say in the scrollback why nothing was summarized."""
-        self._compact_notice(f"compaction skipped: {skipped_words(reason)}")
+        why = say(skipped_words(reason))
+        self._compact_notice(say("compaction skipped: {skipped}", skipped=why))
 
     def _compact_notice(self, text: str) -> None:
         self.live_region.set_compacting(False)
@@ -201,16 +203,18 @@ class AppOutputMixin:
     def on_interrupt_notice(self, detail: str = "") -> None:
         """Commit an 'interrupted' notice to scrollback."""
         self._flush_assistant_message()
-        self.committer.text("[yellow]⚠ interrupted[/yellow]")
+        self.committer.text(f"[yellow]⚠ {say('interrupted')}[/yellow]")
         self._invalidate()
 
     def on_drive_turn(self, metadata: dict[str, Any]) -> None:
         """Commit a marker for a turn that a Drive delivery started."""
         self._flush_assistant_message()
-        kind = escape(str(metadata.get("drive_kind") or "drive"))
-        drive_id = escape(str(metadata.get("drive_id") or ""))
-        reason = escape(str(metadata.get("delivery_reason") or ""))
-        line = f"[magenta]◆ drive turn · {kind} {drive_id} ({reason})[/magenta]"
+        said = say(
+            "⟳ drive turn · {kind} {id}",
+            kind=metadata.get("drive_kind") or say("drive"),
+            id=metadata.get("drive_id") or "",
+        )
+        line = f"[magenta]{escape(said)}[/magenta]"
         objective = str(metadata.get("objective") or "")
         if objective:
             line += f"[dim] — {escape(objective)}[/dim]"
@@ -220,11 +224,13 @@ class AppOutputMixin:
     def on_background_result(self, kind: str, label: str, count: int = 1) -> None:
         """Commit a background-result delivery notice to scrollback."""
         self._flush_assistant_message()
-        noun = "result" if count == 1 else f"{count} results"
-        prefix = f"{escape(kind)} " if kind and kind != "mixed" else ""
-        self.committer.text(
-            f"[cyan]⟲ background {prefix}{noun} delivered: {escape(label)}[/cyan]"
+        said = many(
+            count,
+            "↙ background result delivered · {summary}",
+            "↙ background {n} results delivered · {summary}",
+            summary=label,
         )
+        self.committer.text(f"[cyan]{escape(said)}[/cyan]")
         self._invalidate()
 
     def on_ui_event_panel(self, event_type: str, payload: dict) -> None:
@@ -232,9 +238,9 @@ class AppOutputMixin:
         self._flush_assistant_message()
         prompt = payload.get("prompt", "")
         title_map = {
-            "confirm": "Confirm",
-            "ask_text": "Input requested",
-            "selection": "Selection requested",
+            "confirm": say("Confirm"),
+            "ask_text": say("A question for you"),
+            "selection": say("Choose"),
         }
         title = title_map.get(event_type, event_type)
         body_lines = [escape(str(prompt))] if prompt else []
@@ -251,7 +257,7 @@ class AppOutputMixin:
         elif event_type == "ask_text":
             placeholder = payload.get("placeholder")
             if placeholder:
-                body_lines.append(f"  hint: {escape(str(placeholder))}")
+                body_lines.append(f"  {escape(str(placeholder))}")
         elif event_type == "selection":
             options = payload.get("options") or []
             for i, opt in enumerate(options, 1):
@@ -265,7 +271,7 @@ class AppOutputMixin:
                     line += f"  — {escape(str(desc))}"
                 body_lines.append(line)
         body_lines.append("")
-        body_lines.append("[dim](respond via TUI or web frontend)[/dim]")
+        body_lines.append(f"[dim]{say('answer it in the web page')}[/dim]")
         self.committer.renderable(
             Panel(
                 "\n".join(body_lines),
@@ -282,7 +288,7 @@ class AppOutputMixin:
         payload: dict,
     ) -> None:
         """Render progress events as append-only scrollback notices."""
-        label = payload.get("label", "progress")
+        label = payload.get("label") or say("Progress")
         value = payload.get("value", 0)
         max_v = payload.get("max", 0)
         complete = bool(payload.get("complete"))
@@ -366,7 +372,7 @@ class AppOutputMixin:
                 action_parts.append(f"[{action_style}]\\[{action_label}][/]")
             act_line = "  ".join(action_parts)
             body_parts.append(act_line)
-            body_parts.append("[dim](respond via TUI or web frontend)[/dim]")
+            body_parts.append(f"[dim]{say('answer it in the web page')}[/dim]")
         footer = payload.get("footer", "")
         if footer:
             body_parts.append(f"[dim]{escape(str(footer))}[/dim]")

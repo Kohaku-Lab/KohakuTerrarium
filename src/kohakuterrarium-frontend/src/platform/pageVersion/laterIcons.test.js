@@ -8,12 +8,12 @@ afterEach(() => document.head.replaceChildren())
 const sheets = () => [...document.head.children].map((link) => link.rel)
 
 it("waits for the sheet of the icons, and asks for it again when it did not come", async () => {
-  document.head.innerHTML = '<link rel="prefetch" data-later href="/assets/icons-a.css">'
+  document.head.innerHTML = '<link rel="later" data-later href="/assets/icons-a.css">'
   // This DOM loads no files: every sheet fails.
   const asked = loadLaterIcons()
   expect(sheets()).toEqual(["stylesheet"])
   await asked
-  expect(sheets()).toEqual(["prefetch"])
+  expect(sheets()).toEqual(["later"])
 
   const here = vi.fn()
   const again = loadLaterIcons()

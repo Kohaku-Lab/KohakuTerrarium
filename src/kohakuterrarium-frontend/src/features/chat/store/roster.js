@@ -89,6 +89,14 @@ function followNames(chat, members, channels) {
   }
 }
 
+/** Whether a session still has the creature or channel of a tab, as far as it says who it has. */
+export function isStillThere(instance, tab) {
+  const isChannel = tab.startsWith("ch:")
+  const there = (isChannel ? instance.channels : instance.creatures) || []
+  if (!there.length || tab === "root") return true
+  return there.some(({ name }) => name === (isChannel ? tab.slice(3) : tab))
+}
+
 /** Adopt the roster and clear state of tabs replaced by a new creature id. */
 export function syncRoster(chat, instance, initial = false) {
   const members = (instance.creatures || []).filter((c) => c?.name)

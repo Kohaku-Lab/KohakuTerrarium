@@ -152,6 +152,34 @@ describe("ComputerSection", () => {
     ])
   })
 
+  it("a Mac asks for its two switches, leads to each, and notices when they are on", async () => {
+    const id = "macos.background"
+    const controls = { app: "Terminal", accessibility: true, screen: false }
+    const mac = place(id, "can_set_up", { reason: "permissions_missing", walled: false, controls })
+    serve([place("linux.docker", "ready"), mac])
+    server.places = [id]
+    const { row } = await open()
+    const button = (name) => row(id).find(`[data-control="mac.allow:${name}"]`)
+    expect(row(id).text()).toContain("allow this for Terminal")
+    expect(button("accessibility").exists()).toBe(false)
+    await button("screen").trigger("click")
+    await flushPromises()
+    const asked = ["post", `/places/${id}/control`, undefined, { name: "screen", value: true }]
+    expect(changes()).toEqual([asked])
+    // the user turns the switch in System Settings, nobody touches the page
+    Object.assign(mac, { status: "ready", reason: "", controls: { ...controls, screen: true } })
+    await vi.advanceTimersByTimeAsync(4100)
+    expect(row(id).find("[data-test='mac-permissions']").exists()).toBe(false)
+  })
+
+  it("the programs of a Mac are not offered on another system", async () => {
+    const mac = place("macos.background", "not_here", { reason: "not_macos", walled: false })
+    serve([place("linux.docker", "ready"), mac])
+    const { row } = await open()
+    expect(row("linux.docker").exists()).toBe(true)
+    expect(row("macos.background").exists()).toBe(false)
+  })
+
   it("setting up chooses the place, and is followed until it is ready", async () => {
     const wsl = place("linux.wsl", "can_set_up", { reason: "system_missing", size_mb: 2500 })
     serve([place("linux.docker", "not_here", { reason: "docker_missing" }), wsl])
@@ -294,7 +322,9 @@ describe("ComputerSection", () => {
     expect(row("android").text()).toContain("Downloading emulator: 12 of 456 MB.")
     android.detail = "downloading what reads the words, 27 of 55 MB"
     await vi.advanceTimersByTimeAsync(2100)
-    expect(row("android").text()).toContain("Downloading what reads words: 27 of 55 MB.")
+    expect(row("android").text()).toContain(
+      "Downloading the component that reads text: 27 of 55 MB.",
+    )
     android.detail = "polishing the glass"
     await vi.advanceTimersByTimeAsync(2100)
     expect(row("android").text()).toContain("polishing the glass")

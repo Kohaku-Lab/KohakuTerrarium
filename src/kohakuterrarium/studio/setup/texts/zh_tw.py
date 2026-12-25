@@ -266,7 +266,7 @@ TEXTS: dict[str, str] = {
     "ktui.after.own_folder.title": "在自己的資料夾工作",
     "ktui.after.own_folder.detail": "在那裡開一個工作階段，說你要什麼。",
     "ktui.after.gem.title": "讓一隻 Gems 照看全部",
-    "ktui.after.gem.detail": "會自己醒來、也能在 Discord 或 Telegram 寫訊息給你的生物：`kt gems new Ruby`。",
+    "ktui.after.gem.detail": "會自己醒來、也能在 Discord、Telegram 或 QQ 寫訊息給你的生物：`kt gems new Ruby`。",
     "ktui.after.phone.title": "用手機使用 KT",
     "ktui.after.phone.detail": "手機連到以伺服器執行的 KT：先執行 `kt serve start`，再執行 `kt serve tunnel`。在那裡，你離開後工作階段也會繼續。",
     "ktui.after.more.title": "找更多生物",

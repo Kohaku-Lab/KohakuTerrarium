@@ -35,6 +35,7 @@ from kohakuterrarium.packages.marketplace.types import (
 )
 from kohakuterrarium.utils.config_dir import config_dir, config_subdir
 from kohakuterrarium.utils.deferred import deferred, deferred_module
+from kohakuterrarium.utils.language import other_languages
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.outside.clients import async_client
 from kohakuterrarium.utils.outside.refused import unreached
@@ -78,6 +79,8 @@ DEFAULT_SOURCE_ALIAS = "default"
 
 # Cache TTL — overridable via KT_MARKETPLACE_CACHE_TTL (seconds).
 _DEFAULT_TTL_SECONDS = 3600
+# How long a list counts as new when a source did not answer.
+SILENT_SECONDS = 60.0
 
 _SOURCES_FILENAME = "marketplace-sources.json"
 _CACHE_FILENAME = "cache.json"
@@ -377,6 +380,7 @@ def _parse_entries(
                 name=name,
                 repo=str(item.get("repo", "")),
                 description=str(item.get("description", "")),
+                description_i18n=other_languages(item),
                 tags=tags,
                 author=str(item.get("author", "")),
                 license=str(item.get("license", "")),
@@ -490,7 +494,8 @@ async def fetch_marketplace(
     await asyncio.to_thread(_save_disk_cache, new_cache)
     if generation == _cache_generation:
         _memory_cache = new_cache
-        _memory_cache_at = now
+        # A source that was silent is asked again soon.
+        _memory_cache_at = now - ttl + SILENT_SECONDS if silent else now
     return _project(new_cache, sources)
 
 
@@ -744,6 +749,11 @@ def newest(entry: MarketplaceEntry) -> MarketplaceVersion | None:
     KohakuTerrarium, else the newest; None when every version was withdrawn."""
     listed = [v for v in entry.versions if not v.yanked]
     return next((v for v in listed if fits(entry, v)), listed[0] if listed else None)
+
+
+def running_version() -> str:
+    """The version of the running KohakuTerrarium, ``""`` when it is not known."""
+    return str(_current_framework_version() or "")
 
 
 def fits(entry: MarketplaceEntry, version: MarketplaceVersion) -> bool:

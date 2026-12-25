@@ -48,11 +48,11 @@ def renderer_visibility(
     return ToolVisibility(allowed_tools=frozenset(available))
 
 
-def tool_turned_off_message(name: str) -> str:
-    """The tool result an agent gets for calling a tool that is turned off."""
+def tool_turned_off_message(name: str, what: str = "Tool") -> str:
+    """The result an agent gets for calling a tool or sub-agent that is turned off."""
     return (
-        f"Tool '{name}' is turned off for this agent. Use another tool, "
-        f"or turn it on with /module enable {name}."
+        f"The user turned '{name}' off. Use another {what.lower()}, or ask the user "
+        f"to turn it on with /module enable {name}."
     )
 
 
@@ -65,15 +65,22 @@ def tool_unavailable_message(name: str) -> str:
 
 
 def enabled_visibility(registry: Any) -> ToolVisibility | None:
-    """Restriction hiding turned-off tools; None when every registered tool is on."""
+    """Restriction hiding turned-off tools and sub-agents; None when all are on."""
     disabled = getattr(registry, "disabled_tools", None)
     if not isinstance(disabled, (set, frozenset)) or not disabled:
         return None
     names = list(registry.list_tools())
     enabled = [name for name in names if name not in disabled]
-    if len(enabled) == len(names):
+    subagents = frozenset(registry.list_subagents())
+    some_off = len(enabled) < len(names)
+    if not some_off and subagents.isdisjoint(disabled):
         return None
-    return ToolVisibility(allowed_tools=frozenset(enabled))
+    return ToolVisibility(
+        allowed_tools=frozenset(enabled) if some_off else None,
+        allowed_subagents=(
+            None if subagents.isdisjoint(disabled) else subagents - disabled
+        ),
+    )
 
 
 def aside_visibility(registry: Any) -> ToolVisibility | None:

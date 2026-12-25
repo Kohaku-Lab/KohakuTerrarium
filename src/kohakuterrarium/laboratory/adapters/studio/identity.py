@@ -5,6 +5,8 @@ host answers workers, which get the logins their creatures use and nothing else.
 """
 
 import asyncio
+import time
+from dataclasses import asdict
 from typing import Any
 
 from kohakuterrarium.errors import ConflictError, LLMNotConfiguredError, error_text
@@ -42,6 +44,7 @@ from kohakuterrarium.studio.identity.mcp.servers import (
     load_servers,
     upsert_server,
 )
+from kohakuterrarium.studio.identity.session_summary import load_settings
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 
@@ -113,6 +116,10 @@ class StudioIdentityAdapter:
                 if msg.sender_node != HOST_NODE_ID:
                     self._lending.note_work(msg.sender_node)
                 return {"model": get_compact_model()}
+            case "get_session_summary":
+                if msg.sender_node != HOST_NODE_ID:
+                    self._lending.note_work(msg.sender_node)
+                return asdict(await asyncio.to_thread(load_settings))
             case "get_default_model":
                 if msg.sender_node != HOST_NODE_ID:
                     self._lending.note_work(msg.sender_node)
@@ -188,6 +195,7 @@ class StudioIdentityAdapter:
             "tokens": {
                 "access_token": tokens.access_token,
                 "expires_at": tokens.expires_at,
+                "expires_in": tokens.expires_at - time.time(),
                 "account_id": tokens.account_id
                 or account_id_from_id_token(tokens.id_token),
             }

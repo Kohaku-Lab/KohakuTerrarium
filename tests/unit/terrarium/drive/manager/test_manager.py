@@ -1076,14 +1076,23 @@ class TestContinuation:
         ]
         assert len(admitted) == 1 and admitted[0].acknowledged_at is None
 
+        # The recovery is cut off by one more restart.
+        cut_off = build_manager(snapshot=snap, repo=h.repo)
+        cut_off.sink.no_settle = True
+        await cut_off.manager.reconcile(all=True)
+        await cut_off.manager.dispatcher.dispatch_once()
+        assert len(cut_off.sink.delivered) == 1
+
         # Restart with a fresh, settling sink; reconcile recovers, dispatch acks.
         restarted_h = build_manager(snapshot=snap, repo=h.repo)
         restarted = restarted_h.manager
         await restarted.reconcile(all=True)
         recovery = [
-            d for d in await h.repo.list_deliveries(did) if d.reason == "recovery"
+            d
+            for d in await h.repo.list_deliveries(did)
+            if d.reason == "recovery" and d.state == "pending"
         ]
-        assert len(recovery) == 1  # recovery admitted despite a prior epoch delivery
+        assert len(recovery) == 1  # recovery admitted despite prior epoch deliveries
         await restarted.dispatcher.dispatch_once()
         await restarted.dispatcher.drain()
 

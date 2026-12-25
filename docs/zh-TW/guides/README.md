@@ -23,6 +23,7 @@ tags:
 - [備份與搬家](back-up-and-move.md)：複製 KT、換新電腦，以及換了位置的資料夾。
 - [費用](cost.md)：一個工作階段花了多少，以及怎麼少花一點。
 - [終端機指令](terminal-commands.md)：一行指令安裝、`kt-ui` 與它的啟動畫面、關掉終端機後仍繼續的工作階段。
+- [在腳本裡使用 KT](scripts.md)：從 shell 腳本、CI、cron 或 PowerShell 交給生物一件任務，取得回答與結束碼。
 - [終端機介面](ktui.md)：ktui 的頁面、按鍵與指令。
 
 <a id="撰寫"></a>
@@ -30,6 +31,7 @@ tags:
 ## 做生物，讓它們工作
 
 - [設定檔](configuration.md)：依你想做的事，說明生物的設定檔怎麼寫。
+- [養一隻生物](raising-creatures.md)：在 Studio 說出它要做什麼、試用、說哪裡不對，然後執行。
 - [做一隻生物](creatures.md)：寫提示詞、選工具、子代理和模型，再分享給別人。
 - [生態瓶](terrariums.md)：讓好幾隻生物一起工作：頻道、輸出接線，以及在執行中增加或減少成員。
 - [組合代數](composition.md)：用 `>>`、`&`、`|`、`*` 把 agent 和函式串起來。

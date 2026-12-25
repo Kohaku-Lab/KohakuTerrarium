@@ -18,8 +18,8 @@ _PROGRAM = (
     "Install or update it on the computer where the creature works, or choose "
     "another model with {choose}."
 )
-_PAY = "Pay for it at {page}, or choose another model with {choose}."
-_CREDIT = "Pay for it there, or choose another model with {choose}."
+_PAY = "Add credit at {page}, or choose another model with {choose}."
+_CREDIT = "Add credit there, or choose another model with {choose}."
 _LIMIT = "It comes back later, or you raise it in your account. {choose} chooses another model until then."
 _MODEL = "Choose another model with {choose}."
 _CONTEXT = "Shorten it with /compact, or choose a model with more room with {choose}."
@@ -128,14 +128,14 @@ _WORDS = {
     TITLES["sign_in"]: (
         "{service} 需要登入",
         "{service} 需要登录",
-        "{service} へのサインインが必要です",
+        "{service} へのログインが必要です",
         "{service}에 로그인해야 합니다",
         "{service} braucht deine Anmeldung",
     ),
     TITLES["expired"]: (
         "你在 {service} 的登入已經過期",
         "你在 {service} 的登录已经过期",
-        "{service} へのサインインの期限が切れました",
+        "{service} へのログインの期限が切れました",
         "{service} 로그인이 만료되었습니다",
         "Deine Anmeldung bei {service} ist abgelaufen",
     ),
@@ -174,8 +174,7 @@ _WORDS = {
         "llama.cpp 加上 --jinja，vLLM 加上 --enable-auto-tool-choice。",
         "{choose} で別のモデルを選んでください。自分のサーバーなら、ツールを有効にして起動するだけで"
         "済むことがあります。llama.cpp は --jinja、vLLM は --enable-auto-tool-choice です。",
-        "{choose}(으)로 다른 모델을 고르세요. 직접 돌리는 서버라면 도구를 켜고 시작하기만 하면 될 수 "
-        "있습니다. llama.cpp는 --jinja, vLLM은 --enable-auto-tool-choice입니다.",
+        "{choose}(으)로 다른 모델을 고르세요. 직접 운영하는 서버라면 도구를 켜고 시작하기만 하면 될 수 있습니다. llama.cpp는 --jinja, vLLM은 --enable-auto-tool-choice입니다.",
         "Wähle mit {choose} ein anderes Modell. Ein eigener Server muss vielleicht nur mit "
         "Werkzeugen gestartet werden: llama.cpp mit --jinja, vLLM mit "
         "--enable-auto-tool-choice.",
@@ -191,7 +190,7 @@ _WORDS = {
         "對話對 {model} 來說太長了",
         "对话对 {model} 来说太长了",
         "会話が {model} には長すぎます",
-        "대화가 {model}에게 너무 깁니다",
+        "대화가 너무 길어 {model}이(가) 처리할 수 없습니다",
         "Das Gespräch ist zu lang für {model}",
     ),
     TITLES["content"]: (
@@ -205,14 +204,14 @@ _WORDS = {
         "{service} 無法使用對話裡的某張圖片",
         "{service} 无法使用对话里的某张图片",
         "{service} が会話の中の画像を使えません",
-        "{service}에서 대화에 있는 그림을 쓸 수 없습니다",
+        "{service}에서 대화에 있는 이미지를 쓸 수 없습니다",
         "{service} kann ein Bild in diesem Gespräch nicht verwenden",
     ),
     TITLES["size"]: (
         "這次的請求對 {service} 來說太大了",
         "这次的请求对 {service} 来说太大了",
         "リクエストが {service} には大きすぎます",
-        "요청이 {service}에 너무 큽니다",
+        "요청이 너무 커서 {service}에서 받을 수 없습니다",
         "Die Anfrage ist zu groß für {service}",
     ),
     TITLES["address"]: (
@@ -253,21 +252,21 @@ _WORDS = {
     _SIGN_IN: (
         "用 {command} 登入。",
         "用 {command} 登录。",
-        "{command} でサインインしてください。",
+        "{command} でログインしてください。",
         "{command}(으)로 로그인하세요.",
         "Melde dich mit {command} an.",
     ),
     _SIGN_IN_AGAIN: (
         "用 {command} 重新登入。",
         "用 {command} 重新登录。",
-        "{command} でもう一度サインインしてください。",
+        "{command} でもう一度ログインしてください。",
         "{command}(으)로 다시 로그인하세요.",
         "Melde dich mit {command} neu an.",
     ),
     _OUTSIDE: (
         "在生物所在的電腦上打開終端機，用這個指令登入：{command}",
         "在生物所在的电脑上打开终端，用这个命令登录：{command}",
-        "クリーチャーが動いているコンピューターの端末で、このコマンドを使ってサインインしてください：{command}",
+        "クリーチャーが動いているコンピューターのターミナルで、このコマンドを使ってログインしてください：{command}",
         "크리처가 일하는 컴퓨터의 터미널에서 이 명령으로 로그인하세요: {command}",
         "Melde dich mit diesem Befehl an, in einem Terminal auf dem Computer, auf dem die Kreatur arbeitet: {command}",
     ),
@@ -295,7 +294,7 @@ _WORDS = {
     _LIMIT: (
         "之後會恢復，你也可以在帳號裡提高上限。在那之前用 {choose} 換一個模型。",
         "之后会恢复，你也可以在账号里提高上限。在那之前用 {choose} 换一个模型。",
-        "あとで戻ります。アカウントで上限を上げることもできます。それまでは {choose} で別のモデルを選べます。",
+        "時間がたつとまた使えます。アカウントで上限を上げることもできます。それまでは {choose} で別のモデルを選べます。",
         "나중에 회복되며, 계정에서 한도를 올릴 수도 있습니다. 그때까지는 {choose}(으)로 다른 모델을 고를 수 있습니다.",
         "Es kommt später wieder, oder du erhöhst es in deinem Konto. Bis dahin wählt {choose} ein anderes Modell.",
     ),
@@ -338,7 +337,7 @@ _WORDS = {
         "一次少送一點，縮小圖片最有用。",
         "一次少发一点，缩小图片最有用。",
         "一度に送る量を減らしてください。画像を小さくするのがいちばん効きます。",
-        "한 번에 보내는 양을 줄이세요. 그림을 줄이는 것이 가장 도움이 됩니다.",
+        "한 번에 보내는 양을 줄이세요. 이미지를 줄이는 것이 가장 도움이 됩니다.",
         "Schick weniger auf einmal; kleinere Bilder helfen am meisten.",
     ),
     _ADDRESS: (
@@ -352,7 +351,7 @@ _WORDS = {
         "過一會兒再試，或用 {choose} 換一個模型。",
         "过一会儿再试，或用 {choose} 换一个模型。",
         "少し待ってからもう一度試すか、{choose} で別のモデルを選んでください。",
-        "잠시 뒤에 다시 해 보거나 {choose}(으)로 다른 모델을 고르세요.",
+        "잠시 뒤 다시 시도하거나 {choose}(으)로 다른 모델을 고르세요.",
         "Versuche es etwas später noch einmal, oder wähle mit {choose} ein anderes Modell.",
     ),
     _RUNS: (
@@ -366,7 +365,7 @@ _WORDS = {
         "你的訊息還在：處理好之後隨便寫一句，生物就會接著做。",
         "你的消息还在：处理好之后随便写一句，生物就会接着做。",
         "メッセージは残っています。そのあと何か書けば、クリーチャーが続けます。",
-        "메시지는 그대로 있습니다. 그다음 아무 말이나 쓰면 크리처가 이어서 합니다.",
+        "메시지는 보관되어 있습니다. 그다음 아무 말이나 쓰면 크리처가 이어서 진행합니다.",
         "Deine Nachricht bleibt erhalten: Schreib danach irgendetwas, dann macht die Kreatur weiter.",
     ),
     _RESEND: (

@@ -1,10 +1,15 @@
 """Reports finished calls to the plugins and ends a turn one of them stops."""
 
 from collections.abc import Iterable
+from datetime import datetime, timezone
 from typing import Any
 
-from kohakuterrarium.core.controller.controller import Controller
-from kohakuterrarium.core.events import EventType, TriggerEvent
+from kohakuterrarium.core.events import (
+    EventType,
+    TriggerEvent,
+    is_asked_by_person,
+)
+from kohakuterrarium.core.jobs.ending import Ending
 from kohakuterrarium.core.jobs.label import make_job_label
 from kohakuterrarium.core.tools.results import call_end
 from kohakuterrarium.modules.plugin.calls import CallEnd, StopTurn
@@ -18,8 +23,11 @@ class AgentCallEndsMixin:
 
     ``_open_calls`` holds the running ones by job id, ``_awaited_background``
     those of them in the background whose result comes back to the model, and
-    ``_ended_calls`` those the plugins have not heard about yet.
+    ``_ended_calls`` those the plugins have not heard about yet. ``person_asked_at`` is
+    when a turn last took in what somebody wrote at a screen of KT.
     """
+
+    person_asked_at: str | None = None
 
     def _init_call_ends_state(self) -> None:
         self._open_calls: dict[str, tuple[str, str, dict[str, Any]]] = {}
@@ -62,21 +70,23 @@ class AgentCallEndsMixin:
             lines.append(f"{label} ({asked})" if asked else label)
         return lines
 
-    def _end_call(self, job_id: str, result: Any) -> None:
-        """Note the result of a job for the plugins."""
-        call = self._forget_call(job_id)
+    def _end_call(self, ending: Ending) -> None:
+        """Note the end of a call for the plugins."""
+        call = self._forget_call(ending.job_id)
         if call is None:
             return
         kind, name, args = call
-        if (ended := call_end(kind, name, args, result)) is not None:
+        if (ended := call_end(kind, name, args, ending)) is not None:
             self._ended_calls.append(ended)
 
     def _note_turn_events(self, events: list[TriggerEvent]) -> None:
-        """Remember that something from outside waits for the model's answer."""
+        """Remember that something from outside, or a person, waits for the answer."""
         if any(event.type != EventType.TOOL_COMPLETE for event in events):
             self._outside_input = True
+        if any(map(is_asked_by_person, events)):
+            self.person_asked_at = datetime.now(timezone.utc).isoformat()
 
-    async def _stopped_by_plugin(self, controller: Controller) -> bool:
+    async def _stopped_by_plugin(self) -> bool:
         """Report the ended calls and end the turn when a plugin asks for it.
 
         A turn with new input from outside goes on, so the input is answered.
@@ -88,7 +98,6 @@ class AgentCallEndsMixin:
         answers, self._outside_input = self._outside_input, False
         if stop is None or answers:
             return False
-        await controller.take_pending_events()
         self._turn_stopped = stop.reason
         self.output_router.notify_activity(
             "processing_error",

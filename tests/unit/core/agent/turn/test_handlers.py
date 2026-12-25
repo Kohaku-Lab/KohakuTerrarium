@@ -90,9 +90,7 @@ async def test_a_call_is_on_disk_before_its_work_begins(tmp_path: Path, kind: st
     writes_go_on = threading.Event()
     store.submit(writes_go_on.wait)
     agent._session_output._record("text_chunk", {"content": "I will work"})
-    dispatched = asyncio.create_task(
-        dispatch(event, agent.controller, {}, [], {}, True)
-    )
+    dispatched = asyncio.create_task(dispatch(event, agent.controller, {}, [], {}))
     try:
         for _ in range(200):
             await asyncio.sleep(0)

@@ -96,7 +96,7 @@ class TestPermgateCharacterization:
         )
         confirms = [e for e in out.legacy if e.type == "confirm"]
         assert len(confirms) == 3 and confirms[0].surface == "modal"
-        assert confirms[0].payload["prompt"] == "Allow tool: bash?"
+        assert confirms[0].payload["prompt"] == "Allow it to run a command?"
 
 
 class TestRouterCharacterization:

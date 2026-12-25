@@ -7,7 +7,7 @@ from urllib.parse import quote, urlencode
 
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
 from kohakuterrarium.builtins.ktui.words import say
-from kohakuterrarium.session.machines import HOST_NODE
+from kohakuterrarium.session.machines.holder import HOST_NODE
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.remote import RemoteSession

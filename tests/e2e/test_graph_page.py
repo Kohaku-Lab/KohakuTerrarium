@@ -525,6 +525,28 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         where = chat.evaluate(READS)
         assert where[0] == at[0] and abs(where[1] - at[1]) <= 3, (at, where)
         node("Otto").get_by_role("button", name="Remove notes.txt").click()
+
+        # The page loaded again shows the same line, in the node and in the Chat tab.
+        def reads_on(shown, line):
+            page.reload()
+            shown.get_by_text("Part 89 of the story.").wait_for(state="attached")
+            page.wait_for_timeout(1500)
+            there = shown.evaluate(READS)
+            assert there[0] == line[0] and abs(there[1] - line[1]) <= 3, (line, there)
+
+        reads_on(chat, chat.evaluate(READS))
+        [running] = server.get("/api/sessions/active")
+        page.goto(f"{server.url}/?open=session/{running['session_id']}")
+        page.locator("[data-test=switch-Otto]").click(timeout=SHOWN)
+        whole = page.locator("[data-test=v2-chat-column-host]")
+        whole.get_by_text("Part 89 of the story.").wait_for(timeout=SHOWN)
+        whole.locator(".kt-transcript-viewport").hover()
+        page.mouse.wheel(0, -700)
+        page.wait_for_timeout(1500)
+        reads_on(whole, whole.evaluate(READS))
+        page.locator("[data-test=rail-nav-lab]").click()
+        to_lab.click()
+        node("Otto").locator(".kt-graph-chat").wait_for(timeout=SHOWN)
         chat.locator(".kt-transcript-viewport").evaluate("view => (view.scrollTop = 0)")
 
         # Chats in nodes have a size of their own, smaller than that of the Chat tab.

@@ -56,6 +56,7 @@ tags:
 | `tools` | list | `[]` | 否 | 工具條目。見 [工具](#工具)。 |
 | `subagents` | list | `[]` | 否 | 明確的子代理條目；名為 `fork` 的條目會覆寫隱含的 preset。見 [子代理](#子代理)。 |
 | `fork_enabled` | bool | `true` | 否 | 預設註冊內建的上下文 `fork`。`false` 會停用它並拒絕 `/btw`；不影響複製工作階段的 `/fork` 指令。 |
+| `project_subagents` | bool | `true` | 否 | 使用生物工作的[專案裡的子代理](../guides/sub-agents.md#專案的子代理)（`.kt/subagents/*.md`）。 |
 | `triggers` | list | `[]` | 否 | 觸發器條目。見 [觸發器](#觸發器)。 |
 | `compact` | dict | `null` | 否 | 壓縮設定。見 [壓縮](#壓縮)。 |
 | `startup_trigger` | dict \| str | `null` | 否 | 啟動時觸發一次的觸發器。`{prompt: "..."}`，或只寫文字。 |
@@ -449,7 +450,7 @@ subagents:
 各型別常見選項：
 
 - `timer`：`interval` (秒，預設 `60`)、`immediate` (bool，預設 `false`)。
-- `schedule`：`daily_at`（`"HH:MM"`，24 小時制）、`hourly_at`（第幾分，`0` 到 `59`）、`every_minutes`（`1` 到 `1440`，從午夜算起）三者擇一。
+- `schedule`：`daily_at`（`"HH:MM"`，24 小時制）、`hourly_at`（第幾分，`0` 到 `59`）、`every_minutes`（`1` 到 `1440`，從午夜算起）三者擇一。三種都可以加上 `days`（選填）：星期（`mon` 到 `sun`）、日期（`1` 到 `31`）和 `last` 的清單，清單裡的每一天都觸發；不寫就是每天。當月沒有的日期，算作當月最後一天。
 - `context`：上下文改變時觸發，會等 `debounce_ms`（int，預設 `100`）毫秒沒有新的變化才觸發。
 - `channel`：`channel` (名稱)、`filter_sender` (選用)。
 
@@ -1046,7 +1047,7 @@ presets:
 
 `subagent_models` 讓使用者不用修改上游生物套件，就能設定各 subagent 的預設模型。鍵會與最終的 `SubAgentConfig.name` 精確匹配。命中的使用者設定會覆蓋未設定的模型，以及 `parent`、`inherit`、`default`、`subagent-default`、`subagent_default`。直接寫在該 subagent 設定上的具體 selector 仍然優先；沒有命中時繼承父 LLM。此映射在建立 subagent 時讀取，因此修改只影響之後建立的 job。Conversation 與 Inspector Trace 會記錄每個新 job 實際綁定的模型，優先顯示正規化 profile selector，缺少時 fallback 到 raw model id。
 
-`child_models` 為 `group_add_node` 提供同類的使用者預設模型。它不影響 `kt run`、Studio、recipe 與直接 Python API。本次呼叫的 `llm` 參數優先。具名 `@pkg/...` 設定會覆蓋具體模型，但表內 `default` 不會；它只用於未寫模型或 `parent`、`inherit`、`default`。結果回傳 `requested_llm`、`llm`、`llm_source`、`matched_key`、`llm_fallback_from` 與 `fallback_reason`。查表時按正規化的 `@pkg/...`，從目前生物到 `base_config` 祖先，由近到遠使用第一個命中的鍵。鍵不匹配 `config.name`、衍生的 `name` 或本機路徑。表內 `default` 是全域 child 預設，與設定哨兵 `default` 不是同一個意思。表中的 selector 不可用時，回退到呼叫者模型，再回退到 `default_model`。工具回傳 `llm`、`llm_source` 與 `llm_fallback_from`。檔案在衍生時讀取，修改只影響之後的衍生。
+`child_models` 為 `group_add_node` 提供同類的使用者預設模型。它不影響 `kt run`、Studio、recipe 與直接 Python API。本次呼叫的 `llm` 參數優先。具名 `@pkg/...` 設定會覆蓋具體模型，但表內 `default` 不會；它只用於未寫模型或 `parent`、`inherit`、`default`。結果回傳 `requested_llm`、`llm`、`llm_source`、`matched_key`、`llm_fallback_from` 與 `fallback_reason`，空的不列。查表時按正規化的 `@pkg/...`，從目前生物到 `base_config` 祖先，由近到遠使用第一個命中的鍵。鍵不匹配 `config.name`、衍生的 `name` 或本機路徑。表內 `default` 是全域 child 預設，與設定哨兵 `default` 不是同一個意思。表中的 selector 不可用時，回退到呼叫者模型，再回退到 `default_model`。工具回傳 `llm`、`llm_source` 與 `llm_fallback_from`。檔案在衍生時讀取，修改只影響之後的衍生。
 
 ### 為單一生物覆寫模型設定
 
@@ -1247,7 +1248,8 @@ python_dependencies:
 |---|---|---|
 | `name` | str | 套件名稱；會裝在 `~/.kohakuterrarium/packages/<name>/`。 |
 | `version` | str | Semver。 |
-| `description` | str | 自由格式。 |
+| `description` | str | 這個套件的用途。 |
+| `description_i18n` | dict[str,str] | 其他語言的 `description`，以介面語言為鍵：`zh-TW`、`zh-CN`、`ja`、`ko`、`de`。下面各清單的每一項也可以在自己的 `description` 旁邊寫一份。網頁和 `kt-ui` 會顯示它；沒有那個語言時顯示 `description`。 |
 | `framework` | str | 作者測試過這個套件的 KT 版本。 |
 | `creatures` | list | `[{name, path?, description?}]`：生物 config，沒寫 `path` 時在 `creatures/<name>/` 下。 |
 | `terrariums` | list | `[{name, path?, description?}]`：生態瓶 config，沒寫 `path` 時在 `terrariums/<name>/` 下。 |

@@ -6,6 +6,7 @@ from copy import deepcopy
 from typing import Any, Callable, NamedTuple
 
 from kohakuterrarium.core.compact.branch import compact_source_path_from_event
+from kohakuterrarium.core.conversation.locator import is_summary
 from kohakuterrarium.core.conversation.settled_identity import delivered_jobs
 from kohakuterrarium.core.conversation.slips import join_loose_slips
 from kohakuterrarium.session.history.branch_paths import index_parent_paths
@@ -15,8 +16,9 @@ from kohakuterrarium.session.history.replay import (
     compact_covered_event_ids,
     select_live_event_ids,
 )
+from kohakuterrarium.session.history.subagent_calls import as_function_calls
 from kohakuterrarium.session.history.told import ended_jobs, running_words
-from kohakuterrarium.session.store.events.digest import STUB_FLAG
+from kohakuterrarium.session.store.events.digest import STUB_FLAG, job_of
 from kohakuterrarium.session.store.records.snapshot import load_records
 
 
@@ -280,15 +282,6 @@ def _lacks_turns(record: dict, events: list[dict]) -> bool:
     return bool(missing) and _began_mid_answer(events, *min(missing))
 
 
-def is_summary(message: dict) -> bool:
-    content = message.get("content")
-    return bool((message.get("metadata") or {}).get("compact_summary")) or (
-        message.get("role") == "assistant"
-        and isinstance(content, str)
-        and content.startswith("[Previous context summary (compact round ")
-    )
-
-
 def _summarized_results(
     record: dict, messages: list[dict], events: list[dict]
 ) -> set[int]:
@@ -313,9 +306,7 @@ def _summarized_results(
             if value
         )
     provider_ids = {
-        str(event.get("call_id") or event.get("job_id") or ""): str(
-            event.get("tool_call_id") or ""
-        )
+        job_of(event): str(event.get("tool_call_id") or "")
         for event in events
         if event.get("type") == "tool_call"
     }
@@ -328,7 +319,7 @@ def _summarized_results(
             or (event.get("turn_index"), event.get("branch_id")) not in own_pairs
         ):
             continue
-        job = str(event.get("call_id") or event.get("job_id") or "")
+        job = job_of(event)
         names = {job, str(event.get("tool_call_id") or ""), provider_ids.get(job, "")}
         if not (names - {""}) & mentioned:
             summarized.add(event["event_id"])
@@ -344,11 +335,12 @@ def replay_context(
     parent_paths: dict[int, tuple[tuple[int, int], ...]] | None = None,
 ) -> list[dict]:
     """Replay the selected branches after ``cutoff``, with calls whose results came later."""
+    events = as_function_calls(events)
     live_ids = select_live_event_ids(
         events, branch_view=selected, parent_paths=parent_paths
     )
     ancestor_jobs = {
-        str(event.get("call_id") or event.get("job_id") or "")
+        job_of(event)
         for event in events
         if event.get("type") == "tool_call"
         and event.get("event_id") in live_ids
@@ -362,20 +354,16 @@ def replay_context(
             before_turn is None
             or event.get("turn_index", before_turn) < before_turn
             or event.get("type") == "tool_result"
-            and str(event.get("call_id") or event.get("job_id") or "") in ancestor_jobs
+            and job_of(event) in ancestor_jobs
         )
     ]
-    jobs = {
-        str(event.get("call_id") or event.get("job_id") or "")
-        for event in retained
-        if event.get("type") == "tool_result"
-    }
+    jobs = {job_of(event) for event in retained if event.get("type") == "tool_result"}
     calls = [
         event
         for event in events
         if event.get("event_id", 0) <= cutoff
         and event.get("type") == "tool_call"
-        and str(event.get("call_id") or event.get("job_id") or "") in jobs
+        and job_of(event) in jobs
     ]
     return replay(
         [*calls, *retained], branch_view=selected, include_metadata=True, resumable=True
@@ -411,7 +399,7 @@ def _repair_checkpoint_results(
         metadata = message.get("metadata") or {}
         if metadata.get("tool_result_phase") != "pending":
             continue
-        job = str(metadata.get("job_id") or metadata.get("call_id") or "")
+        job = job_of(metadata)
         if job and job not in delivered and provider_id not in delivered:
             slots.setdefault(job, []).append(index)
     if not slots:
@@ -421,7 +409,7 @@ def _repair_checkpoint_results(
         kind = event.get("type")
         if kind not in {"tool_call", "tool_result"}:
             continue
-        job = str(event.get("call_id") or event.get("job_id") or "")
+        job = job_of(event)
         event_id = event.get("event_id")
         if (
             type(event_id) is int
@@ -503,10 +491,6 @@ _INPUT_EVENTS = frozenset(
 _REWRITE_EVENTS = frozenset(
     {"compact_complete", "compact_replace", "context_cleared", REWOUND_EVENT}
 )
-
-
-def _job(event: dict) -> str:
-    return str(event.get("call_id") or event.get("job_id") or "")
 
 
 def _call_ids(message: dict) -> list[str]:
@@ -791,6 +775,7 @@ def prepare_snapshot(
         records = load_records(store, namespace)
     if not records:
         return None
+    events = as_function_calls(events)
     # Every recorded turn counts: trigger- and background-opened turns have no
     # user_message yet still sit on a checkpoint's branch path.
     raw_pairs = {
@@ -914,10 +899,10 @@ def prepare_snapshot(
                 for event in events
                 if event.get("event_id") in replayed
             ]
-            jobs = {_job(e) for e in reopened if e.get("type") == "tool_call"}
+            jobs = {job_of(e) for e in reopened if e.get("type") == "tool_call"}
             if any(
                 event.get("type") == "tool_result"
-                and _job(event) in jobs
+                and job_of(event) in jobs
                 and event.get("event_id") not in replayed
                 for event in events
             ):
@@ -947,18 +932,15 @@ def prepare_snapshot(
         delivered = delivered_jobs(messages) if keep_delivered_pending else set()
         delivered |= told
         pending = {
-            str(job)
+            job
             for message in messages
             if (metadata := message.get("metadata") or {}).get("tool_result_phase")
             == "pending"
-            and (job := metadata.get("job_id") or metadata.get("call_id"))
-            and str(job) not in delivered
+            and (job := job_of(metadata))
+            and job not in delivered
             and str(message.get("tool_call_id") or "") not in delivered
         }
-        if any(
-            str(event.get("call_id") or event.get("job_id") or "") in pending
-            for event in open_results
-        ):
+        if any(job_of(event) in pending for event in open_results):
             continue
         replayed_tail = replay(
             tail, branch_view=selected, include_metadata=True, resumable=True

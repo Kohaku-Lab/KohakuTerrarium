@@ -1,3 +1,5 @@
+import { legacyKindOf } from "@/features/chat/widgets/widgetModel.js"
+
 const snapshots = new Map()
 const workPeriods = new Map()
 const listeners = new Set()
@@ -184,19 +186,35 @@ export function reduceAttention(state, event) {
 
 /** The question and answer buttons of a confirm prompt, as `{ prompt, detail, options }`, and of an approval its tool. */
 function confirmPrompt(event) {
-  if (event.type !== "confirm" || !Array.isArray(event.payload?.options)) return {}
-  const options = event.payload.options
+  const widget = event.type === "widget"
+  const type = widget ? legacyKindOf(event.payload?.renderer) : event.type
+  const payload = (widget ? event.payload?.spec : event.payload) || {}
+  if (type !== "confirm" || !Array.isArray(payload.options)) return {}
+  const options = payload.options
     .filter((option) => option && typeof option.id === "string" && typeof option.label === "string")
     .map(({ id, label, style }) => ({ id, label, ...(style ? { style } : {}) }))
   if (!options.length) return {}
   return {
-    prompt: String(event.payload.prompt ?? ""),
-    detail: String(event.payload.detail ?? ""),
+    prompt: String(payload.prompt ?? ""),
+    detail: String(payload.detail ?? ""),
     options,
-    ...(event.payload.tool
-      ? { tool: event.payload.tool, subagent: event.payload.subagent || "" }
+    ...(payload.tool
+      ? {
+          tool: payload.tool,
+          args: payload.args || [],
+          always: payload.always || "",
+          subagent: payload.subagent || "",
+        }
       : {}),
   }
+}
+
+/** The answers a question of `ask` offers, as `{ choices, takesYes }`. */
+function answersOf(event) {
+  const spec = questionOf(event)
+  if (!spec) return {}
+  const choices = (spec.options || []).map(({ label }) => label).filter(Boolean)
+  return { choices, takesYes: Boolean(spec.takes_yes) }
 }
 
 /** Reduce and report only genuine attention edges. */
@@ -220,7 +238,7 @@ export function reduceAttentionEdge(state, event, target = {}) {
         kind,
         ...(eventId ? { eventId } : {}),
         ...(target.summary ? { summary: target.summary } : {}),
-        ...(kind === "waiting-input" ? confirmPrompt(event) : {}),
+        ...(kind === "waiting-input" ? { ...confirmPrompt(event), ...answersOf(event) } : {}),
       }
     : null
   if (edge?.scope && edge?.tab) {
@@ -337,22 +355,10 @@ export function attentionSummary(state) {
   }
 }
 
-export function totalAttention() {
-  let pending = 0
-  let completed = 0
-  for (const snapshot of snapshots.values()) {
-    const summary = attentionSummary(snapshot.state)
-    pending += summary.pending
-    completed += summary.completed
-  }
-  return { pending, completed }
-}
-
-/** Every state the desktop shell shows: `{ waiting, failed, running, finished }` across all tabs. */
+/** What ended or works in the sessions of this window: `{ failed, running, finished }`; what waits is `useWaiting`'s. */
 export function attentionOverview() {
-  const overview = { waiting: 0, failed: 0, running: 0, finished: 0 }
+  const overview = { failed: 0, running: 0, finished: 0 }
   for (const { state } of snapshots.values()) {
-    overview.waiting += state?.pending?.size ?? 0
     overview.failed += state?.errors ?? 0
     overview.running += state?.processing ? 1 : 0
     overview.finished += state?.completed ?? 0
@@ -372,16 +378,6 @@ export function askingTargets() {
     .filter(({ pending, asked }) => pending || asked)
 }
 
-/** The scopes with something waiting for the user: `[{ scope, tab, pending }]`, in registration order. */
-export function waitingAttentionTargets() {
-  const targets = []
-  for (const { scope, tab, state } of snapshots.values()) {
-    const pending = state?.pending?.size ?? 0
-    if (pending > 0) targets.push({ scope, tab, pending })
-  }
-  return targets
-}
-
 /** Every session this window follows: `[{ scope, completed }]`, with its turns that ended unseen. */
 export function followedScopes() {
   const completed = new Map()
@@ -391,14 +387,11 @@ export function followedScopes() {
   return [...completed].map(([scope, n]) => ({ scope, completed: n }))
 }
 
-/** The first tab that needs the user: one waiting for input, else one with finished work. */
-export function firstAttentionTarget() {
-  let finished = null
-  for (const { scope, tab, state } of snapshots.values()) {
-    if (state?.pending?.size > 0) return { scope, tab }
-    if (!finished && state?.completed > 0) finished = { scope, tab }
-  }
-  return finished
+/** The first conversation with work that finished unseen, or null. */
+export function firstFinished() {
+  for (const { scope, tab, state } of snapshots.values())
+    if (state?.completed > 0) return { scope, tab }
+  return null
 }
 
 export function subscribeAttention(listener) {

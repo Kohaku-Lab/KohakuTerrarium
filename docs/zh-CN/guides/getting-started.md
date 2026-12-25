@@ -31,7 +31,7 @@ curl -fsSL https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manif
 irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable/install.ps1 | iex
 ```
 
-装完会接着打开 `kt setup`，帮你连接模型，开始第一次对话。之后如果找不到 `kt`，请打开一个新的终端。用 `kt self-update` 更新，用 `kt self-uninstall` 卸载；细节见[终端命令](terminal-commands.md)。
+装完会接着打开 `kt setup`，帮你连接模型，开始第一次对话。以后用 `kt-ui` 在终端打开 KT，用 `kt web` 在浏览器打开。之后如果找不到 `kt`，请打开一个新的终端。用 `kt self-update` 更新，用 `kt self-uninstall` 卸载；细节见[终端命令](terminal-commands.md)。
 
 目前提供 Linux x64 / arm64（需要 glibc 2.28 以上：Debian 10、Ubuntu 20.04、RHEL 8 或更新；不含 Alpine）、Apple 芯片的 macOS、Windows x64。其他平台请用 pip。
 
@@ -94,7 +94,7 @@ kt setup
 
 别的程序的登录，只有你选了它或它的模型，KT 才会读取；`kt setup --forget` 可以收回。Codex CLI 的登录一直留在 CLI 自己的文件里，KT 会在那里更新它，两边都能继续用。
 
-还没有账号的话，选清单最后的演示：在练习文件夹里上五堂短课，回答是事先写好的。想用自己的模型上同样的课，到设置 → **认识 KT**，或执行 `kt setup --tutorial`。
+还没有账号的话，选清单最后的演示：在练习文件夹里上五堂短课，回答是事先写好的。想用自己的模型上同样的课，到设置 → **认识 KT**，或执行 `kt setup --tutorial`。上完课后，你一开始自己的会话，练习的那个就会自己结束，并留在历史里。
 
 网页界面和桌面应用的开始页也会问同样的事，直到你得到第一个回答。按那里或设置 → **供应商**最上面的**一步一步带我做**，KT 会陪你走完其中一种方式：ChatGPT 订阅、Claude Code 或 Google Antigravity（从安装开始）、OpenRouter 密钥，或其他供应商。之后想改，到设置 → **认识 KT**。有账号的服务器只有管理员能设置，其他人会看到主机还没准备好。
 
@@ -144,7 +144,7 @@ kt-ui @kt-biome/creatures/swe
 
 [终端界面](ktui.md)会打开，里面是写代码的生物 `swe`。说你要什么，它就在当前的文件夹里运行命令、读文件、改文件。按两次 Esc 可以让它停下来。它闲着的时候，按两次 Ctrl+C 或输入 `/exit` 离开；离开时会打印回到这次对话的命令。`F1` 列出所有按键。之后只要输入 `kt`，就会用你在设置时选的生物打开同样的界面。
 
-在脚本或 CI 里没有人坐在终端前面，就直接给它一件工作，回答会写到 stdout：
+[在脚本或 CI 里](scripts.md)没有人坐在终端前面，就直接给它一件工作，回答会写到 stdout：
 
 ```bash
 kt run @kt-biome/creatures/swe --task "summarize the README"

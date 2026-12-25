@@ -2,16 +2,12 @@
 
 from kohakuterrarium.parsing.events import (
     AssistantImageEvent,
-    BlockEndEvent,
-    BlockStartEvent,
     CommandEvent,
     CommandResultEvent,
     OutputCallEvent,
     SubAgentCallEvent,
     TextEvent,
     ToolCallEvent,
-    is_action_event,
-    is_text_event,
 )
 
 
@@ -96,24 +92,6 @@ class TestOutputCallEvent:
         assert "tts" in r
 
 
-class TestBlockEvents:
-    def test_block_start_default_name(self):
-        e = BlockStartEvent("tool")
-        assert e.block_type == "tool"
-        assert e.name is None
-
-    def test_block_end_default_success(self):
-        e = BlockEndEvent("tool")
-        assert e.block_type == "tool"
-        assert e.success is True
-        assert e.error is None
-
-    def test_block_end_error_path(self):
-        e = BlockEndEvent("tool", success=False, error="boom")
-        assert e.success is False
-        assert e.error == "boom"
-
-
 class TestCommandResultEvent:
     def test_success_default(self):
         e = CommandResultEvent("info", content="ok")
@@ -148,33 +126,3 @@ class TestAssistantImageEvent:
         assert e.source_type == "image_gen"
         assert e.source_name == "abc.png"
         assert e.revised_prompt == "a cat"
-
-
-class TestEventClassifiers:
-    def test_is_action_event_for_tool(self):
-        assert is_action_event(ToolCallEvent("bash")) is True
-
-    def test_is_action_event_for_subagent(self):
-        assert is_action_event(SubAgentCallEvent("agent")) is True
-
-    def test_is_action_event_for_command(self):
-        assert is_action_event(CommandEvent("info")) is True
-
-    def test_is_action_event_false_for_text(self):
-        assert is_action_event(TextEvent("hi")) is False
-
-    def test_is_action_event_false_for_command_result(self):
-        # CommandResult is the OUTPUT of running a command, not an
-        # action request — must not be classified as actionable.
-        assert is_action_event(CommandResultEvent("info")) is False
-
-    def test_is_action_event_false_for_block_markers(self):
-        assert is_action_event(BlockStartEvent("tool")) is False
-        assert is_action_event(BlockEndEvent("tool")) is False
-
-    def test_is_action_event_false_for_output(self):
-        assert is_action_event(OutputCallEvent("discord")) is False
-
-    def test_is_text_event(self):
-        assert is_text_event(TextEvent("hi")) is True
-        assert is_text_event(ToolCallEvent("bash")) is False

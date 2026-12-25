@@ -45,6 +45,7 @@ from kohakuterrarium.modules.subagent.runtime_builders import (
 )
 from kohakuterrarium.modules.subagent.side import Side, SideConversationMixin
 from kohakuterrarium.modules.tool.base import DEFAULT_MAX_OUTPUT
+from kohakuterrarium.modules.tool.origin import ToolOrigin
 from kohakuterrarium.parsing.events import SubAgentCallEvent
 from kohakuterrarium.utils.limits import current_limits, under
 from kohakuterrarium.utils.logging import get_logger
@@ -166,7 +167,9 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
             return self.iteration_budget
         return None
 
-    def register(self, config: SubAgentConfig) -> None:
+    def register(
+        self, config: SubAgentConfig, origin: ToolOrigin | None = None
+    ) -> None:
         """Make a sub-agent spawnable here and callable by the parent's model.
 
         A config of the same name is replaced. Tools the parent lacks are
@@ -186,7 +189,7 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
             )
 
         self._configs[config.name] = config
-        self.parent_registry.register_subagent(config.name, config)
+        self.parent_registry.register_subagent(config.name, config, origin=origin)
         logger.debug(
             "Registered sub-agent",
             subagent_name=config.name,

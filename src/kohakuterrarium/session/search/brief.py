@@ -3,6 +3,7 @@
 import json
 
 from kohakuterrarium.session.search.blocks import _content_to_text, _tool_result_text
+from kohakuterrarium.session.store.events.tally import event_failed
 
 LINE_CHARS = 160
 _ARGUMENT_CHARS = 100
@@ -66,7 +67,7 @@ def _status(event: dict) -> str:
     if event.get("cancelled") or event.get("interrupted"):
         return "stopped"
     code = event.get("exit_code")
-    if event.get("error") or code not in (None, 0) or event.get("success") is False:
+    if event_failed(event):
         return f"error (exit {code})" if code not in (None, 0) else "error"
     return "ok"
 

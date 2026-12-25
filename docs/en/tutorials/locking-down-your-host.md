@@ -9,12 +9,14 @@ tags:
 
 # Locking down your host
 
-**Problem:** you started running `kt serve` and now anyone on your
-LAN can hit `http://your-ip:8001` and chat with your LLM (= burn
-your API keys).
+**Problem:** you want to use KT from other devices, so you started it with
+`kt serve start --host 0.0.0.0`. Now anyone on your LAN can open
+`http://your-ip:8001`, use your models and spend your money.
+Without `--host`, only the computer it runs on can reach it.
 
-**End state:** four ascending levels of lockdown, each one a 30-second
-copy-paste away.  You pick the level that matches your situation.
+**End state:** only the people you allow can use the host. There are four levels, each
+stricter than the one before, and each is a few commands to copy. Take the one that
+fits you.
 
 **Prerequisites:** `kt` installed, can run `kt serve start` already.
 
@@ -65,8 +67,8 @@ desktop app keeps working without typing the token.
 
 ```bash
 kt admin set-host-token
-# host_token saved (length 64 chars).
-# written to: /home/you/.kohakuterrarium/config.toml
+# host_token is saved (64 characters).
+# Written to /home/you/.kohakuterrarium/config.toml
 ```
 
 This generates 32 random bytes and writes them into `[auth]
@@ -78,6 +80,9 @@ host_token` in `config.toml`.
 kt serve restart
 # (or just kt serve start --host 0.0.0.0 if not running yet)
 ```
+
+A restart keeps the address the server was started with. If that was without `--host`, other
+computers cannot reach it: `kt serve stop`, then `kt serve start --host 0.0.0.0`.
 
 ### Step 3: verify
 
@@ -98,9 +103,9 @@ curl -H "Authorization: Bearer $TOKEN" http://YOUR_LAN_IP:8001/api/sessions/acti
 
 ### Step 4: give friends the token
 
-Share `$TOKEN` over a secure channel (Signal / 1Password share / not
-WhatsApp).  Anyone with the token can connect via the web frontend
-or `curl`.
+Share `$TOKEN` over a secure channel (such as a Signal message or a
+1Password share).  Anyone with the token can connect via the web frontend,
+which asks for the **Server token**, or `curl`.
 
 ### Disable loopback bypass (production behind a reverse proxy)
 
@@ -126,15 +131,16 @@ kt serve restart             # existing clients drop, need the new token
 
 ## Level 2: Admin password (adds another 5 minutes)
 
-Friends with the host token can now chat, but they can also click
-"Save" on the Models page and burn through your OpenAI key.  Add a
-second password for config changes.
+Friends with the host token can now chat, but they can also open the
+settings and change your OpenAI key.  Add a second password that only
+changes of settings ask for.
 
 ### Step 1: generate the admin token
 
 ```bash
 kt admin set-admin-token
-# admin_token saved (length 64 chars).
+# admin_token is saved (64 characters).
+# Written to /home/you/.kohakuterrarium/config.toml
 ```
 
 Restart the server.
@@ -178,7 +184,7 @@ curl -X POST http://localhost:8001/api/settings/keys \
 ### Step 4: share the host token, keep the admin token
 
 Give friends `$HOST`.  Don't give them `$ADMIN`.  When the frontend
-asks them to log in they paste the host token; when they save a
+asks for the **Server token** they paste the host token; when they save a
 setting it asks for the admin token, and only you have it.
 
 ---
@@ -211,8 +217,8 @@ Restart the server.
 ```bash
 kt admin users add operator --role admin
 # Password: ************
-# Confirm password: ************
-# user created: id=1 username=operator role=admin kind=-
+# The same password again: ************
+# The account operator is there (id 1, role admin, kind -).
 ```
 
 This writes to `~/.kohakuterrarium/auth.db` (sqlite, bcrypt-hashed).
@@ -223,9 +229,10 @@ Generate an invitation token per person:
 
 ```bash
 kt admin invitations create --role user --expires-in-hours 168
-# invitation created (id=1, role=user, kind=trusted):
-#   token: 9f3a8b7e2c1d4f5a6b9c8e7d2f1a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a
-#   expires_at: 2026-05-29T12:00:00+00:00
+# Invitation 1 is there (role user, kind trusted).
+#   token:       9f3a8b7e2c1d4f5a6b9c8e7d2f1a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a
+#   valid until: 2026-05-29 12:00
+# Give the token to the person: it is good for making one account.
 ```
 
 Send each token over a secure channel.  Each token is single-use,
@@ -240,9 +247,9 @@ http://YOUR_HOST:8001/#invite=9f3a8b...
 ```
 
 It opens the page where they choose a name and a password; the page asks for the host
-token first.  Afterwards they log in there with that name and password.  You can also
-create the invitations in the page, under **Admin** → **Invitations**; it shows the
-finished link.
+token first, which it calls **Server token**.  Afterwards they log in there with that name and password.  You can also
+create the invitations in the page: the **Admin** icon at the bottom left, beside the settings,
+then **Invitations**. It shows the finished link.
 
 A script registers and logs in with `curl`:
 
@@ -308,8 +315,8 @@ Stop the server first: a session that is open is not moved.
 
 ```bash
 kt admin users disable alice
-#   (dropped 2 active session(s))
-# user 'alice' disabled
+# Signed out on 2 devices.
+# alice cannot sign in any more.
 ```
 
 Their sessions are revoked immediately; future logins fail until you
@@ -319,8 +326,8 @@ re-enable with `kt admin users enable alice`.
 
 ```bash
 kt admin users delete alice --yes
-# user 'alice' deleted (id=2).
-# note: per-user dir users/2/ kept (rm -rf to discard the user's sessions / prefs).
+# The account alice is deleted.
+# Its sessions and settings are still in /home/you/.kohakuterrarium/users/2. Delete that folder if nobody needs them.
 ```
 
 The disk directory is intentionally NOT deleted; `rm -rf` it
@@ -340,11 +347,11 @@ can't lock yourself out.
 
 ```bash
 kt admin users list
-# ID    USERNAME                  ROLE      ACTIVE    LAST_LOGIN                        KIND
-# ----------------------------------------------------------------------------------------------------
-# 1     operator                  admin     yes       2026-05-22T14:32:01+00:00         -
-# 2     alice                     user      yes       2026-05-22T13:50:11+00:00         trusted
-# 3     bob                       user      no        -                                 limited
+# id  name      role   can sign in  last login        kind
+# --  --------  -----  -----------  ----------------  -------
+# 1   operator  admin  yes          2026-05-22 14:32  -
+# 2   alice     user   yes          2026-05-22 13:50  trusted
+# 3   bob       user   no           -                 limited
 ```
 
 ### Reset a password (admin)
@@ -352,9 +359,9 @@ kt admin users list
 ```bash
 kt admin users reset-password alice
 # New password: ************
-# Confirm password: ************
-#   (dropped 1 active session(s))
-# user 'alice' has a new password
+# The same password again: ************
+# Signed out on one device.
+# alice has a new password.
 ```
 
 The account and its sessions stay; the person has to log in again.
@@ -382,7 +389,7 @@ services:
       - host_token
       - admin_token
     volumes:
-      - kt-config:/root/.kohakuterrarium
+      - kt-config:/home/kt/.kohakuterrarium
     ports:
       - "127.0.0.1:8001:8001"   # reverse proxy in front for TLS
 secrets:
@@ -396,27 +403,33 @@ Provision the secret files once:
 
 ```bash
 mkdir -p secrets
-python -c "import secrets;print(secrets.token_hex(32))" > secrets/host_token
-python -c "import secrets;print(secrets.token_hex(32))" > secrets/admin_token
+openssl rand -hex 32 > secrets/host_token
+openssl rand -hex 32 > secrets/admin_token
 chmod 600 secrets/*
+sudo chown -R 1000 secrets     # KT runs as this user in the container
 docker compose up -d
 docker compose exec kohakuterrarium kt admin users add operator --role admin
 ```
+
+KT has to be able to read these files; otherwise the tokens count as not set, and the log says so.
 
 See [Docker deployment](../guides/deployment-docker.md) for the
 full Compose example.
 
 ### systemd: secrets via `LoadCredential=`
 
+This adds to the service that `sudo kt service install --host --home-dir /var/lib/kohakuterrarium/host`
+installed; see [systemd deployment](../guides/deployment-systemd.md) for that first step.
+
 ```bash
 sudo mkdir -p /etc/systemd/system/kohakuterrarium-host.service.d
-sudo cp packaging/systemd/auth-secrets.example.conf \
-    /etc/systemd/system/kohakuterrarium-host.service.d/auth.conf
+sudo curl -fsSL -o /etc/systemd/system/kohakuterrarium-host.service.d/auth.conf \
+    https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/main/packaging/systemd/auth-secrets.example.conf
 
 sudo mkdir -p /etc/kohakuterrarium/credentials
-python -c "import secrets;print(secrets.token_hex(32))" | \
+openssl rand -hex 32 | \
     sudo install -m 0400 /dev/stdin /etc/kohakuterrarium/credentials/host_token
-python -c "import secrets;print(secrets.token_hex(32))" | \
+openssl rand -hex 32 | \
     sudo install -m 0400 /dev/stdin /etc/kohakuterrarium/credentials/admin_token
 
 sudo systemctl daemon-reload

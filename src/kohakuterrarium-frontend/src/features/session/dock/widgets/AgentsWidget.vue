@@ -17,9 +17,9 @@
         <div v-else-if="creatureStatus(c) === 'away'" class="kt-text-caption text-warm-500 truncate" :title="absentLine(c)">{{ absentLine(c) }}</div>
         <div v-else class="kt-text-caption text-warm-500 truncate font-mono" :title="creatureModel(c)">{{ c.guest ? it("guests.mark") : nameOfModel(creatureModel(c)) || t("widget.noModel") }}</div>
       </div>
-      <button class="h-6 max-md:h-10 px-2 max-md:px-3 rounded kt-text-body text-iolite dark:text-iolite-light hover:bg-iolite/10 shrink-0" :data-test="`v2-agent-chat-${c.name}`" @click="openChat(c)">{{ t("widget.openChat") }}</button>
-      <button v-if="offeredAction(c, creatureStatus(c)) === 'stop'" class="h-6 max-md:h-10 px-2 max-md:px-3 rounded kt-text-body text-coral hover:bg-coral/10 shrink-0 disabled:opacity-40" :disabled="!!pending[c.name]" @click="lifecycle(c, 'stop')">{{ t("widget.stop") }}</button>
-      <button v-else-if="offeredAction(c, creatureStatus(c)) === 'start'" class="h-6 max-md:h-10 px-2 max-md:px-3 rounded kt-text-body text-aquamarine-shadow dark:text-aquamarine-light hover:bg-aquamarine/10 shrink-0 disabled:opacity-40" :disabled="!!pending[c.name]" @click="lifecycle(c, 'start')">{{ t("widget.start") }}</button>
+      <button class="h-6 max-md:h-10 px-2 max-md:px-3 rounded kt-text-body text-iolite dark:text-iolite-light hover:bg-iolite/10 shrink-0" :data-test="`v2-agent-chat-${c.name}`" :aria-label="`${t('widget.openChat')}: ${c.name}`" @click="openChat(c)">{{ t("widget.openChat") }}</button>
+      <button v-if="offeredAction(c, creatureStatus(c)) === 'stop'" class="h-6 max-md:h-10 px-2 max-md:px-3 rounded kt-text-body text-coral hover:bg-coral/10 shrink-0 disabled:opacity-40" :disabled="!!pending[c.name]" :aria-label="`${t('widget.stop')}: ${c.name}`" @click="lifecycle(c, 'stop')">{{ t("widget.stop") }}</button>
+      <button v-else-if="offeredAction(c, creatureStatus(c)) === 'start'" class="h-6 max-md:h-10 px-2 max-md:px-3 rounded kt-text-body text-aquamarine-shadow dark:text-aquamarine-light hover:bg-aquamarine/10 shrink-0 disabled:opacity-40" :disabled="!!pending[c.name]" :aria-label="`${t('widget.start')}: ${c.name}`" @click="lifecycle(c, 'start')">{{ t("widget.start") }}</button>
     </div>
   </div>
 </template>

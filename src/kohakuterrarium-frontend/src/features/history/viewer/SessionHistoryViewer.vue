@@ -14,7 +14,7 @@
           <pre class="m-0 pb-3 kt-text-code whitespace-pre-wrap break-words font-mono">{{ entry.text }}</pre>
         </details>
       </div>
-      <ReadingChat :key="viewerInstance.id" :scope="viewerInstance.id" class="flex-1" />
+      <SavedConversation :key="scope" :scope="scope" :label-of="detail.labelOf" class="flex-1" />
     </template>
   </div>
   <div v-else class="h-full min-h-0 flex flex-col overflow-hidden">
@@ -42,7 +42,7 @@
             <button class="btn-secondary" @click="loadSession">{{ t("common.retry") }}</button>
           </div>
           <div v-else class="h-full min-h-0 overflow-hidden">
-            <ChatPanel :instance="viewerInstance" :label-of="detail.labelOf" :empty-title="t('sessionViewer.conv.empty')" :empty-subtitle="t('sessionViewer.conv.emptyHint')" />
+            <SavedConversation :key="scope" :scope="scope" :label-of="detail.labelOf" :home-of="homeOf" />
           </div>
         </div>
       </div>
@@ -52,10 +52,10 @@
 
 <script setup>
 import { provideScreenLink } from "@/features/chat/tools/screen/screenLink"
-import ChatPanel from "@/features/chat/panel/ChatPanel.vue"
+import SavedConversation from "@/features/chat/column/SavedConversation.vue"
 import { useChatStore } from "@/features/chat/store/chat"
-import ReadingChat from "@/features/history/viewer/touch/ReadingChat.vue"
 import { provideQuestionHost } from "@/features/questions/questionHost"
+import { useClusterStore } from "@/features/cluster/store/cluster"
 import { provideContinueApart } from "@/features/history/apart/useContinueApart"
 import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
 import { useConversationsStore } from "@/features/shell/store/conversations"
@@ -78,18 +78,19 @@ provide(
 )
 
 const sessionName = computed(() => detail.name)
+/** The chat store the saved messages are loaded into. */
+const scope = computed(() => `session:${sessionName.value}`)
 
 const conversations = useConversationsStore()
 /** The machine of each creature, as far as it is known. */
 const homes = computed(() => Object.fromEntries(detail.parts.flatMap((part) => part.agents.map((agent) => [agent, part.node_id]))))
 const listed = computed(() => conversations.rows.find((row) => row.saved_name === sessionName.value))
 const home = computed(() => listed.value?.node_id || "")
-const HERE = ["", "_host"]
-// What another machine keeps goes on there; the copy of it here cannot.
+const cluster = useClusterStore()
+// A copy goes on at one machine, so a team on several has none.
 provideContinueApart(() => {
-  if (listed.value?.kept_by) return ""
-  const nodes = [detail.origin, home.value, ...detail.parts.map((part) => part.node_id)]
-  return nodes.every((node) => HERE.includes(node || "")) ? sessionName.value : ""
+  const nodes = [detail.origin || home.value, ...detail.parts.map((part) => part.node_id)]
+  return cluster.oneThere(nodes) ? sessionName.value : ""
 })
 const gems = useGemsStore()
 useStickerMarks(() => {
@@ -97,12 +98,6 @@ useStickerMarks(() => {
   return keeper?.kind === "gem" ? gems.gems.find((gem) => gem.id === keeper.id) || {} : null
 })
 
-// ChatPanel scopes its store by ``props.instance.id`` (see
-// ``useChatStore`` factory). The viewer renders ``<ChatPanel
-// :instance="viewerInstance">`` with ``id = "session:<name>"``, so the
-// viewer's own writes (``loadTarget`` → ``messagesByTab[tab]``) MUST go
-// into that SAME scope or ChatPanel's reads come up empty and the
-// transcript renders blank.
 const _chatStoreRef = shallowRef(null)
 const chat = new Proxy(
   {},
@@ -124,7 +119,7 @@ watch(
   sessionName,
   (name) => {
     if (!name) return
-    _chatStoreRef.value = useChatStore(`session:${name}`)
+    _chatStoreRef.value = useChatStore(scope.value)
   },
   { immediate: true },
 )
@@ -137,23 +132,13 @@ const historyTargets = ref([])
 const showReasoning = ref(false)
 const activeReasoningEntries = computed(() => (chat.messagesByTab?.[chat.activeTab] || []).flatMap((message, messageIndex) => (message._fallbackReasoning || []).map((entry) => ({ messageIndex, ...entry }))))
 
-const viewerInstance = computed(() => {
-  const meta = viewerMeta.value || {}
-  const configType = meta.config_type === "terrarium" ? "terrarium" : "creature"
-  return {
-    id: `session:${sessionName.value}`,
-    type: configType,
-    config_name: meta.terrarium_name || sessionName.value,
-    creatures: (meta.agents || []).filter((name) => name !== "root").map((name) => ({ name, status: "idle", home_node: homes.value[name] || home.value })),
-    channels: historyTargets.value.filter((target) => target.startsWith("ch:")).map((target) => ({ name: target.slice(3), type: "broadcast" })),
-  }
-})
+const homeOf = (creature) => ((viewerMeta.value?.agents || []).includes(creature) ? homes.value[creature] || home.value : "")
 
 function resetViewer() {
   showReasoning.value = false
   chat._cleanup()
-  chat._instanceId = `session:${sessionName.value}`
-  chat._instanceType = viewerInstance.value.type
+  chat._instanceId = scope.value
+  chat._instanceType = viewerMeta.value?.config_type === "terrarium" ? "terrarium" : "creature"
   chat.tabs = []
   chat.messagesByTab = {}
   chat.tokenUsage = {}
@@ -175,7 +160,8 @@ function ensureTabs(tabs) {
   // Nothing runs here that could answer again.
   chat.capabilitiesByTab = Object.fromEntries(tabs.map((tab) => [tab, { history_edit: false }]))
   chat.messagesByTab = Object.fromEntries(tabs.map((tab) => [tab, chat.messagesByTab[tab] || []]))
-  if (!chat.activeTab || !tabs.includes(chat.activeTab)) chat.activeTab = tabs[0] || null
+  const wanted = [chat.landing?.tab, chat.activeTab, tabs[0]]
+  chat.activeTab = wanted.find((tab) => tabs.includes(tab)) || null
 }
 
 async function loadTarget(tab) {
@@ -233,13 +219,32 @@ watch(
   { immediate: true },
 )
 
+// Find names the creature whose conversation is read while this one is kept.
+watch(
+  () => chat.landing?.tab,
+  (tab) => tab && !loading.value && chat.tabs.includes(tab) && (chat.activeTab = tab),
+)
+let left = false
+onDeactivated(() => {
+  left = true
+  // Who left before it was there has it read once they come back.
+  loadSequence += 1
+})
+onActivated(() => {
+  if (!left) return
+  left = false
+  if (loading.value || error.value) return void loadSession()
+  // What was said since is added at the end.
+  if (chat.historyPageByTab?.[chat.activeTab]?.historyId) chat.refreshHistoryHead(chat.activeTab).catch(() => {})
+})
+
 // Live-session refresh signal (UXI-01): repull the active target's
 // history so new conversation appears without a full reset. Only bumps
 // for a live inspector; a saved session never fires this.
 watch(
   () => detail.reloadKey,
   () => {
-    if (chat.activeTab) loadTarget(chat.activeTab).catch(() => {})
+    if (chat.activeTab && !left) loadTarget(chat.activeTab).catch(() => {})
   },
 )
 

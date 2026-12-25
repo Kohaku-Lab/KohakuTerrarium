@@ -8,6 +8,7 @@ from kohakuterrarium.errors import ConflictError, InvalidRequestError, NotFoundE
 from kohakuterrarium.studio.editors.utils_paths import free_name, sanitize_name
 from kohakuterrarium.studio.editors.workspace.fs import LocalWorkspace
 from kohakuterrarium.studio.editors.yaml.creature import save_creature_file
+from kohakuterrarium.studio.manage.afar.rows import live_exchanges
 from kohakuterrarium.studio.persistence.known_as import title_in
 from kohakuterrarium.studio.persistence.viewer.export import build_export
 from kohakuterrarium.studio.raising.record import studio_folder
@@ -29,6 +30,8 @@ _as_block = deferred("ruamel.yaml.scalarstring:LiteralScalarString")
 
 RECIPE = "terrarium.yaml"
 PROMPT = "prompts/system.md"
+# In the meta of a session: the folder its team was last saved in.
+SAVED_AS = "team_saved_in"
 
 
 def _session(service: Any, session_id: str) -> tuple[Any, GraphManifest]:
@@ -44,16 +47,23 @@ def _session(service: Any, session_id: str) -> tuple[Any, GraphManifest]:
 async def team_of(service: Any, *, session_id: str, workspace: str) -> dict[str, Any]:
     """What its team would be saved as: ``name`` and whether it is ``there`` already.
 
-    A team that was started from a recipe of the workspace has the name of that one.
+    A team that was saved in the workspace before, or started from a recipe there, has
+    the name of that one; any other the name the user or its recipe gave it, or one of
+    what was said.
     """
     store, manifest = _session(service, session_id)
     teams = Path(workspace) / "terrariums"
-    source = str((meta_for(service.engine).get(session_id) or {}).get("config_path"))
-    folder = Path(source).parent if source.endswith((".yaml", ".yml")) else Path(source)
-    if folder.parent == teams and (folder / RECIPE).is_file():
-        name = folder.name
+    started = str((meta_for(service.engine).get(session_id) or {}).get("config_path"))
+    meta = await store.run(store.load_meta)
+    saved = str(meta.get(SAVED_AS) or "")
+    for source in map(Path, (saved, started)):
+        folder = source.parent if source.suffix in (".yaml", ".yml") else source
+        if folder.parent == teams and (folder / RECIPE).is_file():
+            name = folder.name
+            break
     else:
-        name = _as_folder(await store.run(title_in, store) or "team")
+        given = str(meta.get("name") or meta.get("terrarium_name") or "")
+        name = _as_folder(given or await store.run(title_in, store))
     return {
         "name": name,
         "there": (teams / name / RECIPE).is_file(),
@@ -75,7 +85,7 @@ async def save_team(
 
     Raises :class:`ConflictError` for a name that has a recipe, without ``replace``.
     """
-    _store, manifest = _session(service, session_id)
+    store, manifest = _session(service, session_id)
     folder = Path(workspace) / "terrariums" / _named(name)
 
     def write() -> None:
@@ -83,13 +93,15 @@ async def save_team(
         if file.exists() and not replace:
             raise ConflictError(f"There is a team {name} already")
         folder.mkdir(parents=True, exist_ok=True)
-        recipe = written_recipe(manifest, own_configs(manifest, folder), name=name)
+        own = own_configs(manifest, folder, Path(workspace))
+        recipe = written_recipe(manifest, own, name=name)
         for member in recipe["terrarium"]["creatures"]:
             if "\n" in (prompt := member.get("system_prompt") or ""):
                 member["system_prompt"] = _as_block(prompt)
         save_creature_file(file, recipe)
 
     await asyncio.to_thread(write)
+    await store.run(store.meta.__setitem__, SAVED_AS, str(folder))
     return {"name": name, "path": str(folder)}
 
 
@@ -107,7 +119,8 @@ async def creature_from(
     """Make a creature of the workspace from one that runs.
 
     It descends from the config that one was started with, and has what was changed
-    in the session on top. ``conversation`` is a file with what was said.
+    in the session on top. ``conversation`` is a file with what was said, "" when that
+    is nothing.
     """
     store, manifest = _session(service, session_id)
     item = next((c for c in manifest.creatures if c.creature_id == creature_id), None)
@@ -119,7 +132,7 @@ async def creature_from(
         wanted = _as_folder(item.display_name or item.name)
         name = free_name(wanted, lambda one: (ws.creatures_dir / one).exists())
         folder = ws.creatures_dir / name
-        own = own_configs(manifest, folder)[creature_id]
+        own = own_configs(manifest, folder, ws.root_path)[creature_id]
         live = item.unpack_config()
         config: dict[str, Any] = {"name": name}
         if own.ref:
@@ -141,6 +154,8 @@ async def creature_from(
         return name
 
     name = await asyncio.to_thread(write)
+    if not live_exchanges(service.engine.get_creature(creature_id), 1, 1):
+        return {"name": name, "conversation": ""}
     said = studio_folder(default_session_dir(service.engine)) / "conversations"
     file = said / f"{name}.md"
     _type, text = await store.run(build_export, store, session_id, "md", item.name)

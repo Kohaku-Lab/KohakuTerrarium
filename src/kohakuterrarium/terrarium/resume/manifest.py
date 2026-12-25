@@ -7,6 +7,7 @@ from copy import deepcopy
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
+import kohakuterrarium.session.run_state as run_state
 import kohakuterrarium.terrarium.channels.channels as _channels
 import kohakuterrarium.terrarium.graph.checkpoint as _checkpoint
 import kohakuterrarium.terrarium.graph.manifest as _manifest
@@ -276,6 +277,9 @@ async def _resume_reserved_manifest(
             # Their turns are still held.
             for creature in created:
                 await engine.settle(creature)
+                record = run_state.read_run(store, record_key(creature)) or {}
+                if record.get("paused"):
+                    creature.pause()
         engine._restoring_stores.end(manifest.graph_id)
         engine._owned_sessions.add(manifest.graph_id)
         for creature in created:

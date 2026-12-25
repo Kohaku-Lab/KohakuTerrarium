@@ -47,6 +47,10 @@ def shown(code: str) -> str:
     return f"{code[:4]}-{code[4:]}"
 
 
+def _typed(value: str) -> str:
+    return "".join(sign for sign in value.upper() if sign.isalnum())
+
+
 def _same(supplied: str, expected: str) -> bool:
     return secrets.compare_digest(
         supplied.encode("utf-8", "replace"), expected.encode("utf-8")
@@ -103,12 +107,15 @@ class PairingDesk:
         self.voided = False
         self._changed()
 
+    def is_code(self, value: str) -> bool:
+        """Whether ``value``, as somebody typed it, is the code that can be used now."""
+        return self.code is not None and _same(_typed(value), self._code.value)
+
     def claim(self, value: str, agent: str, page: str = "") -> PairingRequest | None:
         """Use the code up for one device; None when it is not the current one."""
         if self.code is None:
             return None
-        typed = "".join(sign for sign in value.upper() if sign.isalnum())
-        if not _same(typed, self._code.value):
+        if not _same(_typed(value), self._code.value):
             self._note_wrong(page)
             return None
         self._code = None

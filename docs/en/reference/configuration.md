@@ -72,6 +72,7 @@ order: `config.yaml` → `config.yml` → `config.json` → `config.toml`.
 | `tools` | list | `[]` | no | Tool entries. See [Tools](#tools). |
 | `subagents` | list | `[]` | no | Explicit sub-agent entries; an entry named `fork` overrides the implicit preset. See [Sub-agents](#sub-agents). |
 | `fork_enabled` | bool | `true` | no | Register the builtin context `fork` by default. `false` disables it and rejects `/btw`; does not change the `/fork` session-copy command. |
+| `project_subagents` | bool | `true` | no | Take in the [sub-agents of the project](../guides/sub-agents.md#sub-agents-of-a-project) the creature works in (`.kt/subagents/*.md`). |
 | `triggers` | list | `[]` | no | Trigger entries. See [Triggers](#triggers). |
 | `compact` | dict | `null` | no | Compaction config. See [Compact](#compact). |
 | `startup_trigger` | dict \| str | `null` | no | One-shot trigger fired on start. `{prompt: "..."}`, or the text alone. |
@@ -658,7 +659,10 @@ Common per-type options:
 
 - `timer`: `interval` (seconds, default `60`), `immediate` (bool, default `false`).
 - `schedule`: one of `daily_at` (`"HH:MM"`, 24 hours), `hourly_at` (minute, `0` to `59`)
-  and `every_minutes` (`1` to `1440`, counted from midnight).
+  and `every_minutes` (`1` to `1440`, counted from midnight). `days` (optional) with any of
+  them: a list of weekdays (`mon` to `sun`), days of the month (`1` to `31`) and `last`; it
+  fires on each day that is in the list, without `days` on every day. A day that a month does
+  not have is its last day.
 - `context`: `debounce_ms` (int, default `100`); a debounced context-update trigger.
 - `channel`: `channel` (name), `filter_sender` (optional).
 
@@ -1403,7 +1407,7 @@ recipes, or direct Python API calls. An explicit `llm` argument wins. A named
 `@pkg/...` entry overrides a concrete config model, while table `default` does not;
 it applies only to an absent model or `parent`, `inherit`, or `default`. The result
 reports `requested_llm`, `llm`, `llm_source`, `matched_key`, `llm_fallback_from`,
-and `fallback_reason`. The table matches normalized
+and `fallback_reason`, without those that are empty. The table matches normalized
 `@pkg/...` refs from the creature through its `base_config` ancestors, nearest
 first. It does not match `config.name`, the spawn `name`, or a local filesystem
 path. The table key `default` is the global child fallback. An unavailable table
@@ -1678,7 +1682,8 @@ python_dependencies:
 |---|---|---|
 | `name` | str | Package name; installed as `~/.kohakuterrarium/packages/<name>/`. |
 | `version` | str | Semver. |
-| `description` | str | Free-form. |
+| `description` | str | What the package is for. |
+| `description_i18n` | dict[str,str] | `description` in other languages, by the language of the interface: `zh-TW`, `zh-CN`, `ja`, `ko`, `de`. Each entry of a list below may have one beside its own `description`. The page and `kt-ui` show it; a missing one shows `description`. |
 | `framework` | str | The KT version the author tried the package with. |
 | `creatures` | list | `[{name, path?, description?}]`: creature configs, under `creatures/<name>/` unless `path` says otherwise. |
 | `terrariums` | list | `[{name, path?, description?}]`: terrarium configs, under `terrariums/<name>/` unless `path` says otherwise. |

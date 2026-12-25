@@ -44,7 +44,7 @@ def child_workspace_refusal(
         return "a working directory may not contain '$'"
     limits = None if elsewhere else limits_of(parent_agent)
     if limits is not None and limits.refusal(pwd, "write"):
-        return "this folder is not open to your account"
+        return "your account cannot use this folder"
     for plugin in _enabled_plugins(parent_agent):
         reason = plugin.refuses_child_workspace(pwd)
         if reason:

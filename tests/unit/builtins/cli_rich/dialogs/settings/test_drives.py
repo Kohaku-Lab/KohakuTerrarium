@@ -71,7 +71,7 @@ def test_save_persists_runtime_and_registration(isolated_config):
     reg = _row(section, type="registration")
     reg["enabled"] = True  # enable the generic registration
     section._save()
-    assert "saved" in section.flash
+    assert section.flash.startswith("Saved.")
     persisted = load_settings()
     assert persisted.runtime.enabled is False
     assert persisted.registrations[reg["name"]].enabled is True

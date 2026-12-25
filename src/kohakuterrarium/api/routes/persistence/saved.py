@@ -24,8 +24,9 @@ The router mounts under both ``/api/persistence/saved`` and ``/api/sessions``
 to preserve the session API URLs.
 """
 
+import asyncio
 import os
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Collection, Sequence
 from dataclasses import asdict, replace
 from pathlib import Path
 from typing import Any
@@ -40,31 +41,40 @@ from kohakuterrarium.api.routes.persistence._executor import (
 )
 from kohakuterrarium.api.gems.coming import say_gems_coming
 from kohakuterrarium.api.link.keys import LinkKeys
-from kohakuterrarium.api.routes.persistence.coming_rows import say_coming
-from kohakuterrarium.api.routes.persistence.kept import kept_names
+from kohakuterrarium.api.routes.persistence.lists.coming_rows import say_coming
+from kohakuterrarium.api.routes.persistence.lists.kept import kept_names
+from kohakuterrarium.api.routes.persistence.lists.open_sessions import running_names
+from kohakuterrarium.api.routes.persistence.projects_call import user_id_of
 from kohakuterrarium.api.routes.persistence.resume.coordinator import detachable
 from kohakuterrarium.api.routes.persistence.saved_parts import member_files_or_404
-from kohakuterrarium.api.routes.persistence.worker_rows import judge_worker_rows
+from kohakuterrarium.api.routes.persistence.lists.worker_rows import judge_worker_rows
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.errors import SessionLockedError
 from kohakuterrarium.laboratory._internal.client import RequestTimeoutError
 from kohakuterrarium.laboratory.node.apart.keeper import NodeStoppedError
-from kohakuterrarium.session.machines import MIRROR_FOLDER
+from kohakuterrarium.session.machines.holder import MIRROR_FOLDER
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
 from kohakuterrarium.session.store.records.guests import GUESTS, guests_in
+from kohakuterrarium.studio.node.sessions.letting_go import let_go
+from kohakuterrarium.studio.persistence.deletion import Deletion
 from kohakuterrarium.studio.persistence.leftovers import (
     delete_leftovers,
     find_leftovers,
 )
+from kohakuterrarium.studio.persistence.live import live_facts
 from kohakuterrarium.studio.persistence.old_files import (
     delete_old_files,
     find_old_files,
 )
-from kohakuterrarium.studio.persistence.one_resume import one_deletion
+from kohakuterrarium.studio.persistence.given_names import show_given
+from kohakuterrarium.studio.persistence.one_resume import one_end
 from kohakuterrarium.studio.persistence.projects import (
     annotate_rows,
+    forget_marks,
+    out_of_sight,
+    marks_now,
     session_scope,
 )
 from kohakuterrarium.studio.persistence.session_index import (
@@ -80,7 +90,6 @@ from kohakuterrarium.studio.persistence.session_index.only import (
     EVERYTHING,
     Only,
     choices,
-    moment,
 )
 from kohakuterrarium.studio.persistence.session_index.refresh import (
     reconcile_guarded as _reconcile_guarded,
@@ -102,6 +111,7 @@ from kohakuterrarium.terrarium.multi_node.replication import forget_graphs
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.moment import moment
 
 logger = get_logger(__name__)
 
@@ -110,6 +120,10 @@ router = Router()
 MAX_LIST_LIMIT = 500
 # How long one request reads what was said in sessions that a search has not seen yet.
 READ_SECONDS = 1.0
+# How often a deletion asks this computer to let go of files that are in use, and
+# how long it waits in between.
+TRIES = 4
+RETRY_SECONDS = 0.25
 
 
 class LeftFilesRequest(BaseModel):
@@ -238,12 +252,16 @@ def _list_via_index(
     only: Only = EVERYTHING,
     of_gems: bool = True,
     read_seconds: float = 0.0,
+    pinned_first: bool = False,
+    running: Collection[str] | None = None,
 ) -> dict:
     """List indexed sessions through one synchronous executor entrypoint.
 
     ``listed`` is ``SessionFolders.listed()``. ``project`` and ``user_id`` select
     project membership from that user's saved projects. For a search, what was said in
     the sessions is read on for ``read_seconds``; ``unread`` counts those left over.
+    With the names of the ``running`` sessions those that the user put away are left out,
+    and ``hidden`` counts them.
     """
     limit = max(1, min(limit, MAX_LIST_LIMIT))
     offset = max(0, offset)
@@ -264,19 +282,33 @@ def _list_via_index(
     if not of_gems:
         only = replace(only, without=frozenset(kept))
     view, locations = session_scope(index, project, user_id=user_id)
+    query = {
+        "search": search,
+        "status": status,
+        "config_type": config_type,
+        "node_id": node_id,
+        "locations": locations,
+    }
+    marks = marks_now(index, user_id)
+    away: frozenset[str] = frozenset()
+    hidden = 0
+    if running is not None and marks.hidden:
+        rows = index.matching(only=only, **query)
+        away = out_of_sight(marks.hidden, rows, running)
+        hidden = sum(row["name"] in away for row in rows)
+        only = replace(only, without=only.without | away)
     page = index.list(
-        search=search,
-        status=status,
-        config_type=config_type,
-        node_id=node_id,
         sort=sort,
         order=order,
         limit=limit,
         offset=offset,
-        locations=locations,
         only=only,
+        first=marks.pinned if pinned_first else (),
+        **query,
     )
     result = page.to_dict()
+    if running is not None:
+        result["hidden"] = hidden
     if unread is not None:
         result["unread"] = unread
     annotate_rows(view, result.get("sessions", []))
@@ -311,6 +343,8 @@ async def list_sessions(
     creature: str = "",
     gems: bool = True,
     read: bool = False,
+    hidden: bool = True,
+    pinned_first: bool = False,
     folders: SessionFolders = Depends(get_session_folders),
     user: User | None = Depends(get_optional_user),
     service: Any = Depends(get_service),
@@ -326,12 +360,14 @@ async def list_sessions(
     ``project`` is a project id, or ``none`` for sessions without a folder.
     ``after`` and ``before`` are times of the last activity, ``creature`` a name in the
     session, and without ``gems`` the sessions that Gems live in are left out.
+    Without ``hidden`` the sessions the user put away are, unless they run or ask, and
+    the answer counts them; with ``pinned_first`` the pinned ones stand before the rest.
     """
     return await saved_rows(
         request.app,
         service,
         folders,
-        user.id if user is not None else None,
+        user_id_of(user),
         search=search,
         sort=sort,
         order=order,
@@ -346,6 +382,8 @@ async def list_sessions(
         only=Only(_moment(after), _moment(before), creature),
         of_gems=gems,
         read_seconds=READ_SECONDS if read else 0.0,
+        pinned_first=pinned_first,
+        running=None if hidden else await _running_names(service),
     )
 
 
@@ -362,9 +400,17 @@ async def saved_rows(
     )
     rows = found.get("sessions", [])
     judge_worker_rows(rows, service, getattr(service, "mirror", None))
+    show_given(rows, "name")
     await run_in_persistence_executor(say_coming, app, folders, rows)
     await run_in_persistence_executor(say_gems_coming, app, folders, rows)
     return found
+
+
+async def _running_names(service: Any) -> set[str]:
+    """The saved names of the sessions that run, on every machine."""
+    return await run_in_persistence_executor(
+        running_names, service, await live_facts(service)
+    )
 
 
 def _moment(value: str | None) -> float | None:
@@ -400,31 +446,39 @@ async def session_names(
     return names if len(names) > 1 else [session_name]
 
 
-async def _stop_live_session_holders(
-    session_name: str, session_dir: Path, service: Any
-) -> None:
-    """Stop live sessions that still hold one of the target files open.
+async def _free(files: list[Path], service: Any) -> None:
+    """Have nobody start, resume or run a session of these files any more.
 
     A running session keeps its writer lock; deleting underneath it would fail
     with a lock error naming this same process. Ending the session first
     releases the store, the lock and the live-registry row.
     """
-    for path in all_versions_for_session(session_name, session_dir):
+    try:
+        running = await let_go(service, files)
+    except NodeStoppedError:
+        # Nothing runs then, and what ended the node may be this very session.
+        running = []
+    for session_id in running:
+        await _end(service, session_id)
+    for path in files:
         row = _live.live_sessions().get(path)
-        session_id = (row or {}).get("session_id")
-        if session_id:
-            try:
-                await end_session(service, session_id)
-            except Exception:
-                logger.warning(
-                    "delete: stopping live session failed",
-                    session_id=session_id,
-                    exc_info=True,
-                )
+        if session_id := (row or {}).get("session_id"):
+            await _end(service, session_id)
         # A store left open by a failed resume survives the stop above; closing
         # it here is what actually frees the writer lock.
         release_stale_store(service, path)
         _release_copy(service, normalize_session_stem(path))
+
+
+async def _end(service: Any, session_id: str) -> None:
+    try:
+        await end_session(service, session_id)
+    except Exception:
+        logger.warning(
+            "delete: stopping live session failed",
+            session_id=session_id,
+            exc_info=True,
+        )
 
 
 def _release_copy(service: Any, session_id: str) -> None:
@@ -463,6 +517,7 @@ async def delete_session(
     team: bool = False,
     service: Any = Depends(get_service),
     folders: SessionFolders = Depends(get_session_folders),
+    user: User | None = Depends(get_optional_user),
 ):
     """Delete every file belonging to one logical saved session.
 
@@ -472,11 +527,18 @@ async def delete_session(
     videos and other files go too, unless another session may show them, and its
     desktops. The copies on the machines that ran it go now, or when the machine
     is back. With ``team`` the sessions that are one with it on other machines, which
-    the list shows as one row, are deleted too. A resume that still goes on is ended.
+    the list shows as one row, are deleted too. A start or a resume that still goes on
+    is ended.
     """
     session_dir = await run_in_persistence_executor(folders.folder_of, session_name)
     names = await session_names(session_name, team, session_dir, service, folders)
-    return await delete_named(session_name, names, session_dir, service, artifacts)
+    return await delete_named(
+        session_name, names, session_dir, service, artifacts, user_id=user_id_of(user)
+    )
+
+
+def _files_of(names: list[str], session_dir: Path) -> list[Path]:
+    return [p for name in names for p in all_versions_for_session(name, session_dir)]
 
 
 async def delete_named(
@@ -486,26 +548,40 @@ async def delete_named(
     service: Any,
     artifacts: bool,
     shared: bool | None = None,
+    *,
+    user_id: int | None = None,
 ) -> dict[str, Any]:
     """Delete the sessions ``names``, listed as ``session_name``, after their resumes.
 
-    ``shared`` says that another session may show their files, when that is known.
+    ``shared`` says that another session may show their files, when that is known. The
+    marks that the user has on them go too.
     """
-    files = await run_in_persistence_executor(
-        lambda: [
-            p for name in names for p in all_versions_for_session(name, session_dir)
-        ]
-    )
-    async with one_deletion(*files):
-        return await _delete(
+    files = await run_in_persistence_executor(_files_of, names, session_dir)
+    async with one_end(*files, how="deleted"):
+        done = await _delete(
             session_name, names, session_dir, files, service, artifacts, shared
         )
+    await run_in_persistence_executor(forget_marks, names, user_id=user_id)
+    return done
+
+
+async def _once_free(
+    delete: Callable[[], Awaitable[tuple[Deletion, list[str]]]],
+) -> tuple[Deletion, list[str]]:
+    """The result of ``delete``, tried again while somebody has a file open."""
+    for _ in range(TRIES - 1):
+        try:
+            return await delete()
+        except (SessionLockedError, PermissionError) as exc:
+            logger.info("a session to delete is in use", error=str(exc))
+        await asyncio.sleep(RETRY_SECONDS)
+    return await delete()
 
 
 def _guests_of(files: list[Path]) -> set[str]:
     """The agents outside KT whose place goes with these files (requires blocking)."""
     guests: set[str] = set()
-    for path in files:
+    for path in filter(Path.exists, files):
         try:
             meta = read_session_meta(path, keys=(GUESTS, SUCCESSOR_KEY))
         except Exception as error:  # noqa: BLE001 - a damaged file is deleted too
@@ -527,11 +603,14 @@ async def _delete(
     shared: bool | None,
 ) -> dict[str, Any]:
     """Delete the sessions ``names`` with their ``files``, which nobody resumes meanwhile."""
-    for name in names:
-        await _stop_live_session_holders(name, session_dir, service)
-    guests = await run_in_persistence_executor(_guests_of, files)
-    try:
-        done, waiting = await delete_team(
+    guests: set[str] = set()
+
+    async def delete() -> tuple[Deletion, list[str]]:
+        # A resume may have made a newer file of it meanwhile.
+        now = await run_in_persistence_executor(_files_of, names, session_dir)
+        await _free(list(dict.fromkeys([*files, *now])), service)
+        guests.update(await run_in_persistence_executor(_guests_of, now))
+        return await delete_team(
             service,
             names,
             session_dir,
@@ -539,6 +618,9 @@ async def _delete(
             shared=shared,
             run=run_in_persistence_executor,
         )
+
+    try:
+        done, waiting = await _once_free(delete)
     except (HTTPException, NodeLostError, NodeStoppedError, RequestTimeoutError):
         raise
     except (SessionLockedError, OSError) as e:
@@ -551,7 +633,9 @@ async def _delete(
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Delete failed: {e}")
 
-    deleted_paths = done.files
+    # What a start or an earlier try took away counts as well.
+    gone = [path for path in files if not path.exists()]
+    deleted_paths = list(dict.fromkeys([*done.files, *gone]))
     if not deleted_paths:
         raise HTTPException(
             status_code=404, detail=f"Session not found: {session_name}"

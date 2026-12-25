@@ -57,6 +57,10 @@ async def learn_sessions(service: "MultiNodeTerrariumService", node_id: str) -> 
                 creatures = await service.list_creatures()
             await _enter(service, node_id, creatures)
             await _join_teams(service, node_id)
+            if service.team_names is not None:
+                homes = graph_homes(service).items()
+                back = [graph_id for graph_id, node in homes if node == node_id]
+                await service.team_names.came_back(back)
             return
         await asyncio.sleep(ASK_AGAIN_SECONDS)
 

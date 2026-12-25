@@ -133,7 +133,7 @@ function Install-KohakuTerrarium {
         & (Join-Path $bin "kt.cmd") setup --if-needed  # leaving it is no failure
         $global:LASTEXITCODE = 0
     }
-    Write-Host "Start with:  kt-ui"
+    Write-Host "Start with:  kt-ui in the terminal, or kt web in the browser"
     Write-Host "(open a new terminal if 'kt-ui' is not found yet)"
 }
 

@@ -37,6 +37,15 @@ QUESTION_KINDS = frozenset({"ask_text", "confirm", "selection", "card"})
 QUESTION_RENDERERS = frozenset(f"kt.{kind}" for kind in QUESTION_KINDS)
 
 
+def job_of(event: dict[str, Any]) -> str:
+    """The job a recorded event is about; empty for one that is about none.
+
+    A call of a tool names it ``call_id``, everything else ``job_id``. The metadata of
+    a message names its job the same way.
+    """
+    return str(event.get("call_id") or event.get("job_id") or "")
+
+
 def _pairs(raw: Any) -> list[tuple[int, int]]:
     """The integer pairs of a recorded ``parent_branch_path``."""
     if not raw:
@@ -170,7 +179,7 @@ class EventDigest(LineageTree):
             ids = event.get("answered") or ()
             self.answers.extend([seq, *where, str(one)] for one in ids)
         if kind in CALL_TYPES or kind in RESULT_TYPES:
-            job = str(event.get("call_id") or event.get("job_id") or "")
+            job = job_of(event)
             row = [seq, kind in RESULT_TYPES, job]
             where = [turn, branch] if paired else [None, None]
             self.jobs.append([*row, *where, eid if type(eid) is int else 0])

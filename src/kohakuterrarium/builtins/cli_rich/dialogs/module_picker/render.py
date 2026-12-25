@@ -10,6 +10,7 @@ from rich.console import Console, Group, RenderableType
 from rich.panel import Panel
 from rich.text import Text
 
+from kohakuterrarium.builtins.cli_rich.dialogs.hints import key_hints
 from kohakuterrarium.builtins.cli_rich.dialogs.module_picker.model import (
     DEFAULT_TAB_ORDER,
     TAB_LABELS,
@@ -17,6 +18,7 @@ from kohakuterrarium.builtins.cli_rich.dialogs.module_picker.model import (
     ModuleFormField,
     ModuleFormState,
 )
+from kohakuterrarium.builtins.ktui.words import many, say
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.cli_rich.dialogs.module_picker.picker import (
@@ -56,9 +58,9 @@ def _build_panel(overlay: "ModulePicker") -> RenderableType:
     hint = _render_hint(overlay)
     panel_body = Group(tab_line, Text(""), body, Text(""), flash_line, hint)
     title_text = (
-        "Modules"
+        say("Modules")
         if overlay.mode == "list"
-        else f"Edit · {overlay._form.title if overlay._form else ''}"
+        else f"{say('Edit')} · {overlay._form.title if overlay._form else ''}"
     )
     return Panel(
         panel_body,
@@ -76,7 +78,7 @@ def _render_tab_line(overlay: "ModulePicker") -> Text:
         if tid not in order:
             order.append(tid)
     for i, tid in enumerate(order):
-        label = TAB_LABELS.get(tid, tid)
+        label = say(TAB_LABELS.get(tid, tid))
         count = len(overlay._entries_by_type.get(tid) or [])
         chip = f" {label} ({count}) "
         if tid == overlay.active_type:
@@ -96,7 +98,7 @@ def _render_list_body(overlay: "ModulePicker") -> RenderableType:
     if not entries:
         rows.append(
             Text(
-                f"  No {TAB_LABELS.get(overlay.active_type, overlay.active_type).lower()} on this creature.",
+                f"  {say('This creature has none.')}",
                 style="dim italic",
             )
         )
@@ -112,7 +114,7 @@ def _render_list_body(overlay: "ModulePicker") -> RenderableType:
         end = start + VISIBLE_ROWS
 
     if start > 0:
-        rows.append(Text(f"  ↑ {start} more above", style="dim bright_black"))
+        rows.append(Text(f"  {say('↑ {n} more', n=start)}", style="dim bright_black"))
 
     # Mixed plugin states receive sub-headings within the visible window.
     show_groups = (
@@ -124,14 +126,16 @@ def _render_list_body(overlay: "ModulePicker") -> RenderableType:
     for i in range(start, end):
         m = entries[i]
         if show_groups and m.enabled != last_group:
-            label = "Enabled" if m.enabled else "Disabled"
+            label = say("Enabled" if m.enabled else "Disabled")
             if last_group is not None:
                 rows.append(Text(""))
             rows.append(Text(f"  {label}", style="bold magenta"))
             last_group = m.enabled
         rows.append(_render_row(m, i == cursor))
     if end < total:
-        rows.append(Text(f"  ↓ {total - end} more below", style="dim bright_black"))
+        rows.append(
+            Text(f"  {say('↓ {n} more', n=total - end)}", style="dim bright_black")
+        )
     return Group(*rows)
 
 
@@ -153,7 +157,8 @@ def _render_row(m: ModuleEntry, selected: bool) -> Text:
     if m.priority is not None:
         line.append(f"  p{m.priority}", style="dim cyan")
     if m.schema:
-        line.append(f"  {len(m.schema)} opt", style="dim")
+        n = len(m.schema)
+        line.append(f"  {many(n, '{n} option', '{n} options')}", style="dim")
     if m.origin:
         line.append(f"  {m.origin}", style="dim cyan")
 
@@ -168,7 +173,7 @@ def _render_row(m: ModuleEntry, selected: bool) -> Text:
 
 def _render_form_body(form: "ModuleFormState | None") -> RenderableType:
     if form is None:
-        return Text("  (no form)", style="dim")
+        return Text("")
     rows: list[RenderableType] = [
         Text(f"  {form.title}", style="bold magenta"),
         Text(""),
@@ -186,7 +191,7 @@ def _render_field_row(fld: "ModuleFormField", is_current: bool) -> Text:
     prefix = "  › " if is_current else "    "
     line.append(prefix, style="bright_cyan" if is_current else "dim")
     line.append(f"{fld.label}", style="bold" if is_current else "")
-    line.append(f"  ({fld.kind})", style="dim")
+    line.append(f"  ({say(fld.kind)})", style="dim")
     line.append("  ")
     line.append_text(_render_value(fld, is_current))
     if fld.error:
@@ -208,7 +213,7 @@ def _render_value(fld: "ModuleFormField", is_current: bool) -> Text:
             else:
                 out.append(f" {opt} ", style="dim")
         for opt in fld.unavailable:
-            out.append(f" {opt} (unavailable) ", style="dim red")
+            out.append(f" {opt} ({say('unavailable')}) ", style="dim red")
         return out
     if fld.kind == "bool":
         for opt in ("true", "false"):
@@ -223,10 +228,12 @@ def _render_value(fld: "ModuleFormField", is_current: bool) -> Text:
         lines = value.split("\n")
         display = lines[0][:40] + ("…" if len(lines[0]) > 40 else "")
         if len(lines) > 1:
-            display += f"   (+{len(lines) - 1} line{'s' if len(lines) > 2 else ''})"
+            display += (
+                f"   {many(len(lines) - 1, '… {n} more line', '… {n} more lines')}"
+            )
         out.append(display, style="cyan" if is_current else "")
     elif not value:
-        out.append("(empty)", style="dim italic")
+        out.append(say("(empty)"), style="dim italic")
     else:
         out.append(value, style="cyan" if is_current else "")
     if is_current:
@@ -235,11 +242,10 @@ def _render_value(fld: "ModuleFormField", is_current: bool) -> Text:
 
 
 def _render_hint(overlay: "ModulePicker") -> Text:
-    hint = Text()
     if overlay.mode == "list":
         segments: list[tuple[str, str]] = [
-            ("↑↓", "navigate"),
-            ("tab", "switch tab"),
+            ("↑↓", "choose"),
+            ("tab", "next page"),
             ("enter", "edit"),
             ("t", "on/off"),
             ("esc", "close"),
@@ -247,16 +253,11 @@ def _render_hint(overlay: "ModulePicker") -> Text:
     else:
         segments = [
             ("tab/↑↓", "field"),
-            ("←→", "cycle / edit text"),
-            ("enter", "next / save"),
+            ("←→", "choose or edit"),
+            ("enter", "next field, then save"),
             ("esc", "cancel"),
         ]
-    for i, (k, label) in enumerate(segments):
-        if i > 0:
-            hint.append("  ")
-        hint.append(k, style="cyan")
-        hint.append(f" {label}", style="dim")
-    return hint
+    return key_hints(segments)
 
 
 _ = Any

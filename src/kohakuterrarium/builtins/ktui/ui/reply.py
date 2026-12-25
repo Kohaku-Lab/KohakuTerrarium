@@ -12,6 +12,7 @@ only start at a line start); each segment gets a view in the reply's cell, in or
   ``ui.declarative`` plugin tells the model on its next call. Closed blocks with controls take input until they freeze (D26).
 """
 
+from collections.abc import Callable
 from typing import Any
 
 from kohakutui import App
@@ -51,11 +52,23 @@ class _MarkdownView:
 
 
 class ReplyStream:
-    """The views of one assistant reply inside its transcript cell."""
+    """The views of one assistant reply inside its transcript cell.
 
-    def __init__(self, app: App, cell: Node, ctx: UiContext | None = None, turn=None):
+    A cell that scrollback has a part of takes no more children: ``next_cell`` closes it and
+    gives the one the reply goes on in, or None while the cell is still whole.
+    """
+
+    def __init__(
+        self,
+        app: App,
+        cell: Node,
+        ctx: UiContext | None = None,
+        turn=None,
+        next_cell: Callable[[], Node | None] = lambda: None,
+    ):
         self.app = app
         self.cell = cell
+        self._next_cell = next_cell
         self.ctx = ctx
         # the reply's turn and branch, which key its blocks' saved state
         self.turn = (
@@ -139,7 +152,10 @@ class ReplyStream:
     def _place(self, index: int, node: Any) -> Node:
         """Adds what a view stands on, one blank line after what is already there."""
         if any(view is not None for view in self.views):
-            self.nodes[index].append(self.cell.add(Text("")))
+            if (cell := self._next_cell()) is not None:
+                self.cell = cell
+            else:
+                self.nodes[index].append(self.cell.add(Text("")))
         self.nodes[index].append(self.cell.add(node))
         return self.nodes[index][-1]
 

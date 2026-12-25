@@ -55,6 +55,7 @@ from kohakuterrarium.llm.base import (
     ToolSchema,
 )
 from kohakuterrarium.llm.client_slot import ClientSlot, SdkClientMixin
+from kohakuterrarium.llm.endpoint import is_near, near_patience
 from kohakuterrarium.llm.openai.sanitize import log_request_shape, strip_surrogates
 from kohakuterrarium.llm.recovery.errors import (
     RetryPolicy,
@@ -62,6 +63,8 @@ from kohakuterrarium.llm.recovery.errors import (
     retry_delay,
 )
 from kohakuterrarium.llm.responses.ws_options import request_max_bytes
+from kohakuterrarium.llm.room import room_of
+from kohakuterrarium.llm.served import Served
 from kohakuterrarium.llm.stream.closing import closed_after
 from kohakuterrarium.llm.stream.foreign import FirstWords
 from kohakuterrarium.llm.stream.replay import ReplayFilter
@@ -74,11 +77,35 @@ from kohakuterrarium.utils.outside.clients import sdk_client
 
 AsyncAnthropic = deferred("anthropic:AsyncAnthropic")
 Omit = deferred("anthropic:Omit")
+Timeout = deferred("anthropic:Timeout")
 HAS_ANTHROPIC = importlib.util.find_spec("anthropic") is not None
 
 logger = get_logger(__name__)
 
 ANTHROPIC_BASE_URL = "https://api.anthropic.com"
+
+# Some servers refuse an answer limit that has no room beside the prompt.
+_SHORTEST_ANSWER = 512
+
+
+def _answer_limit(request: dict[str, Any], room: int) -> int:
+    """The tokens an answer to ``request`` may have in a context of ``room`` tokens."""
+    parts = [request.get(part) for part in ("system", "messages", "tools")]
+    left = room - _text_bytes(parts) // 3
+    return min(request["max_tokens"], max(_SHORTEST_ANSWER, left))
+
+
+def _text_bytes(value: Any) -> int:
+    """The size of all text in ``value``, without the data of pictures."""
+    match value:
+        case str():
+            return len(value.encode("utf-8", "replace"))
+        case list():
+            return sum(map(_text_bytes, value))
+        case dict():
+            kept = {key: one for key, one in value.items() if key != "data"}
+            return sum(len(key) + _text_bytes(one) for key, one in kept.items())
+    return 0
 
 
 class AnthropicProvider(SdkClientMixin, BaseLLMProvider):
@@ -175,11 +202,21 @@ class AnthropicProvider(SdkClientMixin, BaseLLMProvider):
             api_key=None if self.auth_as_bearer else self._api_key,
             auth_token=self._api_key if self.auth_as_bearer else None,
             base_url=self.base_url,
-            timeout=self._timeout,
+            timeout=self._patience(),
             max_retries=self._max_retries,
             default_headers=default_headers,
             http_client=sdk_client("anthropic", timeout=self._timeout),
         )
+
+    def _patience(self) -> Any:
+        """How long the client waits for the next words of an answer."""
+        if not is_near(self.base_url):
+            return self._timeout
+        return near_patience(Timeout, self._timeout)
+
+    async def learn_room(self) -> Served | None:
+        root = self.base_url.rstrip("/").removesuffix("/v1")
+        return await self._ask_room(f"{root}/v1", self._api_key)
 
     def stop_retrying(self) -> None:
         super().stop_retrying()
@@ -233,6 +270,7 @@ class AnthropicProvider(SdkClientMixin, BaseLLMProvider):
             clone._credential_provider = credential_provider
             if hasattr(self, "_credential_env"):
                 clone._credential_env = self._credential_env
+        clone.told_window = self.told_window
         if hasattr(self, "_profile_max_context"):
             clone._profile_max_context = self._profile_max_context
         return clone
@@ -598,6 +636,9 @@ class AnthropicProvider(SdkClientMixin, BaseLLMProvider):
             create_kwargs["stop_sequences"] = stop
         if tools:
             create_kwargs["tools"] = anthropic_tools(tools)
+
+        if (room := room_of(self)).small:
+            create_kwargs["max_tokens"] = _answer_limit(create_kwargs, room.tokens)
 
         merged_extra = {**self.extra_body}
         merged_extra.update(kwargs.get("extra_body") or {})

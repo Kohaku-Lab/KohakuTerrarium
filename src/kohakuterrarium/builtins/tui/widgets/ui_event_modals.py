@@ -6,6 +6,7 @@ submit replies uniformly across confirmation, text, and selection events.
 
 from typing import Any
 
+from rich.cells import cell_len
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen
@@ -19,6 +20,10 @@ from textual.widgets import (
     Static,
 )
 
+from kohakuterrarium.builtins.ktui.words import say
+
+# The cells for the buttons of a confirmation; wider ones stand below each other.
+_ROW_CELLS = 82
 # A shared result shape lets all modal types use one router submission path.
 ModalResult = dict[str, Any] | None
 
@@ -61,9 +66,9 @@ class BusConfirmModal(ModalScreen[ModalResult]):
     """
 
     BINDINGS = [
-        Binding("escape", "cancel", "Cancel"),
-        Binding("pageup", "scroll_detail(-1)", "Scroll up", show=False),
-        Binding("pagedown", "scroll_detail(1)", "Scroll down", show=False),
+        Binding("escape", "cancel", say("Cancel")),
+        Binding("pageup", "scroll_detail(-1)", say("read all"), show=False),
+        Binding("pagedown", "scroll_detail(1)", say("read all"), show=False),
     ]
 
     def __init__(self, prompt: str, detail: str, options: list[dict]):
@@ -79,8 +84,11 @@ class BusConfirmModal(ModalScreen[ModalResult]):
             scroll = VerticalScroll(detail, id="bus-confirm-scroll")
             scroll.can_focus = False
             children.append(scroll)
+        labels = [str(opt.get("label", opt.get("id", "?"))) for opt in self._options]
+        # a button takes its label, a cell on each side, its border and its margins
+        stacked = sum(max(16, cell_len(label) + 4) + 2 for label in labels) > _ROW_CELLS
         button_row = []
-        for opt in self._options:
+        for label, opt in zip(labels, self._options):
             variant_map = {
                 "primary": "primary",
                 "secondary": "default",
@@ -88,17 +96,21 @@ class BusConfirmModal(ModalScreen[ModalResult]):
             }
             variant = variant_map.get(opt.get("style", "secondary"), "default")
             btn = Button(
-                opt.get("label", opt.get("id", "?")),
+                label,
                 id=f"act-{opt.get('id', '')}",
                 variant=variant,
+                compact=stacked,
             )
             button_row.append(btn)
-        children.append(Horizontal(*button_row, id="bus-confirm-actions"))
+        actions = Vertical if stacked else Horizontal
+        children.append(actions(*button_row, id="bus-confirm-actions"))
         yield Vertical(*children, id="bus-confirm-container")
 
     def on_mount(self) -> None:
         try:
-            self.query_one("#bus-confirm-container", Vertical).border_title = "Confirm"
+            self.query_one("#bus-confirm-container", Vertical).border_title = say(
+                "Confirm"
+            )
         except Exception:
             pass
         self.call_after_refresh(self._show_scroll_hint)
@@ -108,7 +120,7 @@ class BusConfirmModal(ModalScreen[ModalResult]):
         for scroll in self.query("#bus-confirm-scroll"):
             if scroll.max_scroll_y > 0:
                 box = self.query_one("#bus-confirm-container", Vertical)
-                box.border_subtitle = "PgUp/PgDn: read all"
+                box.border_subtitle = f"PgUp/PgDn: {say('read all')}"
 
     def action_scroll_detail(self, direction: int) -> None:
         for scroll in self.query("#bus-confirm-scroll"):
@@ -157,7 +169,7 @@ class BusAskTextModal(ModalScreen[ModalResult]):
     }
     """
 
-    BINDINGS = [Binding("escape", "cancel", "Cancel")]
+    BINDINGS = [Binding("escape", "cancel", say("Cancel"))]
 
     def __init__(
         self,
@@ -182,8 +194,8 @@ class BusAskTextModal(ModalScreen[ModalResult]):
                 id="bus-asktext-input",
             ),
             Horizontal(
-                Button("Submit", id="act-submit", variant="primary"),
-                Button("Cancel", id="act-cancel"),
+                Button(say("Submit"), id="act-submit", variant="primary"),
+                Button(say("Cancel"), id="act-cancel"),
                 id="bus-asktext-actions",
             ),
             id="bus-asktext-container",
@@ -191,7 +203,9 @@ class BusAskTextModal(ModalScreen[ModalResult]):
 
     def on_mount(self) -> None:
         try:
-            self.query_one("#bus-asktext-container", Vertical).border_title = "Input"
+            self.query_one("#bus-asktext-container", Vertical).border_title = say(
+                "A question for you"
+            )
             self.query_one("#bus-asktext-input", Input).focus()
         except Exception:
             pass
@@ -248,7 +262,7 @@ class BusSelectionModal(ModalScreen[ModalResult]):
     }
     """
 
-    BINDINGS = [Binding("escape", "cancel", "Cancel")]
+    BINDINGS = [Binding("escape", "cancel", say("Cancel"))]
 
     def __init__(
         self,
@@ -291,8 +305,8 @@ class BusSelectionModal(ModalScreen[ModalResult]):
             prompt,
             options_widget,
             Horizontal(
-                Button("Submit", id="act-submit", variant="primary"),
-                Button("Cancel", id="act-cancel"),
+                Button(say("Submit"), id="act-submit", variant="primary"),
+                Button(say("Cancel"), id="act-cancel"),
                 id="bus-selection-actions",
             ),
             id="bus-selection-container",
@@ -300,8 +314,8 @@ class BusSelectionModal(ModalScreen[ModalResult]):
 
     def on_mount(self) -> None:
         try:
-            self.query_one("#bus-selection-container", Vertical).border_title = (
-                "Selection"
+            self.query_one("#bus-selection-container", Vertical).border_title = say(
+                "Choose some" if self._multi else "Choose one"
             )
         except Exception:
             pass

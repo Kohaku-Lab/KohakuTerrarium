@@ -13,8 +13,11 @@ from kohakuterrarium.core.jobs.job import (
     JobStatus,
     JobStore,
     JobType,
+    not_named,
+    still_running,
     without_job_list,
 )
+from kohakuterrarium.llm.message import create_message
 
 
 class TestJobStatusBasics:
@@ -128,18 +131,6 @@ class TestJobResult:
     def test_failure_nonzero_exit(self):
         assert JobResult(job_id="j", output="x", exit_code=1).success is False
 
-    def test_get_lines_with_start_and_count(self):
-        r = JobResult(job_id="j", output="a\nb\nc\nd")
-        assert r.get_lines(start=1, count=2) == ["b", "c"]
-
-    def test_truncated_long_output(self):
-        long = "x" * 2000
-        r = JobResult(job_id="j", output=long)
-        t = r.truncated(max_chars=100)
-        # 100 chars + "\n... (1900 more chars)" tail.
-        assert "1900 more chars" in t
-        assert len(t) < 200
-
 
 # ── JobStore ────────────────────────────────────────────────────────
 
@@ -209,32 +200,40 @@ class TestJobStoreCleanup:
         assert store.get_result("j4") is not None
 
 
-class TestJobStoreFormatContext:
+class TestStillRunning:
 
     def test_running_section_carries_dont_duplicate_hint(self, store):
         # A completion arriving while siblings run reads as "the others
         # failed" without explicit guidance.
         store.register(_make_status("r", JobState.RUNNING))
-        out = store.format_context()
-        assert "do NOT restart or" in out.lower() or "Do NOT restart or" in out
-        assert "treat them as failed" in out
+        out = still_running(store.under_way())
+        assert "do not start one again" in out and "take it for failed" in out
+        assert still_running([]) == ""
+
+    def test_a_job_the_newest_results_name_is_not_told_again(self, store):
+        store.register(_make_status("bash_1", JobState.RUNNING))
+        store.register(_make_status("bash_2", JobState.RUNNING))
+        before = create_message("user", "bash_2 is what I mean")
+        answer = create_message("assistant", "started")
+        result = create_message("tool", "bash_1 goes on", tool_call_id="c")
+        jobs = not_named(store.under_way(), [before, answer, result])
+        assert [job.job_id for job in jobs] == ["bash_2"]
 
     def test_the_list_comes_off_the_prompt_it_was_put_before(self, store):
         store.register(_make_status("r", JobState.RUNNING))
         said = "## Running Jobs\nis a heading I wrote"
-        assert without_job_list(f"{store.format_context()}\n\n{said}") == said
+        listed = still_running(store.under_way())
+        assert without_job_list(f"{listed}\n\n{said}") == said
         store.register(_make_status("p", JobState.PENDING))
-        listed = store.format_context()
-        assert "Pending Jobs" in listed
+        listed = still_running(store.under_way())
+        assert "p, not started" in listed
         assert without_job_list(f"{listed}\n\nhello\n- one") == "hello\n- one"
         assert without_job_list(f"hello {listed}") == f"hello {listed}"
 
-    def test_include_completed_flag(self):
-        store = JobStore(max_completed=10)
-        base = datetime.now()
-        s = _make_status("d", JobState.DONE)
-        s.end_time = base
-        store.register(s)
-        out = store.format_context(include_completed=True)
-        assert "Recent Completed Jobs" in out
-        assert "d" in out
+    def test_the_list_of_an_older_session_comes_off_too(self):
+        listed = (
+            "## Running Jobs\n- bash_1: running\n(These background tasks are ALIVE — "
+            "results arrive automatically in later turns. Do NOT restart or duplicate "
+            "them, and do NOT treat them as failed.)\n\n## Pending Jobs\n- bash_2: pending"
+        )
+        assert without_job_list(f"{listed}\n\nhello") == "hello"

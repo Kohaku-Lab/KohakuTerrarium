@@ -13,8 +13,8 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
     {
         "name": "kt_look",
         "description": (
-            "See what goes on in KT, how KT works and how it is set. Use it before you "
-            "answer about work or about KT, start work or change a session."
+            "See what goes on in KT, how it works and how it is set. Use it before you "
+            "answer about work or KT, start work or change a session."
         ),
         "parameters": {
             "type": "object",
@@ -28,8 +28,8 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
                     "(what is open). Empty: what runs."
                 ),
                 "search": _text(
-                    "Words to find in all sessions; with at='guide', "
-                    "'settings', 'log' or 'page' there."
+                    "Words to find in all sessions, or in at='guide', "
+                    "'settings', 'log', 'page'."
                 ),
                 "last": {
                     "type": "integer",
@@ -47,11 +47,11 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
         "parameters": {
             "type": "object",
             "properties": {
-                "task": _text("Everything it needs to know; it sees nothing of yours."),
-                "title": _text("What the user reads in lists."),
+                "task": _text("All it needs to know; it sees nothing of yours."),
+                "title": _text("For the lists of the user."),
                 "with": _text(
                     "Creature or team from kt_look at='catalog', or a saved session. "
-                    "Empty: one that can read, write and run commands."
+                    "Empty: one with files and commands."
                 ),
                 "project": _text("Project, or full path of a folder."),
                 "machine": _text("One of kt_look at='machines'; 'project' is there."),
@@ -124,7 +124,7 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
         "name": "kt_set",
         "description": (
             "Change a setting of KT, install or remove a package, add an MCP server. "
-            "Use it when the user asks you to change how KT is set."
+            "Use it when the user asks for that."
         ),
         "parameters": {
             "type": "object",
@@ -141,8 +141,8 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
     {
         "name": "kt_point",
         "description": (
-            "Show the user where to click: frames controls of the open page, one after "
-            "the other. Use it when they ask how or where to do something."
+            "Frame controls of the page the user has open, in turn. Use it when they "
+            "ask how or where to do something."
         ),
         "parameters": {
             "type": "object",
@@ -171,19 +171,21 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
         "parameters": {
             "type": "object",
             "properties": {
-                "item": _text("Id of an entry; empty for a new one."),
-                "what": _text("What it is, in one sentence."),
+                "item": _text("Id of an entry; empty: a new one."),
+                "what": _text("In one sentence."),
                 "state": {
                     "type": "string",
                     "enum": ["idea", "open", "waiting", "done", "dropped"],
                 },
                 "note": _text("Where it stands, or what came out."),
-                "session": _text("The session that works on it; you hear from it."),
+                "session": _text("Session that works on it; you hear from it."),
                 "wake": _text(
                     "'in 40m', '2026-12-24 09:00', 'tomorrow 09:00', 'daily 08:30', "
-                    "'weekdays 08:30', 'weekly mon 08:30', 'none'. Without item and "
-                    "what: your own next time; note says what for."
+                    "'weekdays 08:30', 'weekly mon thu 08:30', 'monthly 5 last 09:00', "
+                    "'none'. Without item and what: your own next time; note says "
+                    "what for."
                 ),
+                "figure": _text("Act of your figure until you wake again, or 'none'."),
             },
         },
     },
@@ -204,7 +206,7 @@ TOPICS = {
 | end | | finishes the conversation; it stays in the history |
 | rename | name | the title the user reads |
 | model | model | the model of that creature |
-| switch | name, on? | a tool or plugin of that creature on or off; permgate makes it ask before it changes something |
+| switch | name, on? | a tool, plugin or sub-agent of that creature on or off; permgate makes it ask before it changes something |
 | add_creature | with, name?, listen?, send? | a creature from the catalog joins the session |
 | remove_creature | with_its_team? | it leaves; with its team if true |
 | channel | name, do?, description?, listen?, send? | creates (or `do: "remove"`) a channel; lists of creatures that listen and send |
@@ -221,6 +223,8 @@ fails or asks something, when a creature writes to you, and when the user writes
 There is always a next time; nothing you do or leave out can remove it.
 
 - Several things that happen close together are one wake.
+- Words of another Gems or of an agent that manages KT wake you too. The more of them come
+  in a day, the longer they are collected first.
 - A wake that fails is tried again; the text of the next one says so.
 - Between two wakes you think nothing and cost nothing. What you want to remember
   belongs into your list, a file or your memory.

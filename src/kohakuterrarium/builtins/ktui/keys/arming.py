@@ -59,6 +59,8 @@ def escape(state: KeyState, arm: Arm, now: float) -> str:
         action = "back"
     elif state.editing:
         action = "cancel_edit"
+    elif state.answering:
+        action = "drop_answer"
     elif state.draft:
         action = "clear"
     elif state.stops:

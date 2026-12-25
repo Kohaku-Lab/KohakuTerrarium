@@ -5,6 +5,7 @@ worker, the files and the resume are the real ones; the models are scripted.
 """
 
 import asyncio
+import os
 import re
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -136,13 +137,20 @@ async def test_a_session_on_a_worker_is_managed_like_one_here(
     async with _worker_cluster(tmp_path, monkeypatch, "w1") as cluster:
         shop = _Shop(cluster, life, minds)
         await shop.open(helper)
+        site = tmp_path / "site"
+        site.mkdir()
         started = await lifecycle.start_creature(
-            cluster.service, config_path=helper, name="helper", on_node="w1"
+            cluster.service,
+            config_path=helper,
+            name="helper",
+            on_node="w1",
+            pwd=str(site),
         )
         word = started.session_id
         try:
             await _written_to(shop, word)
             await _changed(shop, word, helper)
+            await _files_there(shop)
             await _outside_agent(shop, word)
             await _machine_away(shop, word)
             await _done_once_it_is_back(shop, word, helper)
@@ -234,6 +242,30 @@ async def _changed(shop, word, helper):
     shop.only_there(word)
 
 
+async def _files_there(shop):
+    """Of what is written in its folder the Gems hears at its next look."""
+    await shop.gem("kt_look")
+    page = shop.folder_there() / "page.html"
+    page.write_text("new", "utf-8")
+    now = shop.life.clock.now()
+    os.utime(page, (now, now))
+    await shop.life.clock.advance(60, lambda: asyncio.sleep(0.05))
+    told = await _look(shop)
+    assert " on w1 (" in told and "written page.html (" in told
+    await shop.life.clock.advance(60, lambda: asyncio.sleep(0.05))
+    assert "page.html" not in await _look(shop)
+    async with shop.away():
+        assert " on w1 (cannot be asked now)" in await _look(shop)
+
+
+async def _look(shop) -> str:
+    """What the Gems reads when its user wakes it."""
+    await wait_until(lambda: not shop.life.ruby.is_busy(), timeout=10)
+    shop.from_now()
+    shop.life.ruby.wake_now()
+    return await shop.woken("the user woke you")
+
+
 async def _outside_agent(shop, word):
     """An agent from outside KT sees it, gets a whole answer and allows a call."""
     claude, creature = shop.claude, shop.far()
@@ -260,17 +292,20 @@ async def _outside_agent(shop, word):
     ]
 
     await shop.asks_before_tools(True)
-    turn = asyncio.create_task(creature.run("[direct from x] ask first", timeout=20))
+    line = "[direct from x] change the file"
+    turn = asyncio.create_task(creature.run(line, timeout=20))
 
     def waits_with(tool: str) -> str:
         asks = (creature.turn_status() or {}).get("ask") or {"id": ""}
         return asks["id"] if (asks.get("tool") or "") == tool else ""
 
-    await wait_until(lambda: waits_with("ask"))
+    await wait_until(lambda: waits_with("write"))
     looked = await claude.handle("call", {"tool": "kt_look", "args": {"at": "waiting"}})
-    assert "waits for approval of ask" in looked["text"]
+    assert "waits for approval of write" in looked["text"]
     done = await claude.handle("decide", {"to": word, "allow": True})
-    assert "ask of" in done["text"] and "is allowed" in done["text"]
+    assert "write of" in done["text"] and "is allowed" in done["text"]
+    await turn
+    turn = asyncio.create_task(creature.run("[direct from x] ask first", timeout=20))
     question = await wait_until(lambda: waits_with(""))
     await claude.handle("send", {"to": question, "text": "Red"})
     await turn
@@ -547,7 +582,7 @@ async def _of_a_limited_account(shop, helper, there):
         assert "w2 is no machine" in said, said
         outside = there.parent / "jewel"
         said = await shop.gem("kt_start", **task, machine="w1", project=outside)
-        assert "not open to your account" in said, said
+        assert "our account cannot use this folder" in said, said
         assert shop.there.list_graphs() == []
         word = _word(await shop.gem("kt_start", **task, machine="w1"))
         assert shop.folder_there() == there

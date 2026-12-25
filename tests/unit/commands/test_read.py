@@ -78,7 +78,7 @@ class TestReadCommand:
         result = await ReadCommand().execute("job_1", context=ctx)
         assert result.success is True
         assert "line a\nline b" in result.content
-        assert "## Job job_1 Output" in result.content
+        assert "## job_1 - OK" in result.content
 
     async def test_job_error_rendered_with_error_section(self):
         ctx = _JobContext()
@@ -88,17 +88,8 @@ class TestReadCommand:
         )
         result = await ReadCommand().execute("job_e", context=ctx)
         assert result.success is True
-        assert "(error)" in result.content
+        assert "ERROR" in result.content
         assert "disk full" in result.content
-
-    async def test_exit_code_appended_when_present(self):
-        ctx = _JobContext()
-        ctx.job_store.register(_status("job_x", JobState.DONE))
-        ctx.job_store.store_result(
-            JobResult(job_id="job_x", output="done", exit_code=0)
-        )
-        result = await ReadCommand().execute("job_x", context=ctx)
-        assert "Exit code: 0" in result.content
 
     async def test_line_slicing_with_lines_and_offset(self):
         ctx = _JobContext()
@@ -131,17 +122,6 @@ class TestReadCommand:
         result = await ReadCommand().execute("nope", context=ctx)
         assert result.success is False
         assert "Job not found: nope" in result.error
-
-    async def test_error_result_with_output_includes_output_block(self):
-        ctx = _JobContext()
-        ctx.job_store.register(_status("job_eo", JobState.ERROR))
-        ctx.job_store.store_result(
-            JobResult(job_id="job_eo", output="partial out", error="crashed")
-        )
-        result = await ReadCommand().execute("job_eo", context=ctx)
-        assert "(error)" in result.content
-        assert "crashed" in result.content
-        assert "Output:\n```\npartial out\n```" in result.content
 
 
 class TestGetJobResultHelper:
@@ -228,7 +208,7 @@ class TestWaitCommand:
         ctx.job_store.store_result(JobResult(job_id="job_d", output="the result"))
         result = await WaitCommand().execute("job_d", context=ctx)
         assert result.success is True
-        assert "## job_d - DONE" in result.content
+        assert "## job_d - OK" in result.content
         assert "the result" in result.content
 
     async def test_already_complete_job_with_error_returns_error_block(self):
@@ -245,7 +225,7 @@ class TestWaitCommand:
         ctx = _JobContext()
         ctx.job_store.register(_status("job_n", JobState.DONE))
         result = await WaitCommand().execute("job_n", context=ctx)
-        assert "## job_n - DONE (no output)" in result.content
+        assert "## job_n - OK" in result.content
 
     async def test_running_job_times_out_quickly(self):
         ctx = _JobContext()
@@ -270,7 +250,7 @@ class TestWaitCommand:
 
         asyncio.create_task(_finish())
         result = await WaitCommand().execute("job_late --timeout 5", context=ctx)
-        assert "## job_late - DONE" in result.content
+        assert "## job_late - OK" in result.content
         assert "finished late" in result.content
 
     async def test_job_fails_during_wait_returns_error_block(self):
@@ -303,7 +283,7 @@ class TestWaitCommand:
 
         asyncio.create_task(_finish())
         result = await WaitCommand().execute("job_lnr --timeout 5", context=ctx)
-        assert "## job_lnr - DONE (no output)" in result.content
+        assert "## job_lnr - OK" in result.content
 
     async def test_wait_cancellation_returns_cancelled_block(self):
         import asyncio

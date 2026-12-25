@@ -33,7 +33,9 @@ from kohakuterrarium.session.history.replay import (
     resolve_branch_view_strict,
     select_live_event_ids,
 )
+from kohakuterrarium.session.history.subagent_calls import as_function_calls
 from kohakuterrarium.session.history.told import JOB_TOLD
+from kohakuterrarium.session.store.events.digest import job_of
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.progress import work_done
 
@@ -281,10 +283,6 @@ def user_message_content_for_turn(
     return None
 
 
-def _tool_identity(event: dict[str, Any]) -> str:
-    return str(event.get("call_id") or event.get("job_id") or "")
-
-
 def include_settled_tool_results(
     events: list[dict[str, Any]],
     live_event_ids: set[int],
@@ -298,7 +296,7 @@ def include_settled_tool_results(
         if not isinstance(event.get("event_id"), int)
         or event["event_id"] in live_event_ids
     ]
-    identities = {id(event): _tool_identity(event) for event in live_events}
+    identities = {id(event): job_of(event) for event in live_events}
     live_call_turns: dict[str, Any] = {}
     live_call_provider_ids: dict[str, Any] = {}
     for event in live_events:
@@ -313,13 +311,13 @@ def include_settled_tool_results(
     }
     all_call_counts: dict[str, int] = {}
     for event in events:
-        if event.get("type") == "tool_call" and (identity := _tool_identity(event)):
+        if event.get("type") == "tool_call" and (identity := job_of(event)):
             all_call_counts[identity] = all_call_counts.get(identity, 0) + 1
     late_results: dict[str, dict[str, Any]] = {}
     for event in events:
         if event.get("type") != "tool_result":
             continue
-        identity = _tool_identity(event)
+        identity = job_of(event)
         eid = event.get("event_id")
         if eid in (covered_event_ids or ()):
             continue
@@ -546,6 +544,7 @@ def replay_with_settled_tools(
     resumable: bool = False,
 ) -> list[dict[str, Any]]:
     """Replay a branch, keeping completed results with their live calls."""
+    events = as_function_calls(events)
     parent_paths = index_parent_paths(events)
     live_event_ids = select_live_event_ids(
         events, branch_view=branch_view, parent_paths=parent_paths
@@ -583,6 +582,7 @@ def snapshot_needs_settled_tool_replay(
     """Whether the snapshot still lacks a completed result for a live call."""
     if not events:
         return False
+    events = as_function_calls(events)
     parent_paths = index_parent_paths(events)
     live_ids = select_live_event_ids(
         events, branch_view=branch_view, parent_paths=parent_paths
@@ -599,7 +599,7 @@ def snapshot_needs_settled_tool_replay(
     for event in projected:
         if event.get("type") != "tool_call":
             continue
-        job_id = str(event.get("call_id") or event.get("job_id") or "")
+        job_id = job_of(event)
         provider_id = str(event.get("tool_call_id") or "")
         if job_id:
             alias_owners.setdefault(job_id, set()).add(job_id)
@@ -610,7 +610,7 @@ def snapshot_needs_settled_tool_replay(
     for event in projected:
         if event.get("type") != "tool_result" or event.get("event_id") in covered_ids:
             continue
-        job_id = str(event.get("call_id") or event.get("job_id") or "")
+        job_id = job_of(event)
         if not job_id or job_id not in alias_owners:
             continue
         names = {
@@ -642,23 +642,19 @@ def snapshot_needs_settled_tool_replay(
     return any(job_id not in present for job_id in needed)
 
 
-def reload_conversation_under_branch_view(
+def prepare_branch_view(
     agent: Any,
     branch_view: dict[int, int],
     *,
-    replay: Callable[..., list[dict[str, Any]]] = replay_conversation,
     events: list[dict[str, Any]] | None = None,
     records: list[dict[str, Any]] | None = None,
-    apply: bool = True,
-):
-    """Replay a selected subtree and optionally install it on the agent.
+) -> dict[str, Any]:
+    """The history of a selected subtree, for :func:`apply_prepared_branch_view`.
 
     ``events`` and ``records`` are the agent's log and checkpoints, for a caller
     that has read them.
     """
     if agent.session_store is None:
-        if apply:
-            return None
         raise RuntimeError("Cannot prepare a selected branch without a session store")
     if events is None:
         events = agent.session_store.get_events(agent.config.name)
@@ -674,30 +670,11 @@ def reload_conversation_under_branch_view(
         records=records,
     )
     if prepared is not None:
-        if apply:
-            apply_prepared_branch_view(agent, prepared)
-            return None
         return prepared
-    if replay is replay_conversation:
-        messages = replay_with_settled_tools(
-            events, branch_view=branch_view, include_metadata=True
-        )
-    else:
-        live_event_ids = select_live_event_ids(events, branch_view=branch_view)
-        covered_ids = compact_covered_event_ids(events, branch_view)
-        replay_events = include_settled_tool_results(
-            events, live_event_ids, covered_event_ids=covered_ids
-        )
-        messages = replay(
-            normalize_tool_call_events(replay_events, covered_event_ids=covered_ids),
-            branch_view=branch_view,
-            include_metadata=True,
-        )
-    prepared = {"messages": messages, "selected": selected}
-    if apply:
-        apply_prepared_branch_view(agent, prepared)
-        return None
-    return prepared
+    messages = replay_with_settled_tools(
+        events, branch_view=branch_view, include_metadata=True
+    )
+    return {"messages": messages, "selected": selected}
 
 
 def apply_prepared_branch_view(

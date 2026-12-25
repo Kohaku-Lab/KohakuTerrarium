@@ -16,6 +16,8 @@ from kohakuterrarium.builtins.command_words.turn_error import (
     said_subagent_error,
 )
 from kohakuterrarium.builtins.kt_ui.inline_text import inline_ui_text
+from kohakuterrarium.builtins.ktui.file_note import file_note_line
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.builtins.tui.tool_args import (
     format_args_detail,
     format_args_preview,
@@ -29,8 +31,8 @@ from kohakuterrarium.builtins.tui.widgets import (
     UserMessage,
 )
 from kohakuterrarium.core.compact.shown import signed_summary, skipped_words
+from kohakuterrarium.core.jobs.ending import ending_of
 from kohakuterrarium.llm.message import content_display_text
-from kohakuterrarium.session.file_note import file_note_text
 from kohakuterrarium.session.history.inbound import as_shown
 from kohakuterrarium.session.history.replay import (
     dedupe_adjacent_duplicate_events,
@@ -139,7 +141,7 @@ def _build_resume_widgets(turns: list[dict]) -> list:
     for block in running.subagents.values():
         block.mark_interrupted()
     for block in running.tools.values():
-        block.mark_error("interrupted")
+        block.mark_error(say("interrupted"))
     return widgets
 
 
@@ -184,13 +186,12 @@ def _build_turn_widgets(turn: dict, running: _Open) -> list:
 
         elif step_type == "tool_result":
             name = _clean_name(data.get("name", "tool"))
-            error = data.get("error")
-            output = data.get("output", "")
-            if output.strip() in ("OK", ""):
-                output = ""
-            block = _take_tool(running.tools, data.get("call_id", ""), name)
-            if block is not None and error:
-                block.mark_error(said_service_error(str(error), block.tool_name))
+            ending = ending_of(data.get("call_id", ""), data)
+            output = "" if ending.text.strip() == "OK" else ending.text
+            block = _take_tool(running.tools, ending.job_id, name)
+            if block is not None and not ending.ok:
+                said = said_service_error(ending.error, block.tool_name)
+                block.mark_error(said, output)
             elif block is not None:
                 block.mark_done(output)
 
@@ -205,13 +206,14 @@ def _build_turn_widgets(turn: dict, running: _Open) -> list:
             block = running.subagents.pop(data.get("job_id", ""), None)
             if block is None:
                 continue
-            if data.get("interrupted") or data.get("cancelled"):
+            ending = ending_of(data.get("job_id", ""), data)
+            if ending.stopped:
                 block.mark_interrupted()
-            elif data.get("error"):
-                block.mark_error(said_subagent_error(str(data["error"])))
+            elif not ending.ok:
+                block.mark_error(said_subagent_error(ending.error))
             else:
                 block.mark_done(
-                    output=data.get("output", ""),
+                    output=ending.text,
                     tools_used=data.get("tools_used"),
                     turns=data.get("turns", 0),
                     duration=data.get("duration", 0),
@@ -237,11 +239,17 @@ def _build_turn_widgets(turn: dict, running: _Open) -> list:
         elif step_type == "compact_skipped":
             reason = data.get("reason", "") if isinstance(data, dict) else ""
             widgets.append(
-                CompactSummaryBlock(f"(skipped: {skipped_words(reason)})", done=True)
+                CompactSummaryBlock(
+                    say(
+                        "compaction skipped: {skipped}",
+                        skipped=say(skipped_words(reason)),
+                    ),
+                    done=True,
+                )
             )
 
         elif step_type == "file_note":
-            widgets.append(SystemNotice(file_note_text(data), command="Session"))
+            widgets.append(SystemNotice(file_note_line(data), command=say("Session")))
 
         elif step_type == "processing_error":
             kind = data.get("error_type") or "Error"
@@ -252,7 +260,7 @@ def _build_turn_widgets(turn: dict, running: _Open) -> list:
                 refusal=data.get("refusal"),
             )
             text = ": ".join(said)
-            widgets.append(SystemNotice(text, command="Processing Error", error=True))
+            widgets.append(SystemNotice(text, command=say("Error"), error=True))
 
     return widgets
 

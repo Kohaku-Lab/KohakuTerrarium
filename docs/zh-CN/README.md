@@ -57,6 +57,7 @@ KohakuTerrarium 是用来打造 Agent 的框架：Agent 会自己决定下一步
 - [费用](guides/cost.md)：一个会话花了多少，以及怎么少花一点。
 - [终端界面](guides/ktui.md)：ktui 的页面、按键与命令。
 - [终端命令](guides/terminal-commands.md)：一行命令安装、`kt-ui` 与它的启动画面、关掉终端后仍继续的会话。
+- [在脚本里使用 KT](guides/scripts.md)：从 shell 脚本、CI、cron 或 PowerShell 交给生物一件任务，取得回答与退出码。
 - [桌面应用](guides/desktop-app.md)：安装好的应用与 `kt app`、第一次打开时系统的警告、终端命令，以及本机服务怎么受到保护。
 - [VS Code](guides/vscode.md)：在代码旁边和生物一起工作，从编辑器安装与启动。
 - [画布](guides/canvas.md)：查看、比较与保存生物做出来的网页、文档、代码与图片。
@@ -86,6 +87,7 @@ KohakuTerrarium 是用来打造 Agent 的框架：Agent 会自己决定下一步
 
 **自己动手做**
 
+- [养一只生物](guides/raising-creatures.md)：在 Studio 说出它要做什么、试用、说哪里不对，然后运行。
 - [做一只生物](guides/creatures.md)：写提示词、选工具、子代理和模型，再分享给别人。
 - [生态瓶](guides/terrariums.md)：让好几只生物一起工作：频道、输出接线，以及在运行中增加或减少成员。
 - [配置文件](guides/configuration.md)：依你想做的事，说明生物的配置文件怎么写。

@@ -15,10 +15,12 @@ from kohakuterrarium.api.auth.namespace import (
     user_ui_prefs_path,
 )
 from kohakuterrarium.api.auth.users import get_user_by_username
+from kohakuterrarium.cli.words import say
 from kohakuterrarium.session.files import is_session_file_name
 from kohakuterrarium.studio.persistence.moved import follow_moved
+from kohakuterrarium.studio.persistence.projects.marks import MARKS_KEY
 from kohakuterrarium.studio.persistence.projects.store import (
-    load_records,
+    load_document,
     projects_path,
     update_document,
 )
@@ -28,20 +30,19 @@ from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 def migrate(args: argparse.Namespace) -> int:
     """Move shared UI preferences, projects and sessions into a user namespace."""
     if not args.from_shared_state:
-        print(
-            "this verb currently supports only --from-shared-state",
-            file=sys.stderr,
-        )
+        print(say("Say where to move from: --from-shared-state"), file=sys.stderr)
         return 2
     with connection() as conn:
         target = get_user_by_username(conn, args.to_user)
         if target is None:
-            print(f"user not found: {args.to_user}", file=sys.stderr)
+            missing = say("There is no account {name}.", name=args.to_user)
+            print(missing, file=sys.stderr)
             return 1
 
     files, sessions = _shared_files(target.id), _shared_sessions()
     if not files and not sessions:
-        print(f"nothing to migrate from {shared_ui_prefs_path().parent}")
+        folder = shared_ui_prefs_path().parent
+        print(say("There is nothing to move in {folder}.", folder=folder))
         return 0
 
     for src, dst in files:
@@ -58,16 +59,20 @@ def migrate(args: argparse.Namespace) -> int:
                 _move_session(session, own, moved, dry_run=args.dry_run)
             except FileLockBusy:
                 in_use += 1
-                print(f"  skip session: {_name_of(session[0])}: it is open")
+                name = _name_of(session[0])
+                print(f"  {say('{name} stays: it is open', name=name)}")
     finally:
         # Also when a later file could not be moved.
         follow_moved(moved)
     if args.dry_run:
-        print("(dry-run; nothing actually changed)")
+        print(say("(only shown, nothing was changed)"))
     if in_use:
         print(
-            f"{in_use} open in a KT that runs now. Stop it, then run this again to "
-            "move the rest."
+            say(
+                "{count} are open in a KT that runs now. Stop it, then run this again "
+                "to move the rest.",
+                count=in_use,
+            )
         )
     return 1 if in_use else 0
 
@@ -84,9 +89,10 @@ def _shared_files(user_id: int) -> list[tuple[Path, Path]]:
 def _add_projects(user_id: int, *, dry_run: bool) -> None:
     """Add the shared projects to those the user has saved since."""
     if dry_run:
-        print(f"  would add projects.json to {projects_path(user_id)}")
+        _tell("would add {name} to {target}", "projects.json", projects_path(user_id))
         return
-    shared = [one for one in load_records() if not one.get("discovered")]
+    ours = load_document()
+    shared = [one for one in ours["projects"] if not one.get("discovered")]
 
     def add(document: dict[str, Any]) -> None:
         since = [one for one in document["projects"] if not one.get("discovered")]
@@ -95,10 +101,16 @@ def _add_projects(user_id: int, *, dry_run: bool) -> None:
         known |= {one["id"] for one in added}
         found = [one for one in document["projects"] if one["id"] not in known]
         document["projects"] = [*since, *added, *found]
+        if marks := ours.get(MARKS_KEY):
+            document[MARKS_KEY] = {**marks, **(document.get(MARKS_KEY) or {})}
 
     update_document(add, user_id=user_id)
     projects_path().unlink()
-    print(f"  added projects.json to {projects_path(user_id)}")
+    _tell("added {name} to {target}", "projects.json", projects_path(user_id))
+
+
+def _tell(sentence: str, name: str, target: Path) -> None:
+    print(f"  {say(sentence, name=name, target=target)}")
 
 
 def _name_of(path: Path) -> str:
@@ -131,27 +143,27 @@ def _move_session(
     if there := next(
         (own / one.name for one in files if (own / one.name).exists()), None
     ):
-        print(f"  skip session: {_name_of(there)}: target already exists at {there}")
+        _tell("{name} stays: {target} is there already", _name_of(there), there)
         return
     with ExitStack() as locks:
         for file in files if not dry_run else ():
             locks.enter_context(FileLock(f"{file}.lock"))
         for path in paths:
-            label, new = f"session: {path.name}", own / path.name
-            if _move(label, path, new, dry_run=dry_run) and path in files:
+            new = own / path.name
+            if _move(path.name, path, new, dry_run=dry_run) and path in files:
                 moved[path] = new
 
 
-def _move(label: str, src: Path, dst: Path, *, dry_run: bool) -> bool:
+def _move(name: str, src: Path, dst: Path, *, dry_run: bool) -> bool:
     """Whether ``src`` was moved to ``dst``; prints what was done."""
     if dst.exists():
-        print(f"  skip {label}: target already exists at {dst}")
+        _tell("{name} stays: {target} is there already", name, dst)
     elif dry_run:
-        print(f"  would move {label}: {src} -> {dst}")
+        _tell("would move {name} to {target}", name, dst)
     else:
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.move(str(src), str(dst))
-        print(f"  moved {label} -> {dst}")
+        _tell("moved {name} to {target}", name, dst)
         return True
     return False
 

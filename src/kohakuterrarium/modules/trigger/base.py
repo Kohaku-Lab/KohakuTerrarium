@@ -130,6 +130,10 @@ class BaseTrigger(UIOwnerMixin, ABC):
         self._running = False
         await self._on_stop()
 
+    def next_at(self) -> float | None:
+        """When it fires next, in seconds since 1970; None where no clock tells."""
+        return None
+
     async def _on_start(self) -> None:
         """Handle subclass-specific startup."""
         pass

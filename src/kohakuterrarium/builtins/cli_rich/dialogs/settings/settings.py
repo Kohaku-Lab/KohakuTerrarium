@@ -29,6 +29,7 @@ from kohakuterrarium.builtins.cli_rich.dialogs.settings.drives import (
 )
 from kohakuterrarium.builtins.cli_rich.dialogs.settings.model import TABS
 from kohakuterrarium.builtins.cli_rich.dialogs.settings.render import render_overlay
+from kohakuterrarium.builtins.ktui.words import reason_of, say
 from kohakuterrarium.errors import MCPConfigError
 from kohakuterrarium.llm.profiles.api_keys import (
     PROVIDER_KEY_MAP,
@@ -146,7 +147,7 @@ class SettingsOverlay:
 
     def _refresh_tab(self, tab: str) -> None:
         try:
-            if tab == "Keys":
+            if tab == "API keys":
                 self._entries[tab] = self._load_keys()
             elif tab == "Providers":
                 self._entries[tab] = self._load_providers()
@@ -174,7 +175,7 @@ class SettingsOverlay:
                 rows.append(
                     {
                         "provider": name,
-                        "masked": "(OAuth — use /login codex)",
+                        "masked": say("sign in with {command}", command="/login codex"),
                         "has_key": False,
                         "env": "",
                         "readonly": True,
@@ -186,7 +187,7 @@ class SettingsOverlay:
             rows.append(
                 {
                     "provider": name,
-                    "masked": masked or "(not set)",
+                    "masked": masked or say("none"),
                     "has_key": bool(key),
                     "env": backend.api_key_env or PROVIDER_KEY_MAP.get(name, ""),
                     "readonly": False,
@@ -197,7 +198,7 @@ class SettingsOverlay:
             rows.append(
                 {
                     "provider": name,
-                    "masked": _mask_key(key) if key else "(not set)",
+                    "masked": _mask_key(key) if key else say("none"),
                     "has_key": bool(key),
                     "env": PROVIDER_KEY_MAP[name],
                     "readonly": False,
@@ -217,7 +218,7 @@ class SettingsOverlay:
                     "built_in": name in _BUILTIN_PROVIDERS,
                 }
             )
-        rows.append({"name": "+ Add new provider…", "is_add_row": True})
+        rows.append({"name": say("+ add a provider"), "is_add_row": True})
         return rows
 
     def _load_models(self) -> list[dict[str, Any]]:
@@ -256,7 +257,7 @@ class SettingsOverlay:
         for s in load_servers():
             shown = {"name": "", "transport": "stdio", "command": "", "url": ""}
             rows.append({**shown, "connect_timeout": None, **s})
-        rows.append({"name": "+ Add new MCP server…", "is_add_row": True})
+        rows.append({"name": say("+ add an MCP server"), "is_add_row": True})
         return rows
 
     def handle_key(self, key: str) -> bool:
@@ -384,20 +385,28 @@ class SettingsOverlay:
         row = self._current_row()
         if row is None:
             return
-        if self.tab == "Keys":
+        if self.tab == "API keys":
             if row.get("readonly"):
-                self._flash = f"{row['provider']}: OAuth — run /login codex"
+                self._flash = say(
+                    "{provider}: sign in with {command}",
+                    provider=row["provider"],
+                    command="/login codex",
+                )
                 return
             self._form = FormState(
-                title=f"Set API key · {row['provider']}",
+                title=say("API key for {provider}", provider=row["provider"]),
                 action="set_key",
                 fields=[
                     FormField(
-                        label="API Key",
+                        label="API key",
                         key="key",
                         value="",
                         secret=True,
-                        hint=(f"env fallback: {row['env']}" if row["env"] else ""),
+                        hint=(
+                            say("without one: the variable {name}", name=row["env"])
+                            if row["env"]
+                            else ""
+                        ),
                     ),
                 ],
                 context={"provider": row["provider"]},
@@ -410,27 +419,31 @@ class SettingsOverlay:
                 self.mode = "form"
                 return
             if row.get("built_in"):
-                self._flash = f"{row['name']} is built-in (read-only)"
+                self._flash = say(
+                    "{name} is built in and stays as it is.", name=row["name"]
+                )
                 return
             self._form = self._build_provider_form(row)
             self.mode = "form"
             return
         if self.tab == "Models":
             if row.get("provider_missing"):
-                self._flash = f"{row['name']}: its provider is gone"
+                self._flash = say("{name}: its provider is gone", name=row["name"])
                 return
             if not row.get("available"):
-                self._flash = f"{row['name']}: provider has no key configured"
+                self._flash = say(
+                    "{name}: its provider has no key yet", name=row["name"]
+                )
                 return
             # Bare names are ambiguous across providers — persist the row's own.
             provider = row.get("provider") or ""
             identifier = f"{provider}/{row['name']}" if provider else row["name"]
             try:
                 set_default_model(identifier)
-                self._flash = f"Default model set: {identifier}"
+                self._flash = say("default model: {model}", model=identifier)
                 self._refresh_tab("Models")
             except Exception as e:
-                self._flash = f"Error: {e}"
+                self._flash = say("Error: {error}", error=reason_of(e))
             return
         if self.tab == "MCP":
             if row.get("is_add_row"):
@@ -445,11 +458,13 @@ class SettingsOverlay:
         row = self._current_row()
         if row is None or row.get("is_add_row"):
             return
-        if self.tab == "Keys":
+        if self.tab == "API keys":
             if row.get("readonly") or not row.get("has_key"):
                 return
             self._confirm = ConfirmState(
-                message=f"Clear API key for {row['provider']}?",
+                message=say(
+                    "Remove the API key for {provider}?", provider=row["provider"]
+                ),
                 action="delete_key",
                 context={"provider": row["provider"]},
             )
@@ -457,25 +472,33 @@ class SettingsOverlay:
             return
         if self.tab == "Providers":
             if row.get("built_in"):
-                self._flash = f"{row['name']}: built-in, cannot delete"
+                self._flash = say(
+                    "{name} is built in and stays as it is.", name=row["name"]
+                )
                 return
             own = presets_of(row["name"])
-            more = f" Its models: {', '.join(own)}" if own else ""
+            asked = "Delete provider {name}? Its models: {models}"
             self._confirm = ConfirmState(
-                message=f"Delete provider {row['name']}?{more}",
+                message=(
+                    say(asked, name=row["name"], models=", ".join(own))
+                    if own
+                    else say("Delete provider {name}?", name=row["name"])
+                ),
                 action="delete_provider",
                 context={"name": row["name"]},
-                also="Yes, and its models too" if own else "",
+                also=say("Yes, and its models too") if own else "",
             )
             self.mode = "confirm"
             return
         if self.tab == "Models":
             if not row.get("user_defined"):
-                self._flash = f"{row['name']}: built-in model, cannot delete"
+                self._flash = say(
+                    "{name} is built in and stays as it is.", name=row["name"]
+                )
                 return
             identifier = f"{row.get('provider', '')}/{row['name']}".lstrip("/")
             self._confirm = ConfirmState(
-                message=f"Delete model {identifier}?",
+                message=say("Delete model {key}?", key=identifier),
                 action="delete_preset",
                 context={"name": row["name"], "provider": row.get("provider", "")},
             )
@@ -483,7 +506,7 @@ class SettingsOverlay:
             return
         if self.tab == "MCP":
             self._confirm = ConfirmState(
-                message=f"Delete MCP server {row['name']}?",
+                message=say("Delete MCP server {name}?", name=row["name"]),
                 action="delete_mcp",
                 context={"name": row["name"]},
             )
@@ -493,33 +516,33 @@ class SettingsOverlay:
     def _build_provider_form(self, row: dict[str, Any] | None) -> FormState:
         editing = row is not None
         return FormState(
-            title=("Edit provider" if editing else "Add provider"),
+            title=say("Edit provider" if editing else "Add provider"),
             action=("edit_provider" if editing else "add_provider"),
             fields=[
                 FormField(
                     label="Name",
                     key="name",
                     value=(row["name"] if row else ""),
-                    hint="unique id (no spaces)",
+                    hint="one word, used by no other",
                 ),
                 FormField(
-                    label="Backend type",
+                    label="Protocol",
                     key="backend_type",
                     value=(row["backend_type"] if row else "openai"),
                     options=list(_BACKEND_TYPES),
-                    hint="← → to cycle",
+                    hint="←/→ choose",
                 ),
                 FormField(
-                    label="Base URL",
+                    label="Address",
                     key="base_url",
                     value=(row.get("base_url", "") if row else ""),
-                    hint="e.g. https://api.example.com/v1",
+                    hint="https://api.example.com/v1",
                 ),
                 FormField(
-                    label="API key env",
+                    label="API key variable",
                     key="api_key_env",
                     value=(row.get("api_key_env", "") if row else ""),
-                    hint="optional env fallback name",
+                    hint="optional, e.g. MY_API_KEY",
                 ),
             ],
             context={"original_name": row["name"] if row else ""},
@@ -535,28 +558,28 @@ class SettingsOverlay:
             return FormField(label=label, key=key, value=values[key], hint=hint)
 
         return FormState(
-            title=(
+            title=say(
                 "Edit MCP server"
                 if editing
-                else "Add MCP server (paste its README's JSON, command or address)"
+                else "Add MCP server: paste what its README gives, or fill in"
             ),
             action=("edit_mcp" if editing else "add_mcp"),
             fields=[
-                text("Name", "name", "unique id"),
+                text("Name", "name", "one word, used by no other"),
                 FormField(
-                    label="Transport",
+                    label="Way",
                     key="transport",
                     value=values["transport"],
                     options=list(_TRANSPORTS),
-                    hint="← → to cycle",
+                    hint="←/→ choose",
                 ),
                 text("Command", "command", "stdio: the program"),
-                text("Args", "args", "stdio: its arguments"),
-                text("Env", "env", "stdio: KEY=value KEY2=value"),
+                text("Arguments", "args", "stdio: its arguments"),
+                text("Variables", "env", "stdio: KEY=value KEY2=value"),
                 text("Folder", "cwd", "stdio: where it runs (optional)"),
-                text("URL", "url", "streamable_http / sse: the endpoint"),
+                text("Address", "url", "streamable_http / sse: https://…"),
                 text("Headers", "headers", 'streamable_http / sse: "Name: value"'),
-                text("Timeout", "connect_timeout", "seconds (optional)"),
+                text("Longest wait", "connect_timeout", "seconds, optional"),
             ],
             context={"original_name": row["name"] if editing else ""},
         )
@@ -576,15 +599,15 @@ class SettingsOverlay:
         try:
             offer = offered(text)
         except MCPConfigError as e:
-            self._flash = str(e)
+            self._flash = reason_of(e)
             if self._form is not None:
-                self._form.message = str(e)
+                self._form.message = reason_of(e)
             return
         if len(offer.servers) > 1:
             save_all(offer.servers)
             self._form, self.mode = None, "list"
             names = ", ".join(one["name"] for one in offer.servers)
-            self._flash = f"MCP servers saved: {names}"
+            self._flash = say("MCP servers saved: {names}", names=names)
             self._refresh_tab("MCP")
         else:
             [server] = offer.servers
@@ -592,7 +615,7 @@ class SettingsOverlay:
             self.mode = "form"
         if offer.blanks:
             left = ", ".join(dict.fromkeys(one.value for one in offer.blanks))
-            said = f"Still to fill in: {left}"
+            said = say("Still to fill in: {names}", names=left)
             if self._form is None:
                 self._flash = f"{self._flash}. {said}"
             else:
@@ -659,18 +682,20 @@ class SettingsOverlay:
             if action == "set_key":
                 provider = ctx["provider"]
                 if not values.get("key"):
-                    self._form.message = "Key cannot be empty"
+                    self._form.message = say("The key is missing.")
                     return
                 save_api_key(provider, values["key"])
-                self._flash = f"API key saved for {provider}"
-                self._refresh_tab("Keys")
+                self._flash = say("{provider}: key saved", provider=provider)
+                self._refresh_tab("API keys")
             elif action in ("add_provider", "edit_provider"):
                 name = values.get("name", "")
                 if not name:
-                    self._form.message = "Name is required"
+                    self._form.message = say("The name is missing.")
                     return
                 if action == "add_provider" and name in load_backends():
-                    self._form.message = f"Provider {name} already exists"
+                    self._form.message = say(
+                        "A provider {name} is there already.", name=name
+                    )
                     return
                 # Renaming would orphan presets pinned to the original provider.
                 if (
@@ -678,7 +703,9 @@ class SettingsOverlay:
                     and ctx.get("original_name")
                     and name != ctx["original_name"]
                 ):
-                    self._form.message = "Rename unsupported; delete + add"
+                    self._form.message = say(
+                        "The name stays: delete the provider and add a new one."
+                    )
                     return
                 kind = values.get("backend_type", "openai")
                 saved = load_backends().get(name) or LLMBackend(name, kind)
@@ -686,19 +713,19 @@ class SettingsOverlay:
                     kind, values.get("base_url", ""), values.get("api_key_env", "")
                 )
                 save_backend(backend, preserve_api_dialect=True)
-                self._flash = f"Provider saved: {name}"
+                self._flash = say("provider {new} saved", new=name)
                 self._refresh_tab("Providers")
-                self._refresh_tab("Keys")
+                self._refresh_tab("API keys")
             elif action in ("add_mcp", "edit_mcp"):
                 name = values.get("name", "")
                 if not name:
-                    self._form.message = "Name is required"
+                    self._form.message = say("The name is missing.")
                     return
                 save_all([server_from(values)], ctx.get("original_name", ""))
-                self._flash = f"MCP server saved: {name}"
+                self._flash = say("MCP server {name} saved", name=name)
                 self._refresh_tab("MCP")
         except Exception as e:
-            self._form.message = f"Error: {e}"
+            self._form.message = say("Error: {error}", error=reason_of(e))
             return
         self._form = None
         self.mode = "list"
@@ -722,32 +749,38 @@ class SettingsOverlay:
         try:
             if state.action == "delete_key":
                 save_api_key(state.context["provider"], "")
-                self._flash = f"Cleared key: {state.context['provider']}"
-                self._refresh_tab("Keys")
+                self._flash = say(
+                    "{provider}: key removed", provider=state.context["provider"]
+                )
+                self._refresh_tab("API keys")
             elif state.action == "delete_provider":
                 name = state.context["name"]
                 deleted = remove_backend(name, state.context.get("also", False))
                 if deleted is None:
-                    self._flash = f"Provider not found: {name}"
+                    self._flash = say("unknown provider: {name}", name=name)
                     return
-                self._flash = " ".join([f"Deleted provider: {name}.", *told(deleted)])
-                for tab in ("Providers", "Keys", "Models"):
+                self._flash = " ".join(
+                    [say("provider {name} deleted.", name=name), *told(deleted)]
+                )
+                for tab in ("Providers", "API keys", "Models"):
                     self._refresh_tab(tab)
             elif state.action == "delete_preset":
                 delete_profile(state.context["name"], state.context.get("provider", ""))
                 identifier = (
                     f"{state.context.get('provider', '')}/{state.context['name']}"
                 ).lstrip("/")
-                self._flash = f"Deleted model: {identifier}"
+                self._flash = say("model {key} deleted", key=identifier)
                 self._refresh_tab("Models")
             elif state.action == "delete_mcp":
                 servers = load_servers()
                 servers = [s for s in servers if s.get("name") != state.context["name"]]
                 save_servers(servers)
-                self._flash = f"Deleted MCP server: {state.context['name']}"
+                self._flash = say(
+                    "MCP server {name} deleted", name=state.context["name"]
+                )
                 self._refresh_tab("MCP")
         except Exception as e:
-            self._flash = f"Error: {e}"
+            self._flash = say("Error: {error}", error=reason_of(e))
 
     def render(self, width: int) -> str:
         return render_overlay(self, width)

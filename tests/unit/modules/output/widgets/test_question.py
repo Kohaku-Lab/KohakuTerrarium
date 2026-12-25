@@ -5,6 +5,7 @@ import asyncio
 import pytest
 
 from kohakuterrarium.modules.output.event import OutputEvent
+from kohakuterrarium.modules.output.questions.deeds import ADD_CREATURE, deed_of
 from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.modules.output.widgets.question import (
     MAX_TEXT,
@@ -29,6 +30,12 @@ class TestSummarizeQuestion:
         steps = "- kind: click\n  ref: e5 “Pay now”\n- kind: press\n  key: Enter"
         third = summarize_question("w", _call(("actions", steps)))
         assert third["text"] == "kind: click, ref: e5 “Pay now”"
+
+    def test_a_list_can_name_the_deed_that_is_no_first_value(self):
+        named = [("config_path", "@b/x"), ("name", "cook"), ("task", "x" * 5000)]
+        one = summarize_question("w", _call(*named, tool="group_add_node"))
+        assert one["args"] == [{"name": "name", "value": "cook"}]
+        assert deed_of(one["tool"], one["args"]) == (ADD_CREATURE, "cook")
 
     def test_another_question_has_its_first_line_and_no_tool(self):
         spec = {"prompt": "Which one?\nPick a branch."}

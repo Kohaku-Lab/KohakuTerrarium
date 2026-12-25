@@ -30,6 +30,7 @@ SOURCES = [
     *(ROOT / "builtins/plugins").rglob("*.py"),
     ROOT / "builtins/command_words/__init__.py",
     ROOT / "builtins/command_words/drive.py",
+    ROOT / "builtins/command_words/origins.py",
     ROOT / "builtins/command_words/outage.py",
     ROOT / "builtins/command_words/refused.py",
     ROOT / "builtins/command_words/refused_tools.py",
@@ -45,6 +46,7 @@ SOURCES = [
     ROOT / "launcher/outside/told.py",
     ROOT / "core/memory/render.py",
     ROOT / "core/memory/model.py",
+    ROOT / "core/compact/round.py",
 ]
 # Where a call names its sentences: the arguments that hold one.
 CALLS = {"say": slice(0, 1), "many": slice(1, 3), "_panel": slice(1, 2)}

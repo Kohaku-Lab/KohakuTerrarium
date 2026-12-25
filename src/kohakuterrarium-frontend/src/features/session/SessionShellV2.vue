@@ -17,6 +17,7 @@
 import { computed, provide, toRef, watch } from "vue"
 
 import MachineNotice from "@/features/cluster/away/MachineNotice.vue"
+import { useClusterStore } from "@/features/cluster/store/cluster"
 import { provideContinueApart } from "@/features/history/apart/useContinueApart"
 import SessionBar from "@/features/session/bar/SessionBar.vue"
 import ConfigNotes from "@/features/session/ConfigNotes.vue"
@@ -29,6 +30,7 @@ import { useEditorLink } from "@/features/session/model/editor/useEditorLink"
 import { createSessionV2, provideSessionV2 } from "@/features/session/model/sessionContext"
 import { awayInstance } from "@/features/session/model/creatures"
 import { useSessionCommands } from "@/features/session/model/useSessionCommands"
+import { useRoomCounts } from "@/features/room/model/useRoomCounts"
 import { useUnseenWork } from "@/features/session/model/useUnseenWork"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { firstMessageOf } from "@/features/shell/newSession/firstMessage"
@@ -73,15 +75,18 @@ const ctx = provideSessionV2(
   }),
 )
 const conversations = useConversationsStore()
-// The file of a session on another machine is there, and that of a Gem goes on with the Gem.
+const cluster = useClusterStore()
+// A copy goes on at one machine, so a team on several has none.
 provideContinueApart(() => {
   const row = conversations.rows.find((one) => one.runtime_id === props.instanceId)
-  const nodes = [row?.node_id, ...(props.instance?.creatures || []).map((one) => one.home_node)]
-  const here = nodes.every((node) => !node || node === "_host")
-  return (row && here && !row.kept_by && row.saved_name) || ""
+  if (!row) return ""
+  const nodes = (props.instance?.creatures || []).map((one) => one.home_node || row.node_id)
+  const node = cluster.oneThere([row.node_id, ...nodes])
+  return node && (row.saved_name || (node === "_host" ? "" : row.runtime_id))
 })
 provideSessionQuestions(ctx, provideSessionCanvas(ctx, { phone: isCompact }))
 useUnseenWork(ctx)
+useRoomCounts(ctx)
 useEditorLink(ctx)
 useSessionCommands(ctx, { phone: isCompact })
 

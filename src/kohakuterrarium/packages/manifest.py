@@ -100,7 +100,8 @@ _PARTS = (
     ),
 )
 _ABOUT = (
-    *("name", "version", "description", "framework", "python_dependencies"),
+    *("name", "version", "description", "description_i18n", "framework"),
+    "python_dependencies",
     *("author", "authors", "license", "homepage", "repository", "tags", "packages"),
 )
 

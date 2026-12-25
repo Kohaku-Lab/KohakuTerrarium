@@ -36,10 +36,7 @@ class TestScaffoldCreature:
             "bash",
         ]
         assert config["subagents"] == [{"name": "explore"}]
-        assert config["controller"] == {
-            "reasoning_effort": "high",
-            "llm": "claude-opus",
-        }
+        assert config["controller"] == {"llm": "claude-opus"}
         assert config["description"] == "Writes code"
         prompt = (out / "prompts" / "system.md").read_text(encoding="utf-8")
         assert prompt.startswith("# dev\n") and "Maintains the docs site." in prompt
@@ -50,7 +47,7 @@ class TestScaffoldCreature:
         )
         config = yaml.safe_load(files["config.yaml"])
         assert config["base_config"] == "@kt-biome/creatures/general"
-        assert config["tools"] == [] and "llm" not in config["controller"]
+        assert config["tools"] == [] and "controller" not in config
         assert files["prompts/system.md"] == "# kid\n\nTerse.\n"
 
     def test_an_unknown_starter_writes_nothing(self, tmp_path):

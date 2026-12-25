@@ -12,6 +12,7 @@ from rich.padding import Padding
 from rich.panel import Panel
 from rich.text import Text
 
+from kohakuterrarium.builtins.cli_rich.blocks.diff import more_lines
 from kohakuterrarium.builtins.cli_rich.blocks.tool_renderers import get_renderer
 from kohakuterrarium.builtins.cli_rich.theme import (
     COLOR_BG,
@@ -29,7 +30,7 @@ from kohakuterrarium.builtins.cli_rich.theme import (
     ICON_SUBAGENT,
     fmt_elapsed_compact,
 )
-from kohakuterrarium.utils.counted import counted
+from kohakuterrarium.builtins.ktui.words import many, say
 
 # Preview limits preserve conversational scrollback without discarding agent context.
 LIVE_PREVIEW_LINES = 5
@@ -140,9 +141,10 @@ class ToolCallBlock:
             self.prompt_tokens = metadata.get("prompt_tokens", 0) or 0
             self.completion_tokens = metadata.get("completion_tokens", 0) or 0
 
-    def set_error(self, error: str = "") -> None:
+    def set_error(self, error: str = "", output: str = "") -> None:
         self.status = "error"
-        self.error = error or "unknown error"
+        self.error = error or say("unknown error")
+        self.output = "" if output.strip() == self.error.strip() else output
         self.finished_at = time.monotonic()
 
     def promote_to_background(self) -> None:
@@ -165,7 +167,7 @@ class ToolCallBlock:
     def _build_header(self) -> Text:
         icon, color = self._icon()
         kind_glyph = f"{ICON_SUBAGENT} " if self.is_subagent else ""
-        bg_tag = " (bg)" if self.is_background else ""
+        bg_tag = f" ({say('background')})" if self.is_background else ""
         header = Text()
         header.append(f"{icon} ", style=color)
         header.append(f"{kind_glyph}{self.name}{bg_tag}", style="bold")
@@ -185,7 +187,7 @@ class ToolCallBlock:
         parts: list[str] = []
         tools_called = len(self.children)
         if tools_called:
-            parts.append(counted(tools_called, "tool"))
+            parts.append(many(tools_called, "{n} tool", "{n} tools"))
         if self.running_total_tokens:
             parts.append(
                 f"{self.running_prompt_tokens}↑ {self.running_completion_tokens}↓"
@@ -230,7 +232,7 @@ class ToolCallBlock:
             remaining = total - max_lines
             text.append("\n")
             text.append(GUTTER_INDENT, style="")
-            text.append(f"… +{remaining} more lines", style="dim")
+            text.append(more_lines(remaining), style="dim")
         return text
 
     def _summary_hint(self) -> str | None:
@@ -242,12 +244,12 @@ class ToolCallBlock:
             return None
         if self.status == "running":
             if self.is_background:
-                return Text("(running in background…)", style="dim")
+                return Text(say("runs in the background…"), style="dim")
             if self.is_subagent:
-                return Text("(thinking…)", style="dim")
+                return Text(say("thinking…"), style="dim")
             return None
         if self.status == "error":
-            return Text(self.error or "error", style=COLOR_ERROR)
+            return Text(self.error or say("error"), style=COLOR_ERROR)
         if self.expanded and self.output:
             return self._render_output(self.output, 999)
         return None
@@ -256,8 +258,12 @@ class ToolCallBlock:
         if self.status == "error":
             error_text = Text()
             error_text.append(GUTTER_GLYPH, style="bright_black")
-            error_text.append(self.error or "error", style=COLOR_ERROR)
-            return error_text
+            error_text.append(self.error or say("error"), style=COLOR_ERROR)
+            printed = self._committed_output()
+            return error_text if printed is None else Group(error_text, printed)
+        return self._committed_output()
+
+    def _committed_output(self) -> RenderableType | None:
 
         base = _normalise_tool_name(self.name)
         limit = _commit_line_limit(base, COMMITTED_PREVIEW_LINES)
@@ -290,7 +296,7 @@ class ToolCallBlock:
         total = len(self.children)
         if total > max_visible:
             hidden = total - max_visible
-            items.append(Text(f"… {hidden} earlier", style="dim"))
+            items.append(Text(say("… {n} earlier", n=hidden), style="dim"))
             visible = self.children[-max_visible:]
         else:
             visible = self.children
@@ -341,9 +347,8 @@ class ToolCallBlock:
         kind_glyph = f"{ICON_SUBAGENT} " if self.is_subagent else ""
         line = Text()
         line.append(f"{ICON_BG} ", style=COLOR_BG)
-        line.append("dispatched ", style="dim")
         line.append(f"{kind_glyph}{self.name}", style="bold")
-        line.append(" in background", style="dim")
+        line.append(f"  {say('runs in the background…')}", style="dim")
         if self.args_preview:
             line.append(f"\n  {self.args_preview[:200]}", style="dim")
         return Panel(
@@ -378,15 +383,16 @@ class ToolCallBlock:
         if self.status == "done":
             meta_parts = []
             if self.turns:
-                meta_parts.append(counted(self.turns, "turn"))
+                meta_parts.append(many(self.turns, "{n} turn", "{n} turns"))
             if self.tools_used:
-                meta_parts.append(f"tools: {', '.join(self.tools_used[:5])}")
-            if self.prompt_tokens or self.completion_tokens:
                 meta_parts.append(
-                    f"{self.prompt_tokens}↑ {self.completion_tokens}↓ tokens"
+                    say("tools: {names}", names=", ".join(self.tools_used[:5]))
                 )
+            if self.prompt_tokens or self.completion_tokens:
+                used = f"{self.prompt_tokens}↑ {self.completion_tokens}↓"
+                meta_parts.append(say("{n} tokens", n=used))
             elif self.total_tokens:
-                meta_parts.append(f"{self.total_tokens} tokens")
+                meta_parts.append(say("{n} tokens", n=self.total_tokens))
             if meta_parts:
                 meta_line = Text("  " + "  ·  ".join(meta_parts), style="dim")
 

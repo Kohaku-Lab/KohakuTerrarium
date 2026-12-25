@@ -24,7 +24,7 @@ Concept primer: [tool](../concepts/modules/tool.md). MCP tools are "just tools,"
 | Add a server for every creature | Settings → **MCP Servers** | `ctrl+k` → **MCP servers** | `kt config mcp add` |
 | See whether it works | Settings → **MCP Servers** → **Test** | `ctrl+k` → **MCP servers** → the server → **test it** | `kt config mcp test <name>` |
 | Change or remove it | Settings → **MCP Servers** → the server | `ctrl+k` → **MCP servers** | `kt config mcp edit <name>`, `kt config mcp delete <name>` |
-| Give a server to one creature | **Studio** → the creature | | `mcp_servers:` in its config |
+| Give a server to one creature | **Studio** → the creature → **What it can do** | | `mcp_servers:` in its config |
 | See which servers a creature has | | | `kt mcp list --agent <path>` |
 
 A running creature follows the servers of your settings: from its next message on it has
@@ -131,6 +131,13 @@ client for folders, such as the filesystem server started without one, is given 
 working folder too, also after it changed. One with a folder among its `args` keeps to that.
 A program gets the environment of KT, for example the proxy, without KT's own variables and without
 those that look like a key; name in `env` what it needs: `GITHUB_TOKEN: ${GITHUB_TOKEN}`.
+
+### Under the sandbox
+
+Where the [sandbox](../reference/builtin-plugins.md#sandbox) of the creature is on, its rules
+hold for servers: whether the program may start and, on macOS and Linux, where it may write;
+for a remote server its address with every redirect. What a server reads or connects to by
+itself, no rule holds.
 
 ### Keys from the environment
 

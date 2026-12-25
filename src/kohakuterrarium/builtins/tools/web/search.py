@@ -245,6 +245,20 @@ class WebSearchTool(BaseTool):
     def execution_mode(self) -> ExecutionMode:
         return ExecutionMode.DIRECT
 
+    def shape_parameters(self, params: dict[str, Any]) -> dict[str, Any]:
+        """Offer what only DeepSeek's own search takes while it is the backend."""
+        properties = dict(params["properties"])
+        if self.backend == "deepseek_api":
+            properties["query"] = {
+                "type": "string",
+                "description": "1-128 characters; site:, -site:, lang:, after:, "
+                "before: and quoted phrases work",
+            }
+        else:
+            for name in ("need_content", "ori_question"):
+                properties.pop(name, None)
+        return {**params, "properties": properties}
+
     def prompt_contribution(self) -> str | None:
         """Search guidance for the backends that charge per search."""
         if self.backend not in {"codex", "deepseek_api"}:

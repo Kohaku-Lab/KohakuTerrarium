@@ -22,11 +22,14 @@ from kohakuterrarium.builtins.cli_rich.runtime import spawn
 from kohakuterrarium.builtins.command_words.turn_error import (
     said_error,
     said_service_error,
+    said_subagent_error,
 )
 from kohakuterrarium.builtins.cli_rich.theme import COLOR_USER, ICON_USER
+from kohakuterrarium.builtins.ktui.file_note import file_note_line
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.builtins.outputs.stdout import _write_safe
+from kohakuterrarium.core.jobs.ending import ending_of
 from kohakuterrarium.llm.message import content_display_text
-from kohakuterrarium.session.file_note import file_note_text
 from kohakuterrarium.session.history.replay import (
     dedupe_adjacent_duplicate_events,
     select_live_event_ids,
@@ -260,7 +263,7 @@ class SessionReplay:
             soft_wrap=False,
             emoji=False,
         )
-        scroll.print(Text("--- resumed session history ---", style="dim"))
+        scroll.print(Text(f"--- {say('resumed session')} ---", style="dim"))
         scroll.print()
 
         events = dedupe_adjacent_duplicate_events(events)
@@ -281,7 +284,7 @@ class SessionReplay:
         self._pending_tool_blocks.clear()
         self._committer.flush_block_close()
 
-        scroll.print(Text("--- resume complete ---", style="dim"))
+        scroll.print(Text(f"--- {say('it goes on here')} ---", style="dim"))
         scroll.print()
 
     def _handle_event(self, event: dict) -> None:
@@ -339,14 +342,12 @@ class SessionReplay:
                     args_preview="",
                     kind="tool",
                 )
-            output = str(data.get("output", ""))
-            error = data.get("error")
-            exit_code = data.get("exit_code", 0)
-            if error or exit_code not in (0, None):
-                said = str(error or output or f"exit {exit_code}")
-                block.set_error(said_service_error(said, block.name))
+            ending = ending_of(call_id, data)
+            if ending.ok:
+                block.set_done(ending.text)
             else:
-                block.set_done(output)
+                said = said_service_error(ending.error, block.name)
+                block.set_error(said, ending.text)
             # Match live tool separator behavior during replay.
             self._committer.block_renderable(block.to_committed())
             return
@@ -412,11 +413,12 @@ class SessionReplay:
                     args_preview="",
                     kind="subagent",
                 )
-            if data.get("error"):
-                block.set_error(str(data.get("error", "")))
+            ending = ending_of(job_id, data)
+            if not ending.ok:
+                block.set_error(said_subagent_error(ending.error), ending.text)
             else:
                 block.set_done(
-                    str(data.get("output", "")),
+                    ending.text,
                     tools_used=data.get("tools_used", []),
                     turns=data.get("turns", 0),
                     total_tokens=data.get("total_tokens", 0),
@@ -428,7 +430,7 @@ class SessionReplay:
 
         if etype == "file_note":
             self._flush_text_buffer()
-            line = escape(file_note_text(data))
+            line = escape(file_note_line(data))
             self._committer.text(f"[dim]{line}[/dim]")
             return
 

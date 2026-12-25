@@ -17,6 +17,7 @@ from kohakuterrarium.api.app import create_app
 from kohakuterrarium.errors import ConfigNotFoundError, PackageNotInstalledError
 from kohakuterrarium.packages import locations
 from kohakuterrarium.packages.installed import newer
+from kohakuterrarium.packages.marketplace import marketplace
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from tests.helpers.git_tree import Tree
 from tests.helpers.kt_here import kt_here
@@ -259,6 +260,135 @@ async def test_a_package_that_is_behind_says_so(
     monkeypatch.setenv("KT_MARKETPLACE_CACHE_TTL", "0")
     await newer.look()
     assert list(await behind()) == ["garden", "plant-shop"]
+
+
+OLD_TOOL = "from kohakuterrarium.builtins.tools.search_memory import SearchMemoryTool\n"
+NO_LOGIN = """
+from kohakuterrarium.modules.trigger.base import BaseTrigger
+
+
+class Post(BaseTrigger):
+    async def _on_start(self):
+        raise RuntimeError("No login for the post office")
+
+    async def wait_for_trigger(self):
+        return None
+"""
+
+
+async def test_old_packages_after_a_step_to_a_new_kt(
+    friend, ask, tmp_path, monkeypatch, capsys
+):
+    """The first look asks although the list is new; the creature starts without what is
+    gone and names the package; one press updates; then nobody answers."""
+    whole = SHOP[CONFIG]
+    friend.write(CONFIG, f"{whole}subagents: [plan]\n")
+    friend.write("plantkit/water.py", OLD_TOOL + _tool(100))
+    friend.commit()
+    friend.git("tag", "-f", "v1.0.0")
+    versions = [{"tag": "v1.0.0"}]
+    entry = {"name": "plants", "repo": friend.root.as_uri(), "versions": versions}
+    monkeypatch.setattr(marketplace, "running_version", lambda: "2.9.0")
+
+    async def behind() -> list:
+        return (await ask("GET", "/registry/newer"))["packages"]
+
+    with offers(tmp_path, [entry]) as address:
+        monkeypatch.setenv("KT_MARKETPLACE_SOURCES", address)
+        await ask("POST", "/catalog/marketplace/install", spec="@plants")
+        await newer.look()
+        friend.write("kohaku.yaml", _manifest("1.1.0", (friend.root).as_uri()))
+        friend.write(CONFIG, whole)
+        friend.write("plantkit/water.py", _tool(200))
+        friend.commit()
+        friend.git("tag", "v1.1.0")
+        versions.insert(0, {"tag": "v1.1.0"})
+        announce(tmp_path, [entry])
+        await newer.look()
+        assert await behind() == []
+        monkeypatch.setattr(marketplace, "running_version", lambda: "3.0.0")
+        await newer.look()
+        assert await behind() == [{"name": "plants", "version": "1.1.0"}]
+        assert "plants 1.1.0" in newer.to_tell()
+        assert newer.to_tell() == ""
+
+        async with Terrarium() as engine:
+            bob = await engine.add_creature(
+                BOB, llm=ScriptedLLM(["Hello."]), io="headless", strict=True
+            )
+            assert (await bob.run("Hello?", timeout=30)).text == "Hello."
+            notes = bob.get_status()["config_notes"]
+        assert [note["package"] for note in notes] == ["plants", "plants"], notes
+        for note in notes:
+            assert "plants 1.0.0" in note["text"] and len(note["said"]) == 5
+        [(name, new)] = newer.updates_for([note["text"] for note in notes]).items()
+        assert (name, new.command) == ("plants", "kt update plants")
+
+        done = await ask("POST", "/registry/update-all")
+        assert (done["ok"], done["updated"]) == (True, 1)
+        last = done["lines"][-1]
+        assert "plants" in last["text"] and "next start" in last["text"]
+        assert len(last["said"]) == 5
+        assert await behind() == []
+    # Offline: it is not called the newest, for nobody knows.
+    monkeypatch.setenv("KT_MARKETPLACE_CACHE_TTL", "0")
+    done = await ask("POST", "/registry/update-all")
+    assert not done["ok"]
+    assert "127.0.0.1 cannot be reached" in done["lines"][0]["text"]
+
+
+TEAM = """terrarium:
+  name: shop
+  creatures:
+    - {name: keeper, base_config: "@pots/creatures/potter"}
+    - {name: bob, base_config: "@plants/creatures/bob"}
+"""
+
+
+async def test_the_page_hears_why_the_code_of_a_package_does_not_start(friend, ask):
+    """Started, added, in a team, as a recipe and out of a saved session; what ran goes
+    on without it, and all of them work once the package does."""
+    post = "  - {name: post, type: package, module: plantkit.post, class: Post}\n"
+    friend.write("plantkit/post.py", NO_LOGIN.replace("raise RuntimeError", "print"))
+    friend.write(CONFIG, f"name: bob\ntriggers:\n{post}")
+    friend.write("terrariums/shop/terrarium.yaml", TEAM)
+    friend.commit()
+    await ask(
+        "POST", "/catalog/marketplace/install", spec=friend.root.as_uri(), name="plants"
+    )
+    shop, starts = "@plants/terrariums/shop", "/sessions/active/creature"
+    saved = await ask("POST", starts, config_path=BOB)
+    [row] = saved["creatures"]
+    chat = f"/sessions/{saved['session_id']}/creatures/{row['creature_id']}/chat"
+    await ask("POST", chat, message="Hello?")
+    await ask("POST", f"/sessions/active/{saved['session_id']}/end")
+    [kept] = (await ask("GET", "/sessions"))["sessions"]
+    calm = (await ask("POST", starts, config_path="@pots/creatures/potter"))[
+        "session_id"
+    ]
+    asked = [
+        (starts, {"config_path": BOB}),
+        (f"/sessions/active/{calm}/creatures", {"name": "guest", "config_path": BOB}),
+        ("/sessions/active/terrarium", {"config_path": shop}),
+        (f"/sessions/active/{calm}/recipes", {"config_path": shop}),
+        (f"/persistence/resume/{kept['name']}/resume", {}),
+    ]
+    friend.write("plantkit/post.py", NO_LOGIN)
+    friend.commit()
+    await ask("POST", "/registry/plants/update")
+    _forget_code()
+    for path, body in asked:
+        said = await ask("POST", path, 500, **body)
+        assert said["detail"] == "plants 1.0.0: No login for the post office", path
+        [left] = await ask("GET", "/sessions/active")
+        [_potter] = await ask("GET", f"/sessions/active/{calm}/creatures")
+        assert left["session_id"] == calm, path
+    friend.write("plantkit/post.py", NO_LOGIN.replace("raise RuntimeError", "print"))
+    friend.commit()
+    await ask("POST", "/registry/plants/update")
+    _forget_code()
+    for path, body in asked:
+        await ask("POST", path, **body)
 
 
 @pytest.mark.parametrize(

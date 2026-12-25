@@ -457,7 +457,7 @@ pub fn install(app: &App) -> tauri::Result<()> {
                 }
                 "quit" => {
                     app.state::<ShellSettings>().begin_quit();
-                    app.exit(0);
+                    crate::leave::exit(app, 0);
                 }
                 other => {
                     let script = match (item_of(other), action_of(other)) {

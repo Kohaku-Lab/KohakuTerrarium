@@ -244,8 +244,12 @@ def config_tool_origin(tool_config: Any, config: AgentConfig) -> ToolOrigin:
     top-level module name. Built-in and trigger tools are ``builtin``.
     """
     tool_config = from_package(tool_config, resolve_package_tool)
-    module = tool_config.module or ""
-    match tool_config.type:
+    return module_origin(tool_config.type, tool_config.module or "", config)
+
+
+def module_origin(kind: str, module: str, config: AgentConfig) -> ToolOrigin:
+    """Origin of an entry of the type ``kind`` whose code is ``module``."""
+    match kind:
         case "package":
             name = package_for_module(module) or module.split(".", 1)[0]
             return ToolOrigin("package", name)

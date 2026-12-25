@@ -29,7 +29,7 @@ def summary(checked: Checked) -> str:
     """What was looked at, and how many faults there are."""
     if count := len(checked.faults):
         return say("{name}: faults: {count}", name=checked.name, count=count)
-    held = ", ".join(f"{kind}: {count}" for kind, count in checked.parts.items())
+    held = ", ".join(f"{say(kind)}: {count}" for kind, count in checked.parts.items())
     name = f"{checked.name} [{held}]" if held else checked.name
     return say("{name}: no faults", name=name)
 

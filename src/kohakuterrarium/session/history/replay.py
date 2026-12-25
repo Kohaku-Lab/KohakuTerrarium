@@ -8,6 +8,7 @@ from kohakuterrarium.core.compact.branch import (
 )
 from kohakuterrarium.core.conversation.locator import INBOUND_KIND
 from kohakuterrarium.core.conversation.slips import bind_slip, replay_slip
+from kohakuterrarium.core.jobs.ending import ending_of
 from kohakuterrarium.core.jobs.label import canonical_tool_name, make_job_label
 from kohakuterrarium.core.memory.compaction import NOTES_CHARS
 from kohakuterrarium.core.memory.model import CHANGED_EVENT, SEEN_EVENT
@@ -29,6 +30,7 @@ from kohakuterrarium.session.history.branch_paths import (  # noqa: F401 - re-ex
     resolve_branch_view_strict,
 )
 from kohakuterrarium.session.history.selection import SelectionCompatibility
+from kohakuterrarium.session.history.subagent_calls import as_function_calls
 from kohakuterrarium.session.history.told import (
     JOB_TOLD,
     in_call_order,
@@ -36,7 +38,7 @@ from kohakuterrarium.session.history.told import (
     told_message,
     told_once,
 )
-from kohakuterrarium.session.store.events.digest import REWOUND_EVENT
+from kohakuterrarium.session.store.events.digest import REWOUND_EVENT, job_of
 from kohakuterrarium.session.store.events.duplicates import (  # noqa: F401 - re-exported
     dedupe_adjacent_duplicate_events,
 )
@@ -289,9 +291,9 @@ def _clean_tool_name(evt: dict) -> str:
     name = evt.get("tool_name") or evt.get("name", "")
     if isinstance(name, str) and name:
         return canonical_tool_name(name)
-    call_id = evt.get("call_id") or evt.get("job_id") or ""
+    call_id = job_of(evt)
     if call_id:
-        tool_name, _ = make_job_label(str(call_id))
+        tool_name, _ = make_job_label(call_id)
         if tool_name:
             return tool_name
     return name if isinstance(name, str) else ""
@@ -424,7 +426,7 @@ def replay_conversation(
     Unknown observability events are ignored. ``as_told`` gives the results of
     jobs in the words and at the places the model had them, not the plain ones.
     """
-    events_list = dedupe_adjacent_duplicate_events(events)
+    events_list = as_function_calls(dedupe_adjacent_duplicate_events(events))
     parent_paths = index_parent_paths(events_list)
     # Nested branch ancestry determines the live event set and the selected
     # branch projection compaction rules are validated against.
@@ -443,16 +445,14 @@ def replay_conversation(
             and evt["event_id"] not in live_ids
         ):
             continue
-        identity = evt.get("call_id") or evt.get("job_id")
-        if identity is None:
+        identity = job_of(evt)
+        if not identity:
             continue
-        key = (str(identity), evt.get("turn_index"), evt.get("branch_id"))
+        key = (identity, evt.get("turn_index"), evt.get("branch_id"))
         provider_id_counts[key] = provider_id_counts.get(key, 0) + 1
         provider_ids[key] = str(evt["tool_call_id"])
-        identity_key_counts[str(identity)] = (
-            identity_key_counts.get(str(identity), 0) + 1
-        )
-        provider_ids_by_identity.setdefault(str(identity), set()).add(
+        identity_key_counts[identity] = identity_key_counts.get(identity, 0) + 1
+        provider_ids_by_identity.setdefault(identity, set()).add(
             str(evt["tool_call_id"])
         )
     replaced_rules = compact_replacement_rules(
@@ -692,31 +692,18 @@ def replay_conversation(
                     }
                 )
         elif etype == "tool_result":
-            job_id = evt.get("call_id", "") or evt.get("job_id", "")
-            content = evt.get("output", "") or ""
-            final_state = str(evt.get("final_state", "")).lower()
-            prefix = f"Error: {evt['error']}" if evt.get("error") else ""
-            if (
-                evt.get("cancelled")
-                or evt.get("interrupted")
-                or final_state in {"cancelled", "interrupted"}
-            ):
-                prefix = f"[Tool {job_id} cancelled]"
-            if prefix:
-                if isinstance(content, list):
-                    content = [{"type": "text", "text": prefix}, *content]
-                else:
-                    content = f"{prefix}\n{content}" if content else prefix
-            result_key = (str(job_id), evt.get("turn_index"), evt.get("branch_id"))
+            job_id = job_of(evt)
+            content = ending_of(job_id, evt).told()
+            result_key = (job_id, evt.get("turn_index"), evt.get("branch_id"))
             provider_id = (
                 provider_ids.get(result_key)
                 if provider_id_counts.get(result_key, 0) == 1
                 else None
             )
             if provider_id is None:
-                identity_providers = provider_ids_by_identity.get(str(job_id), set())
+                identity_providers = provider_ids_by_identity.get(job_id, set())
                 if (
-                    identity_key_counts.get(str(job_id), 0) == 1
+                    identity_key_counts.get(job_id, 0) == 1
                     and len(identity_providers) == 1
                 ):
                     provider_id = next(iter(identity_providers))
@@ -775,11 +762,7 @@ def _inject_synthetic_announcements(
     announcements suppress duplicates. Synthetic announcements intentionally omit
     event identifiers so replay preserves their inserted position.
     """
-    uncovered_results = {
-        str(evt.get("call_id") or evt.get("job_id") or "")
-        for evt in events
-        if evt.get("_settled_from_call")
-    }
+    uncovered_results = {job_of(evt) for evt in events if evt.get("_settled_from_call")}
     pending: list[dict[str, Any]] = []
     announced_ids: set[str] = set()
     result: list[dict[str, Any]] = []
@@ -831,8 +814,7 @@ def _inject_synthetic_announcements(
             _flush_pending()
             announced_ids.clear()
         if evt.get("event_id") in (covered_event_ids or ()) and not (
-            etype == "tool_call"
-            and str(evt.get("call_id") or evt.get("job_id") or "") in uncovered_results
+            etype == "tool_call" and job_of(evt) in uncovered_results
         ):
             result.append(evt)
             continue
@@ -847,9 +829,8 @@ def _inject_synthetic_announcements(
             result.append(evt)
             continue
 
-        if etype == "subagent_call":
-            # Sub-agent dispatches can interleave with calls from the same assistant
-            # message and therefore do not delimit the pending call group.
+        if etype in {"text_chunk", "subagent_call"}:
+            # Neither delimits the calls of one answer.
             result.append(evt)
             continue
 
@@ -875,9 +856,7 @@ def _inject_synthetic_announcements(
 
 
 def _provider_call_id(event: dict[str, Any]) -> str:
-    return str(
-        event.get("tool_call_id") or event.get("call_id") or event.get("job_id") or ""
-    )
+    return str(event.get("tool_call_id") or job_of(event))
 
 
 def normalize_tool_call_events(
@@ -920,21 +899,21 @@ def normalize_resumable_events(
             continue
         etype = evt.get("type", "")
         if etype == "tool_call":
-            job_id = evt.get("call_id") or evt.get("job_id") or ""
+            job_id = job_of(evt)
             if job_id:
-                started_tools[str(job_id)] = evt
+                started_tools[job_id] = evt
         elif etype == "tool_result":
-            job_id = evt.get("call_id") or evt.get("job_id") or ""
+            job_id = job_of(evt)
             if job_id:
-                finished_tools.add(str(job_id))
+                finished_tools.add(job_id)
         elif etype == "subagent_call":
-            job_id = evt.get("job_id") or ""
+            job_id = job_of(evt)
             if job_id:
-                started_subagents[str(job_id)] = evt
+                started_subagents[job_id] = evt
         elif etype == "subagent_result":
-            job_id = evt.get("job_id") or ""
+            job_id = job_of(evt)
             if job_id:
-                finished_subagents.add(str(job_id))
+                finished_subagents.add(job_id)
 
     synthetic_events: list[dict[str, Any]] = []
 

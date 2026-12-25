@@ -7,8 +7,8 @@ export default {
     "projectDrag.moveFailed": "Could not move the session to this project.",
     "projectDrag.reorderFailed": "Could not save the project order.",
     "projectDrag.external_creature_unsupported":
-      "Sessions with external or harness creatures cannot be moved.",
-    "projectDrag.remote_node_unsupported": "Sessions on other machines cannot be moved.",
+      "Sessions with creatures that run outside KT cannot be moved.",
+    "projectDrag.machine_away": "The machine of this session is not connected.",
     "projectDrag.mixed_node_unsupported": "Sessions on several machines cannot be moved.",
     "projectDrag.mixed_workspace_unsupported":
       "This session's creatures work in different folders, so it can't be moved to another project",
@@ -26,7 +26,7 @@ export default {
     "projectDrag.moveFailed": "无法将会话移到此项目。",
     "projectDrag.reorderFailed": "无法保存项目顺序。",
     "projectDrag.external_creature_unsupported": "这个会话有在 KT 外面运行的生物，不能移动。",
-    "projectDrag.remote_node_unsupported": "其他机器上的会话不能移动。",
+    "projectDrag.machine_away": "这个会话所在的机器没有连线。",
     "projectDrag.mixed_node_unsupported": "分布在好几台机器上的会话不能移动。",
     "projectDrag.mixed_workspace_unsupported": "这个会话的生物在不同的文件夹工作，不能移到其他项目",
     "projectDrag.target_missing": "目标项目的文件夹已经不在了。",
@@ -42,7 +42,7 @@ export default {
     "projectDrag.moveFailed": "無法將工作階段移到此專案。",
     "projectDrag.reorderFailed": "無法儲存專案順序。",
     "projectDrag.external_creature_unsupported": "這個工作階段有在 KT 外面執行的生物，不能移動。",
-    "projectDrag.remote_node_unsupported": "其他機器上的工作階段不能移動。",
+    "projectDrag.machine_away": "這個工作階段所在的機器沒有連線。",
     "projectDrag.mixed_node_unsupported": "分布在好幾台機器上的工作階段不能移動。",
     "projectDrag.mixed_workspace_unsupported":
       "這個工作階段的生物在不同資料夾工作，無法移到其他專案",
@@ -62,7 +62,7 @@ export default {
     "projectDrag.reorderFailed": "プロジェクトの順序を保存できませんでした。",
     "projectDrag.external_creature_unsupported":
       "外部またはハーネス管理のクリーチャーを含むセッションは移動できません。",
-    "projectDrag.remote_node_unsupported": "ほかのマシンにあるセッションは移動できません。",
+    "projectDrag.machine_away": "このセッションのマシンは接続されていません。",
     "projectDrag.mixed_node_unsupported": "複数のマシンにまたがるセッションは移動できません。",
     "projectDrag.mixed_workspace_unsupported":
       "このセッションのクリーチャーは別々のフォルダーで作業しているため、ほかのプロジェクトに移せません",
@@ -71,7 +71,7 @@ export default {
     "projectDrag.cross_node_move": "移動先のプロジェクトは別のマシンにあります。",
     "projectDrag.sandbox_pinned": "サンドボックスがセッションの作業フォルダーを固定しています。",
     "projectDrag.pwd_unchanged": "このセッションはすでにこの作業フォルダーを使用しています。",
-    "projectDrag.pwd_change_pending": "作業フォルダーの切り替えはすでに保留中です。",
+    "projectDrag.pwd_change_pending": "作業フォルダーはすでに切り替え待ちです。",
     "projectDrag.workspace_unavailable":
       "このセッションのワークスペースを復元できないため、移動できません。",
   },
@@ -83,20 +83,19 @@ export default {
     "projectDrag.reorderFailed": "Die Projektreihenfolge konnte nicht gespeichert werden.",
     "projectDrag.external_creature_unsupported":
       "Sitzungen mit externen oder über ein Harness verwalteten Kreaturen können nicht verschoben werden.",
-    "projectDrag.remote_node_unsupported":
-      "Sitzungen auf anderen Maschinen können nicht verschoben werden.",
+    "projectDrag.machine_away": "Die Maschine dieser Sitzung ist nicht verbunden.",
     "projectDrag.mixed_node_unsupported":
       "Sitzungen auf mehreren Maschinen können nicht verschoben werden.",
     "projectDrag.mixed_workspace_unsupported":
       "Die Kreaturen dieser Sitzung arbeiten in verschiedenen Ordnern, daher lässt sie sich nicht in ein anderes Projekt verschieben",
 
-    "projectDrag.target_missing": "Der Zielprojektordner existiert nicht mehr.",
+    "projectDrag.target_missing": "Der Ordner des Zielprojekts existiert nicht mehr.",
     "projectDrag.cross_node_move": "Das Zielprojekt befindet sich auf einer anderen Maschine.",
-    "projectDrag.sandbox_pinned": "Die Sandbox sperrt diese Sitzung auf ihren Arbeitsordner.",
+    "projectDrag.sandbox_pinned": "Die Sandbox bindet diese Sitzung an ihren Arbeitsordner.",
     "projectDrag.pwd_unchanged": "Die Sitzung verwendet bereits diesen Arbeitsordner.",
     "projectDrag.pwd_change_pending": "Ein Wechsel des Arbeitsordners steht bereits aus.",
     "projectDrag.workspace_unavailable":
-      "Der Arbeitsbereich konnte für die Verschiebung nicht wiederhergestellt werden.",
+      "Der Arbeitsbereich dieser Sitzung konnte zum Verschieben nicht wiederhergestellt werden.",
   },
   ko: {
     "projectDrag.pendingBadge": "변경 대기",
@@ -106,7 +105,7 @@ export default {
     "projectDrag.reorderFailed": "프로젝트 순서를 저장할 수 없습니다.",
     "projectDrag.external_creature_unsupported":
       "외부 또는 하네스에서 관리하는 크리처가 있는 세션은 이동할 수 없습니다.",
-    "projectDrag.remote_node_unsupported": "다른 컴퓨터의 세션은 이동할 수 없습니다.",
+    "projectDrag.machine_away": "이 세션이 있는 컴퓨터가 연결되어 있지 않습니다.",
     "projectDrag.mixed_node_unsupported": "여러 컴퓨터에 걸친 세션은 이동할 수 없습니다.",
     "projectDrag.mixed_workspace_unsupported":
       "이 세션의 크리처들이 서로 다른 폴더에서 작업하므로 다른 프로젝트로 옮길 수 없습니다",

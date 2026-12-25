@@ -1,11 +1,17 @@
 /**
  * What a creature is made of, told in words: seven parts, each with `lead` (what
  * it comes down to), `lines` of `{ label, text, note }` and `from`, what it
- * descends from. A part that has neither says `empty`.
+ * descends from. A part that has neither says `empty`. For a comparison a line has the
+ * `items` of its list or the `whole` text, and `fromFile` when it is the start of a
+ * prompt that is a file (`leadFromFile` for the lead).
  */
 
 import { habitText } from "@/features/studio/creature/habits"
 import { listText } from "@/platform/i18n/listText"
+
+import { daysText } from "@/platform/time/dayNames"
+
+import { daysOf, timeOf } from "./schedule"
 
 export const PARTS = Object.freeze([
   { id: "who", icon: "i-carbon-user-avatar" },
@@ -58,6 +64,16 @@ export function everyText(seconds, t) {
   return n === 1 ? t(`raise.every.${unit}`) : t(`raise.every.${unit}s`, { n })
 }
 
+function scheduleText(trigger, t) {
+  const { key, value } = timeOf(trigger)
+  const days = daysText(daysOf(trigger), t)
+  if (key === "daily_at")
+    return days ? t("raise.at.daysAt", { days, time: value }) : t("raise.at.daily", { time: value })
+  const every =
+    key === "every_minutes" ? everyText(value * 60, t) : t("raise.at.hourly", { n: value })
+  return days ? t("raise.at.daysEvery", { days, every }) : every
+}
+
 function names(list, t) {
   const known = list.filter(Boolean)
   const more = known.length - SHOWN
@@ -65,12 +81,21 @@ function names(list, t) {
   return t("raise.does.more", { names: known.slice(0, SHOWN).join(", "), n: more })
 }
 
-function who({ config, prompt, t }) {
+const plain = (text) =>
+  String(text || "")
+    .replace(/\r\n/g, "\n")
+    .trim()
+
+function who({ config, prompt, effective, t }) {
   const description = (config.description || "").trim()
-  const said = excerpt(prompt)
+  const unwritten = plain(prompt) === plain(effective.unwritten_prompt)
+  const said = unwritten ? "" : excerpt(prompt)
+  const fromFile = !config.system_prompt
+  const line = { text: said, ...(fromFile ? { fromFile } : { whole: plain(prompt) }) }
   return {
     lead: description || said,
-    lines: description && said && said !== description ? [{ text: said }] : [],
+    leadFromFile: !description && fromFile,
+    lines: description && said && said !== description ? [line] : [],
     from: config.base_config ? t("raise.descends", { name: baseName(config.base_config) }) : "",
   }
 }
@@ -105,9 +130,17 @@ function does({ effective, own, t }) {
         text:
           description || own.find((one) => one.name === name)?.description || t("raise.does.own"),
       })),
-      tools.length && { label: t("raise.does.tools"), text: names(tools, t) },
-      helpers.length && { label: t("raise.does.helpers"), text: names(helpers, t) },
-      servers.length && { label: t("raise.does.servers"), text: names(servers, t) },
+      tools.length && { label: t("raise.does.tools"), text: names(tools, t), items: tools },
+      helpers.length && {
+        label: t("raise.does.helpers"),
+        text: names(helpers, t),
+        items: helpers,
+      },
+      servers.length && {
+        label: t("raise.does.servers"),
+        text: names(servers, t),
+        items: servers,
+      },
     ].filter(Boolean),
     empty: t("raise.does.none"),
   }
@@ -117,9 +150,11 @@ function waking(trigger, t) {
   const kind =
     trigger.type === "timer"
       ? everyText(trigger.interval ?? 60, t)
-      : trigger.type === "channel"
-        ? t("raise.wakes.channel", { name: trigger.channel })
-        : trigger.name || trigger.type
+      : trigger.type === "schedule"
+        ? scheduleText(trigger, t)
+        : trigger.type === "channel"
+          ? t("raise.wakes.channel", { name: trigger.channel })
+          : trigger.name || trigger.type
   return { label: kind, text: trigger.prompt }
 }
 

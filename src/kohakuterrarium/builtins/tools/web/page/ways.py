@@ -7,7 +7,9 @@ policy of the call refuses an address.
 import asyncio
 import re
 from dataclasses import dataclass
+from ipaddress import ip_address
 from typing import Any
+from urllib.parse import urlsplit
 
 from kohakuterrarium.builtins.tools.network import HOP_HOOKS, HopRefused, active_policy
 from kohakuterrarium.builtins.tools.web.page.markdown import PageText, page_text
@@ -29,6 +31,7 @@ READER_MIN_CHARS = 50
 # Above the text of a page the reader says when the site answered with an error page.
 _READER_HEAD = 2000
 _READER_REFUSED = re.compile(r"^Warning: Target URL returned error ([45]\d\d)", re.M)
+_PRIVATE_NAMES = (".local", ".localhost", ".internal", ".lan", ".home.arpa")
 HTML_TYPES = ("", "text/html", "application/xhtml+xml")
 TEXT_TYPES = ("application/json", "application/xml", "application/yaml")
 TEXT_ENDINGS = ("+json", "+xml", "+yaml")
@@ -81,8 +84,19 @@ async def by_browser(url: str, context: Any) -> PageText:
     return page_text(page.html, page.text)
 
 
+def is_private(url: str) -> bool:
+    """Whether only this computer or its own network can reach the host of ``url``."""
+    host = (urlsplit(url).hostname or "").rstrip(".")
+    try:
+        return not ip_address(host).is_global
+    except ValueError:
+        return "." not in host or host.endswith(_PRIVATE_NAMES)
+
+
 async def by_reader(url: str) -> str:
     """Markdown of the Jina Reader service, where the policy allows to ask it."""
+    if is_private(url):
+        raise NotReadError("not asked, it cannot reach this address")
     try:
         response = await _get(READER + url, {"Accept": "text/markdown"})
     except HopRefused as exc:
