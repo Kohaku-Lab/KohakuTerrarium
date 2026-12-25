@@ -11,7 +11,10 @@ import sys
 import time
 from pathlib import Path
 
+import certifi
+
 from kohakuterrarium.hosting.ending import PHONE_REQUESTS_SECONDS, wait_ended
+from kohakuterrarium.hosting.on_phone.installed import start_up
 from kohakuterrarium.session import run_state
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.platform.mobile_sandbox import (
@@ -27,6 +30,10 @@ def main() -> int:
     # Extraction is idempotent and lets Python recover when Java did not
     # populate the sandbox but usable binaries are otherwise available.
     ensure_extracted()
+    try:
+        start_up(os.environ.get("SSL_CERT_FILE") or certifi.where())
+    except OSError as exc:
+        logger.warning("the programs of the phone are not ready", error=str(exc))
 
     # Briefcase starts Python at an unwritable root directory. Set a usable
     # working directory here because subprocesses inherit it even when tools

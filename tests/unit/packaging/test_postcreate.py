@@ -64,7 +64,9 @@ def test_the_project_gets_our_activity_and_the_programs_of_the_sandbox(project):
     assert '".MainActivity"' not in manifest
     # Android starts programs only from here, and packs only these names.
     assert _files(main / "jniLibs") == {"arm64-v8a/libbash.so", "x86_64/libbash.so"}
-    assert _files(main / "assets/sandbox/bin") == _files(project / "bin")
+    # and nothing is in the app twice.
+    others = {"manifest.json", "arm64-v8a/busybox"}
+    assert _files(main / "assets/sandbox/bin") == others
 
 
 @pytest.mark.parametrize(

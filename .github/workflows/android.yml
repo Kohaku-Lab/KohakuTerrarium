@@ -151,6 +151,21 @@ jobs:
             echo "no sandbox binaries declared — skipping listing"
           fi
 
+      - name: Cache the loader, bash and git
+        id: programs
+        uses: actions/cache@v4
+        with:
+          path: |
+            packaging/android/bin/arm64-v8a
+            build/android-programs-sources.tar
+          key: android-programs-${{ hashFiles('packaging/android/programs/**') }}
+
+      - name: Build the loader, bash and git
+        if: steps.programs.outputs.cache-hit != 'true'
+        run: |
+          python packaging/android/programs/build.py \
+            --offer build/android-programs-sources.tar
+
       # KohakuVault Android wheels are NOT fetched locally; instead
       # ``packaging/android/postcreate.py::patch_android_requirements``
       # rewrites the generated ``app/requirements.txt`` to use direct
@@ -379,6 +394,10 @@ jobs:
               break
             done
           fi
+
+          # bash and git are under the GPL: their sources stand beside the app.
+          cp build/android-programs-sources.tar \
+            "dist/android/kohakuterrarium-${version}-android-programs-sources.tar"
 
           if [ "${copied}" -eq 0 ]; then
             echo "::warning::no APK/AAB found under dist/ or build/"

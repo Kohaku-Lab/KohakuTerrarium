@@ -40,12 +40,28 @@ Use a phone without KT, or a second user of the phone.  Do not uninstall a KT in
 | Open the APK from the file manager or the browser | Android asks once whether that app may install others, then installs KT |
 | Open KT and allow notifications | "Starting KohakuTerrarium host…", then the setup page; note how long it took |
 | Choose the demo without a key and finish its first lesson | Answers come, and the approval box works |
-| Install a package from the Library | It installs; the phone has no git |
+| Install a package from the Library | It installs |
 | Restart the phone and open KT | The session of the demo is there |
 | Install a newer signed APK over it | Android says "update"; the session is there, and the setup does not come again |
 
 Wrong: "This takes longer than usual" or "The KohakuTerrarium host stopped" at the first start, "App not installed", or a setup
 that asks a second time.
+
+## 0a. Claude Code and Antigravity on the phone
+
+Needs a subscription of the tester.  Claude Code once, Antigravity once.
+
+| Do | You must see |
+|---|---|
+| Settings, "Claude Code, Codex, agy …", "Work in a team", open the row, "Install here" | The download counts up; about 130 MB, then the first start |
+| During the download press "Stop", then "Go on with the download" | It goes on where it was |
+| "Sign in", "Open the page", sign in there, copy the code, paste it, "Check and use" | The row says "installed and signed in on this phone" |
+| "Use it", choose a model, start the session, ask for `git clone` of a small project and a file | The answer comes, the files are there |
+| Ask for something that takes a minute, turn the screen off, look again after two minutes | The turn is done |
+| Install a newer APK over it and open the session | It answers; nothing has to be installed or signed in again |
+| "Remove" | About 300 MB are free again |
+
+Wrong: "it does not start on this phone".  Copy the whole line; it says what the program said.
 
 ## 1. Swipe the app away during a turn
 

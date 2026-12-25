@@ -25,16 +25,21 @@ def machine(monkeypatch):
 
 
 @pytest.mark.parametrize("shell", ["bash", "sh", "zsh"])
-def test_android_uses_its_own_shell_or_the_bundled_one(
+def test_android_uses_the_bash_of_the_app_its_own_shell_or_busybox(
     machine, monkeypatch, tmp_path, shell
 ):
     monkeypatch.setenv("KT_PROFILE", "mobile")
     monkeypatch.setenv("KT_SANDBOX_BIN_DIR", str(tmp_path))
+    brought = {}
+    monkeypatch.setattr(bash_tool.shutil, "which", brought.get)
     bundled = tmp_path / "libbusybox.so"
     bundled.write_bytes(b"#!fake\n")
     assert bash_tool._resolve_shell_executable(shell) == str(bundled)
     machine[SYSTEM] = True
     assert bash_tool._resolve_shell_executable(shell) == str(SYSTEM)
+    brought["bash"] = "/app/programs/bin/bash"
+    program = brought["bash"] if shell == "bash" else str(SYSTEM)
+    assert bash_tool._resolve_shell_executable(shell) == program
 
 
 def test_elsewhere_the_users_choice_counts(machine, monkeypatch, tmp_path):

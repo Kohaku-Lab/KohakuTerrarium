@@ -6,6 +6,8 @@ The Android APK ships:
 - The Vue web frontend (`src/kohakuterrarium/web_dist/`)
 - A bundled sandbox of static Linux binaries — **not committed**;
   fetched by CI at build time
+- The programs of `programs/`: a loader that runs Claude Code and Antigravity once the
+  user has installed them, bash and git; **not committed** either
 - A foreground service that boots `kt serve` on loopback; a WebView
   loads the frontend pointed at the embedded host
 
@@ -19,6 +21,7 @@ generated APK / AAB / Briefcase build outputs live under
 |---|---|
 | `sandbox_manifest.toml` | Pinned versions + SHA256 of every static binary, per ABI.  Source of truth for the bundled sandbox. |
 | `fetch_sandbox.py` | CI script: downloads each artifact, verifies SHA256, extracts (tarballs) or copies (direct), lays out `bin/<abi>/<name>`.  Emits `bin/manifest.json` for the runtime extraction helper. |
+| `programs/` | How the loader, bash and git are built, and why a phone needs them: `programs/README.md`. |
 | `bin/` (gitignored) | CI-populated.  Do not commit. |
 | `template/` | The Java of the app: the WebView activity and the foreground service.  `postcreate.py` copies it in. |
 | `device-checks.md` | What to try on a real phone before an APK is released. |
@@ -59,6 +62,9 @@ python -m pip install briefcase
 
 # Fetch + verify sandbox (~6MB total, cached after first run)
 python packaging/android/fetch_sandbox.py
+
+# Build the loader, bash and git (needs Docker, about two minutes)
+python packaging/android/programs/build.py
 
 # Build the frontend (once or when frontend changes)
 ( cd src/kohakuterrarium-frontend && npm ci && npm run build )
@@ -126,9 +132,8 @@ ships.  As of 1.5.0 the Android-relevant cuts are:
   ``KohakuTerrarium[desktop]`` in their per-platform `requires`;
   the Android bundle doesn't pull it.
 - **Heavy / uncertain**: pymupdf (PDF reading — only used by the
-  `read_pdf` tool which is lazy-imported), gitpython (effectively
-  unused by source today — `kt install` from git URLs is
-  documented as deferred to 1.5.1).  If the Android build fails
+  `read_pdf` tool which is lazy-imported), gitpython (unused by
+  source today).  If the Android build fails
   on either, drop them to optional and lazy-import remaining
   callers.
 
@@ -149,11 +154,11 @@ build runs.
 
 ## Why a bundled sandbox?
 
-Android has no `/bin/sh`.  Out of the box:
+Without the sandbox and `programs/`:
 
 - `bash` tool → broken
 - MCP stdio servers → broken
-- `kt install` from git → broken
+- git → not there
 - `grep` / `glob` tools → fall back to slow pure-Python implementations
 
 Shipping a single ~2MB busybox per ABI brings ~80% of the tool
@@ -162,5 +167,4 @@ catalog to working order on the phone — busybox provides `sh`,
 single multicall binary.  The framework's standalone `grep` /
 `glob` tools are pure-Python already, so we don't need separate
 ripgrep / fd.  `kt install` works via pip without git for PyPI +
-tarball URLs; git-URL installs are deferred to 1.5.1 (likely via
-pygit2 instead of a bundled git binary).
+tarball URLs, and with the git of `programs/` for git URLs.
