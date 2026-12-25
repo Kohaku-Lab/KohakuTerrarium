@@ -461,7 +461,12 @@ async def test_a_goal_without_work_waits_and_the_user_ends_it(bill, tmp_path):
 
         async def proposed():
             assert (await ann.agent.run("finish it")).ok
-            seen, before = await view(), await turns()
+            for _ in range(600):
+                # A turn of its own may just be ending.
+                if (seen := await view()).stopped:
+                    break
+                await asyncio.sleep(0.02)
+            before = await turns()
             assert seen.pending_proposal_id
             assert seen.record.status is DriveStatus.ACTIVE
             assert seen.stopped["reason"] == "proposed" and seen.goes_on_at is None
