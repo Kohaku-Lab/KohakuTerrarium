@@ -14,7 +14,7 @@ import { reduceModelRecovery } from "./recovery"
 import { inlineUiActions } from "./inlineUi"
 import { widgetStateActions } from "./widgetStates"
 import { chatNameActions } from "./names"
-import { releaseRoster, syncRoster } from "./roster"
+import { isStillThere, releaseRoster, syncRoster } from "./roster"
 import { awayActions } from "./away"
 import { guestWordsActions } from "./guestWords"
 import { queueChangeActions } from "./queueChanges"
@@ -3090,7 +3090,7 @@ const _chatStoreOptions = {
       this._connectTerrarium(this._instanceGraphId, generation)
 
       // Restore saved tabs/active tab for this instance
-      this._restoreTabs()
+      this._restoreTabs(instance)
       // After a type-change re-init, keep the user on the creature
       // they were chatting with (still present in the new graph
       // roster). Make sure the tab exists before we activate it —
@@ -7438,13 +7438,14 @@ const _chatStoreOptions = {
       })
     },
 
-    _restoreTabs() {
+    /** Opens what was open last, without those who left the session since. */
+    _restoreTabs(instance) {
       if (!this._instanceId) return
       const key = `chat-tabs-${this._instanceId}`
       const saved = readLocalJsonPref(key, null)
       if (saved?.tabs?.length) {
         for (const tab of saved.tabs) {
-          this._addTab(tab)
+          if (isStillThere(instance, tab)) this._addTab(tab)
         }
         if (saved.activeTab && this.tabs.includes(saved.activeTab)) {
           this.activeTab = saved.activeTab
