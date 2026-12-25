@@ -56,9 +56,9 @@ function failed({ plugin, name }) {
 }
 
 function named({ kind, name }) {
-  const key = `standing.kind.${kind}`
-  const said = t(key, { name })
-  return said === key ? name : said
+  const keys = [`standing.kind.${kind}.${name}`, `standing.kind.${kind}`]
+  const key = keys.find((one) => t(one) !== one)
+  return key ? t(key, { name }) : name
 }
 
 async function act(work) {

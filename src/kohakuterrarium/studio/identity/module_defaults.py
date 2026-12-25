@@ -70,7 +70,7 @@ def list_defaults() -> list[dict]:
         entry = saved.get(module["type"], {}).get(module["name"], {})
         options = _in_todays_names(plugins, module, entry.get("options", {}))
         module["options"] = {**module["options"], **options}
-        if options and module.get("gaps"):
+        if options and module["type"] == "plugin":
             module["gaps"] = _gaps_with(plugins, module["name"], options)
         if module["type"] == "plugin" and "enabled" in entry:
             module["enabled"] = entry["enabled"]

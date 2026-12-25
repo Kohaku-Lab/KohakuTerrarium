@@ -629,7 +629,7 @@ With this flag set to `false`, the background job still emits normal activity/lo
 Sub-agent option fields also include runtime and shared-budget controls:
 
 - `default_plugins: ["auto-compact"]`: expands to `compact.auto`; use it when the sub-agent has a `compact:` block that should auto-trigger.
-- `plugins: [{name: budget, options: {...}}]`: unified runtime budget plugin. Its options include `turn_budget: [soft, hard]`, `tool_call_budget: [soft, hard]`, and optional `walltime_budget: [soft, hard]` in seconds.
+- `plugins: [{name: budget, options: {...}}]`: unified runtime budget plugin. Its options include `turn_budget: [soft, hard]`, `tool_call_budget: [soft, hard]`, optional `walltime_budget: [soft, hard]` in seconds, and optional `cost_budget: {soft, hard}` in US dollars.
 - `budget_inherit: true` (default): child reuses the parent's shared legacy iteration budget if one exists.
 - `budget_allocation: N`: child gets a fresh isolated legacy budget of `N` turns.
 - `budget_inherit: false` with no allocation: child runs without the parent's shared legacy budget.

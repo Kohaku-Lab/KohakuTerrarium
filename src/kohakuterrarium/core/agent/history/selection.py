@@ -19,9 +19,13 @@ from kohakuterrarium.core.agent.history.settings import (
 )
 from kohakuterrarium.core.agent.part_notes import check_lost_limits
 from kohakuterrarium.errors import ProviderMissingError
+from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.limits import limits_of
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+_vouch = deferred("kohakuterrarium.session.own.parts:vouch")
 
 PLUGIN_SELECTION_STATE_KEY = "plugin_selection"
 # Every plugin there was when the selection was saved, on or off.
@@ -74,6 +78,9 @@ def persist_plugin_selection(agent: Any, enabled_names: list[str]) -> None:
             store.state[_state_key(agent, PLUGINS_KNOWN_STATE_KEY)] = json.dumps(known)
             by_default = json.dumps(sorted(manager.default_on_names()))
             store.state[_state_key(agent, PLUGINS_BY_DEFAULT_STATE_KEY)] = by_default
+            if (left := getattr(agent, "left_out", None)) is not None:
+                enabled_names, off = left.guards.chosen(agent, enabled_names)
+                _vouch(store, off, limited=limits_of(agent) is not None)
         keep_setting(store, key, json.dumps(sorted(enabled_names)))
     except Exception:  # pragma: no cover - persistence must never break a toggle
         logger.warning("plugin selection persist skipped", exc_info=True)
@@ -227,18 +234,35 @@ def restore_selections(
     if tools_ok and callable(restore_tools):
         restore_tools(disabled_tools)
 
+    restore_plugin_selection(agent, store)
+    check_lost_limits(agent)
+
+
+def restore_plugin_selection(agent: Any, store: Any | None = None) -> None:
+    """Have the plugins on and off as the session was saved with.
+
+    A guard of a session from elsewhere stays on, see :mod:`~core.agent.held_guards`.
+    """
     enabled, snapshot_ok = load_plugin_selection(agent, store)
     pm = getattr(agent, "plugins", None)
     if pm is None or not hasattr(pm, "enable") or not hasattr(pm, "disable"):
         return
-    # Only align when a snapshot parses successfully: an empty set is
-    # meaningful (the user disabled everything) but an absent or malformed
-    # key means "never saved" and must leave the config defaults untouched.
-    if not snapshot_ok:
-        return
-    # Align the manager to the persisted set: enable plugins that were on
-    # and disable plugins the user had turned off (config defaults would
-    # otherwise re-enable them on a fresh build).
+    guards = getattr(getattr(agent, "left_out", None), "guards", None)
+    if guards is not None:
+        guards.stand_as_new(agent, enabled)
+    if snapshot_ok:
+        _align(agent, store, pm, enabled, guards)
+    if guards is not None:
+        guards.restored(agent)
+
+
+def _align(agent: Any, store: Any, pm: Any, enabled: list[str], guards: Any) -> None:
+    """Align the manager to the saved set: enable the plugins that were on, and disable
+    those the user had turned off, which their config has on again.
+
+    An empty set means that the user disabled everything; one that was never saved, or
+    cannot be read, leaves the config as it is and does not come here.
+    """
     persisted = set(enabled)
     current = {p.get("name") for p in pm.list_plugins() if p.get("enabled")}
     by_default, told = _load_name_list(agent, store, PLUGINS_BY_DEFAULT_STATE_KEY)
@@ -259,7 +283,8 @@ def restore_selections(
     if not told:
         came_later |= ONCE_OPT_IN
     for name in sorted(current - persisted - came_later):
-        if pm.get_plugin(name) is None:
+        plugin = pm.get_plugin(name)
+        if plugin is None or (guards is not None and guards.stays_on(plugin)):
             continue
         try:
             pm.disable(name, by_hand=False)
@@ -269,4 +294,3 @@ def restore_selections(
                 plugin_name=name,
                 exc_info=True,
             )
-    check_lost_limits(agent)

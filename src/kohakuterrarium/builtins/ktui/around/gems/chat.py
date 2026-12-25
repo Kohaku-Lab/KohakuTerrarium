@@ -10,7 +10,7 @@ from kohakuterrarium.builtins.ktui.around.gems.places import look_after, place_t
 from kohakuterrarium.builtins.ktui.around.kt import named
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
 from kohakuterrarium.builtins.ktui.words import say
-from kohakuterrarium.cli.gem.words import linked, problem, refused
+from kohakuterrarium.studio.gems.words import linked, problem, refused
 from kohakuterrarium.utils.language import system_language
 
 if TYPE_CHECKING:

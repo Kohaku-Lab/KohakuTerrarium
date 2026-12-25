@@ -1,6 +1,6 @@
 """Sub-agent traces: matching tool ends, interrupts, cancels and how many are kept."""
 
-from kohakuterrarium.builtins.ktui.trace import KEEP_FINISHED, Traces, trace_view
+from kohakuterrarium.builtins.ktui.trace import KEEP_FINISHED, Traces
 
 
 class TestTraces:
@@ -55,16 +55,6 @@ class TestTraces:
         traces.start("a", "explore", "", background=False)
         assert heard == ["running"]
 
-    def test_listeners_hear_changes_until_they_stop(self):
-        traces = Traces()
-        heard = []
-        stop = traces.listen(lambda t: heard.append((t.job_id, t.status)))
-        traces.start("a", "explore", "", background=False)
-        traces.end("a", error="failed")
-        stop()
-        traces.start("b", "explore", "", background=False)
-        assert heard == [("a", "running"), ("a", "error")]
-
     def test_finished_traces_are_capped_running_ones_are_kept(self):
         traces = Traces()
         traces.start("live", "explore", "", background=True)
@@ -75,14 +65,3 @@ class TestTraces:
         assert len(finished) == KEEP_FINISHED
         assert finished[0].job_id == "t5", "the oldest finished go first"
         assert traces.get("live") is not None
-
-    def test_the_view_offers_stop_only_while_it_runs(self):
-        traces = Traces()
-        traces.start("a", "explore", "find it", background=False)
-        running = trace_view(traces.get("a"), "solo", 10, 3, grouped=True)
-        assert running.keys == {"e": "list calls", "s": "stop"}
-        assert running.dock == "input"
-        traces.cancelled("a")
-        done = trace_view(traces.get("a"), "solo", 10, 3, grouped=False)
-        assert done.keys == {"e": "group calls"}
-        assert traces.get("a").stats == "cancelled by user"

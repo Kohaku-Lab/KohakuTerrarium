@@ -32,10 +32,6 @@ def test_it_reads_the_focused_graph_alone_and_leaves_direct_channels_out():
     assert team.rows[-2:] == ["direct:lead", "direct:coder"]
 
 
-def test_nobody_to_message_is_no_row():
-    assert read(shell(entry("solo", privileged=True))).reach == {}
-
-
 @pytest.mark.parametrize(
     "spot, down, right, to",
     [

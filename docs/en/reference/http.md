@@ -308,6 +308,7 @@ Query params:
 | `gems` | bool | `true` | `false` leaves out the sessions that Gems live in. |
 | `refresh` | bool | `false` | Reconcile the index against disk before listing (incremental, fingerprint-diffed). Concurrent refreshes are single-flighted: a burst costs at most two scans, and each refresh reflects changes up to its own arrival. |
 | `hidden` | bool | `true` | `false` leaves out the sessions that the user put away and that neither run nor ask anything. |
+| `studio` | bool | `false` | `true` lists the sessions of Studio too, in which it raises creatures. |
 | `pinned_first` | bool | `false` | The pinned sessions first, in the order asked for. |
 | `project` | str | (none) | Only sessions of this project id (see [Projects](#projects)); `none` = sessions without a working folder. |
 
@@ -335,15 +336,17 @@ Side effects: the index is rebuilt on first request or after 30 seconds.
 Each row also has `"project": {"id", "name", "above"}` (the session's project, see
 [Projects](#projects)) or `null`, and `"kept_by": {"kind": "gem", "id"}` for
 the session a [Gems](../guides/gems.md) lives in, else `null`. A session in which Studio raises a
-creature has `"studio": {"creature", "folder", "part", "now"}`: `part` is `trial` or
-`keeper`, and `now` says that Studio goes on with it; other rows have `null`. Under multi-user auth
+creature has `"studio": {"creature", "folder", "part", "now"}`: `part` is `trial`,
+`keeper` or `compared`, and `now` says that Studio goes on with it; other rows have `null`. Under multi-user auth
 the list reads the calling user's session folder only.
 
 The answer to a `search` has `unread`: in how many sessions what was said is not read yet;
 ask again with `read=true` until it is 0. A row found by what was said has `said`:
 `{"text", "agent", "turn"}`, the place of it, else `null`.
 
-With `hidden=false` the answer has `hidden`: how many sessions that left out.
+`hidden` in the answer is how many sessions fit and were left out: those of Studio without
+`studio=true`, and with `hidden=false` those that the user put away. The projects, `stats` and
+`choices` never count the sessions of Studio.
 
 ### `GET`, `PUT /api/sessions/marks`
 
@@ -378,11 +381,15 @@ Copy a session up to one place into a new one.
 - Body: `at_turn` with `agent` (default: the primary creature) and `branch` (the version of
   the turn, when it has several), or `at_event_id`; optional `name` and `mutate`
   (`{"kind", "args"}`).
-- Response: `{"session_id", "fork_point", "path", "name", "on_node"}`; the new session is opened by
-  `name`, on the machine `on_node` (empty for this one).
+- Response: `{"session_id", "fork_point", "path", "name", "on_node", "missing", "machines_missing"}`;
+  the new session is opened by `name`, on the machine `on_node` (empty for this one).
 - A team on several machines is copied as a whole: each part on its machine, up to the same moment.
-- A creature that joined after that place is not in the new session, nor are the channels it made.
   `at_event_id` counts in the session that is asked. The answer is about the copy of that one.
+- The new session has the team as it was at that place: who joined later is not in it, who left
+  later is, and channels, wiring, names and creators are those of then.
+- `missing` names creatures that were in the team then, or may have been, and are not in the new
+  session because the first one, from an older KT, does not know enough of them.
+  `machines_missing` names machines whose files of the team are gone. The new session says so too.
 - Status codes: `201`, `400` (no such place), `404`, `409` (a job runs across that place, or what
   another machine wrote last has not arrived here yet).
 
@@ -487,9 +494,9 @@ the old file) or `damaged` (the newer file is).
 
 ### `GET /api/app/old-copies`
 
-What KT itself no longer uses on this computer: `{"items", "bytes"}`. An item has `id`,
-`kind`, `version`, `path` and `bytes`. `kind` is `release` (a KT from before apt or dnf
-installed it) or `libraries` (of packages, for another Python; `version` is that Python's).
+What KT itself can do without on this computer: `{"items", "bytes"}`. An item has `id`,
+`kind`, `version`, `path` and `bytes`. `kind` is `kept` (a KT that stays after an update to go
+back to), `release` (a KT from before apt or dnf installed it) or `libraries` (of packages, for another Python; `version` is that Python's).
 For the administrator.
 
 ### `POST /api/app/old-copies/delete`
@@ -835,6 +842,8 @@ like `GET /api/node`, and `409` when the creatures run in the server.
 
 Have a creature go on with the turn that was cut off (its turn status has
 `"cut_off": true`). Response: `{"going": bool}`, `false` when there is none.
+
+`{"more": true}` goes on beyond the limit that ended the turn, such as the `cost_budget` of the plugin `budget`; without such a limit it answers as when there is nothing to go on with.
 
 ### `POST /api/sessions/{session_id}/go-on`
 

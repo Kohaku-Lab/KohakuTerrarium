@@ -4,7 +4,7 @@ import asyncio
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.core.agent.left_out import parts_left_out
+from kohakuterrarium.core.agent.left_out import parts_left_out, parts_to_allow
 from kohakuterrarium.errors import ConflictError
 from kohakuterrarium.session.own.parts import add_seals, sealed_in
 from kohakuterrarium.studio.node.sessions.changing.reloading import reloading
@@ -63,7 +63,7 @@ async def allow_parts(service: Any, *, session_id: str) -> dict[str, Any]:
     session_id, store = require_open_store(service.engine, session_id)
     left: dict[bool, set[str]] = {True: set(), False: set()}
     for creature in _members(service.engine, session_id):
-        found = {part.fingerprint for part in parts_left_out(creature.agent)}
+        found = {part.fingerprint for part in parts_to_allow(creature.agent)}
         left[limits_of(creature.agent) is not None] |= found
     for limited, fingerprints in left.items():
         await store.run(add_seals, store, sorted(fingerprints), limited=limited)

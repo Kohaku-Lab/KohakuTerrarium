@@ -1,808 +1,348 @@
-"""Unit tests for :mod:`kohakuterrarium.session.migrations.v1_to_v2`."""
+"""What a session of format 1 becomes in format 2."""
+
+import sqlite3
+from contextlib import closing
 
 import pytest
 
-from kohakuterrarium.session.history.replay import replay_conversation
-from kohakuterrarium.session.migrations.v1_to_v2 import (
-    _backfill_assistant_tool_call_content,
-    _coerce_args,
-    _copy_kvault_table,
-    _copy_meta_fields,
-    _copy_state,
-    _flush_pending_tool_calls,
-    _highest_synthetic_event_id,
-    _iter_agents,
-    _synth_events_from_snapshot,
-    _translate_v1_events,
-    migrate,
-)
-from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.history.message_events import events_of_message
 from kohakuterrarium.session.history.raw import (
     UserMessageSelector,
     select_raw_history_prefix,
 )
+from kohakuterrarium.session.history.replay import replay_conversation
+from kohakuterrarium.session.migrations.v1_to_v2 import migrate
+from kohakuterrarium.session.store import SessionStore
 
-# ── _coerce_args ──────────────────────────────────────────────────
-
-
-class TestCoerceArgs:
-    def test_string_passthrough(self):
-        assert _coerce_args('{"x":1}') == '{"x":1}'
-
-    def test_none_becomes_empty_object(self):
-        assert _coerce_args(None) == "{}"
-
-    def test_dict_serialised(self):
-        assert _coerce_args({"a": 1}) == '{"a": 1}'
-
-    def test_non_serialisable_falls_back(self):
-        class _Junk:
-            pass
-
-        assert _coerce_args(_Junk()) == "{}"
+ASKED = {"type": "user_input", "content": "q"}
+CALL = {"type": "tool_call", "call_id": "c1", "name": "bash", "args": {"cmd": "ls"}}
 
 
-# ── _flush_pending_tool_calls ────────────────────────────────────
+class Conversion:
+    """A session of format 1 that a test fills, and what is made of it."""
+
+    def __init__(self, folder):
+        self.path = folder / "s.kohakutr"
+        self.target = folder / "s.kohakutr.v2"
+        self.stores = []
+        self.source = self.open(self.path)
+        self.source.init_meta("sess", "terrarium", "/p", "/w", ["alice"])
+        self.source.meta["format_version"] = 1
+
+    def open(self, path):
+        self.stores.append(SessionStore(path))
+        return self.stores[-1]
+
+    def close(self):
+        while self.stores:
+            self.stores.pop().close(update_status=False)
+
+    def add(self, *events, agent="alice"):
+        for event in events:
+            data = {key: value for key, value in event.items() if key != "type"}
+            self.source.append_event(agent, event["type"], data)
+
+    def run(self):
+        self.close()
+        migrate(str(self.path), str(self.target))
+        return self.open(self.target)
 
 
-class TestFlushPendingToolCalls:
-    def test_empty_returns_none(self):
-        assert _flush_pending_tool_calls([]) is None
-
-    def test_drains_pending(self):
-        pending = [
-            {"call_id": "c1", "name": "bash", "args": {"cmd": "ls"}},
-            {"id": "c2", "name": "echo", "args": '{"msg":"hi"}'},
-        ]
-        out = _flush_pending_tool_calls(pending)
-        assert out[0] == "assistant_tool_calls"
-        tc = out[1]["tool_calls"]
-        assert len(tc) == 2
-        assert tc[0]["id"] == "c1"
-        assert tc[1]["function"]["arguments"] == '{"msg":"hi"}'
-        # Pending list mutated to empty.
-        assert pending == []
+@pytest.fixture
+def v1(tmp_path):
+    conversion = Conversion(tmp_path)
+    yield conversion
+    conversion.close()
 
 
-# ── _translate_v1_events ─────────────────────────────────────────
+def seen(events, *expected):
+    """The fields of ``events`` that ``expected`` names, with their turn."""
+    assert [event["type"] for event in events] == [kind for kind, *_ in expected]
+    for event, (kind, turn, fields) in zip(events, expected):
+        assert event["turn_index"] == turn, kind
+        assert {key: event.get(key) for key in fields} == fields
 
 
-class TestTranslateV1Events:
-    def test_empty(self):
-        assert _translate_v1_events([]) == []
-
-    def test_user_input_opens_turn_and_emits_user_message(self):
-        out = _translate_v1_events([{"type": "user_input", "content": "hi"}])
-        types = [e[0] for e in out]
-        assert "user_input" in types
-        assert "user_message" in types
-        # Turn index advanced to 1.
-        assert all(ti == 1 for _, _, ti in out)
-
-    def test_text_chunk_carries_seq(self):
-        out = _translate_v1_events(
-            [
-                {"type": "user_input", "content": "q"},
-                {"type": "text", "content": "first"},
-                {"type": "text", "content": "second"},
-            ]
-        )
-        text_events = [e for e in out if e[0] == "text_chunk"]
-        assert len(text_events) == 2
-
-    def test_tool_call_buffered_then_flushed(self):
-        out = _translate_v1_events(
-            [
-                {"type": "user_input", "content": "q"},
-                {
-                    "type": "tool_call",
-                    "call_id": "c1",
-                    "name": "bash",
-                    "args": {"cmd": "ls"},
-                },
-                {
-                    "type": "tool_result",
-                    "call_id": "c1",
-                    "name": "bash",
-                    "output": "x",
-                },
-            ]
-        )
-        types = [e[0] for e in out]
-        # tool_call buffered → assistant_tool_calls flushed before tool_result.
-        assert "assistant_tool_calls" in types
-        assert "tool_result" in types
-        assert types.index("assistant_tool_calls") < types.index("tool_result")
-
-    def test_pending_flushed_on_next_user_input(self):
-        out = _translate_v1_events(
-            [
-                {"type": "user_input", "content": "q1"},
-                {"type": "tool_call", "call_id": "c1", "name": "bash"},
-                # Second user input flushes the pending tool_call.
-                {"type": "user_input", "content": "q2"},
-            ]
-        )
-        types = [e[0] for e in out]
-        assert "assistant_tool_calls" in types
-
-    def test_pending_flushed_at_end(self):
-        # Pending tool_call with no flushing event before end.
-        out = _translate_v1_events(
-            [
-                {"type": "user_input", "content": "q"},
-                {"type": "tool_call", "call_id": "c1", "name": "bash"},
-            ]
-        )
-        types = [e[0] for e in out]
-        assert "assistant_tool_calls" in types
-
-    def test_compact_complete_emits_replace(self):
-        out = _translate_v1_events(
-            [
-                {
-                    "type": "compact_complete",
-                    "summary": "compacted summary",
-                    "replaced_from_event_id": 1,
-                    "replaced_to_event_id": 5,
-                }
-            ]
-        )
-        types = [e[0] for e in out]
-        assert "compact_replace" in types
-        assert "compact_complete" in types
-
-    def test_observability_passthrough(self):
-        out = _translate_v1_events(
-            [
-                {"type": "trigger_fired", "channel": "c"},
-                {"type": "token_usage", "tokens_in": 10},
-                {"type": "processing_start"},
-            ]
-        )
-        types = [e[0] for e in out]
-        assert "trigger_fired" in types
-        assert "token_usage" in types
-        assert "processing_start" in types
-
-    def test_pending_tool_call_flushed_before_text(self):
-        # A buffered tool_call followed by a text event flushes the
-        # tool_call (as assistant_tool_calls) FIRST so the text lands
-        # after it.
-        out = _translate_v1_events(
-            [
-                {"type": "tool_call", "name": "bash", "call_id": "c1"},
-                {"type": "text", "content": "after the call"},
-            ]
-        )
-        types = [e[0] for e in out]
-        assert types.index("assistant_tool_calls") < types.index("text_chunk")
-
-    def test_pending_tool_call_flushed_before_compact(self):
-        # A buffered tool_call followed by compact_complete flushes the
-        # tool_call before the compact_replace.
-        out = _translate_v1_events(
-            [
-                {"type": "tool_call", "name": "bash", "call_id": "c1"},
-                {"type": "compact_complete", "summary": "s"},
-            ]
-        )
-        types = [e[0] for e in out]
-        assert types.index("assistant_tool_calls") < types.index("compact_replace")
-
-    def test_subagent_call_passthrough(self):
-        # subagent_call is not state-bearing but is kept verbatim so the
-        # frontend can still render it.
-        out = _translate_v1_events(
-            [{"type": "subagent_call", "name": "explore", "job_id": "j1"}]
-        )
-        assert out[0][0] == "subagent_call"
-        assert out[0][1]["name"] == "explore"
-
-    def test_context_cleared_passthrough(self):
-        out = _translate_v1_events([{"type": "context_cleared"}])
-        assert out[0][0] == "context_cleared"
-
-    def test_subagent_result_passthrough(self):
-        out = _translate_v1_events(
-            [{"type": "subagent_result", "name": "explore", "output": "done"}]
-        )
-        assert out[0][0] == "subagent_result"
-        assert out[0][1]["output"] == "done"
-
-    def test_compact_start_passthrough(self):
-        out = _translate_v1_events([{"type": "compact_start", "round": 2}])
-        assert out[0][0] == "compact_start"
-        assert out[0][1]["round"] == 2
-
-    def test_unknown_event_passthrough(self):
-        out = _translate_v1_events([{"type": "wat"}])
-        assert out[0][0] == "wat"
-
-    def test_skips_no_type(self):
-        out = _translate_v1_events([{"content": "no type"}])
-        assert out == []
+def calls(arguments, content=""):
+    function = {"name": "bash", "arguments": arguments}
+    call = {"id": "c1", "type": "function", "function": function}
+    return {"tool_calls": [call], "content": content}
 
 
-# ── events_of_message ───────────────────────────────────
+def test_a_turn_keeps_its_text_calls_and_results_in_order(v1):
+    result = {"type": "tool_result", "name": "bash", "output": "x"}
+    v1.add(ASKED, {"type": "text", "content": "let me "})
+    v1.add({"type": "text", "content": "look"}, CALL, result | {"job_id": "c1"})
+    v1.add({"type": "text", "content": "done"}, ASKED | {"content": "again"}, CALL)
+    store = v1.run()
+    events = store.get_events("alice")
+    seen(
+        events,
+        ("user_input", 1, {"content": "q"}),
+        ("user_message", 1, {"content": "q"}),
+        ("text_chunk", 1, {"content": "let me ", "chunk_seq": 0}),
+        ("text_chunk", 1, {"content": "look", "chunk_seq": 1}),
+        ("assistant_tool_calls", 1, calls('{"cmd": "ls"}', "let me look")),
+        ("tool_result", 1, {"name": "bash", "call_id": "c1", "output": "x"}),
+        ("text_chunk", 1, {"content": "done", "chunk_seq": 2}),
+        ("user_input", 2, {"content": "again"}),
+        ("user_message", 2, {"content": "again"}),
+        ("assistant_tool_calls", 2, calls('{"cmd": "ls"}')),
+    )
+    assert store.state["alice:snapshot_event_id"] == events[-1]["event_id"]
+    assert store.meta["format_version"] == 2
+    assert store.meta["lineage"]["migration"]["source_version"] == 1
 
 
-class TestSynthEventsFromMessage:
-    def test_system(self):
-        out = events_of_message({"role": "system", "content": "be x"})
-        assert out == [("system_prompt_set", {"content": "be x"})]
+@pytest.mark.parametrize(
+    "later, kind",
+    [
+        (ASKED, "user_input"),
+        ({"type": "text", "content": "after"}, "text_chunk"),
+        ({"type": "compact_complete", "summary": "s"}, "compact_replace"),
+    ],
+    ids=["question", "text", "summary"],
+)
+def test_a_call_without_result_comes_before_what_followed_it(v1, later, kind):
+    v1.add(CALL, later)
+    kinds = [event["type"] for event in v1.run().get_events("alice")]
+    assert kinds[:2] == ["assistant_tool_calls", kind]
 
-    def test_user(self):
-        out = events_of_message({"role": "user", "content": "hi"})
-        assert out == [("user_message", {"content": "hi"})]
 
-    def test_assistant_text_only(self):
-        out = events_of_message({"role": "assistant", "content": "reply"})
-        assert out[0] == ("text_chunk", {"content": "reply", "chunk_seq": 0})
+@pytest.mark.parametrize(
+    "args, arguments",
+    [('{"x":1}', '{"x":1}'), (None, "{}"), ({"a": 1}, '{"a": 1}'), ({"a": b"x"}, "{}")],
+    ids=["text", "none", "dict", "bytes"],
+)
+def test_the_arguments_of_a_call_are_json(v1, args, arguments):
+    v1.add(CALL | {"args": args})
+    [event] = v1.run().get_events("alice")
+    assert event["tool_calls"][0]["function"]["arguments"] == arguments
 
-    def test_assistant_with_tool_calls(self):
-        out = events_of_message(
+
+def test_a_summary_replaces_the_range_it_had(v1):
+    summary = {"type": "compact_complete", "summary": "so far", "round": 3}
+    v1.add(summary | {"replaced_from_event_id": 1, "replaced_to_event_id": 5})
+    seen(
+        v1.run().get_events("alice"),
+        (
+            "compact_replace",
+            1,
             {
-                "role": "assistant",
-                "content": "calling",
-                "tool_calls": [{"id": "c1"}],
-            }
+                "summary_text": "so far",
+                "replaced_from_event_id": 1,
+                "replaced_to_event_id": 5,
+                "round": 3,
+            },
+        ),
+        ("compact_complete", 1, {"summary": "so far", "round": 3}),
+    )
+
+
+@pytest.mark.parametrize(
+    "event",
+    [
+        {"type": "trigger_fired", "channel": "c"},
+        {"type": "token_usage", "tokens_in": 10},
+        {"type": "processing_start"},
+        {"type": "subagent_call", "name": "explore", "job_id": "j1"},
+        {"type": "subagent_result", "name": "explore", "output": "done"},
+        {"type": "compact_start", "round": 2},
+        {"type": "context_cleared"},
+        {"type": "of_a_plugin", "data": [1]},
+    ],
+    ids=lambda event: event["type"],
+)
+def test_other_events_stay_as_they_are(v1, event):
+    v1.add(event)
+    [kept] = v1.run().get_events("alice")
+    assert {key: kept[key] for key in event} == event
+
+
+def test_a_session_with_a_snapshot_only_gets_its_events_from_it(v1):
+    tool_calls = [{"id": "c1", "function": {"name": "bash", "arguments": "{}"}}]
+    messages = [
+        {"role": "system", "content": "be nice"},
+        {"role": "user", "content": "q1"},
+        {"role": "assistant", "content": "calling", "tool_calls": tool_calls},
+        {"role": "tool", "name": "bash", "tool_call_id": "c1", "content": "out"},
+        {"role": "assistant", "content": ""},
+        {"role": "unknown", "content": "?"},
+        {"role": "user", "content": "q2"},
+    ]
+    v1.source.save_conversation("alice", messages)
+    store = v1.run()
+    called = {"tool_calls": tool_calls, "content": "calling"}
+    events = store.get_events("alice")
+    seen(
+        # The system prompt stands before the events in any case, and here in them too.
+        events[1:],
+        ("system_prompt_set", 1, {"content": "be nice"}),
+        ("user_message", 1, {"content": "q1"}),
+        ("text_chunk", 1, {"content": "calling"}),
+        ("assistant_tool_calls", 1, called),
+        ("tool_result", 1, {"name": "bash", "call_id": "c1", "output": "out"}),
+        ("text_chunk", 1, {"content": ""}),
+        ("user_message", 2, {"content": "q2"}),
+    )
+    seen(events[:1], ("system_prompt_set", 1, {"content": "be nice"}))
+    assert store.load_conversation("alice") == messages
+
+
+def test_everything_beside_the_events_comes_along(v1):
+    v1.add(ASKED)
+    v1.add(ASKED | {"content": "of bob"}, agent="bob")
+    v1.source.save_state("alice", scratchpad={"k": "v"}, turn_count=2)
+    v1.source.write_artifact("a.png", b"DATA")
+    tables = ("channels", "subagents", "jobs")
+    for table in tables:
+        getattr(v1.source, table)["row"] = {"of": table}
+    store = v1.run()
+    assert store.load_scratchpad("alice") == {"k": "v"}
+    assert store.load_turn_count("alice") == 2
+    assert [getattr(store, table)["row"]["of"] for table in tables] == list(tables)
+    # One that the metadata does not name has its events too, and each only once.
+    for name, content in (("alice", "q"), ("bob", "of bob")):
+        assert [e["content"] for e in store.get_events(name)] == [content] * 2
+    copied = v1.path.with_name("s.kohakutr.artifacts") / "a.png"
+    assert copied.read_bytes() == b"DATA"
+
+
+@pytest.mark.parametrize("table, key", [("state", "bad"), ("meta", "bad")])
+def test_a_damaged_row_costs_only_itself(v1, table, key):
+    v1.add(ASKED)
+    for name in ("bad", "good"):
+        getattr(v1.source, table)[name] = {"v": "text " * 20}
+    v1.close()
+    with closing(sqlite3.connect(v1.path)) as db, db:
+        db.execute(
+            f"UPDATE {table} SET value = substr(value, 1, 20)"
+            " WHERE CAST(key AS TEXT) = 'bad'"
         )
-        types = [t for t, _ in out]
-        assert "text_chunk" in types
-        assert "assistant_tool_calls" in types
+        assert db.execute("SELECT changes()").fetchone() == (1,)
+    store = v1.run()
+    kept = getattr(store, table)
+    assert kept["good"] == {"v": "text " * 20} and "bad" not in kept
+    assert store.get_events("alice")
 
-    def test_assistant_empty_emits_placeholder(self):
-        out = events_of_message({"role": "assistant", "content": ""})
-        # Falls through to the empty-chunk placeholder.
-        assert out == [("text_chunk", {"content": "", "chunk_seq": 0})]
 
-    def test_tool(self):
-        out = events_of_message(
+def test_neither_a_missing_source_nor_an_existing_target(tmp_path):
+    source, target = tmp_path / "s.kohakutr", tmp_path / "s.kohakutr.v2"
+    with pytest.raises(FileNotFoundError):
+        migrate(str(source), str(target))
+    source.touch()
+    target.write_bytes(b"mine")
+    with pytest.raises(FileExistsError):
+        migrate(str(source), str(target))
+    assert target.read_bytes() == b"mine"
+
+
+NEW = {"turn_index": 2, "branch_id": 1}
+
+
+def _mixed(source, legacy, structured):
+    source.append_event(legacy, "user_input", {"content": "old user"})
+    source.append_event(legacy, "text", {"content": "old answer"})
+    source.append_event(structured, "user_message", {"content": "new user"}, **NEW)
+
+
+def _beside_a_snapshot(source):
+    source.append_event("alice", "user_message", {"content": "new user"}, **NEW)
+    source.save_conversation("bob", [{"role": "user", "content": "snapshot"}])
+
+
+def _bad_id(source, event_id):
+    source.append_event("alice", "user_message", {"content": "first"}, **NEW)
+    # Past the writer, which would give it an id of its own.
+    row = {"type": "user_message", "content": "second", "event_id": event_id, **NEW}
+    source.events["bob:e000002"] = row
+
+
+@pytest.mark.parametrize(
+    "fill, error",
+    [
+        (lambda s: _mixed(s, "alice", "alice"), "mixed.*history"),
+        (lambda s: _mixed(s, "alice", "bob"), "mixed.*history"),
+        (lambda s: _mixed(s, "bob", "alice"), "mixed.*history"),
+        (_beside_a_snapshot, "mixed.*history"),
+        (lambda s: _bad_id(s, 1), "event IDs"),
+        (lambda s: _bad_id(s, 0), "event IDs"),
+        (lambda s: _bad_id(s, True), "event IDs"),
+    ],
+    ids=["one", "old-new", "new-old", "snapshot", "id-twice", "id-0", "id-true"],
+)
+def test_what_cannot_be_converted_safely_is_left_alone(v1, fill, error):
+    v1.source.meta["agents"] = ["alice", "bob"]
+    fill(v1.source)
+    before = {name: v1.source.get_events(name) for name in ("alice", "bob")}
+    with pytest.raises(ValueError, match=error):
+        v1.run()
+    assert not v1.target.exists()
+    source = v1.open(v1.path)
+    assert {name: source.get_events(name) for name in before} == before
+
+
+@pytest.mark.parametrize("version", [None, 1])
+def test_history_that_has_branches_already_stays_as_it_is(v1, version):
+    source = v1.source
+    if version is None:
+        del source.meta["format_version"]
+    first, second, later = ((1, 1), []), ((1, 2), []), ((2, 1), [(1, 2)])
+    names = ("alice", "bob")
+    for name in names:
+        for (turn, parents), kind, data in (
+            (first, "user_input", {"content": "first"}),
+            (first, "user_message", {"content": "first"}),
+            (first, "text_chunk", {"content": "answer", "chunk_seq": 0}),
+            (second, "user_input", {"content": "alternate"}),
+            (second, "user_message", {"content": "alternate"}),
+            (later, "user_message", {"content": "follow up"}),
+        ):
+            source.append_event(
+                name,
+                kind,
+                data,
+                turn_index=turn[0],
+                branch_id=turn[1],
+                parent_branch_path=parents,
+            )
+        alternate = source.get_events(name)[4]["event_id"]
+        source.append_event(
+            name,
+            "compact_replace",
             {
-                "role": "tool",
-                "name": "bash",
-                "tool_call_id": "c1",
-                "content": "out",
-            }
+                "summary_text": "alternate summary",
+                "replaced_from_event_id": alternate,
+                "replaced_to_event_id": alternate,
+                "compact_path": [[1, 2]],
+            },
+            turn_index=2,
+            branch_id=1,
+            parent_branch_path=[(1, 2)],
         )
-        assert out[0][0] == "tool_result"
-        assert out[0][1]["name"] == "bash"
-        assert out[0][1]["call_id"] == "c1"
+        source.save_conversation(name, [{"role": "system", "content": "rules"}])
+        source.state[f"{name}:snapshot_event_id"] = source.max_event_id(name)
+    original = {name: source.get_events(name) for name in names}
 
-    def test_unknown_role_returns_empty(self):
-        assert events_of_message({"role": "weird"}) == []
-
-
-# ── _synth_events_from_snapshot ──────────────────────────────────
-
-
-class TestSynthEventsFromSnapshot:
-    def test_empty(self):
-        assert _synth_events_from_snapshot([]) == []
-
-    def test_user_advances_turn(self):
-        out = _synth_events_from_snapshot(
-            [
-                {"role": "user", "content": "q1"},
-                {"role": "assistant", "content": "a1"},
-                {"role": "user", "content": "q2"},
-            ]
+    migrated = v1.run()
+    for name, expected in original.items():
+        actual = migrated.get_events(name)
+        assert actual == expected
+        target = expected[-2]
+        selector = UserMessageSelector(
+            target["event_id"], target["turn_index"], target["branch_id"]
         )
-        # First user -> turn 1; assistant stays in turn 1; second user -> 2.
-        turn_indices = [t for _, _, t in out]
-        assert turn_indices == [1, 1, 2]
-
-
-# ── _backfill_assistant_tool_call_content ────────────────────────
-
-
-class TestBackfillContent:
-    def test_no_assistant_tool_calls_unchanged(self):
-        triples = [("text_chunk", {"content": "hi"}, 1)]
-        out = _backfill_assistant_tool_call_content(triples)
-        assert out == triples
-
-    def test_fills_empty_content(self):
-        triples = [
-            ("text_chunk", {"content": "hello "}, 1),
-            ("text_chunk", {"content": "world"}, 1),
-            ("assistant_tool_calls", {"tool_calls": [], "content": ""}, 1),
+        prefix = select_raw_history_prefix(actual, selector=selector)
+        assert prefix.target["content"] == "follow up"
+        assert prefix.branch_view == {1: 2, 2: 1}
+        assert replay_conversation(actual, branch_view=prefix.branch_view) == [
+            {"role": "assistant", "content": "alternate summary"},
+            {"role": "user", "content": "follow up"},
         ]
-        out = _backfill_assistant_tool_call_content(triples)
-        atc = next(t for t in out if t[0] == "assistant_tool_calls")
-        assert atc[1]["content"] == "hello world"
-
-    def test_doesnt_clobber_existing_content(self):
-        triples = [
-            ("text_chunk", {"content": "ignored"}, 1),
-            ("assistant_tool_calls", {"tool_calls": [], "content": "kept"}, 1),
-        ]
-        out = _backfill_assistant_tool_call_content(triples)
-        atc = next(t for t in out if t[0] == "assistant_tool_calls")
-        assert atc[1]["content"] == "kept"
-
-    def test_per_turn_scope(self):
-        # Text in turn 1 doesn't leak into tool_calls in turn 2.
-        triples = [
-            ("text_chunk", {"content": "turn1"}, 1),
-            ("assistant_tool_calls", {"tool_calls": [], "content": ""}, 2),
-        ]
-        out = _backfill_assistant_tool_call_content(triples)
-        atc = next(t for t in out if t[0] == "assistant_tool_calls")
-        assert atc[1]["content"] == ""
-
-
-# ── _iter_agents ─────────────────────────────────────────────────
-
-
-class TestIterAgents:
-    def test_combines_meta_and_discovered(self, tmp_path):
-        s = SessionStore(str(tmp_path / "x.kohakutr"))
-        try:
-            s.append_event("bob", "x", {})
-            s.flush()
-            agents = _iter_agents(s, {"agents": ["alice"]})
-            assert "alice" in agents
-            assert "bob" in agents
-        finally:
-            s.close()
-
-    def test_no_dup(self, tmp_path):
-        s = SessionStore(str(tmp_path / "x.kohakutr"))
-        try:
-            s.append_event("alice", "x", {})
-            s.flush()
-            agents = _iter_agents(s, {"agents": ["alice"]})
-            assert agents.count("alice") == 1
-        finally:
-            s.close()
-
-
-# ── _highest_synthetic_event_id ──────────────────────────────────
-
-
-class TestHighestSyntheticEventId:
-    def test_no_events_returns_zero(self, tmp_path):
-        s = SessionStore(str(tmp_path / "x.kohakutr"))
-        try:
-            assert _highest_synthetic_event_id(s, "alice") == 0
-        finally:
-            s.close()
-
-    def test_picks_largest_event_id(self, tmp_path):
-        s = SessionStore(str(tmp_path / "x.kohakutr"))
-        try:
-            s.append_event("alice", "x", {})
-            s.append_event("alice", "x", {})
-            s.append_event("alice", "x", {})
-            s.flush()
-            assert _highest_synthetic_event_id(s, "alice") == 3
-        finally:
-            s.close()
-
-
-# ── migrate (end-to-end) ─────────────────────────────────────────
-
-
-class TestMigrateE2E:
-    @pytest.mark.parametrize("legacy_first", [True, False])
-    @pytest.mark.parametrize("same_agent", [True, False])
-    def test_rejects_mixed_history_before_creating_destination(
-        self, tmp_path, legacy_first, same_agent
-    ):
-        src_path = tmp_path / "mixed.kohakutr"
-        source = SessionStore(src_path)
-        try:
-            names = (
-                ["legacy", "structured"] if legacy_first else ["structured", "legacy"]
-            )
-            source.init_meta("sess", "terrarium", "/p", "/w", names)
-            source.meta["format_version"] = 1
-            source.append_event("legacy", "user_input", {"content": "old user"})
-            source.append_event("legacy", "text", {"content": "old answer"})
-            source.append_event(
-                "legacy" if same_agent else "structured",
-                "user_message",
-                {"content": "new user"},
-                turn_index=2,
-                branch_id=1,
-            )
-            source.flush()
-            before = {name: source.get_events(name) for name in names}
-        finally:
-            source.close(update_status=False)
-        destination = tmp_path / "mixed.kohakutr.v2"
-        with pytest.raises(ValueError, match="mixed.*history"):
-            migrate(str(src_path), str(destination))
-        assert not destination.exists()
-        unchanged = SessionStore(src_path)
-        try:
-            assert {name: unchanged.get_events(name) for name in names} == before
-        finally:
-            unchanged.close(update_status=False)
-
-    @pytest.mark.parametrize("invalid_id", [1, 0, True])
-    def test_rejects_invalid_structured_ids_before_creating_destination(
-        self, tmp_path, invalid_id
-    ):
-        src_path = tmp_path / "invalid.kohakutr"
-        source = SessionStore(src_path)
-        try:
-            source.meta["format_version"] = 1
-            source.append_event(
-                "alice",
-                "user_message",
-                {"event_id": 1, "content": "first"},
-                turn_index=1,
-                branch_id=1,
-            )
-            # Bypass the writer's ID coercion to exercise an actual malformed log.
-            source.events["bob:e000002"] = {
-                "event_id": invalid_id,
-                "type": "user_message",
-                "content": "second",
-                "turn_index": 1,
-                "branch_id": 1,
-            }
-        finally:
-            source.close(update_status=False)
-        destination = tmp_path / "invalid.kohakutr.v2"
-        with pytest.raises(ValueError, match="event IDs"):
-            migrate(str(src_path), str(destination))
-        assert not destination.exists()
-
-    def test_rejects_snapshot_only_agent_mixed_with_structured_history(self, tmp_path):
-        src_path = tmp_path / "snapshot.kohakutr"
-        source = SessionStore(src_path)
-        try:
-            source.init_meta("sess", "terrarium", "/p", "/w", ["alice", "bob"])
-            source.meta["format_version"] = 1
-            source.append_event(
-                "alice", "user_message", {"content": "first"}, turn_index=1, branch_id=1
-            )
-            source.save_conversation("bob", [{"role": "user", "content": "snapshot"}])
-        finally:
-            source.close(update_status=False)
-        destination = tmp_path / "snapshot.kohakutr.v2"
-        with pytest.raises(ValueError, match="mixed.*history"):
-            migrate(str(src_path), str(destination))
-        assert not destination.exists()
-
-    @pytest.mark.parametrize("version", [None, 1])
-    def test_preserves_event_sourced_legacy_history_and_edit_targets(
-        self, tmp_path, version
-    ):
-        src_path = tmp_path / "legacy.kohakutr"
-        source = SessionStore(src_path)
-        try:
-            source.init_meta("sess", "terrarium", "/p", "/w", ["alice", "bob"])
-            if version is None:
-                del source.meta["format_version"]
-            else:
-                source.meta["format_version"] = version
-            for name in ("alice", "bob"):
-                source.append_event(
-                    name,
-                    "user_input",
-                    {"content": "first"},
-                    turn_index=1,
-                    branch_id=1,
-                    parent_branch_path=[],
-                )
-                source.append_event(
-                    name,
-                    "user_message",
-                    {"content": "first"},
-                    turn_index=1,
-                    branch_id=1,
-                    parent_branch_path=[],
-                )
-                source.append_event(
-                    name,
-                    "text_chunk",
-                    {"content": "answer", "chunk_seq": 0},
-                    turn_index=1,
-                    branch_id=1,
-                    parent_branch_path=[],
-                )
-                source.append_event(
-                    name,
-                    "user_input",
-                    {"content": "alternate"},
-                    turn_index=1,
-                    branch_id=2,
-                    parent_branch_path=[],
-                )
-                source.append_event(
-                    name,
-                    "user_message",
-                    {"content": "alternate"},
-                    turn_index=1,
-                    branch_id=2,
-                    parent_branch_path=[],
-                )
-                source.append_event(
-                    name,
-                    "user_message",
-                    {"content": "follow up"},
-                    turn_index=2,
-                    branch_id=1,
-                    parent_branch_path=[(1, 2)],
-                )
-                alternate = source.get_events(name)[4]
-                source.append_event(
-                    name,
-                    "compact_replace",
-                    {
-                        "summary_text": "alternate summary",
-                        "replaced_from_event_id": alternate["event_id"],
-                        "replaced_to_event_id": alternate["event_id"],
-                        "compact_path": [[1, 2]],
-                    },
-                    turn_index=2,
-                    branch_id=1,
-                    parent_branch_path=[(1, 2)],
-                )
-                source.save_conversation(name, [{"role": "system", "content": "rules"}])
-                source.state[f"{name}:snapshot_event_id"] = source.max_event_id(name)
-            source.flush()
-            original = {name: source.get_events(name) for name in ("alice", "bob")}
-        finally:
-            source.close(update_status=False)
-
-        destination = tmp_path / "legacy.kohakutr.v2"
-        migrate(str(src_path), str(destination))
-        migrated = SessionStore(destination)
-        try:
-            all_ids = []
-            for name, expected in original.items():
-                actual = migrated.get_events(name)
-                all_ids.extend(event["event_id"] for event in actual)
-                assert actual == expected
-                target = expected[-2]
-                prefix = select_raw_history_prefix(
-                    actual,
-                    selector=UserMessageSelector(
-                        target["event_id"], target["turn_index"], target["branch_id"]
-                    ),
-                )
-                assert prefix.target["content"] == "follow up"
-                assert prefix.branch_view == {1: 2, 2: 1}
-                assert replay_conversation(actual, branch_view=prefix.branch_view) == [
-                    {"role": "assistant", "content": "alternate summary"},
-                    {"role": "user", "content": "follow up"},
-                ]
-                assert migrated.load_conversation(name) == [
-                    {"role": "system", "content": "rules"}
-                ]
-                assert (
-                    migrated.state[f"{name}:snapshot_event_id"]
-                    == expected[-1]["event_id"]
-                )
-            assert len(all_ids) == len(set(all_ids))
-            _, new_id = migrated.append_event("alice", "processing_end", {})
-            assert new_id > max(all_ids)
-        finally:
-            migrated.close(update_status=False)
-
-    def test_missing_source_raises(self, tmp_path):
-        with pytest.raises(FileNotFoundError):
-            migrate(str(tmp_path / "nope.kohakutr"), str(tmp_path / "dst"))
-
-    def test_target_exists_raises(self, tmp_path):
-        src = tmp_path / "src.kohakutr"
-        dst = tmp_path / "dst.kohakutr.v2"
-        src.write_bytes(b"")
-        dst.write_bytes(b"")
-        with pytest.raises(FileExistsError):
-            migrate(str(src), str(dst))
-
-    def test_migrates_event_log(self, tmp_path):
-        src_path = tmp_path / "src.kohakutr"
-        s = SessionStore(str(src_path))
-        try:
-            s.meta["format_version"] = 1
-            s.init_meta("sess", "agent", "/p", "/w", ["alice"])
-            s.append_event("alice", "user_input", {"content": "hi"})
-            s.append_event("alice", "text", {"content": "reply"})
-            s.flush()
-        finally:
-            s.close()
-
-        dst_path = tmp_path / "src.kohakutr.v2"
-        migrate(str(src_path), str(dst_path))
-
-        # Migrated file exists and has format_version = 2.
-        assert dst_path.exists()
-        out = SessionStore(str(dst_path))
-        try:
-            meta = out.load_meta()
-            assert meta["format_version"] == 2
-            assert "migration" in meta["lineage"]
-            evts = out.get_events("alice")
-            by_type = {e["type"]: e for e in evts}
-            # v1 user_input → v2 user_message, content preserved.
-            assert by_type["user_message"]["content"] == "hi"
-            # v1 text → v2 text_chunk, content preserved.
-            assert by_type["text_chunk"]["content"] == "reply"
-        finally:
-            out.close()
-
-    def test_migrates_from_snapshot_when_no_events(self, tmp_path):
-        src_path = tmp_path / "src.kohakutr"
-        s = SessionStore(str(src_path))
-        try:
-            s.meta["format_version"] = 1
-            s.init_meta("sess", "agent", "/p", "/w", ["alice"])
-            s.save_conversation(
-                "alice",
-                [
-                    {"role": "system", "content": "be nice"},
-                    {"role": "user", "content": "hi"},
-                    {"role": "assistant", "content": "hello"},
-                ],
-            )
-            s.flush()
-        finally:
-            s.close()
-
-        dst_path = tmp_path / "src.kohakutr.v2"
-        migrate(str(src_path), str(dst_path))
-        out = SessionStore(str(dst_path))
-        try:
-            evts = out.get_events("alice")
-            types = [e["type"] for e in evts]
-            assert "system_prompt_set" in types
-            assert "user_message" in types
-            # Snapshot preserved verbatim through the migration.
-            snap = out.load_conversation("alice")
-            assert snap == [
-                {"role": "system", "content": "be nice"},
-                {"role": "user", "content": "hi"},
-                {"role": "assistant", "content": "hello"},
-            ]
-        finally:
-            out.close()
-
-    def test_copies_state(self, tmp_path):
-        src_path = tmp_path / "src.kohakutr"
-        s = SessionStore(str(src_path))
-        try:
-            s.meta["format_version"] = 1
-            s.init_meta("sess", "agent", "/p", "/w", ["alice"])
-            s.append_event("alice", "user_input", {"content": "q"})
-            s.save_state("alice", scratchpad={"k": "v"}, turn_count=2)
-            s.flush()
-        finally:
-            s.close()
-        dst_path = tmp_path / "src.kohakutr.v2"
-        migrate(str(src_path), str(dst_path))
-        out = SessionStore(str(dst_path))
-        try:
-            assert out.load_scratchpad("alice") == {"k": "v"}
-            assert out.load_turn_count("alice") == 2
-        finally:
-            out.close()
-
-    def test_copies_artifacts(self, tmp_path):
-        src_path = tmp_path / "src.kohakutr"
-        s = SessionStore(str(src_path))
-        try:
-            s.meta["format_version"] = 1
-            s.init_meta("sess", "agent", "/p", "/w", ["alice"])
-            s.append_event("alice", "user_input", {"content": "q"})
-            s.write_artifact("a.png", b"DATA")
-            s.flush()
-        finally:
-            s.close()
-        dst_path = tmp_path / "src.kohakutr.v2"
-        migrate(str(src_path), str(dst_path))
-        # Artifact copied to the v2 artifacts dir.
-        dest_art = tmp_path / "src.kohakutr.artifacts"
-        assert (dest_art / "a.png").read_bytes() == b"DATA"
-
-
-# -- copy-helper defensive branches -------------------------------
-
-
-class _FlakyReadTable:
-    """Wraps a real KVault table; reading a chosen key raises."""
-
-    def __init__(self, inner, bad_key):
-        self._inner = inner
-        self._bad_key = bad_key
-
-    def keys(self, **kw):
-        return self._inner.keys(**kw)
-
-    def __getitem__(self, key):
-        k = key.decode() if isinstance(key, bytes) else key
-        if k == self._bad_key:
-            raise RuntimeError("read exploded")
-        return self._inner[key]
-
-    def __setitem__(self, key, value):
-        self._inner[key] = value
-
-
-class _FlakyWriteTable:
-    """Wraps a real KVault table; writing a chosen key raises."""
-
-    def __init__(self, inner, bad_key):
-        self._inner = inner
-        self._bad_key = bad_key
-
-    def keys(self, **kw):
-        return self._inner.keys(**kw)
-
-    def __getitem__(self, key):
-        return self._inner[key]
-
-    def __setitem__(self, key, value):
-        k = key.decode() if isinstance(key, bytes) else key
-        if k == self._bad_key:
-            raise RuntimeError("write exploded")
-        self._inner[key] = value
-
-
-class TestCopyHelpersDefensive:
-    def test_copy_state_skips_unreadable_key(self, tmp_path):
-        # A state key that raises on read is logged + skipped; the
-        # readable keys still copy across.
-        src = SessionStore(str(tmp_path / "src.kohakutr"))
-        dst = SessionStore(str(tmp_path / "dst.kohakutr"))
-        try:
-            src.state["good"] = {"v": 1}
-            src.state["bad"] = {"v": 2}
-            src.flush()
-            src.state = _FlakyReadTable(src.state, bad_key="bad")
-            _copy_state(src, dst)
-            assert dst.state["good"] == {"v": 1}
-            # The unreadable key never made it across.
-            with pytest.raises(KeyError):
-                _ = dst.state["bad"]
-        finally:
-            src._closed = True
-            dst.close()
-
-    def test_copy_kvault_table_skips_unreadable_key(self, tmp_path):
-        src = SessionStore(str(tmp_path / "src.kohakutr"))
-        dst = SessionStore(str(tmp_path / "dst.kohakutr"))
-        try:
-            src.state["ok"] = {"v": 1}
-            src.state["boom"] = {"v": 2}
-            src.flush()
-            flaky = _FlakyReadTable(src.state, bad_key="boom")
-            _copy_kvault_table(flaky, dst.state, "state")
-            assert dst.state["ok"] == {"v": 1}
-        finally:
-            src._closed = True
-            dst.close()
-
-    def test_copy_meta_fields_skips_unreadable_and_unwritable(self, tmp_path):
-        # A meta key that fails to READ is skipped from both the
-        # returned dict and the dest; one that fails to WRITE is still
-        # in the returned source_meta but absent from dest.
-        src = SessionStore(str(tmp_path / "src.kohakutr"))
-        dst = SessionStore(str(tmp_path / "dst.kohakutr"))
-        try:
-            src.init_meta("sess", "agent", "/p", "/w", ["alice"])
-            src.flush()
-            # Read failure on the ``hostname`` key.
-            src.meta = _FlakyReadTable(src.meta, bad_key="hostname")
-            # Write failure on the ``pwd`` key.
-            dst.meta = _FlakyWriteTable(dst.meta, bad_key="pwd")
-            source_meta = _copy_meta_fields(src, dst)
-            # ``hostname`` was unreadable → absent from the returned dict.
-            assert "hostname" not in source_meta
-            # ``config_type`` copied through fine.
-            assert dst.meta["config_type"] == "agent"
-            # ``pwd`` is in source_meta but the write failed → not in dst.
-            assert source_meta.get("pwd") == "/w"
-            with pytest.raises(KeyError):
-                _ = dst.meta["pwd"]
-        finally:
-            src._closed = True
-            dst._closed = True
+        [message] = migrated.load_conversation(name)
+        assert message["content"] == "rules"
+        mark = migrated.state[f"{name}:snapshot_event_id"]
+        assert mark == expected[-1]["event_id"]
+    ids = [event["event_id"] for events in original.values() for event in events]
+    assert len(ids) == len(set(ids))
+    _, new_id = migrated.append_event("alice", "processing_end", {})
+    assert new_id > max(ids)

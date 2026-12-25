@@ -45,6 +45,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `words/` | What ktui says in the six languages of the web page: `say(sentence)` with the English sentence as key, `many` for one or several, one table of sentences per part of the screen (`engine` holds kohakutui's own, given to it by `words_of_the_engine.py`; `older/` those of `cli_rich` and `tui`); a sentence also in `command_words` is taken from there |
 | `forms.py` | `Forms`: several fields at once (a page in full screen, one prompt at a time inline); a value that is not taken stays, with the reason under it |
 | `config_edit.py` | Providers (also what happens while one does not answer), models and MCP servers: add, edit, delete |
+| `signs.py` | The marks of a creature that waits for the user, is idle or stopped |
 | `guests.py` | `Guests`: `/invite`, agents outside KT (Symbionts), in any open session or managing the whole KT: who is here, where and what each did last, writing to one, taking one out, the line that lets one join; a session that runs in ktui itself goes on in the KT server for it |
 | `given.py` | `/give`: a copy of the attached session for another account of the server, and the word that somebody gave the user one |
 | `asked/` | A question as ktui shows it (`card`: dialog, answers, remarks, the next version; `lines`: the lines a remark can be about) and `managers`: what every Gems and Symbiont asks the user, read from the server into the same queue as the questions of creatures; `elsewhere`: what waits in the other sessions of that server, those in which Studio makes a creature included, going on there and the way back; `from_here`: such a question answered without going there |
@@ -55,7 +56,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `prompt_history.py` | `PromptHistory`: what was typed, per creature, across runs (`history/` in the config directory) |
 | `channels.py` | `ChannelView`: one channel as a conversation: its messages by day, who came and went, the line over what is new; answering a message, marking it as a decision |
 | `room/` | What a channel is to the user: `rooms` (new messages and decisions, as the session has them, here or in a server), `finding` (`/find`), `lines` (what stands between the messages) |
-| `gone.py` | `Gone`: what the creatures used that left the session, kept as they leave or read from its record |
+| `gone.py` | `Gone`: the creatures that left the session: what each used, kept as it leaves or read from the record, and its conversation in a box over the input |
 | `messages.py` | Message actions: copy, edit, retry, branch versions; loading older turns |
 | `attach.py` | `ComposerHelper`: `@` completion, file and image attachments, the external editor |
 | `shell_input.py` | `ShellInput`: submitting, queueing, which `!` command runs last |
@@ -245,7 +246,8 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
 - **/** in an empty input lists the commands under the input box, which keeps what is typed.
   enter runs the one the list is on; one that needs a name or a path is filled in first.
   `/resume` lists the saved sessions the same way, the pinned ones first, and finds them by
-  words said in them; the ones put away are there only when they are found.
+  words said in them; the ones put away are there only when they are found, and those in
+  which Studio raises creatures never.
 - **esc** is one step back: the palette, a dialog, a page or a detail beside the chat (to the
   page it was opened from), an edit, the draft. Only when nothing of that is left does it stop the
   creature (or the `!` command, when that began last), and only pressed twice: the first press shows `esc again stops <name>` for two
@@ -284,6 +286,7 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
 | `F1` | these keys (? in an empty input, /keys) |
 | `alt+t` | while the service of a model does not answer: ask it now |
 | `alt+x` | while the service of a model does not answer: stop trying |
+| `alt+m` | when a money limit ended the turn: go on with more |
 | `alt+g` | download what opens every kind of sound and video, where the creature runs |
 | **Writing** | |
 | `enter` | send; while a turn runs: queue |

@@ -359,8 +359,8 @@ export function useAttentionEffects() {
     const badgeUrl =
       prefs.state.faviconBadge && count
         ? faviconDataUrl(
-            count > 9 ? "9+" : String(count),
-            waiting.held.value ? "#dc2626" : "#2563eb",
+            waiting.held.value ? "?" : count > 9 ? "9+" : String(count),
+            waiting.held.value ? "#d4920a" : "#2563eb",
           )
         : null
     favicons.forEach((favicon, index) => {

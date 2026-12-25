@@ -133,6 +133,7 @@ in `spawn/budget.py`: how many creatures may live below one, by its generation.
 host has set for the creatures of its workers, and `spawn/answer.py` knows
 whether a creature has answered its creator, who is told when it never will, or, by
 `spawn/cut_off.py`, that a restart of KT cut its first task off.
+`spawn/duty.py` holds what its creator heard of it on channels.
 
 ## Key entry points
 

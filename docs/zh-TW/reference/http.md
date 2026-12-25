@@ -267,6 +267,7 @@ Query 參數：
 | `gems` | bool | `true` | `false` 會略過 Gems 自己住的工作階段。 |
 | `refresh` | bool | `false` | 強制重建索引。 |
 | `hidden` | bool | `true` | `false` 會略過使用者隱藏、而且沒有在執行也沒有在提問的工作階段。 |
+| `studio` | bool | `false` | `true` 也列出 Studio 養生物用的工作階段。 |
 | `pinned_first` | bool | `false` | 釘選的工作階段排在前面，其中的順序照要求的排序。 |
 | `project` | str | （無） | 只列這個專案 id 的工作階段（見 [專案](#專案-projects)）；`none` = 沒有工作資料夾的工作階段。 |
 
@@ -297,7 +298,7 @@ Side effect：索引在第一次請求或 30 秒過後會重建。
 
 有 `search` 時，回應帶有 `unread`：還有幾個工作階段說過的話沒有讀過；用 `read=true` 再問，直到它是 0。因為說過的話而找到的列帶有 `said`：`{"text", "agent", "turn"}`，也就是那個地方，否則是 `null`。
 
-`hidden=false` 時，回應帶有 `hidden`：因此略過了幾個工作階段。
+回應的 `hidden` 是符合、但被略過的工作階段有幾個：沒有 `studio=true` 時是 Studio 的，`hidden=false` 時再加上使用者隱藏的。專案、`stats` 和 `choices` 一律不算 Studio 的工作階段。
 
 ### `GET`、`PUT /api/sessions/marks`
 
@@ -325,9 +326,10 @@ Side effect：索引在第一次請求或 30 秒過後會重建。
 把工作階段到某一處為止的內容複製成新的工作階段。
 
 - Body：`at_turn`，搭配 `agent`（預設是主要生物）和 `branch`（那一輪有多個版本時選哪一個）；或 `at_event_id`。可另加 `name` 和 `mutate`（`{"kind", "args"}`）。
-- Response：`{"session_id", "fork_point", "path", "name", "on_node"}`；用 `name` 打開新的工作階段，在 `on_node` 這台機器上（空的就是這台）。
+- Response：`{"session_id", "fork_point", "path", "name", "on_node", "missing", "machines_missing"}`；用 `name` 打開新的工作階段，在 `on_node` 這台機器上（空的就是這台）。
 - 跨好幾台機器的團隊會整個複製：每一部分留在自己的機器上，都到同一時刻為止。`at_event_id` 指的是所問工作階段裡的事件。回答說的是那個工作階段的副本。
-- 在那個位置之後才加入的生物不在新的工作階段裡，它建立的頻道也不在。
+- 新的工作階段裡是那一處當時的團隊：之後才加入的不在，之後才離開的在；頻道、接線、名稱和建立者也都是當時的。
+- `missing` 是當時在團隊裡、或可能在，卻沒能放進新工作階段的生物，因為原本的工作階段來自較舊的 KT，對牠們知道得不夠。`machines_missing` 是團隊的檔案已經不在的機器。新的工作階段裡也會寫明。
 - 狀態碼：`201`、`400`（沒有這個位置）、`404`、`409`（有工作正跨過那一處，或另一台機器最後寫的還沒送到這裡）。
 
 ### `GET /api/sessions/open`
@@ -336,7 +338,7 @@ Side effect：索引在第一次請求或 30 秒過後會重建。
 `id`、`conversation_id`、`runtime_id`、`saved_name`、`config_name`、`type`、
 `status`、`is_live`、`pwd`、`node_id`、`creatures`、`last_active` 與 `project`
 （`{"id", "name", "above"}` 或 `null`，規則與 `GET /api/sessions` 相同），還有 `kept_by`：
-Gems 自己住的工作階段是 `{"kind": "gem", "id"}`，其他是 `null`；`GET /api/sessions` 的列也有。那裡的列還有 `studio`：Studio 養生物用的工作階段是 `{"creature", "folder", "part", "now"}`，`part` 是 `trial` 或 `keeper`，`now` 表示 Studio 正在用它繼續；其他是 `null`。清單用 `title`、`summary`、`preview`（最先說的話）裡第一個有內容的稱呼工作階段，與 `GET /api/sessions` 相同，都沒有就用 `config_name`。執行中的列另有 `turn`（`state`、
+Gems 自己住的工作階段是 `{"kind": "gem", "id"}`，其他是 `null`；`GET /api/sessions` 的列也有。那裡的列還有 `studio`：Studio 養生物用的工作階段是 `{"creature", "folder", "part", "now"}`，`part` 是 `trial`、`keeper` 或 `compared`，`now` 表示 Studio 正在用它繼續；其他是 `null`。清單用 `title`、`summary`、`preview`（最先說的話）裡第一個有內容的稱呼工作階段，與 `GET /api/sessions` 相同，都沒有就用 `config_name`。執行中的列另有 `turn`（`state`、
 `started_at`、`ended_at`、`creature`，以及正在執行的工具或子代理名稱 `job`，沒有時為
 `null`；狀態不明時整個為 `null`）、`waiting`（正在等使用者回答的生物名稱）與 `asks`（各自的問題：
 `creature`、`id`、`tool` 與 `subagent`（不是工具核准時為空），以及 `text`，即呼叫或問題的第一行，
@@ -382,7 +384,7 @@ Response：`{"deleted": [名稱], "failed": [{"name", "error"}], "artifacts", "d
 
 ### `GET /api/app/old-copies`
 
-這台電腦上 KT 自己不再使用的東西：`{"items", "bytes"}`。每項有 `id`、`kind`、`version`、`path` 與 `bytes`。`kind` 是 `release`（由 apt 或 dnf 安裝之前的 KT）或 `libraries`（套件為另一個 Python 裝的函式庫，`version` 是那個 Python 的版本）。僅限管理員。
+這台電腦上 KT 自己可以不要的東西：`{"items", "bytes"}`。每項有 `id`、`kind`、`version`、`path` 與 `bytes`。`kind` 是 `kept`（更新之後留著、可以回去的 KT）、`release`（由 apt 或 dnf 安裝之前的 KT）或 `libraries`（套件為另一個 Python 裝的函式庫，`version` 是那個 Python 的版本）。僅限管理員。
 
 ### `POST /api/app/old-copies/delete`
 
@@ -657,6 +659,8 @@ job 不存在時回傳 404。
 
 讓生物接著做被中斷的輪次（其輪次狀態帶有 `"cut_off": true`）。Response：
 `{"going": bool}`，沒有這樣的輪次時為 `false`。
+
+`{"more": true}` 會超過結束這一輪的上限繼續做，例如外掛 `budget` 的 `cost_budget`；沒有這樣的上限時，回答與沒有可繼續的輪次時相同。
 
 ### `POST /api/sessions/{session_id}/go-on`
 

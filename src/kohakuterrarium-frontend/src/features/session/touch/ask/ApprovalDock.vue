@@ -3,7 +3,7 @@
     <template v-if="shown">
       <PromptCard v-if="shown.as === 'card'" :key="ask.key" class="kt-ask-card" collapsible :item="ask" @answer="(id, values) => waiting.answer(ask, id, values)" @read="read(ask)" @collapse="putAway(ask)" />
       <button v-else type="button" class="kt-ask-line kt-v2-b w-full min-h-[46px] px-3 rounded-xl border border-amber/50 flex items-center gap-2 text-left text-sm text-warm-800 dark:text-warm-100" data-test="approval-line" @mousedown.prevent @click="open(ask)">
-        <span class="i-carbon-warning-alt text-amber shrink-0" />
+        <span class="shrink-0" :class="ASKS_SIGN" />
         <span class="truncate" :class="deed ? 'flex-1 min-w-0' : 'shrink-0 max-w-[70%]'"><PromptTitle :item="ask" /></span>
         <span v-if="!deed" class="flex-1 min-w-0 truncate text-warm-600 dark:text-warm-400" :class="approvalOf(ask.message) ? 'font-mono text-[12.5px]' : ''">{{ promptSummary(ask.message) }}</span>
         <span class="shrink-0 text-warm-400" :class="ask.message && !tight ? 'i-carbon-chevron-up' : 'i-carbon-chevron-right'" />
@@ -16,6 +16,7 @@
 <script setup>
 import { computed, ref, watch } from "vue"
 
+import { ASKS_SIGN } from "@/design/signs"
 import { isAsked } from "@/features/questions/model"
 import { creatureNameFor, tabKeyFor } from "@/features/session/model/creatureKeys"
 import { isWholeInChat } from "@/features/session/model/questions"

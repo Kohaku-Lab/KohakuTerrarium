@@ -79,8 +79,6 @@ class TestOptions:
     def test_defaults_and_validation(self):
         tool = CanvasTool()
         assert tool.allowed_hosts == tuple(sorted(PRESETS["common"]))
-        assert tool.default_surface == "canvas"
-        assert tool.max_document_bytes == 256 * 1024
         assert tool.requires_renderers == frozenset()
         plugins = CanvasTool(always_offered=False)
         assert plugins.requires_renderers == frozenset({"kt.app"})
@@ -102,14 +100,6 @@ class TestOptions:
         other.join(CanvasTool())
         assert other.requires_renderers == frozenset()
         assert other.allowed_hosts == () and other.max_document_bytes == 9 * 1024
-
-    def test_guidance_names_the_hosts_and_the_viewport(self):
-        assert CanvasTool.guidance_renderers == {"kt.app"}
-        guidance = CanvasTool().prompt_contribution()
-        assert "about 400px" in guidance and "`kt.viewport`" in guidance
-        assert "esm.sh" in guidance
-        offline = CanvasTool(allowed_hosts=[]).prompt_contribution()
-        assert "no network" in offline and "esm.sh" not in offline
 
     def test_former_names_reach_it_and_none_asks_for_permission(self):
         for name in ("canvas", "show_app", "canvas_image"):

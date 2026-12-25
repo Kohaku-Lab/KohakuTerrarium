@@ -138,10 +138,10 @@ class AgentLifecycleMixin:
         if self._session_output is not None:
             self._session_output.mark_paused(self._paused)
 
-    def keep_first_task(self, owes_answer: bool | None, failure_told: bool) -> None:
+    def keep_first_task(self, known: dict[str, bool | None]) -> None:
         """Have the session know what this creature owes its creator."""
         if self._session_output is not None:
-            self._session_output.mark_first_task(owes_answer, failure_told)
+            self._session_output.mark_first_task(known)
 
     def hold_turns(self, store: Any) -> None:
         """Queue every event until :meth:`release_turns`; ``store`` attaches later.

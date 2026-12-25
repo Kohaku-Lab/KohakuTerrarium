@@ -133,6 +133,7 @@ WORDS = {
     "Forked at event {event} → {path}\nResume with: kt resume {path}": (
         "已從事件 {event} 分支 → {path}\n用這個繼續：kt resume {path}"
     ),
+    "Not in the fork: {names}. It says why.": ("分支裡沒有：{names}。原因寫在分支裡。"),
     # /btw, /channels, /jobs
     "Use --continue, --open, or --stop with a side conversation job ID": (
         "--continue、--open 或 --stop 後面要接旁支對話的工作編號"
@@ -554,6 +555,12 @@ WORDS = {
     "Retired by {who}": "由{who}封存",
     "Paused: the user interrupted its turn": "已暫停：使用者中斷了這一輪",
     "the user": "使用者",
+    # /more, and the line of a turn that a money limit ended
+    "Go on beyond the money limit that ended the turn": "超過讓這一輪結束的金額上限，繼續做下去",
+    "The creature goes on.": "生物繼續做下去。",
+    "The money limit is not reached, so nothing was changed.": "還沒到金額上限，所以什麼都沒有改。",
+    "{command} goes on.": "{command} 可以繼續。",
+    "Stopped": "已停止",
     # /persistent and /computer
     "Persistent mode is off.": "持久模式已關閉。",
     "Persistent mode is on (for {time}).": "持久模式已開啟（已 {time}）。",

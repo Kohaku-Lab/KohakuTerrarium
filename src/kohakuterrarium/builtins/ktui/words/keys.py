@@ -719,6 +719,20 @@ WORDS = {
         "모델 서비스가 응답하지 않을 때: 지금 다시 시도",
         "wenn der Dienst eines Modells nicht antwortet: jetzt versuchen",
     ),
+    "go on with more": (
+        "加額繼續",
+        "加额继续",
+        "上限を増やして続行",
+        "한도를 늘려 계속",
+        "mit mehr weiter",
+    ),
+    "when a money limit ended the turn: go on with more": (
+        "金額上限讓這一輪結束時：加額繼續",
+        "金额上限让这一轮结束时：加额继续",
+        "金額の上限でターンが終わったとき：上限を増やして続行",
+        "금액 한도로 턴이 끝났을 때: 한도를 늘려 계속",
+        "wenn eine Geldgrenze die Runde beendet hat: mit mehr weitermachen",
+    ),
     "while the service of a model does not answer: stop trying": (
         "模型的服務沒有回應時：不再嘗試",
         "模型的服务没有回应时：不再尝试",

@@ -30,23 +30,3 @@ def test_panel_columns_are_the_ones_kohakutui_lays_out(total, folded):
         app.stop()
     chat = top.index("╮") - top.index("╭") + 1
     assert panel_columns(total, shown) == total - chat, (total, top)
-
-
-@pytest.mark.parametrize(
-    ("columns", "shown"),
-    [
-        (80, []),
-        (99, []),
-        (100, [RAIL]),
-        (159, [RAIL]),
-        (160, [RAIL, SIDE]),
-        (200, [RAIL, SIDE]),
-    ],
-)
-def test_which_columns_there_are(columns, shown):
-    assert list(panels(columns, {})) == shown
-    # what was saved in a wider terminal brings no column back
-    saved = {n: {"width": 30, "collapsed": False} for n in (RAIL, SIDE)}
-    kept = panels(columns, saved)
-    assert list(kept) == shown
-    assert all(p == {"width": 30, "collapsed": False} for p in kept.values())

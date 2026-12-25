@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Any
 
 import kohakuterrarium.studio.sessions.summary.edit as _edit
-from kohakuterrarium.session.machines.holder import TEAM_KEY
+from kohakuterrarium.session.machines.holder import name_team
 from kohakuterrarium.session.store.owners import add_owners
 from kohakuterrarium.studio.node.sessions.changing.members import rename_session
 from kohakuterrarium.studio.node.sessions.listed import show_in_lists
@@ -60,13 +60,13 @@ async def add_owner(service: Any, *, name: str, owner: str) -> None:
 
 
 @node_op("sessions.note_team")
-async def note_team(service: Any, *, name: str, members: list[Any]) -> None:
-    """Save which sessions, on which machines, are a team with this one; none if empty."""
+async def note_team(
+    service: Any, *, name: str, members: list[Any], at: float | None = None
+) -> None:
+    """Save which sessions, on which machines, are a team with this one since ``at``;
+    none if empty."""
     graph_id, store = require_open_store(service.engine, name)
-    if members:
-        await store.run(store.meta.update, {TEAM_KEY: members})
-    else:
-        await store.run(store.meta.pop, TEAM_KEY, None)
+    await store.run(name_team, store.meta, members, at)
     await show_in_lists(service.engine, graph_id)
 
 
@@ -101,6 +101,7 @@ async def fork_session(
     mutate_args: dict[str, Any] | None = None,
     fork_name: str | None = None,
     may_be_empty: bool = False,
+    moment: float | None = None,
 ) -> dict[str, Any]:
     """Fork a running session with everything it has written so far."""
     _, store = require_open_store(service.engine, name)
@@ -116,4 +117,5 @@ async def fork_session(
         name=fork_name,
         store=store,
         may_be_empty=may_be_empty,
+        moment=moment,
     )

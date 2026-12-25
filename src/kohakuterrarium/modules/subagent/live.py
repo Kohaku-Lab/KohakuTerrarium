@@ -16,7 +16,9 @@ class LiveChildrenMixin:
     def get_subagent_conversation(self, job_id: str) -> list[dict[str, Any]] | None:
         """Return conversation messages for a currently tracked task sub-agent."""
         subagent = self.get_live_subagent(job_id)
-        return subagent.conversation.to_messages() if subagent is not None else None
+        if subagent is None:
+            return None
+        return subagent.conversation.to_messages(preserve_pending_tail=True)
 
     async def send_to_subagent(
         self, content: str, *, job_id: str | None = None, name: str | None = None
