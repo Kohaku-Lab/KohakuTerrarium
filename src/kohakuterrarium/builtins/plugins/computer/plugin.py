@@ -63,7 +63,7 @@ class ComputerPlugin(BasePlugin):
 
     name = "computer"
     description = "Computer use: a creature works at a screen the user chose."
-    group = "screens"
+    listed = "screens"
     group_order = 1
     settings_at = "computer/computer-places"
 

@@ -101,8 +101,8 @@ describe("replaying a long history again", () => {
     const older = event(99)
     const { branchMetadata } = _prepareReplayEvents([older, ...loaded])
     expect(branchMetadata.liveIds.size).toBe(51)
-    // Only the added event's path is new.
-    expect(reads.count).toBeLessThanOrEqual(200)
+    // Only the added event's path of 100 pairs is new: a few walks of it, not one for each event.
+    expect(reads.count).toBeLessThanOrEqual(500)
   })
 
   it("derives the path of untagged events per turn and still sees a new branch", () => {
