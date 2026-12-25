@@ -102,7 +102,7 @@ class Asked:
     @property
     def then(self) -> str:
         """What there is besides the answer, for one that is made."""
-        return say("the rest of the making is on the page") if self.is_made else ""
+        return say("/studio has the rest of the making") if self.is_made else ""
 
     def entry(self) -> Entry:
         since = time.time() - self.asked_at if self.asked_at else None
