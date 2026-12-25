@@ -3,19 +3,21 @@
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.core.config.load import load_agent_config
+from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.skills import discover_skills
 from kohakuterrarium.skills.settings import resolve_skill_roots
 from kohakuterrarium.studio.editors.skills_state import load_state, serialize
 
 
-def skills_of(creature: Path, works_in: Path) -> list[dict[str, Any]]:
+def skills_of(
+    config: AgentConfig, creature: Path, works_in: Path
+) -> list[dict[str, Any]]:
     """Each as in the list of skills, with its text as ``body``.
 
-    They are those of a session that works in ``works_in``; of the same name the last
+    They are those of the creature with ``config`` in the folder ``creature``, in a
+    session that works in ``works_in``; of the same name the last
     one counts. ``origin`` says where one is from: package, creature, user or project.
     """
-    config = load_agent_config(creature)
     found = discover_skills(
         cwd=works_in,
         agent_path=creature,

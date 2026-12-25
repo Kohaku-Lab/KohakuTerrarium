@@ -78,6 +78,7 @@ terrarium/
 │   └── not_restored.py    warns of objects that a file cannot hold
 ├── recipe/                apply a TerrariumConfig recipe
 │   ├── loader.py  apply.py  transaction.py  identity.py  discard.py  remote.py
+│   ├── again.py           a saved graph as its recipe describes it now
 │   └── carried.py         a recipe or creature with all it names, for another machine
 ├── tools/                 the group_* tool surface
 │   ├── group.py           registration; every creature has them all

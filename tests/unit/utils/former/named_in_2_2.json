@@ -1,0 +1,424 @@
+{
+  "": [
+    "Activity",
+    "Agent",
+    "ContextSnapshot",
+    "Creature",
+    "EngineEvent",
+    "EventFilter",
+    "EventKind",
+    "FunctionTool",
+    "SessionReader",
+    "Studio",
+    "Terrarium",
+    "TextChunk",
+    "TurnEnded",
+    "browser",
+    "errors",
+    "packages",
+    "tool"
+  ],
+  "api.app": [],
+  "api.deps": [
+    "get_service"
+  ],
+  "api.ext": [
+    "current_engine",
+    "current_service",
+    "require_admin",
+    "require_user"
+  ],
+  "api.main": [],
+  "browser": [],
+  "builtins.outputs.tts": [
+    "AudioChunk",
+    "TTSConfig",
+    "TTSModule"
+  ],
+  "builtins.plugins.browser.plugin": [
+    "BrowserPlugin"
+  ],
+  "builtins.plugins.browser.reading": [
+    "read_page_for"
+  ],
+  "builtins.plugins.goal": [
+    "GoalPlugin"
+  ],
+  "builtins.plugins.ui_declarative.plugin": [
+    "attached_renderers"
+  ],
+  "builtins.tool_catalog": [
+    "get_builtin_tool"
+  ],
+  "builtins.tools.bash.bash": [
+    "BashTool",
+    "ShellTool"
+  ],
+  "builtins.tools.files.edit": [
+    "check_edit_guards",
+    "update_edit_read_state"
+  ],
+  "builtins.tools.files.glob": [
+    "GlobTool"
+  ],
+  "builtins.tools.files.grep": [
+    "GrepTool"
+  ],
+  "builtins.tools.files.multi_edit": [
+    "MultiEditTool"
+  ],
+  "builtins.tools.files.read": [
+    "ReadTool"
+  ],
+  "builtins.tools.files.tree": [
+    "TreeTool"
+  ],
+  "builtins.tools.files.write": [
+    "WriteTool"
+  ],
+  "cli": [],
+  "cli.run": [],
+  "compose": [
+    "Pure",
+    "agent",
+    "factory",
+    "pure"
+  ],
+  "core.agent": [
+    "Agent"
+  ],
+  "core.agent.history.compact": [],
+  "core.agent.mcp": [
+    "inject_mcp_tools_into_prompt"
+  ],
+  "core.agent.model": [],
+  "core.channel": [
+    "ChannelMessage"
+  ],
+  "core.config.load": [
+    "AgentConfig",
+    "load_agent_config"
+  ],
+  "core.config.types": [
+    "AgentConfig",
+    "InputConfig",
+    "OutputConfig"
+  ],
+  "core.conversation.continuation": [
+    "live_branch_path"
+  ],
+  "core.events": [
+    "EventType",
+    "TriggerEvent",
+    "create_user_input_event"
+  ],
+  "core.mcp_registry": [
+    "load_global_mcp_servers"
+  ],
+  "core.registry": [
+    "Registry"
+  ],
+  "core.termination": [
+    "TerminationContext",
+    "TerminationDecision"
+  ],
+  "core.turn": [],
+  "errors": [
+    "KTError",
+    "LLMNotConfiguredError",
+    "MCPConnectionError"
+  ],
+  "external": [
+    "ExternalCreature"
+  ],
+  "external.assembly": [
+    "ExternalCreature"
+  ],
+  "external.types": [
+    "ExternalInput",
+    "ExternalTool",
+    "ExternalToolResult"
+  ],
+  "laboratory": [],
+  "laboratory.adapters": [
+    "StudioCatalogAdapter",
+    "StudioIdentityAdapter",
+    "TerrariumBroadcastAdapter",
+    "TerrariumOutputWireAdapter"
+  ],
+  "laboratory.config": [
+    "HostConfig"
+  ],
+  "llm.anthropic.format": [
+    "KT_CONTENT_KEY",
+    "apply_delta",
+    "block_to_dict",
+    "merge_usage",
+    "normalise_started_block",
+    "ordered_blocks",
+    "prepare_messages",
+    "tool_calls_from_blocks"
+  ],
+  "llm.anthropic.images": [
+    "prepare_anthropic_images"
+  ],
+  "llm.anthropic.provider": [],
+  "llm.base": [
+    "BaseLLMProvider",
+    "ChatResponse",
+    "LLMConfig",
+    "NativeToolCall",
+    "OverflowRecoveryState",
+    "ToolSchema"
+  ],
+  "llm.codex.auth": [],
+  "llm.codex.provider": [],
+  "llm.discovery": [
+    "DiscoveredModel"
+  ],
+  "llm.message": [
+    "ContentPart",
+    "ImagePart",
+    "Message",
+    "TextPart"
+  ],
+  "llm.openai.provider": [
+    "OpenAIProvider"
+  ],
+  "llm.openai.sanitize": [
+    "strip_surrogates"
+  ],
+  "llm.profiles.api_keys": [
+    "get_api_key"
+  ],
+  "llm.profiles.backends": [],
+  "llm.profiles.resolve": [
+    "resolve_controller_llm"
+  ],
+  "llm.recovery.errors": [
+    "ErrorClass",
+    "RetryPolicy",
+    "backoff_delay",
+    "classify_openai_error"
+  ],
+  "llm.stream.replay": [
+    "ReplayFilter"
+  ],
+  "llm.stream.segments": [
+    "inject_anthropic_segments"
+  ],
+  "llm.stream.tool_progress": [
+    "ToolCallProgress"
+  ],
+  "llm.tools.build": [
+    "build_tool_schemas"
+  ],
+  "mcp": [],
+  "mcp.client": [
+    "DEFAULT_MCP_CONNECT_TIMEOUT",
+    "MCPClientManager",
+    "MCPServerConfig",
+    "MCPServerInfo",
+    "normalize_mcp_transport"
+  ],
+  "modules": [],
+  "modules.input": [
+    "BaseInputModule"
+  ],
+  "modules.input.base": [
+    "BaseInputModule",
+    "InputModule"
+  ],
+  "modules.output": [
+    "BaseOutputModule"
+  ],
+  "modules.output.base": [
+    "BaseOutputModule",
+    "OutputModule"
+  ],
+  "modules.plugin": [
+    "BasePlugin",
+    "PluginBlockError"
+  ],
+  "modules.plugin.base": [
+    "BasePlugin",
+    "PluginBlockError",
+    "PluginContext",
+    "ToolVisibility"
+  ],
+  "modules.plugin.manager.manager": [
+    "PluginManager"
+  ],
+  "modules.plugin.option_validation": [
+    "PluginOptionError",
+    "validate_plugin_options"
+  ],
+  "modules.sandbox": [],
+  "modules.subagent.base": [
+    "SubAgent"
+  ],
+  "modules.subagent.config": [
+    "ContextUpdateMode",
+    "OutputTarget",
+    "SubAgentConfig"
+  ],
+  "modules.tool": [],
+  "modules.tool.base": [
+    "BaseTool",
+    "ExecutionMode",
+    "ToolConfig",
+    "ToolContext",
+    "ToolResult",
+    "resolve_tool_path"
+  ],
+  "modules.tool.function": [],
+  "modules.tool.media_policy": [
+    "MediaPolicy"
+  ],
+  "modules.tool.origin": [
+    "ToolOrigin"
+  ],
+  "modules.trigger": [
+    "BaseTrigger"
+  ],
+  "modules.trigger.base": [
+    "BaseTrigger"
+  ],
+  "modules.trigger.callable": [
+    "CallableTriggerTool"
+  ],
+  "modules.ui_owner": [
+    "OwnerArgumentError",
+    "OwnerForbiddenError",
+    "UIOwnerMixin"
+  ],
+  "modules.user_command.base": [
+    "BaseUserCommand",
+    "CommandLayer",
+    "UserCommandContext",
+    "UserCommandResult",
+    "ui_select"
+  ],
+  "packages": [
+    "ensure"
+  ],
+  "packages.locations": [
+    "packages_dir"
+  ],
+  "prompt.skill_loader": [
+    "parse_frontmatter"
+  ],
+  "serving.web": [],
+  "session.memory": [],
+  "session.memory.embedding": [
+    "create_embedder"
+  ],
+  "session.memory.index": [
+    "SessionMemory"
+  ],
+  "session.memory.source_events": [
+    "sourced_events"
+  ],
+  "session.readonly.reader": [],
+  "session.resume.images": [],
+  "session.store": [
+    "SessionStore"
+  ],
+  "session.sync": [
+    "SessionMirrorWriter"
+  ],
+  "skills.discovery": [
+    "load_skill_from_path"
+  ],
+  "studio": [],
+  "studio.deploy": [
+    "deploy_creature_to_node"
+  ],
+  "studio.identity.drive_settings.settings": [],
+  "studio.identity.mcp.servers": [
+    "find_server",
+    "load_servers",
+    "mcp_config_path"
+  ],
+  "studio.persistence.session_index": [
+    "get_session_index_default"
+  ],
+  "terrarium": [
+    "MultiNodeTerrariumService",
+    "Terrarium",
+    "host_resources_allowed"
+  ],
+  "terrarium.channels.channels": [
+    "TERRARIUM_ENGINE_KEY"
+  ],
+  "terrarium.config": [
+    "load_terrarium_config"
+  ],
+  "terrarium.creature.host": [
+    "Creature"
+  ],
+  "terrarium.drive.config": [
+    "DriveRuntimeConfig",
+    "default_registrations"
+  ],
+  "terrarium.drive.goal": [
+    "GoalDriveRegistration"
+  ],
+  "terrarium.drive.models": [
+    "ActorRef",
+    "DriveStatus"
+  ],
+  "terrarium.drive.registration.options": [
+    "apply_registration_wake_policy"
+  ],
+  "terrarium.drive.requests": [
+    "CreateDriveRequest",
+    "DrivePatch"
+  ],
+  "terrarium.engine.engine": [],
+  "terrarium.events": [],
+  "terrarium.root": [
+    "assign_root_to"
+  ],
+  "terrarium.service.service": [
+    "LocalTerrariumService",
+    "TerrariumService"
+  ],
+  "terrarium.session.autosession": [
+    "default_session_dir"
+  ],
+  "testing": [
+    "EventRecorder",
+    "OutputRecorder",
+    "RecordedEvent",
+    "ScriptEntry",
+    "ScriptedLLM",
+    "TestAgentBuilder"
+  ],
+  "testing.agent": [
+    "TestAgentBuilder"
+  ],
+  "testing.external": [
+    "ScriptedExternalCreature"
+  ],
+  "testing.llm": [
+    "ScriptEntry",
+    "ScriptedLLM"
+  ],
+  "testing.llm_seam": [],
+  "utils.config_dir": [
+    "config_dir",
+    "config_subdir"
+  ],
+  "utils.env_interp": [
+    "ENV_VAR_PATTERN",
+    "interpolate_env_vars"
+  ],
+  "utils.file.guard": [
+    "FileReadState"
+  ],
+  "utils.logging": [
+    "get_logger"
+  ],
+  "validate": []
+}

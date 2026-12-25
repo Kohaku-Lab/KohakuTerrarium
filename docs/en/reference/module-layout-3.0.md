@@ -12,8 +12,9 @@ Release 3.0 sorts `src/kohakuterrarium/` by layers: a package imports its own
 layer and those below it ([dependency graph](../dev/dependency-graph.md)). Three
 packages are new: `terminal/` (the interfaces in a terminal), `machines/` (what
 runs at both ends of the line between machines) and `hosting/` (KT on this
-computer). There are no compatibility shims: an old path raises
-`ModuleNotFoundError`.
+computer). A module of 2.2 that is somewhere
+else is still found by its old path: the import gives the very same thing, and
+the log names the new path once. Change it when you next work on the package.
 
 ## What stays
 
@@ -24,8 +25,8 @@ What packages are written against keeps its path: `modules.*`,
 `utils.refusal`, `testing.*`, and everything that `kohakuterrarium` itself
 exports.
 
-Saved sessions, drives and settings name no module that moved. Only a config of
-your own that names a class of KT with `module:` can need a new path.
+Saved sessions, drives and settings name no module that moved. A config of
+your own that names a class of KT with `module:` works with the old path too.
 
 ## Paths that changed
 
@@ -34,30 +35,28 @@ your own that names a class of KT with `module:` can need a new path.
 | `builtins.cli_rich`, `builtins.tui`, `builtins.ktui` | `terminal.rich`, `terminal.textual`, `terminal.ktui` |
 | `terrarium.engine.cli` | `terminal.launch` |
 | `cli.select`, `cli.picker` | `terminal.select` |
-| `laboratory.adapters`, `laboratory.node` | `machines.answers`, `machines.node` |
-| `serving.at_login`, `serving.tunnel`, `serving.process_metrics` | `hosting.at_login`, `hosting.tunnel`, `hosting.process_metrics` |
-| `cli.installs`, `cli.shims`, `cli.version` | `hosting.installs.installs`, `hosting.installs.shims`, `hosting.installs.version` |
+| `laboratory.adapters` | `machines.answers` |
+| `serving.process_metrics` | `hosting.process_metrics` |
+| `cli.shims`, `cli.version` | `hosting.installs.shims`, `hosting.installs.version` |
 | `core.conversation.{continuation,media,snapshot,source}` | `session.conversation.*` |
 | `core.agent.history.message_history` | `session.conversation.message_history` |
-| `core.agent.history.settings` | `core.config.settings` |
 | `core.mcp_registry` | `core.config.mcp_servers` |
-| `core.{event_inbox,pending_input,ways}` | `core.incoming.{inbox,pending,ways}` |
-| `core.outage` | `core.recovery.outage` |
+| `core.{event_inbox,pending_input}` | `core.incoming.{inbox,pending}` |
 | `llm.tools.build` | `core.tools.schemas` |
 | `session.store.records.artifacts` | `llm.media.stored` |
 | `terrarium.creature.host_resources`, `terrarium.creature.ids` | `core.host_resources`, `session.creature_ids` |
 | `builtins.plugins.goal` | `terrarium.drive.goal_plugin` |
 | `builtins.tools.send_message` | `terrarium.tools.send_message` |
-| `builtins.user_commands.{drives,spawn,unsent}` | `terrarium.commands.{drives,spawn,unsent}` |
+| `builtins.user_commands.{drives,spawn}` | `terrarium.commands.{drives,spawn}` |
 | `studio.sessions.drives.drives` | `terrarium.drive.service.calls` |
-| `studio.persistence.{artifacts,resume,teams}` | `studio.persistence.artifacts.folder`, `.resume.resume`, `.teams.teams` |
-| `utils.{text,language,template}` | `utils.wording.{carried,language,template}` |
-| `utils.{clock,timeouts}` | `utils.timing.{clock,timeouts}` |
-| `utils.{process_identity,process_job,interpreter}` | `utils.process.{identity,job,interpreter}` |
-| `utils.{host_api,lan_address,local_port}` | `utils.network.{host_api,lan_address,local_port}` |
+| `studio.persistence.{artifacts,resume}` | `studio.persistence.artifacts.folder`, `.resume.resume` |
+| `utils.timeouts`, `utils.interpreter` | `utils.timing.timeouts`, `utils.process.interpreter` |
+| `modules.sandbox.host_api` | `utils.network.host_api` |
 
-All paths are relative to `kohakuterrarium`. For anything else, search for the
-name of the class or function below `src/kohakuterrarium/`.
+All paths are relative to `kohakuterrarium`. The whole table is
+[`utils/former/places.json`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/src/kohakuterrarium/utils/former/places.json).
+For anything that is not in it, search for the name of the class or function
+below `src/kohakuterrarium/`.
 
 A package for 3.0 says so with `framework: ">=3.0.0,<4.0.0"` in `kohaku.yaml` and
 `kohakuterrarium>=3.0.0` in its dependencies.
