@@ -163,7 +163,14 @@ class SchedulerTrigger(BaseTrigger):
         # for the small corrections that every computer makes.
         if self._since - now > (_DAY_S if self.daily_at else 60):
             self._since = now
-        at = self._time_after(self._since)
+        return self._first_after(self._since)
+
+    def next_at(self) -> float | None:
+        return self._first_after(max(self._since, self.clock.now()))
+
+    def _first_after(self, moment: float) -> float:
+        """The first time of the schedule after ``moment``, on one of its days."""
+        at = self._time_after(moment)
         while self.days and not falls_on(day := _day_of(at), self.days):
             while not falls_on(day, self.days):
                 day += timedelta(days=1)
