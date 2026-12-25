@@ -22,7 +22,7 @@ tags:
 3. **伺服器有一份清單。** `GET /api/sessions/open` 為每個工作階段給出 `waiting`、`asks`、`questions`、
    `stopped_drives`，以及總數 `to_decide`。KT 外面的 agent 不在任何工作階段裡問的，在 `GET /api/symbionts`。一個問題在各處的
    id 都一樣。
-4. **`/ws/changes` 說它變了**（`open_sessions`、`symbionts`），一秒最多兩次。沒有引擎事件的（共生體的問題、在睡著的
+4. **`/ws/changes` 說它變了**（`open_sessions`、`symbionts`），一秒最多兩次。沒有引擎事件的（共生者的問題、在睡著的
    工作階段裡回絕的問題）用 `tell_asked(service)` 說。
 
 用戶端聽到了才讀清單；只有連不上時，才按自己的節拍讀。
