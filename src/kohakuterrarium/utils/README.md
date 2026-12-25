@@ -17,6 +17,7 @@ tasks and blocking calls.
 | `loop_steps.py` | `part`, `in_steps`, `run_step`: which tool, hook or other part from outside KT has the event loop now, and for how long |
 | `secrets.py` | `mask_secrets`, `find_secret`, `hide_logins`: keys, passwords and the login of an address in text that is stored or shown |
 | `text.py` | `clean_text`, `clean_values`: text that UTF-8 can hold; `says_yes`: a yes or no that a model wrote as text; `fault_text`: what an exception says |
+| `browser_page.py` | `shown_in_browser`: opens a page in the person's browser, whose own messages stay out of the terminal |
 | `stdin_line.py` | `next_line`: one line of stdin; a read that nobody waits for any more never holds the process, and its line goes to the next caller |
 | `switches.py` | `Switch`, `unread`: every environment variable of KT that takes a word, a yes or no or a number, how it is read, and which values nobody knows |
 | `clock.py` | `Clock`: waits for a time of day, and notices a computer that slept or a clock that was changed; its double is `testing/clock.py` |

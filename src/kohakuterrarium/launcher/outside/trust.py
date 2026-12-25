@@ -27,6 +27,20 @@ def named_file() -> str:
     return _named("SSL_CERT_FILE")
 
 
+def unusable_file() -> str:
+    """Why no certificate can come from the file that the user named, or ``""``."""
+    file = named_file()
+    if not file:
+        return ""
+    if not os.path.isfile(file):
+        return f"SSL_CERT_FILE names a file that is not there: {file}"
+    try:
+        ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT).load_verify_locations(file)
+    except (OSError, ssl.SSLError):
+        return f"SSL_CERT_FILE names a file without a certificate in PEM form: {file}"
+    return ""
+
+
 def _named(variable: str) -> str:
     marker = _BY_CONDA.format(name=variable.removeprefix("SSL_"))
     return "" if os.environ.get(marker) else os.environ.get(variable, "")
@@ -108,4 +122,10 @@ def trust_as_the_system_does() -> None:
     ssl._create_default_https_context = _default_context
 
 
-__all__ = ["named_file", "system_file", "trust_as_the_system_does", "trusted"]
+__all__ = [
+    "named_file",
+    "system_file",
+    "trust_as_the_system_does",
+    "trusted",
+    "unusable_file",
+]

@@ -9,7 +9,6 @@ import subprocess
 import sys
 import threading
 import time
-import webbrowser
 from pathlib import Path
 from typing import Any
 
@@ -30,6 +29,7 @@ from kohakuterrarium.serving.desktop.webview_probe import (
     native_window_available,
 )
 from kohakuterrarium.serving.ending import END_SECONDS
+from kohakuterrarium.utils.browser_page import shown_in_browser
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.desktop_launch import (
     LAUNCH_ENV,
@@ -169,7 +169,7 @@ def _set_icon_macos(icon_path: Path) -> None:
 def _open_in_browser(port: int, log_level: str, terminal: Any = None) -> None:
     """Serve the app and open it in the default browser (no native webview)."""
     print(INSTALL_HINT, file=sys.stderr)
-    threading.Timer(2.0, webbrowser.open, args=(home_url(port),)).start()
+    threading.Timer(2.0, shown_in_browser, args=(home_url(port),)).start()
     web = importlib.import_module("kohakuterrarium.serving.web")
     web.run_web_server(
         host="127.0.0.1",
