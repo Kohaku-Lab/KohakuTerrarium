@@ -64,6 +64,8 @@ export const useAuthStore = defineStore("auth", {
     statusByHost: {},
     /** What a host without an administrator says per host: ``"make"`` one here, or ``"ask"``. */
     firstAdminByHost: {},
+    /** What each host calls itself. */
+    nameByHost: {},
     /** Host → true once this page could use it. */
     openedByHost: {},
     /** Pending host-token prompt: { promise, resolve, reject, hostKey } while
@@ -94,6 +96,11 @@ export const useAuthStore = defineStore("auth", {
     _activeKey() {
       const hosts = useHostsStore()
       return hosts.activeHostId || "_same_origin"
+    },
+
+    /** What the active host calls itself, ``""`` until it has said so. */
+    hostName() {
+      return this.nameByHost[this._activeKey] || ""
     },
 
     /** Capabilities for the active host — defaults if not yet
@@ -199,6 +206,7 @@ export const useAuthStore = defineStore("auth", {
         [key]: answer.capabilities || this.capabilitiesByHost[key] || _defaultCapabilities(),
       }
       this.firstAdminByHost = { ...this.firstAdminByHost, [key]: answer.firstAdmin || "" }
+      if (answer.name) this.nameByHost = { ...this.nameByHost, [key]: answer.name }
       if (answer.user !== undefined) this._keepUser(hosts.activeHost, answer.user)
       this._setStatus(key, answer.status)
       this.ready = true

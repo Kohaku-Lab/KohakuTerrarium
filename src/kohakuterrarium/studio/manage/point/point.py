@@ -25,6 +25,7 @@ from kohakuterrarium.studio.manage.point.controls import (
 )
 from kohakuterrarium.studio.manage.point.pages import Guide, Page, pages_of
 from kohakuterrarium.studio.setup.readiness import usable_model
+from kohakuterrarium.utils.platform.mobile_sandbox import is_mobile_profile
 
 STEPS = 20
 TEXT = 300
@@ -306,6 +307,8 @@ async def _teach(here: Here, name: str) -> Outcome:
 
 def _has_lesson(here: Here, lesson: Lesson) -> bool:
     if lesson.needs == "host" and not here.runs_host:
+        return False
+    if lesson.needs == "app" and not is_mobile_profile():
         return False
     return all(_is_there(here, control_of(s["control"])) for s in lesson.steps[:1])
 

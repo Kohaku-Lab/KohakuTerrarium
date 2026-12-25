@@ -9,7 +9,7 @@
       </span>
       <span v-if="active" class="i-carbon-checkmark-filled kt-text-title shrink-0 text-iolite dark:text-iolite-light" role="img" :aria-label="t('hosts.active')" />
     </button>
-    <button type="button" class="w-12 shrink-0 flex items-center justify-center bg-transparent border-none text-warm-500 hover:text-iolite dark:hover:text-iolite-light" :title="t('hosts.edit')" :aria-label="`${t('hosts.edit')}: ${hostName(host)}`" data-test="host-edit" @click="$emit('edit')"><span class="i-carbon-settings-adjust kt-text-title" /></button>
+    <button v-if="!host.answer" type="button" class="w-12 shrink-0 flex items-center justify-center bg-transparent border-none text-warm-500 hover:text-iolite dark:hover:text-iolite-light" :title="t('hosts.edit')" :aria-label="`${t('hosts.edit')}: ${hostName(host)}`" data-test="host-edit" @click="$emit('edit')"><span class="i-carbon-settings-adjust kt-text-title" /></button>
   </li>
 </template>
 
@@ -20,7 +20,7 @@ import { useHostWords } from "@/features/accounts/hosts/hostWords"
 import { shownAddress } from "@/platform/hosts/address"
 import { useI18n } from "@/platform/i18n/i18n"
 
-/** One server: its name, its address, how it answers and who is logged in. A tap uses it. */
+/** One server: its name, its address, how it answers and who is logged in. A tap uses it. One that brings its own `answer` has no settings here. */
 const props = defineProps({
   host: { type: Object, required: true },
   answer: { type: Object, default: null },

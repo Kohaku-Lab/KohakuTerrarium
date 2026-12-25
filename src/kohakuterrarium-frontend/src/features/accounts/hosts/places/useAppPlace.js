@@ -1,0 +1,76 @@
+/** Keeps the app of a phone and this page agreed about the computers the user has. */
+
+import { ref, watch } from "vue"
+
+import {
+  appPlace,
+  forgetComputer,
+  inPhoneApp,
+  onThisPhone,
+  openThisPhone,
+  tellComputerName,
+} from "@/platform/device/phoneApp"
+import { useAuthStore } from "@/platform/hosts/auth"
+import { useHostsStore } from "@/platform/hosts/hosts"
+
+/** The computer this phone wanted to show and could not, as `{ url, name }`; null for none. */
+export const lostComputer = ref(null)
+
+const CHOSEN = "kt.place.phone"
+
+function wasChosen() {
+  try {
+    return localStorage.getItem(CHOSEN) !== null
+  } catch {
+    return false
+  }
+}
+
+/** Whether the user has said on this phone that KT runs here. */
+export const phoneChosen = ref(wasChosen())
+
+export function choosePhone() {
+  phoneChosen.value = true
+  try {
+    localStorage.setItem(CHOSEN, "1")
+  } catch {
+    // It is asked again at the next start.
+  }
+}
+
+/** The saved computers that open at their own page. */
+export const computersOf = (hosts) => hosts.hosts.filter((host) => host.ownPage)
+
+/**
+ * The computer that was open last joins the list of the phone once it has said its name:
+ * one that never let this phone in is not kept.
+ */
+function keepComputer() {
+  const hosts = useHostsStore()
+  const { computer: url, name, lost } = appPlace()
+  if (!url) return
+  const saved = hosts.hosts.find((host) => host.url === url)
+  if (!saved && name) hosts.addHost({ name, url, ownPage: true })
+  if (lost) lostComputer.value = { url, name: saved?.name || name || url }
+}
+
+/** For the page as a whole, once. */
+export function useAppPlace() {
+  if (!inPhoneApp()) return
+  if (onThisPhone()) return keepComputer()
+  const auth = useAuthStore()
+  watch(() => auth.hostName, tellComputerName, { immediate: true })
+}
+
+/** The user goes on with the KT of this phone although a computer was wanted. */
+export function stayOnPhone() {
+  lostComputer.value = null
+  choosePhone()
+  openThisPhone()
+}
+
+/** Take a computer out of the list. */
+export function removeComputer(host) {
+  useHostsStore().removeHost(host.id)
+  forgetComputer(host.url)
+}

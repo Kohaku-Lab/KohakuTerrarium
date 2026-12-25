@@ -35,10 +35,8 @@ def find_programs() -> list[Source]:
 
 
 def _program(program: Program) -> Source:
-    if is_mobile_profile():
-        detail = ELSEWHERE
-    elif shutil.which(program.command) is None:
-        detail = "absent"
+    if shutil.which(program.command) is None:
+        detail = ELSEWHERE if is_mobile_profile() else "absent"
     else:
         detail = {True: "detail", None: "unknown", False: "signed_out"}[
             signed_in(program)

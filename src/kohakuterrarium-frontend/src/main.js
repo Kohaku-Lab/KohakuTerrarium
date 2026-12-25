@@ -44,6 +44,7 @@ import { loadLaterIcons } from "@/platform/pageVersion/laterIcons"
 import { loadView, prefetchViews } from "@/platform/pageVersion/lazyView"
 import { watchPageVersion } from "@/platform/pageVersion/pageVersion"
 import { watchTyping } from "@/platform/pageVersion/unsavedWork"
+import { takeShow } from "@/platform/device/phoneApp"
 import { installHeardParts } from "@/platform/device/heardParts"
 import { installLayers } from "@/platform/keyboard/focus/layers"
 import { installRegions } from "@/platform/keyboard/focus/regions"
@@ -67,6 +68,7 @@ meetBrowser()
 const invitation = takeInvitation()
 takeConnectLink()
 const place = takePlace()
+const show = takeShow()
 
 const router = createRouter({ history: createWebHistory(), routes: ADDRESSES })
 router.beforeEach((to) => (isRetired(to.path) ? "/" : undefined))
@@ -104,7 +106,7 @@ async function bootstrap() {
   const pinia = createPinia()
   const app = createApp(
     root.default,
-    overlayKey ? { overlayKey } : popoutScope ? { scope: popoutScope } : { place },
+    overlayKey ? { overlayKey } : popoutScope ? { scope: popoutScope } : { place, show },
   )
 
   app.use(pinia)
