@@ -16,14 +16,19 @@ const say = (module, locale) =>
 
 describe("module settings translations", () => {
   it("covers every new message in every supported language with matching placeholders", () => {
+    // Words that follow a number are a function of what they name.
+    const named = new Proxy({}, { get: (_, name) => `{${String(name)}}` })
+    const written = (message) => (typeof message === "function" ? message(named) : message)
     const placeholders = (value) =>
       [...value.matchAll(/\{(\w+)\}/g)].map((match) => match[1]).sort()
     for (const locale of SUPPORTED_LOCALES) {
       expect(Object.keys(strings[locale]).sort()).toEqual(Object.keys(strings.en).sort())
       for (const [key, message] of Object.entries(strings[locale])) {
-        expect(typeof message, `${locale}/${key}`).toBe("string")
-        expect(message.trim(), `${locale}/${key}`).not.toBe("")
-        expect(placeholders(message), `${locale}/${key}`).toEqual(placeholders(strings.en[key]))
+        const text = written(message)
+        expect(text.trim(), `${locale}/${key}`).not.toBe("")
+        expect(placeholders(text), `${locale}/${key}`).toEqual(
+          placeholders(written(strings.en[key])),
+        )
         expect(translate(locale, key), `${locale}/${key}`).not.toBe(key)
       }
     }

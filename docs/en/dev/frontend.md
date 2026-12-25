@@ -238,7 +238,7 @@ A round pill (`chip-warm`, `gem-badge`) is a label that nobody presses.
 ## One picture, large
 
 Every place that shows one picture large lets the user look into it in the same way: wheel, pinch, click,
-double tap, drag and keys are in `platform/pictures/pictureZoom.js`. A panel uses
+double tap, drag and keys are in `platform/links/pictureZoom.js`. A panel uses
 `features/pictures/PictureView.vue`; over the whole page it is `openImageLightbox()` of
 `platform/links/imageLightbox.js`. A field for an answer in words is `features/questions/AnswerField.vue`.
 

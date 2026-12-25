@@ -209,7 +209,7 @@ python scripts/page_lines/measure.py http://127.0.0.1:8001 --size 390 --click "[
 
 ## 放大看一張圖片
 
-凡是把一張圖片放大顯示的地方，看法都一樣：滾輪、雙指、點一下、點兩下、拖曳和按鍵都在 `platform/pictures/pictureZoom.js`。面板裡用 `features/pictures/PictureView.vue`；蓋在整頁上面的是 `platform/links/imageLightbox.js` 的 `openImageLightbox()`。用文字回答的輸入框是 `features/questions/AnswerField.vue`。
+凡是把一張圖片放大顯示的地方，看法都一樣：滾輪、雙指、點一下、點兩下、拖曳和按鍵都在 `platform/links/pictureZoom.js`。面板裡用 `features/pictures/PictureView.vue`；蓋在整頁上面的是 `platform/links/imageLightbox.js` 的 `openImageLightbox()`。用文字回答的輸入框是 `features/questions/AnswerField.vue`。
 
 ## WebSocket 協定
 

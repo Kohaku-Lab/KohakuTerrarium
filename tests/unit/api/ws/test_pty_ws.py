@@ -62,7 +62,11 @@ class _Service:
     def __init__(self, stream=None, error=None):
         self._infos = [
             SimpleNamespace(
-                creature_id=f"{name}_1", name=name, graph_id=graph, is_privileged=False
+                creature_id=f"{name}_1",
+                name=name,
+                config_name=name,
+                graph_id=graph,
+                is_privileged=False,
             )
             for name, graph in (("bob", "g2"), ("alice", "g1"))
         ]

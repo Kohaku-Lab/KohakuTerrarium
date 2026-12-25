@@ -3,7 +3,7 @@ import { wholePicture } from "@/platform/links/smallPicture"
 import { windowOpened } from "@/platform/navigation/windowBack"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { translate } from "@/platform/i18n/i18n"
-import { ownSizeOf, pictureZoom } from "@/platform/pictures/pictureZoom"
+import { ownSizeOf, pictureZoom } from "@/platform/links/pictureZoom"
 
 const LIGHTBOX_ATTR = "data-kt-image-lightbox"
 const DRAWING_PAD = 16
@@ -93,7 +93,7 @@ function sizeButtons(zoom) {
 /**
  * Show `picture` over the app in a full-window viewer with Save and Close; Escape,
  * a click beside it or Back closes it. It is looked into as every picture is
- * (`platform/pictures/pictureZoom.js`); `ownSize()` is its size at 100 %, `large` begins with
+ * (`platform/links/pictureZoom.js`); `ownSize()` is its size at 100 %, `large` begins with
  * that. Returns the close function.
  */
 function openViewer(picture, { ownSize, onSave, large = false, hasPoints = true }) {

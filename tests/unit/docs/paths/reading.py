@@ -27,7 +27,7 @@ _LEFT_OUT = re.compile(
 )
 # Made by a build or by a KT that runs, so that no file of the repository is it.
 MADE = re.compile(
-    r"(src/kohakuterrarium/)?web_dist/|build/|bin/manifest\.json|runtime/"
+    r"(src/kohakuterrarium/)?web_dist/|build/|bin/(manifest|licences)\.json|runtime/"
     r"|mirror/|users/carried_over\.json|kept/running\.json|run/output\.json"
     r"|static_dir/|remote-access/|computer/(desks|seat|android/phones)/|prompts/|temp/"
 )

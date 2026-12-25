@@ -60,7 +60,7 @@
 import { computed, nextTick, ref, watch } from "vue"
 
 import { buildMessageParts, formatBytes } from "./chatAttachments.js"
-import { shouldSendOnEnter } from "./chatInput.js"
+import { shouldSendOnEnter } from "../../../platform/keyboard/sendOnEnter.js"
 import { useGivenFiles } from "./useGivenFiles.js"
 import { fitToText } from "../../../platform/keyboard/fitToText.js"
 import "./chat-composer.css"

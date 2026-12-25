@@ -21,11 +21,11 @@ import { onBeforeUnmount, onMounted, reactive, ref, watch } from "vue"
 
 import { useI18n } from "@/platform/i18n/i18n"
 import { wholePicture } from "@/platform/links/smallPicture"
-import { ownSizeOf, pictureZoom } from "@/platform/pictures/pictureZoom"
+import { ownSizeOf, pictureZoom } from "@/platform/links/pictureZoom"
 
 /**
  * One picture as large as there is room, and larger by wheel, pinch, click or key
- * (`platform/pictures/pictureZoom.js`). A `drawing` has no size of its own to speak of and is
+ * (`platform/links/pictureZoom.js`). A `drawing` has no size of its own to speak of and is
  * shown large. What the slot holds lies over the picture and grows with it. While `markable`
  * a drag and a click are left to the slot's owner. Another picture of the same size keeps the place;
  * attributes go to the `<img>`.

@@ -8,7 +8,7 @@
 <script setup>
 import { nextTick, onMounted, ref, watch } from "vue"
 
-import { shouldSendOnEnter } from "@/features/chat/composer/chatInput"
+import { shouldSendOnEnter } from "@/platform/keyboard/sendOnEnter"
 import { useShellKind } from "@/platform/device/useShellKind"
 import { useI18n } from "@/platform/i18n/i18n"
 import { fitToText } from "@/platform/keyboard/fitToText"
