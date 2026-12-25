@@ -41,7 +41,7 @@ class Before:
     def keep(self) -> str:
         """Hold the files as they are now; the answer is their state.
 
-        A config that cannot be read is nothing to compare with: then nothing is kept,
+        A config that cannot be read is nothing to compare with: then nothing is held,
         and the answer is "".
         """
         try:
