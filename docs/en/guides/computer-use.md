@@ -87,6 +87,8 @@ the programs are downloaded after you accept it.
 - **Speed:** the emulator needs the virtualization of the processor. On Windows that is
   the feature *Windows Hypervisor Platform*, which works beside Hyper-V, WSL and Docker;
   on Linux it is `/dev/kvm`. The page says what is missing.
+- **Without an effect:** when nothing on the phone has changed after it typed or pressed a
+  key, the creature is told so, as on a desktop.
 - **Your own phone** is not used, also when it is connected to the computer. The phones
   have an ADB server of their own.
 - **Files:** the project folder is not in the phone. A creature that has a terminal gets
@@ -259,6 +261,12 @@ well.
 
 In a setup with several machines the page has a choice of the machine; each has
 places of its own.
+
+### Sound and video
+
+A creature does not listen to a desktop while it works. It saves or records what it made as a file, into
+`/work` on a Linux desktop, and opens it with `read`: a model that hears gets the sound, any other its
+loudness and peak. See [Give a creature files](giving-files.md#sound-and-video).
 
 ### For one creature only
 

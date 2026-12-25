@@ -73,6 +73,7 @@ class Keys:
             working=entry.view.name if working else "",
             command=command.title if command else "",
             outage=not on_channel and bool(entry.view.outage),
+            converter=not on_channel and shell.converter.is_wanted(entry),
             chats=len(chrome.conversations()),
             waiting=shell.interactions.answerable,
             stopped=len(shell.elsewhere.stopped()),

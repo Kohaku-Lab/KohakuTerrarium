@@ -10,13 +10,10 @@ from kohakuterrarium.browser.program.chromium import (
     playwrights_own,
 )
 from kohakuterrarium.browser.program.installed import CHANNELS, program_of
-from kohakuterrarium.browser.program.playwright import (
-    PlaywrightFiles,
-    system,
-    wheels_here,
-)
+from kohakuterrarium.browser.program.playwright import PlaywrightFiles, wheels_here
 from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.fetching.once import Report, SetUp
+from kohakuterrarium.utils.fetching.wheels import system
 
 READY, SETTING_UP = "ready", "setting_up"
 CAN_SET_UP, NOT_HERE = "can_set_up", "not_here"

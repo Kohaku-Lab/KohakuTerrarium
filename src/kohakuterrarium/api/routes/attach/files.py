@@ -22,7 +22,7 @@ from kohakuterrarium.api.deps import get_service_factory
 from kohakuterrarium.api.file_answer import file_answer
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.schemas import FileDelete, FileMkdir, FileRename, FileWrite
-from kohakuterrarium.errors import InvalidRequestError
+from kohakuterrarium.errors import InvalidRequestError, WorkspaceFileError
 from kohakuterrarium.studio.attach.workspace import files as workspace_files
 from kohakuterrarium.studio.attach.workspace import scoped as scoped_files
 from kohakuterrarium.studio.attach.workspace.machine import NodeFiles
@@ -206,9 +206,10 @@ async def read_file_raw(
 ):
     """Serve a file's bytes with its media type; how ``file://`` media loads.
 
-    ``session`` and ``creature`` name the reader as in :func:`read_file`; then only a ``download`` may be larger than what a page shows. ``conversation`` and
-    ``speaker`` name the session and creature that show the file, so that it is read
-    on their machine.
+    ``session`` and ``creature`` name the reader as in :func:`read_file`; then only a
+    ``download`` may be larger than what a page shows, and what is not there comes from
+    what the session brought along. ``conversation`` and ``speaker`` name the session and
+    creature that show the file, so that it is read on their machine.
     """
     if conversation:
         return file_answer(
@@ -216,15 +217,20 @@ async def read_file_raw(
         )
     if not _is_scoped(session, creature):
         return file_answer(await files.open(path), request.headers)
-    source = await scoped_files.open_file(
-        service(),
-        session,
-        creature,
-        path,
-        limit=None if download else scoped_files.MAX_SHOWN_BYTES,
-        private_closed=not paths.everything,
-        here=paths.places(),
-    )
+    try:
+        source = await scoped_files.open_file(
+            service(),
+            session,
+            creature,
+            path,
+            limit=None if download else scoped_files.MAX_SHOWN_BYTES,
+            private_closed=not paths.everything,
+            here=paths.places(),
+        )
+    except WorkspaceFileError:
+        source = await media.kept(session, path)
+        if source is None:
+            raise
     return file_answer(source, request.headers)
 
 

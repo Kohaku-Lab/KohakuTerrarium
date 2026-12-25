@@ -488,12 +488,17 @@ class SandboxPlugin(BasePlugin):
         """What this sandbox does not hold back, for the pages that show it."""
         if not self._enabled:
             return []
+        if self._audit:
+            return [{"what": "audit", "names": [], "first": True}]
         profile = self._profile
         return gaps_of(
             self._context.host_agent if self._context is not None else None,
             commands=profile.syscall != "pure"
-            and not (profile.syscall == "fs" and profile.fs_write == "deny"),
+            and not (profile.syscall == "fs" and profile.fs_write == "deny")
+            and not (self._os_enforce == "require" and confinement_backend() is None),
             writes_free=self.leaves_commands_free(),
+            reads=profile.fs_read == "broad",
+            hosts=not self.judges_hosts(),
         )
 
     def _confine(

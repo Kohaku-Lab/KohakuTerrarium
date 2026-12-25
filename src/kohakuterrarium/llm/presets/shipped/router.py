@@ -261,6 +261,41 @@ KEPT |= {
     )
 }
 
+# What OpenRouter lists for a model beside text, where that is more than pictures.
+_TAKES = {
+    "image audio video": (
+        "google/gemini-3.5-flash-lite",
+        "google/gemini-3.6-flash",
+        "google/gemini-3.8-flash",
+        "google/gemini-4-carbon",
+        "google/gemini-4-hydrogen",
+        "google/gemini-4-neon",
+        "google/gemini-helium",
+        "meta/muse-ember",
+        "meta/muse-ember-1.1",
+        "xiaomi/mimo-v2.6-flash",
+        "xiaomi/mimo-v2.6-pro",
+    ),
+    "image video": (
+        "google/gemma-4-26b-a4b-it",
+        "google/gemma-4-31b-it",
+        "minimax/minimax-m3",
+        "minimax/minimax-m3.1-flash",
+        "minimax/minimax-m4",
+        "moonshotai/kimi-k3.1-pro",
+        "qwen/qwen3.8-flash",
+        "qwen/qwen3.8-max-0902",
+        "qwen/qwen4-max",
+        "z-ai/glm-5.3-flash",
+        "z-ai/glm-5.4",
+    ),
+    "image audio": ("openai/gpt-6.3-astra",),
+}
+
 OPENROUTER: Shelf = {**OFFERED, **KEPT}
+for _kinds, _models in _TAKES.items():
+    for _body in OPENROUTER.values():
+        if _body["model"] in _models:
+            _body["takes"] = _kinds.split()
 
 __all__ = ["OPENROUTER"]

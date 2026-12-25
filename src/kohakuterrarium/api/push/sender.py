@@ -9,6 +9,7 @@ from kohakuterrarium.api.push.devices import PushDevice
 from kohakuterrarium.api.push.keys import PushKeys
 from kohakuterrarium.utils.deferred import deferred, deferred_module
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.outside.clients import async_client
 
 logger = get_logger(__name__)
 
@@ -89,7 +90,7 @@ class PushSender:
             **({"Topic": topic} if topic else {}),
         }
         try:
-            async with httpx.AsyncClient(timeout=TIMEOUT) as http:
+            async with async_client(timeout=TIMEOUT) as http:
                 response = await http.post(content=body, **request)
             answer = _read(response, same_key=same_key)
         except httpx.HTTPError as exc:

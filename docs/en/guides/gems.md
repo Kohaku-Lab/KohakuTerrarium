@@ -76,7 +76,8 @@ decides the usual times:
 It also wakes when
 
 - a session it started, or chose to watch, ends its turn, fails or asks something;
-- an entry of its list is due, or a time it chose itself;
+- an entry of its list is due, or a time it chose itself. Say when in your own words: once, daily, on
+  weekdays, every Monday and Thursday, on the 5th or on the last day of each month;
 - you put something on its list: about a minute later, once for several entries. While it
   rests, it reads them when the rest is over;
 - a creature writes to it. Every creature sees your Gems in `group_status` and
@@ -270,6 +271,10 @@ waits until nothing has come for 2 seconds, and longer while you are typing; a g
 collected for 10 seconds. The app shows that it is typing from the moment it starts
 to work; in a group only when somebody has spoken to it.
 
+In a place that is `mine` you see the answer while it is written. Discord shows a message that
+grows without ringing; the complete answer takes its place and rings. Telegram and QQ can do this
+in the private chat only. `--typing off` turns it off together with the sign that it is typing.
+
 What you write while KT is off is read when it starts. When the model is away, the bot
 says so once and answers as soon as it is back. Pictures it makes come with its
 answer, files up to 10 MB.
@@ -349,6 +354,9 @@ Places, who is heard and `kt gems chat` work as in Discord. What differs:
   where that is switched on: in a private chat you do that in the profile of the bot
   (**允许主动发消息**), in a group its owner or an admin opens the bot in the list of members on
   a phone (**机器人主动在群聊内发言**).
+- **One message still arrives in a private chat when it is not.** QQ takes one on the day of
+  your last words, one until the third day after, one until the seventh and one until the
+  thirtieth. When there is more, that message says so.
 - **What cannot be sent waits in KT.** The settings of your Gems and `kt gems chat` say how
   many messages wait and why, and your Gems knows it. They go out in one message after the
   next message there, or as soon as it is switched on; what is older than ten minutes says
@@ -357,7 +365,8 @@ Places, who is heard and `kt gems chat` work as in Discord. What differs:
   read all of them, at the same place on a phone.
 - What you write while KT is off is not kept by QQ: write it again.
 - Pictures and stickers appear as pictures, videos up to 30 MB as videos, everything else up
-  to 200 MB as a file. Voice messages come with the words QQ has understood. A bot cannot put
+  to 200 MB as a file. Voice messages come with the words QQ has understood, and as sound for a
+  model that hears. A bot cannot put
   reactions on messages in QQ.
 - A bot has one reader. Use one that no other program uses.
 

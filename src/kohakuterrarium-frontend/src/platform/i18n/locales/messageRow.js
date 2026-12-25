@@ -86,13 +86,18 @@ export default {
       "The former conversation of this creature is on another machine, so it began a new one here. It does not know what was said before.",
     "chat.fileNote.newConversation":
       "This creature could not go on with its former conversation, so it began a new one. It does not know what was said before.",
-    "chat.fileNote.soundLeftOut": "{service} refused the sound, so the work goes on without it.",
     "chat.fileNote.pictureLeftOut": ({ service, count }) =>
       `${service} refused ${count === 1 ? "a picture" : `${count} pictures`}, so the creature goes on without ${count === 1 ? "it" : "them"}.`,
     "chat.fileNote.pictureLeftOutBy": ({ service, count, agent }) =>
       `${service} refused ${count === 1 ? "a picture" : `${count} pictures`}, so the sub-agent ${agent} goes on without ${count === 1 ? "it" : "them"}.`,
     "chat.fileNote.pictureLeftOutSide": ({ service, count }) =>
       `${service} refused ${count === 1 ? "a picture" : `${count} pictures`}, so the side question goes on without ${count === 1 ? "it" : "them"}.`,
+    "chat.fileNote.recordingLeftOut": ({ service, count }) =>
+      `${service} refused ${count === 1 ? "a recording" : `${count} recordings`}, so the creature goes on without ${count === 1 ? "it" : "them"}.`,
+    "chat.fileNote.recordingLeftOutBy": ({ service, count, agent }) =>
+      `${service} refused ${count === 1 ? "a recording" : `${count} recordings`}, so the sub-agent ${agent} goes on without ${count === 1 ? "it" : "them"}.`,
+    "chat.fileNote.recordingLeftOutSide": ({ service, count }) =>
+      `${service} refused ${count === 1 ? "a recording" : `${count} recordings`}, so the side question goes on without ${count === 1 ? "it" : "them"}.`,
     "chat.fileNote.littleRoom":
       "{program} gives {model} only {room} tokens of context. KT leaves out what does not fit, so the creature knows less at a time. This gives it more: {setting}",
     "chat.fileNote.lessRoom":
@@ -228,13 +233,18 @@ export default {
       "這隻生物先前的對話在另一台機器上，所以它在這裡開始了新的對話，不知道之前說過什麼。",
     "chat.fileNote.newConversation":
       "這隻生物無法接續先前的對話，所以開始了新的對話，不知道之前說過什麼。",
-    "chat.fileNote.soundLeftOut": "{service} 拒絕了音訊檔，所以略過它，繼續做下去。",
     "chat.fileNote.pictureLeftOut":
       "{service} 拒絕了 {count} 張圖片，所以生物略過它們，繼續做下去。",
     "chat.fileNote.pictureLeftOutBy":
       "{service} 拒絕了 {count} 張圖片，所以子代理 {agent} 略過它們，繼續做下去。",
     "chat.fileNote.pictureLeftOutSide":
       "{service} 拒絕了 {count} 張圖片，所以「順便問一下」略過它們，繼續做下去。",
+    "chat.fileNote.recordingLeftOut":
+      "{service} 拒絕了 {count} 段錄音或影片，所以生物略過繼續做下去。",
+    "chat.fileNote.recordingLeftOutBy":
+      "{service} 拒絕了 {count} 段錄音或影片，所以子代理 {agent} 略過繼續做下去。",
+    "chat.fileNote.recordingLeftOutSide":
+      "{service} 拒絕了 {count} 段錄音或影片，所以「順便問一下」略過繼續做下去。",
     "chat.fileNote.littleRoom":
       "{program} 只給 {model} {room} Token 的上下文。放不下的 KT 會省略，所以這隻生物一次知道得比較少。這樣可以給它更多：{setting}",
     "chat.fileNote.lessRoom":
@@ -365,13 +375,18 @@ export default {
       "这只生物之前的对话在另一台机器上，所以它在这里开始了新的对话，不知道之前说过什么。",
     "chat.fileNote.newConversation":
       "这只生物无法接续之前的对话，所以开始了新的对话，不知道之前说过什么。",
-    "chat.fileNote.soundLeftOut": "{service} 拒绝了音频文件，所以跳过它，继续做下去。",
     "chat.fileNote.pictureLeftOut":
       "{service} 拒绝了 {count} 张图片，所以生物跳过它们，继续做下去。",
     "chat.fileNote.pictureLeftOutBy":
       "{service} 拒绝了 {count} 张图片，所以子代理 {agent} 跳过它们，继续做下去。",
     "chat.fileNote.pictureLeftOutSide":
       "{service} 拒绝了 {count} 张图片，所以“顺便问一下”跳过它们，继续做下去。",
+    "chat.fileNote.recordingLeftOut":
+      "{service} 拒绝了 {count} 段录音或视频，所以生物跳过继续做下去。",
+    "chat.fileNote.recordingLeftOutBy":
+      "{service} 拒绝了 {count} 段录音或视频，所以子代理 {agent} 跳过继续做下去。",
+    "chat.fileNote.recordingLeftOutSide":
+      "{service} 拒绝了 {count} 段录音或视频，所以“顺便问一下”跳过继续做下去。",
     "chat.fileNote.littleRoom":
       "{program} 只给 {model} {room} Token 的上下文。放不下的 KT 会省略，所以这只生物一次知道得比较少。这样可以给它更多：{setting}",
     "chat.fileNote.lessRoom":
@@ -508,13 +523,18 @@ export default {
       "このクリーチャーのこれまでの会話は別のマシンにあるため、ここで新しい会話を始めました。以前の内容は知りません。",
     "chat.fileNote.newConversation":
       "このクリーチャーはこれまでの会話を続けられなかったため、新しい会話を始めました。以前の内容は知りません。",
-    "chat.fileNote.soundLeftOut": "{service} が音声を拒否したため、音声なしで続けます。",
     "chat.fileNote.pictureLeftOut":
       "{service} が画像 {count} 枚を拒否したため、クリーチャーはその画像なしで続けます。",
     "chat.fileNote.pictureLeftOutBy":
       "{service} が画像 {count} 枚を拒否したため、サブエージェント {agent} はその画像なしで続けます。",
     "chat.fileNote.pictureLeftOutSide":
       "{service} が画像 {count} 枚を拒否したため、「ちなみに」の質問はそれなしで続けます。",
+    "chat.fileNote.recordingLeftOut":
+      "{service} が音声・動画 {count} 件を拒否したため、クリーチャーはそれなしで続けます。",
+    "chat.fileNote.recordingLeftOutBy":
+      "{service} が音声・動画 {count} 件を拒否したため、サブエージェント {agent} はそれなしで続けます。",
+    "chat.fileNote.recordingLeftOutSide":
+      "{service} が音声・動画 {count} 件を拒否したため、「ちなみに」の質問はそれなしで続けます。",
     "chat.fileNote.littleRoom":
       "{program} は {model} に {room} トークンのコンテキストしか与えていません。入りきらないものは KT が省くため、このクリーチャーが一度に把握できることは少なくなります。増やす設定：{setting}",
     "chat.fileNote.lessRoom":
@@ -653,13 +673,18 @@ export default {
       "이 크리처의 이전 대화는 다른 컴퓨터에 있어 여기서 새 대화를 시작했습니다. 전에 나눈 이야기는 모릅니다.",
     "chat.fileNote.newConversation":
       "이 크리처는 이전 대화를 이어 갈 수 없어 새 대화를 시작했습니다. 전에 나눈 이야기는 모릅니다.",
-    "chat.fileNote.soundLeftOut": "{service}에서 오디오를 거부해 오디오 없이 계속합니다.",
     "chat.fileNote.pictureLeftOut":
       "{service}에서 이미지 {count}장을 거부해 크리처가 이미지 없이 계속합니다.",
     "chat.fileNote.pictureLeftOutBy":
       "{service}에서 이미지 {count}장을 거부해 하위 에이전트 {agent}이(가) 이미지 없이 계속합니다.",
     "chat.fileNote.pictureLeftOutSide":
       "{service}에서 이미지 {count}장을 거부해 곁가지 질문이 이미지 없이 계속됩니다.",
+    "chat.fileNote.recordingLeftOut":
+      "{service}에서 음성·동영상 {count}개를 거부해 크리처가 그것 없이 계속합니다.",
+    "chat.fileNote.recordingLeftOutBy":
+      "{service}에서 음성·동영상 {count}개를 거부해 하위 에이전트 {agent}이(가) 그것 없이 계속합니다.",
+    "chat.fileNote.recordingLeftOutSide":
+      "{service}에서 음성·동영상 {count}개를 거부해 곁가지 질문이 그것 없이 계속합니다.",
     "chat.fileNote.littleRoom":
       "{program}이(가) {model}에 주는 컨텍스트는 {room} 토큰뿐입니다. 들어가지 않는 내용은 KT가 빼므로 크리처가 한 번에 파악할 수 있는 내용이 줄어듭니다. 늘리는 설정: {setting}",
     "chat.fileNote.lessRoom":
@@ -803,14 +828,18 @@ export default {
       "Das bisherige Gespräch dieser Kreatur liegt auf einer anderen Maschine, darum hat sie hier ein neues begonnen. Was vorher gesagt wurde, weiß sie nicht.",
     "chat.fileNote.newConversation":
       "Diese Kreatur konnte ihr bisheriges Gespräch nicht fortsetzen und hat ein neues begonnen. Was vorher gesagt wurde, weiß sie nicht.",
-    "chat.fileNote.soundLeftOut":
-      "{service} hat die Tonaufnahme abgelehnt, daher geht es ohne sie weiter.",
     "chat.fileNote.pictureLeftOut": ({ service, count }) =>
       `${service} hat ${count === 1 ? "ein Bild" : `${count} Bilder`} abgelehnt, darum macht die Kreatur ohne ${count === 1 ? "es" : "sie"} weiter.`,
     "chat.fileNote.pictureLeftOutBy": ({ service, count, agent }) =>
       `${service} hat ${count === 1 ? "ein Bild" : `${count} Bilder`} abgelehnt, darum macht der Sub-Agent ${agent} ohne ${count === 1 ? "es" : "sie"} weiter.`,
     "chat.fileNote.pictureLeftOutSide": ({ service, count }) =>
       `${service} hat ${count === 1 ? "ein Bild" : `${count} Bilder`} abgelehnt, darum geht die Nebenfrage ohne ${count === 1 ? "es" : "sie"} weiter.`,
+    "chat.fileNote.recordingLeftOut": ({ service, count }) =>
+      `${service} hat ${count === 1 ? "eine Aufnahme" : `${count} Aufnahmen`} abgelehnt, darum macht die Kreatur ohne sie weiter.`,
+    "chat.fileNote.recordingLeftOutBy": ({ service, count, agent }) =>
+      `${service} hat ${count === 1 ? "eine Aufnahme" : `${count} Aufnahmen`} abgelehnt, darum macht der Sub-Agent ${agent} ohne sie weiter.`,
+    "chat.fileNote.recordingLeftOutSide": ({ service, count }) =>
+      `${service} hat ${count === 1 ? "eine Aufnahme" : `${count} Aufnahmen`} abgelehnt, darum geht die Nebenfrage ohne sie weiter.`,
     "chat.fileNote.littleRoom":
       "{program} gibt {model} nur {room} Tokens Kontext. Was nicht hineinpasst, lässt KT weg; die Kreatur weiß also weniger auf einmal. Damit bekommt es mehr: {setting}",
     "chat.fileNote.lessRoom":

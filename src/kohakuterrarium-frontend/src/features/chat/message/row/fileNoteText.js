@@ -22,9 +22,14 @@ export function fileNoteText(t, note) {
   if (note.kind === "picture_left_out") {
     const named = { service: note.service, count: note.count, agent: note.subagent }
     const by = note.side ? "Side" : note.subagent ? "By" : ""
-    const key = note.sound ? "soundLeftOut" : `pictureLeftOut${by}`
-    const left = t(`chat.fileNote.${key}`, named)
+    const what = note.recording ? "recording" : "picture"
+    const left = t(`chat.fileNote.${what}LeftOut${by}`, named)
     return [left, refusalReason(t, note)].filter(Boolean).join(" ")
+  }
+  if (note.kind === "needs_converter") {
+    const names = note.names.join(", ")
+    const key = note.subagent ? "chat.fileNote.needsConverterBy" : "chat.fileNote.needsConverter"
+    return t(key, { names, agent: note.subagent })
   }
   if (note.kind === "mcp_missing") {
     const missing = t("chat.fileNote.mcpMissing", { server: note.server })

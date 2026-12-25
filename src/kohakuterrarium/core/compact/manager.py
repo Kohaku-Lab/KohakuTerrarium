@@ -154,13 +154,13 @@ class CompactManager:
             renewed = callable(follow) and follow()
         given = getattr(host, "given", None)
         messages = host.conversation.get_messages()
-        fitted = given is not None and await given.settle(messages)
+        fitted = given is not None and await given.fit_texts(messages)
         # A compaction that ended while the request was out has made it smaller.
         if not self.is_compacting and not compacted_since_sent(host):
             if not self.config.enabled or not self.trigger_compact():
-                return request_again(host) if renewed or fitted else None
+                return await request_again(host) if renewed or fitted else None
         await self.wait_for_current()
-        return request_again(host)
+        return await request_again(host)
 
     # ── the way in ──────────────────────────────────────────────────
 

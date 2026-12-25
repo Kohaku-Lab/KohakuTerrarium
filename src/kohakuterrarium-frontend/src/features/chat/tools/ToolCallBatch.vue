@@ -19,7 +19,7 @@
           <MediaImage :src="part.image_url.url" :alt="title" image-class="tool-batch-image kt-see-through" @dragstart="dragToolImageOut($event, part.image_url.url)" />
           <figcaption v-if="title" class="truncate kt-text-caption text-warm-500" :title="title">{{ title }}</figcaption>
         </figure>
-        <VideoFilePreview v-else class="col-span-full" :file="part.file" />
+        <GivenFile v-else class="col-span-full" :file="part.file" />
       </template>
     </div>
 
@@ -42,7 +42,7 @@ import { usePearlHost } from "@/features/canvas/cards/pearlHost"
 import { isMediaPinned } from "./pinnedMedia.js"
 import { dragToolImageOut } from "./toolImageDrag.js"
 import { MediaImage } from "@/features/chat/markdown/MediaPreview.js"
-import VideoFilePreview from "../message/VideoFilePreview.vue"
+import GivenFile from "../message/GivenFile.vue"
 
 const { t } = useI18n()
 const shownMedia = useMediaParts()

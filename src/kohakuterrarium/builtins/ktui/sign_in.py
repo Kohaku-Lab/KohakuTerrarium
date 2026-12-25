@@ -13,7 +13,7 @@ from kohakutui.ui import Card, Confirm, Node, Picker, Prompt
 
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.look import tell_look
-from kohakuterrarium.builtins.ktui.words import say
+from kohakuterrarium.builtins.ktui.words import reason_of, say
 from kohakuterrarium.llm.profiles.resolve import load_backends
 from kohakuterrarium.llm.profiles.types import LLMBackend
 from kohakuterrarium.llm.sign_in.browser import has_browser
@@ -208,7 +208,10 @@ class SignIn:
             except Exception as exc:
                 logger.warning("ktui sign-in failed", error=str(exc))
                 shell.app.notify(
-                    say("codex: not signed in · {why}", why=one_line(str(exc), 90)),
+                    say(
+                        "codex: not signed in · {why}",
+                        why=one_line(reason_of(exc), 300),
+                    ),
                     "error",
                 )
                 return False

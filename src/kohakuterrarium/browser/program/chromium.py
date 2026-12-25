@@ -22,7 +22,7 @@ _NAMES = {
 }
 _LINUX_NAMES = ("chrome-linux*/chrome",)
 _BUILD = re.compile(r"chromium v(\d+)")
-_ADDRESS = re.compile(r"Download (?:url|fallback \d+):\s+(https://\S+chrom\S+\.zip)")
+_ADDRESS = re.compile(r"Download (?:url|fallback \d+):\s+(https?://\S+chrom\S+\.zip)")
 _LACKS = "error while loading shared libraries"
 _MB = 1_000_000
 

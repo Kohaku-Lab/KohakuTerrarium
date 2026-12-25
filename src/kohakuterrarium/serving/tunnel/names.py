@@ -13,6 +13,7 @@ from contextlib import suppress
 from typing import Any
 
 from kohakuterrarium.utils.deferred import deferred_module
+from kohakuterrarium.utils.outside.clients import async_client
 
 httpx = deferred_module("httpx")
 
@@ -29,7 +30,7 @@ async def wait_for_name(name: str) -> None:
     """Return once ``name`` can be looked up, or after a while in any case."""
     clock = asyncio.get_running_loop().time
     until = clock() + _NAME_SECONDS
-    async with httpx.AsyncClient(timeout=5) as client:
+    async with async_client(timeout=5) as client:
         servers = await _own_servers(client, name)
         while clock() < until:
             known = await asyncio.to_thread(_own_servers_know, servers, name)

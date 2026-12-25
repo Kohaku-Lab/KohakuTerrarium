@@ -15,6 +15,7 @@ from kohakuterrarium.computer.android.hand.control import Control
 from kohakuterrarium.computer.android.hand.fingers import LONG_MS, TAP_MS, Fingers
 from kohakuterrarium.computer.android.hand.keys import split
 from kohakuterrarium.computer.android.live.call import CallError
+from kohakuterrarium.computer.android.live.effect import PhoneEffect
 from kohakuterrarium.computer.android.live.view import PhoneView
 from kohakuterrarium.computer.android.phone.running import RunningPhone
 from kohakuterrarium.computer.errors import (
@@ -32,6 +33,8 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 DRAG_MS, MOVE_MS = 500, 300
+# An app on a phone begins to draw this much later than a program on a desktop.
+PHONE_S = 0.35
 OUTPUT_BYTES = 20_000
 HOME = "/sdcard"
 RGBA, HEAD_BYTES = 1, 16
@@ -55,6 +58,7 @@ NO_FIELD = (
     "typed, but no text field was chosen, so the text may be nowhere: tap the field "
     "before you type"
 )
+AS_KEYS = "no text field was chosen, so it went to the app as keys"
 # The dump needs a moment without movement, which a running film never has.
 WORDS = "uiautomator dump /dev/tty"
 WORDS_S = 20.0
@@ -83,6 +87,7 @@ class PhoneScreen:
         self._seen: bytes | None = None
         self._stream = PhoneView(running)
         self._stream_from = 0.0
+        self._effect = PhoneEffect(PhoneView(running), self._whole)
         self.slow = False
         self._ended = False
         # whether a connection ended while the finger or a key was down
@@ -187,6 +192,7 @@ class PhoneScreen:
         return bool(said.strip())
 
     async def perform(self, step: dict[str, Any]) -> dict[str, Any] | None:
+        before = await self._before(step)
         while True:
             control = await self._standing()
             if self._cut:
@@ -197,11 +203,36 @@ class PhoneScreen:
                 note = await self._perform(step)
                 if control.given > given and not control.alive:
                     raise StepUnsureError(INTERRUPTED)
-                return note
+                return await self._with_effect(step, before, note)
             except ScreenLostError as exc:
                 await self._back()
                 if step["do"] == "run" or control.given > given:
                     raise StepUnsureError(INTERRUPTED) from exc
+
+    async def _before(self, step: dict[str, Any]) -> Image.Image | None:
+        """The phone before a step that types or presses, else ``None``."""
+        if effect.seconds_for(step):
+            with suppress(ScreenError):
+                return await self._effect.look(self._size)
+        return None
+
+    async def _with_effect(
+        self,
+        step: dict[str, Any],
+        before: Image.Image | None,
+        note: dict[str, Any] | None,
+    ) -> dict[str, Any] | None:
+        """``note``, or that nothing is seen of what ``step`` typed or pressed."""
+        if before is None or note == {"text": NO_FIELD}:
+            return note
+        with suppress(ScreenError):
+            seconds = effect.seconds_for(step) + PHONE_S
+            if not await self._effect.shows(step, before, seconds):
+                return {"text": NO_FIELD} if note else effect.unseen(step)
+        return note
+
+    async def _whole(self) -> Image.Image:
+        return _image(await self._pixels(), self._size)
 
     async def _takes_text(self) -> bool:
         """Whether a text field listens, which one that was just tapped does soon."""
@@ -258,9 +289,12 @@ class PhoneScreen:
                 await fingers.keys_up(split(step["keys"]))
             case "type":
                 listens = await self._takes_text()
-                if await fingers.write(step["text"], step.get("ms", 0)):
+                pasted = await fingers.write(step["text"], step.get("ms", 0))
+                if pasted:
                     await self._phone.shell(CLOSE_CLIPBOARD)
-                return None if listens else {"text": NO_FIELD}
+                if listens:
+                    return None
+                return {"text": NO_FIELD if pasted else AS_KEYS}
             case other:
                 raise ScreenError(f"this screen has no step {other!r}")
         return None
@@ -276,6 +310,7 @@ class PhoneScreen:
         self._keeping.cancel()
         await asyncio.wait({self._keeping})
         await self._stream.close()
+        await self._effect.close()
         await self._control.close()
 
     async def _keep(self) -> None:

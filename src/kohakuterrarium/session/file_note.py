@@ -35,10 +35,15 @@ GOES_ON_HERE = "goes_on_here"
 # is on another machine (``elsewhere``) or could not be gone on with.
 NEW_CONVERSATION = "new_conversation"
 
-# ``count`` pictures were left out of what the model gets: ``service`` refused them and
+# ``count`` pictures, or sounds and videos (``recording``), were left out of what the model gets: ``service`` refused them and
 # ``said`` why. The model is that of the creature, or of its sub-agent ``subagent``;
 # ``side`` when that answers a side question.
 PICTURE_LEFT_OUT = "picture_left_out"
+
+# The sounds and videos ``names`` were not played, since the machine of the creature has
+# nothing that opens them; what does has ``size_mb``, 0 where there is none to download.
+# ``turn`` is the turn that did without, ``subagent`` who did when it was a sub-agent.
+NEEDS_CONVERTER = "needs_converter"
 
 # The creature works without the MCP server ``server``: ``error`` says why.
 MCP_MISSING = "mcp_missing"
@@ -177,6 +182,24 @@ def _where_to_give(note: Mapping[str, Any]) -> str:
     return f"{way}, then open the session again"
 
 
+def _needs_converter(note: Mapping[str, Any]) -> str:
+    names = ", ".join(note["names"])
+    who = f"sub-agent {agent}" if (agent := note.get("subagent")) else "creature"
+    line = (
+        f"The {who} did not get to hear or see {names}: its computer has nothing that "
+        "opens, cuts or converts it."
+    )
+    if note.get("size_mb"):
+        return (
+            f"{line} KT downloads that for you ({note['size_mb']} MB): in ktui with "
+            "alt+g, or on the page in Settings, Computer and browser. An ffmpeg on the PATH does too."
+        )
+    return (
+        f"{line} KT has none for this kind of computer. WAV and MP3 are played as they "
+        "are, and everything where ffmpeg is on the PATH."
+    )
+
+
 def file_note_text(note: dict) -> str:
     """The line of a note, in English."""
     file = str(note.get("file") or "")
@@ -213,7 +236,7 @@ def file_note_text(note: dict) -> str:
             )
         case "picture_left_out":
             count, said = note["count"], note.get("said")
-            kind = "sound" if note.get("sound") else "picture"
+            kind = "recording" if note.get("recording") else "picture"
             what = f"a {kind}" if count == 1 else f"{count} {kind}s"
             why = f" It said: {said}" if said else ""
             who = (
@@ -224,6 +247,8 @@ def file_note_text(note: dict) -> str:
                 f"{note['service']} refused {what}, so the {who} goes on without "
                 f"{'it' if count == 1 else 'them'}.{why}"
             )
+        case "needs_converter":
+            return _needs_converter(note)
         case "mcp_missing":
             why = str(note["error"]).partition("\n")[0]
             return f"{note['server']} (MCP) is not there for this creature. {why}"

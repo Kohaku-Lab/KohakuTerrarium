@@ -42,7 +42,7 @@ from kohakuterrarium.core.compact.shown import COMPACTION_ENDS, shown_summary
 from kohakuterrarium.core.jobs.ending import ending_of
 from kohakuterrarium.llm.message import content_display_text
 from kohakuterrarium.session.history.inbound import as_shown
-from kohakuterrarium.session.file_note import ANSWERING
+from kohakuterrarium.session.file_note import ANSWERING, NEEDS_CONVERTER
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.view import CreatureView
@@ -206,7 +206,8 @@ class _Replay:
                 if content:
                     turn = turn if isinstance(turn, int) else None
                     pending_id = data.get("pending_id")
-                    view.render("user_message", content, pending_id, turn)
+                    by = [name] if (name := data.get("written_by")) else []
+                    view.render("user_message", content, pending_id, turn, *by)
                 for url, name in images_of(data.get("content")):
                     view.render("image", url, name)
             case "text" | "text_chunk":
@@ -303,6 +304,8 @@ class _Replay:
                     view.render("open_question", file_note_line(data))
                 else:
                     line, tone = file_note_line(data), note_tone(data)
+                    lacks = data.get("kind") == NEEDS_CONVERTER
+                    view.usage.lacks_converter |= lacks
                     view.render("notice", line, tone, None)
             case "processing_error":
                 self.flush_text()

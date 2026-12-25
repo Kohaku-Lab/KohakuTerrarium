@@ -31,11 +31,25 @@ LEFT_OUT_SIDE = (
     "{service} refused {n} picture, so the side question goes on without it.",
     "{service} refused {n} pictures, so the side question goes on without them.",
 )
-SOUND_LEFT_OUT = "{service} refused the sound, so the work goes on without it."
+NOT_PLAYED = (
+    "{service} refused {n} recording, so the creature goes on without it.",
+    "{service} refused {n} recordings, so the creature goes on without them.",
+)
+NOT_PLAYED_BY = (
+    "{service} refused {n} recording, so the sub-agent {agent} goes on without it.",
+    "{service} refused {n} recordings, so the sub-agent {agent} goes on without them.",
+)
+NOT_PLAYED_SIDE = (
+    "{service} refused {n} recording, so the side question goes on without it.",
+    "{service} refused {n} recordings, so the side question goes on without them.",
+)
 ALONE = (
     "{machine} went on by itself from {since} to {until}: {n} message.",
     "{machine} went on by itself from {since} to {until}: {n} messages.",
 )
+
+NOT_OPENED = "The creature did not get to hear or see {names}: the computer it runs on has nothing that opens it."
+NOT_OPENED_BY = "The sub-agent {agent} did not get to hear or see {names}: the computer it runs on has nothing that opens it."
 
 LITTLE_ROOM = "{program} gives {model} only {room} tokens of context. KT leaves out what does not fit, so the creature knows less at a time. This gives it more: {setting}"
 LESS_ROOM = "{program} gives {model} only {room} of the {most} tokens of context it can have. KT leaves out what does not fit, so the creature knows less at a time. This gives it more: {setting}"
@@ -72,6 +86,16 @@ def _little_room(note: Mapping[str, Any]) -> str:
     return say(LESS_ROOM if note["most"] else LITTLE_ROOM, **named, **sizes)
 
 
+def _not_opened(note: Mapping[str, Any]) -> Iterator[str]:
+    names = ", ".join(note["names"])
+    agent = note.get("subagent")
+    yield say(NOT_OPENED_BY if agent else NOT_OPENED, names=names, agent=agent)
+    if size := note.get("size_mb"):
+        yield say("alt+g downloads it ({size} MB).", size=size)
+    else:
+        yield say("WAV and MP3 are played, and everything where ffmpeg is on the PATH.")
+
+
 def _without_key(note: dict) -> str:
     """The line about a secret that is not here, with where to give it."""
     if note.get("options"):
@@ -98,14 +122,15 @@ def _without_key(note: dict) -> str:
 
 def _left_out(note: Mapping[str, Any]) -> Iterator[str]:
     service, reason = note["service"], note.get("said")
-    if note.get("sound"):
-        yield say(SOUND_LEFT_OUT, service=service)
-    elif note.get("side"):
-        yield many(note["count"], *LEFT_OUT_SIDE, service=service)
-    elif agent := note.get("subagent"):
-        yield many(note["count"], *LEFT_OUT_BY, service=service, agent=agent)
+    played = note.get("recording")
+    if note.get("side"):
+        words = NOT_PLAYED_SIDE if played else LEFT_OUT_SIDE
+    elif note.get("subagent"):
+        words = NOT_PLAYED_BY if played else LEFT_OUT_BY
     else:
-        yield many(note["count"], *LEFT_OUT, service=service)
+        words = NOT_PLAYED if played else LEFT_OUT
+    agent = note.get("subagent") or ""
+    yield many(note["count"], *words, service=service, agent=agent)
     if reason:
         yield say("{service} said: {said}", service=service, said=reason)
 
@@ -187,6 +212,8 @@ def file_note_line(note: Mapping[str, Any]) -> str:
             ]
         case "picture_left_out":
             said = [" ".join(_left_out(note))]
+        case "needs_converter":
+            said = [" ".join(_not_opened(note))]
         case "mcp_missing":
             line = "This creature works without the MCP server “{server}”."
             said = [
