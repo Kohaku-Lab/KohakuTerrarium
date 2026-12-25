@@ -1,7 +1,8 @@
 """What of a session file this KT may use: what it ran itself, was allowed, or has.
 
-A file says of each part that its KT ran how that KT sealed it. The seal of another KT
-says nothing here, and nobody without the key can make one.
+A file says of each part that its KT ran how that KT sealed it, and for whom. The seal
+of another KT, or for another account of this one, says nothing here, and nobody without
+the key can make one.
 """
 
 from collections.abc import Collection, Iterable, Mapping
@@ -18,7 +19,7 @@ from kohakuterrarium.core.config.foreign.parts import (
     parts_of,
     search_part,
 )
-from kohakuterrarium.session.own.seals import is_older, is_sealed, seal
+from kohakuterrarium.session.own.seals import is_older, is_sealed, seal, whose
 from kohakuterrarium.session.store.joined.names import MANIFEST_KEY
 from kohakuterrarium.utils.limits import current_limits
 from kohakuterrarium.utils.moved import follow, has_moved
@@ -74,16 +75,19 @@ def known_in(
     """
     if is_older(path):
         return EVERYTHING
-    sealed = sealed_in(meta.get(OWN_PARTS), limited=limited)
+    sealed = sealed_in(meta.get(OWN_PARTS), whose(path), limited=limited)
     known = sealed | _moved(meta, sealed) | set(also)
     return Known(known, guard_defaults=guard_defaults)
 
 
-def sealed_in(said: Any, *, limited: bool = False) -> set[str]:
-    """The fingerprints that ``said``, the seals of a session, has a seal of here for."""
+def sealed_in(said: Any, owner: str = "", *, limited: bool = False) -> set[str]:
+    """The fingerprints in ``said``, the seals of a session, that are sealed here for
+    ``owner``."""
     rows = said.items() if isinstance(said, Mapping) else ()
     return {
-        str(one) for one, seals in rows if is_sealed(str(one), seals, limited=limited)
+        str(one)
+        for one, seals in rows
+        if is_sealed(str(one), seals, owner=owner, limited=limited)
     }
 
 
@@ -128,14 +132,16 @@ def add_seals(
     meta = getattr(store, "meta", None)
     if meta is None or getattr(store, "read_only", False):
         return
-    if seals := seals_with(meta.get(OWN_PARTS), fingerprints, limited=limited):
+    said, owner = meta.get(OWN_PARTS), whose(store.path)
+    if seals := seals_with(said, fingerprints, owner=owner, limited=limited):
         meta[OWN_PARTS] = seals
 
 
 def is_from_here(store: Any) -> bool:
     """Whether a session that is open began here, or was allowed all it names."""
     limited = current_limits() is not None
-    return HERE.fingerprint in sealed_in(store.meta.get(OWN_PARTS), limited=limited)
+    said = store.meta.get(OWN_PARTS)
+    return HERE.fingerprint in sealed_in(said, whose(store.path), limited=limited)
 
 
 def comes_from_elsewhere(store: Any) -> None:
@@ -147,32 +153,59 @@ def comes_from_elsewhere(store: Any) -> None:
 
 
 def seals_with(
-    said: Any, fingerprints: Iterable[str], *, limited: bool = False
+    said: Any, fingerprints: Iterable[str], *, owner: str = "", limited: bool = False
 ) -> dict[str, list[str]] | None:
-    """``said``, the seals of a session, with those of this KT for ``fingerprints``.
+    """``said``, the seals of a session, with those for ``fingerprints`` and ``owner``.
 
     None when it has them all.
     """
     known = dict(said) if isinstance(said, Mapping) else {}
     new = {}
     for one in fingerprints:
-        own, there = seal(one, limited=limited), list(known.get(one) or ())
+        own = seal(one, owner=owner, limited=limited)
+        there = list(known.get(one) or ())
         if own not in there:
             new[one] = [*there, own]
     return {**known, **new} if new else None
 
 
-def share_seals(source: Any, target: Any) -> None:
-    """Have a session that KT makes of another one say the same of its parts."""
-    said = source.meta.get(OWN_PARTS)
+def share_seals(
+    source: Any, target: Any, renamed: Mapping[str, str] | None = None
+) -> None:
+    """Have a session that KT makes of another one say the same of its parts.
+
+    ``renamed`` has the fingerprints that are others there, and which.
+    """
+    said, renamed = source.meta.get(OWN_PARTS), renamed or {}
     if not isinstance(said, Mapping) or not said:
         return
     there = target.meta.get(OWN_PARTS)
     joined = dict(there) if isinstance(there, Mapping) else {}
     for one, seals in said.items():
+        if one in renamed:
+            continue
         joined[one] = list(dict.fromkeys([*(joined.get(one) or ()), *seals]))
     if joined != there:
         target.meta[OWN_PARTS] = joined
+    if renamed or whose(target.path) != whose(source.path):
+        _seal_again(said, target, whose(source.path), renamed)
+
+
+def keep_seals(target: Any, source: str | Path) -> None:
+    """Have a session that KT made of the one at ``source``, for the same user, know
+    what that one knew, also when it lies in another folder."""
+    if whose(target.path) != whose(source):
+        _seal_again(target.meta.get(OWN_PARTS), target, whose(source), {})
+
+
+def _seal_again(said: Any, target: Any, owner: str, renamed: Mapping[str, str]) -> None:
+    """Seal in ``target`` what ``said`` has sealed for ``owner``."""
+    free = sealed_in(said, owner)
+    for limited, known in (
+        (False, free),
+        (True, sealed_in(said, owner, limited=True) - free),
+    ):
+        add_seals(target, [renamed.get(one, one) for one in known], limited=limited)
 
 
 def vouch_options(store: Any, key: str, options: Any, *, limited: bool = False) -> None:
@@ -205,6 +238,7 @@ __all__ = [
     "add_seals",
     "comes_from_elsewhere",
     "is_from_here",
+    "keep_seals",
     "known_in",
     "may_search_with",
     "saved_parts",

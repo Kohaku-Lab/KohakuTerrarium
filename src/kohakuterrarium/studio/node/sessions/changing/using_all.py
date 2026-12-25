@@ -7,6 +7,7 @@ from typing import Any
 from kohakuterrarium.core.config.foreign.left_out import parts_left_out, parts_to_allow
 from kohakuterrarium.errors import ConflictError
 from kohakuterrarium.session.own.parts import add_seals, sealed_in
+from kohakuterrarium.session.own.seals import whose
 from kohakuterrarium.studio.node.sessions.changing.reloading import reloading
 from kohakuterrarium.studio.node.sessions.changing.rereading import is_at_work
 from kohakuterrarium.studio.node.sessions.open_store import require_open_store
@@ -71,9 +72,10 @@ async def allow_parts(service: Any, *, session_id: str) -> dict[str, Any]:
 
 
 @node_op("sessions.sealed_parts")
-async def sealed_parts(_service: Any, *, said: dict[str, Any]) -> list[str]:
+async def sealed_parts(service: Any, *, said: dict[str, Any]) -> list[str]:
     """The fingerprints among ``said``, the seals of a session, that are of this node."""
-    return sorted(await asyncio.to_thread(sealed_in, said))
+    owner = whose(service.engine.session_dir or "")
+    return sorted(await asyncio.to_thread(sealed_in, said, owner))
 
 
 __all__ = ["allow_parts", "sealed_parts", "use_all_parts"]

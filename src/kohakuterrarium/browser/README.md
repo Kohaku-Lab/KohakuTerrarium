@@ -210,6 +210,10 @@ pidfds while a kill or a liveness check uses them, so a `release` (for
 instance from a profile check seeing the browser gone) can never let a kill
 reach a reused pid. With no running loop the kill runs in place.
 
+macOS has neither handles nor pidfds. There `ps` tells when each process of the browser
+began, and a kill reaches those that still have that beginning, also when the browser
+process itself has ended before its helpers.
+
 The Playwright driver is killed through a hold of its own like the browser.
 Where it cannot be held (no pidfd on that POSIX Python, or the handle could not
 be opened) it is killed through asyncio's `Process.kill()`, on the loop after

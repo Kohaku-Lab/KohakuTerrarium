@@ -148,7 +148,7 @@ async def test_ctrl_x_takes_an_unsent_message_of_this_process_out_of_the_file(tm
     )
     try:
         ShellInput._unqueue(shell)
-        await asyncio.gather(*kept_inputs._running)
+        await asyncio.gather(*(kept_inputs._running & asyncio.all_tasks()))
         assert left_waiting(store, "c") == []
     finally:
         store.close(update_status=False)

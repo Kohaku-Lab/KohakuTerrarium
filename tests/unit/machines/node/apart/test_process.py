@@ -25,13 +25,22 @@ def _started(action) -> psutil.Process:
     return new
 
 
+def _environ(process: psutil.Process) -> dict[str, str]:
+    """What ``process`` lives in; nothing while it only begins and macOS does not say."""
+    try:
+        return process.environ()
+    except psutil.AccessDenied:
+        return {}
+
+
 async def test_the_process_that_started_early_is_used_unless_its_surroundings_changed(
     monkeypatch, tmp_path
 ):
     monkeypatch.setenv("KT_NODE_PROCESS", "separate")
     monkeypatch.setenv(LAUNCH_ENV, "the key to the window")
     early = _started(start_early)
-    assert LAUNCH_ENV not in early.environ()
+    # The system may show the environment of the program that started it at first.
+    await wait_until(lambda: (has := _environ(early)) and LAUNCH_ENV not in has)
     # The server takes the key out before it needs the process.
     monkeypatch.delenv(LAUNCH_ENV)
     used = NodeProcess(NodeOrder(str(tmp_path)))
@@ -44,10 +53,8 @@ async def test_the_process_that_started_early_is_used_unless_its_surroundings_ch
     other = NodeProcess(NodeOrder(str(tmp_path)))
     try:
         assert other.pid != early.pid
-        # The system may show the environment of the program that started it at first.
-        lives_in = psutil.Process(other.pid).environ
-        folder = os.environ["KT_CONFIG_DIR"]
-        await wait_until(lambda: lives_in().get("KT_CONFIG_DIR") == folder)
+        process, folder = psutil.Process(other.pid), os.environ["KT_CONFIG_DIR"]
+        await wait_until(lambda: _environ(process).get("KT_CONFIG_DIR") == folder)
         # Nobody needs the first one any more, and it knows.
         assert early.wait(20) in (0, None)
     finally:

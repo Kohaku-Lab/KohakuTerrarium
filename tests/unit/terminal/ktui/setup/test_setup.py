@@ -111,7 +111,7 @@ def store(tmp_path):
 
 async def _on_disk(store):
     """The messages of the creature in its session file."""
-    await asyncio.gather(*kept_inputs._running)
+    await asyncio.gather(*(kept_inputs._running & asyncio.all_tasks()))
     return {one["id"]: one["content"] for one in left_waiting(store, "c")}
 
 
