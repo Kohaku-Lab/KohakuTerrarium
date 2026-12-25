@@ -119,7 +119,7 @@ class _FakeService:
     async def connect(self, sid, rid, *, channel=None, into=None):
         return ConnectionResult(channel=channel or "ch", delta_kind="nothing")
 
-    async def disconnect(self, sid, rid, *, channel=None):
+    async def disconnect(self, sid, rid, *, channel=None, heard_elsewhere=()):
         return DisconnectionResult(channels=[channel or "ch"])
 
     async def inject_input(self, cid, msg, *, source="chat"):
