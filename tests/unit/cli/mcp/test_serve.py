@@ -83,8 +83,8 @@ def test_status_prints_management_failure_separately_from_ingress(tmp_path, caps
     with store.instance_lock:
         assert mcp_serve_cli(args) == 0
     output = capsys.readouterr().out
-    assert "Management: failed" in output and "Management consumer exited" in output
-    assert "local=True; public=True" in output
+    assert "degraded" in output and "Management consumer exited" in output
+    assert output.count(" yes") == 2
     assert record.secret not in output
 
 

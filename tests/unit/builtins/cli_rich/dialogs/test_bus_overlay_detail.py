@@ -1,4 +1,5 @@
-"""A confirm panel in the terminal: the whole detail can be read, the options stay in view."""
+"""A confirm panel in the terminal: the whole detail can be read, the options stay in view
+and all of it is in the language of the user."""
 
 import re
 
@@ -91,3 +92,15 @@ def test_the_next_prompt_starts_at_its_first_line():
     _text(overlay)
     overlay.handle_key("enter")
     assert "b-0 " in _text(overlay)
+
+
+def test_whether_a_tool_may_run_is_asked_in_the_language_of_the_user(monkeypatch):
+    monkeypatch.setenv("LC_ALL", "zh_TW.UTF-8")
+    ids = ("allow_once", "allow_session", "deny", "never_ask")
+    overlay = BusInteractiveOverlay(Router)
+    payload = {"prompt": "Allow tool: bash?", "tool": "bash", "always": "bash"}
+    payload["options"] = [{"id": one, "label": f"english {one}"} for one in ids]
+    overlay.open(OutputEvent("confirm", id="e1", interactive=True, payload=payload))
+    shown = _text(overlay)
+    assert "允許工具 bash" in shown
+    assert "Allow" not in shown and "english" not in shown

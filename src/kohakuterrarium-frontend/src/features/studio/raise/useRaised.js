@@ -8,15 +8,23 @@ import { onMounted, reactive, ref } from "vue"
 import { useStudioCatalogStore } from "@/features/studio/store/catalog"
 import { useStudioCreatureStore } from "@/features/studio/store/creature"
 import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
+import { readLocalJsonPref, writeLocalJsonPref } from "@/platform/prefs/uiPrefs"
 
 import { takeForKeeper } from "./begun"
 import { useRaising } from "./useRaising"
 
-const sides = new Map()
+const KEPT = "kt.studio.sides"
+const sides = new Map(Object.entries(readLocalJsonPref(KEPT, null) || {}))
+
+function keepSide(name, side) {
+  sides.set(name, side)
+  writeLocalJsonPref(KEPT, Object.fromEntries(sides))
+}
 
 /**
  * `name()` is the folder of the creature. `moved(name)` runs when it got another name;
- * the page goes there. `side` ("build" or "try") stays while the user is elsewhere.
+ * the page goes there. `side` ("build" or "try") is where something waits for the user or
+ * runs when the page opens, else where they were last.
  */
 export function useRaised(name, { moved }) {
   const ws = useStudioWorkspaceStore()
@@ -28,16 +36,25 @@ export function useRaised(name, { moved }) {
   const saves = ref(0)
   const busy = ref(false)
   const errors = reactive({ trial: "", keeper: "" })
-  const isNew = !sides.has(name())
+  let chosen = false
   const raising = useRaising(name, { onMoved, onFiles, onFirst })
 
   function show(which) {
+    chosen = true
     side.value = which
-    sides.set(name(), which)
+    keepSide(name(), which)
   }
 
   function onFirst({ trial, keeper }) {
-    if (isNew && keeper.exists && !trial.exists) show("build")
+    if (chosen) return
+    const at =
+      (keeper.asks && "build") ||
+      (trial.asks && "try") ||
+      (keeper.busy && "build") ||
+      (trial.busy && "try") ||
+      sides.get(name()) ||
+      (keeper.exists && "build")
+    if (at) side.value = at
   }
 
   async function onFiles() {
@@ -54,8 +71,8 @@ export function useRaised(name, { moved }) {
   function onMoved(to) {
     const { dirty, draft, saved } = creature
     if (dirty) creature.leaveDraft(saved.path.replace(/[^\\/]+$/, to), draft)
-    sides.set(to, side.value)
     sides.delete(name())
+    keepSide(to, side.value)
     void ws.refresh().catch(() => {})
     moved(to)
   }

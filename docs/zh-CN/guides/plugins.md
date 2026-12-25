@@ -447,8 +447,10 @@ Sandbox 用两个 hook：
 | `mcp:<server>` | 以 `ToolOrigin("mcp", "<server>")` 注册的工具，用于转发到 MCP 服务器的工具。 |
 | `runtime` | 从 Python 加入的工具：`Agent.build(tools=...)`，或未指定来源的 `agent.add_tool(tool)`。 |
 
+终端里写成“内置”“插件 browser”“包 demo”这样的字。
+
 `/module` 列出每个工具的来源与状态（`●` 开启，`○` 关闭）。供应商原生工具栏在
-*Native tools* 下，一般工具列在 *工具* 下，子代理列在 *子代理* 下。任何一个都可以针对单一 Agent 关闭，
+*供应商原生工具* 下，一般工具列在 *工具* 下，子代理列在 *子代理* 下。任何一个都可以针对单一 Agent 关闭，
 包括插件没有替换掉的工具：
 
 ```

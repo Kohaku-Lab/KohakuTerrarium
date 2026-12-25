@@ -91,7 +91,7 @@ These steps use ngrok, whose free plan gives every account one fixed address. Wi
    kt mcp-serve url
    ```
 
-   `start` is ready when it prints `public=True`; otherwise see [Troubleshooting](#troubleshooting). The URL looks like `https://your-name.ngrok-free.dev/mcp/<secret>`.
+   `start` is ready when it prints `reachable from outside: yes`; otherwise see [Troubleshooting](#troubleshooting). The URL looks like `https://your-name.ngrok-free.dev/mcp/<secret>`.
 
 Then add it as described under [In ChatGPT](#in-chatgpt).
 
