@@ -96,9 +96,22 @@ export function provideDesign({ name, folder = name, raised, team = null }) {
 
   // ── the part that is open ──
 
+  /**
+   * What `raiseAPI` calls the creature that is open: another object, with another `id`, for
+   * another creature, and the same one while it goes on under another name.
+   */
+  const place = shallowRef({ id: 0, at: name() })
   const opened = ref(takePart(folder()))
   watch(opened, (id) => leavePart(folder(), id))
-  watch(folder, () => (opened.value = ""), { flush: "sync" })
+  watch(
+    [folder, () => JSON.stringify(name())],
+    ([now], [before]) => {
+      if (now === before || (now && creature.name === now)) return void (place.value.at = name())
+      place.value = { id: place.value.id + 1, at: name() }
+      opened.value = ""
+    },
+    { flush: "sync" },
+  )
   const part = computed(() => {
     if (!opened.value) return null
     const [kind, ...rest] = opened.value.split(":")
@@ -130,6 +143,7 @@ export function provideDesign({ name, folder = name, raised, team = null }) {
 
   const design = {
     name,
+    place,
     raised,
     /** Who it is raised together with; null for a creature by itself. */
     team,

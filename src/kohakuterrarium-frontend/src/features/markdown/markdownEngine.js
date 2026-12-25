@@ -10,6 +10,7 @@ import { applyExternalLinkRule } from "@/platform/links/externalLinks.js"
 import { highlightCode } from "./code/codeHighlight.js"
 import { applyFileLinkRule, applyFileNameRule } from "./fileLinks.js"
 import { applyLongCellRule } from "./longCells.js"
+import { applyLongNumberRule } from "./longNumbers.js"
 import { applyMathRule } from "./math.js"
 import { applyMentionRule } from "./mentions.js"
 import { cachedMermaid, mermaidFailure, pageTheme } from "./code/mermaidRender.js"
@@ -171,6 +172,7 @@ function create({ breaks, pinnable, origin, openFile, mentions, symbols, sticker
   md.use(markdownItCjkFriendly)
   applyTaskListRule(md)
   applyLongCellRule(md)
+  applyLongNumberRule(md)
 
   applyMathRule(md)
 
