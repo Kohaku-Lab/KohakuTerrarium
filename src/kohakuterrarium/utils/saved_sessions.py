@@ -15,15 +15,19 @@ def any_saved_session() -> bool:
         folders += [user / "sessions" for user in (root / "users").iterdir()]
     except OSError:
         pass
-    return any(map(_has_session, folders))
+    return any(map(has_saved_session, folders))
 
 
-def _has_session(folder: Path) -> bool:
+def has_saved_session(folder: Path, but: str = "") -> bool:
+    """Whether a session is saved in ``folder``, besides the file named ``but``."""
     try:
         with os.scandir(folder) as entries:
-            return any(".kohakutr" in entry.name for entry in entries)
+            return any(
+                ".kohakutr" in entry.name and not (but and entry.name.startswith(but))
+                for entry in entries
+            )
     except OSError:
         return False
 
 
-__all__ = ["any_saved_session"]
+__all__ = ["any_saved_session", "has_saved_session"]

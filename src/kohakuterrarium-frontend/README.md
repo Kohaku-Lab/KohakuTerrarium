@@ -32,7 +32,7 @@ src/
 │   ├── shell/                       # the frame: list on the left, tabs, phone shell, palette, windows
 │   ├── session/                     # a session: its pages, dock, side views, members, phone layout
 │   ├── chat/                        # transcript, messages, tool calls, composer, inline UI, rooms
-│   ├── graph/ canvas/ drives/ memory/ screen/ files/ editor/    # what stands beside a chat
+│   ├── graph/ budding/ canvas/ drives/ memory/ screen/ files/ editor/  # what stands beside a chat
 │   ├── lab/ history/ waiting/ newSession/ find/ places/         # ways to a session and to a page
 │   ├── settings/ setup/ accounts/ models/ cluster/ update/      # settings, first run, sign-in, machines
 │   ├── catalog/ studio/                                         # packages, creature and module editing

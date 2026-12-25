@@ -35,6 +35,7 @@ agent/
 │   ├── mixin.py           AgentPromptMixin      compose, settle before a request, build anew
 │   ├── change.py          PromptChange          the difference and its words
 │   ├── fit.py             what a prompt leaves out for a model with little context
+│   ├── sizes.py           the tokens of each part that a request carries
 │   └── tools.py           the tool list that was sent, and what differs from it
 ├── turn/                  driving turns
 │   ├── run.py             AgentTurnMixin        typed run / run_stream

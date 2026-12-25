@@ -40,7 +40,8 @@ tags:
 | 在工作階段裡 | agent 清單的 **+** → **Claude Code、Codex、agy…** | `/invite` | `kt link add`、`kt link invite` |
 | 在關係圖 | **新增** → **連接 Claude Code、Codex、agy…** | 在關係圖頁按 `i` | |
 | 管理 KT | 設定 [Gems](gems.md) 的第一步 | `/invite` → **管理整個 KT** | `kt link invite --kt` |
-| 第一次啟動 | 模型清單下面的連結 | `/setup` | `kt link` |
+| 第一次啟動 | 「用你的訂閱」的最後一列 | `/setup`，接好模型之後在同一個位置 | `kt link` |
+| KT 發現電腦上有時 | 實驗室頁的**連接** | 提到它的那一行：`/setup` | `kt link` |
 
 ## 在團隊裡工作
 

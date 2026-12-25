@@ -273,6 +273,7 @@ export const useTabsStore = defineStore("tabs", {
         }
         if (spec.kind === "symbiont" && spec.start !== undefined) {
           this.byId[spec.id].start = spec.start
+          this.byId[spec.id].program = spec.program || ""
           this.byId[spec.id].startRequest = (this.byId[spec.id].startRequest || 0) + 1
         }
         if (["attach", "inspector"].includes(spec.kind)) this.updateSurfaceMeta(spec.target, spec)

@@ -13,7 +13,7 @@ from kohakuterrarium.session.mirror.channel_sync import message_mark
 from kohakuterrarium.session.readonly.view import SessionReadView
 from kohakuterrarium.session.resume.staged import STAGING_FOLDER, sent_name
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.sync import held_channels, send_channel_message
+from kohakuterrarium.session.sync.ask import held_channels, send_channel_message
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.logging import get_logger
 

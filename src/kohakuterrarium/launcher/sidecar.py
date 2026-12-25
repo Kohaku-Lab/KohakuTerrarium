@@ -107,8 +107,8 @@ def main(argv: list[str] | None = None) -> int:
         return result.exit_code or 1
 
     site = site_packages_dir(result.version_root)
-    interpreter_mode.activate_release(str(site))
     export_release_path(site)
+    interpreter_mode.activate_release(str(site))
     said = words.say(words.FIRST_START) if unpacked else result.version or ""
     emit_progress("Starting", start, said)
     threading.Thread(

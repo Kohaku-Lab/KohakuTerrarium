@@ -21,7 +21,7 @@ from kohakuterrarium.session.pearls.shelf import pearls_of_file
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.readonly.target import current_file
 from kohakuterrarium.session.repair.damage import shows_damage
-from kohakuterrarium.session.sync import SAVED_PATHS_FILE
+from kohakuterrarium.session.mirror.files import SAVED_PATHS_FILE
 from kohakuterrarium.studio.persistence.artifacts.use import (
     count_files,
     has_files,

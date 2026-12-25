@@ -122,6 +122,24 @@ it("leads from Codex to its sign-in, and to its own window", async () => {
   expect(part("connect-session").element.checked).toBe(true)
 })
 
+it("opens with the program that was offered, once", async () => {
+  await open({ sessionId: "g1", start: "creature", program: "claude-code" })
+  expect(part("program-claude-code").find('[data-test="program-use"]').exists()).toBe(true)
+  await pick("claude-code")
+  expect(part("program-use").exists()).toBe(false)
+})
+
+it("leads from a phone to the KT of a computer", async () => {
+  const far = row("agy", { usable: false, elsewhere: true, how: "On the computer", command: "" })
+  programsAPI.list.mockResolvedValue([far])
+  const asked = vi.fn()
+  window.addEventListener("kt-open-host-picker", asked, { once: true })
+  await open({ start: "creature", program: "agy" })
+  expect(part("program-agy").text()).toContain("On the computer")
+  await part("program-elsewhere").trigger("click")
+  expect(asked).toHaveBeenCalledOnce()
+})
+
 it("asks which session it is about where there is none, and invites into that one", async () => {
   guestsAPI.invite.mockResolvedValue({ guest_id: "i1", text: "kt-link join", expires_at: 1 })
   await open()

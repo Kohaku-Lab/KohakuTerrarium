@@ -14,13 +14,15 @@ const IN_SERVER = { separate: false, state: "ready" }
 const HOLDS_UP = new Set(["restarting", "busy"])
 
 export const useNodeProcessStore = defineStore("nodeProcess", () => {
-  /** `{separate, state, since, crashes, exit_code, next_try, left_out, disk_full}` */
+  /** `{separate, state, since, crashes, exit_code, next_try, left_out, hangs, disk_full}` */
   const status = ref(IN_SERVER)
   const asking = ref(false)
   let stopScopeWatch = null
 
   const isSeparate = computed(() => status.value.separate)
   const isStopped = computed(() => isSeparate.value && status.value.state === "stopped")
+  /** Whether it has not answered for so long that a restart is offered. */
+  const hangs = computed(() => isSeparate.value && status.value.hangs === true)
   const isDiskFull = computed(() => status.value.disk_full === true)
   /** The time of day at which a stopped one is started again, else "". */
   const nextTry = computed(() =>
@@ -80,6 +82,7 @@ export const useNodeProcessStore = defineStore("nodeProcess", () => {
     asking,
     isSeparate,
     isStopped,
+    hangs,
     isDiskFull,
     nextTry,
     holdUp,

@@ -20,13 +20,17 @@ from kohakuterrarium.llm.deferred_provider import (
 )
 from kohakuterrarium.llm.demo.provider import DemoProvider
 from kohakuterrarium.packages.resolve import resolve_package_path
+from kohakuterrarium.studio.lessons.kept import choose_way, kept
+from kohakuterrarium.studio.lessons.lessons import WAYS
 from kohakuterrarium.studio.setup.connect.choice import described
 from kohakuterrarium.studio.setup.flow import SetupFlow
+from kohakuterrarium.studio.setup.offers import STARTER
 from kohakuterrarium.studio.setup.programs import not_installed
 from kohakuterrarium.studio.setup.start import practice_folder
 from kohakuterrarium.studio.setup.texts import system_language, text
 from kohakuterrarium.terminal.ktui.setup.lessons import Lessons
 from kohakuterrarium.terminal.ktui.setup.steps import DEMO, Steps
+from kohakuterrarium.terminal.ktui.start.sessions import session_dir
 from kohakuterrarium.terrarium.creature.kept_inputs import (
     KeptInput,
     plain_content,
@@ -43,6 +47,8 @@ LATER = "later"
 PICK = "pick"
 LESSONS = "lessons"
 AGENTS = "agents"
+AWAY = "away"
+_, GEM = WAYS
 # how often the offer checks whether a model was set up another way
 CHECK_SECONDS = 1.0
 
@@ -64,9 +70,13 @@ class Setup:
         self._flow = SetupFlow()
         self._offering = False
         self._question = ""
+        # what the offer says of the ready-made creatures when they are here already
+        self._starter_here = ""
         self._lessons = Lessons(shell, self._flow, self._leave_for, self.open)
         self._held: dict[str, tuple[Entry, str, Any]] = {}
         self._answered = False
+        # the user wants a Gems first, not this creature
+        self._to_gem = False
 
     @property
     def _lang(self) -> str:
@@ -91,13 +101,17 @@ class Setup:
         if await self._lessons.lead():
             return
         if not self.missing():
+            await self._tell_offers()
             return
         self._offering = True
         try:
-            back = False
-            while self.missing():
-                items = await self._items()
-                first = await asyncio.to_thread(self._flow.first_start)
+            items = await self._items()
+            first = await asyncio.to_thread(self._flow.first_start)
+            back, later = False, False
+            if await self._must_choose_way():
+                way = await self._choose_way(first)
+                back, later, self._to_gem = True, not way, way == GEM
+            while self.missing() and not later:
                 free = not (self._shell.dialogs or self._shell.composing.has_draft)
                 choice = await self._offer(items, opened=(first or back) and free)
                 if choice == LATER:
@@ -107,11 +121,62 @@ class Setup:
                         done = await self._follow(items, choice)
                     if done:
                         break
-                back = bool(choice)
+                back, first = bool(choice), False
+                items = await self._items()
         finally:
             self._offering = False
+        if self._to_gem and not (self.missing() or self._shell.next_creature):
+            self._shell.spawn(self._shell.gems.new())
         if not self._shell.next_creature:
             self._release_held()
+
+    async def _tell_offers(self) -> None:
+        """One line for each recommended package that is of use here and not installed."""
+        if self._remote:
+            return
+        for offer in await self._flow.offers(self._lang):
+            line = f"{self._offered(offer)} · /setup"
+            self._shell.focused.view.render("notice", line, "muted", None)
+
+    @staticmethod
+    def _offered(offer: dict[str, Any]) -> str:
+        """The title of an offer, with its package where it does not say that."""
+        title, package = offer["title"], offer["package"]
+        return title if package in title else f"{title} ({package})"
+
+    async def _must_choose_way(self) -> bool:
+        """Somebody new was not asked yet what they want first."""
+        known = await asyncio.to_thread(kept, session_dir(), but=self._saved_name())
+        return known.new and not known.way
+
+    def _saved_name(self) -> str:
+        store = getattr(self._shell.focused.agent, "session_store", None)
+        return Path(getattr(store, "path", "") or "").name
+
+    async def _choose_way(self, first: bool) -> str:
+        """The first question: this creature, or a Gems; empty for neither now."""
+        shell = self._shell
+        question = (await self._flow.view(self._lang))["way"]
+        items = [
+            {
+                "id": option["id"],
+                "label": option["title"]["text"],
+                "description": option["detail"]["text"],
+            }
+            for option in question["options"]
+        ]
+        self._question = f"ktui:{uuid4().hex[:8]}"
+        free = not (shell.dialogs or shell.composing.has_draft)
+        way = await shell.interactions.ask(
+            question["title"]["text"],
+            [*items, self._item(LATER)],
+            question_id=self._question,
+            opened=first and free,
+        )
+        if way not in WAYS:
+            return ""
+        await asyncio.to_thread(choose_way, way)
+        return way
 
     async def open(self) -> None:
         """``/setup``: the list at once."""
@@ -142,7 +207,8 @@ class Setup:
         chosen = not why.startswith(NO_MODEL_CHOSEN)
         title = self._text("ktui.notice" if chosen else "view.title", reason=why)
         back = await asyncio.to_thread(self._flow.way_back, self._lang)
-        about = "\n".join(filter(None, (self._text("view.intro"), back)))
+        here = self._starter_here
+        about = "\n".join(filter(None, (self._text("view.intro"), here, back)))
         asking = asyncio.create_task(
             self._shell.interactions.ask(
                 title,
@@ -162,20 +228,44 @@ class Setup:
 
     async def _items(self) -> list[dict[str, Any]]:
         view = await self._flow.view(self._lang, here=Path.cwd(), search=True)
-        items = []
-        for part in ("found", "other"):
-            for source in view[part]:
-                items.append(
-                    {
-                        "id": source["id"],
-                        "label": source["title"]["text"],
-                        "description": described(source),
-                        "group": view["texts"][part]["text"],
-                        "source": source,
-                    }
-                )
+        items = [
+            {
+                "id": source["id"],
+                "label": source["title"]["text"],
+                "description": described(source),
+                "group": view["texts"][source["part"]]["text"],
+                "source": source,
+            }
+            for source in (*view["found"], *view["other"])
+        ]
         if view["connected"]:
-            items += [self._item(PICK), self._item(AGENTS)]
+            group = view["texts"]["subscriptions"]["text"]
+            last = max(n for n, item in enumerate(items) if item["group"] == group)
+            items.insert(last + 1, {**self._item(AGENTS), "group": group})
+        starter, group = view["starter"], view["texts"]["recommended"]["text"]
+        self._starter_here = ""
+        if starter["state"] == "installed":
+            self._starter_here = f"{STARTER} · {starter['state_text']}"
+        else:
+            items.append(
+                {
+                    "id": STARTER,
+                    "label": self._offered(starter),
+                    "description": f"{starter['detail']} · {starter['state_text']}",
+                    "group": group,
+                }
+            )
+        if not self.missing() and (waiting := await self._flow.offers(self._lang)):
+            items.append(
+                {
+                    "id": AWAY,
+                    "label": self._text("offer.all_away"),
+                    "description": ", ".join(offer["package"] for offer in waiting),
+                    "group": group,
+                }
+            )
+        if view["connected"]:
+            items.append(self._item(PICK))
         items.append(self._lessons_item(view))
         return [*items, self._item(LATER)]
 
@@ -209,6 +299,13 @@ class Setup:
             return True
         if choice == LESSONS:
             return await self._start_lessons()
+        if choice == STARTER:
+            await self._take(choice)
+            return False
+        if choice == AWAY:
+            for offer in await self._flow.offers(self._lang):
+                await asyncio.to_thread(self._flow.put_away, offer["package"])
+            return True
         source = next(item["source"] for item in items if item["id"] == choice)
         event = await Steps(shell, self._flow, self._lang).connect(source)
         if event is None:
@@ -216,6 +313,9 @@ class Setup:
         if event is DEMO:
             return await self._start_lessons(demo=True)
         shell.app.notify(event["text"]["text"], "success")
+        if self._to_gem:
+            await self._use(event["model"])
+            return not self.missing()
         await self._choose_approvals()
         if event["creature"]:
             return await self._start(event["creature"])
@@ -225,6 +325,19 @@ class Setup:
         if self._flow.fresh() and not self._held:
             await self._choose_start()
         return True
+
+    async def _take(self, package: str) -> None:
+        """Install a recommended package and say what came of it."""
+        while True:
+            fetching = asyncio.create_task(self._flow.take(package, self._lang))
+            await self._show_fetching(package, fetching)
+            taken = await fetching
+            if not taken["problem"]:
+                self._shell.app.notify(taken["offer"]["done"], "success")
+                return
+            steps = Steps(self._shell, self._flow, self._lang)
+            if await steps.solve(taken["problem"]) != "retry":
+                return
 
     async def _use(self, model: str) -> None:
         """Give the model to every creature here that has none, else to the focused one."""

@@ -339,6 +339,22 @@ KEYS = (
         page="graph",
     ),
     Key(
+        "d",
+        "let the creature become two, with the same past",
+        GRAPH,
+        (("d", "graph_two"),),
+        _can("two", "become two"),
+        page="graph",
+    ),
+    Key(
+        "g",
+        "have the second one tell the first what it learned, and leave",
+        GRAPH,
+        (("g", "graph_back"),),
+        _can("back", "give back"),
+        page="graph",
+    ),
+    Key(
         "↑ ↓ ← →",
         "over the creatures, the channels and where they cross",
         GRAPH,
@@ -600,6 +616,13 @@ KEYS = (
         "ctrl+c",
         "clear the draft, else stop at once; twice when idle: leave",
         EVERYWHERE,
+    ),
+    Key(
+        "alt+l",
+        "end the short lesson above the input",
+        EVERYWHERE,
+        (("alt+l", "end_lesson"),),
+        rare=True,
     ),
     Key("ctrl+d", "leave (in an empty input)", EVERYWHERE, (("ctrl+d", "leave"),)),
     Key(

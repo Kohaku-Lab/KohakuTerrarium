@@ -24,8 +24,9 @@
         <button type="button" :class="RETRY" @click="fetchSessions(true)">{{ t("common.retry") }}</button>
       </div>
       <p v-if="unread" class="m-0 px-4 pt-3 flex items-center gap-2 text-[13px] text-warm-600 dark:text-warm-400 tabular-nums" role="status" data-test="history-unread"><span v-if="reading" class="i-carbon-circle-dash animate-spin shrink-0" />{{ t(reading ? "history.searchingOn" : "history.notSearched", { n: unread }) }}</p>
+      <TeamsHere v-if="teamsHere" touch :project-id="project" class="kt-v2-line border-b" />
       <p v-if="!rows.length && loading" :class="NOTE" class="tabular-nums [text-wrap:balance]" data-test="history-loading">{{ line }}</p>
-      <div v-else-if="!rows.length && !error" :class="NOTE" data-test="history-empty">
+      <div v-else-if="!rows.length && !error && (away || !teamsHere)" :class="NOTE" data-test="history-empty">
         <p class="m-0">{{ nothing }}</p>
         <p v-if="filtered && !reading && !unread" class="m-0 mt-1 kt-text-caption" data-test="history-covers">{{ t("find.covers") }}</p>
         <p v-if="filtered && !reading && away" class="m-0 mt-1 kt-text-caption tabular-nums" data-test="history-away">{{ t("marks.count", { n: away }) }}</p>
@@ -67,6 +68,7 @@ import { WHOLE, useSavedSessions } from "@/features/history/list/useSavedSession
 import { useHistoryPlaceStore } from "@/features/history/store/historyPlace"
 import BuildEmbeddingsModal from "@/features/history/search/BuildEmbeddingsModal.vue"
 import { useConversationsStore } from "@/state/sessions/conversations"
+import TeamsHere from "@/features/shell/rail/projects/TeamsHere.vue"
 import { NO_PROJECT, useProjectsStore } from "@/state/sessions/projects/projects"
 import { useTabsStore } from "@/state/tabs/tabs"
 import { asksOf } from "@/state/waiting/asks"
@@ -101,7 +103,7 @@ const places = useHistoryPlaceStore()
 // One who comes with something to search for begins with that.
 const place = props.tab?.search ? null : places.returnTo(props.tab?.project || "")
 const list = useSavedSessions(() => props.tab, { endless: true, place })
-const { rows, total, loading, adding, error, moreError, hasMore, search, sort, sorts, unread, reading, narrowing, chosen: choice, importFile, project, projectOptions, grouped, away, showAway, resumeOn, resuming, embeddings, filtered, fetchSessions, more, takeoverOf, view, resume, act } = list
+const { rows, total, loading, adding, error, moreError, hasMore, search, sort, sorts, unread, reading, narrowing, chosen: choice, importFile, project, projectOptions, grouped, away, showAway, resumeOn, resuming, embeddings, filtered, teamsHere, fetchSessions, more, takeoverOf, view, resume, act } = list
 const { month, creature, months, creatures, narrowed } = narrowing
 const { choosing, chosen: chosenRows, all, deleting, isChosen, toggle: pick, toggleAll, marking, setMark, remove: deleteChosen } = choice
 useBackClose(() => (choosing.value = false), choosing)

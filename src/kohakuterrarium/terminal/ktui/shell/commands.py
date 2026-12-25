@@ -36,6 +36,7 @@ from kohakuterrarium.terminal.ktui.words import say
 from kohakuterrarium.terminal.launch.commands import _engine_command_context
 from kohakuterrarium.utils.deferred import deferred
 
+become_two = deferred("kohakuterrarium.terminal.ktui.pages.graph.budding:become_two")
 manage_sessions = deferred("kohakuterrarium.terminal.ktui.around.saved:manage_sessions")
 
 # the ones most used, which a bare ``/`` lists first
@@ -75,6 +76,11 @@ LOCAL_COMMANDS = [
     },
     {"name": "older", "args": "[all]", "desc": "load the older turns not shown"},
     {"name": "find", "desc": "a message of this channel, or what was decided in it"},
+    {
+        "name": "lesson",
+        "args": "[work|graph|palette]",
+        "desc": "how the Work page, the Graph page or ctrl+k works, by doing it",
+    },
     {"name": "setup", "desc": "connect a model: what was found, and every other way"},
     {"name": "login", "desc": "sign in to a provider: /login <provider>"},
     {
@@ -321,6 +327,9 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
         case "setup":
             await shell.setup.open()
             return
+        case "lesson":
+            await shell.teaching.open(args.strip())
+            return
         case "login":
             provider = args.strip()
             if provider:
@@ -345,6 +354,9 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
             return
         case "look":
             await change_look(shell)
+            return
+        case "bud" if not args.strip():
+            await become_two(shell, entry.creature.creature_id)
             return
         case "space":
             await show_space(shell)

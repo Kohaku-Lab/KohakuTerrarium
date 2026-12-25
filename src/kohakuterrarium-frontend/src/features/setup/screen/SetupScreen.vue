@@ -1,6 +1,10 @@
 <template>
   <div v-if="view" class="kt-tap w-full max-w-[36rem] mx-auto flex flex-col gap-5 text-left" data-test="setup-screen">
-    <GuestCard v-if="guest" :view="view" @entered="open" />
+    <template v-if="stage === 'way'">
+      <ChoiceList :question="view.way" :busy="busy" test-id="setup-way" @pick="choose" />
+      <button type="button" :class="LINK" class="self-start" :disabled="!!busy" data-test="setup-later" @click="later">{{ t("setup.later") }}</button>
+    </template>
+    <GuestCard v-else-if="guest" :view="view" @entered="open" />
 
     <template v-else-if="attempt.request.value">
       <h2 :class="TITLE">{{ view.texts.title.text }}</h2>
@@ -15,14 +19,27 @@
         <button type="button" :class="LINK" class="-ml-1 flex items-center gap-1.5" :aria-expanded="showing" data-test="setup-show" @click="showing = !showing"><span class="i-carbon-idea" aria-hidden="true" />{{ t("connect.show") }}<span :class="showing ? 'i-carbon-chevron-up' : 'i-carbon-chevron-down'" aria-hidden="true" /></button>
       </header>
       <LessonList v-if="showing" @pick="lead" />
-      <SourceList v-if="view.searched" :view="view" :searching="searching" @pick="pick" @search="search"><LessonsCard v-if="!view.lessons_over" v-bind="lessons" @begin="tutorial({ demo: !view.connected })" /></SourceList>
+      <SourceList v-if="view.searched" :view="view" :searching="searching" @pick="pick" @search="search">
+        <template #first><StarterCard v-if="view.starter" :offer="view.starter" :again="again" /></template>
+        <template #subscriptions>
+          <button type="button" class="w-full min-h-14 px-4 py-3 flex items-start gap-3 border-none bg-transparent text-left hover:bg-warm-200/60 dark:hover:bg-warm-800/60" data-test="setup-programs" @click="openConnect()">
+            <span class="i-carbon-partnership mt-0.5 shrink-0 kt-text-title text-iolite" aria-hidden="true" />
+            <span class="flex-1 min-w-0">
+              <span class="block kt-text-body font-medium text-warm-800 dark:text-warm-100">{{ t("programs.title") }}</span>
+              <span class="block kt-text-caption leading-5 text-warm-500">{{ t("programs.about") }}</span>
+            </span>
+            <span class="i-carbon-chevron-right mt-1 shrink-0 text-warm-400" aria-hidden="true" />
+          </button>
+        </template>
+        <LessonsCard v-if="!view.lessons_over && !toGem" v-bind="lessons" @begin="tutorial({ demo: !view.connected })" />
+      </SourceList>
       <template v-else>
         <p v-if="searching" class="m-0 flex items-center gap-2 kt-text-body text-warm-500"><span class="i-carbon-circle-dash animate-spin" />{{ t("setup.searching") }}</p>
-        <LessonsCard v-if="!view.lessons_over" v-bind="lessons" @begin="tutorial({ demo: !view.connected })" />
+        <LessonsCard v-if="!view.lessons_over && !toGem" v-bind="lessons" @begin="tutorial({ demo: !view.connected })" />
       </template>
       <div class="flex flex-wrap items-center gap-x-4">
+        <button v-if="kept.way && kept.isNew && !again" type="button" :class="LINK" :disabled="!!busy" data-test="setup-way-back" @click="choose('')">{{ t("common.back") }}</button>
         <button type="button" :class="LINK" :disabled="searching" data-test="setup-search" @click="search">{{ t("setup.search") }}</button>
-        <button type="button" :class="LINK" data-test="setup-programs" @click="openConnect()">{{ t("programs.title") }}</button>
         <button v-if="view.needed" type="button" :class="LINK" :disabled="!!busy" data-test="setup-later" @click="later">{{ t("setup.later") }}</button>
       </div>
     </template>
@@ -55,13 +72,16 @@ import LessonsCard from "@/features/setup/lessons/LessonsCard.vue"
 import LessonList from "@/features/setup/lessons/LessonList.vue"
 import { showLesson } from "@/features/setup/lessons/connectLessons"
 import SourceList from "@/features/setup/screen/sources/SourceList.vue"
+import StarterCard from "@/features/setup/screen/StarterCard.vue"
 import { useSetupFlow } from "@/features/setup/screen/useSetupFlow"
+import { kept } from "@/features/pointing/lessons/lessons"
 import { ownFolder, showing } from "@/state/setup/state"
 import FolderChoice from "@/features/files/choosing/FolderChoice.vue"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
- * Setup in a page, from no model to the first session: the ways to a model,
+ * Setup in a page, from no model to the first session or the first Gems: which of
+ * the two, asked of somebody new, the ways to a model,
  * one attempt, whether creatures ask, and how to begin. `again` starts over
  * with the model, on a page that has a Back of its own.
  */
@@ -70,7 +90,7 @@ const props = defineProps({ again: { type: Boolean, default: false } })
 const TITLE = "m-0 kt-text-title font-semibold text-warm-800 dark:text-warm-100"
 
 const { t } = useI18n()
-const { view, guest, stage, connected, busy, error, searching, remote, attempt, beginning, open, search, pick, apis, act, attemptOver, byCode, sendCode, answer, start, choosing, inFolder, tutorial, later } = useSetupFlow({ again: props.again })
+const { toGem, choose, view, guest, stage, connected, busy, error, searching, remote, attempt, beginning, open, search, pick, apis, act, attemptOver, byCode, sendCode, answer, start, choosing, inFolder, tutorial, later } = useSetupFlow({ again: props.again })
 defineExpose({
   /** Whether an attempt is shown, which `back` leaves. */
   trying: computed(() => Boolean(attempt.request.value)),
@@ -82,7 +102,7 @@ async function lead(id) {
   showing.value = false
   // The ways move up once the list has gone.
   await nextTick()
-  showLesson(id, t)
+  showLesson(id, t, view.value.other)
 }
 onBeforeUnmount(() => (showing.value = false))
 </script>

@@ -184,7 +184,8 @@ async def whole_cost(agent: Any) -> dict[str, float]:
                 error=str(exc),
             )
             events = []
-        children.take_saved(events)
+        # What a bud began with was spent by its original.
+        children.take_saved(e for e in events if not e.get("inherited_from"))
     total = children.total()
     add_cost(total, ledger.cost)
     return total

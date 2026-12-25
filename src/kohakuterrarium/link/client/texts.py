@@ -156,7 +156,10 @@ _WHOLE_KT = """\
     kt-link call kt_point "steps.1.control=keys.unfold" "steps.1.text=Open the list" \\
         "steps.2.control=key.edit:openrouter" "steps.2.text=Press here"
   frames them one after the other, with your words. Then say in one sentence that it is
-  there. When you have changed something for
+  there. How a whole part of KT works (Studio, the graph, channels, the canvas, the
+  Library, other machines, the phone, the browser) KT teaches itself, in their page:
+    kt-link call kt_point "lesson=graph"
+  When you have changed something for
   the user for the first time, add in one sentence how they do it themselves. No
   lectures, and no tips nobody asked for.
 """

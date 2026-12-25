@@ -876,3 +876,15 @@ describe("a call that a service refused", () => {
     useLocaleStore().locale = "en"
   })
 })
+
+it.each([
+  ["group_send", { delivered: false, to: "scout", held_for: "quarry", note: "waits" }, /quarry/],
+  ["send_channel", { channel: "team", held_for: ["quarry", "attic"] }, /quarry, attic/],
+  ["group_send", { delivered: true, to: "scout" }, null],
+  ["read", { held_for: "quarry" }, null],
+])("says that the message of %s waits for a machine that was away", (name, result, said) => {
+  const tc = { type: "tool", name, status: "done", args: {}, result: JSON.stringify(result) }
+  const line = mountBlock(tc, false).find("[data-testid='tool-held']")
+  expect(line.exists()).toBe(!!said)
+  if (said) expect(line.text()).toMatch(said)
+})

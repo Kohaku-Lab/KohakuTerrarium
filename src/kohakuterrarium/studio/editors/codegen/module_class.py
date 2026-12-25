@@ -50,7 +50,8 @@ def loadable_names(source: str) -> set[str]:
     return {klass.name for klass in classes_of(source)} | set(tool_functions(source))
 
 
-def _bases(klass: ast.ClassDef) -> set[str]:
+def base_names(klass: ast.ClassDef) -> set[str]:
+    """What the classes are called that ``klass`` is made of."""
     return {_name(base) for base in klass.bases}
 
 
@@ -69,8 +70,8 @@ def class_of_module(source: str, kind: str, *named: str | None) -> str | None:
             return name
     base = _BASES.get(kind)
     others = set(_BASES.values()) - {base} if base else set()
-    own = [klass for klass in classes if base in _bases(klass)]
-    open_ = [klass for klass in classes if not _bases(klass) & others]
+    own = [klass for klass in classes if base in base_names(klass)]
+    open_ = [klass for klass in classes if not base_names(klass) & others]
     found = [one.name for one in own] + functions
     found += [one.name for one in [*open_, *classes]]
     return found[0] if found else None
@@ -117,6 +118,7 @@ def class_constants(source: str, name: str, wanted: Iterable[str]) -> dict[str, 
 
 
 __all__ = [
+    "base_names",
     "class_constants",
     "class_description",
     "class_of_module",

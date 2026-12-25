@@ -19,6 +19,8 @@ export const useMarketplaceStore = defineStore("marketplace", {
   state: () => ({
     /** @type {Array<object>} packages from /packages */
     packages: [],
+    /** The names of those KT recommends on this machine, in its order. */
+    recommended: [],
     /** @type {Array<{alias:string,url:string,added?:string}>} */
     sources: [],
     /** @type {Array<{alias:string,url:string,error:string}>} sources that did not answer */
@@ -46,6 +48,7 @@ export const useMarketplaceStore = defineStore("marketplace", {
       try {
         const data = await marketplaceAPI.listPackages()
         this.packages = data.packages || []
+        this.recommended = data.recommended || []
         this.sources = data.sources || []
         this.unanswered = data.unanswered || []
         this.lastFetched = Date.now()
@@ -70,6 +73,7 @@ export const useMarketplaceStore = defineStore("marketplace", {
         if (useAuthStore().mayChangeHost) await marketplaceAPI.refresh()
         const data = await marketplaceAPI.listPackages()
         this.packages = data.packages || []
+        this.recommended = data.recommended || []
         this.sources = data.sources || []
         this.unanswered = data.unanswered || []
         this.lastFetched = Date.now()

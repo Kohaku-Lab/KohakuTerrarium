@@ -26,6 +26,20 @@ export const setupAPI = {
     const opts = { params: params(), timeout: LLM_CALL_TIMEOUT_MS }
     return (await api.post("/setup/start", { choice }, opts)).data
   },
+  /** The packages KT recommends and this user was not told of yet: `{offers}`. */
+  async offers() {
+    return (await api.get("/setup/offers", { params: params() })).data
+  },
+  /** Install one of them: `{offer, problem}`, one of the two null. */
+  async take(name) {
+    const at = `/setup/offers/${encodeURIComponent(name)}`
+    // It blocks through the whole installation.
+    return (await api.post(at, null, { params: params(), timeout: 0 })).data
+  },
+  /** Do not mention it to this user again. */
+  async putAway(name) {
+    await api.delete(`/setup/offers/${encodeURIComponent(name)}`)
+  },
   /** `ask` or `free`; returns the question with what holds now. */
   async approvals(choice) {
     return (await api.post("/setup/approvals", { choice }, { params: params() })).data

@@ -153,7 +153,7 @@ class SessionReader:
             return []
         history = history_beside(self._path, self._store)
         try:
-            for name in self.agents:
+            for name in self._store.with_originals(self.agents):
                 history.update(name)
             return history.search(query, mode=mode, k=k, agent=agent)
         finally:
@@ -166,6 +166,7 @@ class SessionReader:
         """
         history = history_beside(self._path, self._store)
         try:
-            return sum(history.update(name) for name in self.agents)
+            names = self._store.with_originals(self.agents)
+            return sum(history.update(name) for name in names)
         finally:
             history.close()

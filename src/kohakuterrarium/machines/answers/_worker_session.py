@@ -32,15 +32,15 @@ from kohakuterrarium.session.readonly.ends import has_more_than
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.open import open_owned_store
-from kohakuterrarium.session.sync import (
-    SessionEventTee,
+from kohakuterrarium.session.sync.ask import (
     announce_copy,
-    complete_mirror,
     mirror_ends,
     part_sent,
     wanted_part,
     withdraw_session,
 )
+from kohakuterrarium.session.sync.complete import complete_mirror
+from kohakuterrarium.session.sync.send import SessionEventTee
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.session.autosession import (
     MintedSession,

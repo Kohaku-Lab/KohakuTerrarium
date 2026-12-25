@@ -3,7 +3,7 @@
   <div v-else class="kt-tap kt-v2 kt-v2-canvas h-full overflow-y-auto overscroll-contain" data-test="connect-page">
     <div class="max-w-xl mx-auto px-4 sm:px-6 py-6 flex flex-col gap-4">
       <h1 class="m-0 kt-text-title font-semibold text-warm-800 dark:text-warm-100">{{ t("programs.title") }}</h1>
-      <ConnectPanel :key="tab.startRequest || 0" :start="tab.start || ''" />
+      <ConnectPanel :key="tab.startRequest || 0" :start="tab.start || ''" :program="tab.program || ''" />
     </div>
   </div>
 </template>

@@ -5,8 +5,10 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.llm.profiles import login_consent
+from kohakuterrarium.studio.lessons.lessons import WAYS
 from kohakuterrarium.studio.setup import approvals, readiness, start
 from kohakuterrarium.studio.setup.detect import Sources
+from kohakuterrarium.studio.setup.offers import STARTER_OFFER
 from kohakuterrarium.studio.setup.state import SetupState
 from kohakuterrarium.studio.setup.texts import language, message, text
 from kohakuterrarium.utils.config_dir import own_home
@@ -41,8 +43,16 @@ def build(
         "step": _step(state),
         "model": model,
         "searched": sources is not None,
-        "found": [source.view(lang) for source in sources.found] if sources else [],
-        "other": [source.view(lang) for source in sources.other] if sources else [],
+        "found": [
+            {**source.view(lang), "part": "found"}
+            for source in (sources.found if sources else ())
+        ],
+        "other": [
+            {**source.view(lang), "part": source.part}
+            for source in (sources.other if sources else ())
+        ],
+        "starter": STARTER_OFFER.view(lang),
+        "way": _way(lang),
         "start": _start(lang),
         "lessons_over": all_taken(state.lessons_done),
         "approvals": _approvals(lang),
@@ -68,9 +78,9 @@ def build(
             ),
             "host": message("view.host", lang, host=host),
             "found": message("view.found", lang),
-            "other": message(
-                "view.other" if sources and sources.found else "view.ways", lang
-            ),
+            "subscriptions": message("view.subscriptions", lang),
+            "other": message("view.other", lang),
+            "recommended": message("view.recommended", lang),
             "ready_title": message("view.ready.title", lang),
             "ready": message("view.ready.detail", lang, model=model or _name(creature)),
             "first_message": message("view.first_message", lang),
@@ -95,6 +105,7 @@ def build_guest(reason: str, *, lang: str, needed: bool) -> dict[str, Any]:
         "reason": reason,
         "language": language(lang),
         "needed": needed,
+        "way": _way(lang),
         "texts": {
             "title": message(f"view.{reason}.title", lang),
             "detail": detail,
@@ -108,6 +119,21 @@ def _step(state: SetupState) -> str:
     if not readiness.connected(state):
         return "model"
     return "done" if state.first_answer else "ready"
+
+
+def _way(lang: str) -> dict[str, Any]:
+    """The first question to somebody new: one creature, or a Gems."""
+    return {
+        "title": message("way.title", lang),
+        "options": [
+            {
+                "id": name,
+                "title": message(f"way.{name}.title", lang),
+                "detail": message(f"way.{name}.detail", lang),
+            }
+            for name in WAYS
+        ],
+    }
 
 
 def _start(lang: str) -> dict[str, Any]:

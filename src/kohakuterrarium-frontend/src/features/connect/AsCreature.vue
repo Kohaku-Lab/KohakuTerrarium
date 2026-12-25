@@ -16,6 +16,10 @@
 
         <div v-if="open === row.id" class="px-4 pt-1 pb-4 flex flex-col items-start gap-3">
           <button v-if="row.asks_sign_in" type="button" :class="PRIMARY" data-control="program.sign-in" data-test="program-sign-in" @click="signing = true">{{ t("programs.signIn") }}</button>
+          <template v-else-if="row.elsewhere">
+            <p :class="HINT" class="whitespace-pre-line">{{ row.how }}</p>
+            <button type="button" :class="PRIMARY" data-control="setup.elsewhere" data-test="program-elsewhere" @click="addServer">{{ row.button }}</button>
+          </template>
           <ProgramSteps v-else-if="!row.usable" :source="row" :searching="loading" @search="load" />
           <p v-else-if="working" class="m-0 flex items-center gap-2 text-warm-500" role="status"><span class="i-carbon-circle-dash animate-spin" aria-hidden="true" />{{ working }}</p>
           <ProblemCard v-else-if="problem" :problem="problem" class="w-full" @act="act" @copy="copy" />
@@ -72,13 +76,17 @@ import "@/platform/i18n/settingsTexts"
 /**
  * Claude Code, Codex or Antigravity as a creature that KT starts: which one is there and signed
  * in, what is missing, then its model and its name. It joins the session `sessionId`, or starts a
- * new one without it. Emits `added` with `{name}` once it is in the session, `opened` when a new
+ * new one without it. `program` is unfolded from the start. Emits `added` with `{name}` once it is in the session, `opened` when a new
  * session is shown, and `itself` for Codex, which comes in from its own window instead.
  */
-const props = defineProps({ sessionId: { type: String, default: "" } })
+const props = defineProps({
+  sessionId: { type: String, default: "" },
+  program: { type: String, default: "" },
+})
 const emit = defineEmits(["added", "opened", "itself"])
 
 const HOST = "_host"
+const addServer = () => window.dispatchEvent(new CustomEvent("kt-open-host-picker", { detail: { page: "add" } }))
 const { t, locale } = useI18n()
 const st = useV2T()
 const { copy } = useCopy()
@@ -89,7 +97,7 @@ const instance = ref(null)
 const rows = ref([])
 const loading = ref(false)
 const error = ref("")
-const open = ref("")
+const open = ref(props.program)
 const working = ref("")
 const problem = ref(null)
 const prepared = ref(null)
@@ -251,9 +259,9 @@ watch(
 )
 watch(
   node,
-  () => {
+  (_, before) => {
     forget()
-    open.value = ""
+    if (before) open.value = ""
     rows.value = []
     load()
   },
@@ -261,7 +269,7 @@ watch(
 )
 watch(locale, load)
 // What a press opened is in view.
-watch([open, problem, prepared, working], async () => {
+watch([open, rows, problem, prepared, working], async () => {
   await nextTick()
   const row = root.value?.querySelector(`[data-program="${open.value}"]`)
   row?.scrollIntoView?.({ block: "nearest" })

@@ -4,8 +4,16 @@ import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 
+from PIL import Image
+
 from kohakuterrarium.computer.macos.hand.owners import Owners
-from kohakuterrarium.computer.macos.hand.sight import DIALOG, OTHER, WINDOW, DeskWindow
+from kohakuterrarium.computer.macos.hand.sight import (
+    DIALOG,
+    OTHER,
+    SHEET,
+    WINDOW,
+    DeskWindow,
+)
 
 SIZE = (1600, 1000)
 BROWSER = (1280, 900)
@@ -69,10 +77,29 @@ class MacDesk:
         finally:
             self._owners.end(step)
 
-    def press_in_panel(self, window: DeskWindow, key: str) -> bool:
-        """Answer an Open or Save panel with its button; whether the window is one."""
+    def press_in_panel(self, window: DeskWindow, key: str) -> bool | None:
+        """Answer an Open or Save panel with its button; ``None`` for another window,
+        ``False`` when the button takes no press yet."""
         with self.acting_on(window):
             return self._api.press_in_panel(window, key)
+
+    def click_in_panel(self, window: DeskWindow, x: float, y: float, count: int):
+        """Click at a point of the desk in an Open or Save panel; whether it did."""
+        inner_x, inner_y = window.inside(x, y)
+        with self.acting_on(window):
+            for there in self._api.lookup({window.id}):
+                at = there.box[0] + inner_x, there.box[1] + inner_y
+                return self._api.click_in_panel(there, *at, count)
+        return False
+
+    def field_in_panel(self, window: DeskWindow):
+        """The field in use of an Open or Save panel; ``None`` for another window."""
+        there = self._api.lookup({window.id})
+        return self._api.field_in_panel(there[0]) if there else None
+
+    def picture(self, window: DeskWindow) -> Image.Image | None:
+        """A window alone, as the window server has it."""
+        return self._api.picture(window.id)
 
     def windows(self) -> list[DeskWindow]:
         """The windows of the desk, the lowest first; new ones are put in their place."""
@@ -167,7 +194,7 @@ class MacDesk:
         is_users = main in self._taken
         corner = frames[main][:2] if is_users and main in frames else self._corner
         title = window.title
-        if not title and sort == DIALOG:
+        if not title and sort in (DIALOG, SHEET):
             title = DIALOG_OF.format(title=self._title_of(main))
         return DeskWindow(
             window.id,

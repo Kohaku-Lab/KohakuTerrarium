@@ -73,6 +73,7 @@ const PLACES = {
     view === "pearls"
       ? PLACES.pearls(tabs)
       : tabs.openTab({ kind: "catalog", id: "catalog", view: LIBRARY.includes(view) ? view : "" }),
+  graph: (tabs) => tabs.openTab({ kind: "graph", id: "graph" }),
   lab: (tabs) => tabs.openTab({ kind: "dashboard", id: "dashboard" }),
   // Without an `id` the one that was open last; there may be none to go to.
   session: (tabs, id) => {

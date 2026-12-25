@@ -13,6 +13,8 @@ export const useUpdateProgressStore = defineStore("updateProgress", () => {
   const percent = ref(0)
   const message = ref("")
   const restartRequired = ref(false)
+  /** The version that is installed, once the update has ended. */
+  const version = ref("")
   const running = computed(() => status.value === "running")
 
   function end(how) {
@@ -25,7 +27,7 @@ export const useUpdateProgressStore = defineStore("updateProgress", () => {
     if (running.value) return
     status.value = "running"
     open.value = true
-    phase.value = message.value = ""
+    phase.value = message.value = version.value = ""
     percent.value = 0
     restartRequired.value = false
     let ended = false
@@ -39,6 +41,7 @@ export const useUpdateProgressStore = defineStore("updateProgress", () => {
         if (!frame.status) return
         ended = true
         restartRequired.value = Boolean(frame["restart-required"])
+        version.value = frame.version || ""
         end(frame.status)
       },
       onClose() {
@@ -49,5 +52,5 @@ export const useUpdateProgressStore = defineStore("updateProgress", () => {
     })
   }
 
-  return { status, open, phase, percent, message, restartRequired, running, follow }
+  return { status, open, phase, percent, message, restartRequired, version, running, follow }
 })

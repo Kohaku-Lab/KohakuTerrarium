@@ -13,6 +13,8 @@ from kohakuterrarium.laboratory.config import HostConfig
 from kohakuterrarium.laboratory.delivery.shelf import HOST_SHELF, MessageShelf
 from kohakuterrarium.machines.answers import (
     StudioCatalogAdapter,
+    StudioForkHostAdapter,
+    StudioForkLink,
     StudioIdentityAdapter,
     StudioManageHostAdapter,
     StudioManageLink,
@@ -23,7 +25,7 @@ from kohakuterrarium.machines.answers import (
     TerrariumGroupHostAdapter,
     TerrariumOutputWireAdapter,
 )
-from kohakuterrarium.session.sync import SessionMirrorWriter
+from kohakuterrarium.session.mirror.writer import SessionMirrorWriter
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.multi_node.channels.subscribing import (
     NAMESPACE as CHANNELS,
@@ -100,6 +102,7 @@ class HostNode:
             StudioCatalogAdapter(self.laboratory, is_host=True),
             TerrariumGroupHostAdapter(self.service.group, self.laboratory),
             TeamNotesEar(self.laboratory, self.service.team_sync.wake),
+            StudioForkHostAdapter(self.service, self.session_dir, self.laboratory),
             self.managers,
             wires,
         )
@@ -109,7 +112,8 @@ class HostNode:
             notes = TeamNotesLink(engine, self.laboratory)
             self._senders = (channels, wires, group)
             link = StudioManageLink(engine, self.laboratory)
-            self._adapters += (channels, group, notes, link)
+            forks = StudioForkLink(engine, self.laboratory)
+            self._adapters += (channels, group, notes, link, forks)
         # What brings in the parts of sessions that machines recorded alone.
         self.parts: PartsProtocol | None = None
         self._on_join = on_join

@@ -19,7 +19,7 @@
       </select>
     </label>
 
-    <AsCreature v-if="answer === 'creature'" :session-id="session" @added="added" @opened="$emit('opened')" @itself="answer = 'session'" />
+    <AsCreature v-if="answer === 'creature'" :session-id="session" :program="program" @added="added" @opened="$emit('opened')" @itself="answer = 'session'" />
     <p v-else-if="answer === 'session' && !session" class="m-0 text-warm-500" data-test="connect-no-session">{{ t("programs.where.none") }}</p>
     <InvitePanel v-else-if="answer" :key="answer" :session-id="answer === 'session' ? session : null" @changed="$emit('changed')" @opened="$emit('opened')" @talk="talk" @removed="$emit('removed', $event)" />
 
@@ -43,7 +43,7 @@ import { guideUrl } from "@/platform/links/guide"
 /**
  * The one way to connect Claude Code, Codex, agy and other agents. It asks what the agent shall
  * do: work as a creature that KT starts, come into a session from its own window, or manage the
- * whole KT. `start` is the answer chosen beforehand. With `sessionId` it is about that session;
+ * whole KT. `start` is the answer chosen beforehand, `program` the one unfolded. With `sessionId` it is about that session;
  * without one a session is chosen here, `prefer` first, and shown once somebody is in it.
  *
  * Emits `added` with the creature `{name}` that joined, `opened` when another page is shown, and
@@ -53,6 +53,7 @@ const props = defineProps({
   sessionId: { type: String, default: null },
   prefer: { type: String, default: "" },
   start: { type: String, default: "" },
+  program: { type: String, default: "" },
 })
 const emit = defineEmits(["added", "changed", "opened", "talk", "removed"])
 

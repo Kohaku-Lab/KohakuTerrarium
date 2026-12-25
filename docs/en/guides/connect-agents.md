@@ -44,7 +44,8 @@ do? The answer decides how it comes in.
 | In a session | **+** in the list of agents → **Claude Code, Codex, agy …** | `/invite` | `kt link add`, `kt link invite` |
 | On the graph | **Add** → **Connect Claude Code, Codex, agy …** | `i` on the Graph page | |
 | To manage KT | The first step of setting up a [Gems](gems.md) | `/invite` → **Manage the whole KT** | `kt link invite --kt` |
-| At the first start | The link below the list of models | `/setup` | `kt link` |
+| At the first start | The last row under **With a subscription you have** | `/setup`, in the same place once a model is connected | `kt link` |
+| When KT finds one | **Connect** on the Lab page | the line that names it: `/setup` | `kt link` |
 
 ## Work in a team
 

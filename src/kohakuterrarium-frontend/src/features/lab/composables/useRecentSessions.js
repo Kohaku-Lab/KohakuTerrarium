@@ -52,7 +52,7 @@ export function useRecentSessions(refreshKey) {
 
   const rows = computed(() =>
     sessions.value.map((s) => {
-      const row = historyRow(s)
+      const row = historyRow(s, t)
       const live = liveOf(s, conversations.liveBySavedName)
       return { ...row, live, status: statusNow(row, live) }
     }),

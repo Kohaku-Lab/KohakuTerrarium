@@ -30,6 +30,7 @@
     "features/attention",
     "features/newSession",
     "ext",
+    "features/budding",
     "features/graph",
     "features/history",
     "public",

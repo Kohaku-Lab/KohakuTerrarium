@@ -3,8 +3,9 @@
  *
  * A guide is a list of steps: `{control, text, done, unless, place}`. `control` is a name of
  * `controls.js`; for `setting:NAME`, a part of the settings page, `place` says where. `done` says what ends the step: "click" on it, "filled" when something
- * was put in, "gone" when the control left the page, because something was chosen in it, or
- * "next"; without it the usual end of that control holds. A step is left out when a control
+ * was put in, "gone" when the control left the page, because something was chosen in it,
+ * "did" when the page says so (`did`), or "next"; without it the usual end of that control
+ * holds. A name that ends with ":" is met by every control of that kind. A step is left out when a control
  * of `unless` (a name or a list of names) is in view and its own is not, and one that only
  * opens the next step as soon as that is in view. While its control is not there yet, the
  * guide waits, or frames what has to be opened before it. Somebody who uses the control of
@@ -17,31 +18,52 @@ import { computed, reactive } from "vue"
 import { controlOf } from "@/features/pointing/controls"
 import { openPlace } from "@/features/places/places"
 
-export const DONE = ["click", "filled", "gone", "next"]
+export const DONE = ["click", "filled", "gone", "next", "did"]
 const SETTING = "setting:"
 
 const state = reactive({ steps: [], at: 0 })
 
-/** The guide shown last: its id when a manager made it, and `ended`: "done" or "closed". */
-export const guide = reactive({ id: "", ended: "" })
+/**
+ * The guide shown last: its id when a manager made it, the `lesson` it is, if it is one, and
+ * `ended`: "done" or "closed".
+ */
+export const guide = reactive({ id: "", lesson: "", ended: "" })
 
 export const step = computed(() => state.steps[state.at] || null)
 export const progress = computed(() => ({ at: state.at, of: state.steps.length }))
 
-/** Every named control that can be seen now, as `[name, element]`. */
+/** Every named control that can be seen and used now, as `[name, element]`. */
 export function controlsInView() {
   const seen = [...document.querySelectorAll("[data-control]")].filter(
-    (one) => one.getBoundingClientRect().width > 0,
+    (one) => one.getBoundingClientRect().width > 0 && !one.closest("[inert]"),
   )
   return seen.flatMap((one) =>
     [one.dataset.control, one.dataset.controlAs].filter(Boolean).map((name) => [name, one]),
   )
 }
 
+/** Whether the control `shown` is the one a step calls `name`. */
+const isNamed = (shown, name) => shown === name || (name.endsWith(":") && shown.startsWith(name))
+
 /** The control `name` where it can be seen; a tab in the background may have it too. */
 export function elementOf(name) {
   if (name?.startsWith(SETTING)) return partOf(name.slice(SETTING.length))
-  return controlsInView().find(([known]) => known === name)?.[1] || null
+  return controlsInView().find(([shown]) => isNamed(shown, name || " "))?.[1] || null
+}
+
+export const DIALOG = '[aria-modal="true"]'
+export const FIELD = 'input, textarea, [contenteditable="true"]'
+
+export const openDialogs = () =>
+  [...document.querySelectorAll(DIALOG)].filter((one) => one.getBoundingClientRect().width > 0)
+export const isDialogOpen = () => openDialogs().length > 0
+
+/** Whether the user has written something in a field outside of `control`. */
+export function isWriting(control = null) {
+  const field = document.activeElement
+  return Boolean(
+    field?.matches(FIELD) && (field.value || field.textContent) && !control?.contains(field),
+  )
 }
 
 /** The part of the settings page for one setting. */
@@ -75,12 +97,15 @@ export function isPassed({ control, unless, reveals }, used = null) {
   return Boolean(shown && shown !== used) || (!elementOf(control) && unless.some(elementOf))
 }
 
-/** Begin a guide; false when a step names a control that no page has. */
-export function point(steps, id = "") {
+/**
+ * Begin a guide; false when a step names a control that no page has. The steps of a `lesson`
+ * have `say`, the name of their text, in place of `text`.
+ */
+export function point(steps, id = "", lesson = "") {
   const whole = steps.map(complete)
   if (!whole.length || whole.includes(null)) return false
   Object.assign(state, { steps: whole, at: 0 })
-  Object.assign(guide, { id, ended: "" })
+  Object.assign(guide, { id, lesson, ended: "" })
   go(null)
   return true
 }
@@ -90,7 +115,7 @@ function complete(step, i, steps) {
   const known = controlOf(step.control)
   const done = step.done || known?.done
   if (!known || !DONE.includes(done)) return null
-  const reveals = (known.opens && steps[i + 1]?.control) || ""
+  const reveals = ((step.opens || known.opens) && steps[i + 1]?.control) || ""
   return { ...step, done, unless: [step.unless || []].flat(), reveals }
 }
 
@@ -107,11 +132,22 @@ const placeOf = ({ control, place }) => place || controlOf(control).place
 /** Go on from a later step whose control has `target`; false when none has it. */
 export function skipTo(target) {
   const { control, controlAs } = target.closest?.("[data-control]")?.dataset || {}
-  const ahead = state.steps.findIndex(
-    (one, i) => i > state.at && [control, controlAs].includes(one.control),
-  )
+  const names = [control, controlAs].filter(Boolean)
+  return skipWhere((one) => names.some((name) => isNamed(name, one.control)))
+}
+
+/** Go on from a later step whose control is in view; false when none is. */
+export const skipToView = () => skipWhere((one) => elementOf(one.control))
+
+function skipWhere(fits) {
+  const ahead = state.steps.findIndex((one, i) => i > state.at && fits(one))
   if (ahead > 0) state.at = ahead
   return ahead > 0
+}
+
+/** The user did what the control `name` is for: a line was drawn, a message sent. */
+export function did(name) {
+  if (step.value?.done === "did" && isNamed(name, step.value.control)) next()
 }
 
 export const end = () => close("closed")

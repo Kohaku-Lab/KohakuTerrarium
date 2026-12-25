@@ -254,7 +254,8 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
   下面不能有生物时没有这个工具。配置文件中的 `group_spawn_child` 是同一个工具。
   参数：`config_path`（必填；路径或 `@pkg/creatures/<name>`）、`name`、`task`、
   `channels`、`spawn_limit`、`llm`、`pwd`；主机连接多台机器时还有 `machine`：孩子在
-  那台机器上运行，它的文件夹会一起送去。
+  那台机器上运行，它的文件夹会一起送去。用 `bud_of` 代替 `config_path` 时，孩子是从那只生物
+  [分化](../guides/become-two.md)出来的，知道它知道的一切；`pwd` 填那只生物的文件夹，两只就在同一个文件夹工作。
 - **`group_remove_node`**：移除一只生物。它的孩子与频道交给它的创建者，除非
   `subtree` 为 true。会把图切成两半的变更留给特权节点，此时图会
   [自动分裂](../concepts/glossary.md#auto-split--auto-merge--自动分裂--自动合并)。
@@ -380,6 +381,8 @@ Slash 命令位于 `src/kohakuterrarium/builtins/user_commands/`，作用于你�
 | `/channels` | | 列出这只生物所在的频道。 |
 | `/drives [list\|show\|create\|pause\|resume\|wake\|cancel\|progress]` | | 列出并修改 [从 Python 使用驱力](../guides/programmatic-drive.md)。 |
 | `/spawn <recipe>` | | 从配置启动另一只生物。限特权生物。 |
+| `/bud [--same] [--name 名字] [text]` | | 让这只生物[分化成两只](../guides/become-two.md)。`text` 是对新的那只说的话；加上 `--same` 就在同一个文件夹工作。 |
+| `/give-back [name]` | `/give_back` | 分化出来的生物写下原来那只该知道的事，然后离开。 |
 | `/start [name]` | | 启动已停止的生物。 |
 | `/stop [name]` | | 停止这只生物，或指定的生物。 |
 | `/exit` | `/quit`, `/q` | 离开。 |

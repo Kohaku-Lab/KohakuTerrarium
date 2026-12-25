@@ -16,7 +16,7 @@ from kohakuterrarium.terrarium.recipe.written.graph import written_recipe
 from kohakuterrarium.terrarium.recipe.written.own import own_configs
 from kohakuterrarium.terrarium.tools.channel import GroupChannelTool
 from kohakuterrarium.terrarium.tools.lifecycle import GroupRemoveNodeTool
-from kohakuterrarium.terrarium.tools.spawn import GroupAddNodeTool
+from kohakuterrarium.terrarium.tools.spawn.spawn import GroupAddNodeTool
 from kohakuterrarium.terrarium.tools.wire import GroupWireTool
 
 PLAIN = "input: {type: none}\noutput: {type: none}\ntool_format: bracket\n"

@@ -25,13 +25,8 @@ from kohakuterrarium.studio.setup.programs import (
     runs_itself,
 )
 from kohakuterrarium.studio.setup.problems import SetupProblem, problem
-from kohakuterrarium.studio.setup.start import prepare_ordinary
+from kohakuterrarium.studio.setup.start import lists_changed, prepare_ordinary
 from kohakuterrarium.studio.setup.texts import text
-from kohakuterrarium.utils.deferred import deferred
-
-lists_changed = deferred(
-    "kohakuterrarium.studio.catalog.packages.scan:invalidate_scan_caches"
-)
 
 CODEX = "codex"
 CODEX_NAME = "Codex"

@@ -47,6 +47,25 @@ class FakeWindow:
 
 
 @dataclass
+class FakeField:
+    """The name in a panel, all of it marked; ``takes`` are the ways that reach it."""
+
+    text: str = "Untitled"
+    takes: frozenset[str] = frozenset({"insert", "set"})
+
+    def with_text(self, text):
+        return text
+
+    def insert(self, text):
+        self.text = text if "insert" in self.takes else self.text
+        return True
+
+    def set(self, text):
+        self.text = text if "set" in self.takes else self.text
+        return True
+
+
+@dataclass
 class FakeMac:
     """The front window comes first in ``order``; ``programs`` are processes by path."""
 
@@ -74,6 +93,10 @@ class FakeMac:
     sounds: dict[int, int] = field(default_factory=dict)
     # the program in whose name another works
     works_for: dict[int, int] = field(default_factory=dict)
+
+    # the name in a Save panel, and the clicks in one
+    name: "FakeField" = field(default_factory=lambda: FakeField())
+    clicked: list[tuple[float, float, int]] = field(default_factory=list)
 
     def clock(self) -> float:
         return self.now
@@ -133,9 +156,22 @@ class FakeMac:
 
     def press_in_panel(self, window, key):
         if not self.there[window.id].panel:
+            return None
+        if key == "return" and not self.name.text:
             return False
         self.close(window.id)
         return True
+
+    def click_in_panel(self, window, x, y, count):
+        if self.there[window.id].panel:
+            self.clicked.append((x, y, count))
+        return self.there[window.id].panel
+
+    def field_in_panel(self, window):
+        return self.name if self.there[window.id].panel else None
+
+    def picture(self, window):
+        return None
 
     def ask_to_quit(self, process):
         self.ended.append(process)

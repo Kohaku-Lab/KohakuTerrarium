@@ -33,7 +33,7 @@ tags:
 
 ### 訂閱
 
-ChatGPT、Grok、Kimi Code、GLM Coding 與 OpenCode Go 都不用填位址。ChatGPT：`kt login codex`，或在「設定 → **供應商**」按**登入**。Grok：KT 使用 Grok CLI 的登入。其他幾家在自己的頁面給你金鑰，填在它的名字旁邊。Claude 與 Antigravity 透過套件 `kt-claude-code` 與 `kt-agy` 使用；[連接它們](connect-agents.md)時會自動安裝。訂閱還剩多少，在「設定 → **供應商**」。
+ChatGPT、Grok、Kimi Code、GLM Coding 與 OpenCode Go 都不用填位址。ChatGPT：`kt login codex`，或在「設定 → **供應商**」按**登入**。Grok：KT 使用 Grok CLI 的登入。其他幾家在自己的頁面給你金鑰，填在它的名字旁邊。Claude 與 Antigravity 透過套件 `kt-claude-code` 與 `kt-agy` 使用，**連接模型**會幫你裝好當模型用；[連接它們](connect-agents.md)則讓它們在團隊裡當生物，也會一起裝好。訂閱還剩多少，在「設定 → **供應商**」。
 
 ### OpenRouter
 
