@@ -29,6 +29,11 @@ on:
         required: false
         default: ""
         type: string
+      mac_sign:
+        description: "Dry run only: label of a Mac of our own for the two jobs that sign, from main"
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: write
@@ -255,7 +260,7 @@ jobs:
           ref: ${{ needs.meta.outputs.ref }}
           submodules: true
 
-      - uses: actions/setup-python@v5
+      - uses: ./.github/actions/setup-python
         with:
           python-version: ${{ matrix.py }}
 
@@ -308,6 +313,12 @@ jobs:
           APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: python packaging/desktop/macos/signing.py tree build/release-tree
+
+      # Also after a cancel: nothing of the certificate and the keys stays on the Mac.
+      - name: Remove what signing left (macOS)
+        if: always() && matrix.plat == 'macos-arm64'
+        shell: bash
+        run: python packaging/desktop/macos/signing.py clean
 
       - name: Check and pack the release tree
         shell: bash
@@ -506,8 +517,9 @@ jobs:
             plat_tag: linux-arm64
             abi: cp313
     runs-on: ${{ matrix.os }}
-    steps: &desktop-steps
-      - uses: actions/checkout@v4
+    steps:
+      - &desktop-checkout
+        uses: actions/checkout@v4
         with:
           ref: ${{ needs.meta.outputs.ref }}
           submodules: true
@@ -516,16 +528,19 @@ jobs:
         with:
           python-version: "3.13"
 
-      - name: Stamp the dispatched version
+      - &desktop-stamp
+        name: Stamp the dispatched version
         if: needs.meta.outputs.stamp == 'true'
         run: python scripts/set_pyproject_version.py write "${{ needs.meta.outputs.version }}"
 
-      - uses: actions/download-artifact@v4
+      - &desktop-tree
+        uses: actions/download-artifact@v4
         with:
           name: release-tree-${{ matrix.plat_tag }}-${{ matrix.abi }}
           path: release-tree/
 
-      - name: Stage interpreter, launcher and release tree
+      - &desktop-stage
+        name: Stage interpreter, launcher and release tree
         run: >
           python packaging/desktop/stage_runtime.py
           --platform ${{ matrix.plat_tag }}
@@ -550,7 +565,8 @@ jobs:
         with:
           node-version: "24"
 
-      - name: Install the Tauri CLI
+      - &desktop-cli
+        name: Install the Tauri CLI
         shell: bash
         run: |
           version=$(node -p "require('./src/kohakuterrarium-frontend/package.json').devDependencies['@tauri-apps/cli']")
@@ -558,7 +574,8 @@ jobs:
 
       # Installers carry only the numeric X.Y.Z; the shell records the full
       # version so a nightly can tell whether a newer nightly exists.
-      - name: Record the shell build identity
+      - &desktop-identity
+        name: Record the shell build identity
         shell: bash
         run: echo "KT_SHELL_BUILD=$(python packaging/desktop/updater_manifest.py --semver '${{ needs.meta.outputs.version }}')" >> "$GITHUB_ENV"
 
@@ -574,64 +591,6 @@ jobs:
           $extra = @()
           if ($env:TAURI_SIGNING_PRIVATE_KEY) { $extra = @('--config', 'tauri.updater.conf.json') }
           tauri build --bundles "msi,nsis" @extra
-
-      # With the Apple Developer secrets the app is signed and notarized, with none
-      # of them it is signed ad hoc; a part of them stops the build here.
-      - name: Decide how the app is signed (macOS)
-        id: signing
-        if: matrix.platform == 'macos'
-        shell: bash
-        env:
-          APPLE_CERTIFICATE_P12: ${{ secrets.APPLE_CERTIFICATE_P12 }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
-          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
-          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        run: python packaging/desktop/macos/signing.py check
-
-      - name: Build the app bundle (macOS)
-        if: matrix.platform == 'macos'
-        working-directory: packaging/desktop/src-tauri
-        shell: bash
-        run: tauri build --bundles app
-
-      - name: Sign and package the app (macOS)
-        if: matrix.platform == 'macos'
-        shell: bash
-        env:
-          APPLE_CERTIFICATE_P12: ${{ secrets.APPLE_CERTIFICATE_P12 }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
-          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
-          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        run: |
-          bundle=packaging/desktop/src-tauri/target/release/bundle
-          version=$(python -c "import json;print(json.load(open('packaging/desktop/src-tauri/tauri.conf.json'))['version'])")
-          python packaging/desktop/macos/signing.py package \
-            --app "${bundle}/macos/KohakuTerrarium.app" \
-            --dmg "${bundle}/dmg/KohakuTerrarium_${version}_aarch64.dmg"
-
-      # The updater installs from an archive of the signed app.
-      - name: Build the updater archive (macOS)
-        if: matrix.platform == 'macos'
-        working-directory: packaging/desktop/src-tauri/target/release/bundle/macos
-        shell: bash
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          COPYFILE_DISABLE: "1"
-        run: |
-          if [ -n "${TAURI_SIGNING_PRIVATE_KEY}" ]; then
-            version=$(python -c "import json;print(json.load(open('../../../../tauri.conf.json'))['version'])")
-            archive="KohakuTerrarium_${version}_aarch64.app.tar.gz"
-            tar -czf "${archive}" KohakuTerrarium.app
-            tauri signer sign -k "${TAURI_SIGNING_PRIVATE_KEY}" --app-version "${version}" "${archive}"
-          fi
 
       - name: Install and self-check (Windows MSI)
         if: matrix.platform == 'windows'
@@ -656,34 +615,6 @@ jobs:
           $exe = Get-ChildItem $dir -Filter *.exe | Where-Object { $_.Name -notmatch 'uninstall|unins' } | Select-Object -First 1
           python packaging/desktop/installed_smoke.py --exe $exe.FullName --resources $dir
           if ($LASTEXITCODE -ne 0) { throw "installed self-check failed" }
-
-      - name: Install and self-check (macOS)
-        if: matrix.platform == 'macos'
-        shell: bash
-        run: |
-          dmg=$(find packaging/desktop/src-tauri/target/release/bundle/dmg -name '*.dmg' | head -n 1)
-          hdiutil attach "${dmg}" -mountpoint /Volumes/KohakuTerrarium -nobrowse
-          cp -R /Volumes/KohakuTerrarium/KohakuTerrarium.app /Applications/
-          hdiutil detach /Volumes/KohakuTerrarium
-          app=/Applications/KohakuTerrarium.app
-          exe=$(find "${app}/Contents/MacOS" -type f | head -n 1)
-          python packaging/desktop/installed_smoke.py --exe "${exe}" --resources "${app}/Contents/Resources"
-
-      - name: Check the app after it has run (macOS, signed)
-        if: matrix.platform == 'macos' && steps.signing.outputs.signed == 'true'
-        run: python packaging/desktop/macos/signing.py verify /Applications/KohakuTerrarium.app --notarized
-
-      # What signing changes for the running app, tried without an account: the
-      # hardened runtime with the same entitlements.
-      - name: Self-check under the hardened runtime (macOS, dry run without an account)
-        if: matrix.platform == 'macos' && steps.signing.outputs.signed != 'true' && needs.meta.outputs.publish != 'true'
-        shell: bash
-        run: |
-          app=/Applications/KohakuTerrarium.app
-          python packaging/desktop/macos/signing.py verify "${app}"
-          python packaging/desktop/macos/signing.py harden "${app}"
-          exe=$(find "${app}/Contents/MacOS" -type f | head -n 1)
-          python packaging/desktop/installed_smoke.py --exe "${exe}" --resources "${app}/Contents/Resources"
 
       # The AppImage updates itself. The .deb is what build-linux-packages makes the
       # packages for apt and dnf from.
@@ -723,14 +654,14 @@ jobs:
           xvfb-run -a python "${GITHUB_WORKSPACE}/packaging/desktop/installed_smoke.py" \
             --exe "${image}" --resources "${RUNNER_TEMP}/squashfs-root/usr/lib/KohakuTerrarium"
 
-      - name: Collect installers
+      - &desktop-collect
+        name: Collect installers
         shell: bash
         run: |
           mkdir -p artifacts
           find packaging/desktop/src-tauri/target/release/bundle -type f \
             \( -name '*.msi' -o -name '*-setup.exe' -o -name '*.dmg' \
                -o -name '*.msi.sig' -o -name '*-setup.exe.sig' \
-               -o -name '*_aarch64.app.tar.gz' -o -name '*_aarch64.app.tar.gz.sig' \
                -o -name '*.AppImage' -o -name '*.AppImage.sig' \) \
             -exec cp {} artifacts/ \;
           ls -la artifacts/
@@ -1311,15 +1242,20 @@ jobs:
   # that got no Mac is started again by rerun-lost-jobs.yml. A macOS build that fails
   # adds nothing to the release.
   #
-  # A dry run can take a Mac of our own (input ``mac``) for the jobs that hold no secret.
-  # The two that sign stay on GitHub's, and nothing that is published comes from ours.
+  # A dry run can take a Mac of our own: with the input ``mac`` for the jobs that hold no
+  # secret, with ``mac_sign`` for the two that sign. That one runs a single job at a time,
+  # with nothing else beside it. Nothing that is published comes from ours.
   build-macos-release-tree:
     needs: [meta, build-wheel]
     strategy:
       matrix:
         include:
           - { os: macos-latest, py: "3.13", abi: cp313, plat: macos-arm64 }
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ inputs.dry_run && inputs.mac_sign || matrix.os }}
+    # On a Mac of our own a job that hangs must not keep the keys there.
+    timeout-minutes: ${{ inputs.mac_sign && 150 || 360 }}
+    permissions:
+      contents: read
     steps: *release-tree-steps
 
   build-macos-terminal-runtime:
@@ -1339,8 +1275,162 @@ jobs:
       matrix:
         include:
           - { os: macos-latest, platform: macos, plat_tag: macos-arm64, abi: cp313 }
-    runs-on: ${{ matrix.os }}
-    steps: *desktop-steps
+    runs-on: ${{ inputs.dry_run && inputs.mac_sign || matrix.os }}
+    # On a Mac of our own a job that hangs must not keep the keys there.
+    timeout-minutes: ${{ inputs.mac_sign && 150 || 360 }}
+    permissions:
+      contents: read
+    steps:
+      - *desktop-checkout
+      - uses: ./.github/actions/setup-python
+        with:
+          python-version: "3.13"
+      - *desktop-stamp
+      - *desktop-tree
+      - *desktop-stage
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: packaging/desktop/src-tauri
+          # A release reads this cache: it holds only what GitHub's machines built.
+          save-if: ${{ !inputs.mac_sign }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - *desktop-cli
+      - *desktop-identity
+
+      # With the Apple Developer secrets the app is signed and notarized, with none
+      # of them it is signed ad hoc; a part of them stops the build here.
+      - name: Decide how the app is signed
+        id: signing
+        shell: bash
+        env:
+          APPLE_CERTIFICATE_P12: ${{ secrets.APPLE_CERTIFICATE_P12 }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: python packaging/desktop/macos/signing.py check
+
+      - name: Build the app bundle
+        working-directory: packaging/desktop/src-tauri
+        shell: bash
+        run: tauri build --bundles app
+
+      - name: Sign and package the app
+        shell: bash
+        env:
+          APPLE_CERTIFICATE_P12: ${{ secrets.APPLE_CERTIFICATE_P12 }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          bundle=packaging/desktop/src-tauri/target/release/bundle
+          version=$(python -c "import json;print(json.load(open('packaging/desktop/src-tauri/tauri.conf.json'))['version'])")
+          python packaging/desktop/macos/signing.py package \
+            --app "${bundle}/macos/KohakuTerrarium.app" \
+            --dmg "${bundle}/dmg/KohakuTerrarium_${version}_aarch64.dmg"
+
+      # Also after a cancel: nothing of the certificate and the keys stays on the Mac.
+      - name: Remove what signing left
+        if: always()
+        shell: bash
+        run: python packaging/desktop/macos/signing.py clean
+
+      # The updater installs from an archive of the signed app; sign-macos-updater signs it.
+      - name: Build the updater archive
+        working-directory: packaging/desktop/src-tauri/target/release/bundle/macos
+        shell: bash
+        env:
+          COPYFILE_DISABLE: "1"
+        run: |
+          version=$(python -c "import json;print(json.load(open('../../../../tauri.conf.json'))['version'])")
+          tar -czf "KohakuTerrarium_${version}_aarch64.app.tar.gz" KohakuTerrarium.app
+
+      - name: Install and self-check
+        shell: bash
+        run: |
+          dmg=$(find packaging/desktop/src-tauri/target/release/bundle/dmg -name '*.dmg' | head -n 1)
+          volume=$(mktemp -d)
+          hdiutil attach "${dmg}" -mountpoint "${volume}" -nobrowse
+          # A Mac of our own has the apps of its owner in /Applications.
+          app="${KT_TRIAL_APPS:-/Applications}/KohakuTerrarium.app"
+          mkdir -p "$(dirname "${app}")"
+          ditto "${volume}/KohakuTerrarium.app" "${app}"
+          hdiutil detach "${volume}"
+          echo "APP=${app}" >> "$GITHUB_ENV"
+          exe=$(find "${app}/Contents/MacOS" -type f | head -n 1)
+          python packaging/desktop/installed_smoke.py --exe "${exe}" --resources "${app}/Contents/Resources"
+
+      - name: Check the app after it has run (signed)
+        if: steps.signing.outputs.signed == 'true'
+        run: python packaging/desktop/macos/signing.py verify "${APP}" --notarized
+
+      # What signing changes for the running app, tried without an account: the
+      # hardened runtime with the same entitlements.
+      - name: Self-check under the hardened runtime (dry run without an account)
+        if: steps.signing.outputs.signed != 'true' && needs.meta.outputs.publish != 'true'
+        shell: bash
+        run: |
+          python packaging/desktop/macos/signing.py verify "${APP}"
+          python packaging/desktop/macos/signing.py harden "${APP}"
+          exe=$(find "${APP}/Contents/MacOS" -type f | head -n 1)
+          python packaging/desktop/installed_smoke.py --exe "${exe}" --resources "${APP}/Contents/Resources"
+
+      - *desktop-collect
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-tauri-${{ matrix.plat_tag }}
+          path: artifacts/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-updater-archive
+          path: packaging/desktop/src-tauri/target/release/bundle/macos/*.app.tar.gz
+          if-no-files-found: error
+
+  # The updater trusts one key, which cannot be taken back. It is only here, on a machine
+  # of GitHub's, and not where the app is built. Without the key (forks) nothing is added.
+  sign-macos-updater:
+    needs: [meta, build-macos-desktop]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - *desktop-checkout
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - *desktop-cli
+      - uses: actions/download-artifact@v4
+        with:
+          name: macos-updater-archive
+          path: updater
+      - name: Sign the updater archive
+        id: sign
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          [ -n "${TAURI_SIGNING_PRIVATE_KEY}" ] || exit 0
+          archive=$(find updater -name '*_aarch64.app.tar.gz')
+          version=$(basename "${archive}" _aarch64.app.tar.gz)
+          tauri signer sign -k "${TAURI_SIGNING_PRIVATE_KEY}" --app-version "${version#KohakuTerrarium_}" "${archive}"
+          test -s "${archive}.sig"
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: steps.sign.outputs.signed == 'true'
+        with:
+          name: desktop-tauri-macos-updater
+          path: updater/
 
   build-macos-portable:
     needs: [meta, build-macos-release-tree, build-macos-terminal-runtime]
@@ -1377,7 +1467,7 @@ jobs:
   # updater's manifest and, while no newer release is out, the nightly shell manifest.
   publish-macos:
     if: needs.meta.outputs.publish == 'true'
-    needs: [meta, build-macos-desktop, build-macos-portable, github-release, publish-channel-manifests]
+    needs: [meta, build-macos-desktop, sign-macos-updater, build-macos-portable, github-release, publish-channel-manifests]
     runs-on: ubuntu-latest
     outputs:
       newest: ${{ steps.newest.outputs.newest }}

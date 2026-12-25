@@ -299,6 +299,21 @@ def test_an_unusable_certificate_is_explained_and_removed(monkeypatch, app, mac,
     assert mac.keychains == {"/login.keychain-db"}
 
 
+def test_what_a_build_that_was_cut_off_left_is_removed(monkeypatch, tmp_path):
+    monkeypatch.setattr(signing.tempfile, "tempdir", str(tmp_path))
+    mac = Mac()
+    keychain = tmp_path / "kt-signing-a1" / "signing.keychain-db"
+    for path in (keychain, tmp_path / "kt-notary-b2/key.p8", tmp_path / "other/file"):
+        path.parent.mkdir()
+        path.write_text("secret")
+    mac.keychains.add(str(keychain))
+    mac.search_list = ["/login.keychain-db", str(keychain), "/another.keychain-db"]
+    signing.main(["clean"], run=mac)
+    assert [path.name for path in tmp_path.iterdir()] == ["other"]
+    assert mac.search_list == ["/login.keychain-db", "/another.keychain-db"]
+    assert mac.keychains == {"/login.keychain-db"}
+
+
 def test_a_refusal_carries_what_apple_objects_to(monkeypatch, app):
     mac = Mac()
     monkeypatch.setattr(signing, "sign_app", lambda signer, app: None)
