@@ -484,12 +484,12 @@ class Interactions:
     # -- answering ------------------------------------------------------
 
     def open_current(self) -> None:
-        """F2: the announced item's dialog; with none here, a drive that stopped or what
-        waits in other sessions."""
+        """F2: the announced item's dialog; with none here, a drive that stopped, what a
+        restart cut off or what waits in other sessions."""
         if self._open is not None:
             return
         elsewhere = self.shell.elsewhere
-        if self.current is None and (elsewhere.items or elsewhere.stopped()):
+        if self.current is None and (elsewhere.items or elsewhere.here):
             self.shell.spawn(elsewhere.choose())
         elif self.current is None:
             self.app.notify(say("nothing is waiting for you"), "info")

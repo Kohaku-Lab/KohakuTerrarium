@@ -166,12 +166,12 @@ class Board:
         waiting, elsewhere = shell.interactions.count, shell.elsewhere
         if shell.interactions.one_in_sight:
             waiting = 0
-        waiting += len(elsewhere.stopped())
+        waiting += elsewhere.here
         label = say("? {count} waiting · F2", count=waiting) if waiting else ""
         if elsewhere.count:
             more = elsewhere.label()
             label = f"{label} · {more}" if label else f"{ASKS} {more}"
-            if shell.interactions.current is None:
+            if shell.interactions.current is None and not waiting:
                 label += " · F2"
         if label:
             segments.append({"label": label, "value": "approvals"})

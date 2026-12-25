@@ -145,6 +145,7 @@ export function useAttentionEffects() {
       return { title: event.title, body: prefs.state.notificationPreview ? event.body : "" }
     const waiting = event.kind === "waiting-input"
     const target = labelOf(event)
+    if (event.body) return { title: t("attention.notify.waitingTitle"), body: event.body }
     const title = waiting
       ? t("attention.notify.waitingTitle")
       : t("attention.notify.completedTitle")

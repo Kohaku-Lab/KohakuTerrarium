@@ -48,8 +48,9 @@ def groups(
     open_ones = [d for d in drives if d["status"] not in TERMINAL_STATUSES]
     held = [d for d in open_ones if (d["stopped"] or {}).get("asks")]
     going = [d for d in open_ones if d not in held]
+    cut_off = [one.entry() for one in shell.elsewhere.cut_off]
     found = [
-        (NEEDS_YOU, waiting(shell) + [_goal(shell, d) for d in held]),
+        (NEEDS_YOU, waiting(shell) + cut_off + [_goal(shell, d) for d in held]),
         (ELSEWHERE, [one.entry() for one in shell.elsewhere.items]),
         (RUNNING, running(shell)),
         (GOALS, [_goal(shell, d) for d in going]),

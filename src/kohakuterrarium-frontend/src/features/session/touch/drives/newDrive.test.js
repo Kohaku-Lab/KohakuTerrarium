@@ -138,7 +138,7 @@ describe("a new drive from the list", () => {
       kind: "goal",
       scope_id: "g1",
       assignee_creature_id: "w1",
-      spec: { objective: "Write the limits page", autonomy: "manual" },
+      spec: { objective: "Write the limits page", autonomy: "continue_when_ready" },
     })
     expect(ctx.side.value).toEqual({ kind: "drive", payload: { driveId: "d9" } })
     ctx.closeSide()

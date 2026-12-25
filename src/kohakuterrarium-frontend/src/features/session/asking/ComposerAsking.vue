@@ -18,7 +18,7 @@ import { computed, ref } from "vue"
 
 import { buttonMenuAnchor, useFloatingMenu } from "@/design/menu/useFloatingMenu"
 import AskingChoices from "@/features/session/asking/AskingChoices.vue"
-import { useAsking } from "@/features/session/model/asking/useAsking"
+import { nowKeys, useAsking } from "@/features/session/model/asking/useAsking"
 import { creatureOfTab } from "@/features/session/model/creatures"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/features/session/model/v2Strings"
@@ -30,7 +30,11 @@ const t = useV2T()
 const session = useSessionV2()
 const name = computed(() => creatureOfTab(session.instance.value, props.tabKey, session.chat._rootSourceName)?.name || "")
 const { told, busy, error, load, choose } = useAsking(session, () => name.value)
-const about = computed(() => [t(told.value.asks ? "asking.first" : "asking.ahead"), t({ here: "asking.whoseHere", settings: "asking.whoseSettings", start: "asking.whoseStart" }[told.value.whose])].join(" · "))
+const about = computed(() =>
+  nowKeys(told.value)
+    .map((key) => t(key))
+    .join(" · "),
+)
 
 const anchor = ref(null)
 const backdropEl = ref(null)

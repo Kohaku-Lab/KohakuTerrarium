@@ -164,7 +164,7 @@ it("shows what KT itself no longer uses, and says when a program still uses one"
     bytes: 10,
     ...more,
   })
-  copies = [copy("release", "2.2.7"), copy("libraries", "3.12", { used: true })]
+  copies = [copy("kept", "2.2.7"), copy("libraries", "3.12", { used: true })]
   const wrapper = await show()
   await press(wrapper, "stored-list")
   const rows = wrapper.findAll('[data-test="stored-item"]')

@@ -1,4 +1,4 @@
-"""tree_ops: pointer file, partial promote, list+GC, rollback."""
+"""tree_ops: pointer file, partial promote, list, rollback."""
 
 import json
 import os
@@ -86,10 +86,10 @@ class TestPartials:
         assert (_p.versions_dir() / "1.5.0").is_dir()
 
 
-# ── listing + GC ────────────────────────────────────────────────────
+# ── listing ─────────────────────────────────────────────────────────
 
 
-class TestListingAndGc:
+class TestListing:
     def test_list_installed_newest_first(self, cfg_home):
         _make_version("1.4.0")
         _make_version("1.5.0")
@@ -101,21 +101,6 @@ class TestListingAndGc:
         installed = _t.list_installed_versions()
         versions = [p.version for p in installed]
         assert versions == ["1.5.1", "1.5.0", "1.4.0"]
-
-    def test_gc_keeps_active_plus_n(self, cfg_home):
-        for v in ("1.4.0", "1.5.0", "1.5.1", "1.5.2"):
-            _make_version(v)
-        # mtime ordering: 1.5.2 newest
-        for v, ts in (("1.4.0", 1), ("1.5.0", 2), ("1.5.1", 3), ("1.5.2", 4)):
-            os.utime(_p.version_dir(v), (1000000 + ts, 1000000 + ts))
-        # always_keep={1.4.0} (active) + keep=2 newest → kept = {1.4.0, 1.5.2, 1.5.1}
-        removed = _t.gc_old_versions(keep=2, always_keep={"1.4.0"})
-        assert set(removed) == {"1.5.0"}
-        # 1.4.0 retained even though it's oldest.
-        assert _p.version_dir("1.4.0").is_dir()
-        assert _p.version_dir("1.5.2").is_dir()
-        assert _p.version_dir("1.5.1").is_dir()
-        assert not _p.version_dir("1.5.0").exists()
 
 
 # ── rollback ────────────────────────────────────────────────────────

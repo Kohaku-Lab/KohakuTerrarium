@@ -46,7 +46,7 @@ class Attention:
             self._title = ""
         busy = any(shell.is_busy(e) for e in shell.entries.values())
         elsewhere = shell.elsewhere
-        waiting = shell.interactions.count + len(elsewhere.stopped())
+        waiting = shell.interactions.count + elsewhere.here
         waiting += elsewhere.count
         name = shell.focused.view.name
         mark = f"{ASKS} {waiting} " if waiting else ("⟳ " if busy else "")

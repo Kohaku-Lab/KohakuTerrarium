@@ -485,9 +485,9 @@ the old file) or `damaged` (the newer file is).
 
 ### `GET /api/app/old-copies`
 
-What KT itself no longer uses on this computer: `{"items", "bytes"}`. An item has `id`,
-`kind`, `version`, `path` and `bytes`. `kind` is `release` (a KT from before apt or dnf
-installed it) or `libraries` (of packages, for another Python; `version` is that Python's).
+What KT itself can do without on this computer: `{"items", "bytes"}`. An item has `id`,
+`kind`, `version`, `path` and `bytes`. `kind` is `kept` (a KT that stays after an update to go
+back to), `release` (a KT from before apt or dnf installed it) or `libraries` (of packages, for another Python; `version` is that Python's).
 For the administrator.
 
 ### `POST /api/app/old-copies/delete`
@@ -833,6 +833,12 @@ like `GET /api/node`, and `409` when the creatures run in the server.
 
 Have a creature go on with the turn that was cut off (its turn status has
 `"cut_off": true`). Response: `{"going": bool}`, `false` when there is none.
+
+### `POST /api/sessions/{session_id}/go-on`
+
+Have every creature of the session go on that one restart of KT cut off. Body `{"id"}`: that of
+an entry of `cut_off` (`{id, creatures, at}`) in `GET /api/sessions/open`. Response:
+`{"going": [names]}`, empty when nothing of it waits any more.
 
 ### `POST /api/sessions/{session_id}/creatures/{creature_id}/outage`
 

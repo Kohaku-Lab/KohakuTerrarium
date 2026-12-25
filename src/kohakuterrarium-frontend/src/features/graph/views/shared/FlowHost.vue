@@ -91,6 +91,13 @@ watch([rootEl, () => viewport.value.zoom], ([el, zoom]) => el?.style.setProperty
 // Selected text around a port is not dragged when a line is pulled from it.
 const onNativeDrag = (e) => e.target.closest?.(".vue-flow__handle") && e.preventDefault()
 const canvasSize = shallowRef({ width: 0, height: 0 })
+// The corner of the zoom buttons, their margin included; they are larger for a finger.
+const zoomCorner = shallowRef({ width: 0, height: 0 })
+function measureCorner() {
+  const canvas = rootEl.value.getBoundingClientRect()
+  const buttons = rootEl.value.querySelector(".vue-flow__controls")?.getBoundingClientRect()
+  if (buttons) zoomCorner.value = { width: buttons.right - canvas.left, height: canvas.bottom - buttons.top }
+}
 const keyboard = useSoftKeyboard()
 useTyping({ el: rootEl, size: canvasSize, open: keyboard.isOpen, getViewport, setViewport })
 
@@ -102,6 +109,7 @@ onMounted(() => {
   if (typeof ResizeObserver === "undefined" || !rootEl.value) return
   resizeObserver = new ResizeObserver(([entry]) => {
     canvasSize.value = { width: entry.contentRect.width, height: entry.contentRect.height }
+    measureCorner()
     // What an on-screen keyboard leaves of the canvas is for writing: nothing is arranged for it.
     if (keyboard.isOpen.value) return
     props.view.setViewportSize(entry.contentRect.width, entry.contentRect.height)
@@ -179,7 +187,7 @@ watch(
     // Fit only after Vue Flow has measured the new nodes, or the bounds are stale.
     await nextTick()
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-    const moved = arrived ? fit() : arrive()
+    const moved = arrived ? fitAround() : arrive()
     // One that was under way before is not the one asked for.
     if (asked?.fits !== props.fitSignal) asked?.answer(moved || placesNow() !== asked.places)
   },
@@ -202,6 +210,33 @@ function arrive() {
   return true
 }
 onBeforeUnmount(() => arrived && props.picture?.keep({ viewport: { ...getViewport() }, fit: lastFit }))
+
+/** The opened node somebody works in: that with the focus, else the last. */
+function workedIn() {
+  const open = props.nodes.filter((n) => n.data?.open)
+  const id = document.activeElement?.closest?.(".vue-flow__node")?.dataset.id
+  return open.find((n) => n.id === id) || open.at(-1)
+}
+
+/** Bring all into view, with an opened node no smaller than it was, as far as that is needed to read it. */
+function fitAround() {
+  const before = getViewport().zoom
+  const moved = fit()
+  const node = workedIn()
+  if (moved && node && lastFit) void reveal(() => frameOf(node), 0, lastFit, Math.min(before, REVEAL_ZOOM))
+  return moved
+}
+
+// An arrangement that takes the node somebody works in out of the picture is followed by it.
+watch(
+  () => props.nodes,
+  (now, before) => {
+    const node = arrived && !drag && workedIn()
+    const was = node && before.find((n) => n.id === node.id)
+    const at = getViewport()
+    if (was?.data?.open && inPicture(was, at) && !inPicture(node, at)) void reveal(() => frameOf(node), 0, at, Math.min(at.zoom, REVEAL_ZOOM))
+  },
+)
 
 const frameOf = ({ position, style }) => ({ ...position, width: parseFloat(style.width), height: parseFloat(style.height) })
 
@@ -464,14 +499,14 @@ function minimapColor(node) {
 const REVEAL_PAD = 24
 const REVEAL_ZOOM = 0.85
 
-/** Bring the box `boxOf()` gives into view, large enough to read, with the smallest move; up to `beside` more at its sides where it fits. `now` is the viewport it moves from. */
-async function reveal(boxOf, beside = 0, now = getViewport()) {
+/** Bring the box `boxOf()` gives into view, large enough to read, with the smallest move; up to `beside` more at its sides where it fits. `now` is the viewport it moves from, `legible` the smallest zoom to read it at. */
+async function reveal(boxOf, beside = 0, now = getViewport(), legible = REVEAL_ZOOM) {
   await nextTick()
   const box = boxOf()
   const canvas = rootEl.value?.getBoundingClientRect()
   if (!box || !canvas?.width) return
   const room = Math.min((canvas.width - 2 * REVEAL_PAD) / box.width, (canvas.height - 2 * REVEAL_PAD) / box.height)
-  const zoom = Math.max(0.5, Math.min(Math.max(now.zoom, REVEAL_ZOOM), room))
+  const zoom = Math.max(0.5, Math.min(Math.max(now.zoom, legible), room))
   const along = (start, span, offset, size) => {
     // Growing around the box's own middle keeps it where the eye is.
     const at = start * now.zoom + offset + (span * (now.zoom - zoom)) / 2
@@ -509,8 +544,6 @@ function beside(point, finger = false) {
 
 const anyOpen = computed(() => props.nodes.some((n) => props.view.opened[n.id]))
 
-// The corner of the zoom buttons, their margin included.
-const ZOOM_CORNER = { width: 50, height: 104 }
 /** Whether an opened node lies under the zoom buttons, which then make way for it. */
 const covered = computed(() =>
   props.nodes.some((n) => {
@@ -518,7 +551,7 @@ const covered = computed(() =>
     const { zoom } = viewport.value
     const at = placeOf(n.position)
     const [right, bottom] = [at.x + parseFloat(n.style.width) * zoom, at.y + parseFloat(n.style.height) * zoom]
-    return at.x < ZOOM_CORNER.width && right > 0 && bottom > canvasSize.value.height - ZOOM_CORNER.height && at.y < canvasSize.value.height
+    return at.x < zoomCorner.value.width && right > 0 && bottom > canvasSize.value.height - zoomCorner.value.height && at.y < canvasSize.value.height
   }),
 )
 

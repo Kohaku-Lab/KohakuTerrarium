@@ -533,7 +533,7 @@ class DriveScreen(ModalScreen[None]):
             self.run_worker(self._create_goal(text), exclusive=False)
 
     async def _create_goal(self, objective: str) -> None:
-        """Create a manual drive assigned to the scoped creature."""
+        """Create a drive with a goal, assigned to the scoped creature."""
         if self._service is None:
             return
         status = self.query_one("#drive-status-line", Static)
