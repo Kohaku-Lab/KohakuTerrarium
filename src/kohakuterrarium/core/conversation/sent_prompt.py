@@ -23,6 +23,7 @@ class SentPrompt:
 
     ``sections`` holds ``[key, digest, label]`` and ``tools`` ``[name, digest]``.
     ``at`` is a time shortly before the newest request, which ``model`` answered.
+    ``room`` is the context of a small one that its server told, 0 otherwise.
     """
 
     text: str
@@ -32,6 +33,7 @@ class SentPrompt:
     tools: list[list[str]] = field(default_factory=list)
     native: list[str] = field(default_factory=list)
     pins: list[dict[str, Any]] = field(default_factory=list)
+    room: int = 0
     id: str = field(default_factory=lambda: uuid.uuid4().hex[:12])
 
     def later(self, at: float) -> "SentPrompt":

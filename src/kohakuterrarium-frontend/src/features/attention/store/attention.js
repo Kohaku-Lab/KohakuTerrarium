@@ -345,22 +345,10 @@ export function attentionSummary(state) {
   }
 }
 
-export function totalAttention() {
-  let pending = 0
-  let completed = 0
-  for (const snapshot of snapshots.values()) {
-    const summary = attentionSummary(snapshot.state)
-    pending += summary.pending
-    completed += summary.completed
-  }
-  return { pending, completed }
-}
-
-/** Every state the desktop shell shows: `{ waiting, failed, running, finished }` across all tabs. */
+/** What ended or works in the sessions of this window: `{ failed, running, finished }`; what waits is `useWaiting`'s. */
 export function attentionOverview() {
-  const overview = { waiting: 0, failed: 0, running: 0, finished: 0 }
+  const overview = { failed: 0, running: 0, finished: 0 }
   for (const { state } of snapshots.values()) {
-    overview.waiting += state?.pending?.size ?? 0
     overview.failed += state?.errors ?? 0
     overview.running += state?.processing ? 1 : 0
     overview.finished += state?.completed ?? 0
@@ -380,16 +368,6 @@ export function askingTargets() {
     .filter(({ pending, asked }) => pending || asked)
 }
 
-/** The scopes with something waiting for the user: `[{ scope, tab, pending }]`, in registration order. */
-export function waitingAttentionTargets() {
-  const targets = []
-  for (const { scope, tab, state } of snapshots.values()) {
-    const pending = state?.pending?.size ?? 0
-    if (pending > 0) targets.push({ scope, tab, pending })
-  }
-  return targets
-}
-
 /** Every session this window follows: `[{ scope, completed }]`, with its turns that ended unseen. */
 export function followedScopes() {
   const completed = new Map()
@@ -399,14 +377,11 @@ export function followedScopes() {
   return [...completed].map(([scope, n]) => ({ scope, completed: n }))
 }
 
-/** The first tab that needs the user: one waiting for input, else one with finished work. */
-export function firstAttentionTarget() {
-  let finished = null
-  for (const { scope, tab, state } of snapshots.values()) {
-    if (state?.pending?.size > 0) return { scope, tab }
-    if (!finished && state?.completed > 0) finished = { scope, tab }
-  }
-  return finished
+/** The first conversation with work that finished unseen, or null. */
+export function firstFinished() {
+  for (const { scope, tab, state } of snapshots.values())
+    if (state?.completed > 0) return { scope, tab }
+  return null
 }
 
 export function subscribeAttention(listener) {

@@ -97,6 +97,7 @@ server shows the types.
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/jobs/{job_id}/output` | What a job has written from byte `after` on (without it: its last lines). | `?after` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/memory` | The notes; while its machine is away, those this server has of it. |  |
 | `PUT /api/sessions/{session_id}/creatures/{creature_id}/memory` |  | `{name*, text, base, where}` |
+| `GET /api/sessions/{session_id}/creatures/{creature_id}/memory/earlier` | What a note said before it was changed or deleted, the newest text first. | `?name*&where` |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/memory/take-over` | Go on with the kept notes of a project whose folder was renamed or moved. | `{folder*}` |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/messages/{msg_idx}/edit` |  | `{content*, turn_index, user_position, branch_view, request_id, target, on_busy}` |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/messages/{msg_idx}/rewind` |  |  |
@@ -372,6 +373,7 @@ server shows the types.
 | `GET /api/catalog/packages` | List installed catalog entries without blocking the event loop. |  |
 | `POST /api/catalog/packages/bring` | Install a package of this computer on `on_node`, as it is here. | `{name*, on_node*}` |
 | `POST /api/catalog/packages/install` | Install a package; `notes` are what there is to tell about it. | `{url*, name}` |
+| `GET /api/catalog/packages/newer` | The packages that an update of all brings forward, as far as KT knows; a git repository has no `version`. |  |
 | `POST /api/catalog/packages/uninstall` | Uninstall a package by name, from this machine or `on_node`; `notes` say where changed files of it are kept. | `{name*, on_node}` |
 | `POST /api/catalog/packages/update-all` | Update every git-backed installed package; returns a summary. |  |
 | `POST /api/catalog/packages/{name}/copy` | Copy a creature or module of a package into the caller's own project. | `{kind*, name*}` |
@@ -579,6 +581,15 @@ server shows the types.
 | `DELETE /api/remote-access/ways/{way_id}/setup` | Forget a fixed address here; it stays in the user's account. |  |
 | `POST /api/remote-access/ways/{way_id}/setup` | Take what the user typed for a fixed address; a key is never returned. | `{name, key, program}` |
 
+## Notifications while KT is closed
+
+| Route | Purpose | Takes |
+|---|---|---|
+| `GET /api/push` | The key a browser subscribes with, the devices that get notifications and the ids of those that were switched off. |  |
+| `PUT /api/push/devices` | Send notifications to the browser that asks, also while no page is open. | `{endpoint*, keys*, key*, words, waiting, ended, told, preview, was}` |
+| `DELETE /api/push/devices/{device_id}` | Send a device of the caller nothing any more. |  |
+| `POST /api/push/devices/{device_id}/try` | Send a device a notification now; `trouble` says why that did not work. |  |
+
 ## Machines
 
 | Route | Purpose | Takes |
@@ -708,6 +719,7 @@ server shows the types.
 | `GET /api/registry` | List installed catalog entries without blocking the event loop. |  |
 | `POST /api/registry/bring` | Install a package of this computer on `on_node`, as it is here. | `{name*, on_node*}` |
 | `POST /api/registry/install` | Install a package; `notes` are what there is to tell about it. | `{url*, name}` |
+| `GET /api/registry/newer` | The packages that an update of all brings forward, as far as KT knows; a git repository has no `version`. |  |
 | `POST /api/registry/uninstall` | Uninstall a package by name, from this machine or `on_node`; `notes` say where changed files of it are kept. | `{name*, on_node}` |
 | `POST /api/registry/update-all` | Update every git-backed installed package; returns a summary. |  |
 | `POST /api/registry/{name}/copy` | Copy a creature or module of a package into the caller's own project. | `{kind*, name*}` |

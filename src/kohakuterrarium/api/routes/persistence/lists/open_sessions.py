@@ -567,8 +567,9 @@ async def _node_turns(
 
 async def _attach_turns(service: TerrariumService, rows: list[dict]) -> None:
     """Add each live row's ``turn``, the creatures ``waiting`` for a person, what
-    they ask (``asks``), all open ``questions`` of the tool ``ask`` and the
-    ``stopped_drives`` that need the user."""
+    they ask (``asks``), all open ``questions`` of the tool ``ask``, the
+    ``stopped_drives`` that need the user and when a person last asked one of the
+    creatures for something (``asked_at``)."""
     live = [row for row in rows if row["is_live"]]
     if not live:
         return
@@ -621,8 +622,10 @@ async def _attach_turns(service: TerrariumService, rows: list[dict]) -> None:
             for turn in turns
             for drive in (turn or {}).get("stopped_drives") or ()
         ]
+        asked = [turn["asked_at"] for turn in turns if turn and turn.get("asked_at")]
+        row["asked_at"] = max(asked, default=None)
         if row["turn"] is not None:
-            for key in ("ask", "questions", "stopped_drives"):
+            for key in ("ask", "questions", "stopped_drives", "asked_at"):
                 row["turn"].pop(key, None)
 
 
@@ -680,7 +683,23 @@ async def open_session_rows(
             if row["is_live"]:
                 row["turn"], row["waiting"], row["asks"] = None, [], []
                 row["questions"], row["stopped_drives"] = [], []
+                row["asked_at"] = None
+    for row in rows:
+        row["to_decide"] = _to_decide(row)
     return rows
+
+
+def _to_decide(row: dict[str, Any]) -> int:
+    """How much waits for the user in a session: every surface shows this number."""
+    held = row.get("waiting") or ()
+    asks = {ask["creature"]: ask.get("count") or 1 for ask in row.get("asks") or ()}
+    beside = [
+        one
+        for one in row.get("questions") or ()
+        if not (one.get("wait") and one.get("creature") in held)
+    ]
+    stopped = row.get("stopped_drives") or ()
+    return sum(asks.get(name, 1) for name in held) + len(beside) + len(stopped)
 
 
 def shared_open_list(

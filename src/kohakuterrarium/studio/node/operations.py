@@ -29,6 +29,7 @@ from kohakuterrarium.studio.node.sessions import (
     pearls,
     questions,
     reading,
+    said,
     start,
     stopping,
 )
@@ -67,6 +68,7 @@ _MODULES: tuple[ModuleType, ...] = (
     reading,
     start,
     recipe,
+    said,
     stopping,
     runtime,
     group_parts,

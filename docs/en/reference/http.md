@@ -608,7 +608,7 @@ Read `{"type", "name", "schema", "options"}`, or apply
 #### `GET` / `PUT /api/sessions/{session_id}/creatures/{creature_id}/memory`
 
 The notes in a creature's memory, newest first: `{"notes": [{"name", "text",
-"where", "by", "at", "change_id", "secret", "after_web"}]}`. `by` is
+"where", "by", "at", "change_id", "secret", "after_web", "earlier"}]}`. `by` is
 `creature`, `user`, or `earlier` for a note of an older session; for a team or kept
 note also `creature:<name>`, and `outside` when a kept note's file was edited by hand; `secret` is
 `masked` when a key was replaced and `maybe` when the text may hold a password; `after_web` says it was written after
@@ -619,12 +619,17 @@ notes, `kept` says who shares the kept ones and in which folder they lie:
 readable note, `former` (`[{"name", "folder", "notes"}]`) projects beside this one whose folder
 is gone, while this one has no kept notes; `POST .../memory/take-over` with
 `{"folder"}` gives it theirs. `team` is true while others in the graph would see a team note.
+`earlier` is true for a note that said something else before, and `gone`
+(`[{"name", "where", "by", "at"}]`) names the deleted ones, with who deleted them when.
+`GET .../memory/earlier?name=&where=` has the former texts of either, the newest first:
+`{"texts": [...]}`, each like a note.
 
 `PUT` takes `{"name", "text", "base", "where"}` and returns the notes; a note of
 the session saved with `"where": "team"` or `"kept"` moves there; `text: null`
 deletes the note. With `base`, the `change_id` you edited (`""` for a new
 note), a note that changed since is left as it is and comes back in `conflict`;
-without it the text is saved in any case. A name that cannot be used is a 400.
+without it the text is saved in any case. `stale` (`[{"words", "name", "where"}]`)
+names the other notes that still say what the new text replaced. A name that cannot be used is a 400.
 `GET` / `PATCH .../scratchpad` keep working as `{key: value}`.
 
 #### Who made what, and spawn limits
