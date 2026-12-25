@@ -133,10 +133,8 @@ class RepeatGuardPlugin(BasePlugin):
         self._pending.clear()
 
     async def on_event(self, event: Any) -> None:
-        if (
-            event is not None
-            and getattr(event, "type", None) != EventType.TOOL_COMPLETE
-        ):
+        # Results of the agent's own work belong to the turn; every other event opens one.
+        if event is not None and event.type != EventType.TOOL_COMPLETE:
             self._reset()
             self._refused.clear()
 

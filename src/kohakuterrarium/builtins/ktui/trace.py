@@ -126,7 +126,7 @@ class Traces:
         """The turn was interrupted: every running foreground sub-agent stops with it."""
         for trace in list(self.items.values()):
             if trace.running and not trace.background:
-                self._finish(trace.job_id, "interrupted", "", "", "interrupted")
+                self._finish(trace.job_id, "interrupted", "", "", say("interrupted"))
 
     def _finish(
         self, job_id: str, status: str, result: str, error: str, stats: str

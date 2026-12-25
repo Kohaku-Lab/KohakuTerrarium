@@ -54,10 +54,11 @@ store/
 └── records/             keyed record tables
     ├── conversation.py  ConversationRecordsMixin  snapshots, state, rollups
     ├── channels.py      ChannelRecordsMixin
+    ├── rooms.py         RoomRecordsMixin        what is new, decided or said in a channel
     ├── subagents.py     SubagentRecordsMixin
     ├── jobs.py          JobRecordsMixin
     ├── questions.py     QuestionRecordsMixin    what each creature asks the user, for lists of sessions
-    ├── pearls.py        PearlDeletionsMixin     whether the log records that a pearl was deleted
+    ├── pearls.py        PearlChangesMixin       whether the log records that others changed a pearl
     ├── plugin_state.py                          what plugins keep: keys, and what a fork takes along
     ├── state_rows.py    StateRowsMixin          tells of written rows; which go to a host's copy
     ├── artifacts.py     session-local binary artifacts

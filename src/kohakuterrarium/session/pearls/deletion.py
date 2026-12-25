@@ -6,7 +6,8 @@ from typing import Any
 
 from kohakuterrarium.core.slips.saved import leave_slip
 from kohakuterrarium.errors import NotFoundError
-from kohakuterrarium.session.machines import HIDDEN_PEARLS
+from kohakuterrarium.session.machines.holder import HIDDEN_PEARLS
+from kohakuterrarium.session.pearls.written import write_out
 from kohakuterrarium.session.pearls.read import (
     every_pearl,
     hidden_pearls,
@@ -92,6 +93,7 @@ def delete_saved_pearl(
     """
     found = deletion_in(store, agent, pearl_id, version_id)
     _record(store, agent, found.record, recorded=found.recorded)
+    write_out(store)
     delete_files(store, found.files)
 
 

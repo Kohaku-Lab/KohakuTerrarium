@@ -41,7 +41,7 @@ from kohakuterrarium.api.routes.persistence.saved_parts import (
 )
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
-from kohakuterrarium.session.machines import MIRROR_FOLDER
+from kohakuterrarium.session.machines.holder import MIRROR_FOLDER
 from kohakuterrarium.studio.persistence.session_index import (
     get_session_index_default,
 )

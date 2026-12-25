@@ -1,6 +1,6 @@
 const refusalCodes = new Set([
   "external_creature_unsupported",
-  "remote_node_unsupported",
+  "machine_away",
   "mixed_node_unsupported",
   "mixed_workspace_unsupported",
   "target_missing",

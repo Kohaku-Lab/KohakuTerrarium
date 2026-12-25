@@ -199,6 +199,8 @@ class AgentConfig:
     tools: list[ToolConfigItem] = field(default_factory=list)
     subagents: list[SubAgentConfigItem] = field(default_factory=list)
     fork_enabled: bool = True
+    # Whether it has the sub-agents that the folder it works in keeps.
+    project_subagents: bool = True
     output: OutputConfig = field(default_factory=OutputConfig)
 
     # Provider-native tools to skip, e.g. ``["image_gen"]`` on Codex.

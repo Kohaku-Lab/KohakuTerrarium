@@ -21,6 +21,7 @@ import { LOOK_MS, useWaitingNotices } from "@/features/shell/waiting/notices"
 import { _resetWaitingForTests, useWaiting } from "@/features/shell/waiting/useWaiting"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useI18n } from "@/platform/i18n/i18n"
 
 const row = (id, ...asks) => ({
   id,
@@ -78,9 +79,15 @@ it("tells of a new question in a session nobody opened, once, and leads there", 
   told[0].open()
   expect(useTabsStore().tabs.map((tab) => tab.id)).toContain("attach:g2")
 
+  const i18n = useI18n()
   await list({ ...row("g2", ask("q2")), title: "Paint" })
   expect(told.map((edge) => edge.eventId)).toEqual(["q1", "q2"])
   expect(told[1].target).toBe("Paint · ada")
+
+  // An approval is told in the words of the page, with what it is for.
+  const write = { ...ask("q3"), tool: "write", text: "C:/work/notes.md" }
+  await list(row("g2", write))
+  expect(told[2].summary).toBe(i18n.t("touch.ask.do.write", { what: "notes.md" }))
 })
 
 it("has what an agent that manages KT from outside asks, tells of it and leads to its page", async () => {
@@ -130,8 +137,24 @@ it("leaves a question of an open chat to that chat, also when it is closed", asy
   expect(told).toEqual([])
 })
 
-it("looks by itself only in a hidden page whose user wants notifications", async () => {
+it("tells whether a question is over, and leads to its session then", async () => {
+  const waiting = useWaiting()
+  expect(waiting.isOver("q1", "g1")).toBe(false)
+  const several = { ...ask("q2"), count: 2 }
+  await list(row("g1", ask("q1")), row("g2", several))
+  const over = () => ["q1", "q2", "q3"].map((id, at) => waiting.isOver(id, at ? "g2" : "g1"))
+  // Of the second session only one of two questions is named.
+  expect(over()).toEqual([false, false, false])
+  await list(row("g1"), row("g2", ask("q2")))
+  expect(over()).toEqual([true, false, true])
+  waiting.openQuestion("q1", "g1")
+  await flushPromises()
+  expect(useTabsStore().tabs.map((tab) => tab.id)).toEqual(expect.arrayContaining(["attach:g1"]))
+})
+
+it("looks by itself only in a hidden page that shows it somewhere", async () => {
   const { state } = useAttentionPrefs()
+  Object.assign(state, { dynamicTitle: false, faviconBadge: false })
   const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true)
   await vi.advanceTimersByTimeAsync(LOOK_MS)
   expect(api.listOpen).not.toHaveBeenCalled()
@@ -146,4 +169,5 @@ it("looks by itself only in a hidden page whose user wants notifications", async
   await vi.advanceTimersByTimeAsync(LOOK_MS)
   expect(api.listOpen).toHaveBeenCalledTimes(1)
   state.systemNotifications = false
+  Object.assign(state, { dynamicTitle: true, faviconBadge: true })
 })

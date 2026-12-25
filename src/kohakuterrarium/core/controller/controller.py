@@ -16,7 +16,11 @@ from kohakuterrarium.commands.read import (
     ReadCommand,
     WaitCommand,
 )
-from kohakuterrarium.core.compact.window import note_request, record_prompt_usage
+from kohakuterrarium.core.compact.window import (
+    note_request,
+    record_prompt_usage,
+    sent_tokens,
+)
 from kohakuterrarium.core.controller.metrics import time_llm_call
 from kohakuterrarium.core.controller.drafts import CallReports
 from kohakuterrarium.core.controller.recovery import chat_with_recovery
@@ -43,7 +47,7 @@ from kohakuterrarium.core.controller.context import (
     tool_feedback_metadata,
 )
 from kohakuterrarium.core.given.reader import GivenFiles
-from kohakuterrarium.core.given.unseen import llm_sees, without_pictures
+from kohakuterrarium.core.given.unseen import llm_hears, llm_sees, without_pictures
 from kohakuterrarium.core.jobs.executor import Executor
 from kohakuterrarium.core.jobs.job import (
     JobResult,
@@ -61,6 +65,7 @@ from kohakuterrarium.core.tools.native_calls import read_native_calls
 from kohakuterrarium.core.tools.output import materialize_image_part
 from kohakuterrarium.core.tools.settle import body_arguments, settled_call
 from kohakuterrarium.llm.base import LLMProvider
+from kohakuterrarium.llm.media.sounds import without_sounds
 from kohakuterrarium.llm.message import (
     ContentPart,
     ImagePart,
@@ -234,6 +239,8 @@ class Controller:
         self.fit_context: Callable[[], Awaitable[None]] | None = None
         # The tool list of the request that is under way.
         self._sent_tools: list[ToolSchema] = []
+        # The estimated size of the last request to a model whose server told its context.
+        self.sent_tokens = 0
         self._measured_prompt: Any = None
         # Capture the Message returned by append, not a later conversation tail.
         self._completed_assistant_message = None
@@ -400,17 +407,12 @@ class Controller:
             events.append(self._events.popleft())
         return events
 
-    def _format_events_for_context(
-        self, events: list[TriggerEvent]
-    ) -> "str | list[ContentPart]":
-        return format_events_for_context(events)
-
     def _build_turn_context(
         self, events: list[TriggerEvent]
     ) -> tuple[str | list[ContentPart], str]:
         """Build user content; combined_text is only for empty-input detection."""
         job = self._job_list(events) if self.config.include_job_status else ""
-        content = self._format_events_for_context(events)
+        content = format_events_for_context(events)
         if isinstance(content, str):
             combined = "\n\n".join([job, content] if job else [content])
             return combined, combined
@@ -732,6 +734,8 @@ class Controller:
                 without_pictures, messages, self.session_store
             )
 
+        messages = without_sounds(messages, frozenset(llm_hears(self.llm).values()))
+
         # They belong to this request only, so they stand beside its newest message.
         injected, self._pending_injections = self._pending_injections, []
         messages = beside_newest(messages, injected)
@@ -746,6 +750,7 @@ class Controller:
                 tools=tool_schemas if self._is_native_mode else None,
             )
 
+        self.sent_tokens = sent_tokens(self.llm, messages, tool_schemas)
         logger.info("Generating response...")
         self._last_usage = {}
 
@@ -791,11 +796,6 @@ class Controller:
             await run_post_llm_call_chain(self, messages)
         await end_assistant(self)
 
-    async def take_pending_events(self) -> None:
-        """Put events that wait for the next round into the conversation now."""
-        if self.has_pending_events():
-            await self._take_events()
-
     async def take_left_events(self, but_for: frozenset[int] = frozenset()) -> None:
         """Put all events that no request took into the conversation.
 
@@ -816,7 +816,7 @@ class Controller:
         origin = message_origin_metadata(self)
         results, others = split_results(events)
         # Results that came with something else are a message of their own.
-        said = self._format_events_for_context(others) if results and others else ""
+        said = format_events_for_context(others) if results and others else ""
         apart = not _is_empty_content(said)
         user_content, combined_text = self._build_turn_context(
             results if apart else events

@@ -1,13 +1,12 @@
 /**
  * Code highlighting shared by the Markdown renderer and the file view.
  *
- * The common languages are ready at once. The others load together the first
- * time one of them is asked for; whoever read `codeLanguages` renders again
- * when they are there.
+ * The common languages load with the first code that has a language, the others
+ * together the first time one of them is asked for; whoever read `codeLanguages`
+ * renders again when they are there.
  */
 
 import { shallowRef } from "vue"
-import common from "highlight.js/lib/common"
 
 /** Names and aliases of the languages that load on demand. */
 export const ON_DEMAND = new Set(
@@ -37,11 +36,23 @@ export const ON_DEMAND = new Set(
     .split(/\s+/),
 )
 
-/** Counts the loads of further languages. */
+/** Counts the loads of languages. */
 export const codeLanguages = shallowRef(0)
 
-let hljs = common
+let hljs = null
+let loadingCommon = null
 let loading = null
+
+export function loadCommon() {
+  loadingCommon ??= import("highlight.js/lib/common").then(
+    (common) => {
+      hljs ??= common.default
+      codeLanguages.value++
+    },
+    () => (loadingCommon = null),
+  )
+  return loadingCommon
+}
 
 function loadOthers() {
   loading ??= import("highlight.js").then(
@@ -61,6 +72,10 @@ function loadOthers() {
  */
 export function highlightCode(code, language, { ignoreIllegals = false } = {}) {
   if (!language) return null
+  if (!hljs) {
+    void loadCommon()
+    return null
+  }
   if (!hljs.getLanguage(language)) {
     if (ON_DEMAND.has(language.toLowerCase())) loadOthers()
     return null

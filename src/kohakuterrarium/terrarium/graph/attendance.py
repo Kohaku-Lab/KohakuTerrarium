@@ -59,8 +59,10 @@ def forget_attendance(graph: GraphTopology) -> None:
         graph.channels[name] = replace(info, attendance=None)
 
 
-def with_attendance(info: ChannelInfo, other: ChannelInfo) -> ChannelInfo:
-    """``info`` with the lines of the same channel on another machine as well."""
+def joined_info(info: ChannelInfo, other: ChannelInfo) -> ChannelInfo:
+    """``info`` with what the same channel has on another machine: its lines, and its
+    description where ``info`` has none."""
+    info = replace(info, description=info.description or other.description)
     if other.attendance is None:
         return info
     lines = dict.fromkeys((*(info.attendance or ()), *other.attendance))

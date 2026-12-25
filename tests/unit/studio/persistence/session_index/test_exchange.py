@@ -51,7 +51,7 @@ CONVERSATION = [
 ]
 
 
-def test_flatten_text_marks_attachments_and_bounds_length():
+def test_flatten_text_names_what_was_given_without_words_and_bounds_length():
     assert flatten_text(None) == ""
     assert flatten_text("x" * 50, limit=5) == "xxxxx"
     parts = [
@@ -62,9 +62,17 @@ def test_flatten_text_marks_attachments_and_bounds_length():
         {"type": "audio"},
         {},
     ]
-    assert flatten_text(parts) == "bare hi [image] [audio] [attachment]"
+    assert flatten_text(parts) == "bare hi"
+    assert flatten_text(parts[2:]) == "[image] [file] [audio] [attachment]"
+    shot = {"source_type": "attachment", "source_name": "shot.png"}
+    given = [
+        {"type": "image_url", "image_url": {"url": "data:,"}, "meta": shot},
+        {"type": "file", "file": {"name": "plan.pdf"}},
+    ]
+    assert flatten_text(given) == "shot.png plan.pdf"
+    assert flatten_text([*given, {"type": "text", "text": "Look"}]) == "Look"
     assert flatten_text({"type": "text", "text": "one"}) == "one"
-    assert flatten_text([{"type": "file"}, {"type": "text", "text": " "}]) == "[file]  "
+    assert flatten_text([{"type": "file"}, {"type": "text", "text": " "}]) == "[file]"
     assert flatten_text(42) == "42"
 
 
@@ -90,7 +98,7 @@ def test_recent_exchanges_pair_each_prompt_with_its_last_reply():
     assert recent_exchanges(CONVERSATION, 10) == [
         {"turn": 1, "user": "first question", "reply": "first answer"},
         {"turn": 2, "user": "second question", "reply": ""},
-        {"turn": 3, "user": "third question", "reply": "third [image]"},
+        {"turn": 3, "user": "third question", "reply": "third"},
     ]
     assert [e["turn"] for e in recent_exchanges(CONVERSATION, 2)] == [2, 3]
     assert recent_exchanges(CONVERSATION, 0) == []
@@ -101,7 +109,7 @@ def test_recent_exchanges_pair_each_prompt_with_its_last_reply():
 def test_latest_exchange_counts_prompts_and_takes_the_last_one():
     assert latest_exchange(CONVERSATION) == {
         "last_user": "third question",
-        "last_reply": "third [image]",
+        "last_reply": "third",
         "turn_count": 3,
     }
     assert latest_exchange([]) == EMPTY_EXCHANGE
@@ -116,9 +124,8 @@ SAID = "[Channel 'design' from human, id ae2b5f]: Morning all."
 
 def test_a_prompt_from_a_channel_is_shown_as_it_was_said():
     assert prompt_text(SAID + "x" * 300, 20) == "Morning all.xxxxxxxx"
-    assert prompt_text([{"type": "text", "text": SAID}, {"type": "image"}]) == (
-        "Morning all. [image]"
-    )
+    given = [{"type": "image"}, {"type": "text", "text": SAID}]
+    assert prompt_text(given) == "Morning all."
     messages = [_user(SAID), _assistant(SAID)]
     assert latest_exchange(messages)["last_user"] == "Morning all."
     (exchange,) = recent_exchanges(messages, 3)

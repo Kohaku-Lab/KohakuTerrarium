@@ -6,8 +6,8 @@ from typing import Any
 
 from pydantic import ValidationError
 
+from kohakuterrarium.core.config.mcp_shapes import known_entry
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
-from kohakuterrarium.mcp.entry.shapes import known_entry
 from kohakuterrarium.packages.installed.report import Report
 from kohakuterrarium.packages.locations import installed_name
 from kohakuterrarium.packages.marketplace import marketplace

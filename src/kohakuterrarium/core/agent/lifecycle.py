@@ -26,7 +26,7 @@ from kohakuterrarium.core.agent.shutdown import (
 )
 from kohakuterrarium.core.agent.turn.input import stop_input
 from kohakuterrarium.core.jobs.ending import Ending
-from kohakuterrarium.core.jobs.job import AGENT_STOPPED, JobState
+from kohakuterrarium.core.jobs.job import AGENT_STOPPED, JobState, running_jobs
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -103,6 +103,7 @@ class AgentLifecycleMixin:
         self._consumer_resume.clear()
         self.trigger_manager.suspend_all()
         self._schedule_waiting()
+        self._note_paused()
         logger.info("Agent paused", agent_name=self.config.name)
 
     def resume(self) -> None:
@@ -110,12 +111,17 @@ class AgentLifecycleMixin:
         if not getattr(self, "_paused", False):
             return
         self._paused = False
+        self._note_paused()
         self.trigger_manager.resume_all()
         # One wake releases the gate and lets the consumer claim the full queued batch.
         if self._restore_hold is None:
             self._consumer_resume.set()
             self._event_inbox.wake()
         logger.info("Agent resumed", agent_name=self.config.name)
+
+    def _note_paused(self) -> None:
+        if self._session_output is not None:
+            self._session_output.mark_paused(self._paused)
 
     def hold_turns(self, store: Any) -> None:
         """Queue every event until :meth:`release_turns`; ``store`` attaches later.
@@ -321,11 +327,6 @@ class AgentLifecycleMixin:
         logger.info("Stopping agent", agent_name=self.config.name)
 
         await self._end_background_subagents(state)
-        if self.plugins:
-            await self._run_stage(
-                state, "plugin_stop_notify", self.plugins.notify("on_agent_stop")
-            )
-            await self._run_stage(state, "plugin_unload", self.plugins.unload_all())
 
         # Job terminals require both the running state and output router to remain live.
         had_direct_jobs = self._finalize_inflight_jobs_for_stop()
@@ -379,6 +380,11 @@ class AgentLifecycleMixin:
             persist_snapshot = getattr(session_output, "on_processing_end", None)
             if callable(persist_snapshot):
                 await self._run_stage(state, "persist_snapshot", persist_snapshot())
+        if self.plugins:
+            await self._run_stage(
+                state, "plugin_stop_notify", self.plugins.notify("on_agent_stop")
+            )
+            await self._run_stage(state, "plugin_unload", self.plugins.unload_all())
         controller = getattr(self, "controller", None)
         given = getattr(controller, "given", None)
         if given is not None:
@@ -488,48 +494,28 @@ class AgentLifecycleMixin:
         active_direct_jobs = [
             job_id
             for job_id in self._awaited_jobs()
-            if direct_jobs[job_id].get("interruptible", True)
+            if direct_jobs[job_id]["settlement_owner"] != "external"
         ]
         for job_id in active_direct_jobs:
             meta = direct_jobs[job_id]
             meta["stop_requested"] = True
             self._start_interrupt_finalizer(job_id)
-        router = getattr(self, "output_router", None)
-        if router is None or not hasattr(router, "notify_activity"):
-            return bool(active_direct_jobs)
-        jobs: list[tuple[Any, Any]] = []
-        executor = getattr(self, "executor", None)
-        if executor is not None and hasattr(executor, "get_running_jobs"):
-            store = getattr(executor, "job_store", None)
-            jobs.extend((status, store) for status in executor.get_running_jobs())
-        manager = getattr(self, "subagent_manager", None)
-        if manager is not None and hasattr(manager, "get_running_jobs"):
-            store = getattr(manager, "job_store", None)
-            jobs.extend((status, store) for status in manager.get_running_jobs())
-        had_jobs = bool(active_direct_jobs or jobs)
-        seen: set[str] = set()
-        for status, store in jobs:
-            job_id = getattr(status, "job_id", None)
-            if not job_id or job_id in seen:
-                continue
-            if job_id in active_direct_jobs:
-                continue
-            seen.add(job_id)
-            if store is not None and hasattr(store, "update_status"):
+        others = [
+            job for job in running_jobs(self) if job.job_id not in active_direct_jobs
+        ]
+        for job in others:
+            stores = (self.executor.job_store, self.subagent_manager.job_store)
+            for store in stores:
                 store.update_status(
-                    job_id, state=JobState.CANCELLED, error=AGENT_STOPPED
+                    job.job_id, state=JobState.CANCELLED, error=AGENT_STOPPED
                 )
-            ending = Ending(job_id, "interrupted", AGENT_STOPPED)
-            meta = direct_jobs.get(job_id) or {}
+            ending = Ending(job.job_id, "interrupted", AGENT_STOPPED)
             self._tell_ended(ending)
+            meta = direct_jobs.get(job.job_id, {})
             if meta.get("tool_call_id"):
                 self._answer_stopped_call(meta, ending)
-            logger.info(
-                "Finalized in-flight job on stop",
-                job_id=job_id,
-                kind=status.job_type.value,
-            )
-        return had_jobs
+            logger.info("Finalized in-flight job on stop", job_id=job.job_id)
+        return bool(active_direct_jobs or others)
 
     async def _await_interrupt_finalizers(
         self, state: ShutdownState | None = None

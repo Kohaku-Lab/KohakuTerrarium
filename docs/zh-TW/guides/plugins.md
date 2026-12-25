@@ -22,7 +22,7 @@ tags:
 | 為執行中的一隻生物開關外掛、改它的選項 | 工作階段的 **設定** → **工具與外掛** | `/plugin` | |
 | 每個新工作階段的預設 | 設定 → **工具與外掛** | | |
 | 為執行中的一隻生物關掉某個工具 | 工作階段的 **設定** → **工具與外掛** | `/module` | |
-| 寫進生物本身 | **Studio** → 該生物 | | 生物設定的 `plugins:` |
+| 寫進生物本身 | **Studio** → 該生物 → **習慣** | | 生物設定的 `plugins:` |
 | 安裝套件裡的外掛 | **資源庫** → **瀏覽** | | `kt install @<name>` |
 
 <a id="什麼時候該寫-plugintool-或-module"></a>
@@ -96,6 +96,7 @@ class ProjectHeaderPlugin(BasePlugin):
 | `contribute_termination_check()` | 回傳 callable 或 `None` | 參與決定這次執行是否該停止 |
 | `get_tool_visibility(context)` | 回傳 `ToolVisibility \| None` | 限制模型看到的工具目錄，包括原生 schema 與提示詞（`allowed_tools` / `allowed_subagents`，`None` 表示不限制；`hidden_tools` 只隱藏指定的工具） |
 | `contribute_tools()` | 回傳 `list[BaseTool]` | 加入外掛啟用期間存在的工具 |
+| `contribute_subagents(folders)` | 回傳 `list[SubAgentConfig]` | 加入子代理，也可以依 agent 工作的專案而定 |
 | `contribute_user_commands()` | 回傳 `dict[name, UserCommand]` | 加入給使用者的斜線指令 |
 | `runtime_services(context)` | 回傳 `dict[str, Any]` | 透過 `ToolContext` 提供工具可以使用的東西 |
 | `get_prompt_content(context)`、`presentation_contribution(context)` | 回傳 `str \| None` | [提示詞貢獻](#提供提示詞) |
@@ -140,7 +141,7 @@ class ToolGuard(BasePlugin):
 
 ### 外掛的持久狀態
 
-`context.get_session_state(key)` / `set_session_state(key, value)` 保存工作階段裡所有生物共用的狀態。
+`context.get_session_state(key)` / `set_session_state(key, value)` 保存工作階段裡所有生物共用的狀態。團隊分布在幾台機器上時，每台機器各存一份；使用者一律允許的工具（`permgate`）由 KT 保持一致。
 
 要在恢復工作階段後仍然存在的狀態，用 `context.get_state(key)` 與 `context.set_state(key, value)`。寫入的內容只屬於這個生物名稱與這個外掛名稱，即使多隻生物共用一個工作階段儲存。沒有連上 store 時，讀取回傳 `None`，寫入不做任何事。
 
@@ -435,19 +436,20 @@ Sandbox 用兩個 hook：
 
 ## 工具來源與關閉工具
 
-每個已註冊的工具都帶有來源標籤，說明是誰把它放進來的：
+每個已註冊的工具和子代理都帶有來源標籤，說明是誰把它放進來的：
 
 | 標籤 | 來源 |
 |------|------|
 | `builtin` | 框架工具：設定中宣告的內建工具、觸發器工具、供應商原生工具，或框架自行註冊的工具（`skill`、`send_channel`、`group_*`）。 |
 | `package:<pkg>` | 由已安裝套件 `<pkg>` 提供的 `package` 或 `custom` 工具（`@<pkg>/...` 模組，或位於該套件資料夾內的模組檔案）。沒有任何已安裝套件認領的 `package` 模組，以其頂層 Python 模組名稱作為標籤。 |
 | `custom:<creature>` | 來自所有已安裝套件之外的模組檔案的 `custom` 工具（例如生物自己的 `custom/` 資料夾）。 |
+| `project:<file>` | 專案放在這個檔案裡的子代理，見[專案的子代理](sub-agents.md#專案的子代理)。 |
 | `plugin:<name>` | 外掛 `<name>` 透過 `contribute_tools()` 提供的工具。 |
 | `mcp:<server>` | 以 `ToolOrigin("mcp", "<server>")` 註冊的工具，用於轉送到 MCP 伺服器的工具。 |
 | `runtime` | 從 Python 加入的工具：`Agent.build(tools=...)`，或未指定來源的 `agent.add_tool(tool)`。 |
 
 `/module` 列出每個工具的來源與狀態（`●` 開啟，`○` 關閉）。供應商原生工具列在
-*Native tools* 下，一般工具列在 *工具* 下。任何工具都可以針對單一 agent 關閉，
+*Native tools* 下，一般工具列在 *工具* 下，子代理列在 *子代理* 下。任何一個都可以針對單一 agent 關閉，
 包括外掛沒有取代掉的工具：
 
 ```
@@ -464,7 +466,7 @@ Sandbox 用兩個 hook：
 - 以名稱保持關閉。被移除後再次註冊的工具（外掛停用後再啟用、以相同名稱呼叫 `add_tool`）仍然是關閉的。
 - 會隨工作階段儲存，恢復（resume）時在 agent 執行任何東西之前再次關閉。
 
-這個開關只作用於該 agent。子代理依自己的設定建立工具集，保留它列出的每個工具。
+這個開關作用於該 agent 和它的子代理：子代理的 `tools` 只能在 agent 已開啟的工具中再縮小範圍。
 框架工具（`info`、`skill`、`send_channel`、`group_send`）也可以關閉；`/module`
 會顯示警告，說明哪些功能會停止運作。`info` 關閉期間，原本需要先讀取文件的工具不會被阻擋。
 

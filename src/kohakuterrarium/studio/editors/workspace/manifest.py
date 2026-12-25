@@ -99,7 +99,9 @@ def compute_effective(cfg_path: Path, data: dict) -> dict:
 
 def _own_description(folder: Path, tool: Any) -> str:
     """What the code of a tool in the folder of its creature says it does."""
-    file = folder / (tool.module or "")
+    file = (folder / (tool.module or "")).resolve()
+    if not file.is_relative_to(folder.resolve()):
+        return ""
     if file.suffix != ".py" or not file.is_file():
         return ""
     source = file.read_text(encoding="utf-8", errors="replace")
@@ -123,6 +125,11 @@ def _told_facts(cfg_path: Path, cfg: Any) -> dict:
                 "interval": (t.options or {}).get("interval"),
                 "channel": (t.options or {}).get("channel"),
                 "prompt": t.prompt or "",
+                **{
+                    key: value
+                    for key in ("daily_at", "hourly_at", "every_minutes")
+                    if (value := (t.options or {}).get(key)) is not None
+                },
             }
             for t in cfg.triggers
         ],

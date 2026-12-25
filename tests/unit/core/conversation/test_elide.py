@@ -100,6 +100,21 @@ class TestElideStaleToolResults:
         assert elide_stale_tool_results(conv) == 0
         assert result.content == "R" * 420
 
+    def test_results_of_the_named_tools_stay_whole(self):
+        conv = Conversation()
+        native = {}
+        for name in ("ask", "grep"):
+            call = {"id": name, "function": {"name": name, "arguments": "{}"}}
+            conv.append("assistant", "", tool_calls=[call])
+            native[name] = conv.append("tool", BIG, tool_call_id=name)
+        own = _feedback(conv, f"[Tool batch completed]\n## ask_0123abcd - OK\n{BIG}")
+        other = _feedback(conv, f"## grep_0123abcd - OK\nabout ask\n{BIG}")
+        conv.append("assistant", "answer")
+        assert elide_stale_tool_results(conv, {"ask"}) == 2
+        assert native["ask"].content == BIG and own.content.endswith(BIG)
+        for shortened in (native["grep"], other):
+            assert ELISION_MARKER in shortened.content
+
     def test_small_results_and_repeat_calls_are_noops(self):
         conv = Conversation()
         conv.append("system", "sys")

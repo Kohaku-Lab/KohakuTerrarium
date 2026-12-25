@@ -13,7 +13,7 @@ export const LATER = {
     /\/src\/features\/(?:drives\/settings\/|settings\/(?:(?:account|lab|layout|modals|models|modules|providers|sections|software)\/|[^/]+\.vue|remote\/(?!DeviceRequest).*\.vue|audit\/(?!AuditCount).*\.vue))/,
   "setup guide": /\/src\/features\/setup\/(?:lessons|screen|settings)\//,
   "host dialogs": /\/src\/features\/accounts\/hosts\/(?:add|edit|fields|list)\//,
-  chat: /\/src\/features\/(?:canvas\/cards\/|chat\/(?:(?:composer\/slash|message|panel|tools)\/.*\.vue|message\/row\/|tools\/bodies\/))/,
+  chat: /\/src\/features\/(?:canvas\/cards\/|chat\/(?:(?:composer\/slash|column|message|tools)\/.*\.vue|message\/row\/|tools\/bodies\/))/,
   session: /\/src\/features\/(?:session\/.*\.vue|history\/viewer\/)/,
   studio: /\/src\/features\/studio\/.*\.vue/,
   "editor and library": /\/src\/features\/(?:catalog\/[^/]+\.vue|editor\/[^/]+$|chat\/subagent\/)/,

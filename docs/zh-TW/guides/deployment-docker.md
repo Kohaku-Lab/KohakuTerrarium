@@ -288,10 +288,13 @@ volumes:
 
 ```bash
 mkdir -p secrets
-python -c "import secrets;print(secrets.token_hex(32))" > secrets/host_token
-python -c "import secrets;print(secrets.token_hex(32))" > secrets/admin_token
+openssl rand -hex 32 > secrets/host_token
+openssl rand -hex 32 > secrets/admin_token
 chmod 600 secrets/*
+sudo chown -R 1000 secrets     # KT 在容器裡用這個使用者執行
 ```
+
+KT 必須讀得到這些檔案，否則權杖就當作沒有設定，日誌裡會說明。
 
 接著打開網頁：它會要求主機權杖，然後讓你建立第一個管理員。也可以用指令：
 

@@ -3,6 +3,7 @@ chosen one replaces this one), ``/rename <title>`` and ``/export [md|html|jsonl]
 
 A resume cannot happen inside the running engine: the picker records the choice and leaves
 the shell, and the launcher (``terrarium/engine/cli/ktui.py``) resumes it in a new engine.
+Attached to a server, the sessions are those that the server lists, and it resumes them.
 """
 
 import asyncio
@@ -12,23 +13,30 @@ from collections.abc import Iterable
 from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
-from urllib.parse import quote
 
-from kohakuterrarium.builtins.ktui.format import age, one_line
+from kohakuterrarium.builtins.ktui import saved_there
+from kohakuterrarium.builtins.ktui.asked.elsewhere import Next
+from kohakuterrarium.builtins.ktui.format import age, one_line, reason_line
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
-from kohakuterrarium.builtins.ktui.said_search import SaidSearch, SavedEntry
+from kohakuterrarium.builtins.ktui.said_search import SaidSearch, SavedEntry, said_in
+from kohakuterrarium.builtins.ktui.starting import REASON_SECONDS
 from kohakuterrarium.builtins.ktui.words import many, say
 from kohakuterrarium.errors import SessionLockedError
-from kohakuterrarium.session.files import normalize_session_stem, same_session
+from kohakuterrarium.session.files import (
+    normalize_session_stem,
+    same_session,
+)
 from kohakuterrarium.session.resume.held import held_as_it_is
 from kohakuterrarium.session.repair.words import ROWS, SENTENCES, UNREADABLE
-from kohakuterrarium.studio.persistence.listed.reach import away_words, out_of_reach
 from kohakuterrarium.studio.persistence.listed.rows import (
     Row,
+    by_last_use,
+    last_use,
     listed,
     row_in,
     saved_files,
 )
+from kohakuterrarium.studio.persistence.listed.marked import by_marks
 from kohakuterrarium.studio.persistence.session_index.current import CurrentEntries
 from kohakuterrarium.studio.persistence.session_index.entry import SessionIndexEntry
 from kohakuterrarium.studio.persistence.session_index.reconcile import (
@@ -42,6 +50,7 @@ from kohakuterrarium.studio.sessions.summary.edit import set_title
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.moment import moment
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
@@ -60,24 +69,39 @@ def session_dir() -> Path:
 
 
 def saved_sessions(limit: int | None = None) -> list[SavedEntry]:
-    """The sessions, the newest first: what each is about, who and how far, on which other
-    machine, when. One that was merged into another is found under that one. Blocking.
+    """The sessions, those the user pinned and then the newest first: what each is about, who
+    and how far, on which other machine, when. One that was merged into another is found under
+    that one. Those put away come last and ``apart``. ``limit`` is for each of the two. Blocking.
     """
     root = session_dir()
     files = saved_files(root) if root.exists() else []
     if not files:
         return []
     now, known = time.time(), CurrentEntries(root)
-    entries = []
-    for row in listed(files, files, limit, known.alone):
-        seconds = now - max(path.stat().st_mtime for path in row.parts)
-        entry = _entry(row, seconds, known)
-        inside = (*row.parts[1:], *row.joined)
-        more = [_words(saved) for p in inside if (saved := known.of(p))]
-        words = " ".join((entry.words, *more))
-        files = tuple(path.name for path in (*row.parts, *row.joined))
-        entries.append(replace(entry, words=words, files=files))
-    return entries
+
+    def active(path: Path) -> float | None:
+        saved = known.of(path)
+        return moment(saved.last_active) if saved else None
+
+    found = by_marks(by_last_use(files, active), known)
+    entries: dict[str, SavedEntry] = {}
+    for paths, apart in ((found.seen, False), (found.away, True)):
+        for row in listed(paths, files, limit, known.alone):
+            if str(row.path) in entries:
+                continue
+            seconds = now - max(last_use(path, active) for path in row.parts)
+            entry = _entry(row, seconds, known)
+            inside = (*row.parts[1:], *row.joined)
+            more = [_words(saved) for p in inside if (saved := known.of(p))]
+            entry = replace(
+                entry,
+                words=" ".join((entry.words, *more)),
+                files=tuple(path.name for path in (*row.parts, *row.joined)),
+                pinned=not found.marks.pinned.isdisjoint(row.names),
+                apart=apart,
+            )
+            entries[str(row.path)] = entry.telling(entry.about)
+    return list(entries.values())
 
 
 def _words(saved: SessionIndexEntry) -> str:
@@ -124,12 +148,6 @@ def count_to_decide(count: int) -> str:
 def recent_sessions() -> list[SavedEntry]:
     """The newest of :func:`saved_sessions`, for the launcher. Blocking."""
     return saved_sessions(RECENT)
-
-
-def _called(row: Row) -> str:
-    parts = (saved for part in row.parts if (saved := read_entry_from_disk(part)))
-    shown = next(filter(None, (saved.shown for saved in parts)), "")
-    return one_line(shown, 60) or normalize_session_stem(row.path)
 
 
 def saved_name(session: str) -> str:
@@ -202,6 +220,9 @@ class Sessions:
 
     async def resume(self) -> None:
         shell = self.shell
+        if self._there() is not None:
+            await self._resume_there()
+            return
         current = str(getattr(self._store(), "path", None) or "")
 
         def others() -> list[SavedEntry]:
@@ -214,7 +235,7 @@ class Sessions:
         def changed() -> None:
             shell.palette.relist([*search.entries, *search.last_row])
 
-        search = SaidSearch(session_dir(), changed)
+        search = SaidSearch(said_in(session_dir()), changed)
         hint = say("words from a session · this one is saved first")
         picked = await shell.palette.pick(
             hint, say("reading the saved sessions…"), others, search
@@ -224,34 +245,52 @@ class Sessions:
         if await asyncio.to_thread(damage_in, picked) == UNREADABLE:
             shell.app.notify(damaged_line(picked), "error")
             return
-        if getattr(shell.engine, "keeps_running", False):
-            await self._resume_there(Path(picked))
-            return
         if why := await asyncio.to_thread(why_not_here, picked):
             shell.app.notify(why, "warning", 8)
             return
         shell.next_session = str(picked)
         shell.exit()
 
-    async def _resume_there(self, path: Path) -> None:
-        """Has the server resume a session where it lives, and shows it."""
-        shell, body = self.shell, None
-        row = await asyncio.to_thread(row_in, session_dir(), path)
-        if row is not None and row.machines:
-            try:
-                status = await shell.engine.session.get("/api/lab/status")
-            except RemoteError as exc:
-                said = say("not started: {why}", why=one_line(str(exc), 90))
-                shell.app.notify(said, "error")
-                return
-            if away := out_of_reach(row, status or {}):
-                name = await asyncio.to_thread(_called, row)
-                shell.app.notify(away_words(say, name, away), "warning", 8)
-                return
-            if len(row.parts) == 1:
-                body = {"on_node": row.machines[0]}
-        name = quote(normalize_session_stem(path), safe="")
-        await shell.starting.in_server(f"/api/sessions/{name}/resume", body)
+    async def _resume_there(self) -> None:
+        """Go on with a session that the server lists, on the machine it is on."""
+        shell, there = self.shell, self._there()
+        nothing = SavedEntry(
+            name=say("the server does not list its sessions"), tone="muted"
+        )
+        listing = asyncio.gather(
+            saved_there.rows_of(there.base_url), there.opened(), return_exceptions=True
+        )
+        loop, found = asyncio.get_running_loop(), {}
+
+        async def others() -> list[SavedEntry]:
+            rows, own = await listing
+            if not isinstance(rows, list):
+                return [nothing]
+            mine = {there.session_id}
+            if isinstance(own, dict):
+                mine |= {own.get("saved_name")}
+            found.update({str(r["name"]): r for r in rows if r["name"] not in mine})
+            return [saved_there.entry_of(row) for row in found.values()]
+
+        def changed() -> None:
+            shell.palette.relist([*search.entries, *search.last_row])
+
+        search = SaidSearch(saved_there.said_at(there.base_url), changed)
+        picked = await shell.palette.pick(
+            say("words from a session · this one is saved first"),
+            say("reading the saved sessions…"),
+            lambda: asyncio.run_coroutine_threadsafe(others(), loop).result(),
+            search,
+        )
+        if not picked:
+            return
+        shell.app.notify(say("the server starts it…"), "info")
+        session, why = await saved_there.resume(there.base_url, found[picked])
+        if not session:
+            said = say("not started: {why}", why=reason_line(why))
+            shell.app.notify(said, "error", ttl=REASON_SECONDS)
+            return
+        shell.leave_for(Next(session))
 
     async def rename(self, title: str) -> None:
         shell = self.shell

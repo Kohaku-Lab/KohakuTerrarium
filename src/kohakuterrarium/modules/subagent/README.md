@@ -7,6 +7,7 @@ its tools with an `Executor`, the ones a creature uses, so both behave the same.
 | File | Responsibility |
 | ---- | -------------- |
 | `config.py` | `SubAgentConfig`: what a sub-agent is |
+| `project.py` | those a project keeps in `.kt/subagents`, read from their files |
 | `manager.py` | `SubAgentManager`: starts, follows and stops the runs of one creature |
 | `base.py` | `SubAgent`: one run, from the task to the result |
 | `calls.py` | `ChildCalls`: the tool calls of an answer, from their start to their results |

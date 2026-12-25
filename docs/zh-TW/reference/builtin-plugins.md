@@ -138,11 +138,9 @@ plugins:
   回答，重新啟用後交出的是同一組物件。使用方可以依
   `kohakuterrarium.modules.sandbox` 的 `NetworkPolicy` 與 `WritePolicy`
   介面標注型別。
-- **哪些工具呼叫看得到**：工具呼叫拿到的是建立其工具 context 的外掛管理器
-  的服務。context-fork 子代理的呼叫拿到父 agent 的物件，並且也會經過
-  父 agent 的 sandbox 檢查。一般子代理的工具 context 由父 agent 建立，
-  所以它的呼叫帶著父 agent 的服務，而它的 hook 只經過它自己的外掛；設定
-  在子代理本身的 sandbox 會管制這些 hook，但不會把服務發布給它的工具。
+- **哪些工具呼叫看得到**：生物與它的子代理的每次工具呼叫。子代理的每次呼叫也會經過
+  生物的 sandbox 檢查。設定在子代理本身的 sandbox 會加上它自己的規則：它的工具拿到的
+  服務在每個面向都取兩者中較嚴的一方。
 - **子程序閘門**：外掛透過 `runtime_services()` 發布 `subprocess_runner` 服務。需要啟動子程序的工具（`bash` 等）從 `ToolContext.runtime_services` 取用。交給 `asyncio.create_subprocess_exec` 之前，runner 會拒絕：`syscall=pure` 時的一切啟動、`syscall=fs` 且 `fs_write=deny` 時的一切啟動，以及 `network=deny` 時含有網址或啟動已知網路程式（`curl`、`git`、`pip`、`python`……）的指令。指令在生物資料夾以外的地方執行時，工具會傳入 `workspace=<生物的資料夾>`：不論指令在哪裡執行，可寫範圍都屬於那個資料夾。
 - **核心層的寫入限制**（macOS 與 Linux）：runner 啟動每個指令時，讓系統核心限制它與它啟動的所有程序，不論它們做什麼。呼叫 `shutil.rmtree(os.environ["HOME"])` 的腳本會得到 `Operation not permitted`（macOS）或 `Permission denied`（Linux）。`workspace` 允許寫入生物的工作資料夾、系統暫存目錄、使用者快取（`~/.cache`、`~/Library/Caches`、`~/.npm`）與 `/dev`；`deny` 只允許 `/dev`；`broad` 全部允許。之後 `fs_deny` 的路徑變成不可寫，它們上層的目錄條目也一樣，所以無法靠改名上層目錄把被拒絕的路徑移走。`fs_write_allow` 的條目重新可寫，所以 `~/.ssh/sockets`（ssh 連線共用）或 `~/.config/gcloud` 這種小範圍的例外，在上層被拒絕時仍然有效。`fs_write=workspace` 時，`write` / `edit` 的檢查接受相同的目錄。
   - **macOS** 在 `sandbox-exec` 下以 Seatbelt 設定檔執行指令。會在沙箱外執行工作的啟動器（`open`、`osascript`、`launchctl` 與 LaunchServices / Apple Events 服務）會被拒絕；連到 Docker（Desktop、Colima、OrbStack）、Podman、GNU screen、tmux（包括 `TMUX_TMPDIR`）與 iTerm2 控制 socket 的連線也一樣，因為它們會執行不受限制的指令。這是一份拒絕清單：其他本機 unix socket 仍連得到，因為預設全部拒絕也會切斷 DNS（`mDNSResponder`）與 `ssh-agent`。
@@ -153,6 +151,39 @@ plugins:
   在新 workload 上做第一輪發現。
 - **熱重設**：呼叫外掛的 `refresh_options()` 會重建內部能力結構；
   隨後的 `pre_tool_execute` 呼叫看到的就是新政策，無須重啟。
+
+### 每條規則管到哪裡
+
+生物碰到檔案、主機或程式的每一種途徑，以及由什麼決定。「指令規則」指關於程式的規則：`syscall`、`fs_write=deny` 搭配 `syscall=fs`，以及 `network=deny` 時含有網址或已知網路程式的指令。
+
+| 途徑 | 檔案 | 網路 | 程式 |
+|---|---|---|---|
+| 檔案與 notebook 工具、`grep`、`glob`、`tree` | 路徑 | – | – |
+| `bash`、`python` | 寫入的內容（核心能限制時） | 指令規則；macOS 上還有 `host_api` | 指令規則 |
+| `web_fetch`、`web_search`、`browser_*`、圖片與影片工具 | 送出或存下的檔案 | 每個主機 | – |
+| `ask`（展示的檔案）、`group_add_node`（以資料夾當設定）、Gems 送出的檔案 | 路徑 | – | – |
+| 有自己桌面的電腦（Docker、WSL、Android） | Docker 與 WSL 的專案資料夾：`fs_read`、`fs_write`、`fs_deny` | `network`；`open` 步驟裡的網址 | `run` 與 `open`：指令規則 |
+| 使用這台機器的電腦（Windows、Mac、第二個座位、Linux 第二個螢幕） | `open` 步驟裡的檔案；核心能限制時，Mac 上 `run` 寫入的內容，以及 Linux 上的一切寫入 | `network=deny` 時這個地方不會開；步驟裡的網址 | `run` 與 `open`：指令規則 |
+| MCP 伺服器 | 程式寫入的內容（核心能限制時）；`file://` 資源 | 網址、重新導向與登入 | 指令規則 |
+| 套件的工具 | 它們宣告的：`path_arguments`、`touches` | `url_arguments`、`network_hosts`、`network_access`、`touches` | `subprocess_runner`、`touches` |
+| 子代理 | 以上全部，依生物的規則與它自己的 sandbox，取較嚴的一方 | 相同 | 相同 |
+| 衍生的生物 | 以上全部，見「衍生的生物」 | 相同 | 相同 |
+| 外部的代理（Claude Code、Codex 等） | 它們自己工具的路徑 | 它們自己工具的網址；指令規則 | 指令規則，執行前檢查 |
+
+能碰到的範圍改變時，桌面會重新啟動：裡面的程式會結束，生物也會被告知。MCP 伺服器的程式沿用啟動時的規則，但每次呼叫都會重新檢查；工作資料夾改變、而且核心限制著它時，它會重新啟動。`os_enforce=require` 時，無法限制程式寫入的地方（Windows、Mac、第二個座位）不會開。
+
+**沒有規則管得到的。**sandbox 開著時，設定頁會在開關下方列出；看某隻生物時會列出它自己的工具、外掛與伺服器的名字：
+
+- 指令讀了哪些檔案，以及除了寫在指令裡的網址以外連到哪些主機；
+- 在 Windows 上，以及 `os_enforce=off` 時，指令寫了什麼；
+- 什麼都沒宣告的套件工具，以及所有套件外掛：它們的程式碼在 KohakuTerrarium 裡面執行；
+- MCP 伺服器自己讀了什麼、連到哪裡，以及它的工具參數裡的路徑；
+- 在螢幕上的程式裡點擊和按鍵做了什麼；允許清單與 `host_api` 在桌面裡面不起作用，只有 `network=deny` 會關掉它的網路；
+- 模型供應商在自己的電腦上執行的工具；
+- 外部代理執行的指令會先檢查，但沒有核心規則限制它；
+- 回答裡的連結與圖片，由你的瀏覽器在你看的時候載入。
+
+桌面啟動時還不存在的路徑，在裡面不會被遮住。
 
 ### 設定範例
 
@@ -362,7 +393,7 @@ host-loop 檢查，因此仍需 `compact.auto` 才能自動壓縮。兩種情況
 
 | Option | 類型 | 預設 | 用途 |
 |--------|------|------|------|
-| `gated_tools` | list[str] | `[]` | 需要核准的工具。空清單 = 每個工具；`"*"` 也符合每個工具。 |
+| `gated_tools` | list[str] | `[]` | 需要核准的工具。空清單 = 每個工具；`"*"` 也符合每個工具。`ask` 本身就是在問使用者，只有寫出名稱時才需要核准。 |
 | `allowlist` | list[str] | `[]` | 永遠不需要核准的工具，即使也列在 `gated_tools` 中。 |
 | `skip_unchanging` | bool | `false` | 不詢問不改動任何東西的呼叫（工具類別上的 `changes_nothing`，或單次呼叫的 `only_reads(args)`）：讀取、搜尋、筆記、訊息、只是給你看的內容（`canvas`），以及隊伍裡誰聽得到誰（`group_channel`、`group_wire`）。加入生物仍會詢問。寫在 `gated_tools` 裡的工具照樣詢問。 |
 | `timeout_s` | float | null | 等待使用者的秒數；null = 一直等。逾時沒有回應就拒絕。 |

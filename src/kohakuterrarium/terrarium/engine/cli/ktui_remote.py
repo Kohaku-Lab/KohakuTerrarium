@@ -15,6 +15,7 @@ from contextlib import contextmanager
 
 from kohakuterrarium.builtins.ktui.config import KtuiConfig
 from kohakuterrarium.builtins.ktui.launcher import pick_running
+from kohakuterrarium.builtins.ktui.asked.elsewhere import Next
 from kohakuterrarium.builtins.ktui.asked.managers import Managers
 from kohakuterrarium.builtins.ktui.notices import LINK, UNTIL_REPLACED, tell_about
 from kohakuterrarium.builtins.ktui.remote import RemoteError, RemoteSession
@@ -60,11 +61,11 @@ async def attach_ktui(
     A creature that went on in another session leads there. ``invites``: begins with the
     list of agents outside KT.
     """
-    following: tuple[str, str | None, str] | None = (session_id, creature, "")
+    following: Next | None = Next(session_id, creature or "")
     jumped = False
     while following:
         code, left, following = await _attach_once(
-            url, *following, renderer, jumped, invites and not jumped
+            url, following, renderer, jumped, invites and not jumped
         )
         jumped = True
     if code == 0:
@@ -74,15 +75,14 @@ async def attach_ktui(
 
 async def _attach_once(
     url: str,
-    session_id: str,
-    creature: str | None,
-    draft: str,
+    here: Next,
     renderer: str | None,
     jumped: bool,
     invites: bool,
-) -> tuple[int, str, tuple[str, str, str] | None]:
-    """One session: the exit code, what is said on leaving it, and where to go on
-    (session, creature, draft). ``jumped``: from another session, shown before."""
+) -> tuple[int, str, Next | None]:
+    """One session: the exit code, what is said on leaving it, and where to go on.
+    ``jumped``: from another session, shown before."""
+    session_id, creature = here.session_id, here.creature
     config = KtuiConfig.load()
     config.speak()
     renderer = renderer or RENDERER.read()
@@ -130,7 +130,10 @@ async def _attach_once(
     shell = KtuiShell(
         session.engine, focus.creature_id, config, full_screen=full_screen
     )
-    shell.draft = draft
+    shell.draft = here.draft
+    drive_id = here.question.removeprefix("drive:")
+    if drive_id == here.question:
+        shell.interactions.wanted = here.question
     shell.follows_another = jumped
     for c in [focus, *(c for c in creatures if c is not focus)]:
         shell.attach(c)
@@ -142,10 +145,13 @@ async def _attach_once(
     asked = asyncio.create_task(Managers(shell, session).follow())
     if invites:
         shell.spawn(_open_guests(shell))
+    if drive_id != here.question:
+        shell.spawn(shell.elsewhere.show_drive(drive_id))
     try:
         await shell.run()
     finally:
         shell.chrome.release()
+        there = session.connected
         await _finish(session)
         link.cancel()
         asked.cancel()
@@ -154,7 +160,7 @@ async def _attach_once(
         keep_full_screen(shell.mode == "fullscreen")
         if shell.mode != "fullscreen":
             print()
-    left = shell.stopped or attach_note(url, session.session_id)
+    left = shell.stopped or attach_note(url, session.session_id, there=there)
     return 0, left, shell.next_attach
 
 
@@ -253,15 +259,14 @@ async def _draw_one(shell: KtuiShell, entry: Entry, events: list[dict]) -> bool:
     return anew
 
 
-def attach_note(url: str, session_id: str) -> str:
-    """What is said on leaving a session in a server: the command that attaches again."""
+def attach_note(url: str, session_id: str, *, there: bool = True) -> str:
+    """What is said on leaving a session in a server: the command that attaches again.
+    Not ``there``: the server did not answer at the end."""
     # the server a bare ``kt attach`` finds needs no --url
     where = "" if server_url() == url else f" --url {url}"
-    said = say(
-        "Detached; {session_id} keeps running at {url}. Back to it:",
-        session_id=session_id,
-        url=url,
-    )
+    stays = "Detached; {session_id} keeps running at {url}. Back to it:"
+    gone = "Detached; KT at {url} does not answer. Once it runs again:"
+    said = say(stays if there else gone, session_id=session_id, url=url)
     return f"{said}\n  kt attach {session_id}{where}"
 
 
@@ -278,7 +283,11 @@ def _called(session: str, sessions: list[dict]) -> list[dict]:
     if found := [s for s in sessions if session in (s["session_id"], s["saved_name"])]:
         return found
     wanted = session.strip().casefold()
-    return [s for s in sessions if str(s.get("name") or "").casefold() == wanted]
+    return [
+        one
+        for one in sessions
+        if wanted in (str(one.get(key) or "").casefold() for key in ("shown", "name"))
+    ]
 
 
 def _not_running(url: str | None, session: str) -> tuple[str, str]:
@@ -307,6 +316,8 @@ async def _choose(url: str | None, session: str | None) -> tuple[str, str] | Non
         sessions = _called(session, sessions)
         if not sessions:
             return await asyncio.to_thread(_not_running, url, session)
+    else:
+        sessions = [one for one in sessions if not one.get("kept")]
     if not sessions:
         said = say("no running sessions at {url} (start one in its web page)", url=base)
         print(said, file=sys.stderr)

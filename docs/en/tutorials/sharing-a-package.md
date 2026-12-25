@@ -110,9 +110,18 @@ GitHub; your package stays in your own repository, which must be a public one at
    ```
 
 3. Add `entries/plant-shop/README.md`, a longer text about it.
-4. Open a pull request. A check runs by itself, and a maintainer merges it.
+4. Write the list anew, with Node.js. It puts your entry into `registry.yaml`, and the check
+   of step 5 fails without it:
 
-The check compares the entry with your repository, so:
+   ```bash
+   npm install
+   npm run build-index
+   ```
+
+5. Commit the three files and open a pull request. A check looks at the form of the entry, and
+   a maintainer at the rest before merging it.
+
+What the entry must say:
 
 | In the entry | What it must be |
 |---|---|

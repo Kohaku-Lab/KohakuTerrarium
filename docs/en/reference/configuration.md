@@ -72,6 +72,7 @@ order: `config.yaml` → `config.yml` → `config.json` → `config.toml`.
 | `tools` | list | `[]` | no | Tool entries. See [Tools](#tools). |
 | `subagents` | list | `[]` | no | Explicit sub-agent entries; an entry named `fork` overrides the implicit preset. See [Sub-agents](#sub-agents). |
 | `fork_enabled` | bool | `true` | no | Register the builtin context `fork` by default. `false` disables it and rejects `/btw`; does not change the `/fork` session-copy command. |
+| `project_subagents` | bool | `true` | no | Take in the [sub-agents of the project](../guides/sub-agents.md#sub-agents-of-a-project) the creature works in (`.kt/subagents/*.md`). |
 | `triggers` | list | `[]` | no | Trigger entries. See [Triggers](#triggers). |
 | `compact` | dict | `null` | no | Compaction config. See [Compact](#compact). |
 | `startup_trigger` | dict \| str | `null` | no | One-shot trigger fired on start. `{prompt: "..."}`, or the text alone. |

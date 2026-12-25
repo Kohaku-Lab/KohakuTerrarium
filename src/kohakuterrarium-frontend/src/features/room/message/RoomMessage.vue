@@ -11,12 +11,14 @@
           <span v-else class="truncate">{{ message.sender }}</span>
           <SiteChip v-if="site" :node-id="site" />
         </div>
+        <div v-if="decided" class="room-decided" data-test="room-decided"><span class="i-carbon-checkmark-outline" />{{ t("room.decided") }}</div>
         <RoomQuote v-if="message.quote" :id="room ? message.replyTo : ''" class="mb-1.5" :quote="message.quote" @jump="(id) => room.jumpTo(id, message)" />
         <div ref="bodyEl" class="room-body" :class="{ 'room-body--folded': fold.folded.value }" :style="fold.folded.value ? { maxHeight: `${fold.most.value}px` } : null"><RoomContent :message="message" /></div>
         <button v-if="fold.tall.value" type="button" class="room-more kt-tap-around" data-test="room-fold" @click="toggleFold">{{ fold.open.value ? t("room.showLess") : t("room.showAll", { n: fold.linesHidden.value }) }}</button>
         <div v-if="room && !touch" class="room-acts" data-test="room-actions">
           <time>{{ clockOf(message, locale) }}</time>
           <button type="button" data-test="room-reply" @click="room.replyTo(message)"><span class="i-carbon-reply" />{{ t("room.reply") }}</button>
+          <button type="button" :title="t(decided ? 'room.undecide' : 'room.decide')" :aria-label="t(decided ? 'room.undecide' : 'room.decide')" :aria-pressed="decided" data-test="room-decide" @click="room.decide(message, !decided)"><span :class="decided ? 'i-carbon-checkmark-filled' : 'i-carbon-checkmark-outline'" /></button>
           <button type="button" :title="t('room.copy')" :aria-label="t('room.copy')" data-test="room-copy" @click="room.copy(message)"><span class="i-carbon-copy" /></button>
         </div>
       </div>
@@ -24,9 +26,9 @@
     </div>
     <button v-if="touch" type="button" class="room-touch-acts" :aria-label="it('said.message')" aria-haspopup="dialog" data-test="room-message-more" @click="room.openMenu(message)"><span class="i-carbon-overflow-menu-horizontal" /></button>
     <div v-if="unheard" class="room-unheard" data-test="room-unheard">{{ t("room.unheard") }}</div>
-    <div v-if="room && message.answeredBy?.length" class="room-answered" data-test="room-answered">
+    <div v-if="apart.length" class="room-answered" data-test="room-answered">
       {{ t("room.answered") }}
-      <template v-for="(name, i) in message.answeredBy" :key="name"
+      <template v-for="(name, i) in apart" :key="name"
         ><span v-if="i">{{ t("room.and") }}</span
         ><button type="button" class="room-more kt-tap-around" :title="t('room.openAnswer', { name })" @click="room.openAnswer(name, id)">{{ name }}</button></template
       >
@@ -78,6 +80,8 @@ const time = computed(() => (opensTime(props.message, props.prevMessage) ? momen
 const comings = computed(() => room?.comings.value.get(id.value) || [])
 const parted = computed(() => !!room?.comings.value.has(messageId(props.prevMessage)))
 const opens = computed(() => fresh.value || parted.value || opensRun(props.message, props.prevMessage))
+const decided = computed(() => (room ? room.isDecided(props.message) : !!props.message.decided))
+const apart = computed(() => room?.answeredApart(props.message) || [])
 const flashing = computed(() => !!room && room.flash.value === id.value)
 const unheard = computed(() => !!room && room.unheard.value === id.value)
 
@@ -161,6 +165,15 @@ function onContextMenu(event) {
 }
 .room-coming + .room-coming {
   padding-top: 0.25rem;
+}
+.room-decided {
+  display: flex;
+  align-items: center;
+  gap: 0.3125rem;
+  margin-bottom: 0.125rem;
+  color: var(--kg-ink-aquamarine);
+  font-size: var(--kt-fs-caption);
+  font-weight: 600;
 }
 .room-fresh {
   display: flex;

@@ -7,7 +7,6 @@ control case shows it is reached when the variable is absent.
 
 import json
 import os
-import socket
 import subprocess
 import sys
 import threading
@@ -19,6 +18,7 @@ import pytest
 
 from kohakuterrarium.llm.scripted_model import SCRIPT_ENV
 from tests.helpers.local_http import LocalHTTPServer
+from tests.helpers.ports import free_port
 
 pytestmark = pytest.mark.timeout(180)
 
@@ -72,12 +72,6 @@ def world(tmp_path, provider):
         SCRIPT_ENV: str(script),
     }
     return creature, env, asked
-
-
-def _free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
 
 
 def _run_task(creature, env):
@@ -149,7 +143,7 @@ def _chat(base: str, creature, tmp_path) -> str:
 @pytest.mark.parametrize("name", SERVERS)
 def test_a_server_uses_the_script(world, tmp_path, name):
     creature, env, asked = world
-    port = _free_port()
+    port = free_port()
     log = open(tmp_path / "server.log", "w", encoding="utf-8")  # noqa: SIM115
     process = subprocess.Popen(
         SERVERS[name](port, tmp_path), env=env, stdout=log, stderr=subprocess.STDOUT
@@ -179,7 +173,7 @@ def test_a_background_server_inherits_the_script_and_a_real_one_is_refused(
 ):
     creature, env, asked = world
     real = {k: v for k, v in env.items() if k != SCRIPT_ENV}
-    port = str(_free_port())
+    port = str(free_port())
     start = ("start", "--dev", "--host", "127.0.0.1", "--port", port)
     try:
         assert _serve(env, *start).returncode == 0

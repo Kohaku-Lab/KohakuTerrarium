@@ -184,6 +184,10 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
                     "'weekdays 08:30', 'weekly mon 08:30', 'none'. Without item and "
                     "what: your own next time; note says what for."
                 ),
+                "figure": _text(
+                    "What your figure shows until you wake again, for example how "
+                    "this wake went; one of those in your instructions, or 'none'."
+                ),
             },
         },
     },
@@ -204,7 +208,7 @@ TOPICS = {
 | end | | finishes the conversation; it stays in the history |
 | rename | name | the title the user reads |
 | model | model | the model of that creature |
-| switch | name, on? | a tool or plugin of that creature on or off; permgate makes it ask before it changes something |
+| switch | name, on? | a tool, plugin or sub-agent of that creature on or off; permgate makes it ask before it changes something |
 | add_creature | with, name?, listen?, send? | a creature from the catalog joins the session |
 | remove_creature | with_its_team? | it leaves; with its team if true |
 | channel | name, do?, description?, listen?, send? | creates (or `do: "remove"`) a channel; lists of creatures that listen and send |
@@ -221,6 +225,8 @@ fails or asks something, when a creature writes to you, and when the user writes
 There is always a next time; nothing you do or leave out can remove it.
 
 - Several things that happen close together are one wake.
+- Words of another Gems or of an agent that manages KT wake you too. The more of them come
+  in a day, the longer they are collected first.
 - A wake that fails is tried again; the text of the next one says so.
 - Between two wakes you think nothing and cost nothing. What you want to remember
   belongs into your list, a file or your memory.

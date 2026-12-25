@@ -133,6 +133,18 @@ class MirrorTool(BaseTool):
 函数以同名关键字参数声明：
 `@kt.tool(url_arguments=["url"])`。
 
+其他取决于参数的情形，由 `touches` 对每次调用说明：
+
+```python
+class ReportTool(BaseTool):
+    def touches(self, args, context=None):
+        yield "read", args["template"]           # 或 "write"
+        yield "url", f"https://{args['site']}/"
+        yield "command", ["pandoc", args["template"]]
+```
+
+`"command"` 是工具不经 `subprocess_runner` 服务、直接在这台电脑上启动的程序；`"program"` 是在容器里或另一台电脑上启动的程序。经由 `subprocess_runner` 启动的不用说明。工具没说的，没有规则管得到；什么都没声明的工具，设置页会列在 sandbox 的开关下方。
+
 ### 受限账户的使用
 
 启用账号的服务器可以有[受限账号](authentication.md)，其生物不能运行命令。来自软件包的工具、
@@ -472,7 +484,8 @@ class MyChat(ChatApp):
   消息时抛出 `MessageRefused(message)`；应用暂时不收消息时抛出 `NotNow(again_in=...)`，不给
   时间的话，那个地点下次有消息时 KT 再试。其他错误都表示消息可能已经送达：KT 会先用
   `history()` 查找，再决定是否重发。同一条消息的 `key` 不变。
-- `history()` 可以不写。这样的话，不确定是否送达的消息会再发一次。
+- `history()` 可以不写。这样的话，不确定是否送达的消息会再发一次；如果也没有 `confirms`，用户会看到
+  KT 关着时写的话会丢失。
 - `confirms = True` 用于机器人确认之前会一直保留消息的应用：KT 存好上一个事件之后，才向
   `receive()` 要下一个，所以请在 `yield` 之后继续执行时确认。
 - 应用不告诉机器人属于谁时，`owner_id` 留空。第一个把 KT 显示的代码发给机器人的人就是

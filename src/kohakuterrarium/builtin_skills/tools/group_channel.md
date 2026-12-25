@@ -40,6 +40,7 @@ Manages channels, who listens or sends on them, and reads what was said.
 
 `read` works on the channels you are on. Without an id it gives the last messages;
 with the id of an answered message it shows the original. Ids may be short.
+A message that settled something has `decision` in its tag.
 Pictures and files are given by name, with the path to open them with `read` when
 the group is on one machine.
 

@@ -13,7 +13,7 @@ from operator import attrgetter
 from pathlib import Path
 from types import ModuleType
 
-from kohakuterrarium.session.machines import MIRROR_FOLDER
+from kohakuterrarium.session.machines.holder import MIRROR_FOLDER
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.install.words import say as say_install
 from kohakuterrarium.utils.language import system_language

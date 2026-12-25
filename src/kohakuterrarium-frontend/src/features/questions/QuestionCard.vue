@@ -1,15 +1,15 @@
 <template>
-  <button v-if="ending && !unfolded" type="button" class="kt-question-line kt-v2-line" :title="t('chat.widget.expand')" data-test="question-line" @click="unfolded = true">
+  <button v-if="ending && !unfolded" type="button" class="kt-question-line kt-v2-line" aria-expanded="false" :title="t('chat.widget.expand')" data-test="question-line" @click="unfolded = true">
     <span class="shrink-0" :class="mark" />
     <span class="min-w-0 truncate" :class="resolution.waits ? 'max-w-1/4' : 'max-w-1/2'">{{ spec.title }}</span>
-    <span class="min-w-0 flex-1 truncate text-warm-800 dark:text-warm-100" data-test="question-end">→ {{ ending }}</span>
+    <span class="min-w-0 flex-1 truncate text-warm-800 dark:text-warm-100" data-test="question-end"><span aria-hidden="true">→ </span>{{ ending }}</span>
     <span v-if="resolution.waits" class="shrink-0 kt-text-caption text-warm-500" data-test="question-unsent">{{ t("chat.awaitsLink") }}</span>
     <span class="i-carbon-chevron-down shrink-0" />
   </button>
-  <article v-else class="kt-question kt-v2-card" :class="{ 'is-waiting': !ending && spec.wait !== false, 'is-over': ending }" :data-test="`question-${widget.id}`">
+  <article v-else :aria-labelledby="titleId" class="kt-question kt-v2-card" :class="{ 'is-waiting': !ending && spec.wait !== false, 'is-over': ending }" :data-test="`question-${widget.id}`">
     <header class="flex items-start gap-2">
       <span class="shrink-0 mt-[3px]" :class="mark" />
-      <h4 class="m-0 min-w-0 flex-1 kt-text-emphasis font-semibold text-warm-800 dark:text-warm-100">{{ spec.title }}</h4>
+      <h4 :id="titleId" class="m-0 min-w-0 flex-1 kt-text-emphasis font-semibold text-warm-800 dark:text-warm-100">{{ spec.title }}</h4>
       <span v-if="spec.number > 1" class="shrink-0 kt-text-caption text-warm-500" data-test="question-number">{{ t("pearl.version", { n: spec.number }) }}</span>
       <button v-if="page?.open && canOpen" type="button" class="kt-question-tool" :title="t('question.openWhole')" :aria-label="t('question.openWhole')" data-test="question-open" @click="page.open(widget.id, '')"><span class="i-carbon-side-panel-open" /></button>
       <button v-if="ending" type="button" class="kt-question-tool" :title="t('chat.widget.minimize')" :aria-label="t('chat.widget.minimize')" @click="unfolded = false"><span class="i-carbon-chevron-up" /></button>
@@ -22,7 +22,7 @@
 </template>
 
 <script setup>
-import { computed, ref } from "vue"
+import { computed, ref, useId } from "vue"
 
 import AnswerGiven from "@/features/questions/AnswerGiven.vue"
 import QuestionAnswer from "@/features/questions/QuestionAnswer.vue"
@@ -41,6 +41,7 @@ const props = defineProps({ widget: { type: Object, required: true }, host: { ty
 const { t } = useI18n()
 const page = useQuestionHost()
 const unfolded = ref(false)
+const titleId = useId()
 const spec = computed(() => props.widget.spec || {})
 const resolution = computed(() => props.widget.resolution || {})
 const away = computed(() => resolution.value.awayAt || "")

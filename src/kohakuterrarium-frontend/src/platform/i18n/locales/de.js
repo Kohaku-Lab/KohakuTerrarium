@@ -39,7 +39,6 @@ export default {
   "common.agent": "Kreatur",
   "common.cached": "Im Cache",
   "common.cancel": "Abbrechen",
-  "common.back": "Zurück",
   "common.close": "Schließen",
   "common.completion": "Ausgabe",
   "common.context": "Kontext",
@@ -49,7 +48,7 @@ export default {
   "common.in": "Ein",
   "common.language": "Sprache",
   "common.light": "Hell",
-  "common.loading": "Wird geladen...",
+  "common.loading": "Wird geladen…",
   "common.out": "Aus",
   "common.refresh": "Neu laden",
   "common.remove": "Entfernen",
@@ -65,29 +64,29 @@ export default {
   "common.status.done": "Fertig",
   "common.status.error": "Fehler",
   "common.status.stopped": "Angehalten",
-  "common.status.away": "Fort",
+  "common.status.away": "Getrennt",
   "common.status": "Status",
-  "common.stop": "Stoppen",
+  "common.stop": "Anhalten",
   "common.terrarium": "Terrarium",
   "common.theme": "Design",
   "common.view": "Ansehen",
   "common.more": "Mehr",
 
-  "sessions.loading": "Sitzungen werden geladen...",
+  "sessions.loading": "Sitzungen werden geladen…",
   "sessions.failedTitle": "Sitzungen konnten nicht geladen werden",
   "sessions.noSaved": "Keine gespeicherten Sitzungen",
   "sessions.noSavedHint": "KT speichert jede Sitzung von selbst. Beginne eine mit „Neue Sitzung“.",
   "sessions.searchPlaceholder": "Titel, Zusammenfassung, Ordner, Kreaturen und Gesagtes",
-  "sessions.noMatch": 'Keine Sitzungen für "{query}" gefunden',
+  "sessions.noMatch": "Keine Sitzungen zu „{query}“ gefunden",
   "sessions.agentCount": ({ count }) => `${count} Kreatur${count === 1 ? "" : "en"}`,
-  "sessions.resuming": "Wird fortgesetzt...",
+  "sessions.resuming": "Wird fortgesetzt…",
   "sessions.resumeConverts": "Diese lange Sitzung wird einmalig in das neue Format gebracht",
   "sessions.resumePhase.starting": "Wird gestartet",
   "sessions.resumePhase.opening": "Sitzung wird geöffnet",
   "sessions.resumePhase.copying": "Sitzung wird kopiert",
   "sessions.resumePhase.migrating": "Sitzung wird umgestellt",
   "sessions.resumePhase.compacting": "Sitzung wird verdichtet",
-  "sessions.resumePhase.loading": "Kreaturen werden geladen",
+  "sessions.resumePhase.loading": "Kreaturen werden wiederhergestellt",
 
   "sessions.total": ({ count }) => `${count} ${count === 1 ? "Sitzung" : "Sitzungen"} insgesamt`,
   "sessions.prev": "Zurück",
@@ -96,31 +95,31 @@ export default {
   "sessions.daysAgo": ({ count }) => `vor ${count} T.`,
   "sessions.resumed": "Sitzung fortgesetzt: {name}",
   "sessions.resumeFailed": "Fortsetzen fehlgeschlagen: {message}",
-  "sessions.deleteConfirm": 'Sitzung "{name}" löschen?',
+  "sessions.deleteConfirm": "Sitzung „{name}“ löschen?",
   "sessions.deleted": "Sitzung gelöscht",
   "sessions.deletedNamed": "Sitzung „{name}“ wurde gelöscht",
   "sessions.deleteFailed": "Löschen fehlgeschlagen: {message}",
   "sessions.buildEmbeddings": "Embeddings erstellen",
   "sessions.rebuildEmbeddings": "Embeddings neu erstellen",
 
-  "indexBuild.titleBuild": ({ name }) => `Embeddings erstellen — ${name}`,
-  "indexBuild.titleRebuild": ({ name }) => `Embeddings neu erstellen — ${name}`,
+  "indexBuild.titleBuild": ({ name }) => `Embeddings erstellen – ${name}`,
+  "indexBuild.titleRebuild": ({ name }) => `Embeddings neu erstellen – ${name}`,
   "indexBuild.embedderLabel": "Embedding-Modell",
   "indexBuild.embedderAuto": "auto (verwendet model2vec)",
   "indexBuild.embedderModel2vec": "model2vec (integriert, schnell)",
   "indexBuild.embedderSentenceTransformer": "sentence-transformer (bessere Qualität, ~80 MB)",
-  "indexBuild.modelPlaceholder": "modell (optional)",
-  "indexBuild.dimensionsPlaceholder": "dimensionen (optional)",
+  "indexBuild.modelPlaceholder": "Modell (optional)",
+  "indexBuild.dimensionsPlaceholder": "Dimensionen (optional)",
   "indexBuild.rebuildWarning":
-    "Neuerstellung löscht den bestehenden Vektor-Index und indexiert jedes Event neu.",
+    "Neu erstellen löscht den bestehenden Vektorindex und indexiert danach jedes Ereignis neu.",
   "indexBuild.build": "Erstellen",
   "indexBuild.rebuild": "Neu erstellen",
   "indexBuild.cancelRunning": "Erstellung abbrechen",
   "indexBuild.events": "Ereignisse",
   "indexBuild.workingOn": "Arbeitet an",
-  "indexBuild.successMsg": ({ blocks }) => `Index erstellt — ${blocks} Vektor-Blöcke geschrieben.`,
+  "indexBuild.successMsg": ({ blocks }) => `Index erstellt – ${blocks} Vektorblöcke geschrieben.`,
   "indexBuild.cancelled": "Erstellung abgebrochen.",
-  "indexBuild.disconnected": "Verbindung wurde getrennt, bevor die Erstellung abgeschlossen war.",
+  "indexBuild.disconnected": "Die Verbindung brach ab, bevor der Index fertig war.",
 
   "registry.editFilesTitle": ({ name }) => `Dateien bearbeiten: ${name}`,
   "registry.editFilesCount": ({ n }) => `${n} bearbeitbare Datei${n === 1 ? "" : "en"}`,
@@ -156,27 +155,27 @@ export default {
   "advanced.colActions": "Aktionen",
   "advanced.download": "Herunterladen",
   "advanced.editTitle": ({ name }) => `Konfiguration bearbeiten: ${name}`,
-  "advanced.newFileHint": "Diese Datei existiert noch nicht — Speichern erstellt sie.",
+  "advanced.newFileHint": "Diese Datei gibt es noch nicht – beim Speichern wird sie angelegt.",
   "advanced.saved": ({ name }) => `${name} gespeichert`,
   "advanced.notExist": "(nicht erstellt)",
-  "about.installWrapper": "(wrapper-verwaltetes venv)",
-  "about.installUser": "(Benutzerinstallation)",
+  "about.installWrapper": "(vom Wrapper verwaltetes venv)",
+  "about.installUser": "(Nutzerinstallation)",
   "about.platform": "Plattform",
   "about.installKind": "Installationsart",
   "about.uptime": "Laufzeit",
   "about.mode": "Modus",
-  "about.labBind": "Lab-Bind",
+  "about.labBind": "Labor-Adresse",
   "about.copy": "Diagnoseinfo kopieren",
   "about.copied": "Diagnoseinfo in die Zwischenablage kopiert",
   "about.copyFailed":
-    "Zwischenablage nicht verfügbar — markiere das Panel + Strg-C funktioniert auch.",
-  "about.viewLogs": "Log ansehen",
+    "Kopieren in die Zwischenablage geht hier nicht. Markiere den Text im Feld und drücke Strg+C.",
+  "about.viewLogs": "Protokoll ansehen",
 
-  "serverLogs.title": "Server-Logs",
+  "serverLogs.title": "Serverprotokolle",
   "serverLogs.follow": "Folgen",
-  "serverLogs.level": "Level",
+  "serverLogs.level": "Stufe",
   "serverLogs.lines": "Zeilen",
-  "serverLogs.empty": "Noch keine Logeinträge.",
+  "serverLogs.empty": "Noch keine Protokolleinträge.",
   "serverLogs.connected": "Verbunden",
   "serverLogs.disconnected": "Getrennt",
   "serverLogs.clear": "Leeren",
@@ -199,9 +198,9 @@ export default {
   "settings.prefs.notificationPermissionHint.unsupported":
     "Systembenachrichtigungen sind in dieser Umgebung nicht verfügbar.",
   "settings.prefs.notificationPermissionHint.homescreen":
-    "Safari auf iPhone und iPad zeigt Mitteilungen nur für Seiten auf dem Home-Bildschirm: Tippe auf „Teilen“, dann „Zum Home-Bildschirm“, und öffne KT von dort.",
+    "Safari auf iPhone und iPad zeigt Benachrichtigungen nur für Seiten auf dem Home-Bildschirm: Tippe auf „Teilen“, dann „Zum Home-Bildschirm“, und öffne KT von dort.",
   "settings.prefs.notificationPermissionHint.desktop":
-    "Browser-Systembenachrichtigungen sind in kt app nicht verfügbar. Verwende unten die Desktop-Fenster-Aufmerksamkeit.",
+    "Benachrichtigungen des Browsers gibt es in kt app nicht. Nutze unten „Desktop-Fenster hervorheben“.",
   "settings.prefs.dynamicTitle": "Zahlen im Fenstertitel",
   "settings.prefs.completionBadge": "Markierungen für neue Antworten",
   "settings.prefs.inputRequiredBadge": "Markierungen für das, was auf dich wartet",
@@ -220,7 +219,8 @@ export default {
   "settings.prefs.soundCompletion": "Ton, wenn eine Antwort fertig ist",
   "settings.prefs.faviconBadge": "Markierungen am Browser-Symbol",
   "settings.prefs.desktopAttention": "Desktop-Fenster hervorheben",
-  "settings.prefs.desktopAttentionHint": "Markiert das inaktive kt-app-Fenster.",
+  "settings.prefs.desktopAttentionHint":
+    "Lässt das kt-app-Fenster blinken oder markiert es, wenn es nicht aktiv ist.",
   "settings.desktop.terminalTitle": "Terminalbefehl",
   "settings.desktop.terminalHint":
     "Führt kt, kt-ui, kt-cli und kt-tui in jedem Terminal mit der Laufzeit dieser App aus.",
@@ -233,7 +233,7 @@ export default {
   "settings.desktop.keychainHint":
     "Die Schlüssel der Anbieter wandern aus der Schlüsseldatei nach {backend}. Beim Ausschalten kommen sie zurück.",
   "settings.desktop.keychainLocked":
-    "{variable} ist in der Umgebung von KT gesetzt und bestimmt das. Um hier zu wählen, die Variable entfernen und KT neu starten.",
+    "{variable} ist in der Umgebung von KT gesetzt und bestimmt das. Um hier zu wählen, entferne die Variable und starte KT neu.",
   "settings.desktop.keychainFailed":
     "Die Schlüssel konnten nicht verschoben werden. Es wurde nichts geändert.",
   "desktop.openFailed": "{path} konnte nicht geöffnet werden: {reason}",
@@ -241,7 +241,7 @@ export default {
   "settings.desktop.summonHint":
     "Ein systemweites Tastenkürzel, das KohakuTerrarium aus jeder App nach vorn holt und den Cursor ins Nachrichtenfeld setzt.",
   "settings.desktop.summonSet": "Tastenkürzel festlegen",
-  "settings.desktop.summonRecording": "Tastenkürzel drücken …",
+  "settings.desktop.summonRecording": "Tastenkürzel drücken…",
   "settings.desktop.summonClear": "Entfernen",
   "settings.desktop.summonUnavailable":
     "Dieses Tastenkürzel konnte nicht verwendet werden. Möglicherweise belegt es eine andere App.",
@@ -295,7 +295,7 @@ export default {
   "settings.models.setAsDefault": "Als Standard nutzen",
   "settings.models.setDefaultHint": "Neue Kreaturen nutzen es, wenn sie kein anderes nennen",
   "settings.models.isDefault": "Standard",
-  "settings.models.defaultSet": ({ name }) => `Standard-Modell auf "${name}" gesetzt`,
+  "settings.models.defaultSet": ({ name }) => `Standardmodell auf „${name}“ gesetzt`,
   "settings.models.deleteFailed": "Löschen fehlgeschlagen",
   "settings.backends.name": "Anbietername",
   "settings.backends.backendType": "Backend-Typ",
@@ -308,7 +308,7 @@ export default {
     "Werkzeuge, die der Anbieter selbst ausführt (z. B. image_gen). Angehakte Werkzeuge bekommt jede Kreatur, die über diesen Anbieter läuft.",
 
   "settings.mcp.deleteConfirm": "Diesen MCP-Server entfernen?",
-  "settings.mcp.none": "Keine MCP-Server konfiguriert",
+  "settings.mcp.none": "Keine MCP-Server eingerichtet",
   "settings.mcp.addServer": "MCP-Server hinzufügen",
   "settings.mcp.name": "Name *",
   "settings.mcp.transport": "Transport",
@@ -319,18 +319,18 @@ export default {
   "settings.mcp.nameTaken":
     "Es gibt bereits einen Server mit diesem Namen; beim Speichern wird er ersetzt.",
   "settings.mcp.replace": "Ersetzen",
-  "settings.mcp.added": 'MCP-Server "{name}" hinzugefügt',
+  "settings.mcp.added": "MCP-Server „{name}“ hinzugefügt",
   "settings.mcp.addFailed": "Hinzufügen des MCP-Servers fehlgeschlagen",
-  "settings.mcp.removed": 'MCP-Server "{name}" entfernt',
+  "settings.mcp.removed": "MCP-Server „{name}“ entfernt",
   "settings.mcp.editTitle": ({ name }) => `MCP-Server bearbeiten: ${name}`,
   "settings.mcp.nameImmutable":
-    "Der Name ist die Ressourcen-ID — zum Umbenennen löschen und neu hinzufügen.",
+    "Am Namen wird der Server erkannt. Zum Umbenennen lösche ihn und füge ihn neu hinzu.",
   "settings.mcp.argsHint": "Mit Leerzeichen getrennte Argumente, wie in der Shell.",
   "settings.mcp.env": "Umgebungsvariablen",
-  "settings.mcp.envHint": "Eine KEY=Wert pro Zeile.",
+  "settings.mcp.envHint": "Ein KEY=Wert pro Zeile.",
   "settings.mcp.headers": "HTTP-Header",
   "settings.mcp.headersHint":
-    "Ein Name: Wert pro Zeile, zum Beispiel Authorization: Bearer your-token.",
+    "Ein Header pro Zeile als Name: Wert, zum Beispiel Authorization: Bearer your-token.",
   "settings.mcp.connectTimeout": "Verbindungs-Timeout (Sekunden)",
   "settings.mcp.connectTimeoutPlaceholder": "(optional)",
   "settings.mcp.testConnection": "Verbindung testen",
@@ -338,8 +338,9 @@ export default {
     `Verbunden · ${tools} ${tools === 1 ? "Werkzeug" : "Werkzeuge"} · ${ms} ms`,
   "settings.mcp.testFailed": "Verbindung fehlgeschlagen",
   "settings.mcp.usedByN": ({ n }) => `Verwendet von ${n} Kreatur${n === 1 ? "" : "en"}`,
-  "settings.mcp.usageNone": "Wird von keiner installierten Kreatur oder Terrarium referenziert.",
-  "settings.mcp.saved": ({ name }) => `MCP-Server "${name}" gespeichert`,
+  "settings.mcp.usageNone":
+    "Keine installierte Kreatur und kein installiertes Terrarium verwendet ihn.",
+  "settings.mcp.saved": ({ name }) => `MCP-Server „${name}“ gespeichert`,
   "settings.mcp.saveFailed": "Speichern des MCP-Servers fehlgeschlagen",
   "settings.mcp.newer":
     "Dieser Server wurde anderswo geändert, seit du ihn geöffnet hast. Speichern überschreibt diese Änderung.",
@@ -353,10 +354,10 @@ export default {
     "Für einen Remote-Server unter einer URL wie https://host/mcp. Die meisten aktuellen Server nutzen dies.",
   "settings.mcp.transportSseHint":
     "Nur für ältere Server mit einem SSE-Endpunkt wie https://host/sse.",
-  "settings.account.shortTermWindow": "Kurzfristiges Fenster",
-  "settings.account.weeklyWindow": "Wöchentliches Fenster",
-  "settings.account.resets": "Zurücksetzung in {value}",
-  "settings.account.used": "{value}% genutzt",
+  "settings.account.shortTermWindow": "Kurzes Zeitfenster",
+  "settings.account.weeklyWindow": "Wochenfenster",
+  "settings.account.resets": "Zurücksetzung: {value}",
+  "settings.account.used": "{value} % genutzt",
   "settings.account.credits": "Guthaben",
   "settings.account.unlimited": "Unbegrenzt",
   "settings.account.balance": "Kontostand: {value}",
@@ -367,7 +368,7 @@ export default {
   "settings.account.defaultLimit": "Standard-Limit",
   "settings.account.resetCredit": "Limit zurücksetzen",
   "settings.account.resetRedeem": "Einlösen",
-  "settings.account.resetExpires": "Läuft ab {value}",
+  "settings.account.resetExpires": "Läuft ab: {value}",
   "settings.account.resetRedeemed": "Gutschrift eingelöst",
   "settings.account.resetNothing": "Gerade gibt es nichts zurückzusetzen",
   "settings.account.resetNoCredit": "Keine Gutschrift verfügbar",
@@ -398,9 +399,9 @@ export default {
   "settings.account.grok.loadFailed": "Die Grok-Nutzung konnte nicht neu geladen werden.",
   "settings.account.grok.stale": "Letzter Grok-Stand von {value}. Neu laden fehlgeschlagen.",
   "settings.account.grok.notLoggedIn":
-    "Nicht bei Grok angemeldet. Melde dich auf dieser Maschine mit der Grok CLI an.",
+    "Nicht bei Grok angemeldet. Melde dich auf diesem Computer mit der Grok CLI an.",
   "settings.account.grok.authExpired":
-    "Die Grok-Anmeldung ist abgelaufen. Melde dich auf dieser Maschine erneut mit der Grok CLI an.",
+    "Die Grok-Anmeldung ist abgelaufen. Melde dich auf diesem Computer erneut mit der Grok CLI an.",
   "settings.account.grok.unsupported":
     "Für diese Zugangsdaten ist die Grok-Nutzung nicht abrufbar.",
   "settings.account.grok.unavailable": "Die Grok-Nutzung ist vorübergehend nicht verfügbar.",
@@ -423,20 +424,20 @@ export default {
   "modelSwitcher.metadataUnconfirmed":
     "Das Modell wurde gewechselt, aber die neue Konfiguration ließ sich nicht bestätigen: {message}",
 
-  "status.promptIn": "Eingabe-Prompt",
+  "status.promptIn": "Eingabe",
   "status.runningJobs": "Laufende Aufgaben",
   "status.channels": "Kanäle",
 
-  "status.compactAt": "Kompakt bei {value}",
+  "status.compactAt": "wird bei {value} verdichtet",
   "status.selectModel": "Modell wählen",
 
-  "status.value.running": "laufend",
-  "status.value.idle": "inaktiv",
-  "status.value.queued": "wartend",
+  "status.value.running": "läuft",
+  "status.value.idle": "bereit",
+  "status.value.queued": "wartet",
   "status.value.done": "fertig",
-  "status.value.error": "fehler",
-  "status.value.queue": "warteschlange",
-  "status.value.broadcast": "broadcast",
+  "status.value.error": "Fehler",
+  "status.value.queue": "Warteschlange",
+  "status.value.broadcast": "an alle",
 
   // ─── Studio (isolated /studio/* section) ─────────────────────────
   "studio.home.title": "KohakuTerrarium Studio",
@@ -444,7 +445,7 @@ export default {
   "studio.home.openWorkspace": "Arbeitsbereich öffnen",
   "studio.home.pickFolder": "Durchsuchen…",
   "studio.home.openButton": "Öffnen",
-  "studio.home.useCwd": "Server-Arbeitsverzeichnis verwenden",
+  "studio.home.useCwd": "Arbeitsordner des Servers verwenden",
   "studio.home.recent": "Zuletzt verwendet",
   "studio.home.noRecent": "Noch keine Arbeitsbereiche geöffnet.",
   "studio.home.hint":
@@ -462,8 +463,8 @@ export default {
   "studio.dashboard.deleteCreature": "Kreatur löschen",
   "studio.dashboard.deleteConfirmTitle": "Kreatur löschen",
   "studio.dashboard.deleteConfirmBody":
-    '"{name}" dauerhaft löschen? Der Ordner und alle Dateien darin werden entfernt.',
-  "studio.dashboard.deletedMessage": '"{name}" gelöscht',
+    "„{name}“ dauerhaft löschen? Der Ordner und alle Dateien darin werden entfernt.",
+  "studio.dashboard.deletedMessage": "„{name}“ gelöscht",
   "studio.dashboard.sourceManifest": "Manifest",
   "studio.dashboard.sourcePackage": ({ name }) => `Paket: ${name}`,
   "studio.dashboard.readOnlyModule":
@@ -475,7 +476,7 @@ export default {
     "Wird als Ordnername verwendet: Buchstaben, Ziffern und Unterstriche. Keine Leerzeichen oder Schrägstriche.",
   "studio.newCreature.namePlaceholder": "my_creature",
   "studio.newCreature.nameInvalid":
-    "Ungültiger Name. Keine Leerzeichen, Schrägstriche oder führenden Punkte.",
+    "Ungültiger Name. Keine Leerzeichen, keine Schrägstriche, kein Punkt am Anfang.",
   "studio.newCreature.nameExists": "Eine Kreatur mit diesem Namen existiert bereits.",
   "studio.newCreature.baseConfig": "Basiskonfiguration (optional)",
   "studio.newCreature.baseConfigHint":
@@ -493,10 +494,10 @@ export default {
     "Wird als Dateiname ohne Endung verwendet (foo → modules/tools/foo.py).",
   "studio.newModule.namePlaceholder": "my_module",
   "studio.newModule.nameInvalid":
-    "Ungültiger Name. Keine Leerzeichen, Schrägstriche oder führenden Punkte.",
+    "Ungültiger Name. Keine Leerzeichen, keine Schrägstriche, kein Punkt am Anfang.",
   "studio.newModule.nameExists": "Ein Modul mit diesem Namen existiert bereits.",
   "studio.newModule.editorNote":
-    "Eine Startdatei wird geschrieben. Nach dem Erstellen kannst du Formular, Ausführungskörper und Dokumentation im Modul-Editor bearbeiten.",
+    "KT schreibt eine Startdatei. Nach dem Erstellen kannst du Formular, Code und Dokumentation im Modul-Editor bearbeiten.",
   "studio.newModule.create": "Erstellen",
   "studio.newModule.creating": "Wird erstellt…",
   "studio.newModule.created": "{kind}/{name} angelegt",
@@ -507,7 +508,7 @@ export default {
   // ─── History search / embedding ─────────────────────────────────────
   "studio.historySearch.provider": "Anbieter",
   "studio.historySearch.providerHint":
-    "„(übernommen)“ nutzt den Standard der Laufzeit – `auto` wählt das leichteste verfügbare Backend.",
+    "„(Standard übernehmen)“ nutzt den Standard der Laufzeit – `auto` wählt das leichteste verfügbare Backend.",
   "studio.historySearch.providerInherit": "(Standard übernehmen)",
   "studio.historySearch.model": "Modell",
   "studio.historySearch.modelHintPreset": "Kurzform @preset oder vollständiger HuggingFace-Pfad.",
@@ -536,22 +537,22 @@ export default {
 
   // ─── Plugins ────────────────────────────────────────────────
   "studio.plugin.optionsLabel": "Optionen (JSON)",
-  "studio.plugin.optionsHint": "Dieses Plugin nimmt beliebige Optionen an. Als JSON bearbeiten.",
+  "studio.plugin.optionsHint": "Dieses Plugin nimmt beliebige Optionen an. Bearbeite sie als JSON.",
   "studio.plugin.optionsMustBeObject": "Optionen müssen ein JSON-Objekt sein.",
 
   // ─── Compaction ─────────────────────────────────────────────
   "studio.compact.enable": "Verdichtung",
   "studio.compact.enableHint": "Fasst ältere Runden zusammen, wenn der Verlauf zu groß wird.",
-  "studio.compact.maxTokens": "Max. Token",
+  "studio.compact.maxTokens": "Max. Tokens",
   "studio.compact.maxTokensHint":
     "Verdichtet wird, sobald das Gespräch diesen Wert überschreitet. Auto = aus dem Modell abgeleitet.",
   "studio.compact.threshold": "Schwelle",
-  "studio.compact.thresholdHint": "Anteil der maximalen Token, ab dem verdichtet wird (0–1).",
+  "studio.compact.thresholdHint": "Anteil der maximalen Tokens, ab dem verdichtet wird (0–1).",
   "studio.compact.atMost": "Beginn bei",
   "studio.compact.atMostHint":
-    "Oder schon bei so vielen Token, wenn das zuerst erreicht ist. Leer = nur die Schwelle.",
+    "Oder schon bei so vielen Tokens, wenn das zuerst erreicht ist. Leer = nur die Schwelle.",
   "studio.compact.target": "Ziel",
-  "studio.compact.targetHint": "Anteil der maximalen Token, auf den verkleinert wird (0–1).",
+  "studio.compact.targetHint": "Anteil der maximalen Tokens, auf den verkleinert wird (0–1).",
   "studio.compact.keepRecentTurns": "Letzte Runden behalten",
 
   // ─── Identity (new keys) ────────────────────────────────────
@@ -608,9 +609,9 @@ export default {
   "studio.creature.identity.noBase": "(nichts, eigenständig)",
   "studio.creature.identity.description": "Beschreibung",
   "studio.creature.identity.noDescription": "(keine Beschreibung)",
-  "studio.creature.identity.reasoning": "Reasoning-Aufwand",
+  "studio.creature.identity.reasoning": "Denkaufwand",
   "studio.creature.identity.toolFormat": "Werkzeugformat",
-  "studio.creature.identity.temperature": "Temperature",
+  "studio.creature.identity.temperature": "Temperatur",
 
   "studio.creature.systemPrompt.title": "System-Prompt",
   "studio.creature.systemPrompt.none": "(kein System-Prompt eingerichtet)",
@@ -651,7 +652,7 @@ export default {
   "studio.picker.selectHighlighted": "Markierten Ordner wählen",
   "studio.picker.use": "{name} verwenden",
   "studio.picker.loading": "Ordner werden geladen…",
-  "studio.picker.noRoots": "Es gibt keinen Ordner, um zu beginnen.",
+  "studio.picker.noRoots": "Es gibt keinen Ordner, in dem du beginnen kannst.",
   "studio.picker.noSubdirs": "Hier sind keine Ordner.",
   "studio.picker.typePath": "Pfad eingeben oder einfügen",
   "studio.picker.newFolder": "Neuer Ordner",
@@ -682,7 +683,7 @@ export default {
 
   "studio.module.notFound.title": ({ kind, name }) =>
     `Keine Arbeitsbereichsdatei für ${kind}/${name}.`,
-  "studio.module.notFound.hint": "Erstelle es im Studio oder prüfe den Namen.",
+  "studio.module.notFound.hint": "Erstelle es in Studio oder prüfe den Namen.",
 
   "studio.module.preview.schemaTitle": "Optionen, die eine Kreatur setzen kann",
   "studio.module.preview.usedInTitle": "Genutzt von Kreaturen",
@@ -698,7 +699,7 @@ export default {
   "studio.module.form.classNameHint": "PascalCase. Leer: wird aus dem Werkzeugnamen abgeleitet.",
   "studio.module.form.description": "Beschreibung",
   "studio.module.form.descriptionHint":
-    "Das liest das Modell, wenn es entscheidet, ob es das nutzt.",
+    "Das liest das Modell, um zu entscheiden, ob es das Werkzeug nutzt.",
   "studio.module.form.descriptionPlaceholder": "Was dieses Werkzeug tut.",
   "studio.module.form.behavior": "Verhalten",
   "studio.module.form.executionMode": "Ausführungsart",
@@ -759,7 +760,7 @@ export default {
   "studio.module.form.triggerSetup": "Angaben zum Einrichten",
   "studio.module.form.universal": "Trigger zum Einrichten per Werkzeug",
   "studio.module.form.universalHint":
-    "Eingeschaltet kann der Controller diesen Trigger zur Laufzeit über ein Werkzeug scharf stellen.",
+    "Ist das eingeschaltet, kann der Controller diesen Trigger zur Laufzeit über ein Werkzeug scharf stellen.",
   "studio.module.form.universalLabel": "Als Einrichtungswerkzeug anbieten",
   "studio.module.form.setupToolName": "Name des Einrichtungswerkzeugs",
   "studio.module.form.setupToolNameHint":
@@ -770,15 +771,15 @@ export default {
   "studio.module.form.setupDescriptionPlaceholder": "Diesen Trigger neu scharf stellen.",
   "studio.module.form.triggerBody": "Inhalt von wait_for_trigger",
   "studio.module.form.triggerBodyHint":
-    "Der asynchrone Inhalt. Gibt ein TriggerEvent zurück, wenn der Trigger auslöst.",
+    "Der asynchrone Inhalt. Gib ein TriggerEvent zurück, wenn der Trigger auslöst.",
 
   // ─── Input / Output form ────────────────────────────────────
   "studio.module.form.ioClassNameHint":
-    "PascalCase — wird als Python-Klassenname für dieses Modul verwendet.",
+    "PascalCase – wird als Python-Klassenname für dieses Modul verwendet.",
   "studio.module.form.ioBody": "Inhalt von {method}",
   "studio.module.form.ioInputHint":
-    "Der asynchrone Inhalt. Gibt ein TriggerEvent zurück (oder None zum Beenden).",
-  "studio.module.form.ioOutputHint": "Der asynchrone Inhalt. Gibt den Text am Ziel aus.",
+    "Der asynchrone Inhalt. Gib ein TriggerEvent zurück (oder None zum Beenden).",
+  "studio.module.form.ioOutputHint": "Der asynchrone Inhalt. Gib den Text am Ziel aus.",
 
   // ─── Plugin form ────────────────────────────────────────────
   "studio.module.form.pluginName": "Plugin-Name",
@@ -814,7 +815,7 @@ export default {
   // ─── Cluster (lab-host Multi-Node-Oberfläche) ────────────────────
   "cluster.pill.sites": ({ n }) => `LAB · ${n} ${n === 1 ? "Maschine" : "Maschinen"}`,
   "cluster.pill.tooltip": ({ n }) =>
-    `${n} ${n === 1 ? "Maschine" : "Maschinen"} verbunden — klicken für Details`,
+    `${n} ${n === 1 ? "Maschine" : "Maschinen"} verbunden – für Details klicken`,
   "cluster.popover.title": "Verbundene Maschinen",
   "cluster.popover.close": "Schließen",
   "cluster.site.creatureCount": ({ n }) => `${n} ${n === 1 ? "Kreatur" : "Kreaturen"}`,
@@ -850,10 +851,10 @@ export default {
   "cluster.wizard.copied": "Befehl kopiert",
   "cluster.wizard.copyFailed": "Zwischenablage nicht verfügbar – kopiere den Befehl von Hand.",
   "cluster.wizard.runHint":
-    "Auf dieser Maschine ausführen. Sie behält ihr eigenes ~/.kohakuterrarium und verbindet sich, sobald sie bereit ist.",
+    "Führe das auf dieser Maschine aus. Sie behält ihr eigenes ~/.kohakuterrarium und verbindet sich, sobald sie bereit ist.",
 
   "chat.file.outside":
-    "Diese Datei liegt außerhalb des Arbeitsverzeichnisses der Kreatur und wird nicht angezeigt.",
+    "Diese Datei liegt außerhalb des Arbeitsordners der Kreatur und wird nicht angezeigt.",
   "chat.file.missing":
     "Diese Datei existiert nicht (sie wurde möglicherweise verschoben oder gelöscht).",
   "chat.file.directory": "Das ist ein Ordner, keine Datei.",
@@ -864,13 +865,13 @@ export default {
   "chat.file.remote":
     "Das KohakuTerrarium auf der Maschine dieser Kreatur ist zu alt, um ihre Dateien hier zu zeigen. Aktualisiere es dort.",
   "chat.file.away": "Die Maschine, auf der diese Datei liegt, ist gerade nicht verbunden.",
-  "chat.file.notRunning": "Starte diese Sitzung, um Dateien aus ihrem Arbeitsverzeichnis zu lesen.",
+  "chat.file.notRunning": "Starte diese Sitzung, um Dateien aus ihrem Arbeitsordner zu lesen.",
   "chat.file.invalid": "Das ist kein gültiger Dateipfad.",
   "chat.file.failed": "Die Datei konnte nicht gelesen werden: {error}",
   "chat.file.loading": "Datei wird geladen…",
   "chat.file.imageSource":
-    "Hier lassen sich nur Bilder aus dem Arbeitsverzeichnis oder data:image/-URLs anzeigen.",
-  "chat.file.dataSource": "Hier lassen sich nur Datendateien aus dem Arbeitsverzeichnis verwenden.",
+    "Hier lassen sich nur Bilder aus dem Arbeitsordner oder data:image/-URLs anzeigen.",
+  "chat.file.dataSource": "Hier lassen sich nur Datendateien aus dem Arbeitsordner verwenden.",
   "chat.file.badData":
     "Diese Datei enthält keine lesbare Tabelle. Verwende CSV, TSV, JSON oder JSON Lines.",
   "chat.file.noColumn": "Die Datei hat keine Spalte „{name}“. Vorhanden: {columns}",
@@ -881,7 +882,7 @@ export default {
   "app.notLoaded": "Von {host} wird nichts geladen: Nur https-Adressen lassen sich erlauben.",
   "app.errorTold": "Die Kreatur erfährt davon.",
   "app.notAllowed":
-    "{hosts} wurde nicht geladen; wenn du es erlaubst, kann die Seite von dort laden und dorthin senden.",
+    "Von {hosts} wurde nichts geladen; wenn du es erlaubst, kann die Seite von dort laden und dorthin senden.",
   "app.allowHere": "Hier erlauben",
   "app.allowAlways": "Immer erlauben",
   "app.allowHint": "Diese Seite darf von {hosts} laden und dorthin senden",
@@ -890,34 +891,34 @@ export default {
   "app.hostsHint": "Du hast sie über einer Seite erlaubt.",
   "app.hostRemove": "Entfernen",
   "app.dismiss": "Ausblenden",
-  "chat.processingWaitingBg": "KohakUwUing... (wartet auf {n} im Hintergrund)",
+  "chat.processingWaitingBg": "KohakUwUing... (wartet auf Hintergrundaufgaben: {n})",
   "chat.row.serverRestarted": "Der Server wurde neu gestartet. Die Kreatur macht dort weiter.",
-  "chat.answerEnded": "Nicht gesendet: Die Frage ist beendet",
+  "chat.answerEnded": "Nicht gesendet: Die Frage ist nicht mehr offen",
   "chat.answerEndedHint":
-    "Deine Antwort wurde nicht gesendet: Die Frage endete, während KT nicht erreichbar war.",
+    "Deine Antwort wurde nicht gesendet: Die Frage wurde geschlossen, während KT nicht erreichbar war.",
   "question.yourAnswer": "deine Antwort",
   "question.takeBack": "Antwort zurücknehmen",
   "remote.silentUnsent": "Noch zu senden: {n}.",
   "chat.awaitsLink": "wird gesendet, sobald verbunden",
   "chat.awaitsLinkHint":
-    "KT antwortet gerade nicht. Sobald es antwortet, geht dies von selbst hinaus.",
+    "KT antwortet gerade nicht. Sobald es wieder antwortet, wird das von selbst gesendet.",
   "chat.unsent": "nicht gesendet",
   "chat.unsentHint":
     "Diese Nachricht hat die Kreatur nicht erreicht. Sende sie oder nimm sie zurück.",
   "chat.unsentSend": "Diese Nachricht senden",
   "chat.queued": "wartet",
   "chat.waitingResult": "Ergebnis von {name}",
-  "chat.waitingTrigger": "Auslöser",
+  "chat.waitingTrigger": "Trigger",
   "chat.waitingDrive": "Drive",
-  "chat.selectTab": "Tab wählen...",
-  "chat.sendToChannel": "In Kanal {channel} senden...",
+  "chat.selectTab": "Tab wählen…",
+  "chat.sendToChannel": "In Kanal {channel} senden…",
 
-  "chat.messagePlaceholder": "Nachricht ...",
+  "chat.messagePlaceholder": "Nachricht…",
   "chat.creatureGone": "{name} ist nicht mehr in dieser Sitzung",
   "chat.closeTab": "Tab {tab} schließen",
   "chat.compactContext": "Kontext verdichten",
   "chat.clearContext": "Kontext leeren",
-  "chat.stopGeneration": "Antwort stoppen",
+  "chat.stopGeneration": "Antwort anhalten",
   "chat.sendMessage": "Nachricht senden",
   "chat.clearConfirm":
     "Kontext des Gesprächs leeren? Der Chatverlauf bleibt in der Sitzung erhalten.",
@@ -938,14 +939,14 @@ export default {
   "chat.given.notSaved":
     "{name} konnte ohne Verbindung nicht gespeichert werden. Deine Nachricht ist noch da: Sende sie erneut, sobald die Verbindung steht.",
   "chat.attachmentNotImage": "{name} ist kein erkanntes Bild.",
-  "chat.disconnected": "Verbindung getrennt – wird neu verbunden…",
+  "chat.disconnected": "Getrennt – wird neu verbunden…",
   "chat.queueShowMore": "+{count} weitere warten",
   "chat.showEarlier": ({ count }) =>
     `${count} ${count === 1 ? "frühere Nachricht" : "frühere Nachrichten"} zeigen`,
   "chat.queueCollapse": "Weniger zeigen",
   "chat.queueEdit": "Wartende Nachricht bearbeiten",
   "chat.queueCancel": "Wartende Nachricht verwerfen",
-  "chat.queueSendNow": "Jetzt senden (stoppt die laufende Antwort)",
+  "chat.queueSendNow": "Jetzt senden (hält die laufende Antwort an)",
   "chat.pendingBanner": ({ count }) =>
     count === 1
       ? "1 offene Anfrage wartet auf deine Antwort"
@@ -996,8 +997,8 @@ export default {
   "chat.bgResultSubagent": "Ergebnis eines Hintergrund-Sub-Agenten eingetroffen: {label}",
   "chat.bgResultMany": ({ count }) =>
     `${count} ${count === 1 ? "Hintergrundergebnis" : "Hintergrundergebnisse"} eingetroffen`,
-  "chat.processingMcp": "KohakUwUing... (verbindet MCP-Server…)",
-  "chat.processingMcpBg": "KohakUwUing... (verbindet MCP-Server… + {n} im Hintergrund)",
+  "chat.processingMcp": "KohakUwUing... (verbindet sich mit MCP-Servern…)",
+  "chat.processingMcpBg": "KohakUwUing... (verbindet sich mit MCP-Servern… + {n} im Hintergrund)",
   "chat.processingRecovery": "KohakUwUing... (Verbindung zum Modell wird wiederhergestellt…)",
   "chat.processingRecoveryBg":
     "KohakUwUing... (Verbindung zum Modell wird wiederhergestellt… + {n} im Hintergrund)",
@@ -1054,7 +1055,7 @@ export default {
   "settings.group.system": "System",
   "settings.group.extensions": "Erweiterungen",
   "settings.section.appearance": "Darstellung",
-  "settings.section.notifications": "Mitteilungen",
+  "settings.section.notifications": "Benachrichtigungen",
   "settings.section.desktop": "Desktop",
   "settings.section.runtime": "Verhalten",
   "settings.section.software": "Version und Updates",
@@ -1084,13 +1085,13 @@ export default {
   "software.checkFailed": "Die Suche nach Updates ist fehlgeschlagen.",
   "software.saveFailed": "Die Update-Einstellungen konnten nicht gespeichert werden.",
   "software.updateFailed": "Das Update konnte nicht gestartet werden.",
-  "software.rollbackFailed": "Das Zurücksetzen ist fehlgeschlagen.",
+  "software.rollbackFailed": "Die Rückkehr zur früheren Version ist fehlgeschlagen.",
   "software.rolledBack": "Zurück auf {version}. Starte die App neu, um sie zu nutzen.",
   "software.progress.starting": "Wird gestartet…",
   "software.progress.background": "Im Hintergrund weiter",
   "software.progress.line": "KT wird aktualisiert, {percent} %",
   "software.progress.lost":
-    "Die Verbindung ist abgebrochen, der Fortschritt wird nicht mehr angezeigt. Lade die Seite neu, um die installierte Version zu sehen.",
+    "Die Verbindung ist abgebrochen; der Fortschritt wird nicht mehr angezeigt. Lade die Seite neu, um die installierte Version zu sehen.",
   "software.restart": "Beende die App und starte sie neu, um die neue Version zu nutzen.",
   "software.build": "Build {id}",
   "software.status.current": "Du bist auf dem neuesten Stand",
@@ -1139,13 +1140,13 @@ export default {
   "settings.providers.noCustom": "Noch keine eigenen Anbieter.",
   "settings.providers.packageTitle": "Anbieter aus Paketen",
   "settings.providers.packageHint":
-    "Kommen aus installierten Paketen. Zum Entfernen das Paket deinstallieren.",
+    "Kommen aus installierten Paketen. Deinstalliere das Paket, um sie zu entfernen.",
   "settings.providers.packageManaged": "Eigene Anmeldung",
   "settings.providers.packageKey": "API-Schlüssel",
   "settings.providers.fromPackage": "Aus Paket {name}",
   "settings.providers.targetNode": "Verwalten auf:",
   "settings.providers.targetNodeHint":
-    "Schlüssel und OAuth werden auf der gewählten Maschine gespeichert, nicht auf dem Host.",
+    "Schlüssel und Anmeldungen werden auf der gewählten Maschine gespeichert, nicht auf dem Host.",
 
   "shell.rail.openChat": "Chat öffnen",
   "shell.rail.closeChat": "Chat schließen",
@@ -1212,7 +1213,7 @@ export default {
   "shell.stats.latency": "Latenz",
   "shell.stats.latencyWindow": "letzte 5 Min.",
   "shell.stats.latencyEmpty": "Noch keine Messwerte – führe eine Runde aus und lade neu.",
-  "shell.stats.tokens": "Token",
+  "shell.stats.tokens": "Tokens",
   "shell.stats.tokensSinceUptime": "seit dem Start · Laufzeit {uptime}",
   "shell.stats.tokensEmpty": "Noch kein Tokenverbrauch.",
   "shell.stats.errorsTitle": "Fehler",
@@ -1225,7 +1226,7 @@ export default {
   "desktop.chip.notSet": "nicht gesetzt",
   "desktop.firstRun.title": "Desktop-App einrichten",
   "desktop.firstRun.intro":
-    "Das gibt es nur in der Desktop-App. Ändern kannst du es später unter Einstellungen, Desktop-App.",
+    "Das gibt es nur in der Desktop-App. Ändern kannst du es später unter Einstellungen > Desktop.",
   "desktop.firstRun.openSettings": "Alle Desktop-Einstellungen",
   "desktop.firstRun.done": "Fertig",
   "settings.desktop.sectionWindow": "Fenster",
@@ -1235,7 +1236,7 @@ export default {
   "settings.desktop.sectionIntegration": "Integration",
   "settings.desktop.startHiddenTitle": "Im Infobereich starten",
   "settings.desktop.startHiddenHint":
-    "Beim Start mit der Anmeldung öffnet sich kein Fenster; Kreaturen mit Zeitgebern laufen weiter, und das Symbol im Infobereich holt das Fenster zurück.",
+    "Beim Start mit der Anmeldung öffnet sich kein Fenster; Kreaturen mit Timern laufen weiter, und das Symbol im Infobereich holt das Fenster zurück.",
   "settings.desktop.keepAwakeTitle": "Computer wach halten",
   "settings.desktop.keepAwakeHint": "Verhindert den Ruhezustand, solange eine Kreatur arbeitet.",
   "settings.desktop.keepAwakeNever": "Nie",
@@ -1244,9 +1245,9 @@ export default {
   "hud.open": "{name} zeigen",
   "hud.empty": "Keine laufenden Sitzungen.",
   "hud.failed": "Das Backend ist nicht erreichbar.",
-  "settings.desktop.notifyActionsTitle": "Freigaben in der Mitteilung beantworten",
+  "settings.desktop.notifyActionsTitle": "Erlaubnisfragen in der Benachrichtigung beantworten",
   "settings.desktop.notifyActionsHint":
-    "Zeigt die Freigabeknöpfe in der Systemmitteilung, sodass du ein Werkzeug erlauben oder ablehnen kannst, ohne das Fenster zu öffnen. Es erscheinen nur die Hauptauswahl und Ablehnen.",
+    "Zeigt die Antwortknöpfe in der Systembenachrichtigung, sodass du ein Werkzeug erlauben oder ablehnen kannst, ohne das Fenster zu öffnen. Es erscheinen nur die Hauptauswahl und Ablehnen.",
   "settings.desktop.materialTitle": "Fenstermaterial",
   "settings.desktop.materialHint":
     "Ein durchscheinender Hintergrund hinter der Seitenleiste unter Windows 11. Wirkt nach einem Neustart der App.",
@@ -1266,7 +1267,7 @@ export default {
   "settings.desktop.backendState.starting": "startet",
   "settings.desktop.backendState.running": "läuft",
   "settings.desktop.backendState.restarting": "startet neu",
-  "settings.desktop.backendState.failed": "gestoppt",
+  "settings.desktop.backendState.failed": "beendet",
   "settings.desktop.runtimeTitle": "Laufzeit",
   "settings.desktop.runtimePackage": "{version}, installiert mit {manager}",
   "settings.desktop.runtimeSummary": "Aktiv {active}, mit dieser App geliefert {shipped}",
@@ -1308,7 +1309,6 @@ export default {
   "auth.account.newPassword": "Neues Passwort",
   "auth.account.confirmPassword": "Neues Passwort bestätigen",
   "auth.account.passwordMismatch": "Die neuen Passwörter stimmen nicht überein.",
-  "auth.account.passwordChanged": "Passwort geändert.",
   "auth.account.passwordWrong": "Das aktuelle Passwort ist falsch.",
   "auth.account.passwordFailed": "Das Passwort konnte nicht geändert werden: {error}",
   "auth.account.tokens": "API-Tokens",
@@ -1344,15 +1344,15 @@ export default {
   "graph.tab.title": "Graph",
   "graph.tab.suffix": "Graph",
   "graph.status.busy": "arbeitet",
-  "graph.status.idle": "untätig",
+  "graph.status.idle": "bereit",
   "graph.status.paused": "pausiert",
-  "graph.status.stopped": "gestoppt",
+  "graph.status.stopped": "angehalten",
   "graph.status.error": "Fehler",
-  "graph.status.away": "fort",
+  "graph.status.away": "getrennt",
   "graph.node.privileged": "Privilegierter Knoten",
   "graph.node.tools": "Registrierte Werkzeuge",
   "graph.node.toolCount": ({ count }) => (count === 1 ? "1 Werkzeug" : `${count} Werkzeuge`),
-  "graph.node.subagentCount": ({ count }) => (count === 1 ? "1 Sub-Agent" : `${count} Sub-Agenten`),
+  "graph.node.subagentCount": ({ count }) => `${count} Sub-Ag.`,
   "graph.channel.members": "{senders} rein · {listeners} raus",
   "graph.channel.summary": ({ senders, listeners, messages }) =>
     `${senders} ${senders === 1 ? "sendet" : "senden"} · ${listeners} ${listeners === 1 ? "hört" : "hören"} zu · ${messages} ${messages === 1 ? "Nachricht" : "Nachrichten"}`,
@@ -1428,7 +1428,7 @@ export default {
   "graph.view.flowHint":
     "Wie die Arbeit wandert: privilegierte Knoten am Anfang, dann die übrigen der Reihe nach, mit den Kanälen dazwischen.",
   "graph.view.tiersHint":
-    "Wer wen erzeugt hat: ein Baum ab dem Nutzer, jede Kreatur unter ihrer Erzeugerin; die Karten zeigen, was jede hört, sendet und verbindet.",
+    "Wer wen erzeugt hat: ein Baum ab dem Nutzer, jede Kreatur unter der, die sie erzeugt hat; die Karten zeigen, was jede hört, wohin sie sendet und womit sie verbunden ist.",
   "graph.view.busHint":
     "Wer in welchem Kanal ist: Kanäle und Verbindungen als Zeilen, Kreaturen als Spalten; ein Klick auf ein Feld ändert die Teilnahme.",
   "graph.edge.mode.send": "sendet in den Kanal",
@@ -1457,22 +1457,22 @@ export default {
   "graph.confirm.splits": "Die Sitzung teilt sich in {n} Sitzungen:",
   "graph.confirm.removeCreature": "{name} entfernen?",
   "graph.confirm.removeCreatureBody":
-    "{name} stoppt und verlässt die Sitzung, samt Verbindungen; Kanäle bleiben.",
+    "{name} hält an und verlässt die Sitzung, die Verbindungen gehen mit; Kanäle bleiben.",
   "graph.confirm.interruptsTurn": "Die laufende Runde wird abgebrochen.",
   "graph.confirm.privileged": "Diese Kreatur darf den ganzen Graphen ändern.",
   "graph.confirm.removeChannel": "Kanal {name} entfernen?",
   "graph.confirm.removeChannelBody": ({ n, name }) =>
     `${n === 1 ? "1 Kreatur wird" : `${n} Kreaturen werden`} von ${name} getrennt. Der Verlauf bleibt in der Sitzungsdatei.`,
-  "graph.confirm.stopSession": "Sitzung {name} stoppen?",
+  "graph.confirm.stopSession": "Sitzung {name} anhalten?",
   "graph.confirm.stopSessionBody": ({ n }) =>
-    `Eine Kreatur arbeitet noch. ${n === 1 ? "Sie stoppt" : `Alle ${n} Kreaturen stoppen`}; du kannst die Sitzung später fortsetzen.`,
+    `Eine Kreatur arbeitet noch. ${n === 1 ? "Sie hält an" : `Alle ${n} Kreaturen halten an`}; du kannst die Sitzung später fortsetzen.`,
   "graph.action.remove": "Entfernen",
-  "graph.action.stopSession": "Sitzung stoppen",
+  "graph.action.stopSession": "Sitzung anhalten",
   "graph.action.cancel": "Abbrechen",
   "graph.action.chat": "Chat",
   "graph.action.interrupt": "Unterbrechen",
   "graph.action.start": "Starten",
-  "graph.action.stop": "Stoppen",
+  "graph.action.stop": "Anhalten",
   "graph.action.openTab": "Tab öffnen",
   "graph.action.inspect": "Untersuchen",
   "graph.action.removeCreature": "Kreatur entfernen",
@@ -1488,7 +1488,7 @@ export default {
   "graph.field.config": "Konfiguration",
   "graph.field.session": "Sitzung",
   "graph.field.tools": "Werkzeuge",
-  "graph.field.tokens": "Token",
+  "graph.field.tokens": "Tokens",
   "graph.field.context": "Kontext",
   "graph.field.subagents": "Sub-Agenten",
   "graph.section.channels": "Kanäle",
@@ -1531,7 +1531,7 @@ export default {
   "graph.toolbar.searchShort": "Suchen",
   "graph.toolbar.focusHint": "Blendet alles außerhalb der Umgebung der Auswahl ab",
   "graph.toolbar.focus": "Fokus",
-  "graph.toolbar.sampleHint": "Den Graph mit erzeugten Beispieldaten ansehen",
+  "graph.toolbar.sampleHint": "Den Graphen mit erzeugten Beispieldaten ansehen",
   "graph.toolbar.live": "Echte Daten",
   "graph.toolbar.sample": "Beispiel: {name}",
   "graph.toolbar.relayout": "Neu anordnen (verwirft verschobene Positionen)",
@@ -1539,7 +1539,7 @@ export default {
   "graph.note.fits": "Die Ansicht ist schon eingepasst",
   "graph.note.arranged": "Alles liegt schon an seinem Platz",
   "graph.toolbar.hideMinimap":
-    "Übersichtskarte ausblenden (»Anzeige« in der Leiste holt sie zurück)",
+    "Übersichtskarte ausblenden („Anzeige“ in der Leiste holt sie zurück)",
   "graph.toolbar.add": "Hinzufügen",
   "graph.groupBy.auto": "Gruppe: automatisch",
   "graph.groupBy.none": "Gruppe: keine",
@@ -1563,7 +1563,7 @@ export default {
   "graph.ws.open": "live",
   "graph.ws.closed": "offline",
   "graph.ws.connecting": "verbindet",
-  "graph.ws.reconnecting": "verbindet neu",
+  "graph.ws.reconnecting": "verbindet erneut",
   "graph.toast.sampleReadOnly": "Beispieldaten sind schreibgeschützt.",
   "graph.toast.connectFailed": "Verbinden fehlgeschlagen",
   "graph.toast.removeFailed": "Entfernen fehlgeschlagen",
@@ -1591,9 +1591,9 @@ export default {
   "lab.rail.turn.waiting": "Wartet auf dich",
   "lab.rail.turn.completed": "Fertig",
   "lab.rail.turn.failed": "Fehlgeschlagen",
-  "lab.rail.turn.stopped": "Gestoppt",
+  "lab.rail.turn.stopped": "Angehalten",
   "lab.rail.turn.interrupted": "Unterbrochen",
-  "lab.rail.turn.idle": "Untätig",
+  "lab.rail.turn.idle": "Bereit",
   "lab.rail.turn.actions": "Sitzungsaktionen",
   "lab.rail.running": "Aktiv",
   "lab.rail.runningEmpty": "Nichts läuft.",
@@ -1608,7 +1608,6 @@ export default {
   "lab.rail.projects.hideHidden": "Ausgeblendete Projekte nicht mehr zeigen",
   "lab.rail.projects.newHere": "Neue Sitzung hier",
   "lab.rail.projects.newHereMissing": "Den Ordner gibt es nicht",
-  "lab.rail.projects.newHereRemote": "Der Ordner liegt auf {node}",
   "lab.rail.projects.openHistory": "Im Verlauf öffnen",
   "lab.rail.projects.rename": "Umbenennen…",
   "lab.rail.projects.renamePrompt": "Name des Projekts (leer: Name des Ordners)",
@@ -1703,8 +1702,8 @@ export default {
       : `${n} Sitzungen konnten nicht wiederhergestellt werden`,
   "lab.restore.killed": ({ n }) =>
     n === 1
-      ? "Der Neustart hat 1 Arbeit abgebrochen; die Kreatur weiß Bescheid"
-      : `Der Neustart hat ${n} Arbeiten abgebrochen; die Kreaturen wissen Bescheid`,
+      ? "Der Neustart hat 1 Aufgabe abgebrochen; die Kreatur weiß Bescheid"
+      : `Der Neustart hat ${n} Aufgaben abgebrochen; die Kreaturen wissen Bescheid`,
   "lab.restore.retry": "Erneut versuchen",
   "lab.restore.dismiss": "Ausblenden",
   "lab.restore.retried": "Sitzung wiederhergestellt",
@@ -1735,9 +1734,9 @@ export default {
   "lab.focus.sessions": "Laufende Sitzungen",
   "lab.hero.title": "Eine Sitzung starten",
   "lab.hero.hint":
-    "Eine Kreatur oder ein Team, das über Kanäle miteinander spricht. Eine Kreatur kann später ihr eigenes Team aufbauen.",
+    "Eine Kreatur oder ein Team, dessen Kreaturen über Kanäle miteinander sprechen. Eine Kreatur kann später ihr eigenes Team aufbauen.",
   "lab.stats.open": "Statistik öffnen",
-  "lab.stats.disk": "{n} auf der Platte",
+  "lab.stats.disk": "{n} belegt",
   "studioApp.nav.overview": "Übersicht",
   "studioApp.nav.new": "Neu",
   "studioApp.nav.creatures": "Kreaturen",

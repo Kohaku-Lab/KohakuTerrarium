@@ -16,11 +16,12 @@ from weakref import WeakKeyDictionary
 from fastapi import HTTPException
 
 from kohakuterrarium.api.routes.persistence.resume.cluster import ClusterMember
+from kohakuterrarium.api.routes.persistence.resume.missed import gave_way
 from kohakuterrarium.api.work_folders import WorkFolders
 from kohakuterrarium.errors import error_text
 from kohakuterrarium.laboratory.passing import may_pass
 from kohakuterrarium.session.files import same_session
-from kohakuterrarium.session.machines import TEAM_KEY
+from kohakuterrarium.session.machines.holder import TEAM_KEY
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.studio.persistence.one_resume import (
     by_itself,
@@ -202,6 +203,10 @@ async def _note_failed(
     One of this computer is in the list of what ran here, with its own reason.
     """
     node, graph_id = place
+    if gave_way(exc) and place not in record_of(service).returns.given_up:
+        # Whoever stopped it does not want it back.
+        record_of(service).returns.settle_graphs({graph_id})
+        return
     path = service.mirror.path_of(graph_id)
     note: FailedReturn | None = None
     if node != HOST_NODE:

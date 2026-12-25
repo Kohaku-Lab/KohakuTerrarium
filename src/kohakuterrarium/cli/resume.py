@@ -6,7 +6,8 @@ privileged creature in the resumed graph.  ``io_mode`` selects the
 surface: none and ``ktui`` open ktui, ``cli`` / ``plain`` the rich inline CLI,
 ``tui`` the full-screen TUI, which also stands in where ktui is missing. Without
 a terminal, no mode and ``plain`` read the lines of standard input instead (see
-``piped_input``). A session that another machine has goes on there (``resume_there``).
+``piped_input``). A session that another machine has goes on there, and one that a KT of
+this computer runs already is shown from there (``resume_there``).
 """
 
 import asyncio
@@ -65,11 +66,13 @@ read_session_meta = deferred(
 resolve_drive_kwargs = deferred(
     "kohakuterrarium.studio.identity.drive_settings.settings:resolve_drive_kwargs"
 )
+join_running = deferred("kohakuterrarium.cli.resume_there:join_running")
 resume_there = deferred("kohakuterrarium.cli.resume_there:resume_there")
 TaskRun = deferred("kohakuterrarium.cli.task.work:TaskRun")
 wait_only_if_set = deferred("kohakuterrarium.core.outage:wait_only_if_set")
 _run_classes = deferred_module("kohakuterrarium.studio.sessions.live.run_classes")
 check_picked_model = deferred("kohakuterrarium.llm.profiles.resolve:check_picked_model")
+seat_who_asks = deferred("kohakuterrarium.terrarium.guest.seat:seat_who_asks")
 damaged_error = deferred("kohakuterrarium.session.repair.damage:damaged_error")
 is_empty_file = deferred("kohakuterrarium.session.repair.damage:is_empty_file")
 resolve_resume_path = deferred(
@@ -141,7 +144,7 @@ def resume_cli(
     path = resolve_session(query, last=last, elsewhere=True)
     if path is None:
         if query:
-            none = "No session fits '{query}'. All of them: {command}"
+            none = "No session matches '{query}'. All of them: {command}"
             left = "No session chosen for: {query}"
             text = none if none_fits(query) else left
             print(say(text, query=query, command="kt resume"), file=sys.stderr)
@@ -172,6 +175,10 @@ def resume_cli(
     except Exception as exc:
         print(say("Error: {error}", error=reason(exc)), file=sys.stderr)
         return 1
+    if not by_script and pwd_override is None:
+        code = join_running(path, llm=llm, io_mode=io_mode)
+        if code is not None:
+            return code
     if io_mode is None and not by_script:
         io_mode = "ktui"
         if missing := ktui_unavailable():
@@ -301,6 +308,8 @@ async def _run(
             return 1
         store = engine._session_stores[graph_id]
         focus = _pick_focus(engine, graph_id)
+        for creature in engine.list_creatures():
+            creature.resume()
         await _run_classes.apply_run_classes(
             engine, graph_id, **last_run, nudge=False, send_inputs=False
         )
@@ -324,6 +333,7 @@ async def _run(
             piped_run = PipedRun(engine, engine.get_creature(focus))
             await piped_run.hand_over()
             return await piped_run.wait()
+        await seat_who_asks(engine, graph_id)
         if io_mode == "ktui":
             await run_engine_with_ktui(engine, focus, store)
         elif io_mode in ("cli", "plain"):

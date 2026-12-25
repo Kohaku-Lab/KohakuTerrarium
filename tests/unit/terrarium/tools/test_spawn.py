@@ -16,6 +16,7 @@ import kohakuterrarium.terrarium.child_model as child_model_mod
 import kohakuterrarium.terrarium.tools.base as base_mod
 import kohakuterrarium.terrarium.tools.spawn as spawn_mod
 from kohakuterrarium.core.config.types import AgentConfig, SpawnConfig
+from kohakuterrarium.terrarium.engine.arrivals import Arrivals
 from kohakuterrarium.terrarium.spawn.budget import Room
 from kohakuterrarium.llm.presets.catalog import get_all_presets
 
@@ -54,6 +55,10 @@ class _FakeEngine:
         self.add_channel = AsyncMock()
         self.checkpoint_graph = AsyncMock()
         self.emitted = []
+        self.arrivals = Arrivals()
+
+    def __contains__(self, creature_id):
+        return True
 
     def _emit(self, event):
         self.emitted.append(event)

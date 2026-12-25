@@ -15,6 +15,7 @@ from kohakuterrarium.studio.manage.afar.rows import (
     live_exchanges,
     model_of,
     pearls_of,
+    timed,
 )
 from kohakuterrarium.studio.manage.unattended import asks_first, started_by
 from kohakuterrarium.studio.node.sessions.handles import session_listings
@@ -121,6 +122,13 @@ class Member:
             return live_exchanges(self.creature, count)
         return self.kept[-count:]
 
+    async def timed_exchanges(self, count: int) -> list[dict[str, Any]]:
+        """The last exchanges, each with the time it began."""
+        said = self.exchanges(count)
+        if self.creature is not None and self.creature.agent is not None:
+            return await timed(self.creature.agent, said)
+        return said
+
     async def made(self) -> dict[str, Any]:
         """Its newest Pearls; of one elsewhere they come with its exchanges."""
         if self.creature is not None and self.creature.agent is not None:
@@ -149,6 +157,8 @@ class SessionView:
     # The other machine its folder is on; empty for this computer.
     folder_on: str = ""
     started_by: dict[str, Any] = field(default_factory=dict)
+    # The Gems whose own session it is.
+    home_of: str = ""
 
     @property
     def machines(self) -> list[str]:

@@ -27,6 +27,7 @@ from kohakuterrarium.utils.cpp_runtime import missing_cpp_runtime
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.file.encoding import Encoding, read_with, shown
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.pdf.text import page_text
 
 aiofiles = deferred_module("aiofiles")
 PIL = deferred_module("PIL")
@@ -278,25 +279,10 @@ class ReadTool(BaseTool):
 
         for page_num in range(start, end):
             page = doc[page_num]
-
-            # Geometric sorting approximates natural reading order across blocks.
-            blocks = page.get_text("dict", flags=pymupdf.TEXT_PRESERVE_WHITESPACE)[
-                "blocks"
-            ]
-            blocks.sort(key=lambda b: (b["bbox"][1], b["bbox"][0]))
-
-            page_lines = [f"\n--- Page {page_num + 1}/{total_pages} ---\n"]
-            for block in blocks:
-                if block["type"] == 0:  # Text block
-                    for line in block.get("lines", []):
-                        text_parts = []
-                        for span in line.get("spans", []):
-                            text = span.get("text", "")
-                            if text.strip():
-                                text_parts.append(text)
-                        if text_parts:
-                            page_lines.append("".join(text_parts))
-            text_sections.extend(page_lines)
+            text_sections.append(f"\n--- Page {page_num + 1}/{total_pages} ---\n")
+            if said := page_text(page):
+                text_sections.append(said)
+            await asyncio.sleep(0)
 
             try:
                 pix = page.get_pixmap(matrix=mat, alpha=False)

@@ -4,8 +4,8 @@ from collections.abc import Iterable
 from typing import TYPE_CHECKING
 
 from kohakuterrarium.terrarium.creature.naming import as_member, root_id
-from kohakuterrarium.terrarium.multi_node.cluster import session_scope
 from kohakuterrarium.terrarium.multi_node.names import is_here
+from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.multi_node.routing import creatures_in
 
 if TYPE_CHECKING:
@@ -68,7 +68,7 @@ async def find_session_creature(
     if session_id == ANY_SESSION:
         everywhere = await service.list_creatures()
         return pick_creature(everywhere, name_or_id, one_session=False)
-    scope = session_scope(service, session_id)
+    scope = record_of(service).team_of(service, session_id)
     # the order of the session's own list: this computer first, then graph by graph
     here = {graph_id for graph_id in scope if is_here(service, graph_id=graph_id)}
     found = sorted(

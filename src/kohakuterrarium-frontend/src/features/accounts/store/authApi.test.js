@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-// authApi rides the shared ``api`` axios instance (which injects the
+// authApi rides the shared ``api`` client (which injects the
 // per-host base + L2/L3/L4 headers).  Mock that instance so we can
 // assert each wrapper hits the right method + path + body.
 vi.mock("@/platform/api/api", () => ({

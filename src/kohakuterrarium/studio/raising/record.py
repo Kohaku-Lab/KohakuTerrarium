@@ -5,6 +5,7 @@ import os
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 
+from kohakuterrarium.studio.editors.utils_paths import free_name
 from kohakuterrarium.utils.file.atomic import read_json, write_json
 
 FILE = "raising.json"
@@ -24,6 +25,8 @@ class Raised:
     keeper: str = ""
     # The state of its files that the trial was last loaded with.
     taken: str = ""
+    # The turn of the trial up to which the keeper knows what was said.
+    heard: int = 0
     # The folder the trial works in.
     works_in: str = ""
     # The state of its files when the user last asked the keeper for something, and
@@ -63,7 +66,8 @@ class Records:
         moved = self._known.pop(_key(old), None) or Raised(str(old))
         moved.folder, moved.moved_to = str(new), ""
         self._known[_key(new)] = moved
-        self._known[_key(old)] = Raised(str(old), moved_to=Path(new).name)
+        if _key(old) != _key(new):
+            self._known[_key(old)] = Raised(str(old), moved_to=Path(new).name)
         return moved
 
     def sessions(self) -> dict[str, str]:
@@ -88,10 +92,16 @@ class Records:
         write_json(self.home / FILE, {"creatures": kept})
 
     def work_folder(self, folder: str | Path) -> Path:
-        """A folder of its own for the trial of a creature."""
-        path = Path(folder)
+        """A folder of its own for the trial of a creature.
+
+        One that had this name before keeps its folder.
+        """
+        others = [one for key, one in self._known.items() if key != _key(folder)]
+        taken = {Path(one.works_in).name for one in others}
+        taken |= {Path(one.before_in).stem for one in others}
         mark = hashlib.sha256(_key(folder).encode()).hexdigest()[:8]
-        return self.home / "trials" / f"{path.name}-{mark}"
+        name = f"{Path(folder).name}-{mark}"
+        return self.home / "trials" / free_name(name, taken.__contains__)
 
     def before_file(self, one: Raised) -> Path:
         """Where its files are kept as they were; the same place under a new name."""

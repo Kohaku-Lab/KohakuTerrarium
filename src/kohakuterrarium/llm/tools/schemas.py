@@ -663,6 +663,10 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
                 "type": "string",
                 "description": "Optional message id this is replying to.",
             },
+            "decision": {
+                "type": "boolean",
+                "description": "True when it says what was decided.",
+            },
         },
         "required": ["channel", "message"],
     },

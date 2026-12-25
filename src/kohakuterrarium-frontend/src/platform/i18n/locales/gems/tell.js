@@ -10,7 +10,8 @@ export default {
     "gems.tell.app": "Notifications from KT",
     "gems.tell.chat": "A chat app, such as Discord",
     "gems.tell.chatLater": "You set this up right after it starts.",
-    "gems.tell.whereHint": "Notifications need KT to be open or in the tray.",
+    "gems.tell.whereHint":
+      "Notifications come while KT is open or in the tray. Once you switch them on for a closed KT under Settings → Notifications, that device also gets them then.",
     "gems.tell.windowMarks":
       "KT shows no notifications here. When a result comes, the icon of KT calls you.",
     "gems.tell.onlyDiary": "KT shows no notifications here. You find results in the diary.",
@@ -31,9 +32,11 @@ export default {
     "gems.tell.quiet": "Quiet hours",
     "gems.tell.quiet_from": "Quiet hours begin",
     "gems.tell.quiet_to": "Quiet hours end",
-    "gems.tell.quietHint": "It goes on working. Results ring when these hours are over.",
-    "gems.tell.quietAlready": "From {from} to {to} nothing rings; you hear of it afterwards.",
-    "gems.tell.noQuietHint": "Results ring at once, at night too.",
+    "gems.tell.quietHint":
+      "It goes on working and notifies you of results when these hours are over.",
+    "gems.tell.quietAlready":
+      "Between {from} and {to} you get no notifications; you hear about results afterwards.",
+    "gems.tell.noQuietHint": "You are notified of results at once, at night too.",
     "gems.tell.deviceOff": "Notifications are off on this device.",
     "gems.tell.deviceOn": "Turn on here",
     "gems.notice.more": "More results: {n}",
@@ -53,7 +56,7 @@ export default {
     "gems.chat.refused.no_connection": "No connection ({error}). KT tries again.",
     "gems.chat.refused.token_gone": "The token is not in the key store any more. Paste it again.",
     "gems.chat.refused.no_answer":
-      "The chat app did not answer ({error}). Look whether this computer is online, then try again.",
+      "The chat app did not answer ({error}). Check whether this computer is online, then try again.",
     "gems.chat.check": "Check again",
     "gems.chat.pair": "Send this code to {name}:",
     "gems.chat.placeCode": "To have it in a group, add it there and write once:",
@@ -63,6 +66,8 @@ export default {
     "gems.chat.pairLink": "or open this link",
     "gems.chat.write":
       "Now write to it in {app}: a direct message, or @{name} in a channel or group.",
+    "gems.chat.missed":
+      "{app} does not keep what you write while KT is off. Write it again once KT runs.",
     "gems.chat.invite": "Add to a server or group",
     "gems.chat.disconnect": "Disconnect",
     "gems.chat.forget": "Remove {place}",
@@ -85,8 +90,9 @@ export default {
     "gems.tell.always": "一定會寫",
     "gems.tell.app": "KT 的通知",
     "gems.tell.chat": "聊天軟體，例如 Discord",
-    "gems.tell.chatLater": "它一開始，就接著設定這個。",
-    "gems.tell.whereHint": "KT 要開著，或留在系統匣，才會跳出通知。",
+    "gems.tell.chatLater": "它開始之後，接著就設定這個。",
+    "gems.tell.whereHint":
+      "KT 開著或留在系統匣時會跳出通知。在設定 → 通知開啟「KT 關著時也通知」的裝置，KT 關著也收得到。",
     "gems.tell.windowMarks": "KT 在這裡不會跳出通知。有結果時，KT 的圖示會提醒你。",
     "gems.tell.onlyDiary": "KT 在這裡不會跳出通知，結果請看日記。",
     "gems.stay.title": "關閉視窗後",
@@ -112,7 +118,7 @@ export default {
     "gems.notice.more": "還有 {n} 個結果",
     "gems.chat.title": "聊天軟體",
     "gems.chat.none": "安裝 kt-biome 就能連接 Discord、Telegram 或 QQ。",
-    "gems.chat.library": "打開資源庫",
+    "gems.chat.library": "開啟資源庫",
     "gems.chat.another": "再連接一個",
     "gems.chat.connect": "連接",
     "gems.chat.connectTo": "連接 {app}",
@@ -122,7 +128,7 @@ export default {
     "gems.chat.state.connecting": "連接中",
     "gems.chat.state.problem": "沒有連上",
     "gems.chat.refused.app_missing":
-      "已經沒有安裝帶來這個聊天軟體（{app}）的套件。到資源庫再裝一次。",
+      "提供這個聊天軟體（{app}）的套件已經不在了。請到資源庫重新安裝。",
     "gems.chat.refused.no_connection": "連不上（{error}）。KT 會自己再試。",
     "gems.chat.refused.token_gone": "金鑰庫裡已經沒有這個權杖。再貼一次。",
     "gems.chat.refused.no_answer":
@@ -135,17 +141,19 @@ export default {
     "gems.chat.pairQr": "配對連結的 QR code",
     "gems.chat.pairLink": "或打開這個連結",
     "gems.chat.write": "現在到 {app} 寫給它：私訊，或在頻道、群組裡寫 @{name}。",
+    "gems.chat.missed":
+      "KT 關著時你寫的話，{app} 不會保留。KT 開著時請再寫一次。",
     "gems.chat.invite": "加到伺服器或群組",
     "gems.chat.disconnect": "中斷連接",
     "gems.chat.forget": "移除 {place}",
     "gems.chat.mine": "只給我：整段對話都出現在這裡",
-    "gems.chat.group": "一群人：只出現它在這裡說的話",
+    "gems.chat.group": "群組：只出現它在那裡說的話",
     "gems.chat.everybody": "聽這裡每個人說話",
     "gems.chat.heard": "它會聽的人：",
     "gems.chat.heardHint": "你說的話它都會聽，其他人不會得到回答。",
     "gems.chat.hear": "也聽 {name}",
     "gems.chat.unhear": "不再聽 {name}",
-    "gems.chat.collect": "等訊息說完再回答",
+    "gems.chat.collect": "等對方說完再回答",
     "gems.chat.seconds": "秒",
     "gems.chat.typing": "顯示「正在輸入」",
   },
@@ -157,8 +165,9 @@ export default {
     "gems.tell.always": "一定会写",
     "gems.tell.app": "KT 的通知",
     "gems.tell.chat": "聊天软件，例如 Discord",
-    "gems.tell.chatLater": "它一开始，就接着设置这个。",
-    "gems.tell.whereHint": "KT 要开着，或留在系统托盘，才会跳出通知。",
+    "gems.tell.chatLater": "它开始之后，接着就设置这个。",
+    "gems.tell.whereHint":
+      "KT 开着或留在系统托盘时会跳出通知。在设置 → 通知开启“KT 关着时也通知”的设备，KT 关着也收得到。",
     "gems.tell.windowMarks": "KT 在这里不会跳出通知。有结果时，KT 的图标会提醒你。",
     "gems.tell.onlyDiary": "KT 在这里不会跳出通知，结果请看日记。",
     "gems.stay.title": "关闭窗口后",
@@ -193,7 +202,7 @@ export default {
     "gems.chat.state.connecting": "连接中",
     "gems.chat.state.problem": "没有连上",
     "gems.chat.refused.app_missing":
-      "已经没有安装带来这个聊天软件（{app}）的包。到资源库再装一次。",
+      "提供这个聊天软件（{app}）的包已经不在了。请到资源库重新安装。",
     "gems.chat.refused.no_connection": "连不上（{error}）。KT 会自己再试。",
     "gems.chat.refused.token_gone": "密钥库里已经没有这个令牌。再粘贴一次。",
     "gems.chat.refused.no_answer":
@@ -206,17 +215,19 @@ export default {
     "gems.chat.pairQr": "配对链接的二维码",
     "gems.chat.pairLink": "或打开这个链接",
     "gems.chat.write": "现在到 {app} 写给它：私信，或在频道、群组里写 @{name}。",
+    "gems.chat.missed":
+      "KT 关着时你写的话，{app} 不会保留。KT 开着时请再写一次。",
     "gems.chat.invite": "加到服务器或群",
     "gems.chat.disconnect": "断开连接",
     "gems.chat.forget": "移除 {place}",
     "gems.chat.mine": "只给我：整段对话都出现在这里",
-    "gems.chat.group": "一群人：只出现它在这里说的话",
+    "gems.chat.group": "群组：只出现它在那里说的话",
     "gems.chat.everybody": "听这里每个人说话",
     "gems.chat.heard": "它会听的人：",
     "gems.chat.heardHint": "你说的话它都会听，其他人不会得到回答。",
     "gems.chat.hear": "也听 {name}",
     "gems.chat.unhear": "不再听 {name}",
-    "gems.chat.collect": "等消息说完再回答",
+    "gems.chat.collect": "等对方说完再回答",
     "gems.chat.seconds": "秒",
     "gems.chat.typing": "显示“正在输入”",
   },
@@ -230,7 +241,7 @@ export default {
     "gems.tell.chat": "チャットアプリ（Discord など）",
     "gems.tell.chatLater": "始めるとすぐに、この設定に進みます。",
     "gems.tell.whereHint":
-      "通知を受け取るには、KT を開いたままにするか、トレイに常駐させておきます。",
+      "通知は KT を開いているとき、またはトレイにあるときに届きます。設定 → 通知で、KT を閉じているときの通知をオンにした端末には、そのときも届きます。",
     "gems.tell.windowMarks":
       "ここでは KT の通知は表示されません。結果が出ると、KT のアイコンが知らせます。",
     "gems.tell.onlyDiary": "ここでは KT の通知は表示されません。結果は日記で確認できます。",
@@ -259,11 +270,11 @@ export default {
     "gems.tell.deviceOn": "このデバイスでオンにする",
     "gems.notice.more": "ほかに {n} 件の成果",
     "gems.chat.title": "チャットアプリ",
-    "gems.chat.none": "kt-biome を入れると Discord、Telegram、QQ につなげます。",
+    "gems.chat.none": "kt-biome をインストールすると、Discord、Telegram、QQ に接続できます。",
     "gems.chat.library": "ライブラリを開く",
-    "gems.chat.another": "もう一つつなぐ",
-    "gems.chat.connect": "つなぐ",
-    "gems.chat.connectTo": "{app} につなぐ",
+    "gems.chat.another": "別のアプリを接続",
+    "gems.chat.connect": "接続",
+    "gems.chat.connectTo": "{app} に接続",
     "gems.chat.connecting": "接続中…",
     "gems.chat.token": "ボットのトークン",
     "gems.chat.state.connected": "接続済み",
@@ -285,6 +296,8 @@ export default {
     "gems.chat.pairLink": "またはこのリンクを開く",
     "gems.chat.write":
       "{app} で話しかけてください。ダイレクトメッセージか、チャンネルやグループで @{name} と書きます。",
+    "gems.chat.missed":
+      "KT が動いていない間に書いたことは {app} に残りません。KT が動いているときにもう一度書いてください。",
     "gems.chat.invite": "サーバーやグループに追加",
     "gems.chat.disconnect": "接続を解除",
     "gems.chat.forget": "{place} を外す",
@@ -308,7 +321,8 @@ export default {
     "gems.tell.app": "KT 알림",
     "gems.tell.chat": "채팅 앱(예: Discord)",
     "gems.tell.chatLater": "시작하면 바로 이어서 설정합니다.",
-    "gems.tell.whereHint": "알림을 받으려면 KT가 열려 있거나 트레이에 있어야 합니다.",
+    "gems.tell.whereHint":
+      "알림은 KT가 열려 있거나 트레이에 있을 때 옵니다. 설정 → 알림에서 KT가 닫혀 있을 때의 알림을 켠 기기에는 그때도 옵니다.",
     "gems.tell.windowMarks":
       "여기서는 KT 알림이 표시되지 않습니다. 결과가 나오면 KT 아이콘이 알려 줍니다.",
     "gems.tell.onlyDiary": "여기서는 KT 알림이 표시되지 않습니다. 결과는 일기에서 볼 수 있습니다.",
@@ -349,7 +363,7 @@ export default {
     "gems.chat.refused.app_missing":
       "이 채팅 앱({app})이 든 패키지가 더 이상 설치되어 있지 않습니다. 라이브러리에서 다시 설치하세요.",
     "gems.chat.refused.no_connection": "연결할 수 없습니다({error}). KT가 다시 시도합니다.",
-    "gems.chat.refused.token_gone": "키 보관소에 토큰이 더 이상 없습니다. 다시 붙여 넣으세요.",
+    "gems.chat.refused.token_gone": "키 보관소에 토큰이 더 이상 없습니다. 다시 붙여넣으세요.",
     "gems.chat.refused.no_answer":
       "채팅 앱이 응답하지 않았습니다({error}). 이 컴퓨터가 온라인인지 확인하고 다시 시도하세요.",
     "gems.chat.check": "다시 확인",
@@ -360,17 +374,19 @@ export default {
     "gems.chat.pairQr": "페어링 링크 QR 코드",
     "gems.chat.pairLink": "또는 이 링크 열기",
     "gems.chat.write":
-      "이제 {app}에서 말을 걸어 보세요. 다이렉트 메시지를 보내거나 채널이나 그룹에서 @{name}을 쓰면 됩니다.",
+      "이제 {app}에서 말을 걸어 보세요. 다이렉트 메시지를 보내거나 채널이나 그룹에서 @{name}(으)로 부르면 됩니다.",
+    "gems.chat.missed":
+      "KT가 꺼져 있는 동안 쓴 내용은 {app}에 남지 않습니다. KT가 켜져 있을 때 다시 써 주세요.",
     "gems.chat.invite": "서버나 그룹에 추가",
-    "gems.chat.disconnect": "연결 해제",
+    "gems.chat.disconnect": "연결 끊기",
     "gems.chat.forget": "{place} 제거",
     "gems.chat.mine": "나만: 대화 전체가 여기에 나타납니다",
     "gems.chat.group": "그룹: 여기서 한 말만 나타납니다",
-    "gems.chat.everybody": "여기 있는 모든 사람의 말을 듣기",
-    "gems.chat.heard": "말을 듣는 사람:",
-    "gems.chat.heardHint": "당신의 말은 항상 듣습니다. 다른 사람에게는 답하지 않습니다.",
+    "gems.chat.everybody": "여기 있는 모든 사람에게 응답",
+    "gems.chat.heard": "응답 대상:",
+    "gems.chat.heardHint": "내 말은 항상 듣습니다. 다른 사람에게는 답하지 않습니다.",
     "gems.chat.hear": "{name}의 말도 듣기",
-    "gems.chat.unhear": "{name}의 말을 듣지 않기",
+    "gems.chat.unhear": "{name}에게 응답하지 않기",
     "gems.chat.collect": "말이 끝나길 기다렸다가 답하기",
     "gems.chat.seconds": "초",
     "gems.chat.typing": "‘입력 중’ 표시",
@@ -385,7 +401,8 @@ export default {
     "gems.tell.app": "Benachrichtigungen von KT",
     "gems.tell.chat": "Eine Chat-App wie Discord",
     "gems.tell.chatLater": "Das richtest du ein, sobald es gestartet ist.",
-    "gems.tell.whereHint": "Für Benachrichtigungen muss KT offen sein oder im Infobereich laufen.",
+    "gems.tell.whereHint":
+      "Mitteilungen kommen, solange KT offen ist oder im Infobereich läuft. Schaltest du sie unter Einstellungen → Mitteilungen auch für ein geschlossenes KT ein, bekommt dieses Gerät sie auch dann.",
     "gems.tell.windowMarks":
       "KT zeigt hier keine Benachrichtigungen. Gibt es ein Ergebnis, macht das Symbol von KT darauf aufmerksam.",
     "gems.tell.onlyDiary":
@@ -404,7 +421,7 @@ export default {
     "gems.stay.serverHint":
       "KT läuft im Hintergrund, sobald du dich anmeldest: Dein Gems macht nach einem Neustart weiter.",
     "gems.stay.serverHintThere":
-      "KT auf {computer} startet, wenn sich sein Benutzer dort anmeldet: Dein Gems macht nach einem Neustart weiter.",
+      "KT auf {computer} startet, wenn sich sein Nutzer dort anmeldet: Dein Gems macht nach einem Neustart weiter.",
     "gems.stay.withComputerHint": "Es startet im Infobereich, ohne Fenster.",
     "gems.tell.quiet": "Ruhezeit",
     "gems.tell.quiet_from": "Beginn der Ruhezeit",
@@ -431,7 +448,7 @@ export default {
       "Kein installiertes Paket bringt diese Chat-App ({app}) noch mit. Installiere es in der Bibliothek neu.",
     "gems.chat.refused.no_connection": "Keine Verbindung ({error}). KT versucht es weiter.",
     "gems.chat.refused.token_gone":
-      "Der Token ist nicht mehr im Schlüsselspeicher. Füge ihn noch einmal ein.",
+      "Das Token ist nicht mehr im Schlüsselspeicher. Füge es noch einmal ein.",
     "gems.chat.refused.no_answer":
       "Die Chat-App hat nicht geantwortet ({error}). Sieh nach, ob dieser Computer online ist, und versuche es noch einmal.",
     "gems.chat.check": "Noch einmal prüfen",
@@ -443,6 +460,8 @@ export default {
     "gems.chat.pairLink": "oder diesen Link öffnen",
     "gems.chat.write":
       "Schreib ihm jetzt in {app}: eine Direktnachricht, oder @{name} in einem Kanal oder einer Gruppe.",
+    "gems.chat.missed":
+      "{app} behält nicht, was du schreibst, während KT aus ist. Schreib es noch einmal, sobald KT läuft.",
     "gems.chat.invite": "Zu Server oder Gruppe hinzufügen",
     "gems.chat.disconnect": "Trennen",
     "gems.chat.forget": "{place} entfernen",
@@ -455,6 +474,6 @@ export default {
     "gems.chat.unhear": "Nicht mehr auf {name} hören",
     "gems.chat.collect": "Vor der Antwort auf weitere Nachrichten warten",
     "gems.chat.seconds": "Sek.",
-    "gems.chat.typing": "„schreibt …“ anzeigen",
+    "gems.chat.typing": "Zeigen, dass es schreibt",
   },
 }

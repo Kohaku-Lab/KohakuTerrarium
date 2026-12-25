@@ -36,8 +36,7 @@ def make_agent(*, elide=False):
     )
 
 
-@pytest.mark.parametrize("preserve_identity", [True, False])
-def test_capture_and_adoption_detach_nested_contents(preserve_identity):
+def test_capture_and_adoption_detach_nested_contents():
     agent = make_agent()
     original = agent.controller.conversation
     source = PreparedHistorySource.capture(agent)
@@ -51,8 +50,8 @@ def test_capture_and_adoption_detach_nested_contents(preserve_identity):
     assert source.view == {1: 1, 2: 3}
     assert source.cutoff == 4
     assert source.compact_state == {"compact_count": 2, "last_compact_time": 10.0}
-    destination = source.adopt(agent, preserve_identity=preserve_identity)
-    assert (destination is original) == preserve_identity
+    destination = source.adopt(agent)
+    assert destination is original
     assert destination.to_messages(include_metadata=True) == frozen
     assert destination.config is original.config
     assert agent._parent_branch_path == [(1, 1)]

@@ -4,6 +4,7 @@ import re
 
 from kohakuterrarium.core.conversation.elide import ELISION_MARKER, TOOL_FEEDBACK_KIND
 from kohakuterrarium.core.tools.output import render_content_text
+from kohakuterrarium.session.store.events.digest import job_of
 
 _DELIVERY_HEADER = re.compile(
     r"(?:\A|\n\n)\[(?:Tool|Sub-agent) ([^\]\n]+?) "
@@ -24,9 +25,7 @@ def pending_snapshot_jobs(
         metadata = message.get("metadata") or {}
         if metadata.get("tool_result_phase") != "pending":
             continue
-        explicit = metadata.get("job_id") or metadata.get("call_id")
-        if explicit:
-            owner = str(explicit)
+        if owner := job_of(metadata):
             if owner in alias_owners.get(owner, set()):
                 pending.add(owner)
             continue

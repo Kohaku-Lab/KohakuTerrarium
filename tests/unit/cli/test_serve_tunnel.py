@@ -272,4 +272,4 @@ def test_the_code_for_a_page_and_the_question_about_it(
     assert _run(url, "status") == 0
     said = capsys.readouterr().out
     assert f"{site}, Windows, Chrome" in said
-    assert "1 requests of the website https://evil.example" in said
+    assert "1 requests from the website https://evil.example" in said

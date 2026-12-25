@@ -10,7 +10,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { useChatStore } from "./chat.js"
 
-function axiosConflict(detail) {
+function conflict(detail) {
   return Object.assign(new Error("Request failed with status code 409"), {
     response: { status: 409, data: { detail } },
   })
@@ -50,7 +50,7 @@ describe("chat store — jobs_running refusal", () => {
     const chat = seededStore()
     const { agentAPI } = await import("@/platform/api/api")
     const editSpy = vi.spyOn(agentAPI, "editMessage").mockRejectedValueOnce(
-      axiosConflict({
+      conflict({
         code: "jobs_running",
         jobs: [{ job_id: "job-1", name: "research", kind: "research", turn_index: 3 }],
       }),
@@ -73,7 +73,7 @@ describe("chat store — jobs_running refusal", () => {
     const { agentAPI } = await import("@/platform/api/api")
     const editSpy = vi
       .spyOn(agentAPI, "editMessage")
-      .mockRejectedValueOnce(axiosConflict({ code: "mystery_code", message: "raw explanation" }))
+      .mockRejectedValueOnce(conflict({ code: "mystery_code", message: "raw explanation" }))
 
     const result = await chat.editMessage(0, "edited", { tabId: "main" })
     expect(result.error).toBe("raw explanation")

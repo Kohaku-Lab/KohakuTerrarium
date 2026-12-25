@@ -335,7 +335,7 @@ class QuestionDesk:
             return True
         return False
 
-    def hear(self, content: Any) -> bool:
+    def hear(self, content: Any, input_id: str = "") -> bool:
         """Take a typed message for the answer a call waits for, if one does.
 
         It is not when something else, like a permission, waits too.
@@ -347,7 +347,7 @@ class QuestionDesk:
             return False
         if any(split_version_id(event_id) is None for event_id in waiting):
             return False
-        said = UIReply(waiting[0], SUBMIT, {"text": text})
+        said = UIReply(waiting[0], SUBMIT, {"text": text}, input_id=input_id)
         return self._widgets.submit_legacy_reply(said)[0]
 
     def note_message(self) -> None:
