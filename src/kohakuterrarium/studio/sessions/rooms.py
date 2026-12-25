@@ -30,13 +30,33 @@ async def rooms_of(service: Any) -> dict[str, dict[str, dict[str, Any]]]:
             session = rooms.setdefault(team.get(graph_id, graph_id), {})
             for name, state in found.items():
                 session[name] = _fuller(session.get(name), state)
+    messages = getattr(service, "messages", None)
+    for one in messages.waiting() if messages is not None else ():
+        if one.kind != "channel" or not one.waited:
+            continue
+        graph_id, name = one.target
+        if state := rooms.get(team.get(graph_id, graph_id), {}).get(name):
+            held = {one.body["message_id"]: [messages.home_of(one)]}
+            state["waits_for"] = _together(state.get("waits_for") or {}, held)
     return rooms
+
+
+def _together(
+    one: dict[str, list[str]], other: dict[str, list[str]]
+) -> dict[str, list[str]]:
+    """The machines that each message waits for, as two sides know it."""
+    return {
+        message_id: sorted({*one.get(message_id, ()), *other.get(message_id, ())})
+        for message_id in {**one, **other}
+    }
 
 
 def _fuller(one: dict[str, Any] | None, other: dict[str, Any]) -> dict[str, Any]:
     """The state of the machine that heard more; of two alike, where more was read."""
     if one is None:
         return other
+    if held := _together(one.get("waits_for") or {}, other.get("waits_for") or {}):
+        one, other = ({**state, "waits_for": held} for state in (one, other))
     one_at, other_at = ((s["last"] or {}).get("ts", 0.0) for s in (one, other))
     if one_at == other_at:
         return min(one, other, key=lambda state: state["new"])

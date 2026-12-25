@@ -91,7 +91,13 @@ async def settle(
         settled.failures += await _join(service, group)
     await _drop_subscriptions(service, old, settled)
     gone = known - {part["graph_id"] for part in parts}
-    forget_graphs(service, gone - service._record.removed_creatures.graphs())
+    gone -= service._record.removed_creatures.graphs()
+    forget_graphs(service, gone)
+    # Whoever still knows such a part by its id is led to the rest of the team.
+    left = max(settled.groups, key=len, default=[])
+    if there := [part["graph_id"] for part in left if is_there(part)]:
+        for graph_id in gone:
+            service._record.went_on.setdefault(graph_id, min(there))
     return settled
 
 

@@ -443,19 +443,19 @@ async def active_session_rows(service: TerrariumService) -> list[dict]:
     """Every active session; those of a silent or late worker as last known.
 
     Refresh remote metadata first so model changes made directly on workers are
-    visible on the next read. ``last_known`` are the machines of a row that say
-    nothing now.
+    visible on the next read. ``machines`` are those of a session with its team, and
+    ``last_known`` the ones that are away or say nothing now.
     """
     await follow_sessions(service)
     listed = await lifecycle.listed_sessions(service)
     old, record = known_last(service), record_of(service)
     rows = []
     for one in listed:
-        machines = {one.node_id}
-        if old:
-            team = record.team_of(service, one.session_id)
-            machines |= set(machines_of(service, team).values())
-        rows.append({**one.to_dict(), "last_known": sorted(machines & old)})
+        team = record.team_of(service, one.session_id)
+        machines = {one.node_id, *machines_of(service, team).values()}
+        silent = machines & old | machines & record.left.keys()
+        told = {"machines": sorted(machines), "last_known": sorted(silent)}
+        rows.append({**one.to_dict(), **told})
     return rows
 
 

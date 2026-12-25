@@ -386,6 +386,16 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
             if one.message.get("sender_id") == creature_id
         ]
 
+    def held_in(self, graph_id: str) -> dict[str, dict[str, list[str]]]:
+        """Per channel of a graph the messages that wait for machines, by their id."""
+        found: dict[str, dict[str, list[str]]] = {}
+        for (peer, graph, channel), one in self._held.everything():
+            message_id = one.message.get("message_id")
+            if graph == graph_id and one.waited and message_id:
+                machines = found.setdefault(channel, {}).setdefault(message_id, [])
+                machines.append(peer)
+        return found
+
     async def _deliver(self, key: Key, forward: _Forward) -> Delivery:
         """Try once to hand a message to a peer, by the ids that hold when it answers."""
         if key in self._ended:
