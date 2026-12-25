@@ -14,6 +14,7 @@ vi.mock("@/platform/api/api", async (original) => {
   const input = {
     sendInput: vi.fn(),
     waitingInput: vi.fn(),
+    sendAnswers: vi.fn(async () => Promise.reject(new Error("no connection"))),
     withdrawInput: vi.fn(),
     withdrawAnswer: vi.fn(),
   }
@@ -379,6 +380,94 @@ describe("a session while its machine is away", () => {
     expect(chat.answersOut).toEqual({})
     await chat.send("more", { tab: "alice" })
     expect(terrariumAPI.sendInput.mock.calls.at(-1)[2].answers).toBeUndefined()
+  })
+
+  describe("a question of a creature whose machine is away", () => {
+    const asked = { role: "ui_event", eventId: "ev_1", interactive: true, uiEventType: "ask_text" }
+    const question = (ends = {}) => ({
+      id: "w1",
+      ...asked,
+      payload: { prompt: "Which colour?" },
+      ...ends,
+    })
+    const GREEN = { repliedActionId: "submit", repliedValues: { text: "Green" } }
+    const shown = () => chat.messagesByTab.alice.find((one) => one.eventId === "ev_1")
+    let answers
+    const serverHolds = () => {
+      answers = []
+      terrariumAPI.waitingInput.mockImplementation(async () => ({ inputs: [], answers }))
+      terrariumAPI.sendAnswers.mockImplementation(async (_id, _tab, [frame]) => {
+        const { event_id, action_id, values } = frame
+        answers = [{ event_id, action_id, values, machine: "desk" }]
+        return { waiting: answers }
+      })
+      terrariumAPI.withdrawAnswer.mockImplementation(async () => (answers = []))
+    }
+    const historyHas = (message) =>
+      vi.spyOn(chat, "_resyncHistory").mockImplementation(async () => {
+        chat.messagesByTab.alice = [message]
+        return true
+      })
+    beforeEach(async () => {
+      chat._instanceGraphId = "graph_1"
+      chat.tabs = ["alice"]
+      serverHolds()
+      connect()
+      last().onopen()
+      last().onclose(LOST)
+      cluster.$patch(AWAY)
+      await flush()
+      chat.messagesByTab.alice = [question()]
+      chat._historyLoaded = true
+    })
+    const answer = async () => {
+      expect(chat.submitUIReply("alice", "ev_1", "submit", { text: "Green" })).toBe(true)
+      await flush()
+    }
+
+    it.each([
+      ["got it", question({ replied: true, ...GREEN }), {}],
+      ["had another", question({ replied: true, repliedActionId: "no" }), { ended: true }],
+      ["did not get it, as another device took it back", question(), null],
+    ])("is answered at once, and its creature %s", async (_, later, out) => {
+      await answer()
+      expect(shown()).toMatchObject({ ...GREEN, answerWaits: true, answerWaitsFor: "desk" })
+      expect(chat.answersOut.ev_1.machine).toBe("desk")
+      // A message said after it does not carry it a second time.
+      expect(chat._answersBefore("alice")).toEqual([])
+
+      cluster.$patch(HERE)
+      answers = []
+      historyHas(later)
+      await chat._reviewWaiting()
+      const sent = last().send.mock.calls.map(([one]) => JSON.parse(one).type)
+      expect(sent).not.toContain("ui_reply")
+      if (out?.ended) expect(chat.answersOut.ev_1).toMatchObject(out)
+      else expect(chat.answersOut).toEqual({})
+      expect(!!shown().replied).toBe(!!out)
+    })
+
+    it("is open again when the answer is taken back", async () => {
+      await answer()
+      await chat.takeAnswerBack("ev_1")
+      expect(answers).toEqual([])
+      expect([shown().replied, chat.answersOut]).toEqual([false, {}])
+    })
+
+    it("shows the answer that another device gave", async () => {
+      answers = [{ event_id: "ev_1", action_id: "submit", values: { text: "Green" } }]
+      await chat._reviewWaiting()
+      expect(shown()).toMatchObject({ replied: true, ...GREEN, answerWaits: true })
+    })
+
+    it("hands an answer over later that the server did not take", async () => {
+      terrariumAPI.sendAnswers.mockRejectedValueOnce(new Error("no connection"))
+      await answer()
+      expect([shown().answerWaits, chat.answersOut.ev_1.machine]).toEqual([true, ""])
+      await vi.advanceTimersByTimeAsync(10_000)
+      await flush()
+      expect(chat.answersOut.ev_1.machine).toBe("desk")
+    })
   })
 
   it("shows a message once that was sent again after its answer was lost", async () => {

@@ -5,6 +5,7 @@ import time
 from collections.abc import Callable
 from typing import Any
 
+from kohakuterrarium.core.compact.aim import Aim
 from kohakuterrarium.core.compact.config import CompactConfig
 from kohakuterrarium.core.compact.round import CompactRound
 from kohakuterrarium.core.compact.splice import select_compact_boundary
@@ -168,53 +169,66 @@ class CompactManager:
         """Start a compaction in the background; ``skip_reason`` says why it did not."""
         return self._begin()
 
-    def _begin(self, size: int | None = None) -> bool:
+    def compact_for(self, aim: Aim, size: int) -> bool:
+        """Start one that somebody planned for a request of ``size`` tokens."""
+        return self._begin(size, aim)
+
+    def may_begin(self) -> bool:
+        """Whether one that nobody asked for may start now."""
+        return self.config.enabled and not self.is_compacting and not self._resting()
+
+    def usual_aim(self) -> Aim:
+        """What a compaction works towards that nobody planned."""
+        config = self.config
+        return Aim(config.aims_at, self.summary_tokens, config.compact_model)
+
+    def _begin(self, size: int | None = None, aim: Aim | None = None) -> bool:
         """Start one for a request of ``size`` tokens, measured here without it."""
-        self.skip_reason = self._start(size)
+        self.skip_reason = self._start(size, aim or self.usual_aim())
         if self.skip_reason:
             logger.debug("Not compacted", reason=self.skip_reason)
             return False
         logger.info("Compact started", agent=self._agent_name)
         return True
 
-    def _start(self, size: int | None) -> str:
+    def _start(self, size: int | None, aim: Aim) -> str:
         host = self._controller
         if host is None:
             return "no_controller"
         if self.is_compacting:
             return "busy"
         size = request_tokens(host) if size is None else size
-        messages = host.conversation.get_messages()
-        room = room_of(getattr(host, "llm", None))
-        boundary = select_compact_boundary(
-            messages,
-            self.config.keep_recent_turns,
-            target_tokens=self.config.aims_at,
-            prompt_tokens=size,
-            summary_tokens=self.summary_tokens
-            + 2 * self.carried_tokens
-            + notes_reserve(self._agent, self.config.max_tokens),
-            unread_limit=min(room.request, self.config.max_tokens) if room.small else 0,
-        )
+        boundary = self.cut_for(aim, size)
         if boundary <= 1:
             return "too_short"
         if self._round is not None:
             self._round.close()
-        self._round = CompactRound(self, messages, boundary, size)
+        messages = host.conversation.get_messages()
+        self._round = CompactRound(self, messages, boundary, size, aim)
         return ""
+
+    def cut_for(self, aim: Aim, size: int) -> int:
+        """Before which message the summary would end; 1 or less: nothing to cut."""
+        host = self._controller
+        room = room_of(getattr(host, "llm", None))
+        return select_compact_boundary(
+            host.conversation.get_messages(),
+            self.config.keep_recent_turns,
+            target_tokens=aim.target,
+            prompt_tokens=size,
+            summary_tokens=self.added_by(aim),
+            unread_limit=min(room.request, self.config.max_tokens) if room.small else 0,
+        )
+
+    def added_by(self, aim: Aim) -> int:
+        """The most tokens that the summary and what follows it will take."""
+        notes = notes_reserve(self._agent, self.config.max_tokens)
+        return aim.summary + 2 * aim.carried + notes
 
     @property
     def summary_tokens(self) -> int:
         """The most tokens of a summary."""
         return summary_tokens(self.config.max_tokens)
-
-    @property
-    def carried_tokens(self) -> int:
-        """The most that facts of the summary before may add behind a new one.
-
-        The user's own messages behind it may take as much again.
-        """
-        return self.summary_tokens // 4
 
     # ── while one runs ──────────────────────────────────────────────
 

@@ -21,6 +21,7 @@ from kohakuterrarium.core.conversation.old_pictures import (
     BLOCK,
     LEFT_OUT,
     LOOKS_KEPT,
+    SCREEN_SOURCE,
 )
 from kohakuterrarium.llm.base import NativeToolCall
 from kohakuterrarium.studio.node import operations
@@ -31,6 +32,7 @@ from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.testing.llm_seam import LLMSeam, patch_factories
 from tests.helpers.fake_android import fake_android_place, use_fake_android
 from tests.helpers.fake_computer import FakePlace
+from tests.helpers.recordings import desk_sound
 
 LIMIT_S = 30.0
 CONFIG = """\
@@ -93,7 +95,8 @@ class TestComputerIntegration:
         self, tmp_path, monkeypatch
     ):
         """no place, no tools → the user chooses one → look → a list with a dialog →
-        a stop, and the second list of that answer not done → clicks on read words, one
+        a recording of what a key plays, whole and cut off → a stop, and the second list of
+        that answer not done → clicks on read words, one
         that stands there twice, a repeat, an interrupt in the middle of one → the user takes over,
         the call waits and says so, the user draws and gives back → an old point is
         refused → the engine stops and the desk stays → a resumed session finds it."""
@@ -175,6 +178,23 @@ class TestComputerIntegration:
         )
         assert text.startswith("8 steps done in") and pictures == 2
         assert place.desktop.kinds() == ["drag", "key", "type", "key"]
+
+        # A model that does not hear gets how long and loud it is, and its spectrogram;
+        # a list that stops gives what there is by then.
+        place.desktop.plays = desk_sound
+        listen = {"do": "listen", "seconds": 2}
+        play = [listen, {"do": "key", "keys": "space"}]
+        ((text, pictures),) = await turn([("computer_do", {"steps": play})])
+        assert text.startswith("2 steps done") and pictures == 2
+        assert "2.00 s" in text and "LUFS" in text
+        assert place.desktop.kinds()[-1] == "key"
+        place.desktop.plays_on = True
+        vain = {"do": "check", "that": {"window": "Export"}, "timeout": 0.05}
+        ((text, pictures),) = await turn([("computer_do", {"steps": [listen, vain]})])
+        assert text.startswith("Stopped at step 2") and pictures == 2
+        assert "1.00 s" in text
+        (kept,) = (tmp_path / "sessions").glob("**/given_files")
+        assert len(list(kept.iterdir())) == 2
 
         # The first list stops, so the second, written without knowing, is not done.
         place.desktop.steps.clear()
@@ -333,7 +353,12 @@ class TestComputerIntegration:
             first = len(llm.call_log)
             await turn(*([("computer_look", {})] for _ in range(2 * BLOCK)))
             requests = [
-                [part for message in request for part in _pictures(message)]
+                [
+                    part
+                    for message in request
+                    for part in _pictures(message)
+                    if part["meta"]["source_type"] == SCREEN_SOURCE
+                ]
                 for request in llm.call_log[first:]
             ]
             assert max(map(len, requests)) <= BLOCK + LOOKS_KEPT

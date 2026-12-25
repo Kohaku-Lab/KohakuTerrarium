@@ -23,15 +23,15 @@ from kohakuterrarium.builtins.outputs.file_note import file_note_line, note_tone
 from kohakuterrarium.builtins.ktui.format import (
     args_preview,
     cleared_line,
+    compacted_how,
     delivered_line,
     headed,
     model_shown,
     one_line,
-    parse_detail,
     page_line,
+    parse_detail,
     stop_line,
     trigger_line,
-    written_by,
 )
 from kohakuterrarium.builtins.ktui.replay import draw, replay
 from kohakuterrarium.builtins.ktui.spent import CHILD_KINDS, Usage, child_stats
@@ -256,6 +256,9 @@ class KtuiOutput(BaseOutputModule):
         if (questions := getattr(held, "questions", None)) is None:
             questions = self.agent.output_router.widgets.questions.open_events()
         read_at = getattr(held, "questions_at", None)
+        answered = getattr(held, "answered", ())
+        questions = [one for one in questions if one.id not in answered]
+        self.shell.interactions.answered_already(self.view, answered)
         self.shell.interactions.hold(self.view, self._router, questions, read_at)
 
     def on_saved(self, part: Part) -> None:
@@ -365,9 +368,12 @@ class KtuiOutput(BaseOutputModule):
                 self.on_widget_close(close)
             elif event.get("type") == "widget" and data.get("interactive"):
                 asked[question] = {**data, "asked_at": event.get("ts")}
+        held = getattr(self.agent, "session_store", None)
+        answered = getattr(held, "answered", ())
         for question, data in asked.items():
             kind = LEGACY_KINDS.get(str(data.get("renderer")))
-            if kind is not None and not self.shell.interactions.sent(question):
+            given = question in answered or self.shell.interactions.sent(question)
+            if kind is not None and not given:
                 ask = OutputEvent(
                     type=kind,
                     id=question,
@@ -540,7 +546,7 @@ class KtuiOutput(BaseOutputModule):
                     int(md.get("round", 0) or 0),
                     shown_summary(md),
                     skipped,
-                    written_by(md),
+                    compacted_how(md),
                 )
                 if "prompt_tokens" in md:
                     view.usage.add_beside(md)

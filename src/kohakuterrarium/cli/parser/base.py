@@ -63,6 +63,13 @@ class Parser(argparse.ArgumentParser):
         options.setdefault("formatter_class", Help)
         super().__init__(*args, **options)
 
+    def parse_known_args(self, args=None, namespace=None) -> tuple[Any, list[str]]:
+        """What a command cannot use is its own mistake, said with its own usage."""
+        known, left = super().parse_known_args(args, namespace)
+        if left and args is not None and " " in self.prog:
+            self.error("unrecognized arguments: " + " ".join(left))
+        return known, left
+
     def error(self, message: str) -> NoReturn:
         choice = _CHOICE.fullmatch(message)
         if choice and choice["name"] == "COMMAND":

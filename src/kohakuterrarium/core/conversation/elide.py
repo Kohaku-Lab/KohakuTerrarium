@@ -9,12 +9,14 @@ it called. Full outputs stay in the session event log, where
 """
 
 import re
-from collections.abc import Set
+from collections.abc import Callable, Set
+from dataclasses import replace
 from typing import Any
 
 from kohakuterrarium.core.compact.text import extract_message_text
 from kohakuterrarium.core.conversation.locator import TOOL_FEEDBACK_KIND
 from kohakuterrarium.core.conversation.text_size import CHARS_PER_TOKEN, text_weight
+from kohakuterrarium.llm.message import TextPart
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -125,6 +127,37 @@ def elide_stale_tool_results(conversation: Any, keep: Set[str] = frozenset()) ->
         conversation._metadata.total_chars = conversation.get_context_length()
         logger.debug("Stale tool results elided", count=elided)
     return elided
+
+
+def shorten_messages(conversation: Any, shorter: Callable[[str], str]) -> int:
+    """Have ``shorter`` rewrite the text of every user message its model has answered.
+
+    Tool results are left alone. Returns the number of messages that became shorter.
+    """
+    messages = conversation.get_messages()
+    roles = [getattr(msg, "role", None) for msg in messages]
+    tail = len(roles) - roles[::-1].index("assistant") if "assistant" in roles else 0
+    changed = 0
+    for msg in messages[:tail]:
+        if msg.role != "user" or _is_tool_feedback(msg):
+            continue
+        if isinstance(msg.content, str):
+            content = shorter(msg.content)
+        else:
+            content = [
+                (
+                    replace(part, text=shorter(part.text))
+                    if type(part) is TextPart
+                    else part
+                )
+                for part in msg.content
+            ]
+        if content != msg.content:
+            msg.content = content
+            changed += 1
+    if changed:
+        conversation._metadata.total_chars = conversation.get_context_length()
+    return changed
 
 
 def estimate_message_tokens(msg: Any) -> int:

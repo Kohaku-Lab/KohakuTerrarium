@@ -788,6 +788,7 @@ def test_the_page_gives_everybody_an_account_while_kt_runs(tmp_path, browser, pr
         assert server.http.put(MARKS, json=marks).is_success
         prefs = {"values": {"theme": "dark"}}
         server.post("/api/settings/ui-prefs", prefs)
+        server.post("/api/studio/workspace/open", {"path": str(kt.work)})
         raised = server.post("/api/studio/raise/creatures", {})["name"]
         raised = f"/api/studio/raise/creatures/{raised}"
         trial = server.post(f"{raised}/open", {"kind": "trial"})["trial"]
@@ -817,6 +818,7 @@ def test_the_page_gives_everybody_an_account_while_kt_runs(tmp_path, browser, pr
             assert somebody.get(MARKS)["pinned"] == pinned
             looks = somebody.get("/api/settings/ui-prefs")["values"]
             assert looks["theme"] == "dark"
+            somebody.post("/api/studio/workspace/open", {"path": str(kt.work)})
             now = somebody.post(f"{raised}/open", {"kind": "trial"})["trial"]
             assert now["apart"] and now["works_in"] == trial["works_in"]
 

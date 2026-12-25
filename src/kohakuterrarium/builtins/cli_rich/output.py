@@ -19,7 +19,7 @@ from kohakuterrarium.builtins.ktui.call_ends import plain_end
 from kohakuterrarium.builtins.outputs.file_note import file_note_line
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.builtins.terminal_attention import set_attention
-from kohakuterrarium.core.compact.shown import writer_words
+from kohakuterrarium.core.compact.shown import because_words, writer_words
 from kohakuterrarium.core.jobs.label import delivery_labels, delivery_summary
 from kohakuterrarium.modules.output.base import BaseOutputModule
 from kohakuterrarium.modules.output.event import OutputEvent
@@ -455,7 +455,9 @@ class RichCLIOutput(BaseOutputModule):
 
         if activity_type in ("compact_complete", "compact_done"):
             count = int(metadata.get("messages_compacted") or 0)
-            self.app.on_compact_end(count, writer_words(metadata))
+            why = because_words(metadata)
+            told = (say(why) if why else "", writer_words(metadata))
+            self.app.on_compact_end(count, " · ".join(filter(None, told)))
             return
 
         if activity_type == "compact_skipped":

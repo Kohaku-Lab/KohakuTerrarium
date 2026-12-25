@@ -13,7 +13,7 @@
             <span class="flex-1" />
             <time class="text-warm-500" :title="dateText(new Date(row.ts))">{{ relativeTime(row.ts, locale) }}</time>
           </span>
-          <span v-if="writerWords(chatT, row)" class="w-full text-warm-500 break-words">{{ writerWords(chatT, row) }}</span>
+          <span v-if="factsOf(row)" class="w-full text-warm-500 break-words">{{ factsOf(row) }}</span>
           <span v-if="row.summary" class="w-full text-warm-600 dark:text-warm-300 break-words" :class="open === row.key ? 'whitespace-pre-wrap' : 'line-clamp-2'">{{ row.status === "skipped" ? skippedReason(t, row.summary) : summaryToRead(t, row.summary) }}</span>
         </button>
       </li>
@@ -25,7 +25,7 @@
 import { computed, ref } from "vue"
 
 import { skippedReason, summaryToRead } from "@/features/chat/message/compaction"
-import { writerWords } from "@/features/chat/message/row/compactWriter.js"
+import { errorWords, idleWords, writerWords } from "@/features/chat/message/row/compactWriter.js"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { rosterPending } from "@/features/session/model/creatures"
 import { useCompactions } from "@/features/session/model/status/useCompactions"
@@ -40,6 +40,11 @@ const ctx = useSessionV2()
 const t = useV2T()
 const { t: chatT, locale } = useI18n()
 const open = ref("")
+const factsOf = (row) =>
+  [idleWords, writerWords, errorWords]
+    .map((words) => words(chatT, row))
+    .filter(Boolean)
+    .join(" · ")
 const { rows, error, loading } = useCompactions(
   ctx,
   computed(() => ctx.tab.value === "status"),
