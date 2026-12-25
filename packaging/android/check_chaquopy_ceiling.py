@@ -218,6 +218,7 @@ CHAQUOPY_MAX: dict[str, str] = {
 # _ANDROID_URL_REFS for the URL-ref consumer side.
 URL_REF_PACKAGES: frozenset[str] = frozenset(
     {
+        "karyo",
         "kohakuvault",
         "pydantic-core",
         "safetensors",

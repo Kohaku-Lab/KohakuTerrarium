@@ -59,6 +59,7 @@ NATIVE_MODULES = (
     "bcrypt",
     "pymupdf",
     "jiter",
+    "karyo._native",
     "kohakuvault",
     "PIL._imaging",
     "tokenizers",

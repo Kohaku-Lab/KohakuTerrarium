@@ -61,6 +61,8 @@ dependencies = [
     # >=1.4.0: all tables of a session are written with one commit (Vault.batch).
     # The floor here drives the Android wheel URL ref.
     "kohakuvault>=1.4.0,<2",
+    # The messages of a creature. In Rust: the Android build needs a wheel of it.
+    "karyo>=0.1.0,<0.2",
     "textual>=8.0.0",
     "html2text>=2025.0.0",
     "gitpython>=3.1.0",

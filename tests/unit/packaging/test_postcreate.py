@@ -183,7 +183,8 @@ def test_every_replaced_package_becomes_one_wheel_per_processor(project, name):
     assert all(line.startswith(f"{name} @ https://") for line in lines)
 
 
-def test_the_floor_of_kohakuvault_is_read_from_the_real_project():
-    version = postcreate._kohakuvault_version_from_pyproject()
+@pytest.mark.parametrize("name", ["kohakuvault", "karyo"])
+def test_the_floor_of_our_own_library_is_read_from_the_real_project(name):
+    version = postcreate._floor_in_pyproject(name)
     text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    assert version and f'"kohakuvault>={version}' in text
+    assert version and f'"{name}>={version}' in text
