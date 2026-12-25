@@ -103,8 +103,10 @@ It also wakes when
 
 A session you started yourself does not wake it, and neither does an answer it has
 already read by looking at the session. A wake that fails, for instance
-because the model cannot be reached, is tried again after 5, 30 and 120 minutes
-and then at the usual times.
+because the key is refused, is tried again after 5, 30 and 120 minutes and then
+at the usual times. A model service that does not answer is no such failure: the
+Gems [waits for it](#what-it-can-do), and only where you switched waiting off for the provider do
+these pauses hold for it too.
 
 `kt gems rest Ruby` interrupts its work and that of the sessions it started, and
 lets it sleep until the next morning. When you say it in the morning, before its first wake,
@@ -375,7 +377,8 @@ Places, who is heard and `kt gems chat` work as in Discord. What differs:
 
 - What you write to it in KT does not appear in QQ; its answers do.
 - **When it may write.** A message to it can be answered for 60 minutes, four times in a
-  private chat and five times in a group. Beyond that it writes by itself, at most 1000
+  private chat and five times in a group, or fifty times in a group that the owner of the
+  bot runs. Beyond that it writes by itself, at most 1000
   messages a day to one person or group and none between 0:00 and 6:00 in China, and only
   where that is switched on: in a private chat you do that in the profile of the bot
   (**允许主动发消息**), in a group its owner or an admin opens the bot in the list of members on
