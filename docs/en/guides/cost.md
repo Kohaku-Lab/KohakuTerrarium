@@ -108,6 +108,9 @@ Tokens of a model without a known price, and those a subscription pays for, are 
 the session, in the plugin's settings and in its panel. The request that passes the limit is still paid, so the amount
 can be a little above it.
 
+A creature run by a program of its own (see [external creatures](external-creatures.md)) does a whole turn before KT
+looks at the limit again, so one long turn can go well beyond it. The plugin's settings and its panel say so.
+
 Each creature has a limit of its own. One for everything is set at the provider, for example a monthly limit on the
 key.
 

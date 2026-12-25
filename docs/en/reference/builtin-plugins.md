@@ -372,7 +372,8 @@ one answer start together, so all of them run when there was room for the first.
 At the hard number of `cost_budget` the turn ends before the next request, that of a running sub-agent too, with a line
 that names the limit and what was spent. The user can go on: the button below the line, `alt+m` in ktui or `/more`
 raises both numbers by `hard`, as often as it takes to be above what is spent. That is kept with the session until
-`cost_budget` changes. Every new message is stopped the same way until then.
+`cost_budget` changes. Every new message is stopped the same way until then. For a creature run by a program of its own
+the limit is looked at only between turns.
 
 ### State
 
@@ -574,7 +575,7 @@ New installs turn it on for sessions a person watches; see
 |---|---|---|---|
 | `gated_tools` | list[str] | `[]` | Tools that require approval. Empty list = every tool; `"*"` also matches every tool. `ask`, which is a question to the user already, is only gated when it is named. |
 | `allowlist` | list[str] | `[]` | Tools that never require approval, even when listed in `gated_tools`. |
-| `skip_unchanging` | bool | `false` | Do not ask about calls that change nothing (`changes_nothing` on the tool class, or `only_reads(args)` for one call): reading, searching, notes, messages, what it shows you (`canvas`), and who hears whom in the group (`group_channel`, `group_wire`). Adding a creature is asked about. A tool named in `gated_tools` is asked about all the same. |
+| `skip_unchanging` | bool | `false` | Do not ask about calls that change nothing (`changes_nothing` on the tool class, or `only_reads(args)` for one call): reading, searching, notes, messages, what it shows you (`canvas`), and who hears whom in the group (`group_channel`, `group_wire`). Adding a creature is asked about. A tool named in `gated_tools` is asked about all the same. For `mcp_call` the word of the server counts (`readOnlyHint`). |
 | `timeout_s` | float | null | Seconds to wait for the user; null = wait forever. No answer in time denies the call. |
 | `surface` | `modal` / `chat` | `modal` | Where the approval prompt appears. |
 

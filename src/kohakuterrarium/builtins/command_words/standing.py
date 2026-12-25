@@ -3,6 +3,7 @@
 from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 
+from kohakuterrarium.core.config.words import translated
 from kohakuterrarium.core.conversation.file_note import GUARD, LEFT_OUT
 
 UNLOCK = "KT_SANDBOX_ALLOW_UNLOCK=1"
@@ -243,7 +244,9 @@ def part_line(part: Mapping[str, str], say: Say) -> str:
 
 def guard_lines(name: str, guard: Mapping[str, Any], say: Say) -> tuple[str, str]:
     """What the creature ``name`` cannot do because of a guard, and what helps."""
-    failed = say(FAILED, name=name, plugin=guard["plugin"], error=guard["error"])
+    failed = say(
+        FAILED, name=name, plugin=guard["plugin"], error=translated(guard["error"])
+    )
     if guard.get("within"):
         helps = say(WITHIN, agent=guard["within"])
     elif guard.get("locked"):

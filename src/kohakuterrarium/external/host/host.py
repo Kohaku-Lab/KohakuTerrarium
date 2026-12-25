@@ -27,6 +27,7 @@ class ExternalHost(
         self._init_output_state()
         self._init_tools_state()
         self._init_wait_state()
+        self._init_policy_state()
 
     @property
     def session_store(self) -> Any:
