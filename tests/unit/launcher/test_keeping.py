@@ -36,19 +36,23 @@ def unpack(tmp_path, monkeypatch):
     return put
 
 
-def _run(version: str, code: str) -> None:
-    """Let the release of ``version`` run ``code`` of its own ``keeping``."""
+def _run(version: str, code: str, cwd: Path | None = None) -> str:
+    """Let the release of ``version`` run ``code`` of its own ``keeping``; what it says."""
     site = paths.site_packages_dir(paths.version_dir(version))
-    subprocess.run(
+    done = subprocess.run(
         [
             sys.executable,
             "-c",
             f"from kohakuterrarium.launcher.keeping import *; {code}",
         ],
         env={**os.environ, "PYTHONPATH": str(site), "PYTHONDONTWRITEBYTECODE": "1"},
-        cwd=site,
+        cwd=cwd or site,
         check=True,
+        stderr=subprocess.PIPE,
+        text=True,
+        errors="replace",
     )
+    return done.stderr
 
 
 def _start(version: str) -> None:
@@ -58,6 +62,16 @@ def _start(version: str) -> None:
 
 def _there() -> set[str]:
     return {entry.name for entry in paths.versions_dir().iterdir()}
+
+
+def test_a_release_that_removed_itself_says_nothing_about_its_start(unpack):
+    """The last words of ``kt self-uninstall`` are its own."""
+    unpack("3.0.0")
+    release = paths.version_dir("3.0.0")
+    gone = f"import shutil; shutil.rmtree({str(release)!r})"
+    said = _run("3.0.0", f"{gone}; note_start()", cwd=paths.versions_dir())
+    assert not release.exists()
+    assert said == ""
 
 
 def test_older_releases_go_once_the_newer_one_has_started_well(unpack):
