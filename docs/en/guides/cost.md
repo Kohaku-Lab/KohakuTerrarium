@@ -140,8 +140,9 @@ A creature run by a program of its own (see [external creatures](external-creatu
 looks at the limit again, so one long turn can go well beyond it. The plugin's settings and its panel say so.
 
 A creature that you add yourself has a count of its own, and in a forked session every count begins at zero. A
-[bud](become-two.md) begins at zero too, and what it costs also counts for the limit of its original while both are in
-the session. A limit for everything is set at the provider, for example a monthly limit on the key.
+[bud](become-two.md) that you make begins at zero too, with the same limit for itself: two creatures can then spend twice
+as much. One that a creature makes is its child, and counts for it. A limit for everything is set at the provider, for
+example a monthly limit on the key.
 
 ## See also
 

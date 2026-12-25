@@ -53,9 +53,9 @@ sandbox keeps the creature in its folder, or when its account starts no programs
 | The notes of `memory`, as they are now | Open questions, Drives |
 | The channels it listens to and sends on | Output wires: no result arrives twice |
 
-A money limit of the `budget` plugin starts anew for the bud, and what the bud costs counts for the limit of its
-original as well. A bud that you make of a privileged creature is
-privileged. One that a creature makes is that creature's child and counts for the
+A money limit of the `budget` plugin holds for the bud too, for it alone: it begins at zero with the limit that was set,
+without what you allowed beyond it, and what it costs does not count for the first one. The budget panel of both says
+so. A bud that you make of a privileged creature is privileged. One that a creature makes is that creature's child and counts for the
 [spawn limits](../concepts/multi-agent/privileged-node.md#how-far-a-team-may-grow).
 
 The model of the bud gets the same system prompt, tools and messages, byte for byte, so that the provider reads

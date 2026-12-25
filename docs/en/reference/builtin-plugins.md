@@ -370,10 +370,8 @@ the axis, and the model gives its answer with what it has; it may still be asked
 one answer start together, so all of them run when there was room for the first.
 
 `cost_budget` covers everybody below the creature: those it spawned and those they spawned, on every machine, down to a
-privileged one, which has a count of its own. A bud is covered by the limit of its original too, privileged or not, while
-both are in the graph. What a removed creature cost stays with the one that has its children, what a bud cost with its
-original. Each
-of them reads in its system prompt whose limit it works under.
+privileged one, which has a count of its own. The original of a bud does not count it: the bud has the limit too, from
+zero. What a removed creature cost stays with the one that has its children. Each of them reads in its system prompt whose limit it works under.
 
 At the hard number the turns end before the next request, that of a running sub-agent too. The creature with the limit
 says once what was spent, by itself and by the others, with the names of those who spent the most; the others have a line that names it, and their creators are not

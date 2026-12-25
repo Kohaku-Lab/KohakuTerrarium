@@ -1,10 +1,10 @@
 """The money of a creature and those it spawned, counted together.
 
 A limit in money that a creature has covers every creature below it, also on another
-machine, down to one that is privileged: that one has a count of its own. A bud is below
-its original, privileged or not, while both are in the graph. When the limit is reached,
-those below end their turns with a line in their own chat, and the creature with the
-limit tells the user. What it lets go on, goes on below it too.
+machine, down to one that is privileged: that one has a count of its own. A bud is not
+below its original: it has the limit too, and its count begins at zero. When the limit is
+reached, those below end their turns with a line in their own chat, and the creature with
+the limit tells the user. What it lets go on, goes on below it too.
 """
 
 import asyncio
@@ -18,7 +18,8 @@ from kohakuterrarium.core.budget import dollars
 from kohakuterrarium.core.conversation.file_note import LIMIT_ABOVE
 from kohakuterrarium.llm.cost import add_cost, cost_fields, no_cost, paid_usd
 from kohakuterrarium.modules.plugin.calls import StopTurn
-from kohakuterrarium.terrarium.budding.descent import graph_original
+from kohakuterrarium.terrarium.budding.descent import bud_of
+from kohakuterrarium.terrarium.creature.naming import graph_members, record_key
 from kohakuterrarium.terrarium.graph.ownership import kin_elsewhere
 from kohakuterrarium.utils.logging import get_logger
 
@@ -54,8 +55,6 @@ class Spender:
     cost: dict[str, float] = field(default_factory=no_cost)
     limit: dict[str, float] | None = None
     former_ids: tuple[str, ...] = ()
-    # The creature that this one is a bud of.
-    of: str = ""
 
 
 class MoneyOfTeams:
@@ -85,7 +84,6 @@ class MoneyOfTeams:
     def _here(self, creature: "Creature") -> Spender:
         plugins = getattr(creature.agent, "plugins", None)
         limit = plugins.money_limit() if plugins is not None else None
-        original = graph_original(creature)
         return Spender(
             creature.creature_id,
             creature.name,
@@ -93,7 +91,6 @@ class MoneyOfTeams:
             creature.is_privileged,
             limit=limit,
             former_ids=tuple(creature.former_ids),
-            of=original.creature_id if original is not None else "",
         )
 
     def _known(self, creature: "Creature") -> "Team":
@@ -137,8 +134,8 @@ class MoneyOfTeams:
 
     async def told(self, creature: "Creature") -> dict[str, Any]:
         """What other machines are told of a creature here."""
-        cost, one = await self.cost_of(creature), self._here(creature)
-        return {"cost": cost, "limit": one.limit, "of": one.of}
+        cost = await self.cost_of(creature)
+        return {"cost": cost, "limit": self._here(creature).limit}
 
     async def _ask(self, creature: "Creature") -> None:
         """Ask the other machines of the team, unless that was done just now."""
@@ -178,10 +175,9 @@ class MoneyOfTeams:
             )
             if money := one.get("money"):
                 member.cost = cost_fields(money["cost"])
-                member.limit, member.of = money["limit"], money["of"]
+                member.limit = money["limit"]
             elif last := before.get(member.creature_id):
                 member.cost, member.limit = last.cost, last.limit
-                member.of = last.of
             known[member.creature_id] = member
         self._count_removed(before, known)
         self._elsewhere[cid] = known
@@ -208,11 +204,28 @@ class MoneyOfTeams:
                 row = {**one.cost, "name": one.name, "former_ids": one.former_ids}
                 _add_gone(self._engine._creatures[heir.creature_id], {cid: row})
 
+    def buds_apart(self, creature: "Creature") -> list[str]:
+        """The names of the buds of ``creature`` whose money it does not count."""
+        buds = [
+            one
+            for one in graph_members(self._engine, creature.graph_id)
+            if one is not creature
+            and one.descent is not None
+            and one.descent.of == record_key(creature)
+        ]
+        if not buds:
+            return []
+        team = self._known(creature)
+        below = {
+            one.creature_id for one in team.below(team.members[creature.creature_id])
+        }
+        return sorted(one.name for one in buds if one.creature_id not in below)
+
     # ── a limit that is reached ──────────────────────────────────────
 
     async def stopped(self, creature: "Creature") -> StopTurn | None:
         """The end of the turn of ``creature`` when a limit above it is reached."""
-        if not _is_below(creature):
+        if creature.is_privileged or not creature.parent_creature_id:
             return None
         team = await self.team(creature)
         over = [one for one in team.above(creature.creature_id) if team.is_spent(one)]
@@ -230,7 +243,7 @@ class MoneyOfTeams:
 
     def limits_over(self, creature: "Creature") -> list[tuple[str, str]]:
         """The name and the dollars of each limit that ``creature`` works under."""
-        if not _is_below(creature):
+        if creature.is_privileged:
             return []
         above = self._known(creature).above(creature.creature_id)
         return [(one.name, dollars(one.limit["hard"])) for one in above if one.limit]
@@ -309,15 +322,13 @@ class MoneyOfTeams:
             self._telling.discard(key)
 
     async def spent(self, creature: "Creature") -> dict[str, Any] | None:
-        """What stays with its creator when ``creature`` goes, or with the original
-        ``of`` a bud; None for one with a count of its own. A creator on another machine
-        is told at once."""
-        if not _is_below(creature):
+        """What stays with its creator when ``creature`` goes; None for one with a count
+        of its own. A creator on another machine is told at once."""
+        creator, link = creature.parent_creature_id, None
+        if creature.is_privileged or not creator:
             return None
-        one, link = self._here(creature), None
-        creator = one.of or one.parent_id
-        cost = {**await self.cost_of(creature), "name": creature.name, "of": one.of}
-        cost["former_ids"] = list(one.former_ids)
+        cost = {**await self.cost_of(creature), "name": creature.name}
+        cost["former_ids"] = list(creature.former_ids)
         if creator not in self._engine._creatures:
             link = getattr(self._engine, "_group_link", None)
         if link is not None:
@@ -330,12 +341,9 @@ class MoneyOfTeams:
     def left(
         self, creature: "Creature", heir: str | None, spent: dict[str, Any] | None
     ) -> None:
-        """``creature`` was removed; its original or the ``heir`` of its children counts
-        it."""
-        if spent is None:
-            return
-        above = self._engine._creatures.get(spent["of"] or heir or "")
-        if above is not None:
+        """``creature`` was removed, and the ``heir`` of its children counts it."""
+        above = self._engine._creatures.get(heir or "")
+        if above is not None and spent is not None:
             _add_gone(above, {creature.creature_id: spent})
 
     def _keep(self, work: Any) -> None:
@@ -361,9 +369,7 @@ class Team:
         return creature_id in self.members or creature_id in self._now
 
     def _parent(self, one: Spender) -> Spender | None:
-        """The original of a bud, else the creator: who counts what ``one`` costs."""
-        if one.of in self.members:
-            return self.members[one.of]
+        """The creator that counts what ``one`` costs."""
         if one.is_privileged or not one.parent_id:
             return None
         parent_id = self._now.get(one.parent_id, one.parent_id)
@@ -424,11 +430,11 @@ class MoneyOfOne:
     def release(self) -> bool:
         return self._teams.release(self._creature)
 
+    def bud_of(self) -> str:
+        return (bud_of(self._creature) or {}).get("name", "")
 
-def _is_below(creature: "Creature") -> bool:
-    """Whether another creature counts what ``creature`` costs."""
-    has_creator = not creature.is_privileged and creature.parent_creature_id
-    return bool(has_creator) or graph_original(creature) is not None
+    def buds_apart(self) -> list[str]:
+        return self._teams.buds_apart(self._creature)
 
 
 def _holds(top: "Creature", creature: "Creature") -> bool:

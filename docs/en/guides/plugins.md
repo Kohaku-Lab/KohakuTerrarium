@@ -405,7 +405,9 @@ The user reads the reason and the agent waits for the next input. See the
 [hook reference](../reference/plugin-hooks.md#tool-hooks).
 
 To hold back the next request itself, return it from `on_request`. `context.cost()` tells what the
-session has cost so far, sub-agents included, and `context.team_cost()` what the creatures it spawned have cost. Options named in `kept_by_creature` stay with the creature:
+session has cost so far, sub-agents included, and `context.team_cost()` what the creatures it spawned have
+cost; `context.counted_apart` names the original and the buds, whose money is in neither. Options named in
+`kept_by_creature` stay with the creature:
 the copy of the plugin in a sub-agent does not get them.
 
 ## Example: token accounting

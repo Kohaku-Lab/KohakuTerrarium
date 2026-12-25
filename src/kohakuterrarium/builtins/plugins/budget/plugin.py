@@ -180,6 +180,7 @@ class BudgetPlugin(BasePlugin):
         budgets = self._budgets
         if budgets is None:
             return {"configured": False, "axes": {}, "hard_walled": False}
+        bud_of, buds = self._apart()
         return {
             "configured": True,
             "axes": budgets.snapshot(),
@@ -188,6 +189,8 @@ class BudgetPlugin(BasePlugin):
             "whole_turns": bool(budgets.cost and self._whole_turns()),
             "team": self._team if budgets.cost else 0.0,
             "who": self._who if budgets.cost else "",
+            "bud_of": bud_of,
+            "buds": buds,
         }
 
     async def on_load(self, context: PluginContext) -> None:
@@ -241,12 +244,23 @@ class BudgetPlugin(BasePlugin):
         """What the money limit does not reach, for its creature or for a new one."""
         if self._budgets is None or self._budgets.cost is None:
             return []
+        bud_of, buds = self._apart()
         context = self._context
         model, why = context.uncounted if context is not None else default_uncounted()
         found = [(f"cost_{why}", [model])] if why else []
         if (whole := self._whole_turns()) is not None:
             found.append(("cost_turn", whole))
+        if bud_of:
+            found.append(("cost_bud_of", [bud_of]))
+        if buds:
+            found.append(("cost_buds", buds))
         return [{"what": w, "names": names, "first": True} for w, names in found]
+
+    def _apart(self) -> tuple[str, list[str]]:
+        """Whose bud the creature is, and its own buds, when it has a money limit."""
+        if self._context is None or self._budgets is None or self._budgets.cost is None:
+            return "", []
+        return self._context.counted_apart
 
     def _whole_turns(self) -> list[str] | None:
         context = self._context

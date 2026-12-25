@@ -44,6 +44,12 @@ class TeamMoney(Protocol):
     def release(self) -> bool:
         """Have those below go on that its limit held; whether it held any."""
 
+    def bud_of(self) -> str:
+        """The name of the creature it is a bud of, else empty."""
+
+    def buds_apart(self) -> list[str]:
+        """The names of its buds that have a count of their own."""
+
 
 class AgentCallEndsMixin:
     """Follow the model's calls from dispatch to their result.

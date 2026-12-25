@@ -26,6 +26,8 @@ Callers use `Terrarium.bud` and `Terrarium.give_back`. A bud that a creature ask
 - The bud gets no jobs, mail, wake-ups, questions, Drives or output wires of the original. A plugin names the state that
   is not to be copied in `not_for_buds`.
 - A bud of the user has the creator and the privilege of its original; one that a creature asks for is its child.
+- The bud has the money limit of its original for itself and counts from zero. Its original does not count it; a creator
+  above it does (`spawn/money.py`).
 - A failure on the way leaves no creature, no worktree and no branch behind.
 
 What a user sees of it is in `docs/en/guides/become-two.md`.
