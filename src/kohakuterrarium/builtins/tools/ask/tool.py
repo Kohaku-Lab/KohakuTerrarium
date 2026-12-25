@@ -15,6 +15,7 @@ from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.modules.output.event import OutputEvent, UIReply
 from kohakuterrarium.modules.output.questions.model import (
     in_full,
+    is_question_id,
     read_answer,
     split_version_id,
     told,
@@ -48,8 +49,8 @@ class AskTool(BaseTool):
     @property
     def description(self) -> str:
         return (
-            "Hand in finished work for the user's yes, or ask a question or a choice. "
-            "Use it when the next step is theirs to decide. Not for a teammate - use "
+            "Put finished work, versions to pick from or a question to the user. Use it "
+            "when you would end by waiting for their word. Not for a teammate - use "
             "send_channel."
         )
 
@@ -59,18 +60,23 @@ class AskTool(BaseTool):
 
     def prompt_contribution(self) -> str | None:
         return (
-            "End with `ask` when you finished work on a branch of its own, or a "
-            "report, document or message that somebody else will get, and before "
-            "you buy anything: the next step is the user's to order, and their yes "
-            'orders it, a commit and a merge too. For a branch: title "Merge the '
-            'faster search into main?", show ["git diff main"], then ["git add src '
-            'tests && git commit -m ...", "git switch main && git merge '
-            'faster-search"], yes "The change is in main; nothing is pushed." '
-            "Commands in `then` are how you ask for them: none runs before the yes, "
-            "and after it they run unasked. Where only the user can take the step, "
-            "`yes` says so. The card is the report: add one sentence at most. A "
-            "change right in the files the user works in needs no card. Ask a "
-            "question when only the user has the fact or preference."
+            "Before your closing words, look at what they leave to the user: whether to "
+            "merge or commit, which version to take, whether a draft may go out. Each "
+            'of these is a call of `ask` first; "say if you want it merged", "tell me '
+            'which one" and "once you have seen them" never stand in the text alone. '
+            "So work on a branch of its own ends with `ask`, versions to pick from, "
+            "and a report, document or message that somebody else will get; and it "
+            "comes before you buy anything. Their yes orders the next step, a commit "
+            'and a merge too. For a branch: title "Merge the faster search into '
+            'main?", show ["git diff main"], then ["git add src tests && git commit '
+            '-m ...", "git switch main && git merge faster-search"], yes "The change '
+            'is in main; nothing is pushed." When they want to pick from '
+            "versions, also of a text of a few lines, write each into a file and ask "
+            "with `options`, each with its file in `show`. Commands in `then` are "
+            "how you ask for them: none runs before the yes, and after it they run "
+            "unasked. Where only the user can take the step, `yes` says so. The card "
+            "is the report: add one sentence at most. A change right in the files the "
+            "user works in needs no card."
         )
 
     def touches(
@@ -88,7 +94,8 @@ class AskTool(BaseTool):
         former = None
         if asked := str(args.get("id") or "").strip():
             former = await desk.last(asked) if desk is not None else None
-            if former is None:
+            # A name of the asker's own for a first question names no earlier one.
+            if former is None and (is_question_id(asked) or args.get("close")):
                 return ToolResult(error=f"There is no question {asked!r}")
         if close := str(args.get("close") or "").strip():
             if former is None:

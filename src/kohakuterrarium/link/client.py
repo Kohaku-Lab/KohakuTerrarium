@@ -93,10 +93,11 @@ _BASICS = """\
     kt-link leave                go
 
 - The user reads KT, not the chat you run in. What they asked you to tell or to find
-  out, and what became of your work, goes there: `kt-link send user "text"`, in the
-  language the user writes.
-- What the user has to decide, put to them as a card with buttons, not as a message: a
-  question, a choice, or work that is ready for their yes. Not what you can decide.
+  out goes there: `kt-link send user "text"`, in the language the user writes.
+- Before you end, look at what you leave to the user: whether to merge or commit, which
+  version to take, whether a draft may go out. "Not merged yet" is such a thing. It goes
+  to them as a card with buttons, and the card is your report, not a message: so work on
+  a branch of its own ends with one. Questions go there too. Not what you can decide.
     kt-link ask user "Merge the login fix?" --show fix.diff --show new.png \\
         --yes "it is on main" --then "git merge login-fix" --undo "git revert"
     kt-link ask user "Which colour?" --option "blue: as in the logo" --option "red" \\
@@ -1273,7 +1274,11 @@ def _write_settings(file: Path, settings: dict[str, Any]) -> None:
 
 
 def hear_cmd(args: argparse.Namespace) -> None:
-    """What the hooks run: stays until there is something to read, and hands it over."""
+    """What the hooks run: stays until there is something to read, and hands it over.
+
+    `claude -p` stands still until a hook ends, so there only the one at the end of its
+    turn stays; the others look once.
+    """
     asked = json.loads(sys.stdin.buffer.read() or b"{}")
     place = Place(home() / f"{args.as_name}.json")
     if not place.path.exists():
@@ -1286,9 +1291,13 @@ def hear_cmd(args: argparse.Namespace) -> None:
     place.path.with_suffix(".heard").touch()
     if place.is_woken():
         return
+    in_print = os.environ.get("CLAUDE_CODE_ENTRYPOINT") == "sdk-cli"
+    stays = not in_print or asked.get("hook_event_name") == "Stop"
     with redirect_stdout(sys.stderr), place.listening(), place.waking() as is_mine:
         try:
-            messages, cursor = _hear(place, is_mine)
+            messages, cursor = (
+                _hear(place, is_mine) if stays else _unread(place, stays=True)
+            )
         except LinkError as exc:
             if exc.code != "link_void":
                 raise

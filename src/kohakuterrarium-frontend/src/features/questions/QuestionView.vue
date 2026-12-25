@@ -3,7 +3,7 @@
     <div class="flex-1 min-h-0 flex flex-col" :class="item ? '' : 'overflow-y-auto'">
       <nav v-if="files.length" class="shrink-0 flex items-center gap-1 px-2 py-1.5 border-b kt-v2-line overflow-x-auto" :aria-label="t('question.look')">
         <button type="button" class="kt-question-tab" :class="item ? '' : 'is-on'" :aria-pressed="!item" data-test="question-tab-text" @click="key = ''">{{ t("question.whole") }}</button>
-        <button v-for="one in files" :key="one.key" ref="tabs" type="button" class="kt-question-tab" :class="item?.key === one.key ? 'is-on' : ''" :aria-pressed="item?.key === one.key" :title="one.name" :data-test="`question-tab-${one.key}`" @click="key = one.key"><span :class="shownIcon(one)" />{{ one.path ? baseName(one.name) : one.name }}</button>
+        <button v-for="one in files" :key="one.key" ref="tabs" type="button" class="kt-question-tab" :class="item?.key === one.key ? 'is-on' : ''" :aria-pressed="item?.key === one.key" :title="one.name" :data-test="`question-tab-${one.key}`" @click="key = one.key"><span :class="shownIcon(one)" />{{ shownLabel(one) }}</button>
       </nav>
       <ShownFile v-if="item" :key="`${message.eventId}:${item.key}`" class="flex-1" :item="item" :former="formerOf(item, message, versions)" :number="spec.number" :version="leaves" :marks="marks" :closed="!open" :picking="picking" @pick="picking = $event" />
       <div v-else class="px-4 py-3">
@@ -60,11 +60,10 @@ import { isOpenQuestion, widgetFromLegacyMessage } from "@/features/chat/widgets
 import AnswerGiven from "@/features/questions/AnswerGiven.vue"
 import QuestionAnswer from "@/features/questions/QuestionAnswer.vue"
 import QuestionText from "@/features/questions/QuestionText.vue"
-import { allShown, endOf, formerOf, hasParts, shownIcon, shownKind } from "@/features/questions/model"
+import { allShown, endOf, formerOf, hasParts, shownIcon, shownKind, shownLabel } from "@/features/questions/model"
 import { keepRemarks, remarksOf } from "@/features/questions/remarks"
 import ShownFile from "@/features/questions/shown/ShownFile.vue"
 import ShownList from "@/features/questions/shown/ShownList.vue"
-import { baseName } from "@/features/session/model/workspace/languageOf"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**

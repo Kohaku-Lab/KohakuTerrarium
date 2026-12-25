@@ -13,15 +13,22 @@ _VERSION_ID = re.compile(r"(q_[0-9a-f]{6})-(\d+)")
 _ADDRESS = re.compile(r'\[answer to q_[0-9a-f]{6} "[^\n]*?"(?: from [^\n\]]*)?\] ')
 # What follows a pressed yes to a card with calls: alone, and with words or remarks.
 _RUNS = (
-    ". The calls you listed run without asking again.",
-    ", with what is said below. Do that first; then the calls you listed run without "
-    "asking again.",
+    ". Make the calls you listed now, word for word, with nothing before or behind: "
+    "so they run without asking again.",
+    ", with what is said below. Do that first; then make the calls you listed, word "
+    "for word: so they run without asking again.",
 )
 _RUN_THEM = (
     ". Now run the commands you listed, just as they stand on the card.",
     ", with what is said below. Do that first; then run the commands you listed.",
 )
-_ORDERS = (*_RUNS, *_RUN_THEM)
+# As sessions of earlier versions hold them.
+_FORMER = (
+    ". The calls you listed run without asking again.",
+    ", with what is said below. Do that first; then the calls you listed run without "
+    "asking again.",
+)
+_ORDERS = (*_RUNS, *_RUN_THEM, *_FORMER)
 YES = "yes"
 NO = "no"
 SUBMIT = "submit"

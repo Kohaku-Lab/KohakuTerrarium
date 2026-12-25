@@ -267,7 +267,7 @@ class PermGatePlugin(BasePlugin):
         if questions is None:
             return False
         name = current_tool_name(tool_name)
-        return questions.take_grant(name, call_key(name, args), cwd)
+        return questions.take_grant(name, call_key(name, args, cwd), cwd)
 
     async def pre_tool_execute(self, args: dict, **kwargs: Any) -> dict | None:
         """Gate the tool call on user consent."""

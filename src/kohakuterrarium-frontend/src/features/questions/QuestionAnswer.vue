@@ -50,7 +50,12 @@ const emit = defineEmits(["answer", "open"])
 
 const { t } = useI18n()
 const { guard } = useSettledTap()
-const shownOf = (option) => (props.pictures ? allShown(props.spec).filter((item) => item.option === String(option.id)) : [])
+const shownOf = (option) =>
+  props.pictures
+    ? allShown(props.spec)
+        .filter((item) => item.option === String(option.id))
+        .map((item) => ({ ...item, pick: "" }))
+    : []
 const text = ref(typedAnswer(props.id))
 const remarks = computed(() => remarksOf(props.id).map(({ place, text }) => ({ place, text })))
 

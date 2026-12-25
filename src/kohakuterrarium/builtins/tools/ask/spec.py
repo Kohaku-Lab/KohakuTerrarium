@@ -76,9 +76,19 @@ _GIT_WORDS = re.compile(
 def left_out(args: dict[str, Any]) -> str:
     """What the asker may have forgotten in the work it hands in, "" for nothing.
 
-    It shows a diff or speaks of a commit, a merge or a push, and lists no command.
+    It shows a diff or speaks of a commit, a merge or a push, and lists no command, or
+    its options seem to be a yes and a no.
     """
     show, options = _entries(args.get("show")), _entries(args.get("options"))
+    if options and not args.get("then"):
+        own = any(isinstance(one, dict) and one.get("show") for one in options)
+        if args.get("yes") or (show and not own):
+            return (
+                "Not shown yet: with `options` the card has no Yes. If they say to do "
+                "it or to change it first, ask again without them, with `yes` and "
+                "`then`: Yes, No and room for changes are on the card. If they are "
+                "versions to pick from, ask again as it is."
+            )
     handed_in = args.get("yes") and not options
     if not handed_in or _entries(args.get("then")):
         return ""
@@ -106,7 +116,10 @@ async def _spec(
     options = await _options(args.get("options"), shelf, question_id)
     then = _calls(args.get("then"), shelf)
     if then and options:
-        raise ValueError("`then` runs after a yes, and picking an option is no yes")
+        raise ValueError(
+            "`then` runs after a yes, and picking an option is no yes. If the options "
+            "say to do it or not, leave them out: the card has Yes and No"
+        )
     spec: dict[str, Any] = {
         "question_id": question_id,
         "number": number,

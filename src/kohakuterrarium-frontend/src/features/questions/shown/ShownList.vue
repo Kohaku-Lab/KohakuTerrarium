@@ -4,15 +4,15 @@
       <figure v-if="pictured(item)" class="m-0 min-w-0" :class="isOut(item) ? 'is-out' : ''">
         <button type="button" class="kt-shown-picture kt-v2-line" :title="shownName(item)" :data-test="`question-show-${item.key}`" @click="$emit('open', item)"><img :src="item.url" :alt="shownName(item)" loading="lazy" @error="broken = [...broken, item.key]" /></button>
         <figcaption v-if="pictures > 1" class="flex items-center gap-1 kt-text-caption text-warm-500">
-          <span class="min-w-0 flex-1 truncate" :title="shownName(item)">{{ baseName(shownName(item)) }}</span
+          <span class="min-w-0 flex-1 truncate" :title="shownName(item)">{{ item.pick || baseName(shownName(item)) }}</span
           ><LeaveOut v-if="version && !item.option" :version="version" :place="shownName(item)" />
         </figcaption>
       </figure>
       <div v-else class="kt-shown-line flex items-center gap-1 min-w-0" :class="isOut(item) ? 'is-out' : ''">
         <component :is="item.kind === 'link' ? 'a' : 'button'" :type="item.kind === 'link' ? undefined : 'button'" :href="item.kind === 'link' ? item.url : undefined" :target="item.kind === 'link' ? '_blank' : undefined" rel="noopener noreferrer" class="kt-shown-row kt-v2-line" :data-test="`question-show-${item.key}`" @click="item.kind === 'link' || $emit('open', item)">
           <span class="shrink-0 text-warm-500" :class="shownIcon(item)" />
-          <span class="min-w-0 truncate" :class="item.kind === 'file' ? 'font-mono' : 'flex-1'" :title="shownName(item)">{{ item.path ? baseName(item.name) : shownName(item) }}</span>
-          <span v-if="item.kind === 'file'" class="kt-shown-folder truncate kt-text-caption text-warm-500" :title="item.name">{{ item.files ? t("question.files", { n: item.files }) : item.path ? folderOf(item.name) : "" }}</span>
+          <span class="min-w-0 truncate" :class="item.kind === 'file' ? (item.pick ? '' : 'font-mono') : 'flex-1'" :title="shownName(item)">{{ shownLabel(item) }}</span>
+          <span v-if="item.kind === 'file'" class="kt-shown-folder truncate kt-text-caption text-warm-500" :title="item.name">{{ item.files ? t("question.files", { n: item.files }) : item.pick ? baseName(item.name) : item.path ? folderOf(item.name) : "" }}</span>
           <span v-if="item.kind === 'pearl'" class="shrink-0 kt-text-caption text-warm-500">{{ t("pearl.version", { n: item.number }) }}</span>
           <span class="shrink-0 text-warm-400" :class="item.kind === 'link' ? 'i-carbon-launch' : 'i-carbon-chevron-right'" />
         </component>
@@ -25,7 +25,7 @@
 <script setup>
 import { computed, ref } from "vue"
 
-import { shownIcon, shownKind, shownName } from "@/features/questions/model"
+import { shownIcon, shownKind, shownLabel, shownName } from "@/features/questions/model"
 import { hasRemark } from "@/features/questions/remarks"
 import LeaveOut from "@/features/questions/shown/LeaveOut.vue"
 import { baseName } from "@/features/session/model/workspace/languageOf"

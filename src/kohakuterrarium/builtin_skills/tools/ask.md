@@ -1,22 +1,22 @@
 ---
 name: ask
-description: "Hand in finished work for the user's yes, or ask a question or a choice. Use it when the next step is theirs to decide. Not for a teammate - use send_channel."
+description: "Put finished work, versions to pick from or a question to the user. Use it when you would end by waiting for their word. Not for a teammate - use send_channel."
 category: builtin
 tags: [interaction]
 ---
 
 # ask
 
-A card for the user, who presses a button or answers.
+A card for the user, with Yes, No and room for changes.
 
 ## Arguments
 
 | Arg | Type | Req | Description |
 | --- | --- | --- | --- |
 | title | string | no | What the user decides, as a question |
-| text | string | no | For a reader new to it: what was wrong or wanted, what is new, what is uncertain |
+| text | string | no | For a reader new to it: what was wanted, what is new, what is uncertain |
 | show | array | no | Files, pearl ids, links, `git diff main` |
-| options | array | no | Alternatives `{name, note?, show?}`, not yes and no |
+| options | array | no | Versions to pick from, `{name, note?, show?}`, not yes and no |
 | wait | boolean | no | `true`: the result is the answer |
 | yes | string | no | What a yes does, in plain words |
 | then | array | no | Up to 10 calls you make after a yes, exact |

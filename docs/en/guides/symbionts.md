@@ -82,7 +82,7 @@ An agent outside KT hears you only while something of it listens, so `kt-link jo
 
 `kt-link leave`, or taking the agent out, removes it again and leaves your other settings as they
 are. `kt-link join ... --no-wake` sets nothing up. A `claude -p` run that joined stays open until
-it leaves, because it listens.
+it leaves, because it listens. While it works, it reads what you wrote at its next `kt-link` command.
 
 The page, the phone and ktui say how it is now: "waiting for messages", "busy since 14:02" (it
 was given something and listens again afterwards) or "not listening since 14:02". When you wrote

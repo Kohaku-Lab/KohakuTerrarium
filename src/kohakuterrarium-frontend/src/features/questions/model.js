@@ -6,6 +6,7 @@
 
 import { isOpenQuestion } from "@/features/chat/widgets/widgetModel"
 import { fileKind } from "@/features/session/model/files/fileKind"
+import { baseName } from "@/features/session/model/workspace/languageOf"
 
 /** Whether `message` was put with `ask`. */
 export const isAsked = (message) => !!message?.payload?.question_id
@@ -53,14 +54,22 @@ export const shownIcon = (item) => ICONS[shownKind(item)] || "i-carbon-document"
 
 export const shownName = (item) => item.title || item.name || item.url || ""
 
-/** Every thing to look at: those of the question, then those of its options, each once by key. */
+/** What a thing is called in a list or a tab: the option it belongs to, or its file. */
+export const shownLabel = (item) => item.pick || (item.path ? baseName(item.name) : shownName(item))
+
+/**
+ * Every thing to look at: those of the question, then those of its options, each once by
+ * key. `pick` names the option, with the file where an option has several.
+ */
 export function allShown(spec) {
-  const of = (items, option = "") =>
-    (items || []).map((item, i) => ({ ...item, key: `${option && `${option}.`}${i}`, option }))
-  return [
-    ...of(spec.show),
-    ...(spec.options || []).flatMap((option) => of(option.show, String(option.id))),
-  ]
+  const of = (items, option) =>
+    (items || []).map((item, i) => ({
+      ...item,
+      key: option ? `${option.id}.${i}` : `${i}`,
+      option: option ? String(option.id) : "",
+      pick: option && [option.label, ...(items.length > 1 ? [shownLabel(item)] : [])].join(" · "),
+    }))
+  return [...of(spec.show), ...(spec.options || []).flatMap((option) => of(option.show, option))]
 }
 
 /** The same thing in the version before `message`, when its content is another one. */

@@ -111,8 +111,10 @@ async def _item(text: str, shelf: Shelf, question_id: str) -> dict[str, Any]:
         except (OSError, ValueError):
             pass
     if not found:
+        folder = str(getattr(context, "working_dir", None) or "")
+        begins = f". Paths, those of commands too, begin in {folder}" if folder else ""
         raise ValueError(
-            f"`show` has no file, pearl or link {text!r}; a branch is shown by "
+            f"`show` has no file, pearl or link {text!r}{begins}. A branch is shown by "
             "`git diff main`"
         )
     guard = getattr(context, "path_guard", None)
