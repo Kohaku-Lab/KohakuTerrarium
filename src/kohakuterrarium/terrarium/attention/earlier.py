@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any
 from kohakuterrarium.core.channel import plain_text
 from kohakuterrarium.core.events import LATER
 from kohakuterrarium.modules.trigger.channel import ChannelTrigger
+from kohakuterrarium.session.history.speaker import USER_NAMES
 from kohakuterrarium.terrarium.attention.named import EVERYBODY, names_in
 from kohakuterrarium.terrarium.attention.rule import ALL
 from kohakuterrarium.terrarium.creature.naming import record_key
@@ -138,7 +139,7 @@ def _open_to(
     ids = {creature.creature_id, *creature.former_ids}
     names = _names_of(creature)
     members = [one for one in engine._creatures.values() if one is not creature]
-    others = set().union(
+    others = set(USER_NAMES).union(
         *(_names_of(one) for one in members if one.graph_id == creature.graph_id)
     )
     left = creature.left_channels.get(channel, 0)
