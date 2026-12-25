@@ -9,7 +9,7 @@ from urllib.parse import quote
 
 from kohakuterrarium.builtins.ktui.format import age, one_line
 from kohakuterrarium.builtins.ktui.said_search import Look, SavedEntry
-from kohakuterrarium.builtins.ktui.servers import client_of, refusal
+from kohakuterrarium.builtins.ktui.servers import client_of, refusal, said_below
 from kohakuterrarium.builtins.ktui.words import many, say
 from kohakuterrarium.session.machines.holder import HOST_NODE
 from kohakuterrarium.session.run_state import STOP_AWAY, STOP_COMING, STOP_ELSEWHERE
@@ -110,7 +110,14 @@ def entry_of(row: Row) -> SavedEntry:
     asks = len(row.get("questions") or ())
     waits = many(asks, "{n} for you to decide", "{n} for you to decide") if asks else ""
     turns = turns if shown else say("nothing said yet")
-    said = (waits, _open_in(row), who, turns, _where(row))
+    said = (
+        waits,
+        one_line(said_below(row), 60),
+        _open_in(row),
+        who,
+        turns,
+        _where(row),
+    )
     keys = ("title", "summary", "preview", "last_user", "last_reply")
     words = (*(row.get(key) for key in keys), row.get("config_path"), row.get("pwd"))
     entry = SavedEntry(

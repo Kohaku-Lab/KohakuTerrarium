@@ -118,7 +118,14 @@ def _entry(row: Row, seconds: float, known: CurrentEntries) -> SavedEntry:
     who = saved.terrarium_name or ", ".join(agents[:3])
     turns = many(saved.turn_count, "{n} turn", "{n} turns")
     turns = turns if about else say("nothing said yet")
-    said = (to_decide(parts), _open_in(row), who, turns, where)
+    said = (
+        to_decide(parts),
+        one_line(saved.below, 60),
+        _open_in(row),
+        who,
+        turns,
+        where,
+    )
     if saved.damage:
         said = (say(ROWS[saved.damage]), who, where)
     return SavedEntry(

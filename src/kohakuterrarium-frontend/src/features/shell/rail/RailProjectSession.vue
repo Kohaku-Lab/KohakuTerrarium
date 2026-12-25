@@ -1,6 +1,6 @@
 <template>
   <div :data-test="`project-session-${session.name}`" :draggable="!editingName" @click.self="open" @contextmenu="onContextMenu">
-    <button type="button" class="w-full flex items-center gap-2 pl-3 pr-3 py-1 text-left hover:bg-warm-300/50 dark:hover:bg-warm-700/50 disabled:cursor-wait" :class="busy ? 'opacity-70' : ''" :disabled="busy" :title="row.damage ? `${row.label}\n${t(`history.damage.${row.damage}`)}` : row.label" @click="open">
+    <button type="button" class="w-full flex items-center gap-2 pl-3 pr-3 py-1 text-left hover:bg-warm-300/50 dark:hover:bg-warm-700/50 disabled:cursor-wait" :class="busy ? 'opacity-70' : ''" :disabled="busy" :title="[row.label, row.damage ? t(`history.damage.${row.damage}`) : recentUnder(row)].filter(Boolean).join('\n')" @click="open">
       <span v-if="row.damage" class="i-carbon-warning-alt shrink-0 kt-text-micro" :class="row.damage === 'unreadable' ? 'text-coral' : 'text-amber'" data-test="project-session-damaged" />
       <span v-else class="w-1.5 h-1.5 rounded-full shrink-0 bg-warm-400" />
       <InlineName defer-click class="flex-1 min-w-0 truncate kt-text-body" :class="hidden ? 'text-warm-500 italic' : 'text-warm-700 dark:text-warm-300'" :value="row.label" :rename="sessionTitle.rename" @activate="open" @editing="editingName = $event" />
@@ -29,6 +29,7 @@ import InlineName from "@/design/InlineName.vue"
 import { historyRow, knownBy, resumeNode, whenLabel } from "@/features/history/list/historyRows"
 import { MARKS } from "@/features/history/list/markEntries"
 import { openSaved } from "@/features/history/list/openSaved"
+import { recentUnder } from "@/features/lab/model/recentRow"
 import { sessionMenuItems } from "@/features/shell/rail/sessionMenu"
 import { contextMenuAnchor, useFloatingMenu } from "@/design/menu/useFloatingMenu"
 import { namesOf, useSessionMarksStore } from "@/features/shell/store/sessionMarks"
