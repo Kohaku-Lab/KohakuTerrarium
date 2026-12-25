@@ -5,6 +5,7 @@ Native tool-call formats use the corresponding registered tools.
 """
 
 import asyncio
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -15,6 +16,7 @@ from kohakuterrarium.builtin_skills import (
     read_skill_body,
 )
 from kohakuterrarium.commands.base import BaseCommand, CommandResult, parse_command_args
+from kohakuterrarium.core.jobs.ending import ending_of
 from kohakuterrarium.core.tools.output import render_content_text
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.modules.tool.identity import takes_builtin_doc
@@ -71,17 +73,8 @@ class ReadCommand(BaseCommand):
                 output_lines = output_lines[:lines]
             output = "\n".join(output_lines)
 
-        if result.error:
-            content = f"## Job {job_id} (error)\n\nError: {result.error}\n\n"
-            if output:
-                content += f"Output:\n```\n{output}\n```"
-        else:
-            content = f"## Job {job_id} Output\n\n```\n{output}\n```"
-
-            if result.exit_code is not None:
-                content += f"\n\nExit code: {result.exit_code}"
-
-        return CommandResult(content=content)
+        ending = replace(ending_of(job_id, result), output=output)
+        return CommandResult(content=ending.block())
 
 
 class InfoCommand(BaseCommand):
@@ -193,6 +186,11 @@ def _get_job_result(context: Any, job_id: str):
     if job_store is not None and hasattr(job_store, "get_result"):
         return job_store.get_result(job_id)
     return None
+
+
+def _ended(context: Any, job_id: str) -> CommandResult:
+    ending = ending_of(job_id, _get_job_result(context, job_id))
+    return CommandResult(content=ending.block())
 
 
 def _format_skill_for_info(doc: "SkillDoc", body: str) -> str:
@@ -344,14 +342,7 @@ class WaitCommand(BaseCommand):
 
         # Avoid polling jobs that already reached a terminal state.
         if status.is_complete:
-            result = _get_job_result(context, job_id)
-            if result:
-                if result.error:
-                    return CommandResult(content=f"## {job_id} - ERROR\n{result.error}")
-                return CommandResult(
-                    content=f"## {job_id} - DONE\n{render_content_text(result.output)}"
-                )
-            return CommandResult(content=f"## {job_id} - DONE (no output)")
+            return _ended(context, job_id)
 
         try:
             elapsed = 0.0
@@ -362,20 +353,7 @@ class WaitCommand(BaseCommand):
 
                 status = context.job_store.get_status(job_id)
                 if status and status.is_complete:
-                    result = (
-                        context.get_job_result(job_id)
-                        if hasattr(context, "get_job_result")
-                        else context.job_store.get_result(job_id)
-                    )
-                    if result:
-                        if result.error:
-                            return CommandResult(
-                                content=f"## {job_id} - ERROR\n{result.error}"
-                            )
-                        return CommandResult(
-                            content=f"## {job_id} - DONE\n{render_content_text(result.output)}"
-                        )
-                    return CommandResult(content=f"## {job_id} - DONE (no output)")
+                    return _ended(context, job_id)
 
             return CommandResult(
                 content=f"## {job_id} - TIMEOUT\nJob still running after {timeout}s"

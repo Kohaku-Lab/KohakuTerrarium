@@ -9,7 +9,7 @@ const THEME_COLORS = unoConfig.theme.colors
 const SHARED_CSS = [
   "src/features/chat/message/row/conversation-message.css",
   "src/features/chat/message/row/chat-transcript-section.css",
-  "src/features/chat/panel/chat-panel.css",
+  "src/features/chat/composer/composer-look.css",
   "src/features/chat/composer/chat-composer.css",
 ]
 

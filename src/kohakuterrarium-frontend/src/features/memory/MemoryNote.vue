@@ -1,5 +1,5 @@
 <template>
-  <div class="rounded-md kt-v2-line border px-2 py-1.5" :data-note="note.name" :data-where="note.where">
+  <div ref="box" class="rounded-md kt-v2-line border px-2 py-1.5" :data-note="note.name" :data-where="note.where">
     <div class="flex items-center gap-1.5">
       <span class="min-w-0 font-mono kt-text-body text-iolite dark:text-iolite-light truncate" :title="note.name">{{ note.name }}</span>
       <span v-if="note.secret" class="shrink-0 i-carbon-warning-alt kt-text-body text-amber-shadow dark:text-amber-light" :title="t(`memory.secret.${note.secret}`)" :aria-label="t(`memory.secret.${note.secret}`)" role="img" data-test="memory-secret" />
@@ -12,7 +12,10 @@
         <button class="shrink-0 p-0.5 text-warm-400 hover:text-coral" :title="t('memory.delete')" :aria-label="t('memory.delete')" data-test="memory-delete" @click="remove(note)"><span class="block i-carbon-trash-can" /></button>
       </template>
     </div>
-    <div v-if="facts" class="kt-text-micro text-warm-400 break-words" data-test="memory-facts">{{ facts }}</div>
+    <div v-if="facts || note.earlier" class="kt-text-micro text-warm-400 break-words">
+      <span data-test="memory-facts">{{ facts }}</span>
+      <button v-if="note.earlier && !editing" class="ml-2 text-iolite dark:text-iolite-light hover:underline" :class="before && 'underline'" :aria-expanded="before" data-test="memory-earlier" @click="before = !before">{{ t("memory.earlier") }}</button>
+    </div>
     <template v-if="editing">
       <textarea ref="field" v-model="draft" :rows="rows" :aria-label="note.name" class="kt-memory-field mt-1" @keydown.ctrl.enter.prevent="save()" @keydown.meta.enter.prevent="save()" @keydown.esc.stop.prevent="stop" />
       <MemoryConflict v-if="newer" :note="newer" @mine="save(newer)" @theirs="stop" />
@@ -25,6 +28,7 @@
       <div class="mt-0.5 kt-text-body text-warm-600 dark:text-warm-300 whitespace-pre-wrap break-words" :class="long && !all ? 'line-clamp-6' : ''">{{ note.text }}</div>
       <button v-if="long" class="mt-0.5 kt-text-micro text-iolite dark:text-iolite-light hover:underline" @click="all = !all">{{ all ? t("memory.less") : t("memory.more") }}</button>
       <MemoryConflict v-if="newer" :note="newer" :exists="newer.where !== note.where" @mine="again(newer)" @theirs="newer = null" />
+      <EarlierTexts v-if="before" :key="note.change_id" :now="note.text" :read="() => readEarlier(note)" @take="takeBack($event, note)" />
     </template>
   </div>
 </template>
@@ -33,15 +37,17 @@
 import { computed, nextTick, ref } from "vue"
 
 import { authorName } from "@/features/memory/author"
+import EarlierTexts from "@/features/memory/EarlierTexts.vue"
 import MemoryConflict from "@/features/memory/MemoryConflict.vue"
 import { useV2T } from "@/features/session/model/v2Strings"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { relativeTime } from "@/platform/time/relativeTime"
 
-/** One note; `write` saves it and answers with the newer note that stopped it. `canShare` with the team, `canKeep` for later sessions. */
+/** One note; `write` saves it and answers with the newer note that stopped it, `readEarlier` has what it said before. `canShare` with the team, `canKeep` for later sessions. */
 const props = defineProps({
   note: { type: Object, required: true },
   write: { type: Function, required: true },
+  readEarlier: { type: Function, required: true },
   canShare: { type: Boolean, default: false },
   canKeep: { type: Boolean, default: false },
 })
@@ -63,6 +69,9 @@ const base = ref("")
 const rows = ref(3)
 const newer = ref(null)
 const field = ref(null)
+const box = ref(null)
+// Whether what it said before is shown.
+const before = ref(false)
 
 async function edit() {
   draft.value = props.note.text
@@ -71,8 +80,10 @@ async function edit() {
   newer.value = null
   editing.value = true
   await nextTick()
+  box.value?.scrollIntoView?.({ block: "nearest" })
   field.value?.focus()
 }
+defineExpose({ edit })
 
 function stop() {
   editing.value = false
@@ -98,6 +109,12 @@ async function remove(seen) {
   again = remove
   const { name, change_id: base, where } = seen
   newer.value = (await props.write({ name, text: null, base, where })) || null
+}
+
+async function takeBack(old, seen) {
+  again = (over) => takeBack(old, over)
+  const { name, where } = props.note
+  newer.value = (await props.write({ name, text: old.text, base: seen.change_id, where })) || null
 }
 
 async function move(where, seen) {

@@ -58,15 +58,16 @@ class PluginManager(
         self._on_hook_timing: Callable[[str, str, float, bool], None] | None = None
         # Fired after an enable/disable that changes which plugins are active.
         self._on_selection_change: Callable[[], None] | None = None
-        self._on_failure: Callable[[str, str, str], None] | None = None
+        self._on_failure: Callable[..., None] | None = None
         # (plugin, hook) -> what it said, and which of them the observer knows.
         self._failures: dict[tuple[str, str], str] = {}
         self._told: set[tuple[str, str]] = set()
 
-    def set_failure_callback(self, cb: Callable[[str, str, str], None] | None) -> None:
+    def set_failure_callback(self, cb: Callable[..., None] | None) -> None:
         """Attach an observer receiving plugin, hook and error, once for each hook.
 
-        It hears at once of the hooks that failed before.
+        It hears at once of the hooks that failed before. A call that a guard could
+        not check is told each time, with the name of the tool as a fourth value.
         """
         self._on_failure = cb
         self._tell_failures()
@@ -77,12 +78,27 @@ class PluginManager(
                 self._told.add(failed)
                 self._on_failure(*failed, said)
 
-    def note_failure(self, plugin: str, hook: str, said: str) -> None:
-        """Tell the observer that ``hook`` of ``plugin`` failed, the first time only."""
+    def note_failure(
+        self, plugin: str, hook: str, said: str, unchecked: str | None = None
+    ) -> None:
+        """Tell the observer that ``hook`` of ``plugin`` failed, the first time only.
+
+        ``unchecked`` is the tool whose call went on without its check; that is told
+        every time.
+        """
+        if unchecked is not None and self._on_failure is not None:
+            self._on_failure(plugin, hook, said, unchecked)
+            return
         self._failures.setdefault((plugin, hook), said)
         self._tell_failures()
 
-    def hook_failed(self, plugin: BasePlugin, hook: str, error: Exception) -> None:
+    def hook_failed(
+        self,
+        plugin: BasePlugin,
+        hook: str,
+        error: Exception,
+        unchecked: str | None = None,
+    ) -> None:
         """Log what a hook raised, the first time with its place, and tell the observer."""
         name = getattr(plugin, "name", "?")
         said = str(error) or type(error).__name__
@@ -93,13 +109,13 @@ class PluginManager(
             error=said,
             exc_info=None if (name, hook) in self._failures else error,
         )
-        if isinstance(error, ComputerRefusedError) and error.code in (
-            GONE,
-            NO_DRIVE,
-        ):
+        out_of_reach = isinstance(error, ComputerRefusedError) and (
+            error.code in (GONE, NO_DRIVE)
+        )
+        if out_of_reach and unchecked is None:
             # Whoever saves the session already says that its file is out of reach.
             return
-        self.note_failure(name, hook, said)
+        self.note_failure(name, hook, said, unchecked)
 
     def set_hook_timing_callback(
         self, cb: Callable[[str, str, float, bool], None] | None
@@ -240,6 +256,7 @@ class PluginManager(
                 "schema": self.ask(p, "option_schema") or {},
                 "options": self.ask(p, "get_options") or {},
                 "standing": self.ask(p, "standing") or "",
+                "gaps": list(self.ask(p, "gaps") or ()),
             }
             for p in self._plugins
         ]
@@ -287,10 +304,17 @@ class PluginManager(
             self.hook_failed(plugin, hook, e)
             return default
 
-    def collect_runtime_services(self, context: Any) -> dict[str, Any]:
-        """Collect optional per-call services from active plugins."""
+    def collect_runtime_services(
+        self, context: Any, *, joining: bool | None = None
+    ) -> dict[str, Any]:
+        """Collect optional per-call services from active plugins.
+
+        ``joining`` takes only those of plugins that do, or do not, join services.
+        """
         services: dict[str, Any] = {}
         for plugin in self._applicable_plugins():
+            if joining is not None and bool(plugin.joins_services) != joining:
+                continue
             services.update(self.ask(plugin, "runtime_services", context) or {})
         return services
 
@@ -441,7 +465,10 @@ class PluginManager(
             if may_block and isinstance(e, PluginBlockError):
                 blocked = True
                 raise
-            self.hook_failed(plugin, hook, e)
+            guard = hook == "pre_tool_execute" and plugin.guards_calls
+            self.hook_failed(
+                plugin, hook, e, kwargs.get("tool_name", "") if guard else None
+            )
             return None
         finally:
             self._emit_hook_timing(hook, plugin, start, blocked)

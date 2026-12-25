@@ -20,7 +20,7 @@ from typing import Any, NamedTuple
 
 from kohakuterrarium.session.errors import SessionNotReadyError
 from kohakuterrarium.session.files import lasting_path
-from kohakuterrarium.session.machines import MIRROR_FOLDER, workers_of
+from kohakuterrarium.session.machines.holder import MIRROR_FOLDER, workers_of
 from kohakuterrarium.session.readonly.conversation import said_with
 from kohakuterrarium.session.readonly.view import SessionReadView
 from kohakuterrarium.session.repair.check import is_damaged

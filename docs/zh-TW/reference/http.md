@@ -220,14 +220,14 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 
 | 路由 | 作用 |
 |---|---|
-| `GET /api/setup` | 設定畫面要顯示的內容；第一個工作階段回答之前、也沒有延後設定時 `fresh` 為真，`logins` 列出 KT 正在讀取的其他應用程式的登入，`practice` 是練習資料夾。無權設定的人只會得到 `{audience: "guest", reason, needed, texts}`，`reason` 為 `not_ready`、`admin_first`、`admin_token` 或 `sign_in`，不含任何主機資訊。不需登入即可讀取。 |
+| `GET /api/setup` | 設定畫面要顯示的內容；第一個工作階段回答之前、也沒有延後設定時 `fresh` 為真，`logins` 列出 KT 正在讀取的其他應用程式的登入，`practice` 是練習資料夾，`lessons_over` 表示使用者已經上完課。無權設定的人只會得到 `{audience: "guest", reason, needed, texts}`，`reason` 為 `not_ready`、`admin_first`、`admin_token` 或 `sign_in`，不含任何主機資訊。不需登入即可讀取。 |
 | `POST /api/setup/detect` | 在主機上尋找登入、key 與模型伺服器，再回傳同樣的內容。 |
 | `POST /api/setup/connect` | 檢查一個選擇，模型回答之後才儲存。內容：`{kind, provider?, key?, base_url?, model?, api?, same_computer?}`。指定另一個應用程式的登入，就是允許 KT 讀取它。以 JSON 行串流：`attempt`、`ping`、`notice`、`check`、`sign_in`、`note`，最後是 `models`、`problem` 或 `done`。關閉連線即取消。 |
 | `POST /api/setup/code` | 交出登入頁面顯示的代碼：`{attempt, code}`。 |
 | `POST /api/setup/approvals` | 生物改東西之前是否先詢問：`{choice}` 為 `ask` 或 `free`。`free` 對正在執行的生物也生效。 |
 | `POST /api/setup/start` | 準備第一隻生物：`{choice}` 為 `ready` 或 `own`；不填就用設定時連接的那隻。回傳 `{creature, folder, message}`。 |
 | `GET /api/setup/tutorial` | 練習用的工作階段與目前這一課：`{available, session_id, creature_id, demo, lesson, after, texts}`。 |
-| `POST /api/setup/tutorial` | 教學的一步：`{action, demo?, lesson?}`。`start` 開啟練習的工作階段，`act` 做這一課的動作，`done` 標記 `lesson` 完成，`next` 到下一課，`leave` 結束，`remove` 刪除練習資料夾。回傳同樣的內容；`act` 之後 `todo` 是 `{session_id, send, open, card}`：要送給生物的訊息，或要顯示的東西，`card` 為 `{title, lines}`。 |
+| `POST /api/setup/tutorial` | 教學的一步：`{action, demo?, lesson?}`。`start` 開啟練習的工作階段，`act` 做這一課的動作，`done` 標記 `lesson` 完成，`next` 到下一課，`leave` 結束（之後開始下一個工作階段時，練習的工作階段會結束，那次回應裡的 `put_away` 是它的 id；重新啟動後也不會再回來，但留在歷史裡），`remove` 刪除練習資料夾。回傳同樣的內容；`act` 之後 `todo` 是 `{session_id, send, open, card}`：要送給生物的訊息，或要顯示的東西，`card` 為 `{title, lines}`。 |
 | `POST /api/setup/answered` | 第一個問題已得到回答。 |
 | `POST /api/setup/dismiss`、`POST /api/setup/reopen` | 停止或重新提供設定。 |
 | `POST /api/setup/withdraw` | 不再使用另一個程式的登入：`{source}`。 |
@@ -261,6 +261,8 @@ Query 參數：
 | `creature` | str |（無）| 只列有這個名字的生物的工作階段。 |
 | `gems` | bool | `true` | `false` 會略過 Gems 自己住的工作階段。 |
 | `refresh` | bool | `false` | 強制重建索引。 |
+| `hidden` | bool | `true` | `false` 會略過使用者隱藏、而且沒有在執行也沒有在提問的工作階段。 |
+| `pinned_first` | bool | `false` | 釘選的工作階段排在前面，其中的順序照要求的排序。 |
 | `project` | str | （無） | 只列這個專案 id 的工作階段（見 [專案](#專案-projects)）；`none` = 沒有工作資料夾的工作階段。 |
 
 Response：
@@ -289,6 +291,14 @@ Side effect：索引在第一次請求或 30 秒過後會重建。
 或 `null`。啟用多使用者驗證時，列表只讀取目前使用者自己的工作階段目錄。
 
 有 `search` 時，回應帶有 `unread`：還有幾個工作階段說過的話沒有讀過；用 `read=true` 再問，直到它是 0。因為說過的話而找到的列帶有 `said`：`{"text", "agent", "turn"}`，也就是那個地方，否則是 `null`。
+
+`hidden=false` 時，回應帶有 `hidden`：因此略過了幾個工作階段。
+
+### `GET`、`PUT /api/sessions/marks`
+
+目前使用者釘選與隱藏的工作階段，以名稱表示：`{"pinned": [str, ...], "hidden": [str, ...]}`。兩者都回傳它。
+
+- `PUT` 的 Body：`{"names": [str, ...], "pinned": bool, "hidden": bool}`。只會改變有送出的欄位。分布在多台機器上的工作階段，要給出所有部分的名稱。
 
 ### `GET /api/sessions/choices`
 
@@ -323,7 +333,7 @@ Gems 自己住的工作階段是 `{"kind": "gem", "id"}`，其他是 `null`；`G
 `started_at`、`ended_at`、`creature`，以及正在執行的工具或子代理名稱 `job`，沒有時為
 `null`；狀態不明時整個為 `null`）、`waiting`（正在等使用者回答的生物名稱）與 `asks`（各自的問題：
 `creature`、`id`、`tool` 與 `subagent`（不是工具核准時為空），以及 `text`，即呼叫或問題的第一行，
-最多 200 個字元）。所列是該生物最早的一個未答問題，`count` 是它未答問題的總數。
+最多 200 個字元；呼叫有檔案、生物或頻道的名稱時，寫在 `args`，每項 `{name, value}`）。所列是該生物最早的一個未答問題，`count` 是它未答問題的總數。
 
 加上 `?since=<mark>` 時，回答是 `{"mark", "whole", "rows", "gone"}`：帶有該 `mark` 的那次回答之後有變化的列，以及已經不在的每一列的 `id`。`mark` 為空或無法辨識時是完整清單（`whole` 為真）。`?told=true` 供剛從 `/ws/changes` 得知變化的一方使用：清單可以和那則通知一樣新。
 
@@ -475,7 +485,7 @@ Side effect：未建索引的事件會索引起來 (冪等)；代理執行中會
 
 #### `GET` / `PUT /api/sessions/{session_id}/creatures/{creature_id}/memory`
 
-生物記憶裡的筆記，新的在前：`{"notes": [{"name", "text", "where", "by", "at", "change_id", "secret", "after_web"}]}`。`by` 是 `creature`、`user`，或舊工作階段留下的 `earlier`；團隊與保留的筆記還可能是 `creature:<name>`，保留的檔案被手動編輯過則是 `outside`；`secret` 是 `masked`（金鑰已被遮住）或 `maybe`（文字裡可能有密碼），`after_web` 表示寫下它之前讀過網路內容。`where` 是 `session`、`team` 或 `kept`。筆記之外，`kept` 說明誰共用保留的筆記、放在哪個資料夾：`{"kind": "project" | "creature" | "folder", "name", "path", "unread", "former"}`，不能保留時為 `null`。`unread` 是讀不了的檔名，`former`（`[{"name", "folder", "notes"}]`）是旁邊資料夾已經不在的專案（只在這個專案沒有保留的筆記時），`POST .../memory/take-over` 帶 `{"folder"}` 就接過它的筆記；`team` 為 true 表示圖裡有其他生物會看到團隊筆記。
+生物記憶裡的筆記，新的在前：`{"notes": [{"name", "text", "where", "by", "at", "change_id", "secret", "after_web", "earlier"}]}`。`by` 是 `creature`、`user`，或舊工作階段留下的 `earlier`；團隊與保留的筆記還可能是 `creature:<name>`，保留的檔案被手動編輯過則是 `outside`；`secret` 是 `masked`（金鑰已被遮住）或 `maybe`（文字裡可能有密碼），`after_web` 表示寫下它之前讀過網路內容。`where` 是 `session`、`team` 或 `kept`。筆記之外，`kept` 說明誰共用保留的筆記、放在哪個資料夾：`{"kind": "project" | "creature" | "folder", "name", "path", "unread", "former"}`，不能保留時為 `null`。`unread` 是讀不了的檔名，`former`（`[{"name", "folder", "notes"}]`）是旁邊資料夾已經不在的專案（只在這個專案沒有保留的筆記時），`POST .../memory/take-over` 帶 `{"folder"}` 就接過它的筆記；`team` 為 true 表示圖裡有其他生物會看到團隊筆記。`earlier` 為 true 表示筆記以前寫過別的內容，`gone`（`[{"name", "where", "by", "at"}]`）是已刪除的筆記；`GET .../memory/earlier?name=&where=` 取得兩者以前的內容，新的在前：`{"texts": [...]}`。`PUT` 的回答裡，`stale`（`[{"words", "name", "where"}]`）是還寫著被換掉內容的其他筆記。
 
 `PUT` 接受 `{"name", "text", "base", "where"}` 並回傳筆記；工作階段的筆記以 `"where": "team"` 或 `"kept"` 儲存就會移過去；`text: null` 刪除該筆記。帶上 `base`（你編輯的那一版的 `change_id`，新筆記用 `""`）時，若筆記在那之後改過就不動它，並放在 `conflict` 回傳；不帶則一律儲存。不能用的名字回 400。`GET` / `PATCH .../scratchpad` 仍以 `{key: value}` 的形式可用。
 

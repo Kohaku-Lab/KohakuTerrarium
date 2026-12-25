@@ -185,7 +185,8 @@ class TestLink:
             diff = agent.folder / "fix.diff"
             diff.write_text("+ one\n")
             fix = ("ask", "user", "The fix is ready", "--show", "fix.diff")
-            code, said = await agent.run(*fix, "--yes", "I merge it")
+            merge = ("--yes", "I merge it", "--then", "git merge login-fix")
+            code, said = await agent.run(*fix, *merge)
             fix_id = re.search(r"q_[0-9a-f]{6}", said)[0]
             assert code == 0
             [asked] = await questions()
@@ -194,6 +195,7 @@ class TestLink:
                 await http.get(f"/{graph_id}/creatures/{guest_id}/history")
             ).json()
             [card] = history["questions"]
+            assert "git merge login-fix" in card["payload"]["prompt"]
             copy = await http.get(url + card["payload"]["show"][0]["url"])
             assert copy.content.split() == [b"+", b"one"]
             remark = {"place": "fix.diff:1", "text": "say why"}
@@ -326,7 +328,7 @@ class TestLink:
             await agent.run("ask", "user", "And now?")
             assert [asked["text"] for asked in await questions()] == ["And now?"]
             await wait_until(lambda: again.agent.presence()["waiting"], interval=0.05)
-            assert (await user("remove", "claude"))[1] == "claude is out.\n"
+            assert (await user("remove", "claude"))[1] == "claude is removed.\n"
             out, _ = await asyncio.wait_for(stand_in.communicate(), 60)
             assert stand_in.returncode == 1
             assert json.loads(settings.read_text()) == {

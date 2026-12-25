@@ -20,6 +20,8 @@ from kohakuterrarium.terrarium.service.node.stream import NodePort
 
 ANSWER_S = 3.0
 KEPT = 20
+SESSION = "session/"
+SESSIONS_KEPT = 5
 _numbers = itertools.count(1)
 
 
@@ -75,6 +77,8 @@ class Pages:
     def __init__(self) -> None:
         self._open: list[Page] = []
         self._guides: OrderedDict[str, Guide] = OrderedDict()
+        # The sessions that were in front of the user, the last one last.
+        self.sessions: list[str] = []
 
     def front(self) -> Page | None:
         """The page the user looks at, else the one they used last."""
@@ -106,6 +110,10 @@ class Pages:
         finally:
             self._open.remove(page)
 
+    def _saw(self, session: str) -> None:
+        others = [one for one in self.sessions if one != session]
+        self.sessions = [*others, session][-SESSIONS_KEPT:]
+
     def _take(self, page: Page, frame: dict[str, Any]) -> None:
         match frame.get("type"):
             case "here":
@@ -113,6 +121,8 @@ class Pages:
                 page.visible = frame.get("visible") is True
                 for name in ("place", "layout", "language"):
                     setattr(page, name, str(frame.get(name) or "")[:200])
+                if page.place.startswith(SESSION):
+                    self._saw(page.place.removeprefix(SESSION))
             case "answer":
                 answer = page.asked.get(frame.get("ask"))
                 if answer is not None and not answer.done():

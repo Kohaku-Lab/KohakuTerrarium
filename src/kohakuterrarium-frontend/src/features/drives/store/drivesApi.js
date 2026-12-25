@@ -9,7 +9,7 @@
  * ``{detail}`` with the status distinguishing conflict (409) / permission
  * (403) / invalid transition or disabled registration (422) / not found (404).
  *
- * Re-uses the shared per-host axios instance via the default export from
+ * Re-uses the shared per-host client via the default export from
  * platform/api/api. Path params are encodeURIComponent'd (matches encodeTarget).
  */
 

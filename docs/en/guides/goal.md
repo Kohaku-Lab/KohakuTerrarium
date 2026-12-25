@@ -45,7 +45,7 @@ A Drive with a goal rests on **two separate switches**, both on. Turning one off
 | The `goal` **registration** | The deterministic `kind="goal"` policy: schema, autonomy-aware readiness, projection, terminal verifier. | [Drive settings](../reference/configuration.md#drive-settings-drive-settingsyaml); in Python, `Terrarium(drive_registrations=[...])` without it. |
 | `GoalPlugin` | The built-in plugin that contributes the `/goal` command. | The plugin panel (`/plugin`, the settings of the session), or `enabled: false` in a creature's `plugins:`. A bare `Agent` outside a `Terrarium` starts without it. |
 
-- **Registration disabled** → `drive_create(kind="goal")` and `/goal
+- **Kind disabled** → `drive_create(kind="goal")` and `/goal
   set` fail closed with a clear message; any Drive records already in the
   store stay inspectable.
 - **Plugin disabled** → `/goal` disappears from every command inventory;

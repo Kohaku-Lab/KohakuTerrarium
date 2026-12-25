@@ -11,7 +11,12 @@ from kohakuterrarium.builtins.plugins.permgate.arguments import (
     shown_args,
 )
 from kohakuterrarium.builtins.tools.arguments import bool_arg
-from kohakuterrarium.builtins.tools.ask.shown import Shelf, is_diff, shown_items
+from kohakuterrarium.builtins.tools.ask.shown import (
+    Shelf,
+    is_diff,
+    path_of,
+    shown_items,
+)
 from kohakuterrarium.core.tools.settle import settled_call
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.questions.calls import MAX_CALLS, read_call
@@ -32,10 +37,15 @@ _SAID = ("title", "text", "yes")
 
 
 async def question_event(
-    args: dict[str, Any], former: OpenQuestion | None, shelf: Shelf
+    args: dict[str, Any],
+    former: OpenQuestion | None,
+    shelf: Shelf,
+    *,
+    outside: bool = False,
 ) -> OutputEvent:
     """A new question, or the version after ``former``, ready to be put to the user.
 
+    ``outside`` says that the asker runs its commands itself, in a program of its own.
     Raises ``ValueError`` with a reason for the asker.
     """
     question_id, number = new_question_id(), 1
@@ -45,6 +55,8 @@ async def question_event(
             args = args | {"yes": former.spec.get("yes")}
     spec = await _spec(args, shelf, question_id, number)
     spec["title"] = title_of(args) or (former.spec["title"] if former else "")
+    if outside:
+        spec["outside"] = True
     spec["prompt"] = as_text(spec)
     return OutputEvent(
         type="selection" if spec.get("options") else "ask_text",
@@ -164,7 +176,9 @@ def _calls(raw: Any, shelf: Shelf) -> list[dict[str, str]]:
         if registry is None or registry.get_tool(name) is None:
             return None
         # As the call itself will arrive, which is compared with this one.
-        call = settled_call(ToolCallEvent(name, args), registry)
+        call = settled_call(
+            ToolCallEvent(name, args), registry, shelf.context.working_dir
+        )
         if call.fault:
             raise ValueError(f"`then`: {call.fault}")
         return call.name, call.args
@@ -210,6 +224,13 @@ def _written(entry: Any, is_call: Callable[[str, dict[str, Any]], Any]) -> str:
     )
 
 
+def files_of(args: dict[str, Any], context: Any) -> list[str]:
+    """The files, and the folder of a diff, that the asker wants to show."""
+    options = [one for one in _entries(args.get("options")) if isinstance(one, dict)]
+    shown = (one for given in (args, *options) for one in _entries(given.get("show")))
+    return [path for one in shown if (path := path_of(one, context))]
+
+
 def _entries(raw: Any) -> list[Any]:
     """The entries of a list; a call written as text gives it as JSON."""
     if isinstance(raw, str) and raw.lstrip().startswith("["):
@@ -222,4 +243,4 @@ def _line(raw: Any) -> str:
     return " ".join(str(raw or "").split())[:MAX_TITLE]
 
 
-__all__ = ["left_out", "question_event", "title_of"]
+__all__ = ["files_of", "left_out", "question_event", "title_of"]

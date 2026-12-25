@@ -136,6 +136,11 @@ export function showActionNotification(title, body, actions, token) {
   )
 }
 
+/** Take the notification `token` away again. Resolves ``false`` when the shell cannot. */
+export function hideActionNotification(token) {
+  return callBoolean("hide_action_notification", String(token))
+}
+
 /** Whether the shell starts the app at login, or ``null`` when it cannot say. */
 export async function getAutostart() {
   if (!hostSupports("get_autostart")) return null
@@ -194,11 +199,18 @@ export function setSummonShortcut(shortcut) {
   return callBoolean("set_summon_shortcut", shortcut ?? null)
 }
 
-/** Show how many sessions are `waiting`, `failed`, `running` and `finished` on the tray icon and taskbar entry. */
-export function setAttentionState({ waiting = 0, failed = 0, running = 0, finished = 0 } = {}) {
+/** Show how much is `waiting` for the user (`held`: somebody stands still for it) and how many turns `failed`, are `running` and `finished` on the tray icon and taskbar entry. */
+export function setAttentionState({
+  waiting = 0,
+  held = waiting > 0,
+  failed = 0,
+  running = 0,
+  finished = 0,
+} = {}) {
   const count = (value) => Math.max(0, value | 0)
   return callBoolean("set_attention_state", {
     waiting: count(waiting),
+    held: Boolean(held),
     failed: count(failed),
     running: count(running),
     finished: count(finished),

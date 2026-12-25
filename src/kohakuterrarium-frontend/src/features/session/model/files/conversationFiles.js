@@ -3,7 +3,7 @@
  * pictures and kt.ui blocks load them, read as the creature that wrote them.
  */
 
-import { defineComponent } from "vue"
+import { defineComponent, h } from "vue"
 
 import { creatureNameFor } from "@/features/session/model/creatureKeys"
 import { provideFileMedia } from "@/features/session/model/files/workspaceMedia"
@@ -40,12 +40,16 @@ export function provideConversationFiles(ctx, who, { inSide = false } = {}) {
   provideFileMedia(() => fileScope(ctx, who()))
 }
 
-/** Wraps one channel message, so its paths resolve for the creature that sent it. */
+/** Wraps the one row of a channel message, so its paths resolve for the creature that sent it. */
 export const SenderFiles = defineComponent({
   name: "SenderFiles",
   props: { sender: { type: String, default: "" } },
   setup(props, { slots }) {
     provideConversationFiles(useSessionV2(), () => props.sender)
-    return () => slots.default?.()
+    return () => [slots.default?.()].flat()[0]
   },
 })
+
+/** The drawn `row` of `message`, with the paths in it resolved for whoever sent it. */
+export const withSenderFiles = (message, row) =>
+  message.sender ? h(SenderFiles, { sender: message.sender }, { default: () => row }) : row

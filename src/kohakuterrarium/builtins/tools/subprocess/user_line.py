@@ -67,6 +67,9 @@ class UserLine:
     async def _run(self) -> None:
         if not Path(self._folder).is_dir():
             raise OSError(f"the folder {self._folder} is not there")
+        if self._stopping.is_set():
+            self._end(stopped=True, left=[])
+            return
         output = self._output = NewestOutput()
         try:
             command = await self._start(output)

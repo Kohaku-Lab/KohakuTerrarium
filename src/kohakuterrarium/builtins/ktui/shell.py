@@ -45,6 +45,7 @@ from kohakuterrarium.builtins.ktui.output import KtuiOutput
 from kohakuterrarium.builtins.ktui.palette.palette import Palette
 from kohakuterrarium.builtins.ktui.prompt_history import PromptHistory
 from kohakuterrarium.builtins.ktui.updates import notice as update_notice
+from kohakuterrarium.builtins.ktui.updates import watch_packages
 from kohakuterrarium.builtins.ktui.sessions import Sessions
 from kohakuterrarium.builtins.ktui.setup.setup import Setup
 from kohakuterrarium.builtins.ktui.splits import Splits
@@ -53,6 +54,7 @@ from kohakuterrarium.builtins.ktui.sign_in import SignIn
 from kohakuterrarium.builtins.ktui.tool_bodies import MediaPlace
 from kohakuterrarium.builtins.ktui.settings import Settings
 from kohakuterrarium.builtins.ktui.shell_input import ShellInput
+from kohakuterrarium.builtins.ktui.asked.elsewhere import Elsewhere, Next
 from kohakuterrarium.builtins.ktui.shell_extras import Attention
 from kohakuterrarium.builtins.ktui.messages import MessageActions
 from kohakuterrarium.builtins.ktui.turns import Part
@@ -61,7 +63,7 @@ from kohakuterrarium.builtins.ktui.ui.tool_widgets import ToolWidgets
 from kohakuterrarium.builtins.ktui.view import CreatureView
 from kohakuterrarium.builtins.ktui.words import reason_of, say, tell
 from kohakuterrarium.core.token_ledger import context_figures
-from kohakuterrarium.packages.installed.newer import keep_looking
+from kohakuterrarium.packages.installed.newer import updates_for
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.page_links import page_address
 
@@ -89,12 +91,10 @@ def wide_lines(env: Mapping[str, str]) -> str:
     """What to do about a terminal that draws lines two columns wide."""
     if env.get("STY") and not env.get("TMUX"):
         return say(
-            "GNU screen counts lines and dots as two columns, so nothing stands in its "
-            "place. Put `cjkwidth off` into ~/.screenrc and start screen again."
+            "GNU screen counts lines and dots as two columns, so everything is out of place. Put `cjkwidth off` into ~/.screenrc and start screen again."
         )
     return say(
-        "This terminal draws lines and dots two columns wide, so nothing stands in its "
-        "place. Set its characters of ambiguous width to narrow."
+        "This terminal draws lines and dots two columns wide, so everything is out of place. Set its characters of ambiguous width to narrow."
     )
 
 
@@ -149,9 +149,10 @@ class KtuiShell(ShellInput):
         self.next_in_server: str | None = None
         # said once the screen is there
         self.opening_note = ""
-        # the session of the same server to attach to after this one, the creature to show
-        # and what stands in the input box there
-        self.next_attach: tuple[str, str, str] | None = None
+        # the session of the same server to attach to after this one
+        self.next_attach: Next | None = None
+        # what waits in the other sessions of that server
+        self.elsewhere = Elsewhere(self)
         # the creature or team setup or /new chose: the launcher starts it after this session
         self.next_creature: str | None = None
         # where that creature works; empty: where ktui was started
@@ -386,6 +387,11 @@ class KtuiShell(ShellInput):
 
     # -- lifecycle ------------------------------------------------------
 
+    def leave_for(self, there: Next) -> None:
+        """Go on in another session of the server; this one goes on there."""
+        self.next_attach = there
+        self.exit()
+
     async def run(
         self, resume_events: list[dict] | None = None, saved: Part | None = None
     ) -> None:
@@ -416,7 +422,7 @@ class KtuiShell(ShellInput):
                 note = wide_lines(os.environ)
                 self.focused.view.render("notice", f"! {note}", "attention", None)
             self.spawn(update_notice(self.app))
-            self.spawn(keep_looking())
+            self.spawn(watch_packages(self.app))
             self.spawn(self.setup.first_run())
             consumer = asyncio.create_task(self._consume())
             watcher = asyncio.create_task(self._watch_engine())
@@ -448,8 +454,12 @@ class KtuiShell(ShellInput):
 
     def tell_config_notes(self, entry: Entry) -> None:
         """What its config says in vain, below what its transcript shows."""
-        for note in getattr(entry.creature, "config_notes", ()):
+        notes = list(getattr(entry.creature, "config_notes", ()))
+        for note in notes:
             entry.view.render("notice", f"! {said_reason(note)}", "attention", None)
+        for name, new in updates_for(notes).items():
+            there = say(new.sentence, version=new.version, command=new.command)
+            entry.view.render("notice", f"! {name}: {there}", "attention", None)
 
     def exit(self) -> None:
         self._done.set()

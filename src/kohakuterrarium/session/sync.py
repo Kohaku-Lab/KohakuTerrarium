@@ -42,14 +42,14 @@ from kohakuterrarium.session.channel_sync import (
 )
 from kohakuterrarium.session.drives.changes import Written, watch_rows
 from kohakuterrarium.session.json_safe import json_safe
-from kohakuterrarium.session.machines import (
+from kohakuterrarium.session.machines.holder import (
     HOST_KEYS,
     MACHINE_KEYS,
     TEAM_KEY,
     ends_left_by,
     workers_of,
 )
-from kohakuterrarium.session.parts import (
+from kohakuterrarium.session.machines.parts import (
     COMPLETE_KEY,
     PART_KEY,
     branch_of,

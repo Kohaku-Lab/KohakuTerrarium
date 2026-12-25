@@ -238,7 +238,8 @@ def test_a_creature_under_a_name_that_is_free_again_is_a_new_one(studio):
 
 
 def test_the_keeper_builds_a_creature(studio):
-    studio.name = studio.ask("POST", "/studio/raise/creatures", status=201)["name"]
+    begun = studio.ask("POST", "/studio/raise/creatures", status=201)["name"]
+    studio.name = begun
     config = {
         "name": "x",
         "system_prompt_file": "prompts/system.md",
@@ -374,6 +375,32 @@ def test_the_keeper_builds_a_creature(studio):
     studio.say("keeper", "Still")
     assert _Model.read_by_keeper[-1].count(f"> And white?\\n{answer}") == 1
     assert "> How long for green?" not in _Model.read_by_keeper[-1]
+
+    # The next one begins under the free name, with conversations of its own.
+    again = studio.ask("POST", "/studio/raise/creatures", status=201)["name"]
+    assert again == begun
+    first = studio.raising()
+    studio.name = again
+    studio.say("keeper", "Something for coffee")
+    studio.say("trial", "Hello")
+    other = studio.raising()
+    assert studio.name == again
+    assert other["trial"]["works_in"] != first["trial"]["works_in"]
+    assert other["keeper"]["session_id"] != first["keeper"]["session_id"]
+    studio.name = "tea-friend"
+    assert studio.raising()["trial"] == first["trial"]
+
+    # A keeper that has to ask before a change is shown as waiting for the user.
+    approvals.choose(True)
+    studio.raising("/start-over", kind="keeper")
+    _Model.keeper += [ScriptEntry(calls=[("write", {"path": brew, "content": "x"})])]
+    keeper = studio.raising("/open", kind="keeper")["keeper"]
+    assert not keeper["asks"]
+    base = f"/ws/sessions/{keeper['session_id']}/creatures/{keeper['creature_id']}"
+    with studio.client.websocket_connect(f"{base}/chat") as ws:
+        ws.send_json({"type": "input", "content": "Write it anew"})
+        studio.until(lambda: studio.raising()["keeper"]["asks"])
+        studio.raising("/start-over", kind="keeper")
 
 
 def test_the_keeper_builds_one_that_descends_and_wakes_by_itself(studio):

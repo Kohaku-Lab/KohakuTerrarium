@@ -35,7 +35,7 @@ kt list
 
 列表里会有 `kt-biome` 和它带来的生物（`general`、`swe`、`researcher`）。
 
-## 第 2 步：验证 LLM
+## 第 2 步：连接模型
 
 目标：选一个供应商，登录或保存密钥。SWE 生物用的是默认模型，所以你需要能用那个模型的登录或密钥。
 
@@ -74,7 +74,7 @@ kt ui @kt-biome/creatures/swe
 
 它会调用工具（`glob`、`read`），一边想一边把回答写出来。输入 `/exit`，或在它空闲时按两次 Ctrl+C 离开。离开时 `kt` 会写出恢复用的命令，像 `kt resume <session-name>`；会话自动存在 `~/.kohakuterrarium/sessions/*.kohakutr`。
 
-## 第 4 步：恢复工作会话
+## 第 4 步：恢复会话
 
 目标：看看关掉之后能不能接着聊。
 

@@ -23,6 +23,7 @@
             <component :is="hasOptions(module) ? 'button' : 'div'" :type="hasOptions(module) ? 'button' : undefined" :disabled="hasOptions(module) ? busy : undefined" class="flex-1 min-w-0 text-left" :aria-expanded="hasOptions(module) ? selected === keyOf(module) : undefined" @click="hasOptions(module) && changeView(() => select(module))">
               <span class="font-mono kt-text-body" :class="isOff(module) ? 'text-warm-500' : 'text-warm-800 dark:text-warm-100'">{{ module.name }}</span>
               <span v-if="module.type === 'native_tool'" class="ml-2 kt-text-caption text-warm-500">{{ t("settings.modules.native") }}</span>
+              <span v-if="module.type === 'subagent' && byOrigin" class="ml-2 kt-text-caption text-warm-500">{{ t("settings.modules.subagent") }}</span>
               <span v-if="module.origin && !section.origin" class="ml-2"><ToolOriginBadge :origin="module.origin" /></span>
               <span v-if="isOff(module)" class="ml-2 kt-text-caption font-medium text-warm-500" data-test="off-label">{{ t("settings.modules.off") }}</span>
               <span v-if="descriptionOf(module)" :title="descriptionOf(module)" class="block kt-text-caption text-warm-500 mt-0.5">{{ descriptionOf(module) }}</span>
@@ -33,6 +34,7 @@
             </span>
           </div>
           <PluginStanding v-if="module.standing && module.enabled" :name="module.name" :standing="module.standing" :home="home" />
+          <PluginGaps v-if="module.gaps?.length && module.enabled" :name="module.name" :gaps="module.gaps" />
           <div v-if="hasOptions(module) && selected === keyOf(module)" class="px-4 pb-4">
             <ModuleEditForm ref="editors" :name="module.name" :schema="module.schema" :values="editorValues" :disabled="busy" :presentation="presentationOf(module)" :submit-fn="submitter(module)" @applied="editorValues = $event.options" />
           </div>
@@ -47,6 +49,7 @@ import { computed, onBeforeUnmount, ref } from "vue"
 
 import { moduleDescription, modulePresentation, moduleSearchText } from "./modulePresentation"
 import { groupTools, isTogglableTool, originLabel } from "./toolOrigin"
+import PluginGaps from "./PluginGaps.vue"
 import PluginStanding from "./PluginStanding.vue"
 import ToolOriginBadge from "./ToolOriginBadge.vue"
 
@@ -106,7 +109,7 @@ const sections = computed(() => {
   if (tab.value === "plugins") return visible.value.length ? [{ id: "plugin", label: "", origin: null, items: visible.value }] : []
   return groupTools(visible.value, {
     byOrigin: byOrigin.value,
-    labels: { tool: t("settings.modules.tools"), native_tool: t("settings.modules.nativeTools") },
+    labels: { tool: t("settings.modules.tools"), native_tool: t("settings.modules.nativeTools"), subagent: t("settings.modules.subagents") },
   })
 })
 

@@ -4,8 +4,12 @@
  */
 
 import { sessionAPI } from "@/platform/api/api"
+import { firstListArrived } from "@/platform/pageVersion/firstList"
 import { SERVER_BACK } from "@/platform/pageVersion/pageVersion"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
+
+/** An answer that came before the page was drawn is taken for this long. */
+const FRESH_MS = 2000
 
 let start = null
 
@@ -20,9 +24,17 @@ async function read() {
 }
 
 function begin(scope) {
-  const mine = { scope, taken: new Set(), answered: false, answer: read() }
-  mine.answer.then(() => (mine.answered = true))
+  const mine = { scope, taken: new Set(), answeredAt: Infinity, answer: read() }
+  mine.answer.then(() => {
+    mine.answeredAt = Date.now()
+    firstListArrived()
+  })
   return mine
+}
+
+/** Ask before the page is drawn, ahead of what drawing it asks for. */
+export function beginSidebar() {
+  start = begin(getRuntimeScope())
 }
 
 /**
@@ -32,8 +44,8 @@ function begin(scope) {
 export async function fromSidebar(part, ask) {
   const scope = getRuntimeScope()
   if (start?.scope !== scope) start = begin(scope)
-  const { taken, answered, answer } = start
-  if (answered || taken.has(part)) return ask()
+  const { taken, answeredAt, answer } = start
+  if (Date.now() - answeredAt > FRESH_MS || taken.has(part)) return ask()
   taken.add(part)
   return (await answer)?.[part] ?? ask()
 }

@@ -4,7 +4,7 @@ import { asksOf, dockAsk, waitersOf } from "@/features/shell/waiting/asks"
 import { sessionState, stateLine } from "./inside"
 import { createLayers } from "./layers"
 import { shownJob, stripTabs } from "./strip"
-import { hiddenMarks } from "../../../chat/panel/hiddenMarks"
+import { hiddenMarks } from "./hiddenMarks"
 
 const approval = {
   uiEventType: "confirm",

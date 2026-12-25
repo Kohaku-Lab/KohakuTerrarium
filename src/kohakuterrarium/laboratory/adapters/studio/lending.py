@@ -5,9 +5,9 @@ creature or change its model, and only a login that request uses. What a creatur
 needs is named by the request, or by a config that lies on the worker; the host
 cannot read the latter, so such a request gives out few logins, whichever they are.
 
-The model for compactions serves every creature and the default model each one that names
-none, so their logins go to each worker the host has run something, also when the model is
-chosen later.
+The models for compactions and for the summaries of sessions serve every creature and the
+default model each one that names none, so their logins go to each worker the host has run
+something, also when the model is chosen later.
 """
 
 from collections import OrderedDict
@@ -19,6 +19,7 @@ from kohakuterrarium.laboratory.profile_record import profile_record
 from kohakuterrarium.llm.profiles.compact_model import get_compact_model
 from kohakuterrarium.llm.profiles.resolve import get_default_model
 from kohakuterrarium.session.readonly.models import config_models
+from kohakuterrarium.studio.identity.session_summary import load_settings
 from kohakuterrarium.terrarium.service.limited import unlimited_type
 from kohakuterrarium.utils.logging import get_logger
 
@@ -116,7 +117,11 @@ class LoginLending:
             return
         shared = instance in self._lent and any(
             provider in (_logins_of(model) or ())
-            for model in (get_compact_model(), get_default_model())
+            for model in (
+                get_compact_model(),
+                get_default_model(),
+                load_settings().model,
+            )
         )
         if not shared and not self._used(node_id, provider):
             logger.warning("login not lent", node=node_id, provider=provider)

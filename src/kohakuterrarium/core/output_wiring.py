@@ -1,10 +1,10 @@
 """Turn-end event delivery between creatures through configured wiring.
 
 Wiring bypasses graph channels and enters the target through its normal event
-path. Standalone agents use a no-op resolver because no target graph exists.
+path. An agent outside a graph has no resolver and delivers nothing.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any, Protocol, runtime_checkable
 
 from kohakuterrarium.prompt.template import render_template_safe
@@ -190,48 +190,3 @@ class OutputWiringResolver(Protocol):
         passed: dict[str, int] | None = None,
         ends: bool = False,
     ) -> None: ...
-
-
-class NoopOutputWiringResolver:
-    """Drop standalone wiring emissions, logging once per source."""
-
-    def __init__(self) -> None:
-        self._logged_sources: set[str] = set()
-
-    async def emit(
-        self,
-        *,
-        source: str,
-        content: str,
-        source_event_type: str,
-        turn_index: int,
-        entries: list[OutputWiringEntry],
-        note: str = "",
-        failed: list[str] | None = None,
-        passed: dict[str, int] | None = None,
-        ends: bool = False,
-    ) -> None:
-        if source in self._logged_sources:
-            return
-        self._logged_sources.add(source)
-        logger.info(
-            "output_wiring declared but no resolver attached - dropping emissions",
-            source=source,
-            entries=[e.to for e in entries],
-        )
-
-
-def wiring_targets(entries: list[OutputWiringEntry]) -> list[str]:
-    """Return target names in declaration order."""
-    return [e.to for e in entries]
-
-
-@dataclass
-class _EmissionContext:
-    """Bundle resolver inputs for internal callers and tests."""
-
-    source: str
-    content: str
-    source_event_type: str
-    turn_index: int
-    entries: list[OutputWiringEntry] = field(default_factory=list)

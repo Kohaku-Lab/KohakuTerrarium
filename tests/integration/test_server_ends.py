@@ -23,6 +23,7 @@ from kohakuterrarium.serving.desktop.stay.record import new_record, read_record
 from kohakuterrarium.serving.ending import END_SECONDS, REQUESTS_SECONDS
 from kohakuterrarium.session.run_state import STOP_SHUTDOWN, stop_reason
 from kohakuterrarium.session.readonly.reader import SessionReader
+from tests.helpers.ports import free_port
 from tests.helpers.waiting import wait_until_sync
 
 pytestmark = pytest.mark.timeout(240)
@@ -67,17 +68,11 @@ for _ in range(2):
 """
 
 
-def _free_port() -> int:
-    with socket.socket() as free:
-        free.bind(("127.0.0.1", 0))
-        return free.getsockname()[1]
-
-
 class _ApiMain:
     """``python -m kohakuterrarium.api.main``, ended with Ctrl+C."""
 
     def __init__(self, log) -> None:
-        self.port = _free_port()
+        self.port = free_port()
         command = [sys.executable, "-c", API_MAIN, str(self.port)]
         self.process = subprocess.Popen(command, stdout=log, stderr=log)
 
@@ -114,7 +109,7 @@ class _PhoneHost:
         self._port_file = self._folder / "port.txt"
         told = {
             "KT_PORT_FILE": str(self._port_file),
-            "KT_SERVE_PORT": str(_free_port()),
+            "KT_SERVE_PORT": str(free_port()),
         }
         command = [sys.executable, *self.code]
         self.process = subprocess.Popen(

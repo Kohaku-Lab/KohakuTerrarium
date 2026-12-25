@@ -469,6 +469,12 @@ class TestNodeProcessIntegration:
                 seen = events.receive_json()
                 assert seen["key"].startswith("alice:e")
 
+                # What a script says through the API is shown in an open chat as well.
+                sent = client.post(f"{creature}/chat", json={"message": "by a script"})
+                assert sent.status_code == 200, sent.text
+                heard = _read_until(ws, "processing_end")
+                assert "by a script" in [f.get("content") for f in heard]
+
                 # The lists show where a turn stands: at work, with a question, ended.
                 with _open_sessions_page(client) as shows:
                     ws.send_json({"type": "input", "content": "which colour?"})
@@ -958,6 +964,10 @@ class TestNodeProcessIntegration:
             psutil.Process(hers.keeper.status.pid).kill()
             stopped = _until(lambda: _stopped(ann))
             assert stopped["next_try"] == int(clock.now() + 3600)
+            # What ended it may be a session: that one can be deleted meanwhile.
+            rows = ann.get("/api/sessions", params={"creature": "alice"}).json()
+            (name,) = [row["name"] for row in rows["sessions"]]
+            assert ann.delete(f"/api/sessions/{name}").status_code == 200
             assert ann.post("/api/node/start").json()["next_try"] is None
             _until(lambda: hers.keeper.status.state == "ready")
 

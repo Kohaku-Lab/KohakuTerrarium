@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from kohakuterrarium.core.controller import controller as controller_module
 from kohakuterrarium.core.controller.controller import (
     Controller,
     ControllerConfig,
@@ -292,46 +293,6 @@ class TestErrorRecovery:
 class TestFormatEventsForContext:
     def _ctrl(self):
         return TestAgentBuilder().with_llm_script(["x"]).build().controller
-
-    def test_tool_failure_keeps_only_actionable_error(self):
-        c = self._ctrl()
-        evt = create_tool_complete_event(
-            job_id="bash_x",
-            content="partial output",
-            exit_code=2,
-            error=(
-                "\x1b[31mTraceback (most recent call last):\n"
-                '  File "worker.py", line 9, in run\n'
-                "RuntimeError: background-kaboom\x1b[0m"
-            ),
-        )
-        out = c._format_events_for_context([evt])
-        assert out == (
-            "[Tool bash_x failed, exit 2]\n"
-            "Error: RuntimeError: background-kaboom\n"
-            "partial output"
-        )
-        assert "Traceback" not in out
-        assert "worker.py" not in out
-
-    def test_tool_failure_error_is_bounded(self):
-        c = self._ctrl()
-        evt = create_tool_complete_event(job_id="bash_x", content="", error="x" * 600)
-        out = c._format_events_for_context([evt])
-        summary = out.split("Error: ", 1)[1]
-        assert len(summary) == 512
-        assert summary.endswith("…")
-
-    def test_interrupted_tool_is_cancelled_without_redundant_error(self):
-        c = self._ctrl()
-        evt = create_tool_complete_event(
-            job_id="bash_x",
-            content="",
-            error="User manually interrupted this job.",
-            interrupted=True,
-            final_state="interrupted",
-        )
-        assert c._format_events_for_context([evt]) == "[Tool bash_x cancelled]"
 
 
 # ── given.resolved multiple files + dispatch ─────────────
@@ -633,12 +594,6 @@ class TestResolveMessageFilesNoExecutor:
         assert "Attached file: a" in joined and "Not shown here" in joined
 
 
-# ── _format_events_for_context image / file in user_input (369, 371) ──
-
-
-# ── _format_events_for_context tool_complete else branch (line 396) ──
-
-
 # ── _run_native_completion interrupted in stream (lines 484-485) ──
 
 
@@ -751,7 +706,7 @@ class TestBuildTurnContextPartOrder:
     def _ctrl(self):
         return TestAgentBuilder().with_llm_script(["x"]).build().controller
 
-    def test_preserves_ordered_text_file_image_text(self):
+    def test_preserves_ordered_text_file_image_text(self, monkeypatch):
         c = self._ctrl()
         ordered = [
             TextPart(text="before"),
@@ -759,7 +714,9 @@ class TestBuildTurnContextPartOrder:
             ImagePart(url="https://x/i.png"),
             TextPart(text="after"),
         ]
-        c._format_events_for_context = lambda events: ordered  # type: ignore[method-assign]
+        monkeypatch.setattr(
+            controller_module, "format_events_for_context", lambda events: ordered
+        )
         user_content, combined = c._build_turn_context(
             [create_user_input_event("ignored")]
         )
@@ -778,7 +735,7 @@ class TestBuildTurnContextPartOrder:
         assert combined == "before\n\nafter"
         assert user_content[0].text != combined
 
-    def test_job_status_prepended_without_regrouping(self):
+    def test_job_status_prepended_without_regrouping(self, monkeypatch):
         c = self._ctrl()
         c.job_store.register(
             JobStatus(
@@ -794,7 +751,9 @@ class TestBuildTurnContextPartOrder:
             ImagePart(url="https://x/i.png"),
             TextPart(text="after"),
         ]
-        c._format_events_for_context = lambda events: ordered  # type: ignore[method-assign]
+        monkeypatch.setattr(
+            controller_module, "format_events_for_context", lambda events: ordered
+        )
         user_content, combined = c._build_turn_context(
             [create_user_input_event("ignored")]
         )

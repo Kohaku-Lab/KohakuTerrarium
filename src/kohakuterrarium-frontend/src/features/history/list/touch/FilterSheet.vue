@@ -34,6 +34,11 @@
       <span class="flex-1 min-w-0">{{ t("history.byProject") }}</span>
       <span class="shrink-0 text-sm text-warm-600 dark:text-warm-400">{{ t(grouped ? "history.on" : "history.off") }}</span>
     </button>
+    <button v-if="away || showAway" type="button" role="switch" :aria-checked="showAway" :class="SHEET_ROW" data-test="history-show-hidden" @click="showAway = !showAway">
+      <span :class="[SHEET_ICON, showAway ? 'i-carbon-view' : 'i-carbon-view-off']" />
+      <span class="flex-1 min-w-0">{{ t("marks.show") }}</span>
+      <span class="shrink-0 text-sm text-warm-600 dark:text-warm-400">{{ showAway ? t("history.on") : away }}</span>
+    </button>
     <button type="button" :class="SHEET_ROW" data-test="history-choose" @click="$emit('choose')">
       <span :class="SHEET_ICON" class="i-carbon-checkbox-checked" />
       <span class="flex-1 min-w-0">{{ t("history.choose") }}</span>
@@ -61,7 +66,7 @@ import { useI18n } from "@/platform/i18n/i18n"
 /**
  * How the History list on a touch screen is put together: its order, a month, a creature,
  * one project or all (choosing one closes the sheet), the machine to resume on when there are
- * several `sites`, and headings by project. Every choice counts at once. `choose` starts to
+ * several `sites`, headings by project, and the sessions put `away` when there are any. Every choice counts at once. `choose` starts to
  * choose several rows, `import` takes in a session file.
  */
 const props = defineProps({
@@ -72,6 +77,7 @@ const props = defineProps({
   unassigned: { type: Number, default: 0 },
   all: { type: Number, default: null },
   sites: { type: Array, default: () => [] },
+  away: { type: Number, default: 0 },
 })
 const sort = defineModel("sort", { type: String, required: true })
 const project = defineModel("project", { type: String, required: true })
@@ -79,6 +85,7 @@ const resumeOn = defineModel("resumeOn", { type: String, required: true })
 const grouped = defineModel("grouped", { type: Boolean, required: true })
 const month = defineModel("month", { type: String, required: true })
 const creature = defineModel("creature", { type: String, required: true })
+const showAway = defineModel("showAway", { type: Boolean, default: false })
 const emit = defineEmits(["close", "refresh", "choose", "import"])
 
 const { t } = useI18n()
