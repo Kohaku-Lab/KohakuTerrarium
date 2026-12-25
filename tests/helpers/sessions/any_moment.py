@@ -7,6 +7,8 @@ from pathlib import Path
 import kohakuterrarium.studio.sessions.live.registry as registry
 from kohakuterrarium.session.vault.held import HeldTable
 
+from tests.helpers.sessions.live_copy import copy_of_live
+
 _LOGS = "logs"
 # Held by the running KT, and nothing a process that begins would read.
 _NOT_COPIED = shutil.ignore_patterns("*.lock", "*-lock", "*-shm", ".kt-index.*", _LOGS)
@@ -59,7 +61,7 @@ class Moments:
         with self._one_at_a_time:
             if self._into is not None:
                 copy = self._into / str(len(self.copies))
-                shutil.copytree(self.home, copy, ignore=_NOT_COPIED)
+                copy_of_live(self.home, copy, ignore=_NOT_COPIED)
                 self.copies.append(copy)
                 self.wrote.append(what)
 

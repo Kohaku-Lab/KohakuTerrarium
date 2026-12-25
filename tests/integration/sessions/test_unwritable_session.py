@@ -34,6 +34,7 @@ from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.utils.file.computer import HELD
+from tests.helpers.sessions.live_copy import copy_of_live
 from tests.helpers.system.drive_away import drive_away, errors_as_text
 from tests.helpers.system.other_process import run_elsewhere
 from tests.helpers.waiting import finish_within, wait_until
@@ -184,7 +185,7 @@ async def test_what_is_said_while_the_file_cannot_be_written_is_kept(
         assert _unsaved(page["events"]) == []
         killed = tmp_path / "killed"
         left = shutil.ignore_patterns("*.lock", "*-shm")
-        shutil.copytree(tmp_path / "sessions", killed, ignore=left)
+        copy_of_live(tmp_path / "sessions", killed, ignore=left)
 
     async with Terrarium() as engine:
         await engine.adopt_session(str(killed / Path(path).name))
