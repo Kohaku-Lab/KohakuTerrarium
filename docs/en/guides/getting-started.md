@@ -95,7 +95,8 @@ is its screen, or **Run on this phone**, where KT and its creatures run in the a
 [The Android app](use-from-outside.md#the-android-app). On a phone that runs KT by itself, Claude Code, Antigravity and
 Grok are listed too. They run on a computer: **Connect to KT on a computer** opens the way to it.
 
-The pages explain themselves when you first need them. The first time you open Studio, a session with its graph, a
+The pages explain themselves when you first need them. Studio asks whether it shall lead you through raising your
+first creature, or whether you look around yourself. The first time you open a session with its graph, a
 second creature's channels, a canvas, the Library, or the settings for other machines, use from outside and
 computer use, a frame shows where to press, three to five steps, and you do the real thing. **Skip**, `Esc` or doing
 something else ends it, and it does not come back by itself, on no device of yours. The light bulb of the page shows

@@ -2,8 +2,8 @@
  * The short lessons on the pages, and what this user has seen of them.
  *
  * `lessons.json` of the server says which there are; `pointing` shows their steps. One opens
- * by itself (`useLesson`) once, for a user who was new when KT first asked; everybody has
- * them at the `LessonEntry` of a page and in Settings.
+ * by itself (`useLesson`) once, for a user who was new when KT first asked, or asks them first
+ * (`asks`, `LessonQuestion`); everybody has them at the `LessonEntry` of a page and in Settings.
  */
 
 import { reactive } from "vue"
@@ -158,6 +158,13 @@ function isInView(id) {
   const { behind } = controlOf(first.control)
   return Boolean((behind && elementOf(behind)) || here.some((one) => elementOf(one.control)))
 }
+
+/** Whether the page may ask this user if they want lesson `id`. */
+export const mayAsk = (id) =>
+  kept.loaded && isPending(id) && !step.value && !wanted.value && !followed.value
+
+/** The user does not want lesson `id` now; it is not offered again. */
+export const declineLesson = (id) => void begun(id).catch(() => {})
 
 /** Whether nothing is going on that lesson `id` would disturb, and all it needs is here. */
 export function mayBegin(id) {

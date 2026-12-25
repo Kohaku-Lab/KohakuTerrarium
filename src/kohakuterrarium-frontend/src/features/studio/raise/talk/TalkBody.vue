@@ -53,6 +53,8 @@ const speaker = computed(() => ({
   ...(props.kind === "trial" ? { name: props.raised.title.value, icon: CREATURE_ICON } : { name: text("name"), icon: "i-carbon-tools" }),
   writeTo: text("placeholder"),
   toldAs: props.kind === "keeper" ? "studio.say" : "studio.try-say",
+  /** A guide waits with the box until the keeper is done: only then a change is one by itself. */
+  works: props.kind === "keeper" && !!(here.value?.busy || here.value?.asks),
 }))
 
 const begin = (said) => props.raised.open(props.kind, said.trim())
