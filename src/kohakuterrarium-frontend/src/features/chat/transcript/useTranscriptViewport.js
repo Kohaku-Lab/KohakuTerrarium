@@ -217,12 +217,14 @@ export function useTranscriptViewport({
     },
   )
 
-  // The view as last seen: its offset, the largest it could have, its size, and the first mounted row.
+  // The view as last seen: its offset, the largest it could have, its size, the first mounted row
+  // and the key of the last one.
   let lastScrollTop = 0
   let lastMaxTop = 0
   let lastHeight = 0
   let lastWidth = 0
   let lastWindowStart = 0
+  let lastRow = ""
   const gesture = createReaderGesture({ toEnd: () => atEnd.value || scrollToBottom() })
   function remember(el) {
     lastScrollTop = el.scrollTop
@@ -230,17 +232,20 @@ export function useTranscriptViewport({
     lastHeight = el.clientHeight
     lastWidth = el.clientWidth
     lastWindowStart = windowStart.value
+    lastRow = semanticKey(windowMessages.value.at(-1))
   }
 
   /**
    * Whether the layout alone explains that a view at the end now has a smaller
-   * offset: rows left the render window above it, the view got another size,
+   * offset: rows left the render window above it, the last one was replaced
+   * (what came live by what was stored), the view got another size,
    * the content got shorter by at least as much, or rows took their real height
    * while the view is `arriving` at the end. Never while the reader makes a gesture.
    */
   function movedByLayout(el, arriving) {
     if (gesture.acting()) return false
     if (windowStart.value !== lastWindowStart) return true
+    if (lastRow && !windowMessages.value.some((row) => semanticKey(row) === lastRow)) return true
     if (el.clientHeight !== lastHeight || el.clientWidth !== lastWidth) return true
     const shorter = lastMaxTop - (el.scrollHeight - el.clientHeight)
     const up = lastScrollTop - el.scrollTop
