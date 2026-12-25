@@ -389,7 +389,7 @@ async def test_a_native_call_that_is_stopped_alone_is_answered_once(
         ]
     )
     config = _write_config(tmp_path, tool_format="native")
-    async with Terrarium() as engine:
+    async with Terrarium(session_dir=str(tmp_path / "sessions")) as engine:
         creature = await engine.add_creature(config, pwd=str(tmp_path), llm=llm)
         agent = creature.agent
         agent.add_tool(_deaf_tool(begun, release))
@@ -404,9 +404,20 @@ async def test_a_native_call_that_is_stopped_alone_is_answered_once(
         release.set()
         await wait_until(lambda: not agent.executor.get_running_jobs(), timeout=10)
         assert (await agent.run("and now", timeout=20)).text == "Nothing new."
+        logged = str(agent.session_store.get_events("alice"))
     (answer,) = _check_strictly(llm.call_log[-1]).values()
     assert answer.startswith("Interrupted: ") and "may still run" in answer
     assert "at last" not in str(llm.call_log[-1])
+    # The log says it once too, and the session goes on with the same words.
+    assert logged.count("may still run") == 1
+    [saved] = (tmp_path / "sessions").glob("*.kohakutr")
+    again = ScriptedLLM(["Going on."])
+    async with await Terrarium.resume(
+        str(saved), pwd=str(tmp_path), llm=again
+    ) as engine:
+        [creature] = engine.list_creatures()
+        await creature.agent.run("go on", timeout=20)
+    assert list(_check_strictly(again.call_log[-1]).values()) == [answer]
 
 
 class _Ends(BasePlugin):
@@ -429,7 +440,7 @@ class _Ends(BasePlugin):
 
 
 class _CopiesAtTheEnd(BaseOutputModule):
-    """Copies the session file as a turn ends, as a cut power line leaves it."""
+    """Copies the session file as the first turn ends, as a cut power line leaves it."""
 
     def __init__(self, path, to) -> None:
         super().__init__()
@@ -439,6 +450,8 @@ class _CopiesAtTheEnd(BaseOutputModule):
         """Only the end matters here."""
 
     async def on_processing_end(self) -> None:
+        if any(self.to.iterdir()):
+            return
         for part in self.path.parent.glob(f"{self.path.name}*"):
             shutil.copy2(part, self.to / part.name)
 

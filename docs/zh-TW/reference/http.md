@@ -502,6 +502,10 @@ Side effect：未建索引的事件會索引起來 (冪等)；代理執行中會
 | `PUT /api/sessions/active/{session_id}/creatures/{creature_id}/spawn` | 變更它的上限：body 為 `limit`（這隻生物；特權生物回 400）、`first` 與／或 `ratio`（整條線）。數量是從 0 起的整數或 `"unlimited"`，`ratio` 為 0 到 1，`"default"` 清除設定。回傳 `{"spawn"}`。 |
 | `PATCH /api/sessions/topology/{session_id}/channels/{channel}` | 變更頻道：body 為 `description` 與／或 `closed`。回傳該頻道。 |
 | `POST /api/sessions/topology/{session_id}/channels/{channel}/send` | 送出訊息：body 為 `content`、`sender`（預設 `"human"`）與 `reply_to`（所回覆訊息的 id）。帶上 `message_id`（訊息應有的 id）時，重複送出的訊息只算一次。回傳 `message_id`，以及還沒收到的機器 `held_for` / `not_delivered_to`。 |
+| `GET /api/sessions/rooms` | 每個執行中的工作階段與頻道：最新一則訊息 `last`、使用者還沒讀的數量 `new` 與從哪則開始 `first_new`，以及 `decisions` 的數量。 |
+| `POST /api/sessions/rooms/{session_id}/{channel}/read` | 使用者讀到了 `message_id`；不給就是全部已讀。 |
+| `GET /api/sessions/rooms/{session_id}/{channel}/decisions` | 決定了事情的訊息，新的在前。對 `…/decisions/{message_id}` 用 `PUT` 加上標記，用 `DELETE` 取消。 |
+| `GET /api/sessions/rooms/{session_id}/{channel}/find?q=` | 內容或寫的人含有 `q` 每個詞的最新訊息，最多 `limit` 則。 |
 | `GET /api/sessions/{session_id}/creatures/ch:{channel}/history` | 頻道訊息的一頁；`around=<message_id>` 回傳含有該訊息的那一頁。回覆其他訊息的訊息帶有 `reply_to` 與 `quote`（`sender`、`sender_id` 與前 120 個字元）。 |
 
 ### 執行中生物的 job

@@ -1,4 +1,4 @@
-"""Inspect and configure runtime plugins and tools: options, and turning them off / on."""
+"""Plugins, tools and sub-agents while they run: options, and turning them off / on."""
 
 import json
 import os
@@ -13,6 +13,8 @@ from kohakuterrarium.builtins.command_words import Say
 from kohakuterrarium.builtins.user_commands.registry import register_user_command
 from kohakuterrarium.core.tools.switch import (
     agent_tool_inventory,
+    subagent_inventory,
+    switch_subagent,
     switch_tool,
     tool_switch_state,
 )
@@ -93,6 +95,7 @@ def _inventory(agent: Any) -> list[dict[str, Any]]:
     out.extend(_inventory_plugins(agent))
     out.extend(_inventory_native_tools(agent))
     out.extend(_inventory_tools(agent))
+    out.extend(subagent_inventory(agent))
     return out
 
 
@@ -212,6 +215,7 @@ def _render_list(say: Say, agent: Any, rest: list[str]) -> str:
     plugins = [m for m in inv if m["type"] == "plugin"]
     native_tools = [m for m in inv if m["type"] == "native_tool"]
     tools = [m for m in inv if m["type"] == "tool"]
+    subagents = [m for m in inv if m["type"] == "subagent"]
 
     if plugins:
         out.append(say("Plugins"))
@@ -237,6 +241,12 @@ def _render_list(say: Say, agent: Any, rest: list[str]) -> str:
         for m in sorted(tools, key=_sort_key):
             out.append(_format_row(say, m))
 
+    if subagents:
+        if plugins or native_tools or tools:
+            out.append("")
+        out.append(say("Sub-agents"))
+        out += [_format_row(say, m) for m in sorted(subagents, key=_sort_key)]
+
     out.append("")
     out.append(
         say(
@@ -244,7 +254,7 @@ def _render_list(say: Say, agent: Any, rest: list[str]) -> str:
             commands="/module show <name>  ·  /module set <name> <key> <value>",
         )
     )
-    if native_tools or tools:
+    if native_tools or tools or subagents:
         out.append(
             say(
                 "Turn a tool off / on: {commands}",
@@ -330,7 +340,7 @@ async def _do_toggle(
     m, err = _resolve_or_error(say, agent, rest[0])
     if err:
         return UserCommandResult(error=err)
-    if m["type"] in ("tool", "native_tool"):
+    if m["type"] != "plugin":
         return _toggle_tool(say, agent, m, want)
     mgr = agent.plugins
     name = m["name"]
@@ -350,14 +360,23 @@ def _toggle_tool(
     say: Say, agent: Any, m: dict[str, Any], want: bool | None
 ) -> UserCommandResult:
     try:
-        result = switch_tool(
-            agent, m["name"], want, provider_native=m["type"] == "native_tool"
-        )
+        if m["type"] == "subagent":
+            result = switch_subagent(agent, m["name"], want)
+        else:
+            result = switch_tool(
+                agent, m["name"], want, provider_native=m["type"] == "native_tool"
+            )
     except NotFoundError as exc:
         return UserCommandResult(error=str(exc))
     on = result["enabled"]
-    off = "Tool '{name}' turned off, for its sub-agents too."
-    lines = [say("Tool '{name}' turned on." if on else off, name=m["name"])]
+    if m["type"] == "subagent":
+        turned = (
+            "Sub-agent '{name}' turned on." if on else "Sub-agent '{name}' turned off."
+        )
+    else:
+        off = "Tool '{name}' turned off, for its sub-agents too."
+        turned = "Tool '{name}' turned on." if on else off
+    lines = [say(turned, name=m["name"])]
     if result["warning"]:
         lines.append(result["warning"])
     return UserCommandResult(output="\n".join(lines))

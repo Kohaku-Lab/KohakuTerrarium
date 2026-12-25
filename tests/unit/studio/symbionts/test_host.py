@@ -60,7 +60,7 @@ async def test_silence_hides_it_and_the_next_word_brings_it_back(life, host):
     # What happens meanwhile is kept for it.
     await creature.agent.run("hello")
     await _pass(life, one, 5)
-    one.user_says("are you there?")
+    await one.user_says("are you there?")
     ended, asked = await _news(one, cursor)
     assert "has finished its turn: All done." in ended["text"]
     assert (asked["from"], asked["text"]) == ("user", "are you there?")
@@ -101,7 +101,7 @@ async def test_list_and_record_survive_a_restart(life, host):
     )
     assert failed["failed"]
     cursor = one.cursor()
-    one.user_says("hi")
+    await one.user_says("hi")
     # Another server of the same account cannot serve it at the same time.
     other = _host(life)
     await other.start()
@@ -200,4 +200,4 @@ async def test_requests_that_make_no_sense(host):
     with pytest.raises(NotFoundError):
         await one.handle("listen", {"channel": "nowhere", "on": True})
     with pytest.raises(InvalidRequestError):
-        one.user_says("  ")
+        await one.user_says("  ")

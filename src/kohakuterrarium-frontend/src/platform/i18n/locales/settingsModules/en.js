@@ -12,6 +12,8 @@ export default {
   "settings.modules.empty": "No matching configurable components.",
   "settings.modules.native": "Provider-native",
   "settings.modules.nativeTools": "Provider-native tools",
+  "settings.modules.subagents": "Sub-agents",
+  "settings.modules.subagent": "sub-agent",
   "settings.modules.groupByOrigin": "Group by origin",
   "settings.modules.originHint":
     "Tools marked builtin run on this machine. When another source replaces a tool of the same name, the list shows the active one. A tool you turn off is off for the sub-agents too.",
@@ -34,7 +36,8 @@ export default {
   "settings.modules.toggleMissing": "{name} is no longer on this creature. The list was refreshed.",
   "settings.modules.originKind.builtin": "Ships with KohakuTerrarium and runs on this machine.",
   "settings.modules.originKind.package": "Provided by an installed package.",
-  "settings.modules.originKind.custom": "A tool file of this creature.",
+  "settings.modules.originKind.custom": "Defined by this creature itself.",
+  "settings.modules.originKind.project": "Comes with the folder this creature works in.",
   "settings.modules.originKind.plugin": "Added by a plugin.",
   "settings.modules.originKind.mcp": "Provided by an MCP server.",
   "settings.modules.originKind.runtime": "Added while the creature was running.",

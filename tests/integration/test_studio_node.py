@@ -24,6 +24,7 @@ from kohakuterrarium.modules.ui_owner import UICallContext
 from kohakuterrarium.session.history import paging
 from kohakuterrarium.session.machines.parts import PART_KEY
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.node.sessions.changing.rereading import is_at_work
 from kohakuterrarium.studio.sessions import index_hooks
 from kohakuterrarium.studio.sessions.summary.record import read_summary
 from kohakuterrarium.terrarium.engine.engine import Terrarium
@@ -33,6 +34,7 @@ from kohakuterrarium.utils.file.change import text_change
 from kohakuterrarium.utils.file.look import file_key
 from tests.helpers.fake_computer import FakePlace
 from tests.helpers.node_link import node_under_test
+from tests.helpers.waiting import wait_until
 
 # A message too long for a page of the history, which then shows a part of it.
 _LONG = "hello there " + "and so on " * 4_000
@@ -446,6 +448,9 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     assert await ask("login.state") == no_worker
     assert await ask("login.switch", on=True) == no_worker
     await ask("login.renew_token", token="next")
+    graph = engine.get_graph(team["session_id"])
+    members = [engine.get_creature(one) for one in graph.creature_ids]
+    await wait_until(lambda: not any(is_at_work(one) for one in members))
     await ask("sessions.reread", session_id=team["session_id"])
     await _raise_creatures(ask, script, engine, team["session_id"])
     await ask("sessions.stop", session_id=team["session_id"])

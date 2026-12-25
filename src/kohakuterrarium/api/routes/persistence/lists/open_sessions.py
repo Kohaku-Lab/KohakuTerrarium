@@ -105,6 +105,17 @@ def _call_as_saved(rows: list[dict[str, Any]], indexed: dict[str, dict]) -> None
                 row[moving] = saved.get(moving) or row[moving]
         if not (row["title"] or row["summary"]):
             row.update(_called(saved))
+        row["title"] = row["title"] or str(saved.get("title") or "")
+
+
+def _title_of_team(lead: dict[str, Any], creatures: list[dict[str, Any]]) -> str:
+    """What a person or KT called a team over several machines, by its first session.
+
+    One on another machine tells the name of its creature or recipe when it has no other.
+    """
+    known = {str(one.get("name") or "") for one in creatures}
+    name = str(lead.get("name") or "")
+    return "" if name in known | {lead.get("terrarium_name")} else name
 
 
 def _live_rows(
@@ -171,6 +182,9 @@ def _live_rows(
             or len(session.creatures) > 1
         )
         about = saved_summary(meta)
+        title = meta.get("name")
+        if home != listing.session_id and lead_meta:
+            title = _title_of_team(lead_meta, session.creatures)
         movement = fact.get("move")
         pwd = (
             movement["pwd"]
@@ -189,7 +203,7 @@ def _live_rows(
                 "saved_name": saved_name,
                 **_called(
                     {
-                        "title": meta.get("name"),
+                        "title": title,
                         "summary": about["text"],
                         "summary_source": about["source"],
                     }

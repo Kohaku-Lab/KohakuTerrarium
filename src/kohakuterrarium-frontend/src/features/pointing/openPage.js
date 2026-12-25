@@ -25,12 +25,13 @@ const PATH = "/ws/page"
 // The rows of the managers load their lists first.
 const LOOK_AFTER_MS = 3000
 
-const KINDS = { catalog: "library", "saved-sessions": "history", gem: "gems", attach: "session" }
+const KINDS = { catalog: "library", "saved-sessions": "history", gem: "gems" }
 
 /** Where the user is: an address behind `/?open=` where there is one. */
 function placeOf(tab) {
   if (!tab) return ""
   if (tab.kind === "settings") return `settings/${activeSection.value}`
+  if (tab.kind === "attach") return tab.target ? `session/${tab.target}` : "session"
   return KINDS[tab.kind] || tab.kind
 }
 

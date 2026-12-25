@@ -7,11 +7,12 @@
 </template>
 
 <script setup>
-import { ref } from "vue"
+import { onBeforeUnmount, ref } from "vue"
 
 import { useLabBench } from "@/features/lab/composables/useLabBench"
 import { useRecentSessions } from "@/features/lab/composables/useRecentSessions"
 import { useSessionActions } from "@/features/lab/composables/useSessionActions"
+import { useRoomsStore } from "@/features/room/store/rooms"
 import NewSession from "@/features/shell/newSession/NewSession.vue"
 import { LabDesktop } from "@/features/shell/macro/lazyParts"
 import { LabTouch, RailProjects } from "@/features/shell/touch/lazyParts"
@@ -27,6 +28,7 @@ const { isCompact } = useDensity()
 const bench = useLabBench()
 const recent = useRecentSessions(bench.runningKey)
 const actions = useSessionActions()
+onBeforeUnmount(useRoomsStore().watch())
 const start = ref(null)
 let opened = 0
 
