@@ -5,10 +5,7 @@ from collections.abc import Callable
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
-from kohakuterrarium.api._io_executor import (
-    run_in_io_executor,
-    run_in_persistence_executor,
-)
+from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.push.devices import PushDevice
 from kohakuterrarium.api.push.items import (
     ENDED,
@@ -28,6 +25,9 @@ from kohakuterrarium.api.push.items import (
 )
 from kohakuterrarium.api.push.notices import SUMMARY, closing, opening, topic_of
 from kohakuterrarium.api.push.told import Kept, Known, Told, latest
+from kohakuterrarium.api.routes.persistence._executor import (
+    run_in_persistence_executor,
+)
 from kohakuterrarium.api.routes.persistence.lists.open_sessions import (
     refreshed_open_list,
     saved_open_rows,
