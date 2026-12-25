@@ -33,7 +33,7 @@ from kohakuterrarium.core.config.types import SpawnConfig
 from kohakuterrarium.core.conversation.context_snapshot import ContextSnapshot
 from kohakuterrarium.core.environment import Environment
 from kohakuterrarium.core.events import TriggerEvent
-from kohakuterrarium.core.jobs.job import JobType
+from kohakuterrarium.core.jobs.job import JobType, in_background
 from kohakuterrarium.core.recovery.outage import go_on_event, service_back_event
 from kohakuterrarium.core.token_ledger import (
     context_figures,
@@ -1057,13 +1057,11 @@ CreatureBuildInput = AgentConfig | CreatureConfig | str | Path
 
 def _helpers_of(agent: Agent) -> dict[str, int] | None:
     """How many sub-agents and background commands work for an agent now; None if it cannot be told."""
-    meta = getattr(agent, "_direct_job_meta", {})
     try:
         commands = [
             job
             for job in agent.executor.get_running_jobs()
-            if job.job_type is not JobType.SUBAGENT
-            and meta.get(job.job_id, {"background": True}).get("background")
+            if job.job_type is not JobType.SUBAGENT and in_background(agent, job.job_id)
         ]
         subagents = agent.subagent_manager.get_running_jobs()
     except AttributeError:

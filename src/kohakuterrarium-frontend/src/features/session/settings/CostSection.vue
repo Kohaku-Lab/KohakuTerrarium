@@ -13,8 +13,8 @@
         </div>
       </div>
       <SettingsGroup :title="t('set.cost.conversation')" :description="note" data-test="v2-settings-cost">
-        <SettingsRow v-for="row in rows" :key="row.key" :title="row.label" :hint="ratesOf(row.model)" data-test="cost-row">
-          <div class="flex flex-col items-end gap-0.5 kt-text-caption text-right tight:items-start tight:text-left">
+        <SettingsRow v-for="row in rows" :key="row.key" :title="row.label" :hint="ratesOf(row.model)" at-end data-test="cost-row">
+          <div class="flex flex-col items-end gap-0.5 kt-text-caption text-right max-md:items-start max-md:text-left">
             <CostAmount :cost="row.cost" />
             <span v-if="row.prompt || row.completion" class="kt-text-caption tabular-nums text-warm-500">{{ tokenWords({ in: row.prompt, cached: row.cached, out: row.completion }) }}</span>
           </div>

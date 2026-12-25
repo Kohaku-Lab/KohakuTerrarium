@@ -9,6 +9,12 @@ const SIZE = 80
 // No figure is smaller than this on the screen, in px.
 const LEAST = 64
 
+/** The figure of the usual size with the tallest and the widest loops there are. */
+export const STANDING = Object.freeze({ size: SIZE, tall: 1.35, wide: 1.6 })
+
+/** The least zoom of the graph at which a figure has that size. */
+export const FULL_ZOOM = LEAST / SIZE
+
 /** The size of a figure at a zoom of the graph, and the least it may shrink to. */
 export const sizeAt = (zoom) => Math.max(SIZE, LEAST / zoom)
 export const leastAt = (zoom) => LEAST / zoom

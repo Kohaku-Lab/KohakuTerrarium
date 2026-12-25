@@ -18,6 +18,7 @@ const shownLast = new WeakMap()
  * @param input      computed {nodes: [{id, kind, ...}], edges, groups}
  * @param structure  computed string; a change triggers a new layout
  * @param run        async (input, {aspect}) => {boxes, routes, chosen?, metrics?, tried?};
+ *                   with room for figures also `above`, the room over the drawing, and `rowGap`;
  *                   a change of `view.viewportAspect` re-runs it and refits
  * @param placement  computed string (optional): while it stays the same, a change of `structure`
  *                   leaves every node where it is; so does one in which a few nodes come or go
@@ -29,6 +30,7 @@ export function useViewLayout({ view, input, structure, run, sizeOf, fitScope, p
   const positions = shallowRef(new Map())
   const routes = shallowRef(new Map())
   const chosen = ref("")
+  const above = ref(0)
   const layoutError = ref("")
   const fitSignal = ref(0)
   // Counts the arrangements that came to an end, whatever that was.
@@ -41,6 +43,7 @@ export function useViewLayout({ view, input, structure, run, sizeOf, fitScope, p
   // The nodes of the last arrangement, what it was fitted for, and whether one is under way.
   let arranged = new Set()
   let arrangedFor = null
+  let rowGap
   let running = false
   // The picture this kind of view was left with, while the same arrangement is shown again.
   let leftWith = null
@@ -54,7 +57,15 @@ export function useViewLayout({ view, input, structure, run, sizeOf, fitScope, p
     // Another view that was just chosen reads the team its own way.
     if (view.view !== kind) return
     const [boxes, info] = [positions.value, view.layoutInfo]
-    const shown = { boxes, routes: routes.value, chosen: chosen.value, ...info, kept }
+    const shown = {
+      boxes,
+      routes: routes.value,
+      chosen: chosen.value,
+      above: above.value,
+      rowGap,
+      ...info,
+      kept,
+    }
     memory.set(kind, { key, shown })
   }
 
@@ -91,6 +102,8 @@ export function useViewLayout({ view, input, structure, run, sizeOf, fitScope, p
       leftWith = picture
       positions.value = result.boxes
       chosen.value = result.chosen || ""
+      above.value = result.above || 0
+      rowGap = result.rowGap
       placedFor = target
       arranged = new Set(result.boxes.keys())
       arrangedFor = fitScope.value
@@ -120,7 +133,7 @@ export function useViewLayout({ view, input, structure, run, sizeOf, fitScope, p
     const { nodes } = input.value
     const came = nodes.filter((n) => !arranged.has(n.id)).length
     if (!isFew(came + arranged.size - (nodes.length - came), arranged.size)) return false
-    const all = joined(input.value, boxes.value)
+    const all = joined(input.value, boxes.value, rowGap)
     if (!all) return false
     positions.value = all
     placedFor = placement.value
@@ -170,5 +183,5 @@ export function useViewLayout({ view, input, structure, run, sizeOf, fitScope, p
     return out
   })
 
-  return { boxes, routes, chosen, layoutError, fitSignal, layoutEnds, picture, relayout }
+  return { boxes, routes, chosen, above, layoutError, fitSignal, layoutEnds, picture, relayout }
 }

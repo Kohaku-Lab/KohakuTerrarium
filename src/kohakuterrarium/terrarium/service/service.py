@@ -35,7 +35,7 @@ from contextlib import aclosing
 from typing import Any, Protocol, runtime_checkable
 
 from kohakuterrarium.core.channel import ChannelMessage as _ChannelMessage
-from kohakuterrarium.core.jobs.job import running_jobs
+from kohakuterrarium.core.jobs.job import in_background, running_jobs
 from kohakuterrarium.session.history.raw import UserMessageSelector
 from kohakuterrarium.terrarium.creature.status_read import status_read
 from kohakuterrarium.terrarium.creature.naming import record_key
@@ -914,7 +914,10 @@ class LocalTerrariumService(
 
     async def list_jobs(self, creature_id: str) -> list[dict[str, Any]]:
         agent = self._engine.get_creature(creature_id).agent
-        return [job.to_dict() for job in running_jobs(agent)]
+        return [
+            {**job.to_dict(), "background": in_background(agent, job.job_id)}
+            for job in running_jobs(agent)
+        ]
 
     async def stop_job(self, creature_id: str, job_id: str) -> bool:
         agent = self._engine.get_creature(creature_id).agent

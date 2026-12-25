@@ -1694,8 +1694,11 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
         name: evt.name || (t === "subagent_call" ? "subagent" : "tool"),
         type: t === "subagent_call" ? "subagent" : "tool",
         startedAt: _evtStartedTs(evt),
+        promotable: !evt.background,
       }
     }
+    if (t === "activity:task_promoted" && pendingJobs[evt.job_id])
+      pendingJobs[evt.job_id].promotable = false
     if (jobId && (t === "tool_result" || t === "subagent_result")) {
       completedJobs.add(jobId)
     }
@@ -3844,11 +3847,12 @@ const _chatStoreOptions = {
         }
         // Merge, not replace: replay carries canonical fields (name,
         // type, startedAt) and wins for those, but UI-only fields set on
-        // the live entry (promotable, cancelling, …) that the replay
-        // never carries must survive.
+        // the live entry (cancelling, …) that the replay never carries
+        // must survive. A job never comes back from the background.
         this.runningJobs[jobId] = {
           ...existing,
           ...job,
+          promotable: job.promotable !== false && existing?.promotable !== false,
           tab: job.tab || existing?.tab || tab || undefined,
           startedAt,
         }
@@ -3876,7 +3880,7 @@ const _chatStoreOptions = {
     },
 
     /** Take in that the creature of `tab` works on `jobs` (`{id: {name, type,
-     *  startedAt}}`), for a tab nothing was heard of since the chat opened. */
+     *  startedAt, promotable}}`), for a tab nothing was heard of since the chat opened. */
     noteWork(tab, jobs) {
       if (tab in this.processingByTab || this.machineAwayAt(tab)) return
       this.processingByTab[tab] = true

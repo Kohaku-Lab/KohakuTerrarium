@@ -1,5 +1,5 @@
 <template>
-  <FlowHost ref="host" :flow-id="flowId" :view="view" :actions="actions" :nodes="nodes" :edges="edges" :node-types="nodeTypes" :fit-signal="fitSignal" :picture="picture" :layout-ends="layoutEnds" :layout-error="layoutError" :arranging="input.nodes.length > 0" :line-words="wordsOf" connectable :fit-min-zoom="0.85" @fit="$emit('fit')" @hover="hoverId = $event" @menu="$emit('menu', $event)" @open-chat="onOpen" @show-card="showCard" @request-delete="$emit('request-delete')" @quick-add="$emit('quick-add', $event)" @focus-search="$emit('focus-search')">
+  <FlowHost ref="host" :flow-id="flowId" :view="view" :actions="actions" :nodes="nodes" :edges="edges" :node-types="nodeTypes" :fit-signal="fitSignal" :above="above" :picture="picture" :layout-ends="layoutEnds" :layout-error="layoutError" :arranging="input.nodes.length > 0" :line-words="wordsOf" connectable :fit-min-zoom="0.85" @fit="$emit('fit')" @hover="hoverId = $event" @menu="$emit('menu', $event)" @open-chat="onOpen" @show-card="showCard" @request-delete="$emit('request-delete')" @quick-add="$emit('quick-add', $event)" @focus-search="$emit('focus-search')">
     <PlaceCard v-if="card && (subject || card.request)" :view="view" :actions="actions" :at="cardAt" :subject="subject" :request="card.request" @ask="ask" @close="closeCard" @went="goTo" />
   </FlowHost>
 </template>
@@ -23,9 +23,11 @@ import { groupTitle } from "@/features/graph/graphTheme"
 import { neighbourhoodOf } from "@/features/graph/model/data/projection"
 import { layoutGraph } from "@/features/graph/model/layout/auto"
 import { labelSize, sizeOf } from "@/features/graph/model/layout/place/elk"
+import { creaturesOf, withFigures } from "@/features/graph/model/layout/place/figures"
 import { directionOf, throughPorts, withHeadroom } from "@/features/graph/model/layout/route/ports"
 import { lineWords } from "@/features/graph/model/line"
 import { buildFlowInput, flowLabel } from "@/features/graph/model/views/flow"
+import { looksShown } from "@/features/looks/store/shown"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const props = defineProps({
@@ -54,9 +56,9 @@ const structure = computed(() => {
   return `${props.view.projection.groupBy}|${i.nodes.map((n) => `${n.id}@${n.parent || ""}:${n.size ? `${n.size.width}x${n.size.height}` : ""}`).join(",")}|${i.edges
     .filter((e) => !e.side)
     .map((e) => `${e.id}:${e.layoutLabel || ""}`)
-    .join(",")}|${i.bundles.map((b) => `${b.id}:${b.text}`).join(",")}|${props.view.layoutNonce}`
+    .join(",")}|${i.bundles.map((b) => `${b.id}:${b.text}`).join(",")}|${props.view.layoutNonce}|${looksShown.value}`
 })
-const fitScope = computed(() => `${props.view.effectiveSessionId || "*"}|${props.view.projection.groupBy}|${props.view.layoutNonce}|${props.view.sample || ""}|${props.view.privilegedLinks}`)
+const fitScope = computed(() => `${props.view.effectiveSessionId || "*"}|${props.view.projection.groupBy}|${props.view.layoutNonce}|${props.view.sample || ""}|${props.view.privilegedLinks}|${looksShown.value}`)
 
 const {
   boxes: closedBoxes,
@@ -64,13 +66,17 @@ const {
   chosen,
   layoutError,
   fitSignal,
+  above,
   layoutEnds,
   picture,
 } = useViewLayout({
   view: props.view,
   input,
   structure,
-  run: async (i, ctx) => throughPorts(i, await layoutGraph(i, "flow", ctx), ctx),
+  run: async (i, ctx) => {
+    const laid = await layoutGraph(i, "flow", ctx)
+    return throughPorts(i, looksShown.value ? withFigures(laid, i, creaturesOf(i), props.view.viewportSize) : laid, ctx)
+  },
   sizeOf,
   fitScope,
 })
