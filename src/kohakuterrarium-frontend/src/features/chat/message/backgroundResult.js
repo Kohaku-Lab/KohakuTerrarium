@@ -1,11 +1,13 @@
 /** Shape a `background_result` frame into the delivery banner's row fields. */
 
-const LABEL = /^([^[\]\r\n]+)\[[0-9a-fA-F]{6}\]$/
+// A run of a sub-agent is named `agent_<sub-agent>[<id>]`.
+const LABEL = /^(?:agent_)?([^[\]\r\n]+)\[[0-9a-fA-F]{6}\]$/
 
 /** Most groups a collapsed banner names before folding the rest. */
 export const MAX_BANNER_GROUPS = 4
 
-function toolName(label) {
+/** The tool or sub-agent of a label such as `read[fbce44]`. */
+export function deliveredName(label) {
   const match = LABEL.exec(label)
   return match ? match[1] : label
 }
@@ -21,7 +23,7 @@ export function deliveryLabels(data) {
 export function deliveryGroups(labels) {
   const counts = new Map()
   for (const label of labels) {
-    const name = toolName(label)
+    const name = deliveredName(label)
     counts.set(name, (counts.get(name) || 0) + 1)
   }
   return [...counts].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count)

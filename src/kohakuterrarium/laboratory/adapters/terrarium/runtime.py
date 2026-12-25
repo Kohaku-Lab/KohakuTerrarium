@@ -613,7 +613,7 @@ class TerrariumRuntimeAdapter:
                     msg.body["graph_id"],
                     msg.body["name"],
                     msg.body["new_name"],
-                    across=bool(msg.body.get("across")),
+                    team=msg.body.get("team", ()),
                 )
                 return {"name": name}
 
@@ -658,6 +658,7 @@ class TerrariumRuntimeAdapter:
                     msg.body["sender_id"],
                     msg.body["receiver_id"],
                     channel=msg.body.get("channel"),
+                    heard_elsewhere=msg.body.get("heard_elsewhere") or (),
                 )
                 return {"result": pack_disconnection_result(result)}
 

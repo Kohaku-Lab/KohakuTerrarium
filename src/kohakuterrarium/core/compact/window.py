@@ -12,9 +12,9 @@ from kohakuterrarium.core.conversation.locator import is_summary_message
 from kohakuterrarium.core.conversation.text_size import closer_tokens
 from kohakuterrarium.llm.base import ToolSchema
 from kohakuterrarium.llm.cost import cached_in
-from kohakuterrarium.llm.media.played import PLAYED, played_tokens
+from kohakuterrarium.llm.media.played import PLAYED, kind_of, played_tokens
 from kohakuterrarium.llm.message import ImagePart
-from kohakuterrarium.llm.room import PICTURE_TOKENS, room_of
+from kohakuterrarium.llm.room import PICTURE_TOKENS, Room, room_of
 from kohakuterrarium.llm.senses import Senses, senses_of
 
 
@@ -80,8 +80,9 @@ def _recorded(messages: list[Any], senses: Senses) -> int:
         for given in message.content if isinstance(message.content, list) else ():
             parts = (getattr(given, "shown", None) or {}).get("parts") or ()
             size += played_tokens(parts, senses.played)
-            if senses.pictures and not senses.video:
-                frames = (part.get("meta", {}).get("frames") or () for part in parts)
+            shown = [one for one in parts if kind_of(one) not in senses.played]
+            if senses.pictures:
+                frames = (part.get("meta", {}).get("frames") or () for part in shown)
                 size += PICTURE_TOKENS * sum(map(len, frames))
     return size
 
@@ -141,7 +142,26 @@ def mandatory_tokens(host: Any) -> int:
     newest = latest_user_index(messages)
     if newest is not None:
         kept.append(messages[newest])
-    return estimate_messages_tokens(kept) + _pinned_tokens(host)
+    size = estimate_messages_tokens(kept) + _pinned_tokens(host)
+    return size + _unestimated(host, kept, tools=False)
+
+
+def answer_room(host: Any) -> Room:
+    """The room of ``host``'s model, with what the results of one answer may take.
+
+    They fit behind what no compaction removes, so that the model reads them itself
+    before a summary takes their place.
+    """
+    room = room_of(getattr(host, "llm", None))
+    if not room.small:
+        return room
+    fixed = mandatory_tokens(host) + _unestimated(host, [], tools=True)
+    return room.shared(room.request - fixed - summary_tokens(room.tokens))
+
+
+def summary_tokens(window: int) -> int:
+    """The most tokens of a summary; it grows with the window it has to fit."""
+    return max(512, min(16_384, window // 16))
 
 
 def sent_tokens(

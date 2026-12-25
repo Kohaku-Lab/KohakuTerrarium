@@ -80,11 +80,14 @@ src/kohakuterrarium-frontend/src/
 | 部分 | 用途 |
 | --- | --- |
 | `ChatColumn.vue` | 打开的会话：对话、问题、队列和输入框。会话页面、两栏聊天、工作区、图上的节点、Studio 的对话、手机和 VS Code 都用它 |
-| `SavedConversation.vue` | 历史里的会话，只能阅读，桌面和手机共用 |
+| `SavedConversation.vue` | 历史里的会话，只能阅读，桌面和手机共用。图片、改动和珍珠由 `features/history/viewer/saved/` 找出来 |
 | `features/session/side/ConversationPeekSide.vue` | 在聊天旁边看另一段对话 |
 
 `features/chat/transcript/` 决定挂载哪些行、怎么跟着结尾、读到哪里，以及怎么加载较早的消息。某一处的行需要不同的样子时，传入
 `draw(row, message, context)`，不加开关。会话的输入框是 `features/session/chat/ChatComposer.vue`。
+
+记录接替实时流时，每一行沿用原来的消息对象（`chat/store/continuedRows.js`），读者打开或选中的东西都留着。所以行的状态不要用消息的
+id 来存。
 
 ## 文件放哪里
 

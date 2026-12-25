@@ -112,7 +112,7 @@ KT 的終端機介面是 [ktui](ktui.md)（`kt-ui`），一隻或好幾隻生物
 │                                    ││                                  │
 │ 有問題要問你                       ││   The box is hit from below.     │
 │    ⚠  power-up  ask                ││                                  │
-│                                    ││ 你在下面打的字會送給這個生物。   │
+│                                    ││ 你在下面打的字會送給這隻生物。   │
 │ 工作中                             │╰──────────────────────────────────╯
 │    ●  clawd     Edit src/sprite.py │
 │                                    │

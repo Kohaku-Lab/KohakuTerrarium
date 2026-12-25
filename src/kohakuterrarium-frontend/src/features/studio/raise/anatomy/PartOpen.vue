@@ -1,6 +1,6 @@
 <template>
   <section class="h-full min-h-0 flex flex-col" :aria-label="part.title" :data-test="`raise-open-${part.id}`">
-    <header class="kt-v2-line shrink-0 h-12 px-2 flex items-center gap-1 border-b">
+    <header class="kt-v2-line shrink-0 h-12 [@media(pointer:coarse)]:h-14 px-2 flex items-center gap-1 border-b">
       <button type="button" class="h-8 px-2 rounded-lg flex items-center gap-1.5 kt-text-body text-warm-600 dark:text-warm-300 hover:bg-iolite/10" data-test="raise-parts-back" @click="$emit('close')"><span class="i-carbon-arrow-left" />{{ t("raise.parts") }}</button>
       <span class="text-warm-400" aria-hidden="true">/</span>
       <h2 class="px-1 flex items-center gap-2 min-w-0 kt-text-body font-semibold text-warm-800 dark:text-warm-100">

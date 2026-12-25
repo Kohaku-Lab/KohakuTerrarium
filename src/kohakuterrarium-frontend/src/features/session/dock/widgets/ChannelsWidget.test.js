@@ -95,6 +95,11 @@ it("renames a shared channel everywhere, retains chat/draft, and restores a 409"
   const cluster = useClusterStore()
   cluster.connected = ["remote"]
   expect(ctx.canRenameChannel(instance.value.channels[0])).toBe(true)
+  // A team on several machines needs one of them: the others rename it when they are back.
+  const alone = instance.value.creatures
+  instance.value.creatures = [...alone, { name: "far", home_node: "away" }]
+  expect(ctx.canRenameChannel(instance.value.channels[0])).toBe(true)
+  instance.value.creatures = alone
   cluster.connected = []
   await flushPromises()
   await widget().get(".font-medium").trigger("dblclick")

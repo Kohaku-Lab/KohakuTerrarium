@@ -12,6 +12,13 @@ export const ROOTS = Object.freeze([
   { id: "settings", kind: "settings", label: "common.settings", icon: "i-carbon-settings" },
 ])
 
+/** Studio, in the bar only beside a second column. */
+export const STUDIO_ROOT = Object.freeze({
+  id: "studio",
+  label: "lab.rail.studio",
+  icon: "i-carbon-tool-box",
+})
+
 /** The main pages that list sessions: with two columns they stand on the left, beside the page that is open. */
 export const LISTS = Object.freeze(["dashboard", "saved-sessions"])
 

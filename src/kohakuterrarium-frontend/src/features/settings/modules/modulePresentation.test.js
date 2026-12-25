@@ -107,6 +107,30 @@ describe("module settings translations", () => {
     expect(layout.autoSave).toBe("修改后自动保存")
   })
 
+  it("says what a package brings for its options, and English where it brings nothing", () => {
+    const i18n = {
+      de: { label: "Grenze", labels: { ask: "nachfragen" } },
+      ja: { doc: "上限です。" },
+    }
+    const spec = {
+      type: "enum",
+      values: ["ask", "stop"],
+      labels: { stop: "stop it" },
+      label: "Limit",
+      doc: "The most there may be.",
+      i18n,
+    }
+    const module = { type: "plugin", name: "of-a-package", schema: { limit: spec } }
+    const field = (locale) => modulePresentation(module, {}, tFor(locale), locale).fields.limit
+    expect(field("de")).toMatchObject({
+      label: "Grenze",
+      doc: spec.doc,
+      labels: { ask: "nachfragen", stop: "stop it" },
+    })
+    expect(field("ja")).toMatchObject({ label: "Limit", doc: "上限です。", labels: { ask: "ask" } })
+    expect(field("en")).toMatchObject({ label: "Limit", doc: spec.doc })
+  })
+
   it.each(SUPPORTED_LOCALES)(
     "localizes known connection notices in %s and preserves commands and unknown errors",
     (locale) => {

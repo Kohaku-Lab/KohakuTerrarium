@@ -110,7 +110,7 @@ KT 的终端界面是 [ktui](ktui.md)（`kt-ui`），一只或好几只生物都
 │                                    ││                                  │
 │ 有问题要问你                       ││   The box is hit from below.     │
 │    ⚠  power-up  ask                ││                                  │
-│                                    ││ 你在下面打的字会发给这个生物。   │
+│                                    ││ 你在下面打的字会发给这只生物。   │
 │ 工作中                             │╰──────────────────────────────────╯
 │    ●  clawd     Edit src/sprite.py │
 │                                    │

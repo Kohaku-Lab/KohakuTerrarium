@@ -275,7 +275,6 @@ class AgentPromptMixin:
         self.follow_prompt_sources()
         messages = self.controller.conversation.get_messages()
         now = time.time()
-        self.executor.answer_room = room_of(self.llm).shared()
         record = self._sent_prompt(message)
         if record is not None and record.model == model_identity(self.llm):
             self._keep_sent_tools(record)

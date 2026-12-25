@@ -34,6 +34,7 @@ import { computed, onMounted, reactive, ref, watch } from "vue"
 import { tabKeyFor } from "@/features/session/model/creatureKeys"
 import { creatureNames, errorText, formatTokens, modelId } from "@/features/session/model/settings/settingsModel"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
+import { useI18n } from "@/platform/i18n/i18n"
 import { useV2T } from "@/features/session/model/v2Strings"
 import SectionShell from "@/features/session/settings/SectionShell.vue"
 import { onShownAgain } from "@/design/settings/useSectionLoad"
@@ -44,6 +45,7 @@ import { configAPI, terrariumAPI } from "@/platform/api/api"
 
 /** Every creature's model in one table; picks are applied together. On phones a creature's row opens the model sheet, which switches it at once. */
 const t = useV2T()
+const { t: it } = useI18n()
 const session = useSessionV2()
 const { isCompact } = useDensity()
 const chat = session.chat
@@ -81,7 +83,7 @@ const rows = computed(() =>
     return { name, current: currentModel(name), context: live?.maxContext || c?.max_context || session.instance.value?.max_context || 0 }
   }),
 )
-const rowHint = (row) => (row.context ? `${t("set.model.context")}: ${formatTokens(row.context)}` : "")
+const rowHint = (row) => (row.context ? it("common.fact", { label: t("set.model.context"), value: formatTokens(row.context) }) : "")
 const changed = computed(() => rows.value.filter((r) => drafts[r.name] && drafts[r.name] !== r.current))
 
 function resetDrafts() {

@@ -81,6 +81,7 @@ kt.__version__    # the version of KT
 - 輪次執行：
   - `TurnError(KTError)`：輪次失敗 (供應商錯誤、工具無法復原的崩潰)。
   - `TurnTimeoutError(TurnError, TimeoutError)`：輪次超出 `timeout=` 預算並被取消。
+  - `HeldUpError(KTError, RuntimeError)`：套件的程式碼一直執行而沒有 `await`，直到 KT [結束它](../guides/serving.md#伺服器停止回應時)；有 `seconds` 與它所在的那一行 `place`。
   - `FlowStoppedError(TurnError)`：有人停下了 [pipeline](#compose) 其中一步的生物，整條 pipeline 也跟著停。
   - `NotDoneError(TurnError)`：`.until()` 跑滿了輪數；`last` 是最後一次的輸出。
   - `AgentNotRunningError(KTError, RuntimeError)`：操作需要已啟動的 agent。
@@ -395,7 +396,7 @@ async with await kt.Agent.build("@kt-biome/creatures/general", io="headless") as
 - `await engine.connect(sender, receiver, *, channel=None) -> ConnectionResult`：
   跨圖連接會自動合併 (環境取聯集、工作階段儲存合併)。
 - `await engine.disconnect(sender, receiver, *, channel=None) -> DisconnectionResult`：
-  可能觸發自動分割 (兩側各拿到一份 store 副本)。
+  接收方不再聽；沒有別的聽眾時，傳送方也離開頻道。可能觸發自動分割 (兩側各拿到一份 store 副本)。
 - `engine.environment(graph) -> Environment`：圖的即時環境公開
   handle (不認識的圖會拋 `KeyError`)。
 - `engine.channel(graph, name)`：即時的廣播頻道 handle (或

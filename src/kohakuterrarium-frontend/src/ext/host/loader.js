@@ -35,6 +35,7 @@ import {
   consumeStartupFallback,
 } from "@/ext/overlay/overlayStartup"
 import { startWorkContextTracking } from "@/ext/host/workContext"
+import { requestOptions } from "@/ext/host/requestOptions"
 import { contributionKey, extState, findPackage, runtime } from "@/ext/host/state"
 import { inEditor } from "@/platform/desktop/vscode/editor"
 import { useHostsStore } from "@/platform/hosts/hosts"
@@ -214,6 +215,7 @@ function createHandle(record) {
     disposers.clear()
   }
   const join = (path) => `/ext/${encodeURIComponent(pkg)}/${String(path || "").replace(/^\/+/, "")}`
+  const options = (config) => requestOptions(pkg, config)
   const provide = (kind) => (id, component, options) => {
     if (disposed || findPackage(pkg) !== record || extState.hostKey !== hostKey) return
     return provideContributionComponent(pkg, kind, id, component, options)
@@ -257,12 +259,12 @@ function createHandle(record) {
     hideOverlay: (id) => hideOverlay(contributionKey(pkg, id)),
     toggleOverlay: (id) => toggleOverlay(contributionKey(pkg, id)),
     api: {
-      request: (config = {}) => api.request({ ...config, url: join(config.url) }),
-      get: (path, config) => api.get(join(path), config),
-      delete: (path, config) => api.delete(join(path), config),
-      post: (path, data, config) => api.post(join(path), data, config),
-      put: (path, data, config) => api.put(join(path), data, config),
-      patch: (path, data, config) => api.patch(join(path), data, config),
+      request: (config = {}) => api.request({ ...options(config), url: join(config.url) }),
+      get: (path, config) => api.get(join(path), options(config)),
+      delete: (path, config) => api.delete(join(path), options(config)),
+      post: (path, data, config) => api.post(join(path), data, options(config)),
+      put: (path, data, config) => api.put(join(path), data, options(config)),
+      patch: (path, data, config) => api.patch(join(path), data, options(config)),
     },
     ws: (path, protocols) => openSocket(`/api${join(path)}`, protocols),
     t(key, params) {

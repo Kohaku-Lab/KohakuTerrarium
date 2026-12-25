@@ -14,7 +14,7 @@ time, newest first.
 
 | Arg | Type | Req | Description |
 | --- | --- | --- | --- |
-| pattern | string | yes | Glob such as `**/*.py`; may begin with a whole path |
+| pattern | string | yes | Glob such as `**/*.py` or `*.{md,txt}`; may begin with a whole path |
 | path | string | no | Directory to search from; defaults to the working directory |
 | limit | integer | no | Maximum paths to return, default 100 |
 | gitignore | boolean | no | Follow scoped `.gitignore` rules; default true. Set false to disable this filtering |

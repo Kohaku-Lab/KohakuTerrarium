@@ -53,6 +53,13 @@ describe("quiet wakes in the diary", () => {
     expect(rows.map(([label]) => label)).toEqual(["today", "yesterday", "Monday"])
   })
 
+  it("of a day that is over stand together after what it did", () => {
+    const work = found(22, 12)
+    expect(shown([wake(22, 21), work, wake(22, 9)])).toEqual([
+      ["yesterday", [work.seq, "9:00–21:00 Looked around 2 times, nothing worth doing."]],
+    ])
+  })
+
   it("never hold a wake that failed", () => {
     const failed = wake(23, 12, { error: "no model" })
     expect(shown([wake(23, 21), failed, wake(23, 9)])[0][1]).toHaveLength(3)

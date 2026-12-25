@@ -155,7 +155,9 @@ class TestGemsIntegration:
             21,
         ] * 7
         assert {e["outcome"] for e in week} == {"done"}
-        assert all(e["nothing"] and e["said"] == "Nothing to do." for e in week)
+        assert {e["said"] for e in week} == {"Nothing to do."}
+        # Only the look back on Sunday evening stands by itself.
+        assert [n for n, e in enumerate(week) if not e["nothing"]] == [20]
         # Nothing found: one answer of the model per wake, no message, no session.
         assert len(minds.read) - asked == len(week)
         assert ruby.folder.results.newest(5) == []

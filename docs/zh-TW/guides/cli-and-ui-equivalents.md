@@ -112,7 +112,7 @@ KohakuTerrarium 的 `kt` CLI 和 網頁介面是同一個引擎的兩種介面�
 
 | `kt` 指令 | UI 入口 | 狀態 |
 |---|---|---|
-| `kt admin users/invitations` | **管理** → **使用者**、**邀請** | ✅ |
+| `kt admin users/invitations` | **管理** → **帳號**、**邀請** | ✅ |
 | `kt admin set-host-token/set-admin-token` | 管理 → **安全性** | ✅ |
 | `kt admin migrate` | 沒有：期間 KT 不能執行 | 🔧 |
 | `kt service install/uninstall/status/edit` | 設定 → **機器**，worker 的開關 | 🔧 其餘刻意如此：systemd unit 安裝需在伺服器上以 root 執行。維運使用 CLI 或 Ansible / Docker。 |

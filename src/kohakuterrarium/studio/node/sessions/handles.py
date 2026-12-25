@@ -17,6 +17,14 @@ def has_session(engine: Terrarium, session_id: str) -> bool:
     return any(graph.graph_id == session_id for graph in engine.list_graphs())
 
 
+def is_coming(engine: Terrarium, session_id: str) -> bool:
+    """Whether a session is still being resumed: creatures of it may be missing."""
+    if session_id in engine._session_stores or not has_session(engine, session_id):
+        return False
+    is_empty = not _graph(engine, session_id).creature_ids
+    return is_empty or session_id in engine._restoring_stores
+
+
 def _graph(engine: Terrarium, session_id: str) -> Any:
     for graph in engine.list_graphs():
         if graph.graph_id == session_id:
