@@ -727,6 +727,19 @@ the provider's cache runs out ([Compaction](../guides/sessions.md#compaction)). 
 kt config compaction {show | set model <provider/name|default> | set when_idle <tokens|on|off>}
 ```
 
+### `kt config pictures`
+
+Show or set [the model that draws](../guides/models-and-keys.md#the-model-that-draws) for every creature, and how
+many of the last pictures go along with each request. `list` shows the models you can use (`✓`), your own ones and
+the chosen one (`*`), `--all` every one. `add` puts a model that is not in the list at one of your providers.
+
+```
+kt config pictures list [--all]
+kt config pictures {show | set model <provider/model|default> | set last_pictures <0-16|default>}
+kt config pictures add <provider> <model> [--format openai|gemini]
+kt config pictures delete <provider> <model>
+```
+
 ### `kt config logs`
 
 Show or set after how many days KT deletes its own log files
