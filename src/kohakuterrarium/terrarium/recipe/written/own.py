@@ -1,5 +1,6 @@
 """The configs that the creatures of a graph build on, as a recipe reads them."""
 
+import os
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -29,18 +30,25 @@ class OwnConfig:
     kept_prompt: str = ""
 
 
-def own_configs(manifest: GraphManifest, folder: Path) -> dict[str, OwnConfig]:
+def own_configs(
+    manifest: GraphManifest, folder: Path, within: Path | None = None
+) -> dict[str, OwnConfig]:
     """The own config of each creature, by id, for a recipe that lies in ``folder``.
 
-    Reads the files of the configs (requires blocking).
+    What lies in ``within``, a workspace that is moved as a whole, is named from
+    ``folder``. Reads the files of the configs (requires blocking).
     """
     folder = folder.resolve()
-    return {item.creature_id: _own_config(item, folder) for item in manifest.creatures}
+    around = within.resolve() if within is not None else folder
+    return {
+        item.creature_id: _own_config(item, folder, around)
+        for item in manifest.creatures
+    }
 
 
-def _own_config(item: ManifestCreature, folder: Path) -> OwnConfig:
+def _own_config(item: ManifestCreature, folder: Path, around: Path) -> OwnConfig:
     for place in _places(item):
-        ref = _ref(place, folder)
+        ref = _ref(place, folder, around)
         entry = {"name": item.name, "base_config": ref}
         try:
             config = build_agent_config(entry, folder)
@@ -78,10 +86,12 @@ def _places(item: ManifestCreature) -> Iterator[Path]:
             yield folder.resolve()
 
 
-def _ref(place: Path, folder: Path) -> str:
+def _ref(place: Path, folder: Path, around: Path) -> str:
     """How a recipe in ``folder`` names the config in ``place``."""
     if place != folder and place.is_relative_to(folder):
         return f"./{place.relative_to(folder).as_posix()}"
+    if place != folder and place.is_relative_to(around):
+        return Path(os.path.relpath(place, folder)).as_posix()
     ref = package_ref(place)
     # ``@/`` is the project KT runs in, which another place does not know.
     return place.as_posix() if ref is None or ref.startswith("@/") else ref

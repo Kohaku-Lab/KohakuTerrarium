@@ -23,7 +23,7 @@ class RepairImagesCommand(BaseUserCommand):
     ) -> UserCommandResult:
         say = Say.to(context)
         if context.agent is None:
-            return UserCommandResult(error=say("No agent context."))
+            return UserCommandResult(error=say("There is no creature here."))
         tokens = args.split()
         if tokens and (len(tokens) != 2 or tokens[0] != "--apply"):
             return UserCommandResult(

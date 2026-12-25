@@ -14,7 +14,7 @@
     </div>
 
     <section class="shrink-0 border-t kt-v2-line flex flex-col" :class="touchedOpen ? 'max-h-[45%] min-h-32' : ''">
-      <button class="h-8 shrink-0 flex items-center gap-2 px-3 kt-text-micro uppercase tracking-wider text-warm-500 hover:text-warm-700 dark:hover:text-warm-200" data-test="v2-touched-toggle" @click="setTouchedOpen(!touchedOpen)">
+      <button class="h-8 shrink-0 flex items-center gap-2 px-3 kt-text-micro uppercase tracking-wider text-warm-500 hover:text-warm-700 dark:hover:text-warm-200" :aria-expanded="touchedOpen" data-test="v2-touched-toggle" @click="setTouchedOpen(!touchedOpen)">
         <span :class="touchedOpen ? 'i-carbon-chevron-down' : 'i-carbon-chevron-right'" />
         <span class="flex-1 text-left">{{ t("ws.touched") }}</span>
         <span v-if="touchedOpen" class="font-mono normal-case">{{ touchedCount }}</span>

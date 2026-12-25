@@ -22,7 +22,7 @@ Concept primer: [plugin](../concepts/modules/plugin.md), [patterns](../concepts/
 | Switch a plugin on or off for a running creature, change its options | The session's **Settings** → **Tools & Plugins** | `/plugin` | |
 | Default for every new session | Settings → **Tools & Plugins** | | |
 | Switch one tool off for a running creature | The session's **Settings** → **Tools & Plugins** | `/module` | |
-| Part of a creature | **Studio** → the creature | | `plugins:` in its config |
+| Part of a creature | **Studio** → the creature → **Habits** | | `plugins:` in its config |
 | Install one of a package | **Library** → **Browse** | | `kt install @<name>` |
 
 ## When to write a plugin vs a tool vs a module
@@ -576,8 +576,8 @@ A turned-off tool:
 - is saved with the session and turned off again on resume, before the agent
   runs anything.
 
-The switch applies to this agent only. Sub-agents build their own tool set
-from their config and keep every tool they list. Framework tools (`info`,
+The switch applies to this agent and its sub-agents: the `tools` of a sub-agent
+only narrow down what is on for the agent. Framework tools (`info`,
 `skill`, `send_channel`, `group_send`) can be turned off too; `/module`
 prints a warning that says what stops working. While `info` is off, tools
 that would require reading their documentation first are not blocked.

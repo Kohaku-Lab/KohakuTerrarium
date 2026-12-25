@@ -62,6 +62,19 @@ def coerce_fs_path(value: str | Path) -> Path:
     return _on_its_drive(text) or Path(text).expanduser()
 
 
+def file_reference_path(url: str) -> Path | None:
+    """Return the path of a local file URL, excluding files of other computers."""
+    if not isinstance(url, str) or not url.startswith("file://"):
+        return None
+    try:
+        if urlparse(url).netloc.lower() not in ("", "localhost"):
+            return None
+        path = coerce_fs_path(url)
+    except ValueError:
+        return None
+    return None if str(path).startswith(("\\\\", "//")) else path
+
+
 def _on_its_drive(text: str) -> Path | None:
     """``C:/...`` for the ``/c/...`` that Git Bash prints on Windows, where one exists."""
     match = _GIT_BASH.match(text) if os.name == "nt" else None

@@ -85,7 +85,8 @@ def test_the_sidebar_is_read_once_and_then_told_only_what_changed(client, tmp_pa
     assert page.take(sidebar["open"]) == {row["id"] for row in client.get(OPEN).json()}
     assert len(page.rows) == 4
     assert sidebar["projects"] == client.get("/api/projects").json()
-    recent = client.get("/api/sessions", params={"limit": 12, "gems": False}).json()
+    asked = {"limit": 12, "gems": False, "hidden": False}
+    recent = client.get("/api/sessions", params=asked).json()
     assert sidebar["recent"] == recent
     assert page.look() == set()
 

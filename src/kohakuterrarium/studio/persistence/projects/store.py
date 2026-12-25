@@ -1,9 +1,9 @@
 """Saved projects file: ``projects.json`` in the config dir, or per L4 user.
 
 Shape: ``{"version": 1, "projects": [{"id", "path", "node", "name", "pinned",
-"hidden", "added_at"}, ...]}``. Fields this module does not know are kept on
-every write. A file that is not this shape raises :class:`ProjectsFileError`
-and is never overwritten. Writes are locked (thread + file lock) and atomic.
+"hidden", "added_at"}, ...]}``, and ``"sessions"`` with the marks of sessions (see
+``marks``). Fields this module does not know are kept on every write. A file that is not
+this shape raises :class:`ProjectsFileError` and is never overwritten. Writes are locked (thread + file lock) and atomic.
 """
 
 import json
@@ -44,12 +44,17 @@ def _empty_document() -> dict[str, Any]:
     return {"version": FILE_VERSION, "projects": []}
 
 
-def _validate(document: Any, path: Path) -> dict[str, Any]:
-    """Return ``document`` with every record's ``id`` set from its key."""
+def _object(document: Any, path: Path) -> dict[str, Any]:
     if not isinstance(document, dict):
         raise ProjectsFileError(
             f"Projects file is not a JSON object: {path}", path=str(path)
         )
+    return document
+
+
+def _validate(document: Any, path: Path) -> dict[str, Any]:
+    """Return ``document`` with every record's ``id`` set from its key."""
+    _object(document, path)
     records = document.setdefault("projects", [])
     if not isinstance(records, list):
         raise ProjectsFileError(
@@ -72,8 +77,11 @@ def _validate(document: Any, path: Path) -> dict[str, Any]:
     return document
 
 
-def load_document(user_id: int | None = None) -> dict[str, Any]:
-    """Read the projects document; a missing file is an empty document."""
+def read_document(user_id: int | None = None) -> dict[str, Any]:
+    """The projects document as the file has it, its records not looked at.
+
+    A missing file is an empty document.
+    """
     path = projects_path(user_id)
     try:
         document = _file.read(path)
@@ -87,12 +95,12 @@ def load_document(user_id: int | None = None) -> dict[str, Any]:
         raise ProjectsFileError(
             f"Projects file is not valid JSON: {path}: {exc}", path=str(path)
         ) from exc
-    return _validate(document, path)
+    return _object(document, path)
 
 
-def load_records(user_id: int | None = None) -> list[dict[str, Any]]:
-    """Every saved project record, in file order."""
-    return list(load_document(user_id)["projects"])
+def load_document(user_id: int | None = None) -> dict[str, Any]:
+    """Read the projects document, each of its records with an ``id``."""
+    return _validate(read_document(user_id), projects_path(user_id))
 
 
 def _acquire(lock: FileLock) -> None:
@@ -139,7 +147,7 @@ def update_document(
 __all__ = [
     "FILE_VERSION",
     "load_document",
-    "load_records",
     "projects_path",
+    "read_document",
     "update_document",
 ]

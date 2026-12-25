@@ -11,10 +11,11 @@ from kohakuterrarium.builtins.ktui.format import age, one_line
 from kohakuterrarium.builtins.ktui.said_search import Look, SavedEntry
 from kohakuterrarium.builtins.ktui.servers import client_of, refusal
 from kohakuterrarium.builtins.ktui.words import many, say
-from kohakuterrarium.session.machines import HOST_NODE
+from kohakuterrarium.session.machines.holder import HOST_NODE
 from kohakuterrarium.session.run_state import STOP_AWAY, STOP_COMING
 from kohakuterrarium.session.search.query import searched_words
 from kohakuterrarium.studio.persistence.listed.reach import away_words, out_of_reach
+from kohakuterrarium.studio.persistence.projects import SessionMarks, out_of_sight
 from kohakuterrarium.studio.persistence.session_index.said.finding import SaidPlaces
 from kohakuterrarium.utils.deferred import deferred_module
 
@@ -28,18 +29,39 @@ Row = dict[str, Any]
 
 
 async def rows_of(url: str) -> list[Row] | None:
-    """The saved sessions of the server at ``url``, the newest first; None when it does
-    not list them."""
+    """The saved sessions of the server at ``url``, the pinned ones and then the newest
+    first, those put away last; None when it does not list them."""
     try:
         async with client_of(url) as http:
             patience = httpx.Timeout(30, connect=CONNECT_SECONDS)
             # what runs on a worker is in the list once its copy was looked at
-            asked = {"limit": MOST, "refresh": "true"}
+            asked = {"limit": MOST, "refresh": "true", "pinned_first": "true"}
             response = await http.get("/api/sessions", params=asked, timeout=patience)
             listed = response.raise_for_status().json()["sessions"]
+            marks = await _marks_of(http)
     except (httpx.HTTPError, ValueError, KeyError):
         return None
-    return [row for row in listed if isinstance(row, dict) and row.get("name")]
+    rows = [row for row in listed if isinstance(row, dict) and row.get("name")]
+    away = out_of_sight(marks.hidden, rows, ())
+    for row in rows:
+        row["pinned"] = not marks.pinned.isdisjoint(names_of(row))
+        row["hidden"] = row["name"] in away
+    return sorted(rows, key=lambda row: row["hidden"])
+
+
+async def _marks_of(http: "httpx.AsyncClient") -> SessionMarks:
+    """What the user marked there; nothing on a server that knows no marks."""
+    try:
+        response = await http.get("/api/sessions/marks")
+        found = response.raise_for_status().json()
+        return SessionMarks(frozenset(found["pinned"]), frozenset(found["hidden"]))
+    except (httpx.HTTPError, ValueError, KeyError, TypeError):
+        return SessionMarks()
+
+
+def names_of(row: Row) -> tuple[str, ...]:
+    """The names of the parts of the session, on whichever machine."""
+    return tuple(str(one["name"]) for one in row.get("parts") or (row,))
 
 
 def called(row: Row) -> str:
@@ -77,14 +99,16 @@ def entry_of(row: Row) -> SavedEntry:
     said = (waits, who, turns if shown else say("nothing said yet"), _where(row))
     keys = ("title", "summary", "preview", "last_user", "last_reply")
     words = (*(row.get(key) for key in keys), row.get("config_path"), row.get("pwd"))
-    return SavedEntry(
+    entry = SavedEntry(
         name=called(row),
-        about=" · ".join(filter(None, said)),
         kind=_ago(row.get("last_active")),
         action=str(row["name"]),
         words=" ".join(str(one) for one in words if one),
         files=(str(row["name"]),),
+        pinned=bool(row.get("pinned")),
+        apart=bool(row.get("hidden")),
     )
+    return entry.telling(" · ".join(filter(None, said)))
 
 
 def _ago(moment: Any) -> str:
@@ -186,6 +210,7 @@ __all__ = [
     "deletion_of",
     "entry_of",
     "machines_of",
+    "names_of",
     "resume",
     "rows_of",
     "said_at",

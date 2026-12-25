@@ -253,8 +253,7 @@ class TerrariumRuntimeAdapter:
         try:
             for creature in members:
                 await self._engine.settle(creature)
-            for creature in members:
-                await self._engine.start(creature.creature_id)
+            await self._engine.start_all(members)
         except BaseException:
             await self._discard_recipe(graph_id)
             raise
@@ -407,6 +406,82 @@ class TerrariumRuntimeAdapter:
         set_remote_outage(provider, profile.get("backend_outage"))
         set_remote_preset(provider, name_part, preset)
 
+    async def _apply_recipe(self, body: dict[str, Any]) -> dict[str, Any]:
+        """Apply a recipe into a fresh graph for the host."""
+        llm = body.get("llm")
+        if llm is not None and not isinstance(llm, str):
+            raise ValueError("llm must be a selector string")
+        recipe_path = str(body.get("recipe_path") or "")
+        if not recipe_path:
+            raise ValueError("recipe_path is required")
+        if "session_path" in body:
+            raise ValueError("session_path is worker-owned and cannot be provided")
+        persist = body.get("persist", False)
+        if not isinstance(persist, bool):
+            raise ValueError("persist must be a boolean")
+        await self._prepare_recipe(recipe_path, llm)
+        defaults = body.get("defaults")
+        ids = self._engine._recipe_identities
+        with ids.avoiding(body.get("taken_ids", [])):
+            graph = await self._engine.apply_recipe(
+                recipe_path,
+                pwd=body.get("pwd"),
+                llm=llm,
+                strict=bool(body.get("strict", True)),
+                start=bool(body.get("start", True)),
+                session=True if persist else False,
+                io="hosted",
+                settings={"defaults": defaults} if defaults else None,
+            )
+        store = self._engine._session_stores.get(graph.graph_id)
+        if store is not None and (name := body.get("session_name")):
+            write_name(store.meta, str(name), chosen=False)
+        members = self._members_of(graph.graph_id)
+        if defaults:
+            await self._start_recipe(members, graph.graph_id)
+        return {
+            "graph": pack_graph_topology(graph),
+            "creatures": await _added(members, defaults),
+        }
+
+    async def _add_creature(self, body: dict[str, Any]) -> dict[str, Any]:
+        """Add the creature that the host asks for, with its session."""
+        config = unpack_creature_build_input(body["config"])
+        # LLM construction needs remote profiles and credentials already cached.
+        await self._prewarm_identity(config, body.get("llm"))
+        # With a session, the start waits until the store records it.
+        start = bool(body.get("start", True))
+        defaults = body.get("defaults")
+        creature = await self._engine.add_creature(
+            config,
+            graph=body.get("graph_id"),
+            creature_id=body.get("creature_id"),
+            llm=body.get("llm"),
+            pwd=body.get("pwd"),
+            start=start and self._session_attacher is None and not defaults,
+            is_privileged=body.get("is_privileged"),
+            parent_creature_id=body.get("parent_creature_id"),
+            # Studio display names override the packaged config name.
+            name=body.get("name"),
+            # Remote attach owns input; configured CLI input would steal worker stdin.
+            io="hosted",
+            # Studio can repair model and configuration failures after spawn.
+            strict=False,
+            # WorkerSessionAttacher is the sole persistence owner for remote creatures.
+            session=False,
+            settings={"defaults": defaults} if defaults else None,
+        )
+        # The tee keeps worker persistence and the controller mirror consistent.
+        if defaults:
+            starts = bool(body.get("start_prepared"))
+            await self._start_added(creature, starts)
+        elif self._session_attacher is not None:
+            await self._attach_then_start(creature, start)
+        if body.get("enroll"):
+            await self._engine.enroll_members(creature.graph_id)
+        (info,) = await _added([creature], defaults)
+        return {"creature_info": info}
+
     def _local_service(self) -> LocalTerrariumService:
         """The in-process service over this engine, built on first use."""
         if self._service is None:
@@ -467,43 +542,8 @@ class TerrariumRuntimeAdapter:
                 return {"status": await service.status_snapshot()}
 
             case "apply_recipe":
-                llm = msg.body.get("llm")
-                if llm is not None and not isinstance(llm, str):
-                    raise ValueError("llm must be a selector string")
-                recipe_path = str(msg.body.get("recipe_path") or "")
-                if not recipe_path:
-                    raise ValueError("recipe_path is required")
-                if "session_path" in msg.body:
-                    raise ValueError(
-                        "session_path is worker-owned and cannot be provided"
-                    )
-                persist = msg.body.get("persist", False)
-                if not isinstance(persist, bool):
-                    raise ValueError("persist must be a boolean")
-                await self._prepare_recipe(recipe_path, llm)
-                defaults = msg.body.get("defaults")
-                ids = self._engine._recipe_identities
-                with ids.avoiding(msg.body.get("taken_ids", [])):
-                    graph = await self._engine.apply_recipe(
-                        recipe_path,
-                        pwd=msg.body.get("pwd"),
-                        llm=llm,
-                        strict=bool(msg.body.get("strict", True)),
-                        start=bool(msg.body.get("start", True)),
-                        session=True if persist else False,
-                        io="hosted",
-                        settings={"defaults": defaults} if defaults else None,
-                    )
-                store = self._engine._session_stores.get(graph.graph_id)
-                if store is not None and (name := msg.body.get("session_name")):
-                    write_name(store.meta, str(name), chosen=False)
-                members = self._members_of(graph.graph_id)
-                if defaults:
-                    await self._start_recipe(members, graph.graph_id)
-                return {
-                    "graph": pack_graph_topology(graph),
-                    "creatures": await _added(members, defaults),
-                }
+                return await self._engine.arrivals.run(self._apply_recipe(msg.body))
+
             case "discard_recipe":
                 graph_id = str(msg.body.get("graph_id") or "")
                 if not graph_id:
@@ -511,49 +551,17 @@ class TerrariumRuntimeAdapter:
                 await self._discard_recipe(graph_id)
                 return {}
             case "add_creature":
-                config = unpack_creature_build_input(msg.body["config"])
-                # LLM construction needs remote profiles and credentials already cached.
-                await self._prewarm_identity(config, msg.body.get("llm"))
-                # With a session, the start waits until the store records it.
-                start = bool(msg.body.get("start", True))
-                defaults = msg.body.get("defaults")
-                creature = await self._engine.add_creature(
-                    config,
-                    graph=msg.body.get("graph_id"),
-                    creature_id=msg.body.get("creature_id"),
-                    llm=msg.body.get("llm"),
-                    pwd=msg.body.get("pwd"),
-                    start=start and self._session_attacher is None and not defaults,
-                    is_privileged=msg.body.get("is_privileged"),
-                    parent_creature_id=msg.body.get("parent_creature_id"),
-                    # Studio display names override the packaged config name.
-                    name=msg.body.get("name"),
-                    # Remote attach owns input; configured CLI input would steal worker stdin.
-                    io="hosted",
-                    # Studio can repair model and configuration failures after spawn.
-                    strict=False,
-                    # WorkerSessionAttacher is the sole persistence owner for remote creatures.
-                    session=False,
-                    settings={"defaults": defaults} if defaults else None,
-                )
-                # The tee keeps worker persistence and the controller mirror consistent.
-                if defaults:
-                    starts = bool(msg.body.get("start_prepared"))
-                    await self._start_added(creature, starts)
-                elif self._session_attacher is not None:
-                    await self._attach_then_start(creature, start)
-                if msg.body.get("enroll"):
-                    await self._engine.enroll_members(creature.graph_id)
-                (info,) = await _added([creature], defaults)
-                return {"creature_info": info}
+                return await self._engine.arrivals.run(self._add_creature(msg.body))
 
             case "spawn_creature":
-                creature = await spawn_creature(
-                    self._engine,
-                    msg.body,
-                    prepare_model=self.prepare_model,
-                    prewarm=self._prewarm_identity,
-                    start=self._start_added,
+                creature = await self._engine.arrivals.run(
+                    spawn_creature(
+                        self._engine,
+                        msg.body,
+                        prepare_model=self.prepare_model,
+                        prewarm=self._prewarm_identity,
+                        start=self._start_added,
+                    )
                 )
                 (info,) = await _added([creature])
                 return {"creature_info": info}
@@ -879,7 +887,10 @@ class TerrariumRuntimeAdapter:
                 cid = msg.body["creature_id"]
                 self._require_hosted(cid)
                 return await service.toggle_plugin(
-                    cid, msg.body["plugin_name"], bool(msg.body.get("enabled", True))
+                    cid,
+                    msg.body["plugin_name"],
+                    bool(msg.body.get("enabled", True)),
+                    by_hand=bool(msg.body.get("by_hand", True)),
                 )
 
             case "list_output_wiring":

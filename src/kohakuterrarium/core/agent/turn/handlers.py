@@ -6,8 +6,9 @@ from typing import Any
 
 from kohakuterrarium.errors import AgentNotRunningError
 from kohakuterrarium.core.agent.model_room import (
+    called_in_vain,
     follow_model_server,
-    tell_calls_as_text,
+    tell_what_was_missing,
 )
 from kohakuterrarium.core.agent.turn.mid_turn import AgentMidTurnMixin
 from kohakuterrarium.core.agent.turn.output_wiring import (
@@ -295,6 +296,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         tries = self.outage.tries()
         # The text of an answer that broke off, while the next one goes on from it.
         begun: list[str] = []
+        looked_again = False
         controller.round_begun_at = None
         while True:
             if self._interrupt_requested or not self._running:
@@ -315,7 +317,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
                 begun = [*begun, *round_result.text_output] if goes_on else []
                 continue
             tries.answered()
-            tell_calls_as_text(self)
+            tell_what_was_missing(self)
             _add_round(said, round_result, goes_on=bool(begun))
             # Track the final round's text separately for output-wiring
             # emission (REPLACE each iteration — we want only the last round).
@@ -350,7 +352,17 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
                 round_result.native_mode,
             )
             if not should_continue and not controller.has_pending_events():
-                break
+                settled = (
+                    "".join(round_result.text_output).strip()
+                    or round_result.native_tool_call_ids
+                    or looked_again
+                )
+                wanted = None if settled else called_in_vain(self)
+                if wanted is None:
+                    break
+                looked_again = True
+                await self._have_read(controller, wanted)
+                await controller.push_event(TriggerEvent("tool_complete", content=""))
 
             self._compact_if_due()
 
@@ -368,7 +380,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         by_user = woken is Woken.USER
         told = controller.answer_broke_off and not by_user
         if told:
-            await self._tell_service_back(controller)
+            await self._have_read(controller, service_back_event())
         if broken.handles and await self._collect_and_push_feedback(
             controller,
             broken.handles,
@@ -381,13 +393,13 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             controller.round_begun_at = len(controller.conversation)
         said = await self._drain_mid_turn_pending_inputs(controller)
         if controller.answer_broke_off and not told and not said:
-            await self._tell_service_back(controller)
+            await self._have_read(controller, service_back_event())
         await controller.push_event(TriggerEvent(type="tool_complete", content=""))
         return not (by_user and said)
 
-    async def _tell_service_back(self, controller: Controller) -> None:
-        """Have the model read that its answer broke off and that it may go on."""
-        told = [EventEnvelope(service_back_event())]
+    async def _have_read(self, controller: Controller, event: TriggerEvent) -> None:
+        """Have the model read ``event`` with the next request of this turn."""
+        told = [EventEnvelope(event)]
         self._join_claimed(told)
         await self._fold_claimed(controller, told, working=True)
 

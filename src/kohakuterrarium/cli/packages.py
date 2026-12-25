@@ -169,7 +169,7 @@ def install_cli(
     for note in done.notes:
         print(f"- {reason(note)}")
     if not done.complete:
-        again = "Repair that, and install it once more: {command}"
+        again = "Fix that, and install it once more: {command}"
         print(say(again, command=f"kt install {hide_logins(source)}"))
         return 1
     if not ways:

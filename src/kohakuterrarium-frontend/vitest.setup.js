@@ -11,7 +11,7 @@ installJsdomStorage("localStorage")
 installJsdomStorage("sessionStorage")
 
 // Tests switch languages without waiting for a file.
-const [{ LANGUAGES }, { loadLaterTexts, loadLocale }] = await Promise.all([
+const [{ LANGUAGES }, { loadAllTexts, loadLocale }] = await Promise.all([
   import("./src/platform/i18n/languages.js"),
   import("./src/platform/i18n/locales/index.js"),
   import("./src/platform/i18n/settingsTexts.js"),
@@ -21,7 +21,7 @@ const [{ LANGUAGES }, { loadLaterTexts, loadLocale }] = await Promise.all([
   import("./src/platform/i18n/deletionTexts.js"),
 ])
 await Promise.all(LANGUAGES.map(loadLocale))
-await loadLaterTexts()
+await loadAllTexts()
 
 // Vue ignores a click in the millisecond in which its listener was attached. A test that
 // opens something and clicks in it at once is that fast.
@@ -37,9 +37,13 @@ if (globalThis.XMLHttpRequest) {
   }
 }
 
-globalThis.fetch = async (input) => {
-  throw noNetwork(input?.url || input)
-}
+// `fetch.real` is for a test with a server of its own on this computer.
+globalThis.fetch = Object.assign(
+  async (input) => {
+    throw noNetwork(input?.url || input)
+  },
+  { real: globalThis.fetch },
+)
 
 class ClosedSocket extends EventTarget {
   static CONNECTING = 0

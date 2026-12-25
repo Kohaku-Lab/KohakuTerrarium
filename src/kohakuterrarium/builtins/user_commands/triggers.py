@@ -26,10 +26,10 @@ class TriggersCommand(BaseUserCommand):
         say = Say.to(context)
         agent = context.agent
         if agent is None:
-            return UserCommandResult(error=say("No agent context."))
+            return UserCommandResult(error=say("There is no creature here."))
         tm = getattr(agent, "trigger_manager", None)
         if tm is None:
-            return UserCommandResult(output=say("No trigger manager on this creature."))
+            return UserCommandResult(output=say("This creature cannot use triggers."))
         try:
             entries = list(tm.list())
         except Exception as exc:

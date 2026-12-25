@@ -11,7 +11,7 @@ export default {
       "Take this folder to the other computer, or put it on a git address, and install it there:",
     "studioApp.away.page": "In the page of that KT: Library → Install from source.",
     "studioApp.away.brings": "KT installs these along with it: {names}",
-    "studioApp.away.needs": "It also needs there: {names}",
+    "studioApp.away.needs": "Also needed there: {names}",
     "studioApp.away.dialog": "Make a package",
     "studioApp.away.name": "Name of the package",
     "studioApp.away.nameRule": "Use a-z, 0-9, '-' and '_', starting with a letter or digit.",
@@ -226,7 +226,8 @@ export default {
     "studioApp.run.saveFirst": "先儲存變更，再以這隻生物啟動工作階段",
     "studioApp.creature.more": "更多設定",
     "studioApp.creature.openModule": "打開",
-    "studioApp.running.note": "還在用改之前的內容執行：{names}。新的工作階段才會用到這次的改動。",
+    "studioApp.running.note":
+      "以下生物仍以修改前的內容執行：{names}。新的工作階段才會套用這次的變更。",
     "studioApp.try.title": "試一下",
     "studioApp.try.noParams": "它不需要參數。",
     "studioApp.try.folder": "在哪個資料夾裡執行",
@@ -238,7 +239,7 @@ export default {
     "studioApp.try.empty": "回答是空的。",
     "studioApp.try.notJson": "這不是有效的 JSON。",
     "studioApp.prompt.chars": "{n} 字元",
-    "studioApp.params.hint": "模型每次呼叫時交給它的東西。",
+    "studioApp.params.hint": "模型每次呼叫時傳給它的內容。",
     "studioApp.params.computed":
       "這個工具在程式中組出參數結構；請在「整個檔案」裡編輯 get_parameters_schema。",
     "studioApp.check.label": "檢查",
@@ -258,7 +259,7 @@ export default {
     "studioApp.kind.subagents.title": "它能委派的幫手",
     "studioApp.kind.subagents.what": "有自己的提示詞和工具的小型 agent，生物會把任務交給它。",
     "studioApp.kind.plugins.noun": "外掛",
-    "studioApp.kind.plugins.title": "包在每次呼叫外的東西",
+    "studioApp.kind.plugins.title": "在每次呼叫前後執行的東西",
     "studioApp.kind.plugins.what": "在模型呼叫與工具呼叫前後執行：把關、記錄、改寫。",
     "studioApp.kind.triggers.noun": "觸發器",
     "studioApp.kind.triggers.title": "喚醒它的東西",
@@ -330,7 +331,7 @@ export default {
     "studioApp.create.mode.fork": "复制生物",
     "studioApp.create.details": "详情",
     "studioApp.create.name": "名称",
-    "studioApp.create.nameRequired": "请取个名字。",
+    "studioApp.create.nameRequired": "请起个名字。",
     "studioApp.create.nameCreature": "可以用文字、数字、'-'、'_' 和 '.'，并以文字或数字开头。",
     "studioApp.create.nameModule":
       "使用字母数字、'_' 或 '-'，并以字母或 '_' 开头；它会成为 Python 文件名。",
@@ -354,7 +355,7 @@ export default {
     "studioApp.run.saveFirst": "先保存更改，再以这只生物启动会话",
     "studioApp.creature.more": "更多设置",
     "studioApp.creature.openModule": "打开",
-    "studioApp.running.note": "还在用改之前的内容运行：{names}。新的会话才会用到这次的改动。",
+    "studioApp.running.note": "以下生物仍按修改前的内容运行：{names}。新的会话才会应用这次的更改。",
     "studioApp.try.title": "试一下",
     "studioApp.try.noParams": "它不需要参数。",
     "studioApp.try.folder": "在哪个文件夹里运行",
@@ -366,9 +367,9 @@ export default {
     "studioApp.try.empty": "回答是空的。",
     "studioApp.try.notJson": "这不是有效的 JSON。",
     "studioApp.prompt.chars": "{n} 字符",
-    "studioApp.params.hint": "模型每次调用时交给它的东西。",
+    "studioApp.params.hint": "模型每次调用时传给它的内容。",
     "studioApp.params.computed":
-      "这个工具在代码中构造参数模式；请在“整个文件”里编辑 get_parameters_schema。",
+      "这个工具在代码中生成参数结构；请在“整个文件”里编辑 get_parameters_schema。",
     "studioApp.check.label": "检查",
     "studioApp.check.hint": "以生物加载的方式编译并加载模块",
     "studioApp.check.saveFirst": "先保存更改，再以生物加载的方式加载模块",
@@ -386,7 +387,7 @@ export default {
     "studioApp.kind.subagents.title": "它能委派的帮手",
     "studioApp.kind.subagents.what": "有自己的提示词和工具的小型 Agent，生物会把任务交给它。",
     "studioApp.kind.plugins.noun": "插件",
-    "studioApp.kind.plugins.title": "包在每次调用外的东西",
+    "studioApp.kind.plugins.title": "在每次调用前后运行的东西",
     "studioApp.kind.plugins.what": "在模型调用与工具调用前后运行：把关、记录、改写。",
     "studioApp.kind.triggers.noun": "触发器",
     "studioApp.kind.triggers.title": "唤醒它的东西",
@@ -404,10 +405,11 @@ export default {
       "ここで作ったものはこの KT のものです。パッケージにすると、選んだクリーチャーを、使っているツールやプラグインごと持ち出せます。",
     "studioApp.away.make": "パッケージを作る…",
     "studioApp.away.how":
-      "このフォルダーを別のコンピューターに移すか git のアドレスに置いて、そこでインストールします:",
-    "studioApp.away.page": "その KT のページでは: ライブラリ → ソースからインストール。",
-    "studioApp.away.brings": "KT が一緒にインストールします: {names}",
-    "studioApp.away.needs": "そこではこれも必要です: {names}",
+      "このフォルダーを別のコンピューターに移すか git のアドレスに置いて、そこでインストールします：",
+    "studioApp.away.page":
+      "移した先の KT のページで、「ライブラリ」→「ソースからインストール」を開きます。",
+    "studioApp.away.brings": "KT が一緒にインストールします：{names}",
+    "studioApp.away.needs": "移した先では、これも必要です：{names}",
     "studioApp.away.dialog": "パッケージを作る",
     "studioApp.away.name": "パッケージの名前",
     "studioApp.away.nameRule": "a-z、0-9、'-'、'_' を使い、英字か数字で始めてください。",
@@ -485,7 +487,7 @@ export default {
     "studioApp.creature.more": "その他の設定",
     "studioApp.creature.openModule": "開く",
     "studioApp.running.note":
-      "変更前の内容のまま動いています: {names}。変更は新しいセッションから使われます。",
+      "変更前の内容のまま動いています：{names}。変更は新しいセッションから使われます。",
     "studioApp.try.title": "試す",
     "studioApp.try.noParams": "引数はありません。",
     "studioApp.try.folder": "作業フォルダー",
@@ -504,8 +506,8 @@ export default {
     "studioApp.check.hint": "クリーチャーと同じ方法でモジュールをコンパイルして読み込みます",
     "studioApp.check.saveFirst":
       "変更を保存してから、クリーチャーと同じ方法でモジュールを読み込みます",
-    "studioApp.check.ok": "読み込めました: {name}",
-    "studioApp.check.atLine": "{line} 行目: {message}",
+    "studioApp.check.ok": "読み込めました：{name}",
+    "studioApp.check.atLine": "{line} 行目：{message}",
     "studioApp.pool.workspace": "このワークスペース",
     "studioApp.pool.saveFirst":
       "先に変更を保存してください。ワークスペースのモジュールを組み込むと、クリーチャーの設定ファイルに書き込みます。",
@@ -516,13 +518,13 @@ export default {
     "studioApp.kind.tools.title": "呼び出せるツール",
     "studioApp.kind.tools.what": "モデルが引数を渡して呼び出し、返ってきた内容を読みます。",
     "studioApp.kind.subagents.noun": "サブエージェント",
-    "studioApp.kind.subagents.title": "仕事を任せる助手",
+    "studioApp.kind.subagents.title": "仕事を任せるヘルパー",
     "studioApp.kind.subagents.what":
       "自分のプロンプトとツールを持つ小さなエージェント。クリーチャーが仕事を任せます。",
     "studioApp.kind.plugins.noun": "プラグイン",
     "studioApp.kind.plugins.title": "すべての呼び出しの前後で動くもの",
     "studioApp.kind.plugins.what":
-      "モデルとツールの呼び出しの前後で動きます。守る、記録する、書き換える。",
+      "モデルやツールの呼び出しの前後で動き、保護、記録、書き換えなどをします。",
     "studioApp.kind.triggers.noun": "トリガー",
     "studioApp.kind.triggers.title": "起こすもの",
     "studioApp.kind.triggers.what":
@@ -531,14 +533,14 @@ export default {
     "studioApp.kind.inputs.title": "メッセージの入り口",
     "studioApp.kind.inputs.what": "チャット欄の代わりに、ユーザーのメッセージを届けます。",
     "studioApp.kind.outputs.noun": "出力",
-    "studioApp.kind.outputs.title": "返答の届け先",
+    "studioApp.kind.outputs.title": "回答の届け先",
     "studioApp.kind.outputs.what":
       "終わったターンの内容を、ファイルや Webhook など別の場所にも送ります。",
   },
   ko: {
     "studioApp.away.title": "다른 컴퓨터에서 쓰기",
     "studioApp.away.hint":
-      "여기서 만든 것은 이 KT의 것입니다. 패키지로 만들면 고른 크리처를 쓰는 도구와 플러그인까지 함께 가져갈 수 있습니다.",
+      "여기서 만든 것은 이 KT에만 있습니다. 패키지로 만들면 고른 크리처를 그 크리처가 쓰는 도구, 플러그인과 함께 가져갈 수 있습니다.",
     "studioApp.away.make": "패키지 만들기…",
     "studioApp.away.how":
       "이 폴더를 다른 컴퓨터로 옮기거나 git 주소에 올린 다음 그곳에서 설치하세요:",
@@ -547,10 +549,10 @@ export default {
     "studioApp.away.needs": "그곳에 이것도 필요합니다: {names}",
     "studioApp.away.dialog": "패키지 만들기",
     "studioApp.away.name": "패키지 이름",
-    "studioApp.away.nameRule": "a-z, 0-9, '-', '_'를 쓰고 글자나 숫자로 시작하세요.",
+    "studioApp.away.nameRule": "a-z, 0-9, '-', '_'를 쓰고 영문자나 숫자로 시작하세요.",
     "studioApp.away.folder": "폴더를 둘 곳",
     "studioApp.away.parts": "넣을 것",
-    "studioApp.away.comes": "{names}와(과) 함께",
+    "studioApp.away.comes": "{names}과(와) 함께 포함",
     "studioApp.away.copyNote": "패키지는 사본입니다. 여기 있는 것은 그대로 남습니다.",
     "studioApp.away.submit": "만들기",
     "studioApp.away.done": "{name} 준비됨",
@@ -577,7 +579,7 @@ export default {
     "studioApp.overview.make": "만들기",
     "studioApp.overview.makeHint": "무엇이든 이미 실행되는 것에서 시작합니다.",
     "studioApp.overview.creature": "크리처",
-    "studioApp.overview.creatureHint": "프롬프트, 모델, 사용할 모듈을 갖춘 에이전트.",
+    "studioApp.overview.creatureHint": "프롬프트, 모델, 사용할 모듈을 갖춘 에이전트입니다.",
     "studioApp.overview.extend": "기존 것 확장…",
     "studioApp.overview.fork": "기존 것 복사…",
     "studioApp.overview.extends": "{base} 확장",
@@ -594,7 +596,7 @@ export default {
     "studioApp.create.mode.fork": "크리처 복사",
     "studioApp.create.details": "세부 정보",
     "studioApp.create.name": "이름",
-    "studioApp.create.nameRequired": "이름을 지어 주세요.",
+    "studioApp.create.nameRequired": "이름을 입력하세요.",
     "studioApp.create.nameCreature":
       "글자, 숫자, '-', '_', '.'을 쓸 수 있고 글자나 숫자로 시작해야 합니다.",
     "studioApp.create.nameModule":
@@ -609,12 +611,12 @@ export default {
     "studioApp.limited.code":
       "이 서버에서 계정이 제한되어 있어 크리처가 직접 만든 코드 없이 시작합니다. 여기서 작성할 수는 있지만 실행되지는 않습니다. 계정이 할 수 있는 일은 관리자가 바꿀 수 있습니다.",
     "studioApp.create.noCreatures":
-      "이 워크스페이스에는 아직 크리처가 없습니다. 나중에 연결할 수 있습니다.",
+      "이 작업 공간에는 아직 크리처가 없습니다. 나중에 연결할 수 있습니다.",
     "studioApp.create.submit": "{noun} 만들기",
     "studioApp.create.preview": "작성될 내용",
     "studioApp.create.pickSource": "시작점이 될 크리처를 고르세요.",
     "studioApp.create.forkNote":
-      "{source}을(를) 프롬프트까지 이 워크스페이스에 {name}(으)로 복사합니다.",
+      "{source}을(를) 프롬프트까지 이 작업 공간에 {name}(으)로 복사합니다.",
     "studioApp.run.terrarium": "{name}(으)로 세션 시작",
     "studioApp.run.label": "실행",
     "studioApp.run.hint": "이 크리처로 세션 시작",
@@ -624,7 +626,7 @@ export default {
     "studioApp.running.note":
       "변경 전 내용으로 계속 실행 중: {names}. 변경은 새 세션부터 적용됩니다.",
     "studioApp.try.title": "사용해 보기",
-    "studioApp.try.noParams": "인자가 없습니다.",
+    "studioApp.try.noParams": "인수가 없습니다.",
     "studioApp.try.folder": "작업할 폴더",
     "studioApp.try.run": "실행",
     "studioApp.try.running": "실행 중…",
@@ -636,25 +638,25 @@ export default {
     "studioApp.prompt.chars": "{n}자",
     "studioApp.params.hint": "모델이 호출할 때마다 넘겨주는 값입니다.",
     "studioApp.params.computed":
-      "이 도구는 인자 스키마를 코드로 만듭니다. ‘전체 파일’에서 get_parameters_schema를 편집하세요.",
+      "이 도구는 인수 스키마를 코드로 만듭니다. ‘전체 파일’에서 get_parameters_schema를 편집하세요.",
     "studioApp.check.label": "검사",
     "studioApp.check.hint": "크리처와 같은 방식으로 모듈을 컴파일하고 불러옵니다",
     "studioApp.check.saveFirst": "변경 사항을 저장한 뒤 크리처와 같은 방식으로 모듈을 불러옵니다",
     "studioApp.check.ok": "불러옴: {name}",
     "studioApp.check.atLine": "{line}번째 줄: {message}",
-    "studioApp.pool.workspace": "이 워크스페이스",
+    "studioApp.pool.workspace": "이 작업 공간",
     "studioApp.pool.saveFirst":
-      "먼저 변경 사항을 저장하세요. 워크스페이스 모듈을 연결하면 크리처의 설정 파일에 기록합니다.",
+      "먼저 변경 사항을 저장하세요. 작업 공간의 모듈을 연결하면 크리처의 설정 파일에 기록됩니다.",
     "studioApp.wiring.copy": "복사",
-    "studioApp.wiring.noCreatures": "이 워크스페이스에는 연결할 크리처가 없습니다.",
+    "studioApp.wiring.noCreatures": "이 작업 공간에는 연결할 크리처가 없습니다.",
     "studioApp.kind.creatures.noun": "크리처",
     "studioApp.kind.tools.noun": "도구",
     "studioApp.kind.tools.title": "호출할 수 있는 도구",
-    "studioApp.kind.tools.what": "모델이 인자를 넘겨 호출하고 돌려받은 내용을 읽습니다.",
+    "studioApp.kind.tools.what": "모델이 인수를 넘겨 호출하고 돌려받은 내용을 읽습니다.",
     "studioApp.kind.subagents.noun": "하위 에이전트",
     "studioApp.kind.subagents.title": "일을 맡길 도우미",
     "studioApp.kind.subagents.what":
-      "자체 프롬프트와 도구를 가진 작은 에이전트. 크리처가 작업을 맡깁니다.",
+      "자체 프롬프트와 도구를 가진 작은 에이전트입니다. 크리처가 작업을 맡깁니다.",
     "studioApp.kind.plugins.noun": "플러그인",
     "studioApp.kind.plugins.title": "모든 호출 전후에 실행되는 것",
     "studioApp.kind.plugins.what": "모델 호출과 도구 호출 전후에 실행됩니다: 차단, 기록, 수정.",
@@ -672,13 +674,13 @@ export default {
     "studioApp.away.title": "Auf einem anderen Computer benutzen",
     "studioApp.away.hint":
       "Was du hier machst, gehört zu diesem KT. Ein Paket nimmt es mit: die Kreaturen, die du auswählst, samt ihren Werkzeugen und Plugins.",
-    "studioApp.away.make": "Paket machen…",
+    "studioApp.away.make": "Paket erstellen…",
     "studioApp.away.how":
       "Bring diesen Ordner auf den anderen Computer oder an eine git-Adresse und installiere ihn dort:",
-    "studioApp.away.page": "Auf der Seite jenes KT: Bibliothek → Aus Quelle installieren.",
+    "studioApp.away.page": "Auf der Seite des anderen KT: Bibliothek → Aus Quelle installieren.",
     "studioApp.away.brings": "KT installiert diese gleich mit: {names}",
     "studioApp.away.needs": "Dort braucht es außerdem: {names}",
-    "studioApp.away.dialog": "Paket machen",
+    "studioApp.away.dialog": "Paket erstellen",
     "studioApp.away.name": "Name des Pakets",
     "studioApp.away.nameRule":
       "Nur a-z, 0-9, '-' und '_', am Anfang ein Buchstabe oder eine Ziffer.",
@@ -686,7 +688,7 @@ export default {
     "studioApp.away.parts": "Was hineinkommt",
     "studioApp.away.comes": "kommt mit {names}",
     "studioApp.away.copyNote": "Das Paket ist eine Kopie. Was hier ist, bleibt, wie es ist.",
-    "studioApp.away.submit": "Anlegen",
+    "studioApp.away.submit": "Erstellen",
     "studioApp.away.done": "{name} ist fertig",
     "studioApp.away.open": "In Studio öffnen",
     "studioApp.away.copyPath": "Pfad kopieren",
@@ -701,9 +703,9 @@ export default {
       "Ein Update behält deine Änderungen. Hat die neue Version dieselbe Datei geändert, wird deine beiseitegelegt.",
     "studioApp.package.notAlone":
       "Eine Kopie nur dieser Datei funktioniert nicht: Sie braucht den Rest des Pakets.",
-    "studioApp.package.copy": "Eigene Kopie machen",
+    "studioApp.package.copy": "Eigene Kopie erstellen",
     "studioApp.package.copied": "{name} gehört jetzt dir und ist offen.",
-    "studioApp.package.copyShared": "Kopie zum Ändern machen",
+    "studioApp.package.copyShared": "Kopie zum Ändern erstellen",
     "studioApp.package.copiedShared":
       "{name} liegt jetzt im Projekt dieses Servers und ist offen. Die anderen Konten sehen es auch.",
     "studioApp.ws.openFolder": "Ordner öffnen…",
@@ -729,7 +731,7 @@ export default {
     "studioApp.create.mode.fork": "Kreatur kopieren",
     "studioApp.create.details": "Details",
     "studioApp.create.name": "Name",
-    "studioApp.create.nameRequired": "Gib ihr einen Namen.",
+    "studioApp.create.nameRequired": "Gib einen Namen ein.",
     "studioApp.create.nameCreature":
       "Erlaubt sind Buchstaben, Ziffern, „-“, „_“ und „.“; am Anfang ein Buchstabe oder eine Ziffer.",
     "studioApp.create.nameModule":
@@ -774,10 +776,10 @@ export default {
     "studioApp.params.computed":
       "Dieses Werkzeug baut sein Argumentschema im Code; bearbeite get_parameters_schema unter „Ganze Datei“.",
     "studioApp.check.label": "Prüfen",
-    "studioApp.check.hint": "Das Modul so übersetzen und laden, wie es eine Kreatur täte",
+    "studioApp.check.hint": "Das Modul so übersetzen und laden, wie es eine Kreatur tut",
     "studioApp.check.saveFirst":
-      "Speichert deine Änderungen und lädt das Modul dann so, wie es eine Kreatur täte",
-    "studioApp.check.ok": "Lädt: {name}",
+      "Speichert deine Änderungen und lädt das Modul dann so, wie es eine Kreatur tut",
+    "studioApp.check.ok": "Lässt sich laden: {name}",
     "studioApp.check.atLine": "Zeile {line}: {message}",
     "studioApp.pool.workspace": "Dieser Arbeitsbereich",
     "studioApp.pool.saveFirst":
@@ -800,7 +802,7 @@ export default {
     "studioApp.kind.triggers.noun": "Trigger",
     "studioApp.kind.triggers.title": "Etwas, das sie weckt",
     "studioApp.kind.triggers.what":
-      "Beginnt von selbst eine Runde: ein Zeitgeber, eine Dateiänderung, ein Ereignis von außen.",
+      "Beginnt von selbst eine Runde: ein Timer, eine Dateiänderung, ein Ereignis von außen.",
     "studioApp.kind.inputs.noun": "Eingabe",
     "studioApp.kind.inputs.title": "Woher ihre Nachrichten kommen",
     "studioApp.kind.inputs.what": "Ersetzt das Chatfeld als Quelle der Nachrichten.",

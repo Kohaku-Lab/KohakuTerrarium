@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 
+from kohakuterrarium.builtins.ktui.asked.elsewhere import Next
 from kohakuterrarium.builtins.ktui.format import reason_line
 from kohakuterrarium.builtins.ktui.palette.entry import Entry
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
@@ -73,8 +74,15 @@ class Starting:
             body["pwd"] = str(Path.cwd())
         await self.in_server(f"/api/sessions/active/{kind}", body)
 
-    async def in_server(self, path: str, body: dict[str, Any] | None = None) -> None:
-        """Show the session that the server answers ``path`` with; this one goes on there."""
+    async def in_server(
+        self,
+        path: str,
+        body: dict[str, Any] | None = None,
+        creature: str = "",
+        question: str = "",
+    ) -> None:
+        """Show the session that the server answers ``path`` with, ``creature`` in it and its
+        ``question``; this one goes on there."""
         shell = self.shell
         shell.app.notify(say("the server starts it…"), "info")
         try:
@@ -83,8 +91,8 @@ class Starting:
             said = say("not started: {why}", why=reason_line(exc.detail))
             shell.app.notify(said, "error", ttl=REASON_SECONDS)
             return
-        shell.next_attach = (made.get("session", made)["session_id"], "", "")
-        shell.exit()
+        session_id = made.get("session", made)["session_id"]
+        shell.leave_for(Next(session_id, creature, "", question))
 
 
 def _for_server(ref: str) -> str:

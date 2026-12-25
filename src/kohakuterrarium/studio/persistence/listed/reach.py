@@ -34,7 +34,7 @@ def out_of_reach(
 
 def away_words(say: Callable[..., str], session: str, away: tuple[str, float]) -> str:
     """The sentence about a session that waits for its machine; ``say`` knows the words of
-    ``session.machine_words``."""
+    ``session.machines.words``."""
     machine, since = away
     if left := left_at(since):
         return say(

@@ -5,7 +5,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "沒有 KT 伺服器在執行。用 `{command}` 啟動一個，或用 --url 指定。",
         "没有 KT 服务器在运行。用 `{command}` 启动一个，或用 --url 指定。",
         "動いている KT サーバーがありません。`{command}` で起動するか、--url で指定してください。",
-        "실행 중인 KT 서버가 없습니다. `{command}`로 시작하거나 --url로 지정하세요.",
+        "실행 중인 KT 서버가 없습니다. `{command}`(으)로 시작하거나 --url로 지정하세요.",
         "Es läuft kein KT-Server. Starte einen mit `{command}` oder nenne einen mit --url.",
     ),
     "KT does not answer at {url} ({reason}).": (
@@ -18,7 +18,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "This server asks for a login. Invite from its web page.": (
         "這台伺服器要求登入。請從它的網頁邀請。",
         "这台服务器要求登录。请从它的网页邀请。",
-        "このサーバーはログインが必要です。その Web ページから招待してください。",
+        "このサーバーはログインが必要です。そのウェブページから招待してください。",
         "이 서버는 로그인이 필요합니다. 그 웹 페이지에서 초대하세요.",
         "Dieser Server verlangt eine Anmeldung. Lade über seine Webseite ein.",
     ),
@@ -32,7 +32,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "Say which session with --session:": (
         "用 --session 指定工作階段：",
         "用 --session 指定会话：",
-        "--session でセッションを指定してください:",
+        "--session でセッションを指定してください：",
         "--session으로 세션을 지정하세요:",
         "Nenne die Sitzung mit --session:",
     ),
@@ -46,7 +46,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "({kind}, works once, within 10 minutes):": (
         "（{kind}，只能用一次，10 分鐘內有效）：",
         "（{kind}，只能用一次，10 分钟内有效）：",
-        "（{kind}、一度だけ、10 分以内に使えます）:",
+        "（{kind}、一度だけ、10 分以内に使えます）：",
         "({kind}, 한 번만, 10분 안에 사용):",
         "({kind}, gilt einmal, 10 Minuten lang):",
     ),
@@ -54,7 +54,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "agent 在另一台機器上時：--at http://位址:連接埠",
         "Agent 在另一台机器上时：--at http://地址:端口",
         "別のマシンのエージェントには: --at http://アドレス:ポート",
-        "다른 머신의 에이전트에는: --at http://주소:포트",
+        "다른 컴퓨터의 에이전트에는: --at http://주소:포트",
         "Für einen Agenten auf einer anderen Maschine: --at http://ADRESSE:PORT",
     ),
     "privileged": (
@@ -66,7 +66,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "normal": (
         "一般",
-        "一般",
+        "普通",
         "通常",
         "일반",
         "normal",
@@ -83,7 +83,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "不在",
         "不在",
         "자리에 없음",
-        "weg",
+        "getrennt",
     ),
     "waits for messages": (
         "正在等訊息",
@@ -109,7 +109,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "Invitations not used yet: {count}": (
         "還沒用掉的邀請：{count}",
         "还没用掉的邀请：{count}",
-        "まだ使われていない招待: {count}",
+        "まだ使われていない招待：{count}",
         "아직 쓰지 않은 초대: {count}",
         "Noch nicht benutzte Einladungen: {count}",
     ),
@@ -123,7 +123,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "{name} is in several places. Say which one with --session or --kt:": (
         "{name} 在好幾個地方。用 --session 或 --kt 指定：",
         "{name} 在好几个地方。用 --session 或 --kt 指定：",
-        "{name} は複数の場所にいます。--session か --kt で指定してください:",
+        "{name} は複数の場所にいます。--session か --kt で指定してください：",
         "{name}은(는) 여러 곳에 있습니다. --session이나 --kt로 지정하세요:",
         "{name} ist an mehreren Stellen. Nenne eine mit --session oder --kt:",
     ),
@@ -137,13 +137,13 @@ WORDS: dict[str, tuple[str, ...]] = {
     "There is no '{name}' here. Invited: {names}": (
         "這裡沒有「{name}」。邀請過的：{names}",
         "这里没有“{name}”。邀请过的：{names}",
-        "「{name}」はいません。招待済み: {names}",
+        "「{name}」はいません。招待済み：{names}",
         "'{name}'은(는) 없습니다. 초대됨: {names}",
         "'{name}' ist nicht da. Eingeladen: {names}",
     ),
-    "{name} is out.": (
-        "{name} 離開了。",
-        "{name} 离开了。",
+    "{name} is removed.": (
+        "已移除 {name}。",
+        "已移除 {name}。",
         "{name} を外しました。",
         "{name}을(를) 내보냈습니다.",
         "{name} ist draußen.",

@@ -30,7 +30,7 @@ describe("DriveSummaryRow", () => {
     })
     const text = w.text()
     expect(text).toContain("Orphaned")
-    expect(text).toContain("Registration disabled")
+    expect(text).toContain("Kind disabled")
   })
 
   it("says who gave the drive its status and when, by name", () => {

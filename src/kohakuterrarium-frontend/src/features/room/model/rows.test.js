@@ -12,6 +12,7 @@ import {
   opensTime,
   quoteOf,
   readableOf,
+  reaches,
   saidAt,
   textOf,
 } from "./rows"
@@ -51,6 +52,80 @@ describe("where a turn said something", () => {
     [9, "Which tea?", undefined],
   ])("turn %i, %s", (turn, text, id) => {
     expect(saidAt(rows, { turn, text })?.id).toBe(id)
+  })
+
+  it("finds what a trigger brought, in the turn it began", () => {
+    const woke = (id) => ({ id, role: "trigger", content: "timer", triggerContent: "Tea **now**" })
+    const answer = (id, turnIndex) => ({ id, role: "assistant", content: "Poured", turnIndex })
+    const wakes = [woke("a"), answer("b", 1), woke("c"), answer("d", 2)]
+    expect(saidAt(wakes, { turn: 2, text: "Tea now" }).id).toBe("c")
+    const plain = wakes.map(({ turnIndex: _, ...row }) => row)
+    expect(saidAt(plain, { turn: 7, text: "Tea now" }).id).toBe("a")
+  })
+})
+
+describe("how far back the history is read for a place", () => {
+  const text = (content, turn_index) => ({ type: "text", content, turn_index })
+  const call = { type: "tool_call", name: "grep", args: { q: "tea" } }
+  it.each([
+    ["the turn itself is not all of it", { turn: 4, text: "tea" }, text("tea", 4), false],
+    ["the turn before it", { turn: 4, text: "tea" }, text("cup", 3), true],
+    [
+      "the words, where turns have no numbers",
+      { turn: 4, text: "Green tea" },
+      text("**Green** tea"),
+      true,
+    ],
+    ["other words", { turn: 4, text: "Green tea" }, text("Black tea"), false],
+    ["the call", { turn: 4, text: "grep: q=tea", tool: "grep" }, call, true],
+    [
+      "the result",
+      { turn: 4, text: "grep: tea.py", tool: "grep" },
+      { name: "grep", output: "tea.py: 1" },
+      true,
+    ],
+    [
+      "another tool",
+      { turn: 4, text: "grep: q=tea", tool: "grep" },
+      { ...call, name: "glob" },
+      false,
+    ],
+    ["no words", { turn: null, text: "" }, text("tea"), false],
+  ])("%s", (_, said, record, enough) => expect(reaches(said)(record)).toBe(enough))
+})
+
+describe("where a turn called a tool", () => {
+  const call = (name, args, result = "") => ({
+    type: "tool",
+    id: `${name}${args.q}`,
+    name,
+    args,
+    result,
+  })
+  const row = (id, turnIndex, ...parts) => ({ id, turnIndex, role: "assistant", parts })
+  const rows = [
+    row("a", 1, call("grep", { q: "tea", path: "x" })),
+    { id: "ask", turnIndex: 2, role: "user", content: "again" },
+    row("b", 2, call("grep", { q: "tea", path: "src" }, "tea.py: 12")),
+    row("c", 2, call("grep", { q: "cup", path: "src" })),
+  ]
+  const found = (from, said, more) => saidAt(from, { tool: "grep", ...said }, more)?.id
+  it.each([
+    ["its values in another order", 2, "grep: path=src q=cup", "c"],
+    ["its result", 2, "grep: tea.py: 12", "b"],
+    ["nothing the turn has any more", 2, "grep: q=pot path=lid", "b"],
+  ])("by %s", (_, turn, text, id) => expect(found(rows, { turn, text })).toBe(id))
+
+  it("goes by the words alone where the turns have no numbers", () => {
+    const old = rows.map(({ turnIndex: _, ...rest }) => rest)
+    expect(found(old, { turn: 9, text: "grep: q=cup path=src" })).toBe("c")
+    expect(found(old, { turn: 9, text: "grep: q=pot path=src" })).toBeUndefined()
+  })
+
+  it("waits for the beginning of the turn while there is more to read", () => {
+    const text = "grep: q=pot path=lid"
+    expect(found(rows.slice(2), { turn: 2, text }, true)).toBeUndefined()
+    expect(found(rows, { turn: 2, text }, true)).toBe("b")
   })
 })
 

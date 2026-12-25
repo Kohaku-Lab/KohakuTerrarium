@@ -160,26 +160,28 @@ class TestSymbionts:
 
             # The user is asked there. That wakes it not, and it may answer.
             for answer in ("allow", "deny"):
-                await kt_link("send", f"{here}/Mine", "ask first")
+                await kt_link("send", f"{here}/Mine", "change the file")
                 await wait_until(
                     lambda: (mine.turn_status() or {}).get("state") == "waiting"
                 )
                 assert await kt_link("wait", "--for", "4") == "No new messages.\n"
                 waiting = await kt_link("call", "kt_look", '{"at": "waiting"}')
-                assert f"{here}/Mine waits for approval of ask" in waiting
-                assert "Blue or red?" in waiting
+                assert f"{here}/Mine waits for approval of write" in waiting
+                assert "colour.txt" in waiting
                 code, said = await agent.run("send", _approval(mine), "yes")
                 assert code == 1 and "for the user to give" not in said
                 said = await kt_link(answer, here)
-                assert f"ask of {here}/Mine is" in said
-                said = await kt_link("wait", "--json", "--for", "30")
-                news = json.loads(said.splitlines()[-1])
-                if answer == "allow":
-                    assert news["text"].endswith("Blue or red?")
-                    question = re.findall(r"asks (\S+):", news["text"])[0]
-                    await kt_link("send", question, "Blue")
-                    said = await kt_link("wait", "--for", "30")
+                assert f"write of {here}/Mine is" in said
+                said = await kt_link("wait", "--for", "30")
                 assert "has finished its turn" in said
+            # A question of the creature itself is news, and may be answered.
+            await kt_link("send", f"{here}/Mine", "ask first")
+            said = await kt_link("wait", "--json", "--for", "30")
+            news = json.loads(said.splitlines()[-1])
+            assert news["text"].endswith("Blue or red?")
+            question = re.findall(r"asks (\S+):", news["text"])[0]
+            await kt_link("send", question, "Blue")
+            assert "has finished its turn" in await kt_link("wait", "--for", "30")
             # The conversation keeps who answered in the user's place.
             events = life.engine._session_stores[mine.graph_id].get_events("Mine")
             closed = [e for e in events if e["type"] == "widget_close"]
@@ -423,7 +425,7 @@ class TestSymbionts:
             # The user ends it: the key opens nothing, the record stays until deleted.
             stand_in = await agent.start(CLIENT, "wait")
             await _is_waiting(page)
-            assert (await user("remove", "Ruby")).endswith("Ruby is out.\n")
+            assert (await user("remove", "Ruby")).endswith("Ruby is removed.\n")
             out, _ = await asyncio.wait_for(stand_in.communicate(), 60)
             assert stand_in.returncode == 1
             assert b"you need a new invitation" in out

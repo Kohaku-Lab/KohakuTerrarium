@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 
 from kohakuterrarium.session.pearls.record import new_version
 from kohakuterrarium.studio.identity.ui_prefs import save_prefs
+from kohakuterrarium.studio.manage.caller import Caller
 from kohakuterrarium.terrarium.service.direct import question_of
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from tests.helpers.waiting import wait_until
@@ -52,6 +53,12 @@ async def test_a_saved_session_is_read_without_running_it(desk):
     assert session_id in (await desk("kt_look", at="recent")).text
     assert session_id in (await desk("kt_look", search="hello")).text
     assert (await desk("kt_look", search="zebra")).text == "No saved session fits."
+    # What a Gems is told when it wakes: only what something happened in since.
+    caller, now = Caller("gem", "ruby", "Ruby"), datetime.now().timestamp()
+    for since, listed in ((now - 3600, True), (now + 3600, False)):
+        runs, new = await desk.manage.glance(caller, since)
+        assert runs == "No session is running."
+        assert session_id in new if listed else new == "- none"
 
 
 async def test_saved_sessions_are_listed_without_its_own_and_in_local_time(desk):

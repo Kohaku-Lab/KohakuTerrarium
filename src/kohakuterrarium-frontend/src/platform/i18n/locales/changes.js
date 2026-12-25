@@ -22,32 +22,32 @@ export default {
     "change.count": many("{name} changed 1 place", "{name} changed {n} places"),
     "change.files": many("1 file changed", "{n} files changed"),
     "change.byCommand": many(
-      "What this command changed in files is not taken back:",
-      "What these commands changed in files is not taken back:",
+      "Files changed by this command are not restored:",
+      "Files changed by these commands are not restored:",
     ),
     "change.lost.size":
       "This change is too large to be kept with the conversation. It cannot be undone here.",
     "change.lost.text":
       "The file held no text before, so what was there is not kept. This cannot be undone here.",
     "change.why.changed": many(
-      "One place stays as it is: its lines are different by now.",
-      "{n} places stay as they are: their lines are different by now.",
+      "One place was left as it is: its lines have changed since.",
+      "{n} places were left as they are: their lines have changed since.",
     ),
     "change.why.unclear": many(
-      "One place stays as it is: the same lines stand in the file more than once.",
-      "{n} places stay as they are: the same lines stand in the file more than once.",
+      "One place was left as it is: the same lines appear in the file more than once.",
+      "{n} places were left as they are: the same lines appear in the file more than once.",
     ),
     "change.why.unsaved": many(
-      "One place stays as it is: your unsaved text is different there. Save or discard it first.",
-      "{n} places stay as they are: your unsaved text is different there. Save or discard it first.",
+      "One place was left as it is: your unsaved text is different there. Save or discard it first.",
+      "{n} places were left as they are: your unsaved text is different there. Save or discard it first.",
     ),
     "change.why.missing": many(
       "One place cannot be undone: the file is gone.",
       "{n} places cannot be undone: the file is gone.",
     ),
     "change.why.exists": many(
-      "One file is not made again: there is a file of that name now.",
-      "{n} files are not made again: there are files of these names now.",
+      "One file was not created again: there is a file of that name now.",
+      "{n} files were not created again: there are files of these names now.",
     ),
     "change.why.denied": many(
       "One place cannot be changed: the file is not writable.",
@@ -66,7 +66,7 @@ export default {
     "change.undone": "已復原",
     "change.againHint": "把這個改動再做一次",
     "change.undoTurn": "復原這一輪",
-    "change.undoFile": "復原這個檔案",
+    "change.undoFile": "復原這個檔案的改動",
     "change.before": "看原本的",
     "change.beforeHide": "收起原本的",
     "change.by": "{name} 改的",
@@ -80,7 +80,7 @@ export default {
     "change.lost.text": "這個檔案原本不是文字，沒有保存原本的內容，不能在這裡復原。",
     "change.why.changed": "有 {n} 處沒有動：那幾行現在已經不一樣了。",
     "change.why.unclear": "有 {n} 處沒有動：檔案裡有好幾個地方是一樣的內容。",
-    "change.why.unsaved": "有 {n} 處沒有動：你還沒存檔的內容在那裡不一樣。請先存檔或放棄修改。",
+    "change.why.unsaved": "有 {n} 處沒有動：你還沒儲存的內容在那裡不一樣。請先儲存或放棄修改。",
     "change.why.missing": "有 {n} 處不能復原：檔案已經不在了。",
     "change.why.exists": "有 {n} 個檔案沒有重新建立：已經有同名的檔案。",
     "change.why.denied": "有 {n} 處不能改：檔案無法寫入。",
@@ -168,7 +168,7 @@ export default {
     "change.why.changed": "{n}곳은 그대로입니다. 그 줄이 이미 달라졌습니다.",
     "change.why.unclear": "{n}곳은 그대로입니다. 같은 줄이 파일에 여러 번 있습니다.",
     "change.why.unsaved":
-      "{n}곳은 그대로입니다. 저장하지 않은 내용이 그곳에서 다릅니다. 먼저 저장하거나 버리세요.",
+      "{n}곳은 그대로입니다. 저장하지 않은 편집 때문에 그곳의 내용이 다릅니다. 먼저 저장하거나 버리세요.",
     "change.why.missing": "{n}곳은 되돌릴 수 없습니다. 파일이 없습니다.",
     "change.why.exists": "파일 {n}개는 다시 만들지 않았습니다. 같은 이름의 파일이 있습니다.",
     "change.why.denied": "{n}곳은 바꿀 수 없습니다. 파일에 쓸 수 없습니다.",
@@ -198,7 +198,7 @@ export default {
     "change.lost.size":
       "Diese Änderung ist zu groß, um sie beim Gespräch zu behalten. Hier lässt sie sich nicht rückgängig machen.",
     "change.lost.text":
-      "Die Datei enthielt vorher keinen Text, ihr Inhalt wurde nicht behalten. Hier lässt sich das nicht rückgängig machen.",
+      "Die Datei enthielt vorher keinen Text; ihr Inhalt wurde deshalb nicht behalten. Hier lässt sich das nicht rückgängig machen.",
     "change.why.changed": many(
       "Eine Stelle bleibt, wie sie ist: Ihre Zeilen sind inzwischen anders.",
       "{n} Stellen bleiben, wie sie sind: Ihre Zeilen sind inzwischen anders.",
@@ -216,8 +216,8 @@ export default {
       "{n} Stellen lassen sich nicht rückgängig machen: Die Datei ist weg.",
     ),
     "change.why.exists": many(
-      "Eine Datei wurde nicht neu angelegt: Es gibt schon eine mit diesem Namen.",
-      "{n} Dateien wurden nicht neu angelegt: Es gibt schon welche mit diesen Namen.",
+      "Eine Datei wird nicht wieder angelegt: Es gibt inzwischen eine mit diesem Namen.",
+      "{n} Dateien werden nicht wieder angelegt: Es gibt inzwischen welche mit diesen Namen.",
     ),
     "change.why.denied": many(
       "Eine Stelle lässt sich nicht ändern: Die Datei ist nicht beschreibbar.",

@@ -5,6 +5,7 @@ import json
 
 import pytest
 
+from kohakuterrarium import tool as kt_tool
 from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.types import AgentConfig, SubAgentConfigItem
@@ -14,6 +15,7 @@ from kohakuterrarium.modules.subagent.config import SubAgentConfig
 from kohakuterrarium.session.resume.resume import resume_agent
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.testing.llm import ScriptedLLM
+from tests.unit.modules.subagent.runs import calling, run_of
 
 VIEWER = SubAgentConfig(name="viewer", description="Looks at things.", tools=[])
 
@@ -204,3 +206,32 @@ async def test_as_much_is_said_of_its_tools_as_to_the_creature(
     assert ("## Function Documentation" in messages[0]["content"]) is inlined
     [glob] = [one for one in schemas if one.name == "glob"]
     assert ("description" in glob.parameters["properties"]["pattern"]) is explained
+
+
+@pytest.mark.parametrize("while_it_runs", [False, True])
+async def test_a_tool_turned_off_for_the_creature_is_off_for_its_subagents(
+    tmp_path, while_it_runs
+):
+    ran = []
+
+    @kt_tool
+    async def probe() -> str:
+        """Look."""
+        ran.append("probe")
+        agent.set_tool_enabled("probe", False)
+        return "seen"
+
+    script = [calling("native", ("probe", {}))] * 2 + ["done"]
+    agent = Agent(
+        AgentConfig(name="host", tools=[], plugins=[], tool_format="native"),
+        llm=(llm := ScriptedLLM(script)),
+        tools=[probe],
+        subagents=[SubAgentConfig(name="worker", tools=["probe"])],
+        pwd=str(tmp_path),
+    )
+    async with agent:
+        if not while_it_runs:
+            agent.set_tool_enabled("probe", False)
+        await run_of(agent.subagent_manager)
+    assert ran == ["probe"] * while_it_runs
+    assert ("probe" in llm.tool_log[0]) is while_it_runs

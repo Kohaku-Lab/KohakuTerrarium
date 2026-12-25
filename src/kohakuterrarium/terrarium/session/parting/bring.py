@@ -10,7 +10,7 @@ from kohakuterrarium.core.conversation.continuation import (
 )
 from kohakuterrarium.session.history.branch_paths import index_parent_paths
 from kohakuterrarium.session.history.replay import resolve_selected_branches
-from kohakuterrarium.session.parts import PART_KEY
+from kohakuterrarium.session.machines.parts import PART_KEY
 from kohakuterrarium.session.run_sync.bring import bring_runs
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.session.event_ids import EventIdMap, remap_references

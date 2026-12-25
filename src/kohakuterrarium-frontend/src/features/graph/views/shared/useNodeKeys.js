@@ -29,14 +29,21 @@ export function useNodeKeys({ el, view, nodes, edges, lineWords, open, reveal, t
       const rank = item.privileged && t("graph.node.privileged")
       return [item.name, rank, statusText(item)].filter(Boolean).join(", ")
     }
-    if (kind === "channel") return `#${item.name}`
+    if (kind === "channel") return t("said.channel", { name: item.name })
     if (kind === "group") return groupTitle(item, t)
     return data.label || undefined
+  }
+  /** Its name, and what connects it to others. */
+  function heardAs(node) {
+    const name = nameOf(node)
+    if (!name) return undefined
+    const lines = linesAt.value.get(node.id) || (node.type !== "group" && [t("said.noLines")])
+    return [name, ...(lines || [])].join(". ")
   }
   const namedNodes = computed(() =>
     nodes().map((node) => ({
       ...node,
-      ariaLabel: nameOf(node),
+      ariaLabel: heardAs(node),
       focusable: Boolean(node.data?.target),
     })),
   )
@@ -47,12 +54,23 @@ export function useNodeKeys({ el, view, nodes, edges, lineWords, open, reveal, t
       .map((edge) => edge.id)
       .join("\n"),
   )
-  const lineNames = computed(
-    () => new Map(lineIds.value.split("\n").map((id) => [id, lineWords(id).join(", ")])),
+  const wordsOf = computed(
+    () => new Map(lineIds.value.split("\n").map((id) => [id, lineWords(id)])),
   )
   const namedLines = computed(() =>
-    edges().map((edge) => ({ ...edge, ariaLabel: lineNames.value.get(edge.id) || null })),
+    edges().map((edge) => ({ ...edge, ariaLabel: wordsOf.value.get(edge.id)?.join(", ") || null })),
   )
+
+  /** What the lines at a node say, by the id of the node. */
+  const linesAt = computed(() => {
+    const said = new Map()
+    for (const { id, source, target } of edges()) {
+      const [line] = wordsOf.value.get(id) || []
+      if (!line) continue
+      for (const end of new Set([source, target])) said.set(end, [...(said.get(end) || []), line])
+    }
+    return said
+  })
 
   const elementOf = (id) => el.value?.querySelector(`${NODE}[data-id="${CSS.escape(id)}"]`)
 

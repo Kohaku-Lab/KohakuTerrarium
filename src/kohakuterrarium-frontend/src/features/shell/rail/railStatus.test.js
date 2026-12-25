@@ -4,7 +4,7 @@ import { expect, it } from "vitest"
 
 import { whenLabel } from "@/features/history/list/historyRows"
 import RailItem from "@/features/shell/rail/RailItem.vue"
-import { projectSessionRows, sessionSavedName } from "./projectSessions"
+import { projectSessionRows, sessionOrderAtDrop, sessionSavedName } from "./projectSessions"
 
 it("puts live rows first, then unlisted activity before the stored order in each group", () => {
   const session = (name, day) => ({ name, last_active: `2026-05-${day}T00:00:00Z` })
@@ -47,6 +47,48 @@ it("puts live rows first, then unlisted activity before the stored order in each
     "saved-first",
     "saved-last",
   ])
+})
+
+it("puts pinned ones first by last use, and leaves out what was put away unless it runs or asks", () => {
+  const session = (name, day, more) => ({
+    name,
+    last_active: `2026-05-${day}T00:00:00Z`,
+    questions: [],
+    ...more,
+  })
+  const saved = [
+    session("a", "01"),
+    session("pin-old", "02"),
+    session("away", "09"),
+    session("asks", "08", { questions: [{ id: "q" }] }),
+    session("runs", "03"),
+    session("pin-new", "05"),
+  ]
+  const conversations = [{ id: "r", saved_name: "runs", is_live: true }]
+  const hidden = ["away", "asks", "runs"]
+  const names = (showHidden) =>
+    projectSessionRows(
+      "p",
+      saved,
+      conversations,
+      saved,
+      saved.map((s) => s.name),
+      undefined,
+      {
+        isPinned: (name) => name.startsWith("pin"),
+        isHidden: (name) => hidden.includes(name),
+        showHidden,
+      },
+    ).map(sessionSavedName)
+  expect(names(false)).toEqual(["pin-new", "pin-old", "runs", "a", "asks"])
+  expect(names(true)).toEqual(["pin-new", "pin-old", "runs", "a", "away", "asks"])
+})
+
+it("keeps the place a pinned session has in the stored order when another one is dropped", () => {
+  const row = (name, pinned = false) => ({ key: name, session: { name }, pinned, live: false })
+  const rows = [row("p", true), row("a"), row("b"), row("c")]
+  const order = ["a", "p", "b", "c"]
+  expect(sessionOrderAtDrop(rows, order, rows[3], rows[1], "before")).toEqual(["c", "a", "p", "b"])
 })
 
 it("matches the indexed project across a project mismatch and distinguishes unknown from idle", async () => {

@@ -1,12 +1,12 @@
 /** The server pages, used as a person does: list, add, edit and remove. */
 
 import { flushPromises, mount } from "@vue/test-utils"
-import axios from "axios"
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import HostsSheet from "@/features/accounts/hosts/HostsSheet.vue"
 import { _resetConnectIntentForTests } from "@/features/accounts/hosts/useConnectIntent"
+import http from "@/platform/api/client"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { stubServers } from "@/platform/hosts/testing/fakeServers"
@@ -108,7 +108,7 @@ describe("a server that does not know this website", () => {
 describe("adding", () => {
   it("asks for token, login and name in turn, and saves nothing before the end", async () => {
     stubServers({ [FAR]: { token: "t", accounts: "required", name: "studio", users: { b: ANN } } })
-    vi.spyOn(axios, "post").mockResolvedValue({ data: { token: "b", user: ANN } })
+    vi.spyOn(http, "post").mockResolvedValue({ data: { token: "b", user: ANN } })
     const hosts = useHostsStore()
     await open()
     await click("hosts-add")
@@ -122,7 +122,7 @@ describe("adding", () => {
     await enter("login-username", "ann")
     await enter("login-password", "pw")
     await submit("login-username")
-    expect(axios.post.mock.calls[0][0]).toBe(`${FAR}/api/auth/login`)
+    expect(http.post.mock.calls[0][0]).toBe(`${FAR}/api/auth/login`)
     expect(input("host-name").value).toBe("studio")
     expect(hosts.hosts).toEqual([])
     await submit("host-name")
@@ -219,7 +219,7 @@ describe("editing", () => {
 
   it("renames, logs out and removes another server", async () => {
     stubServers({ [FAR]: { accounts: "optional", users: { b: ANN } } })
-    vi.spyOn(axios, "post").mockResolvedValue({ data: {} })
+    vi.spyOn(http, "post").mockResolvedValue({ data: {} })
     const hosts = useHostsStore()
     const id = hosts.addHost({ name: "Far", url: FAR, userToken: "b" })
     await open()

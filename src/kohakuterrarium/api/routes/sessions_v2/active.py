@@ -18,7 +18,7 @@ from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.deps import get_service, resolve_request_session_dir
 from kohakuterrarium.api.link.keys import LinkKeys
 from kohakuterrarium.api.routes.looks import get_looks
-from kohakuterrarium.api.routes.persistence.coming_rows import is_restoring
+from kohakuterrarium.api.routes.persistence.lists.coming_rows import is_restoring
 from kohakuterrarium.api.routes.persistence.resume.coordinator import (
     conversation_coordination_key,
     detachable,
@@ -110,6 +110,7 @@ async def _run_lifecycle_action(
             key,
             lambda: end(service, session_id),
             intent=f"{verb}:{conversation_id}",
+            ends=True,
         )
     except RuntimeError as exc:
         if "conflicting resume request" in str(exc):

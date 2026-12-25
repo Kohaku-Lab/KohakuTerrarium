@@ -17,6 +17,10 @@ class Reader(Protocol):
     @property
     def name(self) -> str: ...
 
+    @property
+    def creature_id(self) -> str:
+        """The creature of KT that it is; empty for an agent from outside."""
+
     def hear(self, entry: dict[str, Any]) -> None:
         """Take in one piece of news."""
 
@@ -62,6 +66,14 @@ def names(engine: Any) -> list[str]:
     return [reader.name for _house, reader in _readers(engine)]
 
 
+def manager_of(engine: Any, creature_id: str) -> str:
+    """The name of the manager whose creature this is; empty for every other one."""
+    for _house, reader in _readers(engine):
+        if creature_id and reader.creature_id == creature_id:
+            return reader.name
+    return ""
+
+
 def deliver(engine: Any, sender: Any, name: str, message: Any) -> bool:
     """Hand a message to the manager ``name``, which wakes it; whether there is one.
 
@@ -100,21 +112,10 @@ def hand_over(engine: Any, name: str, entry: dict[str, Any]) -> bool:
 
 def write(engine: Any, name: str, sender: str, text: str) -> bool:
     """Hand the words of the manager ``sender`` to another one; whether there is one."""
-    for _house, reader in _readers(engine):
-        if reader.name.casefold() == name.casefold() and reader.name != sender:
-            reader.hear(
-                {
-                    "kind": "message",
-                    "wake": True,
-                    "session": "",
-                    "title": "",
-                    "path": "",
-                    "creature": sender,
-                    "text": text[:LETTER_CHARS],
-                }
-            )
-            return True
-    return False
+    if name.casefold() == sender.casefold():
+        return False
+    entry = {"session": "", "title": "", "path": "", "creature": sender, "text": text}
+    return hand_over(engine, name, {**entry, "manager": True})
 
 
 __all__ = [
@@ -122,6 +123,7 @@ __all__ = [
     "Reader",
     "deliver",
     "hand_over",
+    "manager_of",
     "names",
     "register",
     "unregister",
