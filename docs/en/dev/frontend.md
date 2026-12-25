@@ -103,9 +103,10 @@ change. The answer to a command that a person typed is a row of the log (`sessio
 saved conversation show it. It also goes to every window that has the conversation open, which knows by `answer_id` one it has
 already; until the log is read the page shows its own copy (`chat/store/commandResults.js`).
 
-When a tool fails with a sentence that KT itself wrote, `chat/tools/saidErrors.js` finds the text of the page for it
-(`platform/i18n/locales/toolErrors.js`), and the opened call has what the tool said below. Its test reads the sentences in
-the Python source: who changes one there changes it here. What a program or a service says is never translated.
+When a tool fails with a sentence that KT itself wrote, `chat/tools/saidErrors.js` finds its text, and
+the opened call has what the tool said below. The sentences and their texts are in `builtins/tool_words/` of the Python
+package, which the terminals read as well. The test reads the tools: who changes a sentence there changes it in that folder.
+What a program or a service says is never translated.
 
 A row keeps its message object when the log takes the place of the live stream (`chat/store/continuedRows.js`), so what the
 reader opened or marked in it stays. State of a row is therefore never kept under the id of its message.
