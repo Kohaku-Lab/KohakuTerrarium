@@ -26,10 +26,10 @@
       <button v-if="canEdit" type="button" class="canvas-btn" :title="t('pearl.edit')" :aria-label="t('pearl.edit')" data-test="canvas-edit" @click="edit"><span class="i-carbon-edit" /></button>
       <button v-if="hasSource" type="button" class="canvas-btn" :class="{ 'canvas-btn-on': source }" :title="sourceLabel" :aria-label="sourceLabel" :aria-pressed="source" data-test="canvas-source" @click="toggleSource"><span class="i-carbon-code" /></button>
       <button v-if="actions.length" type="button" class="canvas-btn" :title="t('pearl.more')" :aria-label="t('pearl.more')" :aria-expanded="menu === 'more'" data-test="canvas-more" @click="toggle('more')"><span class="i-carbon-overflow-menu-horizontal" /></button>
-      <button v-if="alone" type="button" class="canvas-btn canvas-session" :disabled="alone.opening.value" :title="t('pearl.openSession')" :aria-label="t('pearl.openSession')" data-test="canvas-session" @click="alone.openSession()">
+      <button v-if="alone?.hasSession.value" type="button" class="canvas-btn canvas-session" :disabled="alone.opening.value" :title="t('pearl.openSession')" :aria-label="t('pearl.openSession')" data-test="canvas-session" @click="alone.openSession()">
         <span class="i-carbon-chat" /><span class="canvas-point-text">{{ t(alone.opening.value ? "pearl.list.opening" : "pearl.openSession") }}</span>
       </button>
-      <button v-else-if="active?.pearl" type="button" class="canvas-btn" :title="t('pearl.alone')" :aria-label="t('pearl.alone')" data-test="canvas-alone" @click="canvas.openAlone(active.pearl)"><span class="i-carbon-launch" /></button>
+      <button v-else-if="!alone && active?.pearl" type="button" class="canvas-btn" :title="t('pearl.alone')" :aria-label="t('pearl.alone')" data-test="canvas-alone" @click="canvas.openAlone(active.pearl)"><span class="i-carbon-launch" /></button>
       <button v-if="!alone" type="button" class="canvas-btn" :title="t('pearl.close')" :aria-label="t('pearl.close')" data-test="v2-side-close" @click="canvas.ctx.closeSide()"><span class="i-carbon-close" /></button>
       <template v-if="menu">
         <div class="fixed inset-0 z-20" data-test="canvas-menu-backdrop" @click="menu = ''" />

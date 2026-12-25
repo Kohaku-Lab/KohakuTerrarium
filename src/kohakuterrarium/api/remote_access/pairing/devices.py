@@ -28,7 +28,10 @@ TOUCH_SECONDS = 3600
 
 @dataclass(frozen=True)
 class Device:
-    """One allowed device or page. ``place`` is the address it was paired at."""
+    """One allowed device or page. ``place`` is the address it was paired at.
+
+    ``owner`` is the account that let its own phone in, by its name.
+    """
 
     id: str
     name: str
@@ -36,6 +39,15 @@ class Device:
     secret_hash: str
     added_at: float
     used_at: float
+    owner: str = ""
+
+
+def _row(device: Device) -> dict[str, object]:
+    row = asdict(device)
+    if not device.owner:
+        # What a KT without own phones can read, too.
+        del row["owner"]
+    return row
 
 
 def _hash(secret: str) -> str:
@@ -63,11 +75,12 @@ class DeviceStore:
         """Whether nobody used the device for :data:`UNUSED_DAYS`."""
         return self._clock() - device.used_at >= _UNUSED_SECONDS
 
-    def add(self, name: str, place: str) -> tuple[Device, str]:
+    def add(self, name: str, place: str, owner: str = "") -> tuple[Device, str]:
         """Allow a device; returns it with the cookie value that proves it."""
         secret = secrets.token_urlsafe(32)
         now = self._clock()
-        device = Device(secrets.token_hex(8), name, place, _hash(secret), now, now)
+        device_id = secrets.token_hex(8)
+        device = Device(device_id, name, place, _hash(secret), now, now, owner)
         self._change(lambda devices: devices.update({device.id: device}))
         return device, f"{device.id}.{secret}"
 
@@ -100,12 +113,17 @@ class DeviceStore:
 
     def remove_place(self, place: str) -> None:
         """Forget every device of an address that will not come back."""
-        if any(d.place == place for d in self.all()):
+        self._remove_all(lambda device: device.place == place)
+
+    def remove_owner(self, owner: str) -> None:
+        """Forget every phone of an account that is gone."""
+        self._remove_all(lambda device: device.owner == owner)
+
+    def _remove_all(self, gone: Callable[[Device], bool]) -> None:
+        if any(gone(device) for device in self.all()):
             self._change(
                 lambda devices: [
-                    devices.pop(d.id)
-                    for d in list(devices.values())
-                    if d.place == place
+                    devices.pop(d.id) for d in list(devices.values()) if gone(d)
                 ]
             )
 
@@ -124,7 +142,7 @@ class DeviceStore:
         with self._file.changing():
             devices = {device.id: device for device in self.all()}
             edit(devices)
-            self._file.write({"devices": [asdict(d) for d in devices.values()]})
+            self._file.write({"devices": [_row(d) for d in devices.values()]})
             self._load()
 
 
