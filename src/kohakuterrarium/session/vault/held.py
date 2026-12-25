@@ -4,12 +4,12 @@ import os
 import threading
 import time
 from collections.abc import Callable, Iterator, Mapping
-from contextlib import AbstractContextManager, contextmanager, nullcontext
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any, Protocol
 
 from kohakuterrarium.session.vault.handles import let_go
-from kohakuterrarium.session.vault.lenient import is_busy, is_file_damage
+from kohakuterrarium.session.vault.lenient import is_file_damage
 from kohakuterrarium.session.vault.unopened import UnopenedTable
 from kohakuterrarium.utils.file.computer import (
     DENIED,
@@ -39,6 +39,15 @@ _NOT_AT_ALL = frozenset({READ_ONLY, DENIED})
 # How the writes of a thread are committed; without one of these each at once.
 _SOON = "soon"
 _AS_ONE = "as one"
+
+
+class Group:
+    """Rows that belong together; while it is ``open`` more of them follow."""
+
+    __slots__ = ("open",)
+
+    def __init__(self) -> None:
+        self.open = True
 
 
 @dataclass(frozen=True, slots=True)
@@ -97,8 +106,7 @@ class HeldWrites:
     A write goes to memory first. It is committed at once, with all that waits, unless
     its thread writes ``soon`` or ``as_one``. One commit takes the rows of all tables.
     When it fails everything stays in memory and is tried again every
-    ``RETRY_SECONDS``; an opening that stays dead at a ``file`` that was away and is back
-    is replaced by a new one. ``told`` hears of each failed attempt, and of None once
+    ``RETRY_SECONDS``. The library never commits these rows by itself. An opening that stays dead at a ``file`` that was away and is back is replaced by a new one. ``told`` hears of each failed attempt, and of None once
     everything is written. It is called on any thread.
     """
 
@@ -147,9 +155,9 @@ class HeldWrites:
     ) -> "HeldTable":
         """The table ``name`` of the file.
 
-        One that ``buffers`` never commits by itself. While pages of the file are
-        damaged tables are written one by one, and none after one that ``leads`` and
-        cannot be.
+        One that ``buffers`` never commits by itself. A table that cannot be written
+        because its pages are damaged does not keep the others from it, unless it
+        ``leads``: then none after it is.
         """
         table = HeldTable(self._raw(self.vault, name), self, name, buffers=buffers)
         table.leads = leads or buffers
@@ -173,11 +181,6 @@ class HeldWrites:
         finally:
             self._scope.how = before
 
-    def _of_vault(self, block: str) -> AbstractContextManager:
-        """``vault.together()`` or ``vault.apart()``; nothing while there is no vault."""
-        vault = self.vault
-        return nullcontext() if vault is None else getattr(vault, block)()
-
     @contextmanager
     def soon(self) -> Iterator[None]:
         """What this thread writes inside may wait for the gate's time."""
@@ -192,27 +195,41 @@ class HeldWrites:
         """
         outer = self.holding
         try:
-            with self._committing(_SOON if outer else _AS_ONE), self.together():
+            with self._committing(_SOON if outer else _AS_ONE), self._in_group():
                 yield
         finally:
             if not outer:
                 self.commit_or_hold()
 
     @contextmanager
-    def together(self) -> Iterator[None]:
-        """No commit takes only a part of what this thread writes inside."""
+    def _in_group(self) -> Iterator[None]:
+        """No commit takes a row that this thread writes inside, until it ends."""
+        if self.group is not None:
+            yield
+            return
+        self._scope.group = group = Group()
         try:
-            with self._of_vault("together"):
-                yield
+            yield
         finally:
+            self._scope.group = None
             with self._lock:
+                group.open = False
                 self._changes += 1
+
+    @property
+    def group(self) -> Group | None:
+        """What this thread writes now belongs to; None for rows of their own."""
+        return getattr(self._scope, "group", None)
 
     @contextmanager
     def at_once(self) -> Iterator[None]:
         """What this thread writes inside is committed as it is written."""
-        with self._committing(None), self._of_vault("apart"):
-            yield
+        outer, self._scope.group = self.group, None
+        try:
+            with self._committing(None):
+                yield
+        finally:
+            self._scope.group = outer
 
     @property
     def holding(self) -> bool:
@@ -370,22 +387,28 @@ class HeldWrites:
                 return
 
     def _flush(self) -> None:
-        """One commit for all tables, or one for each while pages are damaged."""
-        try:
-            self.vault.flush()
-            return
-        except Exception as error:
-            if not is_file_damage(error):
-                raise
+        """One commit for all tables, without the rows of groups that are open.
+
+        A damaged table is left out of it, with what may not be written before its rows,
+        and is the error at the end.
+        """
+        with self._lock:
+            if not any(table.ready() for table in self._tables):
+                return
         problem: Exception | None = None
-        for table in self._tables:
-            try:
-                self.vault.flush([table.name])
-            except Exception as error:
-                # A locked file is so for all.
-                if table.leads or is_busy(error):
-                    raise
-                problem = problem or error
+        vault = self.vault
+        with vault.batch():
+            # Nothing may take the place of a row between here and there.
+            with self._lock:
+                for table in self._tables:
+                    try:
+                        table.write(vault)
+                    except Exception as error:
+                        if not is_file_damage(error):
+                            raise
+                        problem = problem or error
+                        if table.leads:
+                            break
         if problem is not None:
             raise problem
 
@@ -422,7 +445,7 @@ class HeldWrites:
 
     def put_back(self, waiting: Mapping[str, Waiting]) -> None:
         """Write what :meth:`left` gave; a failure propagates and leaves it waiting."""
-        with self._committing(_AS_ONE), self.together():
+        with self._committing(_AS_ONE), self._in_group():
             for table in self._tables:
                 if (one := waiting.get(table.name)) is not None:
                     table.put_back(one)
@@ -433,6 +456,8 @@ class HeldWrites:
         self.close()
         self.gate = None
         self.failure = None
+        for table in self._tables:
+            table.release()
 
     def _arm(self) -> None:
         if self._closed or self._timer is not None:
@@ -491,6 +516,20 @@ class HeldTable:
         # Whether its rows wait until something else has them committed.
         self.buffers = buffers
         self._writes = writes
+        # The open groups that rows in memory belong to.
+        self._groups: dict[bytes, Group] = {}
+        self._hold()
+
+    def _hold(self) -> None:
+        """Have the library keep what waits until ``write``."""
+        self._held = self.raw.lock_cache()
+        self._held.__enter__()
+
+    def release(self) -> None:
+        """Let the library write what waits when the file is closed."""
+        held, self._held = self._held, None
+        if held is not None:
+            held.__exit__(None, None, None)
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self.raw, name)
@@ -506,15 +545,21 @@ class HeldTable:
 
     def _put(self, key: Any, value: Any) -> None:
         self.raw.put(key, value)
+        self._belongs(key)
+
+    def _belongs(self, key: Any) -> None:
+        if (group := self._writes.group) is not None:
+            self._groups[_key(key)] = group
+        else:
+            self._groups.pop(_key(key), None)
 
     def put_many(self, items: list | tuple) -> None:
-        with self._writes.together():
-            self._writes.change(self._put_each, items)
+        self._writes.change(self._put_each, items)
         self._wrote()
 
     def _put_each(self, items: list | tuple) -> None:
         for key, value in items:
-            self.raw.put(key, value)
+            self._put(key, value)
 
     def update(self, other: Any = (), **kwargs: Any) -> None:
         self.put_many(list(dict(other, **kwargs).items()))
@@ -528,6 +573,26 @@ class HeldTable:
 
     def _delete(self, key: Any) -> None:
         self.raw.delete(key)
+        self._belongs(key)
+
+    def ready(self) -> list[bytes]:
+        """The keys of what waits, without that of open groups."""
+        groups = self._groups
+        for key in [key for key, group in groups.items() if not group.open]:
+            del groups[key]
+        return [key for key in self.raw.waiting_keys() if key not in groups]
+
+    def write(self, vault: Any) -> None:
+        """Write what is ready in the open batch of ``vault``: all of it or nothing."""
+        if not (keys := self.ready()):
+            return
+        found = list(zip(keys, self.raw.get_many(keys, _ABSENT), strict=True))
+        with vault.batch():
+            if rows := [row for row in found if row[1] is not _ABSENT]:
+                self.raw.put_many(rows)
+            for key, value in found:
+                if value is _ABSENT:
+                    self.raw.delete(key)
 
     def __delitem__(self, key: Any) -> None:
         if not self.delete(key):
@@ -540,6 +605,7 @@ class HeldTable:
     def stand_aside(self) -> None:
         """Let go of the opened table; what waits stays readable and can be added to."""
         waiting = self.left()
+        self._held = None
         self.raw = UnopenedTable(waiting.rows, waiting.gone)
 
     def left(self) -> Waiting:
@@ -574,6 +640,7 @@ class HeldTable:
         for key in aside.gone:
             raw.delete(key)
         self.raw = raw
+        self._hold()
         aside.opened(raw)
 
     def flush_cache(self) -> int:

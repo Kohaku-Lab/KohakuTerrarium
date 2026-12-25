@@ -159,9 +159,9 @@ stay in memory (`vault/held.py`), so nothing else waits for SQLite's five second
 Reads through the store see these rows; a second handle on the file does not.
 `HeldWrites` tries again every second. One commit takes the rows of all tables, or none:
 a checkpoint is never ahead of its events, nor its marks ahead of the conversation.
-Where a damaged page refuses that commit each table is written by itself, branch paths,
-events and conversations before the rest, so that events are saved as long as their own
-table takes them. One table keeps at most 256 MB; what goes beyond it is lost. `store.flush()` makes an attempt of its own
+A table that cannot be written because of a damaged page is left out of it, and with
+branch paths, events or conversations also every table that may refer to them, so that
+events are saved as long as their own table takes them. One table keeps at most 256 MB; what goes beyond it is lost. `store.flush()` makes an attempt of its own
 and raises when it fails; `store.flush_or_hold()` and every read leave the rows waiting. The chat shows one line
 (`session/output/saving.py`). A store that is closed before that writes what waits to a
 file of its own (`vault/aside.py`), in `unsaved/` of KT's folder or in the user's folder
@@ -192,8 +192,10 @@ log. Session files are created with pages of
 1 KB (`session/vault/pages.py`): nearly every commit adds a few hundred bytes, and
 reading a long session takes as long as with larger pages.
 
-Every write goes to memory first, where the store's own reads see it, and is committed
-at once. A thread that says so has it wait (`vault/held.py`):
+Every write goes to memory first, into the cache of KohakuVault, where the store's own
+reads see it. That cache stays locked, so the library never commits these rows by itself:
+`HeldWrites` does, in a batch, and knows which of them belong to a block that has not
+ended. A write is committed at once. A thread that says so has it wait (`vault/held.py`):
 
 - `store.soon()`: up to 0.1 seconds, for the rows that follow. `SessionOutput` writes
   everything but running text this way; `events/flush.py` keeps the time. The kinds in `WRITTEN_AT_ONCE`

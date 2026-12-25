@@ -61,7 +61,7 @@ def test_nothing_is_written_before_the_events_it_refers_to(store):
 
 
 def test_a_table_that_takes_nothing_keeps_no_event_from_the_file(store):
-    """A damaged page refuses the common commit, not the commits of the other tables."""
+    """A damaged page keeps only the rows of its table out of the commit."""
     run_elsewhere(REFUSE.replace("events", "jobs").replace(FULL, DAMAGED), store.path)
     store.save_job("j", {"name": "bash"})
     store.append_event("a", "text", {"content": "x"})

@@ -83,10 +83,10 @@ def test_changes_made_while_the_file_refuses_read_and_end_as_usual(tmp_path, buf
 def _die(vault):
     """Nothing reaches the file through ``vault`` any more."""
 
-    def flush(tables=None):
+    def batch():
         raise KohakuVaultError("SQLite error: disk I/O error")
 
-    vault.flush = flush
+    vault.batch = batch
 
 
 class _File:
@@ -180,8 +180,48 @@ def test_a_thread_that_writes_much_as_one_holds_up_nobody(tmp_path):
             assert entered.wait(20)
             second["b"] = 2
             assert file.waiting() == {"t": [b"a"]}
+            # What another thread writes over a row of it does not wait for it.
+            first["a"] = 3
+            assert file.waiting() == {}
         finally:
             leave.set()
             thread.join(20)
         assert file.waiting() == {}
-        assert first["a"] == second["a"] == 1
+        assert first["a"] == 3 and second["a"] == 1
+
+
+def test_what_is_put_while_a_commit_is_made_is_not_taken_for_written(tmp_path):
+    """A row that took the place of one just written would be lost with it."""
+    path = tmp_path / "f.db"
+    writes = HeldWrites(timer_factory=_NoTimer)
+    with closing(Vault(path)) as file:
+        writes.open(file)
+        table = writes.table("t", buffers=True)
+        stop, newest = threading.Event(), {}
+
+        def put(name):
+            number = 0
+            while not stop.is_set():
+                number += 1
+                for key in ("a", "b"):
+                    table[name + key] = number
+                if number % 7 == 0:
+                    table.delete(name + "b")
+                newest[name] = number
+
+        threads = [threading.Thread(target=put, args=(name,)) for name in "xy"]
+        for thread in threads:
+            thread.start()
+        for _ in range(200):
+            writes.commit()
+        stop.set()
+        for thread in threads:
+            thread.join(20)
+        writes.commit()
+        expected = {}
+        for name, number in newest.items():
+            expected[name + "a"] = number
+            if number % 7:
+                expected[name + "b"] = number
+        assert file.waiting() == {}
+        assert {key.decode(): value for key, value in table.items()} == expected

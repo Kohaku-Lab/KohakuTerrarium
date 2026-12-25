@@ -48,8 +48,8 @@ _SIZES = {
     "mmap_size": 256 << 20,
 }
 
-# All tables are written by one commit. Where a damaged file needs one for each, what a
-# table refers to goes first: events name branch paths, and the marks in ``state`` say
+# One commit writes all tables. Where damaged pages refuse one of them, those that may
+# refer to it are left out as well: events name branch paths, and the marks in ``state`` say
 # which conversation is saved.
 _WRITTEN_FIRST = ("event_paths", "events", "conversation", "messages")
 
