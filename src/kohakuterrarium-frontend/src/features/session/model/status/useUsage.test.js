@@ -12,10 +12,13 @@ vi.mock("@/platform/api/api", async (original) => {
 })
 
 import { useChatStore } from "@/features/chat/store/chat"
+import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
 import UsageWidget from "@/features/session/dock/widgets/UsageWidget.vue"
 import CostSection from "@/features/session/settings/CostSection.vue"
+import LeftCreatures from "@/features/session/status/LeftCreatures.vue"
 import UsageCard from "@/features/session/status/UsageCard.vue"
 import { mountInSession, PHONE_INSTANCE } from "@/features/session/testing/phoneHost"
+import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { noCost } from "@/platform/cost/cost"
 
 const used = (prompt, cost_usd) => ({
@@ -58,6 +61,22 @@ it("says the same amount in every place, with all sub-agents after a reload, for
   for (const text of shown) expect(text()).toContain("$2.5000")
   expect(chat.sessionTokenTotals.total).toBe(1000)
   expect(getSubagentUsage.mock.calls).toEqual([["s1"]])
+})
+
+it("counts a creature that left once, everywhere, and opens its conversation", async () => {
+  const gone = { name: "gone", tokens: { prompt: 5000 }, ...noCost(), cost_usd: 3 }
+  getSubagentUsage.mockResolvedValue({ ...saved(900, 1.5), left: [gone] })
+  // What this page saw of it before it left.
+  chat.tokenUsage.gone = used(4000, 2.5)
+  const places = PLACES.map(([place]) => mountInSession(place, { chat, instance }).wrapper)
+  const { wrapper } = mountInSession(LeftCreatures, { chat, instance })
+  await flushPromises()
+  expect(chat.sessionTokenTotals.total).toBe(6000)
+  for (const place of places) expect(place.text()).toContain("$5.5000")
+  await wrapper.find("[data-test='status-left-gone']").trigger("click")
+  expect(useTabsStore().byId["session:s1"].kind).toBe("session-viewer")
+  expect(useChatStore("session:s1").landing.tab).toBe("gone")
+  expect(useSessionDetailStore("s1").activeTab).toBe("conv")
 })
 
 it("asks again once a sub-agent used more, and shows what is seen here meanwhile", async () => {

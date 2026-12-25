@@ -17,7 +17,7 @@ import { computed, onBeforeUnmount } from "vue"
 
 import GemFace from "@/features/gems/face/GemFace.vue"
 import { lookOf } from "@/features/looks/store/catalog"
-import { looksShown } from "@/features/looks/store/shown"
+import { facesShown } from "@/features/looks/store/shown"
 import { whenNext } from "@/features/gems/model/times"
 import { useNodeProcessStore } from "@/features/cluster/store/nodeProcess"
 import { useGemsStore } from "@/features/gems/store/gems"
@@ -39,7 +39,7 @@ const tabs = useTabsStore()
 const locale = useLocaleStore()
 const { t } = useI18n()
 
-const pictured = (row) => looksShown.value && !!lookOf(row.look)
+const pictured = (row) => facesShown.value && !!lookOf(row.look)
 const stopped = computed(() => ({ says: t("gems.row.stopped", { time: node.nextTry }), tone: "text-coral-shadow dark:text-coral-light" }))
 
 const rows = computed(() => {

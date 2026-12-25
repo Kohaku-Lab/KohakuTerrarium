@@ -9,7 +9,7 @@ from typing import Any
 from kohakutui.ui import Card, Cell, Component, Markdown, Node, Progress, Status, Text
 from rich.cells import cell_len
 
-from kohakuterrarium.builtins.ktui.format import one_line
+from kohakuterrarium.builtins.ktui.format import first_words, one_line
 from kohakuterrarium.builtins.ktui.tool_bodies import (
     MediaPlace,
     given_cell,
@@ -105,7 +105,7 @@ class NoticeCells:
             title=title,
             tone="accent",
             collapsed=collapsed or None,
-            summary=one_line(body, self.room()) if collapsed else None,
+            summary=one_line(first_words(body), self.room()) if collapsed else None,
             children=[Markdown(source=body)],
         )
         if late:

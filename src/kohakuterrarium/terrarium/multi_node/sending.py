@@ -289,7 +289,7 @@ class MessagesToWorkers:
             message.asked_at = None
         return Delivery.HELD
 
-    def _give_up(self, target: Target, message: Message) -> bool:
+    async def _give_up(self, target: Target, message: Message) -> bool:
         logger.warning(
             "a message that waited for its machine is given up",
             target=str(target),

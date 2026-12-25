@@ -7,10 +7,8 @@ from kohakuterrarium.core.known_files.handover import message_note, with_note
 from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.core.ways import ALONG
 from kohakuterrarium.external.types import is_guest
+from kohakuterrarium.terrarium.spawn.answer import note_task
 from kohakuterrarium.terrarium.wiring.output import inbound_notice
-
-# The kind of the first task of a creature.
-SPAWN_KIND = "group_add_node"
 
 
 def explained(source: Any, message: Any, *, to: Any = None, machine: str = "") -> Any:
@@ -65,4 +63,6 @@ def deliver_direct(
         turn_index=0,
         cross_node=other_machine,
     )
+    if reply is None:
+        note_task(source, target, event_type)
     target.agent.post_event(event, **({"capture": reply} if reply else {}))

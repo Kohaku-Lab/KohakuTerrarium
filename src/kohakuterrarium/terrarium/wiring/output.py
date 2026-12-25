@@ -34,6 +34,12 @@ from kohakuterrarium.terrarium.graph.identity import (
     GraphIdentityError,
     resolve_local_graph_target,
 )
+from kohakuterrarium.terrarium.graph.ownership import kin_elsewhere
+from kohakuterrarium.terrarium.spawn.answer import (
+    UNANSWERED,
+    UNANSWERED_SILENT,
+    is_waited_for,
+)
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -372,6 +378,55 @@ class TerrariumOutputWiringResolver:
                 with_content=entry.with_content,
                 turn_index=turn_index,
             )
+
+    async def tell_creator(
+        self,
+        *,
+        source: str,
+        content: str,
+        source_event_type: str,
+        turn_index: int,
+        entries: list[OutputWiringEntry],
+        problem: str = "",
+        failed: list[str] | None = None,
+    ) -> None:
+        """Tell the creator of ``source`` of a turn it would otherwise not learn of.
+
+        That is a first task that ended without an answer, and a turn that did not
+        finish, once until another one does.
+        """
+        creature = self._creatures.get(source)
+        creator = getattr(creature, "parent_creature_id", None)
+        if self._engine is None or not creator:
+            return
+        told_before, creature.failure_told = creature.failure_told, bool(problem)
+        if problem:
+            due = not told_before
+        else:
+            due = is_waited_for(self._engine, creature)
+        if not due:
+            return
+        creature.owes_answer = False
+        if any(self._is_creator(entry.to, creature) for entry in entries):
+            return
+        await self.emit(
+            source=source,
+            content=content,
+            source_event_type=source_event_type,
+            turn_index=turn_index,
+            entries=[OutputWiringEntry(to=creator)],
+            note=problem or (UNANSWERED if content.strip() else UNANSWERED_SILENT),
+            failed=failed,
+        )
+
+    def _is_creator(self, target: str, creature: "Creature") -> bool:
+        """Whether a wire of ``creature`` to ``target`` ends at its creator."""
+        creator = creature.parent_creature_id
+        there = kin_elsewhere(self._engine, creature.creature_id).get("creator")
+        if target in (creator, there):
+            return True
+        found = self._resolve_handle(target, source=creature.creature_id)
+        return found is not None and found.creature_id == creator
 
 
 def inbound_notice(
