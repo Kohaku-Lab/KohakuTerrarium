@@ -52,6 +52,7 @@ def test_a_worker_fits_a_host_that_is_as_new_or_newer():
 # below a new LAB_PROTOCOL_VERSION, or here when workers do without the answer.
 ASKED_OF_HOSTS = {
     "1.1": {
+        "studio.fork": "team",
         "studio.identity": "get_api_key get_codex_token get_compact_model"
         " get_default_model get_profile get_session_summary",
         "terrarium.broadcast": "heard_in hears hears_less inject subscribe"

@@ -494,7 +494,7 @@ Whoever wants something of a creature asks the `TerrariumService`
 (`terrarium/service/`), which finds the machine it lives on. What runs there is
 an operation of `studio/node/`, registered by name with `@node_op`. A worker
 records its own sessions and the host keeps a copy of each
-(`session/sync.py`), so that it can be read and resumed while the worker is
+(`session/sync/`, `session/mirror/`), so that it can be read and resumed while the worker is
 away.
 
 See [concepts/laboratory.md](../concepts/laboratory.md).

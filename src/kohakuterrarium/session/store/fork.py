@@ -19,6 +19,7 @@ from kohakuterrarium.session.building import (
 from kohakuterrarium.session.own.seals import goes_on_as
 from kohakuterrarium.session.pearls.record import is_by_others, is_deletion
 from kohakuterrarium.core.conversation.file_note import NOT_IN_BRANCH
+from kohakuterrarium.core.scratchpad import entries_until
 from kohakuterrarium.session.repair.mark import SOURCE_KEY
 from kohakuterrarium.session.repair.note import add_file_note
 from kohakuterrarium.session.store.records.allowed import GRANTED
@@ -514,6 +515,8 @@ def _fill_child(
     for agent in saved_agents(source):
         if agent in later:
             continue
+        if notes := source.load_note_entries(agent):
+            dest.save_state(agent, notes=entries_until(notes, moment))
         clear_checkpoints(dest, agent)
         end = at.end_of(agent, source.global_max_event_id)
         # The event at the fork point may be another one now.

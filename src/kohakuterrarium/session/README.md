@@ -25,7 +25,8 @@ saved state; engine-level terrarium resume lives in `terrarium/resume/resume.py`
 | `attach/`           | `agent` (methods bound onto `Agent`), `service` (host-scoped attach/detach), `compat` (legacy re-exports)                      |
 | `session.py`        | Async wrapper around a running agent + `SessionStore`                                                                        |
 | `drives/`           | The Drives beside a session file as rows: `schema`, `rows` (read, write, delete), `changes` (tells who listens which rows were written) |
-| `sync.py`           | Session event mirroring across the Laboratory layer                                                                          |
+| `sync/`             | The machine's end of a mirrored session: `send` (`SessionEventTee`: what a store records goes to the host, in order), `ask` (what the machine asks and tells the host about the copy), `complete` (bring the copy of a session that no longer runs up to date from its file), `wire` (names and marks that both ends use) |
+| `mirror/`           | The host's end: `writer` (`SessionMirrorWriter`: takes the messages of the machines), assembled from `files` (which copies are open, and where they lie), `owners` (which machine has a session and may write its copy), `metadata` (joins the metadata a machine sends with what only the host knows) and `parts` (what a machine recorded after another one had the session) |
 | `mirror/left_open.py`     | Closes the host's copy of a session that nobody used for a minute; the next event opens it again                              |
 | `mirror/late.py`          | What comes for the host's copy of a session while that cannot be opened, as on a full disk; written once it opens              |
 | `mirror/channel_sync.py`  | The channel messages of a mirrored session                                                                                    |
@@ -59,7 +60,7 @@ the session in one place, whole, with at most the rows lost that were in memory 
 | budded (`store/inherited/begin.py`) | the settings of the original under the new name, the mark `buds` in the metadata with the event `budded`, the conversation, all committed together; the creature is in the graph record only after that | rows of a creature that is not in the team, or a bud that has everything |
 | mended (`repair/mend.py`) | the new file under a hidden name, the damaged one gets a second name, then the new one takes the place | a file lies at the path at every moment |
 | resumed | writer lock, damage, conversion, then the retirement is looked at again under the lock | nothing was changed but the format, in a new file |
-| mirrored to the host (`sync.py`) | what the machine sends that has the session now; a part recorded elsewhere is brought in before its file is deleted | sent again from where the host's copy ends |
+| mirrored to the host (`sync/`, `mirror/`) | what the machine sends that has the session now; a part recorded elsewhere is brought in before its file is deleted | sent again from where the host's copy ends |
 | deleted (`studio/persistence/`) | noted for the other machines first, then the files here | the machines that were away delete theirs when they are back |
 
 What goes from one place to another is in the second before it leaves the first, so a kill
