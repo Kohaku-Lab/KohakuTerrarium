@@ -40,6 +40,9 @@ gems/
   each further one of an exchange back twice as long (`GemState.letters_from`, `letters_to`).
 - `host/traces.py` tells whether the commands of a wake left a commit, a branch or a changed
   file; without that, and without a deed, the diary calls the wake `nothing`.
+- `host/written.py` tells a wake which files of the folders in `looks_after` were written
+  since the last finished one, so that it neither reads all of them again nor takes a
+  part that it does not look at for unchanged.
 - A wake after an hour's pause begins with `Agent.shorten_old_results`: no provider has the
   conversation in its cache any more, and the tool results of earlier wakes are most of it.
   Results of `NOTES` stay whole, what was shortened stays as it is, and the wake says so.

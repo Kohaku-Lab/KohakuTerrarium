@@ -11,6 +11,7 @@ from kohakuterrarium.studio.gems.host.desk import Desk
 from kohakuterrarium.studio.gems.host.session import GemSession, is_lost
 from kohakuterrarium.studio.gems.host.traces import left_behind
 from kohakuterrarium.studio.gems.host.turn import TurnReport, cost_of, run_turn
+from kohakuterrarium.studio.gems.host.written import written_since
 from kohakuterrarium.studio.gems.places.pictures import symbol_parts
 from kohakuterrarium.studio.gems.places.places import GemPlaces
 from kohakuterrarium.studio.gems.record.folder import GemFolder
@@ -441,6 +442,11 @@ class LivingGem:
             if now - max(state.last_end or 0, self.desk.talked_at) >= CACHE_KEPT_S:
                 shortened = creature.agent.shorten_old_results(keep=NOTES)
             replaced = self.session.take_replaced()
+            written = []
+            if state.looked_at is not None:
+                written = await asyncio.to_thread(
+                    written_since, self.gem.looks_after, state.looked_at
+                )
             text = wake_text(
                 self.gem,
                 now=now,
@@ -451,6 +457,7 @@ class LivingGem:
                 states=await self._session_states(),
                 held=self.places.tell_held(),
                 shortened=bool(shortened),
+                written=written,
                 unopened=self.folder.results.unopened(),
             )
             if replaced:
@@ -481,6 +488,8 @@ class LivingGem:
             self._failed(report.error, reasons)
         else:
             state.failures, state.unfinished, state.error = 0, kept, ""
+            if report.outcome == "done":
+                state.looked_at = now
             state.news_seen = max(state.news_seen, told)
             state.news_handed = [n for n in state.news_handed if n > state.news_seen]
         state.open_wake, state.last_end = None, self._clock.now()

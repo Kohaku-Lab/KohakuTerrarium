@@ -1,8 +1,9 @@
 """What a Gem reads when it wakes up."""
 
 from collections.abc import Iterable, Sequence
+from datetime import tzinfo
 from functools import partial
-from typing import Any
+from typing import Any, NamedTuple
 
 from kohakuterrarium.studio.gems.record.model import Gem
 from kohakuterrarium.studio.gems.rhythm.plan import FIRST, LOOK, MORNING
@@ -14,6 +15,7 @@ from kohakuterrarium.studio.manage.record.work import WorkItem
 LATE_S = 20 * 60
 NEWS_SHOWN = 20
 UNOPENED_SHOWN = 5
+FILES_SHOWN = 8
 # Wakes for nothing in particular.
 _FREE = {MORNING, LOOK}
 _SHORTENED = """
@@ -44,6 +46,13 @@ _HAPPENED = {
 }
 
 
+class Written(NamedTuple):
+    """The files of one folder that were written since the last wake, newest first."""
+
+    folder: str
+    files: list[tuple[float, str]]
+
+
 def wake_text(
     gem: Gem,
     *,
@@ -55,6 +64,7 @@ def wake_text(
     states: dict[str, str],
     held: Iterable[str] = (),
     shortened: bool = False,
+    written: Iterable[Written] = (),
     unopened: Sequence[str] = (),
 ) -> str:
     """The text of one wake: time, why, what happened, and the list.
@@ -62,7 +72,8 @@ def wake_text(
     ``since`` is when the earliest reason was due; ``states`` tells for a session
     file what its session does now; ``held`` says what of its words waits in KT.
     ``unopened`` are the results nobody opened yet, newest first. ``shortened``:
-    of what its tools returned earlier only the first lines are left.
+    of what its tools returned earlier only the first lines are left. ``written``
+    tells what became of the folders it looks after.
     """
     zone = zone_of(gem.settings.timezone)
     moment = local(now, zone)
@@ -80,6 +91,8 @@ def wake_text(
         if len(news) > NEWS_SHOWN:
             lines.append(f"- {len(news) - NEWS_SHOWN} earlier events are left out")
         lines += [_news_line(entry) for entry in news[-NEWS_SHOWN:]]
+    if told := [_written_line(one, zone) for one in written]:
+        lines += ["\nFiles written since your last wake, by whoever:", *told]
     lines += held
     lines.append("\nYour list:")
     lines += work_lines(items, states, partial(say_rule, zone=zone)) or ["- empty"]
@@ -110,6 +123,16 @@ def wake_text(
     return "\n".join(lines)
 
 
+def _written_line(one: Written, zone: tzinfo | None) -> str:
+    files = [
+        f"{name} ({local(at, zone):%m-%d %H:%M})"
+        for at, name in one.files[:FILES_SHOWN]
+    ]
+    if len(one.files) > FILES_SHOWN:
+        files.append(f"{len(one.files) - FILES_SHOWN} more")
+    return f"- {one.folder}: {', '.join(files) or 'none'}"
+
+
 def _news_line(entry: dict[str, Any]) -> str:
     kind = "hands_in" if entry.get("for_user") else entry["kind"]
     kind = "manager" if entry.get("manager") else kind
@@ -125,4 +148,4 @@ def _news_line(entry: dict[str, Any]) -> str:
     return f"- {where}{what}{text}{options}"
 
 
-__all__ = ["wake_text"]
+__all__ = ["Written", "wake_text"]

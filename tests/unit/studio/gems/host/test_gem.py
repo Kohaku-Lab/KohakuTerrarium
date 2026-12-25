@@ -780,6 +780,40 @@ async def test_what_was_shortened_stays_as_it_is_and_can_be_read_again(
     assert str(shown["events"]).count("line 77 of the page") >= 3
 
 
+async def test_it_is_told_which_files_were_written_since_it_looked(life, ruby):
+    shop = life.folder / "shop"
+    shop.mkdir()
+    (shop / ".gitignore").write_text("*.log", "utf-8")
+
+    def write(name: str) -> None:
+        (shop / name).write_text(name, "utf-8")
+        os.utime(shop / name, (life.clock.now(), life.clock.now()))
+
+    async def wakes() -> str:
+        ruby.wake_now()
+        await life.settled()
+        read = life.minds.read[-1]
+        await life.pass_time(60)
+        return read.split("Your list:")[0]
+
+    ruby.gem.looks_after = [str(shop), str(life.folder / "not there")]
+    write("old.py")
+    await life.pass_time(60)
+    await wakes()
+    assert f"- {shop}: none" in await wakes()
+
+    for name in ("mail.py", "noise.log", "stock.py"):
+        write(name)
+        await life.pass_time(1)
+    life.minds.fails = 1
+    await wakes()
+    assert life.wakes()[-1]["outcome"] == "failed"
+    told = await wakes()
+    assert told.index("stock.py") < told.index("mail.py")
+    assert not any(name in told for name in ("noise.log", "old.py", "not there"))
+    assert "stock.py" not in await wakes()
+
+
 async def test_its_notes_and_the_words_of_its_user_stay_whole(life, ruby):
     for number in range(30):
         ruby.folder.work.add(f"entry {number} " + "x" * 80, now=0, by="gem")
