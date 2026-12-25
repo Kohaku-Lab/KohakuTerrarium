@@ -42,6 +42,8 @@ class Usage:
     context_limit: int = 0
     # What the creature gets of files, see ``given_rules``.
     given: dict[str, Any] = field(default_factory=dict)
+    # A sound or video was not played for want of what opens it.
+    lacks_converter: bool = False
     cost: dict[str, float] = field(default_factory=no_cost)
     # The last report of each sub-agent, by its job.
     children: dict[str, dict[str, Any]] = field(default_factory=dict)

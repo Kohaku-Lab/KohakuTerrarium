@@ -10,6 +10,7 @@ from typing import Any, AsyncIterator
 from kohakuterrarium.llm.base import ChatResponse, NativeToolCall
 from kohakuterrarium.llm.cache_lifetime import UNSTATED
 from kohakuterrarium.llm.message import Message
+from kohakuterrarium.llm.media.played import PLAYED
 from kohakuterrarium.llm.media.reference import (
     current_media_session_path,
     resolve_session_image_urls,
@@ -39,6 +40,9 @@ class ScriptedLLM:
 
     # The tools that the last answer calls, as every provider tells them.
     last_tool_calls: Sequence[NativeToolCall] = ()
+    # What the model takes beside text (see ``BaseLLMProvider``); None: pictures.
+    takes: Sequence[str] | None = None
+    plays = PLAYED
 
     def __init__(self, script: list[ScriptEntry] | list[str] | None = None):
         """Initialize from entries or strings, defaulting to one ``"OK"`` response."""

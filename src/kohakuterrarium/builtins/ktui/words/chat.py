@@ -1373,12 +1373,26 @@ WORDS = {
         "{name}: 이 모델은 이미지를 볼 수 없어 이름과 위치만 받습니다",
         "{name}: dieses Modell sieht keine Bilder; es bekommt Name und Ort",
     ),
-    "{name}: the creature gets its name and place; it does not see or hear it": (
-        "{name}：生物只會收到檔名和位置，不會直接看到或聽到內容",
-        "{name}：生物只会收到文件名和位置，不会直接看到或听到内容",
-        "{name}：クリーチャーには名前と場所だけが届き、中身を直接見たり聞いたりはしません",
-        "{name}: 크리처는 이름과 위치만 받으며, 내용을 직접 보거나 듣지는 않습니다",
-        "{name}: die Kreatur bekommt Name und Ort; sie sieht oder hört den Inhalt nicht",
+    "{name}: this model does not hear; it gets the name, place, length and loudness": (
+        "{name}：這個模型聽不到聲音，會收到檔名、位置、長度和響度",
+        "{name}：这个模型听不到声音，会收到文件名、位置、长度和响度",
+        "{name}：このモデルは音を聞けません。名前、場所、長さ、音量が届きます",
+        "{name}: 이 모델은 소리를 들을 수 없어 이름, 위치, 길이, 음량을 받습니다",
+        "{name}: dieses Modell hört nicht; es bekommt Name, Ort, Länge und Lautheit",
+    ),
+    "{name}: this model does not watch videos; it gets pictures from it": (
+        "{name}：這個模型看不了影片，會收到從中擷取的幾張圖片",
+        "{name}：这个模型看不了视频，会收到从中截取的几张图片",
+        "{name}：このモデルは動画を見られません。そこから取り出した画像が届きます",
+        "{name}: 이 모델은 동영상을 볼 수 없어 그 안에서 뽑은 그림을 받습니다",
+        "{name}: dieses Modell sieht keine Videos; es bekommt Bilder daraus",
+    ),
+    "{name}: this model does not watch videos; it gets the name, place and length": (
+        "{name}：這個模型看不了影片，會收到檔名、位置和長度",
+        "{name}：这个模型看不了视频，会收到文件名、位置和长度",
+        "{name}：このモデルは動画を見られません。名前、場所、長さが届きます",
+        "{name}: 이 모델은 동영상을 볼 수 없어 이름, 위치, 길이를 받습니다",
+        "{name}: dieses Modell sieht keine Videos; es bekommt Name, Ort und Länge",
     ),
     "{name}: of a long PDF the creature reads the pages it needs": (
         "{name}：PDF 很長時，生物只讀需要的頁",

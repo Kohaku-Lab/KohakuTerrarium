@@ -14,8 +14,11 @@ import ast
 import importlib.util
 from pathlib import Path
 
+from kohakuterrarium.bootstrap.plugins import load_plugin
+from kohakuterrarium.builtins.plugin_catalog import lookup_plugin
 from kohakuterrarium.modules.tool.base import DEFAULT_MAX_OUTPUT
 from kohakuterrarium.packages.resolve import (
+    declared_by,
     ensure_package_importable,
     resolve_package_path,
 )
@@ -110,27 +113,25 @@ def builtin_schema(kind: str) -> dict:
             ],
             "warnings": [],
         }
-    if kind == "plugins":
-        return {
-            "params": [
-                {
-                    "name": "priority",
-                    "type_hint": "int",
-                    "default": 50,
-                    "required": False,
-                    "description": (
-                        "Hook execution order. Lower priorities run "
-                        "first in pre-hooks, last in post-hooks."
-                    ),
-                },
-            ],
-            "warnings": [],
-        }
     if kind == "triggers":
         # Universal triggers expose per-trigger setup schemas elsewhere. An empty
         # option schema still allows consumers to render identity fields.
         return {"params": [], "warnings": []}
     return {"params": [], "warnings": []}
+
+
+def plugin_schema(name: str, module: str | None = None) -> dict | None:
+    """The options a plugin of KohakuTerrarium or of a package declares, as ``schema``.
+
+    None when it declares none, when there is no such plugin, or when ``module`` is
+    another one (requires blocking).
+    """
+    entry = lookup_plugin(name) or (declared_by("plugins", name) or ("", None))[1]
+    if entry is None or module not in (None, "", entry.get("module")):
+        return None
+    plugin = load_plugin(name)
+    schema = type(plugin).option_schema() if plugin is not None else None
+    return {"params": [], "warnings": [], "schema": schema} if schema else None
 
 
 def custom_schema(

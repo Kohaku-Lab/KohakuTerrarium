@@ -4,7 +4,7 @@ import os
 import runpy
 from urllib.parse import urlsplit
 
-from kohakuterrarium.api.push import sender, watch
+from kohakuterrarium.api.push import push, sender, watch
 
 
 async def _led(url: str) -> dict:
@@ -17,4 +17,5 @@ async def _led(url: str) -> dict:
 if __name__ == "__main__":
     sender.pinned = _led
     watch.AGAIN_SECONDS = (0.1,) * 4
+    watch.BEAT_SECONDS = push.DEVICES_SECONDS = 1.0
     runpy.run_module("kohakuterrarium", run_name="__main__", alter_sys=True)

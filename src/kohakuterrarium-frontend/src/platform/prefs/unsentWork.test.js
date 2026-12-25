@@ -1,12 +1,12 @@
 import { createPinia, setActivePinia } from "pinia"
-import { beforeEach, expect, it } from "vitest"
+import { beforeEach, describe, expect, it } from "vitest"
 
 import { unsentKeyFor } from "@/features/chat/store/unanswered"
 import { draftKeyFor } from "@/features/session/chat/drafts"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { stubServers } from "@/platform/hosts/testing/fakeServers"
-import { hasUnsentWork } from "@/platform/prefs/unsentWork"
+import { forgottenElsewhere, hasUnsentWork } from "@/platform/prefs/unsentWork"
 
 const TYPED = [
   draftKeyFor("s1", "alice"),
@@ -33,6 +33,40 @@ it("a logout leaves nothing that was typed, also what a view still writes when t
   localStorage.setItem(TYPED[0], "a secret plan")
   window.dispatchEvent(new Event("pagehide"))
   expect(hasUnsentWork()).toBe(false)
+})
+
+describe("another page of the browser", () => {
+  const leave = () => window.dispatchEvent(new Event("pagehide"))
+  /** What this page hears when another one forgot it, `ago` milliseconds later. */
+  const heard = (host, ago = 0) =>
+    forgottenElsewhere(
+      { key: "kt.unsent.forgotten", newValue: JSON.stringify({ host, at: Date.now() - ago }) },
+      null,
+    )
+
+  it("keeps nothing that it still writes", () => {
+    expect(heard("")).toBe(true)
+    expect(hasUnsentWork()).toBe(false)
+    localStorage.setItem(TYPED[0], "a secret plan")
+    leave()
+    expect(hasUnsentWork()).toBe(false)
+  })
+
+  it("that wakes up late leaves what somebody else has typed since", () => {
+    TYPED.slice(1).forEach((key) => localStorage.removeItem(key))
+    localStorage.setItem(TYPED[0], "a poem of Jo")
+    expect(heard("", 3600_000)).toBe(true)
+    localStorage.setItem(TYPED[0], "a secret plan")
+    localStorage.setItem(TYPED[1], "a secret plan")
+    leave()
+    expect(localStorage.getItem(TYPED[0])).toBe("a poem of Jo")
+    expect(localStorage.getItem(TYPED[1])).toBe(null)
+  })
+
+  it("that shows another server keeps its own", () => {
+    expect(heard("far")).toBe(false)
+    expect(TYPED.filter((key) => !localStorage.getItem(key))).toEqual([])
+  })
 })
 
 it("a logout of another server leaves what was typed for this one", async () => {

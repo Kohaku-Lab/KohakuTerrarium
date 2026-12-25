@@ -47,7 +47,7 @@ class SetUp:
         try:
             await work(note)
         except Exception as exc:
-            self.fault = str(exc)
+            self.fault = str(exc).rstrip(".")
             raise
         finally:
             self.stage = ""

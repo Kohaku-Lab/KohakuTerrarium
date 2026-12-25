@@ -97,7 +97,7 @@ async def test_public_probe_is_bounded_and_matches_instance(monkeypatch):
         httpx,
         "AsyncClient",
         lambda **kwargs: client_class(
-            transport=httpx.MockTransport(endpoint), **kwargs
+            **kwargs | {"transport": httpx.MockTransport(endpoint)}
         ),
     )
     assert await probe_public(record, "expected") == (True, None)

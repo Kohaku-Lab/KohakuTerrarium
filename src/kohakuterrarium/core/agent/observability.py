@@ -71,6 +71,12 @@ def _tell_clients(agent: Any, change: NoteChange) -> None:
         )
 
 
+def open_text(agent: Any) -> str:
+    """What the creature is saying now and its session has no event of yet."""
+    output = getattr(agent, "_session_output", None)
+    return output.open_text() if output is not None else ""
+
+
 def _record_notes_seen(agent: Any, ids: list[str], pair: Pair | None) -> None:
     output = getattr(agent, "_session_output", None)
     if output is not None:

@@ -34,6 +34,8 @@ class KeyState:
     command: str = ""
     # the service of a model does not answer that creature or one of its sub-agents
     outage: bool = False
+    # a file here was not played, and what opens it can be downloaded
+    converter: bool = False
     # conversations to switch between, approvals waiting, queued messages, active-row entries
     chats: int = 1
     waiting: int = 0

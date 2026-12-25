@@ -8,8 +8,10 @@ import time
 from dataclasses import dataclass, replace
 from typing import Any
 
+from kohakuterrarium.llm.profiles.types import TAKES
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.outside.clients import async_client
 
 httpx = deferred_module("httpx")
 
@@ -39,6 +41,8 @@ class Served:
     room: int = 0
     most: int = 0
     calls_tools: bool = True
+    # What the model takes beside text, as names in ``types.TAKES``.
+    takes: tuple[str, ...] | None = None
 
 
 # One that tells nothing is another program; it is not asked before every turn.
@@ -62,7 +66,7 @@ async def ask_server(
         return before
     headers = {"Authorization": f"Bearer {key}"} if key else {}
     try:
-        async with httpx.AsyncClient(timeout=_ANSWER_S, headers=headers) as client:
+        async with async_client(timeout=_ANSWER_S, headers=headers) as client:
             found = await _Asking(client, *place, load).answer(before)
     except (httpx.HTTPError, httpx.InvalidURL) as error:
         logger.debug("Model server tells nothing", url=base_url, error=str(error))
@@ -118,7 +122,8 @@ class _Asking:
         rows = await self._get(f"{self._base}/models", "data")
         row = self._row(rows, "id") or (rows[0] if _only(rows) else {})
         meta = row.get("meta") if isinstance(row.get("meta"), dict) else {}
-        return Served(LLAMACPP, room, _count(meta.get("n_ctx_train")))
+        most = _count(meta.get("n_ctx_train"))
+        return Served(LLAMACPP, room, most, takes=_taken(row))
 
     async def _ollama(self, before: Served | None) -> Served | None:
         running = await self._get(f"{self._root}/api/ps", "models")
@@ -186,6 +191,13 @@ def _body(response: Any) -> dict[str, Any]:
     except ValueError:
         return {}
     return body if response.is_success and isinstance(body, dict) else {}
+
+
+def _taken(row: dict[str, Any]) -> tuple[str, ...] | None:
+    """What a server lists as input of a model; None when it lists nothing."""
+    about = row.get("architecture")
+    told = about.get("input_modalities") if isinstance(about, dict) else None
+    return tuple(k for k in TAKES if k in told) if isinstance(told, list) else None
 
 
 def _only(rows: Any) -> bool:

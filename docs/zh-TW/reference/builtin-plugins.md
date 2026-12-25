@@ -38,7 +38,7 @@ priority 低的先執行，`pre_*` 和 `post_*` hook 都一樣。一個工具呼
 
 外掛沒有的選項不會有任何作用，啟動時會說出來，並指出你可能想寫的名稱。
 
-`computer`、`persistent`、`repeat_guard`、`ui.apps` 與 `ui.declarative` **預設開啟**，生態瓶裡每隻生物的 `goal` 也是；其他外掛預設關閉。`computer` 在設定裡開啟一個地方之前不加入任何東西。`persistent` 只有在使用者用 `/persistent on` 開啟模式期間才加入提示詞與工具。`repeat_guard` 不加入提示詞，也不加入工具；兩個 `ui.*` 在連著的用戶端畫得出它們的渲染器之前不加入任何東西，所以無頭的生物不會從它們得到提示詞或工具。在 `plugins:` 裡加一項就能關閉：
+`browser`、`computer`、`persistent`、`repeat_guard`、`ui.apps` 與 `ui.declarative` **預設開啟**，生態瓶裡每隻生物的 `goal` 也是；其他外掛預設關閉。`browser` 和 `computer` 在設定裡開啟瀏覽器或一個地方之前不加入任何東西。`persistent` 只有在使用者用 `/persistent on` 開啟模式期間才加入提示詞與工具。`repeat_guard` 不加入提示詞，也不加入工具；兩個 `ui.*` 在連著的用戶端畫得出它們的渲染器之前不加入任何東西，所以無頭的生物不會從它們得到提示詞或工具。在 `plugins:` 裡加一項就能關閉：
 
 ```yaml
 plugins:

@@ -32,7 +32,10 @@ not, in memory; the 401 and the 429 of `POST /login` carry `wait_seconds`.
 `logins.py` knows where an account is logged in: browsers (rows of `sessions.py`), programs
 (a login of the kind `api`, which has a token and a cookie session of its own) and the API
 tokens the user made. A new password ends the other browsers with their sockets and leaves
-programs and tokens, which the answer lists; `login_routes.py` has the routes. `contact` in
+programs and tokens, which the answer lists; `login_routes.py` has the routes.
+`unsaved_logins.py` keeps a login in memory while the disk is full: every question about
+sessions and tokens looks there first, `account_changes.py` saves it once there is room, and
+the audit counts what is left. `contact` in
 `config.py` is the one line that says whom to ask, public and written by an administrator
 (`contact_routes.py`). `host_paths.py` gives each account a Studio project of its own; the
 one of the first administrator is the project of the server. How a copy of a session or a

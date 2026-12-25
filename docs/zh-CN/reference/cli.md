@@ -25,6 +25,16 @@ tags:
 | `--version` | 打印出版本、安装来源、包路径、Python 版本、executable、git commit（在 checkout 里也有 branch）。 |
 | `--verbose` | 配 `--version` 使用；加印完整的 commit、系统、处理器、当前文件夹、`$VIRTUAL_ENV`。 |
 
+## 语言
+
+`kt`、它的帮助和提问都用这台电脑的语言：简体中文、繁体中文、英文、日文、韩文或德文，[判断方式和斜杠命令一样](builtins.md#用户命令)。只让一个命令换成别的语言，就设置 `LC_ALL`：
+
+```bash
+LC_ALL=en_US.UTF-8 kt serve status
+```
+
+在 PowerShell 里是 `$env:LC_ALL = "en_US.UTF-8"`，之后的命令都会用它。退出码、`--json` 的字段和日志，在每种语言里都一样。
+
 ---
 
 ## 核心指令

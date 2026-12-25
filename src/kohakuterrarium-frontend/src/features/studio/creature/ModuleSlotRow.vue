@@ -37,9 +37,12 @@
         </KField>
       </div>
 
+      <!-- Plugin of KT or of a package: the form of the settings. -->
+      <ModuleEditForm v-if="declared" part-of-draft :name="name" :schema="declared" :values="formValues" :presentation="presentation" :submit-fn="take" data-test="slot-options" @applied="formValues = $event.options" />
+
       <!-- Plugin with a free-form options=dict param: render ONE JSON
            editor that writes to entry.options wholesale. -->
-      <template v-if="isPluginOptionsBlob">
+      <template v-else-if="isPluginOptionsBlob">
         <KField :label="t('studio.plugin.optionsLabel')" :hint="t('studio.plugin.optionsHint')">
           <textarea :value="optionsBlobText" rows="5" class="w-full px-2.5 py-1.5 rounded-md kt-text-code font-mono bg-warm-50 dark:bg-warm-950 border border-warm-200 dark:border-warm-700 focus:outline-none focus:border-iolite resize-y" :placeholder="`{\n  &quot;budget_usd&quot;: 5.0\n}`" @change="onOptionsBlobChange" />
         </KField>
@@ -76,6 +79,8 @@ import { computed, ref, watch } from "vue"
 
 import KField from "@/features/studio/common/KField.vue"
 import KInput from "@/features/studio/common/KInput.vue"
+import ModuleEditForm from "@/features/settings/modules/ModuleEditForm.vue"
+import { modulePresentation } from "@/features/settings/modules/modulePresentation"
 import { schemaAPI } from "@/features/studio/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -127,6 +132,34 @@ const schemaLoading = ref(false)
 const schemaError = ref("")
 const params = ref([])
 const schemaWarnings = ref([])
+/** The options the plugin itself declares, or null. */
+const declared = ref(null)
+const formValues = ref({})
+let taken = ""
+
+const presentation = (values) => modulePresentation({ type: "plugin", name: props.name, schema: declared.value }, values, t)
+
+/** Put what was changed in the form into the entry; an emptied option leaves it. */
+async function take(_name, values) {
+  const options = { ...props.entry.options }
+  for (const [key, value] of Object.entries(values)) {
+    if (value === null) delete options[key]
+    else options[key] = value
+    emitField(key, value ?? undefined)
+  }
+  taken = JSON.stringify(options)
+  return {}
+}
+
+watch(
+  () => JSON.stringify(props.entry.options || {}),
+  (now) => {
+    if (now === taken) return
+    taken = ""
+    formValues.value = { ...props.entry.options }
+  },
+  { immediate: true },
+)
 
 watch(
   () => [expanded.value, props.kind, props.type, props.entry?.module, props.entry?.class, props.entry?.class_name],
@@ -154,10 +187,12 @@ async function fetchSchema() {
       module: props.entry.module || null,
       class_name: props.entry.class || props.entry.class_name || null,
     })
+    declared.value = res?.schema || null
     params.value = res?.params || []
     schemaWarnings.value = res?.warnings || []
   } catch (e) {
     schemaError.value = e?.message || String(e)
+    declared.value = null
     params.value = []
     schemaWarnings.value = []
   } finally {

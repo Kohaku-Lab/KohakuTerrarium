@@ -134,7 +134,8 @@ You can also declare a cheap static gate with `applies_to = {agent_names: [...],
 ### Settings of a plugin
 
 `options:` of a config entry arrive as arguments of `__init__`. To have them checked and
-shown in the session's **Settings** → **Tools & Plugins**, name them in `option_schema()`:
+shown in the session's **Settings** → **Tools & Plugins** and in the creature's **Habits** in
+Studio, name them in `option_schema()`:
 
 ```python
 class ToolGuard(BasePlugin):
@@ -154,6 +155,8 @@ class ToolGuard(BasePlugin):
 
 - `type` is `string`, `int`, `float`, `bool`, `enum` (with `values`), `list` (with
   `item_type`) or `dict`; `min` and `max` bound a number, `doc` is the text beside it.
+- An option that is emptied is at its `default` again. A text, also one in a list, has at
+  most 256 characters unless `max_length` says otherwise.
 - Read `self.options["most"]` in the hook. A value changed while the creature runs then
   counts from the next call. Whatever you compute from the options goes into
   `refresh_options()`, which runs after each change.
