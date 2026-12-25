@@ -57,7 +57,7 @@ class TypedAnswers:
 
     async def ask(self, question: "_Question") -> None:
         if self._over:
-            question.reply("cancel")
+            question.leave()
             return
         self._waiting.append(question)
         if len(self._waiting) == 1:
@@ -74,13 +74,18 @@ class TypedAnswers:
         print(say("It is not asked any more."))
         self._next(self._before)
 
+    def end(self) -> None:
+        """The run ends: ask nothing more, no line either."""
+        self._over, self._waiting = True, []
+        self._focus.agent.input.put_away()
+
     def _typed(self, line: str | None) -> bool:
         """Take a line as the answer; None: nothing more is typed."""
         if line is None:
             self._over = True
             waiting, self._waiting = self._waiting, []
             for one in waiting:
-                one.reply("cancel")
+                one.leave()
             return False
         if not self._waiting:
             return False
@@ -153,6 +158,11 @@ class _Question:
 
     def _no_words(self) -> str:
         return str(self._payload.get("default") or "") or say("no answer")
+
+    def leave(self) -> None:
+        """Answer it for somebody who left: no."""
+        offered = [one.get("id") for one in self._options]
+        self.reply("deny" if "deny" in offered else "cancel")
 
     def _default(self) -> str | None:
         default = self._payload.get("default")

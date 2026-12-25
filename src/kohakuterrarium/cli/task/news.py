@@ -7,6 +7,7 @@ from typing import Any
 from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.utils.deferred import deferred
 
+said_prompt = deferred("kohakuterrarium.builtins.ktui.questions:said_prompt")
 outage_line = deferred("kohakuterrarium.builtins.command_words.outage:outage_line")
 said_error = deferred("kohakuterrarium.builtins.command_words.turn_error:said_error")
 returns_line = deferred(
@@ -63,14 +64,19 @@ class TaskNews:
         if self._there:
             self.asked.append(question)
             waits = "It asks: {question}\nThe answer is given in KT: {url}"
-            _print(say(waits, question=question, url=self._there))
+            _print(say(waits, question=_worded(news), url=self._there))
         elif not news["answered"]:
             self.asked.append(question)
-            tell_unanswered(question)
+            tell_unanswered(news)
 
 
-def tell_unanswered(question: str) -> None:
-    _print(say("Nobody is here to answer: {question}", question=question))
+def _worded(news: dict[str, Any]) -> str:
+    """The question in the language of the terminal."""
+    return said_prompt(news.get("payload") or {}) or news["question"]
+
+
+def tell_unanswered(news: dict[str, Any]) -> None:
+    _print(say("Nobody is here to answer: {question}", question=_worded(news)))
 
 
 def tell_trouble(news: dict[str, Any]) -> None:

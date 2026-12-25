@@ -104,6 +104,11 @@ class CLIInput(BaseInputModule):
             self._asking.cancel()
             self._asking = None
 
+    def put_away(self) -> None:
+        """Ask for no more lines: the run ends."""
+        self._asked()
+        prompt_line.end()
+
     async def _next_line(self) -> str | None:
         """The next line, or None at the end of the input and once stopped."""
         try:
