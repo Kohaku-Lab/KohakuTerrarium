@@ -44,7 +44,7 @@ import KButton from "@/design/ActionButton.vue"
 import QrPicture from "@/design/QrPicture.vue"
 import { useSecondsLeft } from "@/features/settings/remote/useSecondsLeft"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
-import { useRemoteAccessStore } from "@/features/settings/remote/remoteAccess"
+import { useRemoteAccessStore } from "@/state/remote/remoteAccess"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** The code one more device scans, or the button that shows it. */

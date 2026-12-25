@@ -14,7 +14,7 @@ from kohakuterrarium.core.trigger_manager import CLOCK_RESTS
 from kohakuterrarium.errors import ConflictError, InvalidRequestError, KTError
 from kohakuterrarium.session.files import lasting_path, session_key
 from kohakuterrarium.session.readonly.metadata import read_session_meta
-from kohakuterrarium.session.resume.target import current_file
+from kohakuterrarium.session.readonly.target import current_file
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.catalog.before_start import clock_times
 from kohakuterrarium.studio.editors.creature_files import state_of_files
@@ -31,7 +31,7 @@ from kohakuterrarium.studio.node.sessions.changing.rereading import (
 )
 from kohakuterrarium.studio.node.sessions.start import start_creature
 from kohakuterrarium.studio.node.sessions.stopping import stop_session
-from kohakuterrarium.studio.persistence.resume import resume_session
+from kohakuterrarium.studio.persistence.resume.resume import resume_session
 from kohakuterrarium.studio.raising.compare import (
     Pair,
     end_pair,

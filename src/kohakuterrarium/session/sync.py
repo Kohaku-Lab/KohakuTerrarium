@@ -14,11 +14,11 @@ from pathlib import Path
 from typing import Any
 from weakref import WeakKeyDictionary
 
-from kohakuterrarium.core.agent.history.settings import (
+from kohakuterrarium.core.config.settings import (
     keep_settings,
     saved_settings,
 )
-from kohakuterrarium.core.conversation.continuation import (
+from kohakuterrarium.session.conversation.continuation import (
     keep_branch_views,
     saved_branch_views,
 )
@@ -33,7 +33,7 @@ from kohakuterrarium.laboratory.protocols import (
 )
 from kohakuterrarium.session.artifact_sync.receive import ArtifactReceiver
 from kohakuterrarium.session.artifact_sync.send import ArtifactTee
-from kohakuterrarium.session.channel_sync import (
+from kohakuterrarium.session.mirror.channel_sync import (
     ASK_KEY,
     CHANNEL_TYPE,
     ChannelTee,
@@ -42,8 +42,8 @@ from kohakuterrarium.session.channel_sync import (
 )
 from kohakuterrarium.session.drives.changes import Written, watch_rows
 from kohakuterrarium.session.json_safe import json_safe
-from kohakuterrarium.session.late import LateMessages
-from kohakuterrarium.session.left_open import Unused
+from kohakuterrarium.session.mirror.late import LateMessages
+from kohakuterrarium.session.mirror.left_open import Unused
 from kohakuterrarium.session.machines.holder import (
     HOST_KEYS,
     MACHINE_KEYS,
@@ -82,21 +82,21 @@ from kohakuterrarium.session.state_sync.shelves import (
 )
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.repair.mark import SOURCE_KEY
-from kohakuterrarium.session.resume.target import SUCCESSOR_KEY, current_file
+from kohakuterrarium.session.readonly.target import SUCCESSOR_KEY, current_file
 from kohakuterrarium.session.run_sync.marks import HELD, MISSING
 from kohakuterrarium.session.run_sync.receive import RunReceiver, runs_missing
 from kohakuterrarium.session.run_sync.send import RunTee
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.open import finish_owned, open_owned_store
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
-from kohakuterrarium.session.store.records.artifacts import artifacts_folder
+from kohakuterrarium.llm.media.stored import artifacts_folder
 from kohakuterrarium.session.store.records.guests import GUESTS
 from kohakuterrarium.session.store.records.questions import OPEN_QUESTIONS
-from kohakuterrarium.session.store.records.key_order import (
+from kohakuterrarium.session.store.records.conversation.key_order import (
     event_in_order,
     keep_event_order,
 )
-from kohakuterrarium.utils.drive_migration_lock import drive_sidecar_path
+from kohakuterrarium.session.drives.migration_lock import drive_sidecar_path
 from kohakuterrarium.utils.file.look import file_key
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.moment import by_clock_here

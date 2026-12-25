@@ -12,9 +12,9 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from kohakuterrarium.api.caller.session_folders import SessionFolders
 from kohakuterrarium.api.deps import get_service, resolve_request_session_dir
 from kohakuterrarium.api.routes.persistence.lists import open_sessions
-from kohakuterrarium.api.session_folders import SessionFolders
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.llm.profiles.resolve import set_default_model
 from kohakuterrarium.session.files import session_key

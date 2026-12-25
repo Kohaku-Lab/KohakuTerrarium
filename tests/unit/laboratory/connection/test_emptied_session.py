@@ -16,7 +16,7 @@ from kohakuterrarium.api.routes.persistence.lists import open_sessions
 from kohakuterrarium.api.routes.persistence.resume import resume
 from kohakuterrarium.api.routes.sessions_v2 import active
 from kohakuterrarium.studio.sessions import lifecycle
-from tests.helpers.host_and_worker import host_and_worker
+from tests.helpers.machines.host_and_worker import host_and_worker
 
 pytestmark = pytest.mark.timeout(60)
 

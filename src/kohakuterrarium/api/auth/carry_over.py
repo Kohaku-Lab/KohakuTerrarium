@@ -2,7 +2,7 @@
 
 Where every caller needs an account, the first administrator goes on with what the
 server had without them; without accounts the server goes on with what they left.
-Sessions stay in their folder, see :mod:`kohakuterrarium.api.auth.first_admin`.
+Sessions stay in their folder, see :mod:`kohakuterrarium.api.auth.accounts.first_admin`.
 """
 
 import threading
@@ -10,8 +10,8 @@ from collections.abc import Collection, Mapping
 from pathlib import Path
 from typing import Any, TypeVar
 
+from kohakuterrarium.api.auth.accounts.first_admin import first_admin
 from kohakuterrarium.api.auth.config import AuthConfig
-from kohakuterrarium.api.auth.first_admin import first_admin
 from kohakuterrarium.api.auth.namespace import shared_session_dir, user_session_dir
 from kohakuterrarium.studio.identity.ui_prefs import DEFAULTS, load_prefs, save_prefs
 from kohakuterrarium.studio.persistence.projects.marks import MARKS_KEY

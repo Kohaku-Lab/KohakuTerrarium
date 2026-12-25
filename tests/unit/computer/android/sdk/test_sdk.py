@@ -11,8 +11,8 @@ from kohakuterrarium.computer.android.sdk import sdk as sdk_module
 from kohakuterrarium.computer.android.sdk.packages import IMAGES_LIST, Host
 from kohakuterrarium.computer.android.sdk.sdk import Sdk
 from kohakuterrarium.computer.errors import PlaceUnavailableError
-from tests.helpers.android_lists import images, programs
-from tests.helpers.fake_android import make_sdk
+from tests.helpers.computer.android_lists import images, programs
+from tests.helpers.computer.fake_android import make_sdk
 
 HOST = Host("windows", "x64")
 ENDING = ".exe" if sys.platform == "win32" else ""

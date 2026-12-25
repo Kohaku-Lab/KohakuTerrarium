@@ -5,7 +5,7 @@ from typing import Any
 
 from kohakuterrarium.builtins.command_words.turn_error import said_service_error
 from kohakuterrarium.builtins.plain_words import many, say
-from kohakuterrarium.session.file_note import (
+from kohakuterrarium.core.conversation.file_note import (
     ANSWER_AGAIN,
     CUT_OFF,
     PICTURE_LEFT_OUT,
@@ -13,7 +13,7 @@ from kohakuterrarium.session.file_note import (
     other_branch,
     part_named,
 )
-from kohakuterrarium.utils.language import system_language
+from kohakuterrarium.utils.wording.language import system_language
 
 _QUIET = (CUT_OFF, PICTURE_LEFT_OUT)
 ENTRIES = ("{n} entry of the history", "{n} entries of the history")

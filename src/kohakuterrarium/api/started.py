@@ -5,9 +5,9 @@ from pathlib import Path
 
 from kohakuterrarium.packages.locations import get_package_root, packages_dir
 from kohakuterrarium.packages.walk import list_packages
-from kohakuterrarium.utils.host_api import is_loopback
-from kohakuterrarium.utils.lan_address import lan_address
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.network.host_api import is_loopback
+from kohakuterrarium.utils.network.lan_address import lan_address
 
 logger = get_logger(__name__)
 

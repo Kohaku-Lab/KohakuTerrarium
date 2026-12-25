@@ -9,8 +9,8 @@ from kohakuterrarium.builtins.plugins.computer.plugin import ComputerPlugin
 from kohakuterrarium.computer.settings import save_settings
 from kohakuterrarium.studio.node.attach import screen as module
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
-from tests.helpers.fake_computer import FakePlace
-from tests.helpers.node_link import WAYS, node_under_test
+from tests.helpers.computer.fake_computer import FakePlace
+from tests.helpers.machines.node_link import WAYS, node_under_test
 
 
 @pytest.fixture

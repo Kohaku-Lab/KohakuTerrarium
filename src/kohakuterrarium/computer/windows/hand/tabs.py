@@ -14,7 +14,7 @@ from kohakuterrarium.computer.windows.hand.automation import (
     Element,
     Variant,
 )
-from kohakuterrarium.computer.windows.hand.documents import Document
+from kohakuterrarium.computer.windows.hand.desk.documents import Document
 
 # Windows waits two seconds for a button that went away together with its tab.
 CLOSE_ANSWER_S = 4.0

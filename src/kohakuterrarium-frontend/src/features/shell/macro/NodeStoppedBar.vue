@@ -9,8 +9,8 @@
 import { onBeforeUnmount, onMounted, ref } from "vue"
 import { ElMessage } from "element-plus"
 
-import { useNodeProcessStore } from "@/features/cluster/store/nodeProcess"
-import { useTopBar } from "@/features/shell/macro/useTopBar"
+import { useNodeProcessStore } from "@/state/machines/nodeProcess"
+import { useTopBar } from "@/design/dom/useTopBar"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useI18n } from "@/platform/i18n/i18n"
 

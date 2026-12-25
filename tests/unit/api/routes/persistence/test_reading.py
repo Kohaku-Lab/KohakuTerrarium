@@ -17,8 +17,8 @@ import kohakuterrarium.session.vault.io as vault_io
 import kohakuterrarium.studio.persistence.viewer.views as views_mod
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.persistence import fork, history
-from kohakuterrarium.api.routes.persistence import subagents as subagents_mod
-from kohakuterrarium.api.routes.persistence import viewer as viewer_mod
+from kohakuterrarium.api.routes.persistence.viewer import subagents as subagents_mod
+from kohakuterrarium.api.routes.persistence.viewer import viewer as viewer_mod
 from kohakuterrarium.errors import UnansweredError
 from kohakuterrarium.laboratory._internal.host import HostEngine
 from kohakuterrarium.laboratory._internal.transport.inproc import InProcTransport
@@ -34,7 +34,7 @@ from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumServi
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
 
-from tests.helpers.node_link import node_under_test
+from tests.helpers.machines.node_link import node_under_test
 
 JOB = "agent_explore_11111111"
 

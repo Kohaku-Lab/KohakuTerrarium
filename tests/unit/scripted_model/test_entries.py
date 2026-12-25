@@ -17,8 +17,8 @@ import httpx
 import pytest
 
 from kohakuterrarium.llm.scripted_model import SCRIPT_ENV
-from tests.helpers.local_http import LocalHTTPServer
-from tests.helpers.ports import free_port
+from tests.helpers.network.local_http import LocalHTTPServer
+from tests.helpers.network.ports import free_port
 
 pytestmark = pytest.mark.timeout(180)
 

@@ -10,12 +10,12 @@ from kohakuterrarium.cli.commands import build_parser
 from kohakuterrarium.studio.gems.words import WORDS as GEM_WORDS
 from kohakuterrarium.cli.words import HELP, LANGUAGES, WORDS, packages, say, told
 from kohakuterrarium.cli.identity import keys
-from kohakuterrarium.cli.open_things import open_things_lines
+from kohakuterrarium.cli.doctor.open_things import open_things_lines
 from kohakuterrarium.llm.profiles.api_keys import get_api_key, save_api_key
 from kohakuterrarium.studio.audit.texts import TEXTS
 from kohakuterrarium.studio.setup import approvals
 from kohakuterrarium.utils.install.words import WORDS as INSTALL_WORDS
-from kohakuterrarium.utils.language import prefer
+from kohakuterrarium.utils.wording.language import prefer
 
 # The commands somebody meets who has just installed KT, with all below them.
 FIRST = """run resume attach setup doctor login list info install uninstall update gem

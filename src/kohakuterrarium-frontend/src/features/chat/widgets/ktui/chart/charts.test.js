@@ -2,7 +2,7 @@ import { mount } from "@vue/test-utils"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { nextTick } from "vue"
 
-import UiChart from "@/features/chat/widgets/ktui/UiChart.vue"
+import UiChart from "@/features/chat/widgets/ktui/chart/UiChart.vue"
 
 let resize = null
 function atWidth(width) {

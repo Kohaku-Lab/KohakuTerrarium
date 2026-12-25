@@ -8,9 +8,9 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any, Literal
 
-from kohakuterrarium.api.auth.first_admin import COMMAND
-from kohakuterrarium.api.auth.scopes import AccountShutError
-from kohakuterrarium.api.auth.worker_tokens import (
+from kohakuterrarium.api.auth.accounts.first_admin import COMMAND
+from kohakuterrarium.api.auth.nodes.scopes import AccountShutError
+from kohakuterrarium.api.auth.nodes.worker_tokens import (
     NoOwnerError,
     UnknownTokenError,
     WorkerTokens,
@@ -23,10 +23,10 @@ from kohakuterrarium.laboratory._internal.handshake import NotYetError
 from kohakuterrarium.laboratory._internal.host import HostEngine
 from kohakuterrarium.laboratory.host_token import load_or_make_host_token
 from kohakuterrarium.terrarium.multi_node.record import record_of
-from kohakuterrarium.utils import host_api
 from kohakuterrarium.utils.deferred import deferred
-from kohakuterrarium.utils.lan_address import is_own_address, lan_address
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.network import host_api
+from kohakuterrarium.utils.network.lan_address import is_own_address, lan_address
 
 WebSocketTransport = deferred(
     "kohakuterrarium.laboratory._internal.transport.ws:WebSocketTransport"

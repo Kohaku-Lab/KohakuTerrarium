@@ -7,7 +7,7 @@
 <script setup>
 import { computed } from "vue"
 
-import { openCreatureInStudio } from "@/features/shell/rail/useOpenStudio"
+import { openCreatureInStudio } from "@/features/studio/app/useOpenStudio"
 import { creaturePlace } from "@/features/studio/app/creaturePlace"
 import { useShellKind } from "@/platform/device/useShellKind"
 import { useI18n } from "@/platform/i18n/i18n"

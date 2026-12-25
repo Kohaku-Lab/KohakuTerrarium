@@ -10,18 +10,18 @@ import kohakuterrarium.core.agent.history.messages as agent_messages_module
 
 from kohakuterrarium.core.agent.slips import AgentSlipsMixin
 from kohakuterrarium.core.agent.history.clear_way import AgentClearWayMixin
-from kohakuterrarium.core.agent.history.message_history import (
+from kohakuterrarium.session.conversation.message_history import (
     replay_with_settled_tools,
     snapshot_needs_settled_tool_replay,
 )
 from kohakuterrarium.core.agent.history.messages import AgentMessagesMixin
 from kohakuterrarium.core.compact.splice import splice_conversation
 from kohakuterrarium.core.conversation.conversation import Conversation
-from kohakuterrarium.core.event_inbox import EventInbox, TurnOutcome
+from kohakuterrarium.core.incoming.inbox import EventInbox, TurnOutcome
 from kohakuterrarium.errors import ConflictError
 from kohakuterrarium.session.history.raw import UserMessageSelector
 from kohakuterrarium.session.store import SessionStore
-from tests.helpers.shown_branch import show_branch
+from tests.helpers.sessions.shown_branch import show_branch
 
 # ── fake agent harness (mirrors production surface) ──────────────
 

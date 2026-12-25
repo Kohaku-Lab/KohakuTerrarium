@@ -36,8 +36,8 @@
 <script setup>
 import { computed } from "vue"
 
-import { toDisplay } from "@/features/chat/widgets/ktui/expr.js"
-import { useKtUiText } from "@/features/chat/widgets/ktui/text.js"
+import { toDisplay } from "@/features/chat/widgets/ktui/live/expr.js"
+import { useKtUiText } from "@/features/chat/widgets/ktui/elements/text.js"
 import ChartFrame from "./ChartFrame.vue"
 import ChartTip from "./ChartTip.vue"
 import { areaPath, barPath, linePath, lonePoints, spreadLabels } from "./geometry.js"

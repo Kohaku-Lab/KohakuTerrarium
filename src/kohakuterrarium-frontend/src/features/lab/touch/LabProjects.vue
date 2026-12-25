@@ -32,14 +32,14 @@
 import { computed, ref } from "vue"
 
 import AppSheet from "@/design/sheet/AppSheet.vue"
-import { whenLabel } from "@/features/history/list/historyRows"
+import { whenLabel } from "@/state/sessions/saved/historyRows"
 import { lastUsed } from "@/features/lab/model/lastProjects"
 import LabCap from "@/features/lab/touch/LabCap.vue"
-import { useConversationsStore } from "@/features/shell/store/conversations"
-import { projectLabel } from "@/features/shell/store/projectName"
-import { newHereBlocker } from "@/features/shell/store/newHere"
-import { teamHere } from "@/features/shell/store/sessionLabels"
-import { isRemoteProject, useProjectsStore } from "@/features/shell/store/projects"
+import { useConversationsStore } from "@/state/sessions/conversations"
+import { projectLabel } from "@/state/sessions/projects/projectName"
+import { newHereBlocker } from "@/state/sessions/projects/newHere"
+import { teamHere } from "@/state/sessions/names/sessionLabels"
+import { isRemoteProject, useProjectsStore } from "@/state/sessions/projects/projects"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**

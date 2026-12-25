@@ -23,7 +23,7 @@ _EXPORTS = {
     "create_builtin_input": "kohakuterrarium.builtins.inputs",
     "CLIInput": "kohakuterrarium.builtins.inputs",
     "NonBlockingCLIInput": "kohakuterrarium.builtins.inputs",
-    "TUIInput": "kohakuterrarium.builtins.tui.input",
+    "TUIInput": "kohakuterrarium.terminal.textual.input",
     "get_builtin_output": "kohakuterrarium.builtins.outputs",
     "is_builtin_output": "kohakuterrarium.builtins.outputs",
     "list_builtin_outputs": "kohakuterrarium.builtins.outputs",
@@ -34,7 +34,7 @@ _EXPORTS = {
     "TTSConfig": "kohakuterrarium.builtins.outputs",
     "ConsoleTTS": "kohakuterrarium.builtins.outputs",
     "DummyTTS": "kohakuterrarium.builtins.outputs",
-    "TUIOutput": "kohakuterrarium.builtins.tui.output",
+    "TUIOutput": "kohakuterrarium.terminal.textual.output",
 }
 
 __all__ = list(_EXPORTS)

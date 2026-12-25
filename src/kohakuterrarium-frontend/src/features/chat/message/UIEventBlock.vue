@@ -14,7 +14,7 @@
 import { computed } from "vue"
 
 import WidgetBlock from "@/features/chat/widgets/WidgetBlock.vue"
-import { QUESTION_RENDERER, widgetFromLegacyMessage } from "@/features/chat/widgets/widgetModel.js"
+import { QUESTION_RENDERER, widgetFromLegacyMessage } from "@/state/message/widgetModel.js"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const props = defineProps({

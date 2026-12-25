@@ -35,19 +35,19 @@ vi.mock("element-plus", () => ({
   ElMessage: messages,
   ElMessageBox: { confirm: messages.confirm, prompt: messages.prompt },
 }))
-vi.mock("@/features/history/viewer/modals/BuildEmbeddingsModal.vue", () => ({
+vi.mock("@/features/history/search/BuildEmbeddingsModal.vue", () => ({
   default: { props: ["sessionName"], template: "<div data-test='build'>{{ sessionName }}</div>" },
 }))
 const items = vi.hoisted(() => ({ value: [] }))
 const openCreature = vi.hoisted(() => vi.fn(async () => true))
-vi.mock("@/features/shell/waiting/useWaiting", () => ({ useWaiting: () => ({ items }) }))
+vi.mock("@/features/waiting/useWaiting", () => ({ useWaiting: () => ({ items }) }))
 
 import HistoryTouch from "./HistoryTouch.vue"
-import { useClusterStore } from "@/features/cluster/store/cluster"
-import { openStudioWith } from "@/features/shell/rail/studioDoor"
-import { useConversationsStore } from "@/features/shell/store/conversations"
-import { useInstancesStore } from "@/features/shell/store/instances"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useClusterStore } from "@/state/machines/cluster"
+import { openStudioWith } from "@/state/tabs/studioDoor"
+import { useConversationsStore } from "@/state/sessions/conversations"
+import { useInstancesStore } from "@/state/sessions/instances"
+import { useTabsStore } from "@/state/tabs/tabs"
 import { _resetShellKindForTests } from "@/platform/device/useShellKind"
 
 const session = (name, over = {}) => ({

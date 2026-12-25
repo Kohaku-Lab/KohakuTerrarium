@@ -7,7 +7,7 @@ from typing import Any
 
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.studio.persistence.known_as import file_name_of, title_in
+from kohakuterrarium.studio.persistence.files.known_as import file_name_of, title_in
 from kohakuterrarium.studio.persistence.viewer.events import build_events_payload
 from kohakuterrarium.studio.persistence.viewer.exchanges import build_exchanges_payload
 from kohakuterrarium.studio.persistence.viewer.export import build_export

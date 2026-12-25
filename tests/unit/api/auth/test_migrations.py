@@ -5,7 +5,9 @@ from pathlib import Path
 
 import pytest
 
-from kohakuterrarium.api.auth import invitations, migrations, users
+from kohakuterrarium.api.auth import migrations
+from kohakuterrarium.api.auth.accounts import invitations
+from kohakuterrarium.api.auth.accounts import users
 from kohakuterrarium.api.auth.db import (
     connection,
     ensure_migrated,

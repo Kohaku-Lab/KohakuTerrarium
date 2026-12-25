@@ -9,9 +9,9 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.llm.catalog_cache import invalidate_discovery
 from kohakuterrarium.llm.dialect import configured_api_dialect
-from kohakuterrarium.llm.discovery import supports_discovery
+from kohakuterrarium.llm.discovery.cache import invalidate_discovery
+from kohakuterrarium.llm.discovery.discovery import supports_discovery
 from kohakuterrarium.llm.profiles.api_keys import (
     NO_KEY,
     PROVIDER_KEY_MAP,

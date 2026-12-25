@@ -5,14 +5,17 @@ from datetime import datetime
 
 from fastapi import Depends, Query
 
+from kohakuterrarium.api.caller.session_folders import (
+    SessionFolders,
+    get_session_folders,
+)
 from kohakuterrarium.api.routes.persistence._executor import (
     run_in_persistence_executor,
 )
 from kohakuterrarium.api.routing import Router
-from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.studio.usage import DAYS, MOST_DAYS
 from kohakuterrarium.utils.deferred import deferred, deferred_module
-from kohakuterrarium.utils.sentences import speaker
+from kohakuterrarium.utils.wording.sentences import speaker
 
 plans_left = deferred("kohakuterrarium.studio.usage.plans:plans_left")
 report = deferred("kohakuterrarium.studio.usage.report:report")

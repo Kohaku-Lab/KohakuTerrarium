@@ -21,9 +21,9 @@ from kohakuterrarium.core.config.words import (
     settings,
 )
 from kohakuterrarium.utils.deferred import deferred
-from kohakuterrarium.utils.language import system_language
 from kohakuterrarium.utils.outside.words import of_the_way
-from kohakuterrarium.utils.template import pattern_of, values_of
+from kohakuterrarium.utils.wording.language import system_language
+from kohakuterrarium.utils.wording.template import pattern_of, values_of
 
 about_gone = deferred("kohakuterrarium.packages.gone:about_gone")
 

@@ -17,14 +17,14 @@ vi.mock(
 
 import { ElMessage } from "element-plus"
 
-import { UNDO_MS } from "@/features/attention/deleteWithUndo"
+import { UNDO_MS } from "@/state/attention/deleteWithUndo"
 import ToastCenter from "@/features/attention/ToastCenter.vue"
 import { pearlsAPI } from "@/features/canvas/store/pearlsApi"
 import PearlLook from "@/features/canvas/look/PearlLook.vue"
 import { useWantedPearl } from "@/features/canvas/store/wantedPearl"
-import { useConversationsStore } from "@/features/shell/store/conversations"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
-import { useGivenStore } from "@/features/accounts/giving/given"
+import { useConversationsStore } from "@/state/sessions/conversations"
+import { useTabsStore } from "@/state/tabs/tabs"
+import { useGivenStore } from "@/features/canvas/giving/given"
 import { tellChanged } from "@/platform/ws/serverChanges/testing/news"
 import PearlsPage from "./PearlsPage.vue"
 

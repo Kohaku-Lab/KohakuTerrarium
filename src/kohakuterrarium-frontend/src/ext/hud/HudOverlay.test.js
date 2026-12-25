@@ -16,7 +16,7 @@ vi.mock("@/platform/i18n/i18n", () => ({
   useI18n: () => ({ t: (key, params = {}) => (params.name ? `${key}:${params.name}` : key) }),
 }))
 
-import { OVERLAY_MODE_INJECT_KEY } from "@/ext/sdk/keys"
+import { OVERLAY_MODE_INJECT_KEY } from "@/ext/kinds/keys"
 
 import HudOverlay from "./HudOverlay.vue"
 

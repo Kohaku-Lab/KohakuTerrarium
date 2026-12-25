@@ -10,7 +10,7 @@ from fastapi import Depends, HTTPException
 
 from kohakuterrarium.api.auth import verify_admin_token
 from kohakuterrarium.api.routing import Router
-from kohakuterrarium.llm.profiles.compact_idle import (
+from kohakuterrarium.llm.profiles.compaction.idle import (
     DEFAULT_TOKENS,
     get_compact_when_idle,
     set_compact_when_idle,

@@ -13,7 +13,7 @@ from kohakuterrarium.core.config.foreign.parts import (
     parts_of,
     server_part,
 )
-from kohakuterrarium.core.mcp_registry import load_global_mcp_servers
+from kohakuterrarium.core.config.mcp_servers import load_global_mcp_servers
 from kohakuterrarium.packages.resolve import (
     package_for_module,
     package_ref,

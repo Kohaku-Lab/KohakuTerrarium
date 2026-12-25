@@ -11,7 +11,6 @@ from kohakuterrarium.bootstrap.problems import config_note, config_problem
 from kohakuterrarium.bootstrap.tools import module_origin
 from kohakuterrarium.bootstrap.unknown import no_package_subagent
 from kohakuterrarium.builtins.subagent_catalog import get_builtin_subagent_config
-from kohakuterrarium.core.config.check.wording import A_NAME, is_name, wrong_list
 from kohakuterrarium.core.config.files import config_folders
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.core.config.origin import package_of_entry
@@ -28,6 +27,7 @@ from kohakuterrarium.modules.tool.origin import ToolOrigin
 from kohakuterrarium.packages.installed.at_fault import of_package
 from kohakuterrarium.packages.resolve import resolve_package_subagent
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.wording.config_values import A_NAME, is_name, wrong_list
 
 logger = get_logger(__name__)
 

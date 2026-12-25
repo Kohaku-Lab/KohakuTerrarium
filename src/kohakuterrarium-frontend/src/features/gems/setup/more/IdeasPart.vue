@@ -9,7 +9,7 @@
 <script setup>
 import { branchOf } from "@/features/gems/model/draft"
 import ChoiceRow from "@/features/gems/setup/ChoiceRow.vue"
-import { HINT, LABEL } from "@/features/gems/setup/words"
+import { HINT, LABEL } from "@/design/settings/formText"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** Where the changes go that the Gem thought of itself. */

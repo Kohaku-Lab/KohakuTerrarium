@@ -21,7 +21,7 @@ from kohakuterrarium.packages.manifest import (
     _load_manifest,
     get_package_framework_hints,
 )
-from tests.helpers.programs import answer_programs
+from tests.helpers.system.programs import answer_programs
 
 PIP = [sys.executable, "-m", "pip", "install"]
 CONFLICT = b"""ERROR: Cannot install demo-lib==2.0.0 because of conflicting dependencies.

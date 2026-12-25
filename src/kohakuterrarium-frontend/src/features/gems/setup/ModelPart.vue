@@ -12,9 +12,9 @@
 </template>
 
 <script setup>
-import { HINT, LABEL, LINK } from "@/features/gems/setup/words"
+import { HINT, LABEL, LINK } from "@/design/settings/formText"
 import { useModelNames } from "@/features/models/inventory/useModelNames"
-import { connectModel } from "@/features/setup/state"
+import { connectModel } from "@/state/setup/state"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useI18n } from "@/platform/i18n/i18n"
 

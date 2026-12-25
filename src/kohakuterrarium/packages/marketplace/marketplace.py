@@ -35,11 +35,11 @@ from kohakuterrarium.packages.marketplace.types import (
 )
 from kohakuterrarium.utils.config_dir import config_dir, config_subdir
 from kohakuterrarium.utils.deferred import deferred, deferred_module
-from kohakuterrarium.utils.language import other_languages
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.outside.clients import async_client
 from kohakuterrarium.utils.outside.refused import unreached
 from kohakuterrarium.utils.secrets import hide_logins
+from kohakuterrarium.utils.wording.language import other_languages
 
 Refusal = deferred("kohakuterrarium.utils.refusal:Refusal")
 

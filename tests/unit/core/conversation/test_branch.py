@@ -6,13 +6,13 @@ from types import SimpleNamespace
 
 import pytest
 
-from kohakuterrarium.core.agent.history.message_history import (
-    apply_prepared_branch_view,
-)
 from kohakuterrarium.core.conversation.branch import build_branch_conversation
 from kohakuterrarium.core.conversation.conversation import (
     Conversation,
     ConversationConfig,
+)
+from kohakuterrarium.session.conversation.message_history import (
+    apply_prepared_branch_view,
 )
 
 

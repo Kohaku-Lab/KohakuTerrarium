@@ -62,9 +62,9 @@
 <script setup>
 import { computed, ref, watch } from "vue"
 
-import DirectoryPickerDialog from "@/design/folders/DirectoryPickerDialog.vue"
+import DirectoryPickerDialog from "@/design/dialog/DirectoryPickerDialog.vue"
 import InstallNotes from "@/features/catalog/InstallNotes.vue"
-import { saidOfService } from "@/features/chat/message/row/refusedTool.js"
+import { saidOfService } from "@/features/chat/message/refused/refusedTool.js"
 import { useI18n } from "@/platform/i18n/i18n"
 import { marketplaceAPI } from "@/features/catalog/store/marketplaceApi"
 

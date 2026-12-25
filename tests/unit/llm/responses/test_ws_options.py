@@ -8,7 +8,7 @@ from websockets import serve
 from kohakuterrarium.llm.codex.provider import CodexOAuthProvider
 from kohakuterrarium.llm.openai.provider import OpenAIProvider
 from kohakuterrarium.llm.responses.ws import ResponsesWSError
-from tests.helpers.response_socket import completed, over_ws, turn
+from tests.helpers.models.response_socket import completed, over_ws, turn
 
 pytestmark = pytest.mark.real_llm_provider
 

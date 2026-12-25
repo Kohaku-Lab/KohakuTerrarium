@@ -1,4 +1,4 @@
-import { registerSettingsSection } from "@/features/settings/store/settingsSectionRegistry"
+import { registerSettingsSection } from "@/state/settings/settingsSectionRegistry"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { lazyView } from "@/platform/pageVersion/lazyView"
 

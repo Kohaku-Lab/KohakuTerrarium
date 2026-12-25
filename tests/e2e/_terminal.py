@@ -8,7 +8,7 @@ from contextlib import contextmanager
 import pytest
 from kohakutui import App
 
-from kohakuterrarium.builtins.ktui import shell as ktui_shell
+from kohakuterrarium.terminal.ktui.shell import shell as ktui_shell
 from tests.helpers.waiting import wait_until
 
 

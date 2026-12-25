@@ -128,7 +128,7 @@ def _wordless(value: object) -> object:
 
 @pytest.mark.parametrize("language", ["zh-TW", "zh-CN"])
 def test_a_page_shows_the_same_code_in_each_language(language: str) -> None:
-    """``tests/integration/test_pages.py`` runs the English pages only."""
+    """``tests/integration/packages/test_pages.py`` runs the English pages only."""
     english = ROOT / "docs" / "en"
     wrong = []
     for page in (ROOT / "docs" / language).rglob("*.md"):

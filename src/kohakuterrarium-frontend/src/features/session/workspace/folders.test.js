@@ -29,7 +29,7 @@ vi.mock("@/platform/api/api", () => {
   }
 })
 
-import { useEditorStore } from "@/features/editor/store/editor"
+import { useEditorStore } from "@/features/editor/editor"
 import { createSessionV2, provideSessionV2 } from "@/features/session/model/sessionContext"
 
 import WorkspaceTab from "./WorkspaceTab.vue"

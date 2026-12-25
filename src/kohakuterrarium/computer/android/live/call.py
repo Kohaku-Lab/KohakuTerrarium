@@ -9,7 +9,7 @@ import struct
 from collections.abc import AsyncIterator
 from contextlib import suppress
 
-from kohakuterrarium.utils.local_port import open_local
+from kohakuterrarium.utils.network.local_port import open_local
 
 GREETING = b"PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n"
 DATA, HEADERS, RESET, SETTINGS, PING, GO_AWAY, ROOM = 0, 1, 3, 4, 6, 7, 8

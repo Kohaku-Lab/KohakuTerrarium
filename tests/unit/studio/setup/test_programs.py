@@ -2,7 +2,7 @@
 
 import pytest
 
-from kohakuterrarium.llm.discovery import DiscoveredModel, ModelDiscoveryError
+from kohakuterrarium.llm.discovery.discovery import DiscoveredModel, ModelDiscoveryError
 from kohakuterrarium.packages.marketplace.types import (
     IncompatibleFrameworkError,
     MarketplaceNotFoundError,

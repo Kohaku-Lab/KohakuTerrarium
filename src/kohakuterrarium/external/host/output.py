@@ -8,7 +8,7 @@ produces. Sinks for interfaces the creature does not declare drop their input.
 import uuid
 from typing import Any
 
-from kohakuterrarium.core.agent.turn.startup_output import output_turn
+from kohakuterrarium.core.incoming.startup_output import output_turn
 from kohakuterrarium.core.jobs.label import make_job_label
 from kohakuterrarium.core.spoken import SpokenText
 from kohakuterrarium.llm.message import content_parts_to_dicts

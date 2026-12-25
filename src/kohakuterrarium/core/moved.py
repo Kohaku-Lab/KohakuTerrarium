@@ -2,6 +2,16 @@
 
 # A former module -> the one of today, which may take other arguments.
 _NOW = {
+    "kohakuterrarium.builtins.plugins.goal": "kohakuterrarium.terrarium.drive.goal_plugin",
+    "kohakuterrarium.core.agent.history.message_history": (
+        "kohakuterrarium.session.conversation.message_history"
+    ),
+    "kohakuterrarium.core.conversation.continuation": (
+        "kohakuterrarium.session.conversation.continuation"
+    ),
+    "kohakuterrarium.core.mcp_registry": "kohakuterrarium.core.config.mcp_servers",
+    "kohakuterrarium.laboratory.adapters": "kohakuterrarium.machines.answers",
+    "kohakuterrarium.llm.tools.build": "kohakuterrarium.core.tools.schemas",
     "kohakuterrarium.builtins.tools.ask_user": "kohakuterrarium.builtins.tools.ask",
     "kohakuterrarium.builtins.tools.app": "kohakuterrarium.builtins.tools.canvas",
     "kohakuterrarium.builtins.tools.app.show": "kohakuterrarium.builtins.tools.canvas",
@@ -14,7 +24,7 @@ _NOW = {
     "kohakuterrarium.builtins.user_commands.scratchpad": (
         "kohakuterrarium.builtins.user_commands.memory"
     ),
-    "kohakuterrarium.modules.sandbox.host_api": "kohakuterrarium.utils.host_api",
+    "kohakuterrarium.modules.sandbox.host_api": "kohakuterrarium.utils.network.host_api",
     "kohakuterrarium.studio.attach.pty": "kohakuterrarium.studio.node.attach.pty",
     "kohakuterrarium.studio.attach.widget_frames": (
         "kohakuterrarium.studio.node.attach.widget_frames"

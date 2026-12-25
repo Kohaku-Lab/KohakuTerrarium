@@ -34,11 +34,11 @@
 <script setup>
 import { computed } from "vue"
 
-import { tabLabel } from "@/features/session/model/creatureKeys"
+import { tabLabel } from "@/state/sessions/members/creatureKeys"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { formatTokens, percentOf } from "@/design/format/usage"
+import { formatTokens, percentOf } from "@/platform/cost/usage"
 import { useContextFill, useUsage } from "@/features/session/model/status/useUsage"
-import { useV2T } from "@/features/session/model/v2Strings"
+import { useV2T } from "@/platform/i18n/sessionTexts"
 import ContextBar from "@/features/session/status/ContextBar.vue"
 import CostAmount from "@/platform/cost/CostAmount.vue"
 

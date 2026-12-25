@@ -8,7 +8,7 @@ from kohakuterrarium.llm.openai.provider import OpenAIProvider
 from kohakuterrarium.llm.presets import catalog as presets_mod
 from kohakuterrarium.llm.profiles.resolve import get_profile, save_backend, save_profile
 from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset
-from tests.helpers.chat_answers import attach_transport, replying
+from tests.helpers.models.chat_answers import attach_transport, replying
 
 pytestmark = pytest.mark.real_llm_provider
 

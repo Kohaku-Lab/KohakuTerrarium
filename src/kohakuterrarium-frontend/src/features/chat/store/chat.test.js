@@ -3,12 +3,12 @@ import { computed, isReactive } from "vue"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { sessionAPI, terrariumAPI } from "@/platform/api/api"
-import { useInstancesStore } from "@/features/shell/store/instances"
-import { subscribeAttentionEdges } from "@/features/attention/store/attention"
+import { useInstancesStore } from "@/state/sessions/instances"
+import { subscribeAttentionEdges } from "@/state/attention/attention"
 import { _replayEvents, useChatStore } from "./chat.js"
-import { workForScope, clearAttentionRegistry } from "@/features/attention/store/attention.js"
+import { workForScope, clearAttentionRegistry } from "@/state/attention/attention.js"
 import { useLocaleStore } from "@/platform/i18n/locale"
-import { useNotificationsStore } from "@/features/attention/store/notifications"
+import { useNotificationsStore } from "@/state/attention/notifications"
 
 beforeEach(() => {
   setActivePinia(createPinia())

@@ -6,9 +6,9 @@ Blocking. No session file is opened; a pearl's content is a file beside it.
 import time
 from typing import Any
 
+from kohakuterrarium.llm.media.stored import artifacts_folder
 from kohakuterrarium.session.pearls.record import PICTURES
 from kohakuterrarium.session.pearls.words import read_words
-from kohakuterrarium.session.store.records.artifacts import artifacts_folder
 from kohakuterrarium.studio.persistence.session_index.pearls.collect import Shelf
 
 # Bump when the text of ``read_words`` changes.

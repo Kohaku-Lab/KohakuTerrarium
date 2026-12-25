@@ -30,7 +30,7 @@ from kohakuterrarium.terrarium.drive.sink import (
     DriveObserver,
     emit_observation,
 )
-from kohakuterrarium.terrarium.drive import lifecycle
+from kohakuterrarium.terrarium.drive.manager import lifecycle
 from kohakuterrarium.terrarium.drive.errors import (
     DriveNotFoundError,
     DriveValidationError,

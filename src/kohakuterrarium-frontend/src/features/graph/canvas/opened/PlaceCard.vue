@@ -17,7 +17,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from "vue"
 
-import GraphSlots from "@/ext/kinds/GraphSlots.vue"
+import GraphSlots from "@/ext/kinds/graph/GraphSlots.vue"
 import { toCanvas } from "@/features/graph/canvas/opened/toCanvas"
 import ChannelDetails from "@/features/graph/details/ChannelDetails.vue"
 import ConfirmCard from "@/features/graph/details/ConfirmCard.vue"

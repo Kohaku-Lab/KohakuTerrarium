@@ -1,7 +1,7 @@
 """What is said of a damaged session file, in the languages of the user.
 
 An English sentence is its own key; its translations are in the order zh-TW, zh-CN, ja,
-ko, de. The page has the same in ``platform/i18n/locales/historyList.js``.
+ko, de. The page has the same in ``platform/i18n/locales/sessions/historyList.js``.
 """
 
 UNREADABLE = "unreadable"

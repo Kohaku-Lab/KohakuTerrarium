@@ -10,8 +10,8 @@
 import { ElMessage } from "element-plus"
 import { computed } from "vue"
 
-import { connectModel, loadSetup, setup, unfinished, wasFine } from "@/features/setup/state"
-import { setupAPI } from "@/features/setup/setupApi"
+import { connectModel, loadSetup, setup, unfinished, wasFine } from "@/state/setup/state"
+import { setupAPI } from "@/state/setup/setupApi"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useI18n } from "@/platform/i18n/i18n"
 

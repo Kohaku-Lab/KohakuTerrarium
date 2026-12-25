@@ -3,12 +3,12 @@
 import asyncio
 from collections.abc import Callable
 
+from kohakuterrarium.browser.driver.launch import LaunchPlan
+from kohakuterrarium.browser.driver.protocol import BrowserDriver, Driver, EventSink
 from kohakuterrarium.browser.kept.browser import KeptBrowser, KeptElsewhereError
 from kohakuterrarium.browser.kept.run import Lease
-from kohakuterrarium.browser.launch import LaunchPlan
-from kohakuterrarium.browser.policy import NetworkPolicy, ReachNow
-from kohakuterrarium.browser.protocol import BrowserDriver, Driver, EventSink
-from kohakuterrarium.browser.proxy import (
+from kohakuterrarium.browser.network.policy import NetworkPolicy, ReachNow
+from kohakuterrarium.browser.network.proxy import (
     REJUDGE_INTERVAL_S,
     EgressRecord,
     FilteringProxy,

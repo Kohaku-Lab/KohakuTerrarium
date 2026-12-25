@@ -33,17 +33,17 @@ const EXPANDED_BY_ROOT = new Map()
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
-import GraphContextMenu from "@/features/graph/canvas/GraphContextMenu.vue"
+import GraphContextMenu from "@/design/menu/GraphContextMenu.vue"
 import { canExpand, flattenTree, visibleRange } from "@/features/session/model/workspace/treeRows"
 import { contextMenuAnchor } from "@/design/menu/useFloatingMenu"
-import { actionMenuItems, runActionMenuId } from "@/ext/kinds/actions"
-import { baseName } from "@/features/session/model/workspace/languageOf"
+import { actionMenuItems, runActionMenuId } from "@/ext/kinds/actions/actions"
+import { baseName } from "@/features/files/languageOf"
 import { useFileActions } from "@/features/session/workspace/useFileActions"
-import { useV2T } from "@/features/session/model/v2Strings"
-import { useEditorStore } from "@/features/editor/store/editor"
+import { useV2T } from "@/platform/i18n/sessionTexts"
+import { useEditorStore } from "@/features/editor/editor"
 import { useHostsStore } from "@/platform/hosts/hosts"
-import { THIS_SERVER } from "@/features/session/model/files/filesAt"
-import { dragFile, handOverFile } from "@/features/session/model/files/reference/fileDrag"
+import { THIS_SERVER } from "@/features/files/filesAt"
+import { dragFile, handOverFile } from "@/features/files/reference/fileDrag"
 import { fileDragOutSupported, startFileDrag } from "@/platform/desktop/hostBridge"
 
 /** The workspace file tree: lazy-expanding directories, only the rows in view rendered; expanded folders persist per root for the page's life. */

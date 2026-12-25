@@ -1,8 +1,8 @@
 /** Provides the components of the built-in widget renderers; imported by what draws widgets. */
 
-import AppFrame from "./app/AppFrame.vue"
+import AppFrame from "@/features/pageFrame/AppFrame.vue"
 import { provideBuiltinViews } from "./builtin.js"
-import UiTree from "./ktui/UiTree.vue"
+import UiTree from "./ktui/elements/UiTree.vue"
 import AskTextRenderer from "./legacy/AskTextRenderer.vue"
 import CardRenderer from "./legacy/CardRenderer.vue"
 import ConfirmRenderer from "./legacy/ConfirmRenderer.vue"

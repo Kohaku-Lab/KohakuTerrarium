@@ -34,10 +34,10 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
 import TextSizeButton from "@/design/textSize/TextSizeButton.vue"
-import ChatColumn from "@/features/chat/column/ChatColumn.vue"
-import { useEditorStore } from "@/features/editor/store/editor"
+import ChatColumn from "@/features/session/chat/ChatColumn.vue"
+import { useEditorStore } from "@/features/editor/editor"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { useV2T } from "@/features/session/model/v2Strings"
+import { useV2T } from "@/platform/i18n/sessionTexts"
 import EditorColumn from "@/features/session/workspace/EditorColumn.vue"
 import FileColumn from "@/features/session/workspace/FileColumn.vue"
 import { useColumnRoom } from "@/features/session/workspace/useColumnRoom"

@@ -2,12 +2,14 @@
 
 import pytest
 
-from kohakuterrarium.core.agent.history.message_history import replay_with_settled_tools
 from kohakuterrarium.core.compact.manager import CompactConfig, CompactManager
 from kohakuterrarium.core.controller.context import format_events_for_context
-from kohakuterrarium.core.conversation.continuation import persist_branch_view
 from kohakuterrarium.core.conversation.elide import ELISION_MARKER, TOOL_FEEDBACK_KIND
 from kohakuterrarium.core.events import create_tool_complete_event
+from kohakuterrarium.session.conversation.continuation import persist_branch_view
+from kohakuterrarium.session.conversation.message_history import (
+    replay_with_settled_tools,
+)
 from kohakuterrarium.session.resume.branch import snapshot_needs_settled_tool_replay
 from kohakuterrarium.session.resume.resume import inject_saved_state
 

@@ -1,7 +1,7 @@
 /** Monaco with the Kohaku gems colours: the same words and stone ground as code in the chat. */
 
 import { importMonaco } from "@/features/editor/importMonaco"
-import { GEM_TOKENS } from "@/features/chat/message/gemTokens"
+import { GEM_TOKENS } from "@/features/markdown/code/gemTokens"
 
 /** The Monaco theme of a dark or light page. */
 export const gemMonacoTheme = (dark) => (dark ? "kohaku-dark" : "kohaku-light")

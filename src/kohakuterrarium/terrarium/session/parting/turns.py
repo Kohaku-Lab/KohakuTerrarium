@@ -4,7 +4,7 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
-from kohakuterrarium.session.file_note import AWAY, FILE_NOTE
+from kohakuterrarium.core.conversation.file_note import AWAY, FILE_NOTE
 from kohakuterrarium.session.history.branch_paths import index_parent_paths
 from kohakuterrarium.session.history.replay import replay_conversation
 from kohakuterrarium.session.json_safe import json_safe

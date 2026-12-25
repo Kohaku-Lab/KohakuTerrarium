@@ -11,7 +11,7 @@ from kohakuterrarium.builtins.tools.files import write as write_module
 from kohakuterrarium.builtins.tools.files.read import ReadTool
 from kohakuterrarium.builtins.tools.files.write import WriteTool
 from kohakuterrarium.core.config.words import in_all_languages
-from kohakuterrarium.utils.language import LANGUAGES
+from kohakuterrarium.utils.wording.language import LANGUAGES
 
 
 @pytest.mark.parametrize("existing", [False, True])

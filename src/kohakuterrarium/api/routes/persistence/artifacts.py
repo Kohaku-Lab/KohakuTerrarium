@@ -12,23 +12,26 @@ from urllib.parse import unquote
 
 from fastapi import Depends, Request
 
+from kohakuterrarium.api.answers.file_answer import file_answer
+from kohakuterrarium.api.caller.session_folders import (
+    SessionFolders,
+    get_session_folders,
+)
 from kohakuterrarium.api.deps import get_service_factory
-from kohakuterrarium.api.file_answer import file_answer
 from kohakuterrarium.api.routing import Router
-from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.api.small_picture import small_answer
 from kohakuterrarium.errors import (
     InvalidRequestError,
     NotFoundError,
 )
+from kohakuterrarium.llm.media.stored import artifacts_folder
 from kohakuterrarium.session.given import given_in
-from kohakuterrarium.session.store.records.artifacts import artifacts_folder
 from kohakuterrarium.studio.attach.workspace.source import file_here
-from kohakuterrarium.studio.persistence.artifact_source import from_its_machine
-from kohakuterrarium.studio.persistence.artifacts import (
+from kohakuterrarium.studio.persistence.artifacts.folder import (
     resolve_artifact_file,
     resolve_artifacts_dir,
 )
+from kohakuterrarium.studio.persistence.artifacts.source import from_its_machine
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
 router = Router()

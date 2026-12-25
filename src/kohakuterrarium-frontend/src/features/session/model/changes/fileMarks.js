@@ -8,11 +8,11 @@
 import { computed, shallowReactive, shallowRef, toRaw } from "vue"
 
 import { findChange, placesOf } from "@/features/chat/tools/change/changeHunks"
-import { creatureNameFor } from "@/features/session/model/creatureKeys"
-import { changesOf } from "@/features/session/model/changes/changesOf"
-import { THIS_SERVER } from "@/features/session/model/files/filesAt"
-import { creaturePlace } from "@/features/session/model/files/reference/creaturePlace"
-import { fileKey, fullPath, pathKey } from "@/features/session/model/files/paths"
+import { creatureNameFor } from "@/state/sessions/members/creatureKeys"
+import { changesOf } from "@/features/chat/changes/changesOf"
+import { THIS_SERVER } from "@/features/files/filesAt"
+import { creaturePlace } from "@/features/files/reference/creaturePlace"
+import { fileKey, fullPath, pathKey } from "@/features/files/paths"
 import { useChanges } from "@/features/session/touch/files/useChanges"
 import { terrariumAPI } from "@/platform/api/api"
 

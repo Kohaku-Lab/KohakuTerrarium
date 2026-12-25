@@ -18,7 +18,10 @@ from starlette.responses import JSONResponse, Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from kohakuterrarium.api._io_executor import run_in_io_executor
-from kohakuterrarium.api.auth.entrance_mark import ENTRANCE_SCOPE_KEY, PairedDevice
+from kohakuterrarium.api.auth.gates.entrance_mark import (
+    ENTRANCE_SCOPE_KEY,
+    PairedDevice,
+)
 from kohakuterrarium.api.remote_access.entrance.address import Address
 from kohakuterrarium.api.remote_access.entrance.connections import Connections
 from kohakuterrarium.api.remote_access.pairing.agent import device_name

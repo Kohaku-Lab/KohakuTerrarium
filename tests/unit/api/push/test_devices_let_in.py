@@ -10,20 +10,23 @@ import pytest
 from fastapi.testclient import TestClient
 
 from kohakuterrarium.api.app import create_app
+from kohakuterrarium.api.auth.accounts.sessions import delete_session
+from kohakuterrarium.api.auth.accounts.tokens import create_token, delete_token
+from kohakuterrarium.api.auth.accounts.users import create_user
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.db import (
     _reset_migration_state_for_tests,
     connection,
     ensure_migrated,
 )
-from kohakuterrarium.api.auth.entrance_mark import ENTRANCE_SCOPE_KEY, PairedDevice
+from kohakuterrarium.api.auth.gates.entrance_mark import (
+    ENTRANCE_SCOPE_KEY,
+    PairedDevice,
+)
 from kohakuterrarium.api.auth.logins import begin_login
-from kohakuterrarium.api.auth.sessions import delete_session
-from kohakuterrarium.api.auth.tokens import create_token, delete_token
-from kohakuterrarium.api.auth.users import create_user
 
-from tests.helpers.local_server import serving
-from tests.helpers.push_service import PushService, Subscription
+from tests.helpers.network.local_server import serving
+from tests.helpers.network.push_service import PushService, Subscription
 
 WORDS = {"testTitle": "It works", "testBody": "Like this."}
 

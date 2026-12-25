@@ -3,7 +3,8 @@
 from fastapi import APIRouter, Depends, HTTPException
 from starlette.requests import HTTPConnection
 
-import kohakuterrarium.api.auth.users as users_db
+import kohakuterrarium.api.auth.accounts.users as users_db
+from kohakuterrarium.api.auth.accounts.models import User
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.db import connection
 from kohakuterrarium.api.auth.dependencies import (
@@ -17,8 +18,7 @@ from kohakuterrarium.api.auth.logins import (
     end_other_browsers,
     list_logins,
 )
-from kohakuterrarium.api.auth.models import User
-from kohakuterrarium.api.auth.open_sockets import open_sockets
+from kohakuterrarium.api.auth.nodes.open_sockets import open_sockets
 from kohakuterrarium.api.auth.routes import PasswordChangeRequest
 
 router = APIRouter()

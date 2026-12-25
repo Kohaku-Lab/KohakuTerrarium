@@ -12,9 +12,9 @@
 import { markRaw } from "vue"
 
 import { ASKS_SIGN } from "@/design/signs"
-import { findWidgetRenderer, registerWidgetRenderer } from "@/ext/kinds/widgets.js"
+import { findWidgetRenderer, registerWidgetRenderer } from "@/ext/kinds/chat/widgets.js"
 import { LEGACY_CHROME } from "./legacy/legacyShared.js"
-import { QUESTION_RENDERER } from "./widgetModel.js"
+import { QUESTION_RENDERER } from "@/state/message/widgetModel.js"
 
 export const BUILTIN_KEY = "builtin"
 

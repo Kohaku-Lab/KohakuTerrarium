@@ -8,7 +8,7 @@
 <script setup>
 import { computed } from "vue"
 
-import { generationText } from "@/features/shell/waiting/generationText"
+import { generationText } from "@/state/waiting/generationText"
 import KButton from "@/features/studio/common/KButton.vue"
 import KSelect from "@/features/studio/common/KSelect.vue"
 import { useI18n } from "@/platform/i18n/i18n"

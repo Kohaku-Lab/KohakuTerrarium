@@ -14,7 +14,7 @@ from kohakuterrarium.cli.parser.gem import KINDS
 from kohakuterrarium.cli.gem.server import Refused, ask, typed
 from kohakuterrarium.studio.gems.words import linked, problem, say
 from kohakuterrarium.utils.console import is_terminal
-from kohakuterrarium.utils.language import system_language
+from kohakuterrarium.utils.wording.language import system_language
 
 LOOK_EVERY_S = 2
 

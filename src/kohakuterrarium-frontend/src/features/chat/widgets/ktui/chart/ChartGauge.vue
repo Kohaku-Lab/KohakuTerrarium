@@ -16,7 +16,7 @@
 <script setup>
 import { computed } from "vue"
 
-import { useKtUiText } from "@/features/chat/widgets/ktui/text.js"
+import { useKtUiText } from "@/features/chat/widgets/ktui/elements/text.js"
 import { finite, fitText, valueFormat } from "./scale.js"
 import { readSeries } from "./series.js"
 import { useChartLocale } from "./useChartLocale.js"

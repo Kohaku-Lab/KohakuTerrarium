@@ -1,7 +1,7 @@
 import { computed } from "vue"
 
-import { useClusterStore } from "@/features/cluster/store/cluster"
-import { useConversationsStore } from "@/features/shell/store/conversations"
+import { useClusterStore } from "@/state/machines/cluster"
+import { useConversationsStore } from "@/state/sessions/conversations"
 
 /**
  * The machine an open session waits for: `{nodeId, since}` when it is away,

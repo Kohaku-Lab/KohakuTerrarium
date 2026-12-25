@@ -13,20 +13,25 @@ import {
   whyOf,
   writerOf,
 } from "@/features/chat/message/compaction"
-import { reduceModelRecovery } from "./recovery"
-import { inlineUiActions } from "./inlineUi"
-import { widgetStateActions } from "./widgetStates"
-import { chatNameActions } from "./names"
-import { keepTabs, keptTabs } from "./keptTabs"
-import { isStillThere, nameSenders, releaseRoster, syncRoster } from "./roster"
-import { awayActions } from "./away"
-import { guestWordsActions } from "./guestWords"
-import { queueChangeActions } from "./queueChanges"
-import { secondTabActions } from "./secondTab"
-import { shownTabActions } from "./shownTabs"
+import { reduceModelRecovery } from "./sending/recovery"
+import { inlineUiActions } from "./onScreen/inlineUi"
+import { widgetStateActions } from "./onScreen/widgetStates"
+import { chatNameActions } from "@/features/chat/who/names"
+import { keepTabs, keptTabs } from "@/state/sessions/keptConversations"
+import { isStillThere, nameSenders, releaseRoster, syncRoster } from "@/features/chat/who/roster"
+import { awayActions } from "./sending/away"
+import { guestWordsActions } from "@/features/chat/who/guestWords"
+import { queueChangeActions } from "./sending/queueChanges"
+import { secondTabActions } from "@/features/chat/who/secondTab"
+import { shownTabActions } from "@/features/chat/who/shownTabs"
 import { answerActions } from "./answers"
-import { unansweredActions } from "./unanswered"
-import { ackLiveWidget, closeAllLiveWidgets, closeLiveWidget, openLiveWidget } from "./liveWidgets"
+import { unansweredActions } from "./sending/unanswered"
+import {
+  ackLiveWidget,
+  closeAllLiveWidgets,
+  closeLiveWidget,
+  openLiveWidget,
+} from "./onScreen/liveWidgets"
 
 import {
   injectScope,
@@ -51,7 +56,7 @@ import {
   reduceAttentionEdge,
   removeAttentionScope,
   restoreAttentionFromHistory,
-} from "@/features/attention/store/attention"
+} from "@/state/attention/attention"
 import {
   adoptLocalCommandResultSelections,
   bindLocalCommandResultContexts,
@@ -66,8 +71,8 @@ import {
   releaseLocalCommandResultContext,
   runsAsCommand,
 } from "@/features/chat/store/commandResults"
-import { noteDelivery } from "@/features/chat/store/channelDelivery"
-import { channelRow } from "@/features/chat/store/channelRow"
+import { noteDelivery } from "@/features/chat/store/inbound/channelDelivery"
+import { channelRow } from "@/features/chat/store/inbound/channelRow"
 import { roomFor } from "@/features/chat/store/history/held"
 import { continuedRows, withCutAnswer } from "@/features/chat/store/continuedRows"
 import {
@@ -76,31 +81,39 @@ import {
   idFor,
   placeIn,
   sendUnder,
-} from "@/features/chat/store/sentAgain"
-import { creatureNameFor } from "@/features/session/model/creatureKeys"
-import { cardSurface, isPearlDeletion, pictureCards } from "@/features/chat/store/pictureCards"
-import { useClusterStore } from "@/features/cluster/store/cluster"
-import { useNodeProcessStore } from "@/features/cluster/store/nodeProcess"
-import { useConversationsStore } from "@/features/shell/store/conversations"
-import { useInstancesStore } from "@/features/shell/store/instances"
+} from "@/features/chat/store/sending/sentAgain"
+import { creatureNameFor } from "@/state/sessions/members/creatureKeys"
+import {
+  cardSurface,
+  isPearlDeletion,
+  pictureCards,
+} from "@/features/chat/store/onScreen/pictureCards"
+import { useClusterStore } from "@/state/machines/cluster"
+import { useNodeProcessStore } from "@/state/machines/nodeProcess"
+import { useConversationsStore } from "@/state/sessions/conversations"
+import { useInstancesStore } from "@/state/sessions/instances"
 import { useShellKind } from "@/platform/device/useShellKind"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
 import { useLocaleStore } from "@/platform/i18n/locale"
-import { useNotificationsStore } from "@/features/attention/store/notifications"
-import { useStatusStore } from "@/features/session/store/status"
+import { useNotificationsStore } from "@/state/attention/notifications"
+import { useStatusStore } from "@/state/sessions/status"
 import { agentAPI, sessionAPI, terrariumAPI } from "@/platform/api/api"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { costIn, madeMedia, sumCosts, sumUsage } from "@/platform/cost/cost"
 import { createHistoryPageController } from "@/features/chat/store/history/pageController"
-import { carriedEvents } from "@/features/chat/store/carry"
+import { carriedEvents } from "@/features/chat/who/carry"
 import { giveChatStores } from "@/features/chat/store/chatStores"
 import { backgroundResultFields } from "@/features/chat/message/backgroundResult"
-import { awayText, isSavingNote, questionIsShown } from "@/features/chat/message/fileNote.js"
+import {
+  awayText,
+  isSavingNote,
+  questionIsShown,
+} from "@/features/chat/message/refused/fileNote.js"
 import { conflictCodeText, translate } from "@/platform/i18n/i18n"
-import { extractTextPreview } from "@/features/chat/message/multimodal"
+import { extractTextPreview } from "@/state/message/multimodal"
 import { withoutSymbolParts } from "@/features/chat/message/symbolParts"
-import { isProjectMovePendingError, PROJECT_MOVE_HINT } from "@/features/shell/store/projectMove"
+import { isProjectMovePendingError, PROJECT_MOVE_HINT } from "@/state/sessions/projects/projectMove"
 import {
   askAgain,
   openBeside,
@@ -109,13 +122,9 @@ import {
 } from "@/features/chat/store/questions"
 import { ensureBuiltinWidgetRenderers } from "@/features/chat/widgets/builtin"
 import { answeredByTyping } from "@/features/questions/model"
-import { dropTypedAnswer } from "@/features/chat/widgets/legacy/typedAnswers"
-import {
-  isOpenQuestion,
-  legacyKindOf,
-  widgetFromMessage,
-} from "@/features/chat/widgets/widgetModel"
-import { helloRenderers, watchHelloRenderers } from "@/ext/kinds/widgets"
+import { dropTypedAnswer } from "@/features/questions/typedAnswers"
+import { isOpenQuestion, legacyKindOf, widgetFromMessage } from "@/state/message/widgetModel"
+import { helloRenderers, watchHelloRenderers } from "@/ext/kinds/chat/widgets"
 import { asShown, isRestartNote, RESTARTED } from "@/features/chat/store/inbound/inboundMessage"
 import { syncQueuedMessages } from "@/features/chat/store/inbound/waitingEvents"
 import { nextToolDraft } from "@/features/chat/tools/toolDraft"

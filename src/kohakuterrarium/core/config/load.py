@@ -17,7 +17,7 @@ from kohakuterrarium.errors import (
 )
 from kohakuterrarium.core.config.check.creature import check_creature, check_paths
 from kohakuterrarium.core.config.check.notes import creature_notes
-from kohakuterrarium.core.config.check.wording import (
+from kohakuterrarium.utils.wording.config_values import (
     A_MAPPING,
     A_NUMBER,
     A_TEXT,
@@ -51,7 +51,7 @@ from kohakuterrarium.core.config.resolve import (
     resolve_tool_doc_mode,
 )
 from kohakuterrarium.core.config.secrets.given import value_of
-from kohakuterrarium.core.mcp_registry import load_global_mcp_servers
+from kohakuterrarium.core.config.mcp_servers import load_global_mcp_servers
 from kohakuterrarium.core.output_wiring import parse_wiring_list
 from kohakuterrarium.llm.recovery.outage import outage_fields
 from kohakuterrarium.modules.tool.doc_mode import validate_doc_mode

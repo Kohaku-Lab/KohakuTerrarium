@@ -2,8 +2,8 @@
 
 from dataclasses import dataclass
 
+from kohakuterrarium.hosting.records import lifecycle_command, write_json
 from kohakuterrarium.mcp_server.endpoint import Endpoint, EndpointStore
-from kohakuterrarium.mcp_server.records import lifecycle_command, write_json
 from kohakuterrarium.mcp_server.service import is_running, status
 
 

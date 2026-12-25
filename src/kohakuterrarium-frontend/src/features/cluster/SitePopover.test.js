@@ -5,7 +5,7 @@ import { expect, it, vi } from "vitest"
 vi.mock("@/platform/api/api", () => ({ nodesAPI: {} }))
 
 import SitePopover from "./SitePopover.vue"
-import { useClusterStore } from "@/features/cluster/store/cluster"
+import { useClusterStore } from "@/state/machines/cluster"
 
 it("lists the machines that are there with how they answer, then the ones that are away", () => {
   setActivePinia(createPinia())

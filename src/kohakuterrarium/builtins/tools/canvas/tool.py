@@ -70,7 +70,7 @@ from kohakuterrarium.session.pearls.texts import (
     changes_between,
     keep_text,
 )
-from kohakuterrarium.utils.file.text_form import read_form
+from kohakuterrarium.utils.file.text.form import read_form
 
 MAX_DATA_BYTES = 64 * 1024
 # A longer list of what somebody else changed is left for the creature to read.

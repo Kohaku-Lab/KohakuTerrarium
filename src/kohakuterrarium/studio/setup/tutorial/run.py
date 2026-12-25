@@ -10,7 +10,7 @@ from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.llm.demo.provider import DemoProvider
 from kohakuterrarium.llm.demo.script import CHANNEL, script
 from kohakuterrarium.studio._runtime import host_engine_or_none
-from kohakuterrarium.studio.persistence.resume import resume_session
+from kohakuterrarium.studio.persistence.resume.resume import resume_session
 from kohakuterrarium.studio.sessions import lifecycle, topology
 from kohakuterrarium.studio.setup import approvals, readiness, state
 from kohakuterrarium.studio.setup.texts import language, message, text

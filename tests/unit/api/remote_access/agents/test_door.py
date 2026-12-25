@@ -7,7 +7,7 @@ from kohakuterrarium.api.remote_access.agents.agents import Agents
 from kohakuterrarium.api.remote_access.agents.desk import EXPECT_SECONDS, AgentDesk
 from kohakuterrarium.api.remote_access.entrance.address import Address
 
-from tests.helpers.entrance import Entrance
+from tests.helpers.network.entrance import Entrance
 
 SIGN_IN = {"redirect_uris": ["https://b.example/back"], "client_name": "Claude"}
 

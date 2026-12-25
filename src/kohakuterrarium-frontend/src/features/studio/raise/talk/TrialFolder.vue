@@ -8,8 +8,8 @@
 <script setup>
 import { ref } from "vue"
 
-import { baseName } from "@/features/history/list/historyRows"
-import FolderChoice from "@/features/shell/newSession/FolderChoice.vue"
+import { baseName } from "@/state/sessions/saved/historyRows"
+import FolderChoice from "@/features/files/choosing/FolderChoice.vue"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** The folder the trial works in, and the choice of another. */

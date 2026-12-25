@@ -1,5 +1,5 @@
 <script>
-import DirectoryPickerDialog from "@/design/folders/DirectoryPickerDialog.vue"
+import DirectoryPickerDialog from "@/design/dialog/DirectoryPickerDialog.vue"
 
 export default DirectoryPickerDialog
 </script>

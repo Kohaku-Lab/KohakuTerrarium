@@ -12,7 +12,7 @@ from kohakuterrarium.studio.persistence.session_index import close_session_index
 from kohakuterrarium.studio.sessions.live import tracking
 from kohakuterrarium.utils.file.look import file_key
 
-from tests.helpers.old_sessions import OLD_FORMAT
+from tests.helpers.sessions.old_sessions import OLD_FORMAT
 
 RUBY = {"kind": "gem", "id": "ruby"}
 

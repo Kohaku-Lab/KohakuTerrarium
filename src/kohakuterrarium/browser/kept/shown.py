@@ -6,14 +6,14 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.browser.downloads import reserve_path, safe_filename
-from kohakuterrarium.browser.errors import BrowserError, PageClosedError
-from kohakuterrarium.browser.kept.run import Run
-from kohakuterrarium.browser.protocol import (
+from kohakuterrarium.browser.driver.protocol import (
     DialogDriver,
     DownloadDriver,
     LaunchedProcesses,
     PageDriver,
 )
+from kohakuterrarium.browser.errors import BrowserError, PageClosedError
+from kohakuterrarium.browser.kept.run import Run
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)

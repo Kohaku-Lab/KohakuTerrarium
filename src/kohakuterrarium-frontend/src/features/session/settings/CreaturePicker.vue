@@ -13,10 +13,10 @@
 <script setup>
 import { computed } from "vue"
 
-import { creatureNames } from "@/features/session/model/settings/settingsModel"
+import { creatureNames } from "@/features/session/settings/settingsModel"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { useV2T } from "@/features/session/model/v2Strings"
-import { studioLink } from "@/features/shell/rail/studioDoor"
+import { useV2T } from "@/platform/i18n/sessionTexts"
+import { studioLink } from "@/state/tabs/studioDoor"
 
 /** Which creature a per-creature settings section edits, when there are several, and the way to its files. */
 const props = defineProps({ modelValue: { type: String, default: null } })

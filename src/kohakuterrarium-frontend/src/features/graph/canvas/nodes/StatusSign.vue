@@ -7,7 +7,7 @@
 import { computed } from "vue"
 
 import { ASKS_SIGN } from "@/design/signs"
-import { asksUser, shownStatus, statusStyle } from "@/features/session/model/creatureStatus"
+import { asksUser, shownStatus, statusStyle } from "@/state/sessions/members/creatureStatus"
 import { useStatusText } from "@/features/graph/useStatusText"
 
 /** The sign of a creature beside its name: a question mark while it waits for the user, else the dot of its status (none with `asksOnly`). */

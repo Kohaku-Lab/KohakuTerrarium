@@ -9,6 +9,11 @@ from pathlib import Path
 from typing import Any, TypeVar
 
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
+from kohakuterrarium.llm.media.stored import (
+    artifacts_folder,
+    has_artifacts,
+    resolve_artifact_file,
+)
 from kohakuterrarium.session.machines.holder import MIRROR_FOLDER
 from kohakuterrarium.session.occupancy.registry import live_store_for
 from kohakuterrarium.session.pearls.read import (
@@ -19,11 +24,6 @@ from kohakuterrarium.session.pearls.read import (
     shown_pearls,
 )
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.records.artifacts import (
-    artifacts_folder,
-    has_artifacts,
-    resolve_artifact_file,
-)
 
 _T = TypeVar("_T")
 

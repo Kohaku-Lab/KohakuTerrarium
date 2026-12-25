@@ -2,7 +2,7 @@
 
 import { ElMessage } from "element-plus"
 
-import { openSaved } from "@/features/history/list/openSaved"
+import { openSaved } from "@/state/sessions/saved/openSaved"
 import { sessionAPI } from "@/platform/api/api"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 

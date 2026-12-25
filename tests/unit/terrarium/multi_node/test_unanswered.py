@@ -10,15 +10,15 @@ import pytest
 from fastapi import FastAPI
 
 from kohakuterrarium.api.deps import get_service
-from kohakuterrarium.api.routes import nodes
+from kohakuterrarium.api.routes.machines import nodes
 from kohakuterrarium.api.routes.sessions_v2 import active
-from kohakuterrarium.api.session_folders import SessionFolders
+from kohakuterrarium.api.caller.session_folders import SessionFolders
 from kohakuterrarium.api.ws import changes
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.laboratory._internal.client import ClientConnector
 from kohakuterrarium.laboratory._internal.host import HostEngine
 from kohakuterrarium.laboratory._internal.transport.inproc import InProcTransport
-from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
+from kohakuterrarium.machines.answers.terrarium.runtime import (
     TerrariumRuntimeAdapter,
 )
 from kohakuterrarium.laboratory.config import ClientConfig, HostConfig

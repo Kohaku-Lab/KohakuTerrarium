@@ -35,10 +35,10 @@
 import { computed, inject } from "vue"
 import { Handle, Position } from "@vue-flow/core"
 
-import GuestMark from "@/design/GuestMark.vue"
+import GuestMark from "@/design/marks/GuestMark.vue"
 import SiteChip from "@/features/cluster/SiteChip.vue"
 import StatusSign from "@/features/graph/canvas/nodes/StatusSign.vue"
-import { ASKS_FRAME, asksUser, shownStatus, statusStyle } from "@/features/session/model/creatureStatus"
+import { ASKS_FRAME, asksUser, shownStatus, statusStyle } from "@/state/sessions/members/creatureStatus"
 import { useStatusText } from "@/features/graph/useStatusText"
 import { channelNodeId } from "@/features/graph/model/data/model"
 import OpenedNode from "@/features/graph/canvas/opened/OpenedNode.vue"

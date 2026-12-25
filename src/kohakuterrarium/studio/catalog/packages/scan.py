@@ -22,7 +22,7 @@ from kohakuterrarium.packages.resolve import package_ref as _package_ref
 from kohakuterrarium.packages.resolve import package_root_map
 from kohakuterrarium.packages.walk import list_packages, manifest_entry_rel_path
 from kohakuterrarium.utils.file.look import one_look
-from kohakuterrarium.utils.language import other_languages
+from kohakuterrarium.utils.wording.language import other_languages
 
 # Repeated dashboard discovery should not reparse every YAML file. A short TTL
 # limits that cost while explicit mutation paths invalidate caches immediately.

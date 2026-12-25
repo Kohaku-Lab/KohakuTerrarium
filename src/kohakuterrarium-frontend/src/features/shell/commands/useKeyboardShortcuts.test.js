@@ -12,8 +12,8 @@ import { createPinia, setActivePinia } from "pinia"
 import { defineComponent, h } from "vue"
 
 import { useKeyboardShortcuts } from "./useKeyboardShortcuts.js"
-import { DEFAULT_DESKTOP_ZOOM, useThemeStore } from "@/platform/theme/theme.js"
-import { LAYOUT_EVENTS } from "@/features/shell/palette/layoutEvents.js"
+import { DEFAULT_DESKTOP_ZOOM, useThemeStore } from "@/platform/prefs/theme.js"
+import { LAYOUT_EVENTS } from "@/state/palette/layoutEvents.js"
 
 const Harness = defineComponent({
   setup() {

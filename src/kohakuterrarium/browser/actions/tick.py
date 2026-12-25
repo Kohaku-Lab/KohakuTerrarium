@@ -13,7 +13,7 @@ from kohakuterrarium.browser.errors import (
     DriverTimeoutError,
     PageClosedError,
 )
-from kohakuterrarium.browser.snapshot import BOX_ROLES
+from kohakuterrarium.browser.page.snapshot import BOX_ROLES
 
 # How long a box that is gone may take to come back.
 BACK_S = 2.0

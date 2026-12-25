@@ -2,8 +2,10 @@
 
 import argparse
 
-from kohakuterrarium.cli.installs import kt_commands
-from kohakuterrarium.cli.shims import (
+from kohakuterrarium.cli.words import say
+from kohakuterrarium.cli.words.layout import facts
+from kohakuterrarium.hosting.installs.installs import kt_commands
+from kohakuterrarium.hosting.installs.shims import (
     MODE_DEFER_PIPX,
     SHIM_SUBCOMMANDS,
     apply_plan,
@@ -11,8 +13,6 @@ from kohakuterrarium.cli.shims import (
     is_ours,
     shim_path,
 )
-from kohakuterrarium.cli.words import say
-from kohakuterrarium.cli.words.layout import facts
 from kohakuterrarium.launcher.package_install import package_install
 
 

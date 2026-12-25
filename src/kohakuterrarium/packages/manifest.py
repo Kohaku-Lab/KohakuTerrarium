@@ -18,7 +18,6 @@ from pathlib import Path
 import yaml
 
 from kohakuterrarium import __version__
-from kohakuterrarium.core.config.check.wording import A_MAPPING, parsed, wrong_kind
 from kohakuterrarium.errors import ConfigError, PackageError
 from kohakuterrarium.launcher.interpreter_mode import activate_package_deps
 from kohakuterrarium.launcher.migration import is_launcher_install
@@ -26,11 +25,12 @@ from kohakuterrarium.launcher.paths import config_home, package_deps_prefix
 from kohakuterrarium.packages.libraries.state import follow
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.parsed import ParsedFile
-from kohakuterrarium.utils.interpreter import python_command
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.near_words import close_to
 from kohakuterrarium.utils.outside.refused import refusal_by, unreached
+from kohakuterrarium.utils.process.interpreter import python_command
 from kohakuterrarium.utils.secrets import hide_logins
+from kohakuterrarium.utils.wording.config_values import A_MAPPING, parsed, wrong_kind
+from kohakuterrarium.utils.wording.near_words import close_to
 
 program_environment = deferred(
     "kohakuterrarium.launcher.outside.programs:program_environment"

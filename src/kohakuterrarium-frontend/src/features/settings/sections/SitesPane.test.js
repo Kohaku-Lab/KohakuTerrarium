@@ -23,7 +23,7 @@ const users = vi.hoisted(() => ({ listUsers: vi.fn() }))
 vi.mock("@/features/accounts/store/authApi", () => ({ authApi: users }))
 
 import SitesPane from "./SitesPane.vue"
-import { useClusterStore } from "@/features/cluster/store/cluster"
+import { useClusterStore } from "@/state/machines/cluster"
 import { useJoiningStore } from "@/features/settings/lab/joining/joining"
 import MachineMenu from "@/features/settings/lab/machines/MachineMenu.vue"
 import { useAuthStore } from "@/platform/hosts/auth"

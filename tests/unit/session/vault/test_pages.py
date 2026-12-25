@@ -7,7 +7,7 @@ import pytest
 from kohakuvault import KVault
 
 from kohakuterrarium.session.vault.pages import PAGE_SIZE, page_size, shrink_pages
-from tests.helpers.other_process import run_elsewhere
+from tests.helpers.system.other_process import run_elsewhere
 
 IMPORT = """
 import sys
