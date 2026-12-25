@@ -1,10 +1,12 @@
 """Build the node of this computer that one account, or the whole server, works in."""
 
+import asyncio
 from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 from typing import Any
 
+import kohakuterrarium.builtins.plugins.permgate.asking as asking
 import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium import __version__
 from kohakuterrarium.api.restore_setting import auto_resume_enabled
@@ -23,6 +25,7 @@ from kohakuterrarium.studio.hooks import register_group_hooks
 from kohakuterrarium.studio.manage.afar.host import ManagedAfar
 from kohakuterrarium.studio.node import operations
 from kohakuterrarium.studio.node.sessions.known import keep_facts
+from kohakuterrarium.studio.sessions.cluster.host_settings import SettingsForAll
 from kohakuterrarium.studio.sessions.cluster.known_machines import KnownMachines
 from kohakuterrarium.studio.sessions.cluster.saved_teams import SavedTeams
 from kohakuterrarium.studio.sessions.cluster.team_names import TeamNames
@@ -51,6 +54,7 @@ operations.load()
 
 async def take_in(service: MultiNodeTerrariumService, node_id: str) -> None:
     """Learn what a worker that joined runs, and resume what ended with its process."""
+    await service.host_settings.tell(node_id)
     await learn_sessions(service, node_id)
     if not auto_resume_enabled():
         record_of(service).returns.cut_off.clear()
@@ -58,6 +62,13 @@ async def take_in(service: MultiNodeTerrariumService, node_id: str) -> None:
     await bring_sessions_back(service, node_id)
     if (managers := service.group.managers) is not None:
         managers.is_back(node_id)
+
+
+async def while_there(service: MultiNodeTerrariumService, node_id: str) -> None:
+    """What is done for a worker for as long as it is connected."""
+    await asyncio.gather(
+        keep_trying(service, node_id), service.host_settings.follow(node_id)
+    )
 
 
 def make_node(
@@ -91,7 +102,7 @@ def make_node(
             was_doing=partial(was_doing, session_dir),
             version=__version__,
             on_join=take_in,
-            while_there=keep_trying,
+            while_there=while_there,
         )
         keep_facts(node.service)
     else:
@@ -108,8 +119,12 @@ def make_node(
             session_dir,
             version=__version__,
             on_join=take_in,
-            while_there=keep_trying,
+            while_there=while_there,
         )
+    account = asking.account_file(session_dir)
+    node.service.host_settings = SettingsForAll(
+        node.service, lambda: asking.host_file() if node.acts_for_host else account
+    )
     refuse_deleted(node.service)
     machines = KnownMachines(node.service, Path(session_dir))
     machines.expect()

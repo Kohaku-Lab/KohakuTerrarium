@@ -149,6 +149,11 @@ async def add_creature(
         _topo.link_parent(
             engine._topology, creature.creature_id, creature.parent_creature_id
         )
+    if gid not in engine._environments:
+        engine._environments[gid] = Environment(env_id=f"env_{gid}")
+    graph_env = engine._environments[gid]
+    _channels.bind_creature_to_environment(creature, graph_env)
+    _channels.register_engine_handle(graph_env, engine)
     if generation is not None:
         restore(creature, generation)
     else:
@@ -158,11 +163,6 @@ async def add_creature(
     for other in engine._creatures.values():
         if getattr(other, "parent_creature_id", None) == creature.creature_id:
             _topo.link_parent(engine._topology, other.creature_id, creature.creature_id)
-    if gid not in engine._environments:
-        engine._environments[gid] = Environment(env_id=f"env_{gid}")
-    graph_env = engine._environments[gid]
-    _channels.bind_creature_to_environment(creature, graph_env)
-    _channels.register_engine_handle(graph_env, engine)
     engine._creatures[creature.creature_id] = creature
     engine._runtime_prompt.follow(creature)
     creature.on_turn = partial(_tell_turn, engine)

@@ -2,6 +2,7 @@
 
 from collections.abc import Iterable, Mapping
 from dataclasses import asdict, astuple, dataclass, replace
+from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.core.config.load import AgentConfig
@@ -681,16 +682,22 @@ def load_manifest(store: "SessionStore") -> GraphManifest | None:
     return parse_manifest(raw)
 
 
-def with_creature_ids(manifest: GraphManifest, ids: Mapping[str, str]) -> GraphManifest:
+def with_creature_ids(
+    manifest: GraphManifest,
+    ids: Mapping[str, str],
+    names: Mapping[str, str] = MappingProxyType({}),
+) -> GraphManifest:
     """The same graph with each saved creature id replaced by ``ids[saved id]``.
 
     Records stay under the creatures' names. Output wiring that says a replaced
-    id follows it, unless the id is also what its creature is called.
+    id follows it, unless the id is also what its creature is called; ``names`` says
+    that of creatures in ``ids`` that are not in this graph.
     """
     changed = {old: new for old, new in ids.items() if old != new}
     if not changed:
         return manifest
-    shown = {c.creature_id: c.display_name or c.name for c in manifest.creatures}
+    shown = dict(names)
+    shown |= {c.creature_id: c.display_name or c.name for c in manifest.creatures}
     wired = {old: new for old, new in changed.items() if shown[old] != old}
     return replace(
         manifest,
