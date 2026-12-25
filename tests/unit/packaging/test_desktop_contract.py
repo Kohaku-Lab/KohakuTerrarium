@@ -284,8 +284,13 @@ def test_both_windows_installers_look_for_the_app_where_the_bundler_writes_it():
     program = re.search(r'name = "([^"]+)"', built).group(1)
     fragment = TAURI / conf["bundle"]["windows"]["wix"]["fragmentPaths"][0]
     names = fragment.read_text(encoding="utf-8")
-    assert set(re.findall(r'Key="([^"]+)"', names)) == {place}
-    assert re.findall(r'FileSearch [^>]*Name="([^"]+)"', names) == [f"{program}.exe"]
+    assert set(re.findall(r'Key="(Software\\kohaku[^"]*)"', names, re.I)) == {place}
+    app = re.search(r'FileSearch Id="KtSetupApp" Name="([^"]+)"', names)
+    assert app[1] == f"{program}.exe"
+    listed = (
+        rf"Software\Microsoft\Windows\CurrentVersion\Uninstall\{conf['productName']}"
+    )
+    assert f'Key="{listed}" Name="UninstallString"' in names
     assert f"'{place}'" in (TAURI / "installer.ps1").read_text(encoding="utf-8")
 
 
