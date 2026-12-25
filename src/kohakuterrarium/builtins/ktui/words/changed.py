@@ -37,8 +37,8 @@ WORDS = {
         "Benachrichtigen, wenn eine Kreatur auf dich wartet",
     ),
     "Notify when an answer is finished": (
-        "生物問你問題，或需要你允許時，傳送系統通知。",
-        "生物问你问题，或需要你允许时，发送系统通知。",
+        "回答完成時通知",
+        "回答完成时通知",
         "回答が終わったときに通知",
         "답변이 끝나면 알림",
         "Benachrichtigen, wenn eine Antwort fertig ist",

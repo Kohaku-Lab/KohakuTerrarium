@@ -25,7 +25,7 @@ from kohakuterrarium.laboratory._internal.client import (
     RequestEndedError,
     RequestTimeoutError,
 )
-from kohakuterrarium.laboratory.node.apart.keeper import NodeStoppedError
+from kohakuterrarium.laboratory.node.apart.stopped import NodeStoppedError
 from kohakuterrarium.modules.chat_app.base import ChatRefused
 from kohakuterrarium.terrarium.drive.errors import (
     DriveBackpressureError,

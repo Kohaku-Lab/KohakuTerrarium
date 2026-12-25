@@ -13,7 +13,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-from kohakuterrarium.launcher.feeds import current_py_abi_tag
 from kohakuterrarium.launcher.log import get_logger
 from kohakuterrarium.launcher.paths import (
     manifest_path,
@@ -29,6 +28,7 @@ from kohakuterrarium.launcher.pointer import (
     read_active_pointer,
     write_active_pointer,
 )
+from kohakuterrarium.launcher.tags import current_py_abi_tag
 from kohakuterrarium.launcher.versions import version_key
 
 COMPILE_SECONDS = 300

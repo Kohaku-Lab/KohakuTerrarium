@@ -120,7 +120,9 @@ async def _build(piece: Piece, folder: Path) -> None:
             _write(folder / "terrarium.yaml", config)
             report = await validate.terrarium(folder, llm_binding=_model())
             notes = report.warnings
-        elif OF_A_PACKAGE & set(config) and "base_config" not in config:
+        elif piece.file.endswith("kohaku.yaml") or (
+            OF_A_PACKAGE & set(config) and "base_config" not in config
+        ):
             _write(folder / "kohaku.yaml", {"name": "a-pack", **config})
             notes = manifest_notes(folder)
         elif OF_A_CREATURE & set(config):

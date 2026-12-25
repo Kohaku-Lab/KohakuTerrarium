@@ -206,10 +206,10 @@ describe("history rows and projects", () => {
     expect(named).toMatchObject({ label: "Tidying", summaryFrom: "model" })
   })
 
-  it("names the giver of a copy until its new owner has asked something", () => {
-    const given = { kind: "session", by: "mira", asked: true }
+  it("names who asked last in a copy when that was not the reader", () => {
+    const given = { kind: "session", by: "mira", asked: "mira" }
     expect(historyRow({ name: "a", given }).lastUserBy).toBe("mira")
-    expect(historyRow({ name: "a", given: { ...given, asked: false } }).lastUserBy).toBe("")
+    expect(historyRow({ name: "a", given: { ...given, asked: "" } }).lastUserBy).toBe("")
   })
 
   it("names who started a session for the user", () => {

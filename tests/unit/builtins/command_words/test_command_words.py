@@ -49,6 +49,8 @@ SOURCES = [
     ROOT / "core/memory/model.py",
     ROOT / "core/compact/round.py",
 ]
+# Its one caller that speaks a language is ktui, with the words of ktui.
+SOURCES.remove(ROOT / "builtins/plugins/permgate/arguments.py")
 # Where a call names its sentences: the arguments that hold one.
 CALLS = {"say": slice(0, 1), "many": slice(1, 3), "_panel": slice(1, 2)}
 

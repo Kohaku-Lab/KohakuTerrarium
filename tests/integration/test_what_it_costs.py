@@ -196,7 +196,7 @@ async def test_a_session_stops_at_its_money_limit_until_the_user_allows_more(
         assert one > 0
         # What was spent before the limit is in it. Three requests are above it.
         limit = {"cost_budget": {"soft": one * 1.5, "hard": one * 2.5}}
-        ann.plugins.set_plugin_options("budget", limit)
+        ann.plugin_options.set("budget", limit)
         look = call("explore", "count the files", run_in_background="false")
         bill.answers = {"look around": look}
         ended = await ann.run("look around")

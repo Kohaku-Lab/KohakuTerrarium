@@ -10,11 +10,15 @@ from kohakuterrarium.api.routes.persistence._executor import (
 )
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
-from kohakuterrarium.studio.usage.plans import plans_left
-from kohakuterrarium.studio.usage.report import DAYS, MOST_DAYS, report
-from kohakuterrarium.studio.usage.spent import spent_in, used_since
-from kohakuterrarium.studio.usage.words import WORDS
+from kohakuterrarium.studio.usage import DAYS, MOST_DAYS
+from kohakuterrarium.utils.deferred import deferred, deferred_module
 from kohakuterrarium.utils.sentences import speaker
+
+plans_left = deferred("kohakuterrarium.studio.usage.plans:plans_left")
+report = deferred("kohakuterrarium.studio.usage.report:report")
+spent_in = deferred("kohakuterrarium.studio.usage.spent:spent_in")
+used_since = deferred("kohakuterrarium.studio.usage.spent:used_since")
+usage_words = deferred_module("kohakuterrarium.studio.usage.words")
 
 router = Router()
 
@@ -25,7 +29,8 @@ async def get_usage(
 ):
     """Return tokens and cost since a moment, in total and by session, largest first.
 
-    ``unread`` counts the sessions that could not be read and are not in it.
+    What Studio used is one of them, without a ``name``. ``unread`` counts the sessions
+    that could not be read and are not in it.
     """
     now = datetime.now().astimezone()
     if since.tzinfo is None:
@@ -46,7 +51,9 @@ async def get_report(
     found, plans = await asyncio.gather(
         run_in_persistence_executor(spent_in, folders.listed(), now, days), plans_left()
     )
-    return {"text": report(found, plans, now, days, speaker(WORDS, language))}
+    return {
+        "text": report(found, plans, now, days, speaker(usage_words.WORDS, language))
+    }
 
 
 __all__ = ["router"]

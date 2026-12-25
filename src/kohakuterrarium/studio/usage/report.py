@@ -5,12 +5,11 @@ from datetime import datetime
 from typing import Any
 
 from kohakuterrarium.llm.cost import is_covered, made_media, provider_of
+from kohakuterrarium.studio.usage import DAYS, MOST_DAYS
 from kohakuterrarium.studio.usage.plans import Plan
 from kohakuterrarium.studio.usage.recorded import Used
 from kohakuterrarium.studio.usage.spent import Session, Spent, Sum, start_of_day
 
-DAYS = 7
-MOST_DAYS = 366
 LISTED = 8
 TITLE = 50
 _HEAD = (
@@ -142,6 +141,8 @@ def _what(used: Used, say: Say) -> str:
 def _session(session: Session, used: Used) -> str:
     title = " ".join(session.title.split())
     title = title if len(title) <= TITLE else title[: TITLE - 1] + "…"
+    if not session.name:
+        return title
     return f'{session.name} "{title}"' if title else session.name
 
 

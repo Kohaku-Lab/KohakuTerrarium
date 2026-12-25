@@ -23,12 +23,12 @@ import { computed } from "vue"
 
 import { creatureNameFor, tabKeyFor } from "@/features/session/model/creatureKeys"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { elapsedLabel } from "@/features/session/model/widgets/widgetData"
 import JobMark from "@/features/session/touch/work/JobMark.vue"
 import { durationLabel, jobLine, jobList } from "@/features/session/touch/work/jobs"
 import { useI18n } from "@/platform/i18n/i18n"
 import { waitingText } from "@/features/chat/tools/jobWaiting"
 import { silenceOf, silenceText } from "@/features/chat/tools/silence"
+import { elapsedLabel } from "@/platform/time/elapsedLabel"
 
 /** What runs in the session and what finished, sub-agents included; a row opens the job. */
 const ctx = useSessionV2()

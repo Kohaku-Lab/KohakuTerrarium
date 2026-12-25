@@ -40,10 +40,10 @@
           <el-option value="" :label="t('history.anyCreature')" />
           <el-option v-for="c in creatures" :key="c.name" :value="c.name" :label="c.name" />
         </el-select>
-        <button type="button" :class="[GHOST, grouped ? '!border-iolite !text-iolite' : '']" :aria-pressed="grouped" data-test="history-group" @click="grouped = !grouped">
-          <span class="i-carbon-folders" /><span class="history-word">{{ t("lab.history.groupByProject") }}</span>
+        <button type="button" :class="[GHOST, grouped ? '!border-iolite !text-iolite' : '']" :aria-pressed="grouped" :title="t('lab.history.groupByProject')" data-test="history-group" @click="grouped = !grouped">
+          <span class="i-carbon-folders" /><span v-if="!filtered || !(away || showAway)" class="history-word">{{ t("lab.history.groupByProject") }}</span>
         </button>
-        <button v-if="!filtered && (away || showAway)" type="button" :class="[GHOST, showAway ? '!border-iolite !text-iolite' : '']" :aria-pressed="showAway" :title="t(showAway ? 'marks.stopShowing' : 'marks.show')" data-control="history.hidden" data-test="history-show-hidden" @click="showAway = !showAway">
+        <button v-if="away || showAway" type="button" :class="[GHOST, showAway ? '!border-iolite !text-iolite' : '']" :aria-pressed="showAway" :title="t(showAway ? 'marks.stopShowing' : 'marks.show')" data-control="history.hidden" data-test="history-show-hidden" @click="showAway = !showAway">
           <span :class="showAway ? 'i-carbon-view' : 'i-carbon-view-off'" /><span v-if="!showAway" class="kt-text-caption tabular-nums">{{ away }}</span>
         </button>
       </div>
@@ -65,6 +65,7 @@
       <div v-else-if="!rows.length" class="kt-v2-card p-8 text-center flex flex-col gap-1" data-test="history-empty">
         <span class="kt-text-body text-warm-600 dark:text-warm-300">{{ reading ? line : filtered ? t("sessions.noMatch", { query: search }) : narrowed ? t("history.noneHere") : away ? t("marks.count", { n: away }) : project ? t("lab.history.projectEmpty") : t("sessions.noSaved") }}</span>
         <span v-if="filtered && !reading && !unread" class="kt-text-caption text-warm-500" data-test="history-covers">{{ t("find.covers") }}</span>
+        <span v-if="filtered && !reading && away" class="kt-text-caption text-warm-500 tabular-nums" data-test="history-away">{{ t("marks.count", { n: away }) }}</span>
         <button v-if="narrowed || (filtered && project)" type="button" class="self-center kt-tap-around kt-text-body text-iolite dark:text-iolite-light hover:underline" data-test="history-everywhere" @click="everywhere">{{ t("history.everywhere") }}</button>
         <span v-if="!filtered && !project && !narrowed && !away" class="kt-text-caption text-warm-500">{{ t("sessions.noSavedHint") }}</span>
       </div>

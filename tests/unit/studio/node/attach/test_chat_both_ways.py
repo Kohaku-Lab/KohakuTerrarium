@@ -85,9 +85,11 @@ async def test_a_typed_command_has_the_rights_of_the_connection(
     kinds = [frame["type"] for frame in frames]
     assert kinds.count("user_input") == 1
     results = [f for f in frames if f.get("activity_type") == "command_result"]
-    assert [(f["source"], f["detail"]) for f in results] == [
+    assert {(f["source"], f["detail"]) for f in results} == {
         ("ann", f"{node.node} {expected}")
-    ]
+    }
+    # The reply and what everybody who watches gets are one answer.
+    assert len({f["answer_id"] for f in results}) == 1
 
 
 @pytest.mark.parametrize(
