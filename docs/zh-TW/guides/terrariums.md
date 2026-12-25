@@ -147,6 +147,7 @@ KT 一定會建立：
 - 聊天室旁邊的成員清單顯示誰在聽、誰會寫，也可以在那裡修改。工作階段裡的生物點一下就能加入，**新增生物…** 會啟動另一隻，移出之後可以復原。
 - 新成員不會收到之前的訊息，但可以自己用 `group_channel` 讀。
 - 成員清單也可以只停下一隻生物：**停下 …** 會結束它正在做的事，其他生物繼續。
+- 有生物在工作時，輸入框旁邊會有紅色的停止鍵。它會一次停下全部生物，團隊一直互相回話時也停得下來。它們在那之前互相說的話不會不見，等你下一則訊息來時會一起讀。
 
 讀到哪裡會跟著工作階段一起存：換一個頁面、換成手機，或過幾天再來，都從**新訊息**那條線開始。首頁上工作階段那一列會顯示聊天室裡最新的一則訊息，以及有幾則還沒讀。
 
@@ -219,7 +220,7 @@ async with Terrarium() as engine:
     # result.delta_kind == "merge"
 ```
 
-`connect()` 連起兩張圖時，會把它們合成一張：共用的東西合在一起，工作階段也合成一份（`parent_session_ids` 記著它從哪裡來），新加入的生物開始聽頻道。`disconnect()` 可能把圖分成兩張，這時兩邊各有一份原來的對話。可以執行的例子：[`examples/code/terrarium_hotplug.py`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/code/terrarium_hotplug.py)。
+`connect()` 連起兩張圖時，會把它們合成一張：共用的東西合在一起，工作階段也合成一份（`parent_session_ids` 記著它從哪裡來），新加入的生物開始聽頻道。`disconnect()` 讓一隻生物不再聽到另一隻，頻道的其他聽眾照常聽到。它可能把圖分成兩張，這時兩邊各有一份原來的對話。可以執行的例子：[`examples/code/terrarium_hotplug.py`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/code/terrarium_hotplug.py)。
 
 合併後的工作階段保留使用者取的名稱。兩邊都沒有或都有時，沿用 `into` 所指生物的工作階段名稱；沒有給 `into` 時，沿用生物較多的那個，再看哪個較早開始。
 

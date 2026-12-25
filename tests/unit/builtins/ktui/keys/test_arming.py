@@ -96,6 +96,11 @@ LIST = {"picking": True, "covered": True}
                 (ctrl_c, IDLE, 0.2, "arm"),
             ),
             ("nothing to stop", (escape, IDLE, 0.0, "rest")),
+            (
+                "in a channel the team is stopped",
+                (escape, KeyState(team="crew"), 0.0, "arm"),
+                (escape, KeyState(team="crew"), 1.0, "stop"),
+            ),
         )
     ],
 )

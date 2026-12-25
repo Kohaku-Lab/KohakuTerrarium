@@ -1,7 +1,7 @@
 import { flushPromises } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { reactive } from "vue"
+import { h, reactive } from "vue"
 
 vi.mock("@/platform/navigation/useOpeningTap", () => ({ useOpeningTap: () => () => {} }))
 vi.mock("@/platform/api/api", () => ({
@@ -17,6 +17,7 @@ import FilePage from "./FilePage.vue"
 import FilesPage from "./FilesPage.vue"
 import TurnFiles from "./TurnFiles.vue"
 import { PHONE_INSTANCE, mountInSession, phoneChat } from "@/features/session/testing/phoneHost"
+import { provideChanges } from "@/features/session/model/changes/provideChanges"
 import { pointedFile } from "@/features/canvas/pointing/fileReference"
 import { ElMessageBox } from "element-plus"
 import api, { filesAPI, terrariumAPI } from "@/platform/api/api"
@@ -33,6 +34,14 @@ const write = (path, content = "x") => ({
   status: "done",
 })
 const answer = (...parts) => ({ role: "assistant", parts })
+/** As the conversation shows it, which knows what is taken back. */
+const InTheChat = {
+  inheritAttrs: false,
+  setup(_, { attrs }) {
+    provideChanges(() => attrs.creature)
+    return () => h(TurnFiles, attrs)
+  },
+}
 const chatWith = (messagesByTab) => phoneChat({ messagesByTab })
 const CHANGES = {
   root: "/w",
@@ -351,7 +360,7 @@ describe("DiffPage", () => {
 describe("TurnFiles", () => {
   it("lists the turn's files, folds many and opens one with the others beside it", async () => {
     const messages = [answer(...["a", "b", "c", "d", "e"].map((n) => write(`src/${n}.py`)))]
-    const { wrapper, ctx } = mountInSession(TurnFiles, {
+    const { wrapper, ctx } = mountInSession(InTheChat, {
       instance,
       chat: chatWith({ root: messages }),
       props: { messages, index: 0, creature: "lead" },

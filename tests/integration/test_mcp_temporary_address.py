@@ -56,7 +56,7 @@ class Internet(httpx.AsyncBaseTransport):
 
 class Client(httpx.AsyncClient):
     def __init__(self, **options):
-        super().__init__(transport=Internet(), **options)
+        super().__init__(**{**options, "transport": Internet()})
 
 
 httpx.AsyncClient = Client

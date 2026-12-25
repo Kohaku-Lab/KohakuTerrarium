@@ -166,7 +166,8 @@ async def test_only_a_privileged_one_may_cut_the_group_by_a_removal(engine):
     await engine.add_channel(graph_id, "bridge")
     link(engine, "stranger", "kid")
     await engine.connect("kid", "aide", channel="bridge")
-    await engine.disconnect("root", "stranger", channel="shared")
+    for listener in ("stranger", "boss"):
+        await engine.disconnect("root", listener, channel="shared")
     graph = graph_of(engine, "root")
     del graph.parent_links["stranger"]
     engine.get_creature("stranger").parent_creature_id = None

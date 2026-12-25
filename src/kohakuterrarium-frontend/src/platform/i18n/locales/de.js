@@ -56,6 +56,7 @@ export default {
   "common.resume": "Fortsetzen",
   "common.retry": "Erneut versuchen",
   "common.rootAgent": "Root-Kreatur",
+  "common.fact": "{label}: {value}",
   "common.save": "Speichern",
   "common.settings": "Einstellungen",
   "common.status.running": "Läuft",

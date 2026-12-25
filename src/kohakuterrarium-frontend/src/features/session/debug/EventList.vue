@@ -8,6 +8,7 @@
         <span class="shrink-0 px-1.5 rounded max-w-24 truncate" :class="kindClass(row.kind)">{{ row.kind }}</span>
         <span v-if="row.tab || row.module || row.name" class="shrink-0 max-w-40 truncate text-iolite dark:text-iolite-light">{{ row.tab || row.module || row.name }}</span>
         <span class="truncate text-warm-700 dark:text-warm-300">{{ row.preview }}</span>
+        <span class="sr-only">{{ range.start + i + 1 }} / {{ rows.length }}</span>
       </button>
       <div :style="{ height: `${range.padBottom}px` }" />
     </template>

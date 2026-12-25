@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from kohakuterrarium.studio.node.sessions.handles import session_handle
+from kohakuterrarium.studio.node.sessions.handles import is_coming, session_handle
 from kohakuterrarium.studio.sessions.handles import SessionListing
 from kohakuterrarium.studio.sessions.live.tracking import keep, kept_files, release
 from kohakuterrarium.studio.sessions.registry import meta_for
@@ -18,9 +18,10 @@ HOST_NODE = "_host"
 def describe(engine: Terrarium, session_id: str) -> dict[str, Any]:
     """The facts of one session as plain data.
 
-    ``session`` and ``listing`` are its handle and listing, ``meta`` Studio's entry
-    for it, ``path`` its file and ``policies`` what a client may attach to, for the
-    session (under ``""``) and for each creature.
+    ``session`` and ``listing`` are its handle and listing, ``coming`` whether it is
+    still being resumed, ``meta`` Studio's entry for it, ``path`` its file and
+    ``policies`` what a client may attach to, for the session (under ``""``) and for
+    each creature.
     """
     store = engine._session_stores.get(session_id)
     session = session_handle(engine, session_id)
@@ -32,6 +33,7 @@ def describe(engine: Terrarium, session_id: str) -> dict[str, Any]:
     return {
         "session": session.to_dict(),
         "listing": listing.to_dict(),
+        "coming": is_coming(engine, session_id),
         "meta": dict(meta_for(engine).get(session_id) or {}),
         "path": None if store is None else str(store.path),
         "policies": {"": session_attach_policies_for(engine, session_id), **policies},

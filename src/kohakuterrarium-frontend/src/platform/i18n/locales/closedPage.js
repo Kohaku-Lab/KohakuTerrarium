@@ -10,7 +10,7 @@ export default {
     "attention.push.testBody": "This is how KohakuTerrarium reaches you while it is closed.",
   },
   "zh-TW": {
-    "attention.push.stoppedTitle": "KohakuTerrarium 沒做完就停了",
+    "attention.push.stoppedTitle": "KohakuTerrarium 還沒做完就停了",
     "attention.push.stoppedBody": "{target} 沒能完成你交代的事。",
     "attention.push.toldBody": "{target} 有結果要告訴你。",
     "attention.push.toldMore": "還有 {n} 個結果",
@@ -19,7 +19,7 @@ export default {
     "attention.push.testBody": "KohakuTerrarium 關著的時候，就會這樣通知你。",
   },
   "zh-CN": {
-    "attention.push.stoppedTitle": "KohakuTerrarium 没做完就停了",
+    "attention.push.stoppedTitle": "KohakuTerrarium 还没做完就停了",
     "attention.push.stoppedBody": "{target} 没能完成你交代的事。",
     "attention.push.toldBody": "{target} 有结果要告诉你。",
     "attention.push.toldMore": "还有 {n} 个结果",
@@ -51,7 +51,7 @@ export default {
     "attention.push.toldBody": "{target} hat etwas für dich gefunden.",
     "attention.push.toldMore": "Weitere Ergebnisse: {n}",
     "attention.push.answered": "Schon erledigt",
-    "attention.push.testTitle": "Mitteilungen funktionieren",
+    "attention.push.testTitle": "Benachrichtigungen funktionieren",
     "attention.push.testBody": "So erreicht dich KohakuTerrarium, während es geschlossen ist.",
   },
 }

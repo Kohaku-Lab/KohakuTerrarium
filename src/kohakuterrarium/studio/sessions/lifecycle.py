@@ -22,6 +22,7 @@ from kohakuterrarium.studio.node.sessions.here import (
     ask_here,
     creatures_here,
     directory_of,
+    is_coming_here,
     is_creature_here,
     is_session_here,
     listings_here,
@@ -361,9 +362,12 @@ def list_sessions(service: "TerrariumService") -> list[SessionListing]:
     id used by the runtime-graph snapshot fold). This is the studio-
     tier equivalent of the ``session_coord.apply_merge`` fold of one engine —
     without it the user sees two rail entries after a cross-node connect.
+
+    A session that is still being resumed is not listed: creatures of it are missing.
     """
     meta_registry = meta_for(service)
     out = listings_here(service)
+    coming = {one.session_id for one in out if is_coming_here(service, one.session_id)}
     seen = {listing.session_id for listing in out}
     for sid in list(meta_registry.keys()):
         meta = meta_registry.get(sid)
@@ -381,6 +385,12 @@ def list_sessions(service: "TerrariumService") -> list[SessionListing]:
             )
         )
     listings = cluster_fold.fold_session_listings(out, service)
+    if coming:
+        listings = [
+            one
+            for one in listings
+            if coming.isdisjoint(session_scope(service, one.session_id))
+        ]
     record = record_of(service)
     if not (record.left or record.returns.failed or record.returns.had):
         return listings
@@ -392,6 +402,13 @@ def list_sessions(service: "TerrariumService") -> list[SessionListing]:
         )
         for one in listings
     ]
+
+
+def is_coming(service: "TerrariumService", session_id: str) -> bool:
+    """Whether a part of a session on this computer is still being resumed."""
+    return any(
+        is_coming_here(service, one) for one in session_scope(service, session_id)
+    )
 
 
 def get_session(service: "TerrariumService", session_id: str) -> Session:

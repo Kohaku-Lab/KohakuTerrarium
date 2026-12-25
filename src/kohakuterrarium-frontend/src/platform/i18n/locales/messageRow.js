@@ -249,11 +249,11 @@ export default {
     "chat.fileNote.pictureLeftOutSide":
       "{service} 拒絕了 {count} 張圖片，所以「順便問一下」略過它們，繼續做下去。",
     "chat.fileNote.recordingLeftOut":
-      "{service} 拒絕了 {count} 段錄音或影片，所以生物略過繼續做下去。",
+      "{service} 拒絕了 {count} 段錄音或影片，所以生物略過它們，繼續做下去。",
     "chat.fileNote.recordingLeftOutBy":
-      "{service} 拒絕了 {count} 段錄音或影片，所以子代理 {agent} 略過繼續做下去。",
+      "{service} 拒絕了 {count} 段錄音或影片，所以子代理 {agent} 略過它們，繼續做下去。",
     "chat.fileNote.recordingLeftOutSide":
-      "{service} 拒絕了 {count} 段錄音或影片，所以「順便問一下」略過繼續做下去。",
+      "{service} 拒絕了 {count} 段錄音或影片，所以「順便問一下」略過它們，繼續做下去。",
     "chat.fileNote.littleRoom":
       "{program} 只給 {model} {room} Token 的上下文。放不下的 KT 會省略，所以這隻生物一次知道得比較少。這樣可以給它更多：{setting}",
     "chat.fileNote.lessRoom":
@@ -397,11 +397,11 @@ export default {
     "chat.fileNote.pictureLeftOutSide":
       "{service} 拒绝了 {count} 张图片，所以“顺便问一下”跳过它们，继续做下去。",
     "chat.fileNote.recordingLeftOut":
-      "{service} 拒绝了 {count} 段录音或视频，所以生物跳过继续做下去。",
+      "{service} 拒绝了 {count} 段录音或视频，所以生物跳过它们，继续做下去。",
     "chat.fileNote.recordingLeftOutBy":
-      "{service} 拒绝了 {count} 段录音或视频，所以子代理 {agent} 跳过继续做下去。",
+      "{service} 拒绝了 {count} 段录音或视频，所以子代理 {agent} 跳过它们，继续做下去。",
     "chat.fileNote.recordingLeftOutSide":
-      "{service} 拒绝了 {count} 段录音或视频，所以“顺便问一下”跳过继续做下去。",
+      "{service} 拒绝了 {count} 段录音或视频，所以“顺便问一下”跳过它们，继续做下去。",
     "chat.fileNote.littleRoom":
       "{program} 只给 {model} {room} Token 的上下文。放不下的 KT 会省略，所以这只生物一次知道得比较少。这样可以给它更多：{setting}",
     "chat.fileNote.lessRoom":

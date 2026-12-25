@@ -31,8 +31,8 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Darin steht keine Zeile der Form Name: Wert, deshalb wurde nichts geändert.",
     ),
     "Change the values below. Saving takes them, closing without saving keeps the old ones.": (
-        "改下面的值。存檔就會生效，不存檔直接關掉就維持原樣。",
-        "改下面的值。存盘就会生效，不存盘直接关掉就保持原样。",
+        "改下面的值。儲存就會生效，不儲存直接關掉就維持原樣。",
+        "改下面的值。保存就会生效，不保存直接关掉就保持原样。",
         "下の値を変えてください。保存すると反映され、保存せずに閉じると元のままです。",
         "아래 값을 바꾸세요. 저장하면 적용되고, 저장하지 않고 닫으면 그대로 남습니다.",
         "Ändere die Werte unten. Speichern übernimmt sie, Schließen ohne Speichern lässt alles, wie es war.",
