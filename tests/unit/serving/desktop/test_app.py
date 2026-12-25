@@ -244,6 +244,9 @@ def test_windows_gets_the_icon_of_the_app(window, waiting, monkeypatch):
     dlls = SimpleNamespace(shell32=shell32, user32=user32)
     monkeypatch.setattr(ctypes, "windll", dlls, raising=False)
     monkeypatch.setattr(desktop.sys, "platform", "win32")
+    # An older Windows has no long paths to allow.
+    old = SimpleNamespace(build=14393)
+    monkeypatch.setattr(desktop.sys, "getwindowsversion", lambda: old, raising=False)
     desktop.run_desktop_app()
     # Without an id of its own the taskbar shows the icon of Python. A picture made for one
     # place and scaled for the other is blurred, so each gets the size it asks for.
