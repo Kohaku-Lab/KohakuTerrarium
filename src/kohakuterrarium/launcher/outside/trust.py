@@ -2,14 +2,17 @@
 
 import importlib.util
 import os
+import re
 import ssl
 import sys
 from pathlib import Path
 from typing import Any
 
 _NAMED = ("SSL_CERT_FILE", "SSL_CERT_DIR")
-# Conda marks with this that it set the variable itself, to the public ones.
+# Conda marks with this that it set the variable itself, to the public ones here. The
+# mark stays when the user names other ones.
 _BY_CONDA = "__CONDA_OPENSSL_{name}_SET"
+_OF_CONDA = re.compile(r"[\\/]ssl[\\/](cacert\.pem|certs)$")
 # Where Linux systems keep the certificates of the system in one file.
 _BUNDLES = (
     "/etc/ssl/certs/ca-certificates.crt",
@@ -43,7 +46,8 @@ def unusable_file() -> str:
 
 def _named(variable: str) -> str:
     marker = _BY_CONDA.format(name=variable.removeprefix("SSL_"))
-    return "" if os.environ.get(marker) else os.environ.get(variable, "")
+    value = os.environ.get(variable, "")
+    return "" if os.environ.get(marker) and _OF_CONDA.search(value) else value
 
 
 def system_file() -> str:
