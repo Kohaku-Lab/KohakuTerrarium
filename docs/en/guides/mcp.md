@@ -248,6 +248,10 @@ Pictures in a result are shown to the model and in the chat. Sound and other fil
 model is told where. Text over 96 KB is cut for the model, and the whole of it is saved for it
 to read on. A server that says its tools have changed is asked for them again.
 
+Where creatures [ask before changes](asking-before-changes.md), a tool that its server marks with `readOnlyHint` runs
+without a question. KT believes the server there; name `mcp_call` in `gated_tools` of `permgate` to be asked every
+time.
+
 ## Reading resources
 
 Some servers expose readable state and documents as MCP *resources* instead of

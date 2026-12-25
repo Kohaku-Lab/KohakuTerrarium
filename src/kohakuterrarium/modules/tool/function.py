@@ -77,8 +77,11 @@ class FunctionTool(BaseTool):
         network_access: bool = False,
         path_arguments: Mapping[str, str] | None = None,
         touches: Callable[[dict[str, Any]], Iterable[tuple[str, Any]]] | None = None,
+        changes_nothing: bool | Callable[[dict[str, Any]], bool] = False,
     ) -> None:
         super().__init__()
+        self._reads = changes_nothing if callable(changes_nothing) else None
+        self.changes_nothing = changes_nothing is True
         self.path_arguments = dict(path_arguments or {})
         self._touches = touches
         self.url_arguments = _names(url_arguments)
@@ -112,6 +115,9 @@ class FunctionTool(BaseTool):
         self, args: dict[str, Any], context: ToolContext | None = None
     ) -> Iterable[tuple[str, Any]]:
         return self._touches(args) if self._touches is not None else ()
+
+    def only_reads(self, args: dict[str, Any], context: Any = None) -> bool:
+        return self._reads is not None and self._reads(args) is True
 
     @property
     def description(self) -> str:
@@ -176,12 +182,15 @@ def tool(
     network_access: bool = False,
     path_arguments: Mapping[str, str] | None = None,
     touches: Callable[[dict[str, Any]], Iterable[tuple[str, Any]]] | None = None,
+    changes_nothing: bool | Callable[[dict[str, Any]], bool] = False,
 ) -> "FunctionTool | Callable[[Callable[..., Any]], FunctionTool]":
     """Return a function-backed tool through decorator or direct-call syntax.
 
     ``path_arguments``, ``url_arguments``, ``network_hosts`` and ``network_access``
     declare what the tool reaches, as the same-named :class:`BaseTool` attributes do;
     ``touches`` is given the arguments and answers as :meth:`BaseTool.touches`.
+    ``changes_nothing`` lets the tool run without asking where creatures ask before
+    changes; a function of the arguments says it of each call.
     """
 
     def _wrap(f: Callable[..., Any]) -> FunctionTool:
@@ -195,6 +204,7 @@ def tool(
             network_access=network_access,
             path_arguments=path_arguments,
             touches=touches,
+            changes_nothing=changes_nothing,
         )
 
     if fn is not None:

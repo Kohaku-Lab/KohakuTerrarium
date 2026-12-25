@@ -93,11 +93,17 @@ async def _list_pages(fetch: Callable[..., Awaitable[Any]], key: str) -> list[An
         seen.add(cursor)
 
 
+def _is_read_only(tool: Any) -> bool:
+    said = getattr(tool, "annotations", None)
+    return getattr(said, "readOnlyHint", None) is True
+
+
 def _tool_entry(tool: Any) -> dict[str, Any]:
     return {
         "name": tool.name,
         "description": tool.description or "",
         "input_schema": getattr(tool, "inputSchema", None) or {},
+        "read_only": _is_read_only(tool),
     }
 
 

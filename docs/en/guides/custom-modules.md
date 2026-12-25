@@ -32,7 +32,7 @@ Contract (`kohakuterrarium.modules.tool.base`):
 - set `execution_mode = ExecutionMode.BACKGROUND` for work of minutes; without it the turn waits for the result
 - optionally provide `prompt_contribution()` for a short prompt hint
 - optionally mark `is_concurrency_safe = False` if its calls must keep their order with those of other unsafe tools in the same answer
-- set `changes_nothing = True` when a call only reads, talks to the user or the team, or keeps the agent's own notes; approvals (`permgate` with `skip_unchanging`) then let it run without asking. When only some calls of the tool do, override `only_reads(args)` and return `True` for those
+- set `changes_nothing = True` when a call only reads, talks to the user or the team, or keeps the agent's own notes; approvals (`permgate` with `skip_unchanging`) then let it run without asking. When only some calls of the tool do, override `only_reads(args)` and return `True` for those. A function with `@kt.tool` says it as `@kt.tool(changes_nothing=True)`, or with a function of the arguments
 - optionally override `explained(args, context)` when arguments mean something to the model only: the question before the call shows what it returns (`browser_act` adds the name of a control behind its ref). Set `runs_in_folder = False` when the work has nothing to do with the working directory
 - optionally set `allowed_as = "myfamily_*"` on tools that belong together: an "Always allow" for one of them then covers every tool of that pattern (all browser tools have `browser_*`)
 - set `shows_draft = True` and override `draft(arguments)` to let clients show what a call writes while the model still writes it (`canvas` does)

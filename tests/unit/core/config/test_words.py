@@ -27,9 +27,16 @@ SOURCE = Path(kohakuterrarium.__file__).parent
 READERS = """bootstrap/agent_init.py bootstrap/io.py bootstrap/plugins.py
 bootstrap/subagents.py bootstrap/tools.py bootstrap/triggers.py core/config/load.py
 core/config/resolve.py core/config/check/creature.py core/output_wiring.py
-core/termination.py llm/recovery/outage.py modules/tool/doc_mode.py skills/settings.py
-terrarium/config.py""".split()
-RAISE = {"ConfigError", "ConfigNotFoundError", "ValueError", "at_place"}
+core/termination.py llm/recovery/outage.py modules/plugin/option_validation.py
+modules/sandbox/presets.py modules/sandbox/profile.py modules/tool/doc_mode.py
+skills/settings.py terrarium/config.py""".split()
+RAISE = {
+    "ConfigError",
+    "ConfigNotFoundError",
+    "PluginOptionError",
+    "ValueError",
+    "at_place",
+}
 
 
 def _fields(text):
@@ -102,6 +109,15 @@ def test_what_nobody_translated_stays_as_it_is():
 def test_the_unknown_reason_inside_a_known_sentence_stays():
     said = translated("a.yaml: Failed to load plugin 'p' (m.C): boom: 5", "zh-TW")
     assert said.startswith("a.yaml: 無法載入外掛") and said.endswith("boom: 5")
+
+
+def test_the_reason_of_a_plugin_that_did_nothing_is_translated_with_it():
+    said = translated(
+        "The plugin sandbox failed in on_load, so it did nothing there: "
+        "Unknown sandbox profile 'x'; expected one of: PURE",
+        "zh-TW",
+    )
+    assert "沙盒沒有設定檔 'x'" in said and "Unknown" not in said
 
 
 def test_the_command_of_a_server_with_its_own_folder_is_translated_whole(

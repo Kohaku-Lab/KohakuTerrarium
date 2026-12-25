@@ -132,6 +132,28 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Auf {node} ist kein Arbeitsordner bekannt",
     ),
     # Resume
+    "No session fits '{query}'. All of them: {command}": (
+        "找不到符合「{query}」的工作階段。全部列表：{command}",
+        "找不到符合“{query}”的会话。全部列表：{command}",
+        "「{query}」に合うセッションがありません。一覧: {command}",
+        "'{query}'에 맞는 세션이 없습니다. 전체 목록: {command}",
+        "Keine Sitzung passt zu „{query}“. Alle: {command}",
+    ),
+    "{n} picture of this session is no longer there:": (
+        "這個工作階段有 {n} 張圖片已經不在了：",
+        "这个会话有 {n} 张图片已经不在了：",
+        "このセッションの画像が {n} 枚なくなっています：",
+        "이 세션의 그림 {n}개가 더 이상 없습니다:",
+        "{n} Bild dieser Sitzung ist nicht mehr da:",
+    ),
+    "{n} pictures of this session are no longer there:": (
+        "這個工作階段有 {n} 張圖片已經不在了：",
+        "这个会话有 {n} 张图片已经不在了：",
+        "このセッションの画像が {n} 枚なくなっています：",
+        "이 세션의 그림 {n}개가 더 이상 없습니다:",
+        "{n} Bilder dieser Sitzung sind nicht mehr da:",
+    ),
+    "turn {n}": ("第 {n} 回合", "第 {n} 回合", "ターン {n}", "턴 {n}", "Runde {n}"),
     "Resume cancelled.": (
         "已取消，沒有繼續工作階段。",
         "已取消，没有继续会话。",
