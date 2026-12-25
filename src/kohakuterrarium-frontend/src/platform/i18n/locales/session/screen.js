@@ -98,7 +98,7 @@ export default {
     "side.screen.again": "再試一次",
     "side.screen.none": "這隻生物還沒有電腦。先選擇生物可以在哪裡工作。",
     "side.screen.settings": "開啟設定",
-    "side.screen.noCreature": "這個工作階段裡沒有生物。",
+    "side.screen.noCreature": "這段對話裡沒有生物。",
     "side.screen.limited": "你的帳號在這台伺服器上受限，沒有電腦。",
     "side.screen.doing": "{name}：{what}",
     "side.screen.before": "剛才：{what}",

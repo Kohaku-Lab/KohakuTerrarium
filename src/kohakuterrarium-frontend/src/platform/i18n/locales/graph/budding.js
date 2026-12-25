@@ -84,13 +84,13 @@ export default {
     "budding.task": "對新的那隻說",
     "budding.word": "對 {name} 說",
     "budding.optional": "可以不填",
-    "budding.wires": "它收聽 {name} 收聽的頻道。輸出接線留在 {name} 那邊，結果才不會送兩次。",
+    "budding.wires": "它聽得到 {name} 聽的頻道。output wiring 留在 {name} 那邊，結果才不會送兩次。",
     "budding.cannot.outside": "{name} 在 KT 外面執行：它的對話不在這裡，所以不能分化。",
     "budding.cannot.program":
       "{name} 由另一個程式執行，對話存在那個程式裡。KT 只能複製一半，所以不能分化。",
-    "budding.cannot.unsaved": "{name} 沒有存成工作階段，沒有可以共用的過去。",
+    "budding.cannot.unsaved": "{name} 沒有存成對話紀錄，沒有可以共用的過去。",
     "budding.cannot.older":
-      "{name} 那台機器的 KohakuTerrarium 版本較舊，還不會分化：請在那邊更新。",
+      "{name} 那台電腦上的 KohakuTerrarium 版本較舊，還不會分化：請在那邊更新。",
     "budding.made": "{name} 來了",
     "budding.worksIn": "它在自己的副本裡工作，分支 {branch}。",
     "budding.left": "Git 還不認得、又太大而沒有複製的新檔案：{count} 個。它們只在原本的資料夾裡。",
@@ -100,7 +100,7 @@ export default {
     "graph.layer.buds": "分化",
     "graph.line.bud": "{target} 分化自 {source}，知道它的過去",
     "graph.edge.kind.bud": "分化自",
-    "graph.edge.explain.bud": "目標是從來源分化出來的，有同樣的過去。這條線不傳送任何東西。",
+    "graph.edge.explain.bud": "目標是從來源分化出來的，帶著同樣的過去。這條線上不傳任何東西。",
   },
   "zh-CN": {
     "chat.fileNote.beganAsBud": "从这里开始是分化自 {of} 的生物。上面的对话是和 {of} 说的。",

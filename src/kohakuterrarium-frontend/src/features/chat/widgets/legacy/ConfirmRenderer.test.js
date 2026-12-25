@@ -67,7 +67,7 @@ describe("a tool approval in another language", () => {
     expect(w.get('[data-test="confirm-prompt"]').text()).toBe("允許工具 write？")
     expect(w.findAll("button").map((b) => b.text())).toEqual([
       "允許一次",
-      "這個工作階段都允許 write",
+      "這段對話裡都允許 write",
       "拒絕",
       "全部允許，之後不再問",
     ])
@@ -77,7 +77,7 @@ describe("a tool approval in another language", () => {
 
   it("names the sub-agent, whose permission ends with its run", () => {
     const w = show({ ...spec, subagent: "explore" })
-    expect(w.get('[data-test="confirm-prompt"]').text()).toContain("子代理 explore")
+    expect(w.get('[data-test="confirm-prompt"]').text()).toContain("sub-agent explore")
     expect(w.findAll("button")[1].text()).toBe("這次執行都允許 write")
   })
 })

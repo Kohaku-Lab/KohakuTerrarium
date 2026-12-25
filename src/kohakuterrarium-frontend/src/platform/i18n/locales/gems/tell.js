@@ -84,7 +84,7 @@ export default {
   },
   "zh-TW": {
     "gems.setup.step3": "它怎麼告訴你",
-    "gems.setup.step3About": "做出結果才會找你，什麼都沒找到就不出聲。",
+    "gems.setup.step3About": "有結果才會找你，沒什麼事時不會吵你。",
     "gems.tell.where": "結果出現在哪裡",
     "gems.tell.diary": "它的日記",
     "gems.tell.always": "一定會寫",
@@ -93,8 +93,8 @@ export default {
     "gems.tell.chatLater": "它開始之後，接著就設定這個。",
     "gems.tell.whereHint":
       "KT 開著或留在系統匣時會跳出通知。在設定 → 通知開啟「KT 關著時也通知」的裝置，KT 關著也收得到。",
-    "gems.tell.windowMarks": "KT 在這裡不會跳出通知。有結果時，KT 的圖示會提醒你。",
-    "gems.tell.onlyDiary": "KT 在這裡不會跳出通知，結果請看日記。",
+    "gems.tell.windowMarks": "KT 在這裡不會跳通知。有結果時，KT 的圖示會提醒你。",
+    "gems.tell.onlyDiary": "KT 在這裡不會跳通知，結果看日記。",
     "gems.stay.title": "關閉視窗後",
     "gems.stay.tray": "KT 會留在系統匣，Gems 會繼續活動。要結束 KT，請用系統匣選單。",
     "gems.stay.window":
@@ -123,14 +123,14 @@ export default {
     "gems.chat.connect": "連接",
     "gems.chat.connectTo": "連接 {app}",
     "gems.chat.connecting": "連接中…",
-    "gems.chat.token": "機器人的權杖（token）",
+    "gems.chat.token": "機器人的 token",
     "gems.chat.state.connected": "已連接",
     "gems.chat.state.connecting": "連接中",
     "gems.chat.state.problem": "沒有連上",
     "gems.chat.refused.app_missing":
-      "提供這個聊天軟體（{app}）的套件已經不在了。請到資源庫重新安裝。",
+      "沒有已安裝的套件提供這個聊天軟體（{app}）了。請到資源庫重新安裝。",
     "gems.chat.refused.no_connection": "連不上（{error}）。KT 會自己再試。",
-    "gems.chat.refused.token_gone": "金鑰庫裡已經沒有這個權杖。再貼一次。",
+    "gems.chat.refused.token_gone": "金鑰庫裡沒有這個 token 了，請再貼一次。",
     "gems.chat.refused.no_answer":
       "聊天軟體沒有回應（{error}）。看看這台電腦有沒有連上網路，再試一次。",
     "gems.chat.check": "再檢查一次",

@@ -34,14 +34,14 @@ export default {
     "accountLogins.endNamed": "結束：{name}",
     "accountLogins.ended": "這個登入已經結束。",
     "accountLogins.unknown": "不明裝置",
-    "accountLogins.program": "{name}（從別的位址或 app 使用 KT）",
+    "accountLogins.program": "{name}（從別的網址或 App 使用 KT）",
     "accountLogins.used": "上次使用：{time}",
     "accountLogins.password":
-      "換新密碼會結束其他所有瀏覽器的登入。API 權杖和 app 會留著，直到你結束它們。",
+      "換密碼後，其他瀏覽器都會被登出。API token 和 App 會保留，直到你結束它們。",
     "accountLogins.passwordDone": ({ n }) =>
       n ? `已變更密碼，並結束了另外 ${n} 個登入。` : "已變更密碼。你沒有在其他地方登入。",
     "accountLogins.passwordLeft": ({ n }) =>
-      `還有 ${n} 個 app 或 API 權杖可以進來。不要的，請在下面結束。`,
+      `還有 ${n} 個 App 或 API token 能連進來。不要的話在下面結束。`,
     "accountLogins.drafts": "登出時，你打了但沒有送出的內容會從這個瀏覽器移除。",
     "contact.title": "可以問誰",
     "contact.hint":
