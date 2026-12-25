@@ -1508,12 +1508,12 @@ WORDS = {
     ),
     "  working…": ("  處理中…", "  处理中…", "  処理中…", "  처리 중…", "  in Arbeit…"),
     # why a compaction did not happen
-    "while you were away, before the model's cache of it ran out": (
-        "在你離開時、模型的快取到期之前",
-        "在你离开时、模型的缓存到期之前",
-        "離れている間、モデルのキャッシュが切れる前に",
-        "자리를 비운 동안, 모델의 캐시가 만료되기 전에",
-        "während du weg warst, bevor der Cache des Modells ablief",
+    "while you were away": (
+        "在你離開時",
+        "在你离开时",
+        "席を外している間に",
+        "자리를 비운 동안",
+        "während du weg warst",
     ),
     "nothing to summarize yet": (
         "還沒有可以摘要的內容",

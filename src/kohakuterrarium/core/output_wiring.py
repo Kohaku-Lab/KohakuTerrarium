@@ -190,3 +190,21 @@ class OutputWiringResolver(Protocol):
         passed: dict[str, int] | None = None,
         ends: bool = False,
     ) -> None: ...
+
+    async def tell_creator(
+        self,
+        *,
+        source: str,
+        content: str,
+        source_event_type: str,
+        turn_index: int,
+        entries: list[OutputWiringEntry],
+        problem: str = "",
+        failed: list[str] | None = None,
+    ) -> None:
+        """Tell the creator of ``source`` of a turn it would otherwise not learn of.
+
+        ``problem`` says why the turn did not finish; empty when it did. ``entries``
+        are the wires that carry this turn already.
+        """
+        ...
