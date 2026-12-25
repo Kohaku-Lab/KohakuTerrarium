@@ -48,6 +48,16 @@ Everything else on the settings pages belongs to KT and is the same everywhere.
 A browser shows notifications only after you allowed them there. The desktop app
 needs no such step.
 
+What waits for you has one count, in all sessions, Gems and agents that manage KT: at **For
+you to decide**, in the title and icon of the browser tab, at the icon of the desktop app and
+in the title of ktui. `(!3)` in front of the title means three things wait and a creature
+stands still for one of them, `(?3)` that nobody does, `●2` that two turns ended while you
+were away. A drive that stopped counts too, until you decide about it. What the open
+conversation asks you is not counted while you look at it.
+
+A notification opens the question it tells of. Once that is answered, on any device, the
+browser and the desktop app on Windows take the notification away.
+
 ## The pictures of creatures
 
 KT shows each creature as a small dragon girl that acts out what it does: at work,

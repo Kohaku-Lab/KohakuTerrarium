@@ -4,6 +4,7 @@ from collections.abc import Collection, Iterator
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.studio.persistence.session_index.only import EVERYTHING, Only
 from kohakuterrarium.studio.persistence.session_index.store import (
     Counts,
     SessionIndex,
@@ -89,9 +90,9 @@ class JoinedIndex:
         """The stamps of the folders, whoever the sessions belong to."""
         return tuple(one for index, _ in self._parts for one in index.shown_stamp())
 
-    def location_counts(self, names: frozenset[str] | None = None) -> Counts:
+    def location_counts(self, only: Only = EVERYTHING) -> Counts:
         """Those of :meth:`SessionIndex.location_counts` over all folders."""
-        return count_locations(self.matching(), names)
+        return count_locations(self.matching(only=only))
 
 
 def as_one_index(*parts: tuple[SessionIndex, str | None]) -> SessionIndex | JoinedIndex:

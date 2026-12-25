@@ -21,7 +21,7 @@ Concept primer: [history and compaction](../concepts/modules/history-and-compact
 |---|---|---|---|
 | Search a saved session | **History** → **View** → **Find** | | `kt search <session> <query>` |
 | Build the index for search by meaning | **History** → **View** → **Find** → **Build embeddings** | | `kt embedding <session>` |
-| Choose the embedder of a creature | **Studio** → the creature → **History search / embedding** | | `history.embedding` in its config |
+| Choose the embedder of a creature | **Studio** → the creature → **What it remembers** → **History search / embedding** | | `history.embedding` in its config |
 | Let the creature search | Ask it; its tool is `search_history` | The same | |
 
 ## What's searchable

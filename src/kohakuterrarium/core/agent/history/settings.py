@@ -13,6 +13,7 @@ SETTINGS = (
     "llm_profile",
     "plugin_selection",
     "plugins_known",
+    "plugins_by_default",
     "disabled_tools",
     "prompt_edits",
     "native_tool_options",

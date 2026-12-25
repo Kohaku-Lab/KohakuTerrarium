@@ -8,6 +8,7 @@ import os
 from collections.abc import Callable, Iterable
 from datetime import datetime, timezone
 from functools import partial
+from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.errors import (
@@ -34,8 +35,10 @@ from kohakuterrarium.studio.persistence.projects.store import (
     load_document,
     update_document,
 )
+from kohakuterrarium.studio.persistence.session_index.only import Only
 from kohakuterrarium.studio.persistence.session_index.store import SessionIndex
-from kohakuterrarium.studio.raising.record import studio_folder
+from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
+from kohakuterrarium.studio.raising.record import Records, studio_folder
 from kohakuterrarium.utils.file.look import one_look
 from kohakuterrarium.utils.logging import get_logger
 
@@ -83,23 +86,29 @@ def _viewer(
 ) -> Callable[[dict[str, Any]], ProjectView]:
     """Makes the view of a projects document over the sessions as they are now.
 
-    The folders in which Gems live and creatures are tried are no projects.
+    The folders in which Gems live and creatures are tried are no projects, and the
+    conversations Studio keeps for itself are no work in one.
     """
+    kept = frozenset(
+        normalize_session_stem(Path(file))
+        for folder in index.folders
+        for file in Records.at(folder).sessions()
+    )
     made = partial(
         ProjectView,
-        groups=index.location_counts(),
+        groups=index.location_counts(Only(without=kept)),
         live=tuple(live),
         no_projects=[
-            str(kept(folder))
+            str(place(folder))
             for folder in index.folders
-            for kept in (gems_folder, studio_folder)
+            for place in (gems_folder, studio_folder)
         ],
     )
 
     def view_of(document: dict[str, Any]) -> ProjectView:
         hidden = marks_in(document).hidden
         with one_look():
-            away = index.location_counts(hidden) if hidden else None
+            away = index.location_counts(Only(names=hidden)) if hidden else None
             return made(document["projects"], away=away)
 
     return view_of

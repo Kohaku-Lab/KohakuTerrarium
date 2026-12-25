@@ -240,7 +240,7 @@ kt resume --last            # 最近的会话
 kt resume                   # 最近 10 个；按 Enter 选最新的
 kt resume 购物清单         # 用标题，或标题的一部分
 kt resume graph_1a2b        # 用文件名，或文件名的一部分
-kt resume "retry timeout"   # 没有符合的名称时，用你在里面说过的话
+kt resume "retry timeout"   # 没有符合的名称时，用里面说过的话
 kt resume ~/backup/run.kohakutr
 ```
 
@@ -346,7 +346,7 @@ graph_id = await engine.adopt_session("runs/other.kohakutr")
 - **添加文件夹**、改名、置顶或隐藏会让它成为**已存的**项目。已存项目保存在配置目录的
   `projects.json`（开启多用户认证时每个用户一份 `users/<id>/projects.json`）。
 - 同名的项目旁边会显示上层文件夹，例如 **src** 旁边是 *shop* 或 *blog*。
-- **忘记**只删除已存记录。会话保留；仍有会话的文件夹会再次以发现的项目出现。
+- **从列表移除**只删除已存记录。会话保留；仍有会话的文件夹会再次以发现的项目出现。
 - **顺序：**置顶的在前，接着是最近用过的。把项目拖到你要的位置；之后新的项目会排在最前面。
   项目里的会话也可以这样拖。
 - **把会话移到另一个项目：**拖过去就好，它的生物从此在那个文件夹工作。运行中的会等这一轮

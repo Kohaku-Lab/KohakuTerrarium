@@ -11,7 +11,7 @@ import pytest
 from kohakuvault import DataPacker
 
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
-from kohakuterrarium.session.machines import given_to
+from kohakuterrarium.session.machines.holder import given_to
 from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.version import (

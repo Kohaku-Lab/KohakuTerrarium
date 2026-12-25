@@ -24,7 +24,7 @@ from kohakuterrarium.core.conversation.continuation import (
     selected_branch_view,
     selected_history,
 )
-from kohakuterrarium.core.jobs.job import JobState
+from kohakuterrarium.core.jobs.job import USER_STOPPED, JobState
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.session.history.raw import append_user_event_pair
 from kohakuterrarium.session.resume.resume import resume_agent
@@ -415,7 +415,7 @@ async def test_a_stopped_call_that_cannot_be_settled_does_not_lock_the_creature(
             def broken(*args, **kwargs):
                 raise RuntimeError("cannot deliver interrupted result")
 
-            monkeypatch.setattr(agent, "_append_interrupted_tool_message", broken)
+            monkeypatch.setattr(agent, "_answer_stopped_call", broken)
             agent.interrupt()
             await asyncio.wait_for(tool.cleanup.wait(), 8)
             await asyncio.wait_for(turn, 8)
@@ -1092,7 +1092,7 @@ async def test_running_job_keeps_same_view_and_rejects_history_change(
             assert results[0]["final_state"] == "cancelled"
             assert agent.executor.get_result(job_id).cancelled is True
         feedback = (
-            f"[Tool {job_id} cancelled]"
+            f"[Tool {job_id} cancelled]\nCancelled: {USER_STOPPED}"
             if cancelled
             else f"[Tool {job_id} completed]\nRESULT_reviewbg"
         )

@@ -97,6 +97,7 @@ server shows the types.
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/jobs/{job_id}/output` | What a job has written from byte `after` on (without it: its last lines). | `?after` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/memory` | The notes; while its machine is away, those this server has of it. |  |
 | `PUT /api/sessions/{session_id}/creatures/{creature_id}/memory` |  | `{name*, text, base, where}` |
+| `GET /api/sessions/{session_id}/creatures/{creature_id}/memory/earlier` | What a note said before it was changed or deleted, the newest text first. | `?name*&where` |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/memory/take-over` | Go on with the kept notes of a project whose folder was renamed or moved. | `{folder*}` |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/messages/{msg_idx}/edit` |  | `{content*, turn_index, user_position, branch_view, request_id, target, on_busy}` |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/messages/{msg_idx}/rewind` |  |  |

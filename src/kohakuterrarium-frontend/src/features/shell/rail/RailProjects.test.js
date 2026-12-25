@@ -48,9 +48,10 @@ vi.mock("element-plus", () => ({
 vi.mock("@/features/shell/newSession/NewSessionDialog.vue", () => ({
   default: {
     name: "NewSessionDialog",
-    props: ["initialPwd"],
+    props: ["initialPwd", "initialNode"],
     emits: ["close"],
-    template: "<div data-test='new-dialog' :data-pwd='initialPwd' @click=\"$emit('close')\" />",
+    template:
+      "<div data-test='new-dialog' :data-pwd='initialPwd' :data-node='initialNode' @click=\"$emit('close')\" />",
   },
 }))
 vi.mock("@/design/folders/DirectoryPickerDialog.vue", () => ({
@@ -67,6 +68,7 @@ import RailProjects from "./RailProjects.vue"
 import { DirectoryPicker } from "@/design/dialog/laterDialogs"
 import { loadView } from "@/platform/pageVersion/lazyView"
 import { nativeMenuSupported, showNativeMenu } from "@/platform/desktop/nativeMenu"
+import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 
@@ -570,7 +572,7 @@ describe("RailProjects: actions", () => {
     w.unmount()
   })
 
-  it("starts a new session in the folder, and not in a missing or remote one", async () => {
+  it("starts a new session in the folder and on its machine, unless one is gone or away", async () => {
     const w = mountRail()
     await flushPromises()
     let menu = await openMenu(w, "busy")
@@ -580,12 +582,20 @@ describe("RailProjects: actions", () => {
     await w.find('[data-test="new-dialog"]').trigger("click")
     expect(w.find('[data-test="new-dialog"]').exists()).toBe(false)
 
+    useClusterStore().connected = ["worker-1"]
+    menu = await openMenu(w, "far")
+    await menu.find('[data-test="project-action-new-session"]').trigger("click")
+    const { pwd, node } = w.find('[data-test="new-dialog"]').element.dataset
+    expect([pwd, node]).toEqual(["/work/far", "worker-1"])
+    await w.find('[data-test="new-dialog"]').trigger("click")
+
+    useClusterStore().connected = []
     for (const id of ["gone", "far"]) {
       menu = await openMenu(w, id)
       const item = menu.find('[data-test="project-action-new-session"]')
       expect(item.element.disabled).toBe(true)
       expect(item.attributes("title")).toBe(
-        id === "gone" ? "lab.rail.projects.newHereMissing" : "lab.rail.projects.newHereRemote",
+        id === "gone" ? "lab.rail.projects.newHereMissing" : "machine.away",
       )
       await item.trigger("click")
       expect(w.find('[data-test="new-dialog"]').exists()).toBe(false)

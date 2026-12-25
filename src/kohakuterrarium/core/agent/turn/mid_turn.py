@@ -32,8 +32,9 @@ from kohakuterrarium.core.controller.context import (
     tool_feedback_metadata,
 )
 from kohakuterrarium.core.conversation.slips import slips_metadata
-from kohakuterrarium.core.event_inbox import EventEnvelope, TurnOutcome
+from kohakuterrarium.core.event_inbox import EventEnvelope
 from kohakuterrarium.core.events import EventType, TriggerEvent
+from kohakuterrarium.core.jobs.job import running_jobs
 from kohakuterrarium.core.pending_input import pending_id_of
 from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.core.viewing import note_viewing
@@ -110,23 +111,22 @@ class AgentMidTurnMixin:
         if not removed:
             return False
         for envelope in removed:
-            fut = envelope.future
-            if fut is not None and not fut.done():
-                fut.set_result(TurnOutcome(status="rejected", was_primary=False))
+            envelope.resolve("rejected")
             self._close_reply_capture(envelope.capture)
         return True
 
     def _claim_foldable(self) -> list[EventEnvelope]:
         """Claim every queued event the running turn may take now.
 
-        Nothing joins the startup turn, a turn an edit is about to discard, or one
-        that makes way for a message that opens the next alone;
+        Nothing joins the startup turn, a turn that is being stopped or that an edit is
+        about to discard, or one that makes way for a message that opens the next alone;
         what arrived after a workspace move was asked for belongs to the new
         workspace and waits for it, and what waited before a rerun was asked for
         is answered after the rerun.
         """
         if (
             not getattr(self, "_active_turn_open", True)
+            or self._interrupt_requested
             or getattr(self, "_consumer_hold", None) is not None
             or self._event_inbox.goes_alone
         ):
@@ -327,11 +327,7 @@ class AgentMidTurnMixin:
         return frame
 
     def _resolve_injected_content(self, evt: TriggerEvent) -> Any:
-        """Extract the injectable content string / parts list from a
-        buffered TriggerEvent. Non-user types get the same bracketed
-        prefixes ``Controller._format_events_for_context`` would give
-        them, so a drained event reads identically to one that started
-        its own turn."""
+        """What the model reads of an event that joins a turn; None for nothing."""
         if evt.type == "user_input":
             return evt.content
         if evt.type == "tool_complete":
@@ -358,22 +354,11 @@ class AgentMidTurnMixin:
     def _background_status_hint(self) -> str:
         """Status line for still-running background jobs plus a
         don't-duplicate / don't-assume-failed hint; "" when idle."""
-        jobs: list[Any] = []
-        executor = getattr(self, "executor", None)
-        if executor is not None and hasattr(executor, "get_running_jobs"):
-            jobs.extend(executor.get_running_jobs())
-        manager = getattr(self, "subagent_manager", None)
-        if manager is not None and hasattr(manager, "get_running_jobs"):
-            jobs.extend(manager.get_running_jobs())
-        seen: set[str] = set()
-        names: list[str] = []
-        for status in jobs:
-            job_id = getattr(status, "job_id", None)
-            if not job_id or job_id in seen or getattr(status, "answered", False):
-                continue
-            seen.add(job_id)
-            label = getattr(status, "type_name", "") or job_id
-            names.append(f"{label} ({job_id})")
+        names = [
+            f"{status.type_name or status.job_id} ({status.job_id})"
+            for status in running_jobs(self)
+            if not status.answered
+        ]
         if not names:
             return ""
         return (

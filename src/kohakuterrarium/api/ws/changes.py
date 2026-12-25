@@ -41,7 +41,9 @@ from kohakuterrarium.api.routes.gems import get_gems
 from kohakuterrarium.api.routes.metrics import read_metrics
 from kohakuterrarium.api.routes.nodes import node_rows, nodes_service
 from kohakuterrarium.api.routes.own_node import node_state
-from kohakuterrarium.api.routes.persistence.open_sessions import refreshed_open_list
+from kohakuterrarium.api.routes.persistence.lists.open_sessions import (
+    refreshed_open_list,
+)
 from kohakuterrarium.api.routes.persistence.pearls import pearls_shown
 from kohakuterrarium.api.routes.persistence.projects import project_rows
 from kohakuterrarium.api.routes.persistence.restore_state import failed_on_workers
@@ -71,6 +73,7 @@ from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.look import Look, one_look
 from kohakuterrarium.utils.logging import get_logger
 
+newer_stamp = deferred("kohakuterrarium.packages.installed.newer:stamp")
 stamp_of = deferred("kohakuterrarium.studio.sessions.pearls.reading:stamp_of")
 
 logger = get_logger(__name__)
@@ -125,7 +128,11 @@ async def _active_sessions(caller: Caller, _: str) -> Any:
 
 async def _open_sessions(caller: Caller, _: str) -> Any:
     kept = await refreshed_open_list(
-        caller.service(), caller.folders, caller.user_id, within=caller.within
+        caller.service(),
+        caller.folders,
+        caller.user_id,
+        app=caller.websocket.app,
+        within=caller.within,
     )
     return kept.mark
 
@@ -256,7 +263,10 @@ async def _settings(caller: Caller, _: str) -> Any:
 
 
 async def _packages(caller: Caller, _: str) -> Any:
-    return await run_in_io_executor(packages_fingerprint)
+    def read() -> tuple:
+        return packages_fingerprint(), newer_stamp()
+
+    return await run_in_io_executor(read)
 
 
 async def _returns(caller: Caller, _: str) -> Any:

@@ -132,7 +132,9 @@ from kohakuterrarium.api.routes.persistence import imported as persistence_impor
 from kohakuterrarium.api.routes.persistence import (
     search_index as persistence_search_index,
 )
-from kohakuterrarium.api.routes.persistence import open_sessions as persistence_open
+from kohakuterrarium.api.routes.persistence.lists import (
+    open_sessions as persistence_open,
+)
 from kohakuterrarium.api.routes.persistence import pearls as persistence_pearls
 from kohakuterrarium.api.routes.persistence import projects as persistence_projects
 from kohakuterrarium.api.routes.persistence import (
@@ -144,7 +146,7 @@ from kohakuterrarium.api.routes.persistence import (
     session_marks as persistence_session_marks,
 )
 from kohakuterrarium.api.routes.persistence import several as persistence_several
-from kohakuterrarium.api.routes.persistence import sidebar as persistence_sidebar
+from kohakuterrarium.api.routes.persistence.lists import sidebar as persistence_sidebar
 from kohakuterrarium.api.routes.persistence import subagents as persistence_subagents
 from kohakuterrarium.api.routes.persistence import (
     questions as persistence_questions,

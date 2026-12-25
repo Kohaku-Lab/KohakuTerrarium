@@ -1,6 +1,6 @@
 <template>
   <div class="pb-1 flex-1 flex flex-col" data-test="rail-projects" @dragenter="dragEnterRoot" @dragover="dragOverRoot" @drop="dropOnRoot">
-    <div class="shrink-0 flex items-center gap-1 px-3 py-1">
+    <div role="group" :aria-label="t('lab.rail.projects.title')" class="shrink-0 flex items-center gap-1 px-3 py-1">
       <span class="flex-1 kt-text-micro uppercase tracking-wider text-warm-600 dark:text-warm-500 font-medium">{{ t("lab.rail.projects.title") }}</span>
       <button type="button" class="w-5 h-5 flex items-center justify-center rounded hover:text-warm-800 dark:hover:text-warm-200 hover:bg-warm-300/50 dark:hover:bg-warm-700/50" :class="projects.includeHidden ? 'text-iolite' : 'text-warm-500'" :aria-pressed="projects.includeHidden" :title="projects.includeHidden ? t('lab.rail.projects.hideHidden') : t('lab.rail.projects.showHidden')" data-test="projects-show-hidden" @click="projects.setIncludeHidden(!projects.includeHidden)"><span :class="projects.includeHidden ? 'i-carbon-view' : 'i-carbon-view-off'" /></button>
       <button type="button" class="-mr-1 w-5 h-5 flex items-center justify-center rounded text-warm-500 hover:text-warm-800 dark:hover:text-warm-200 hover:bg-warm-300/50 dark:hover:bg-warm-700/50" :title="t('lab.rail.projects.add')" data-test="projects-add" @click="pickerOpen = true"><span class="i-carbon-add" /></button>
@@ -19,7 +19,7 @@
 
     <FolderSheet v-if="isCompact && pickerOpen" :depth="1" :title="t('lab.rail.projects.add')" @close="pickerOpen = false" @pick="onFolder" />
     <DirectoryPicker v-else-if="!isCompact && pickerUsed" v-model="pickerOpen" @pick="onPick" />
-    <NewSession v-if="newPwd !== null" :key="newPwd" :initial-pwd="newPwd" @close="newPwd = null" />
+    <NewSession v-if="newIn" :key="newIn.id" :initial-pwd="newIn.path" :initial-node="projectNode(newIn) || undefined" @close="newIn = null" />
   </div>
 </template>
 
@@ -57,7 +57,7 @@ const marks = useShownMarks()
 const { isCompact } = useDensity()
 const pickerOpen = ref(false)
 const pickerUsed = useOnce(pickerOpen)
-const newPwd = ref(null)
+const newIn = ref(null)
 const drag = ref(null)
 const hovered = ref(null)
 const DRAG_TYPE = "application/x-kt-project-drag"
@@ -279,7 +279,7 @@ function dropOnRoot(event) {
 }
 
 function startIn(project) {
-  newPwd.value = project.path
+  newIn.value = project
 }
 
 async function onPick(path) {

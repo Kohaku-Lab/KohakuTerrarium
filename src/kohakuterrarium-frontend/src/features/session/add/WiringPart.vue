@@ -17,19 +17,19 @@
       </div>
       <div class="grid grid-cols-[150px_minmax(0,1fr)] max-sm:grid-cols-1 gap-x-3 gap-y-3 max-sm:gap-y-1.5 items-start kt-text-body">
         <span class="pt-1.5 text-warm-500">{{ t("add.listens") }}</span>
-        <ChipToggles v-model="listen" v-bind="chips" @remove="removeNewChannel" />
+        <ChipToggles v-model="listen" :label="t('add.listens')" v-bind="chips" @remove="removeNewChannel" />
         <span class="pt-1.5 text-warm-500">{{ t("add.sends") }}</span>
-        <ChipToggles v-model="send" v-bind="chips" @remove="removeNewChannel" />
+        <ChipToggles v-model="send" :label="t('add.sends')" v-bind="chips" @remove="removeNewChannel" />
         <span class="pt-1.5 text-warm-500">{{ t("add.outputTo") }}</span>
         <div class="flex flex-col gap-1">
-          <el-select v-model="outputTo" size="default" class="!w-64 max-sm:!w-full" :placeholder="t('add.outputNone')" clearable data-test="add-output-to">
+          <el-select v-model="outputTo" :aria-label="t('add.outputTo')" size="default" class="!w-64 max-sm:!w-full" :placeholder="t('add.outputNone')" clearable data-test="add-output-to">
             <el-option v-for="c in creatures" :key="c" :label="c" :value="c" />
           </el-select>
           <span v-if="errors.outputTo" class="kt-text-caption text-coral">{{ errors.outputTo }}</span>
         </div>
         <span class="pt-1.5 text-warm-500">{{ t("add.inputsFrom") }}</span>
         <div class="flex flex-col gap-1">
-          <ChipToggles v-model="inputsFrom" :options="creatures" :empty="t('add.noCreatures')" />
+          <ChipToggles v-model="inputsFrom" :label="t('add.inputsFrom')" :options="creatures" :empty="t('add.noCreatures')" />
           <span v-if="errors.inputsFrom" class="kt-text-caption text-coral">{{ errors.inputsFrom }}</span>
         </div>
       </div>

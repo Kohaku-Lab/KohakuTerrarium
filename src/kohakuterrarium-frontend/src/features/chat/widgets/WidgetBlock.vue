@@ -15,7 +15,7 @@
     <span class="kt-text-micro text-warm-400">{{ stubLabel }}</span>
     <el-button v-if="canReveal" size="small" link type="primary" data-test="widget-stub-open" @click="reveal">{{ t("chat.widget.open") }}</el-button>
   </div>
-  <div v-else-if="placement !== 'hidden'" class="ui-event-wrapper" :class="{ 'ui-event-collapsed-wrapper': collapsed, 'widget-closed': widget.closed && !isLegacy && !bare, 'widget-fill': fill }" :data-widget="widget.renderer">
+  <div v-else-if="placement !== 'hidden'" class="ui-event-wrapper" :class="{ 'ui-event-collapsed-wrapper': collapsed, 'widget-closed': widget.closed && !isLegacy && !bare, 'widget-fill': fill }" :role="bare || collapsed ? null : 'group'" :aria-label="bare || collapsed ? null : summary || widget.title || null" :data-widget="widget.renderer">
     <button v-if="canMoveToCanvas" class="widget-to-canvas" :title="t('chat.openInCanvas')" data-test="widget-open-in-canvas" @click="host.openInCanvas()">
       <span class="i-carbon-launch" />
     </button>

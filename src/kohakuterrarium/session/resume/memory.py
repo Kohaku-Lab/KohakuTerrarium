@@ -6,12 +6,13 @@ from kohakuterrarium.core.memory.model import (
     CHANGED_EVENT,
     EARLIER,
     SEEN_EVENT,
+    TEAM,
     NoteChange,
     Pair,
 )
 from kohakuterrarium.core.memory.team.board import saved_notes
 from kohakuterrarium.core.scratchpad import Scratchpad, split_saved
-from kohakuterrarium.session.machines import TEAM_KEY
+from kohakuterrarium.session.machines.holder import TEAM_KEY
 
 
 def _note_events(store: Any, agent: str) -> list[dict]:
@@ -61,6 +62,15 @@ def restore_scratchpad(
     pad.restore_code(code)
     pad.notes.load(changes, seen)
     return len(pad.notes)
+
+
+def team_history(store: Any, name: str) -> list[NoteChange]:
+    """Every recorded change of the team note ``name``, the oldest first."""
+    agents = store.load_meta().get("agents") or ()
+    events = [event for agent in agents for event in _note_events(store, agent)]
+    changes = (NoteChange.from_event(event) for event in events)
+    found = [c for c in changes if c and (c.where, c.name) == (TEAM, name)]
+    return sorted(found, key=lambda change: change.at)
 
 
 def saved_memory(

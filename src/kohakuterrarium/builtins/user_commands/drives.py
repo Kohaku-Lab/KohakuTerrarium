@@ -251,12 +251,7 @@ def _resolve(context: UserCommandContext) -> _Resolved:
     # ``terrarium.service`` from this eagerly loaded command module.
     service = extra.get("service") or extra.get("drive_service")
     if service is None:
-        raise _Unavailable(
-            say(
-                "/drives needs a running terrarium service; none is available in "
-                "this context"
-            )
-        )
+        raise _Unavailable(say("/drives needs a running terrarium; there is none here"))
     creature_id = extra.get("creature_id") or ""
     if not creature_id:
         raise _Unavailable(say("/drives has no focused creature to act on"))
@@ -310,7 +305,7 @@ def _parse_flags(rest: str) -> tuple[dict[str, str], list[str]]:
 def _require_revision(say: Say, flags: dict[str, str]) -> int:
     if "revision" not in flags or flags["revision"] == "":
         raise _Unavailable(
-            say("this mutation needs --revision N; run /drives show <id> to read it")
+            say("this change needs --revision N; run /drives show <id> to read it")
         )
     return _int_flag(say, flags["revision"], "revision")
 

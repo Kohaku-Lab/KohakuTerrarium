@@ -62,7 +62,7 @@ useFloatingMenu({ backdropEl, menuEl, anchor: () => menuAt.value, onClose: () =>
 
 const row = computed(() => historyRow(props.session))
 const { awaySentence, sessionLine } = useMachineTexts()
-const away = computed(() => useClusterStore().awayOf(props.session.name))
+const away = computed(() => useClusterStore().waitsFor({ ...props.session, ...props.conversation, saved_name: props.session.name }))
 const marks = useSessionMarksStore()
 const pinned = computed(() => marks.isPinned(props.session.name))
 const hidden = computed(() => marks.isHidden(props.session.name))

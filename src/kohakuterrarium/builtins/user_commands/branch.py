@@ -82,7 +82,9 @@ class BranchCommand(BaseUserCommand):
         say = Say.to(context)
         agent = context.agent
         if not agent or agent.session_store is None:
-            return UserCommandResult(error=say("No agent / session store in context."))
+            return UserCommandResult(
+                error=say("There is no creature here, or no saved session.")
+            )
         store = agent.session_store
         meta, user_groups, recorded = await store.run(
             _load_branch_history, store, agent.config.name, selected_branch_view(agent)

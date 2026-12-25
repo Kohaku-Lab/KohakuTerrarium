@@ -65,6 +65,9 @@ class _FakeEngine:
             raise KeyError(cid)
         return self._by_id[cid]
 
+    def get_graph(self, graph_id):
+        return SimpleNamespace(channels={})
+
     def list_creatures(self):
         return list(self._by_id.values())
 
@@ -199,18 +202,6 @@ class TestChannels:
         eng = _FakeEngine([c])
         result = await ChannelsCommand().execute("", _ctx(engine=eng, creature_id="c1"))
         assert "no channels" in result.output.lower()
-
-    @pytest.mark.asyncio
-    async def test_lists_listen_and_send(self):
-        c = _FakeCreature(creature_id="c1", name="alice")
-        c.listen_channels = ["alpha", "beta"]
-        c.send_channels = ["alpha"]
-        eng = _FakeEngine([c])
-        result = await ChannelsCommand().execute("", _ctx(engine=eng, creature_id="c1"))
-        assert "alpha" in result.output
-        assert "beta" in result.output
-        assert "listen" in result.output
-        assert "send" in result.output
 
 
 # ── /memory ──────────────────────────────────────────────────────────

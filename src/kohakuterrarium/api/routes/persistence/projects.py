@@ -17,7 +17,7 @@ from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.persistence._executor import (
     run_in_persistence_executor,
 )
-from kohakuterrarium.api.routes.persistence.open_sessions import rows_that_run
+from kohakuterrarium.api.routes.persistence.lists.open_sessions import rows_that_run
 from kohakuterrarium.api.routes.persistence.projects_call import (
     call_projects as _call,
     user_id_of as _user_id,

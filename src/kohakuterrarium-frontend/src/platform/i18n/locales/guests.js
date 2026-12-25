@@ -168,7 +168,7 @@ export default {
   ko: {
     "guests.title": "에이전트 초대",
     "guests.intro":
-      "Claude Code, Codex 등 명령을 실행할 수 있는 에이전트가 공생체로 이 세션에 참여합니다. 자기 프로그램에서 계속 실행되며, 여기서 당신과 크리처가 대화할 수 있습니다.",
+      "Claude Code, Codex 등 명령을 실행할 수 있는 에이전트가 공생체로 이 세션에 참여합니다. 에이전트는 자기 프로그램에서 계속 실행되며, 사용자와 크리처가 여기서 함께 대화할 수 있습니다.",
     "guests.rights": "할 수 있는 일",
     "guests.normal": "일반",
     "guests.normal.hint":
@@ -177,7 +177,7 @@ export default {
     "guests.privileged.hint": "직접 추가한 크리처처럼 그래프 전체도 바꿀 수 있습니다.",
     "guests.create": "초대 만들기",
     "guests.again": "하나 더 만들기",
-    "guests.give": "에이전트와의 채팅에 이 내용을 붙여 넣고, 원하는 일을 덧붙이세요:",
+    "guests.give": "에이전트와의 채팅에 이 내용을 붙여넣고, 원하는 일을 덧붙이세요:",
     "guests.copied": "복사됨",
     "guests.thisComputer":
       "에이전트가 이 컴퓨터에서 실행되어야 합니다. 다른 컴퓨터라면 그곳에서 접속할 수 있는 주소로 KT를 여세요.",
@@ -203,10 +203,10 @@ export default {
     "guests.placeholder": "{name}에게 메시지 보내기",
     "guests.joined": "{name}이(가) 참여했습니다.",
     "guests.talk": "대화하기",
-    "guests.stop": "멈추라고 하기",
+    "guests.stop": "중지 요청",
     "guests.stopText": "지금 하던 일을 멈추고 내 다음 메시지를 기다려 주세요.",
     "guests.elsewhere":
-      "자체 프로그램에서 실행 중입니다. 여기서는 멈추라고 부탁할 수 있고, 바로 멈추려면 그 프로그램에서 멈추세요.",
+      "자체 프로그램에서 실행 중입니다. 여기서는 중지를 요청할 수 있고, 바로 중지하려면 그 프로그램에서 하세요.",
   },
   de: {
     "guests.title": "Agenten einladen",
@@ -224,7 +224,7 @@ export default {
     "guests.give": "Füge das in deinen Chat mit dem Agenten ein und schreib dazu, was er tun soll:",
     "guests.copied": "Kopiert",
     "guests.thisComputer":
-      "Der Agent muss auf diesem Rechner laufen; für einen anderen öffne KT unter einer Adresse, die er erreicht.",
+      "Der Agent muss auf diesem Computer laufen; für einen anderen öffne KT unter einer Adresse, die er erreicht.",
     "guests.copy": "Kopieren",
     "guests.copyFailed": "Der Browser hat das Kopieren nicht erlaubt. Markiere den Text.",
     "guests.once": "Gilt einmal, bis {time}.",
@@ -251,6 +251,6 @@ export default {
     "guests.stop": "Zum Anhalten auffordern",
     "guests.stopText": "Halte jetzt an und warte auf meine nächste Nachricht.",
     "guests.elsewhere":
-      "Es läuft in seinem eigenen Programm: Hier kannst du es bitten anzuhalten, dort hältst du es sofort an.",
+      "Er läuft in seinem eigenen Programm: Von hier aus kannst du ihn bitten anzuhalten, dort hältst du ihn sofort an.",
   },
 }

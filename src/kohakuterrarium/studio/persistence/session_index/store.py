@@ -25,7 +25,7 @@ from kohakuterrarium.session.files import (
     name_with_version,
     version_in_name,
 )
-from kohakuterrarium.session.machines import MIRROR_FOLDER
+from kohakuterrarium.session.machines.holder import MIRROR_FOLDER
 from kohakuterrarium.session.vault.handles import dispose, let_go
 from kohakuterrarium.session.vault.io import read_prefix, scan_keys
 from kohakuterrarium.session.vault.library import KVault, TextVault
@@ -51,7 +51,10 @@ from kohakuterrarium.studio.persistence.session_index.folding import (
 )
 from kohakuterrarium.studio.persistence.session_index.only import EVERYTHING, Only
 from kohakuterrarium.studio.persistence.session_index.said.blocks import SaidSince
-from kohakuterrarium.studio.persistence.session_index.said.place import place_of
+from kohakuterrarium.studio.persistence.session_index.said.place import (
+    place_of,
+    places_with,
+)
 from kohakuterrarium.studio.persistence.session_index.said.table import (
     SaidHit,
     SaidTable,
@@ -193,7 +196,7 @@ class SessionIndex:
         # The rows of ``entries`` by filename, see ``_see_others``.
         self._known: dict[str, dict[str, Any]] | None = None
         # The counts of ``location_counts`` and the revision they are of.
-        self._counted: tuple[int, dict[frozenset[str] | None, Counts]] | None = None
+        self._counted: tuple[int, dict[Only, Counts]] | None = None
         # What ``shown_stamp`` answered and the revision it is of.
         self._stamped: tuple[int, int] | None = None
         self._stamp_schema()
@@ -606,25 +609,25 @@ class SessionIndex:
         here, mirrored = folder / filename, folder / MIRROR_FOLDER / filename
         return mirrored if mirrored.is_file() and not here.is_file() else here
 
-    def location_counts(self, names: frozenset[str] | None = None) -> Counts:
+    def location_counts(self, only: Only = EVERYTHING) -> Counts:
         """Listed sessions and latest ``last_active`` per ``(node_id, pwd)``.
 
-        One pass over the entry table; project grouping folds these pairs. With
-        ``names`` only the sessions of these names count.
+        One pass over the entry table; project grouping folds these pairs.
         """
         with self._write_lock:
             self._see_others()
             revision = self._revision
             if has_moved():
                 # Where a moved folder is can change without a change of the rows.
-                key = ("locations", self._path, revision, names)
-                return dict(once(key, lambda: count_locations(self.matching(), names)))
+                key = ("locations", self._path, revision, only)
+                counted = once(key, lambda: count_locations(self.matching(only=only)))
+                return dict(counted)
             if self._counted is None or self._counted[0] != revision:
                 self._counted = revision, {}
             counted = self._counted[1]
-            if names not in counted:
-                counted[names] = count_locations(self.matching(), names)
-            return dict(counted[names])
+            if only not in counted:
+                counted[only] = count_locations(self.matching(only=only))
+            return dict(counted[only])
 
     def any_merged(self, names: Collection[str]) -> bool:
         """Whether one of ``names`` was merged into another session."""
@@ -827,6 +830,13 @@ class SessionIndex:
             self._see_others()
             return self._said.state(filename)
 
+    def said_with(self, query: str) -> dict[str, str]:
+        """The session files in which each word of ``query`` was said, the last active one
+        first, with that part (see :func:`places_with`)."""
+        rows = sorted(self.rows(), key=lambda row: str(row.get("last_active") or ""))
+        names = [str(row["filename"]) for row in reversed(rows)]
+        return places_with(self._said, query, names)
+
     def keep_said(
         self,
         filename: str,
@@ -881,17 +891,13 @@ class SessionIndex:
         return self._path
 
 
-def count_locations(
-    rows: Iterable[dict[str, Any]], names: Collection[str] | None = None
-) -> Counts:
-    """Number of rows, or of those of ``names``, and latest ``last_active`` per place.
+def count_locations(rows: Iterable[dict[str, Any]]) -> Counts:
+    """Number of rows and latest ``last_active`` per place.
 
     A row counts once in every ``(node_id, pwd)`` it stands for.
     """
     out: Counts = {}
     for row in rows:
-        if names is not None and row.get("name") not in names:
-            continue
         for key in dict.fromkeys(places_of(row)):
             count, latest = out.get(key, (0, ""))
             out[key] = (count + 1, max(latest, str(row.get("last_active") or "")))
@@ -939,6 +945,5 @@ def _strip_internal(e: dict[str, Any]) -> dict[str, Any]:
     e.pop(PLACES, None)
     e.pop("team", None)
     e.pop("kin", None)
-    e.pop("said", None)
     e.pop("heard", None)
     return with_stop_reasons(e)

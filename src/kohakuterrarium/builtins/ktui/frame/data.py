@@ -1,6 +1,7 @@
 """What the pages and the palette list, read from the shell: running tools, sub-agents, the
 graph and drives. Plain data (tree items, rows)."""
 
+import asyncio
 import time
 from typing import TYPE_CHECKING, Any
 
@@ -119,6 +120,13 @@ class Drives:
             return
         self._at = time.monotonic()
         self._task = self.shell.spawn(self._read(on_change))
+
+    async def fresh(self) -> None:
+        """Returns once ``rows`` is what the service says now."""
+        self.again()
+        self.poll(self.shell.refresh)
+        if self._task is not None:
+            await asyncio.wait({self._task})
 
     async def _read(self, on_change: Any) -> None:
         # a failure is shown where drives are, never raised (it would land in the transcript)

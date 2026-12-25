@@ -41,11 +41,27 @@ export async function showNotice(title, body, event) {
   const worker = await readyNotices()
   if (!worker) return
   const { scope = "", tab = "" } = event
+  const asks = event.kind === "waiting-input" ? event.eventId : ""
   const id = event.eventId || crypto.randomUUID()
   shown.set(id, event)
   if (shown.size > KEPT) shown.delete(shown.keys().next().value)
-  const place = scope ? `?open=session/${encodeURIComponent(scope)}` : ""
+  const names = asks ? ["waiting", asks, scope] : ["session", scope]
+  const place = scope ? `?open=${names.map(encodeURIComponent).join("/")}` : ""
   const page = `${import.meta.env.BASE_URL}${place}`
   const icon = `${import.meta.env.BASE_URL}favicon.png`
-  await worker.showNotification(title, { body, icon, tag: id, data: { id, scope, tab, page } })
+  await worker.showNotification(title, {
+    body,
+    icon,
+    tag: id,
+    data: { id, scope, tab, page, asks },
+  })
+}
+
+/** Take away the notifications of questions that are over, also those of an earlier page. */
+export async function clearNotices(isOver) {
+  const worker = await container()?.getRegistration?.()
+  for (const notice of (await worker?.getNotifications?.()) || []) {
+    const { asks, scope } = notice.data || {}
+    if (asks && isOver(asks, scope)) notice.close()
+  }
 }

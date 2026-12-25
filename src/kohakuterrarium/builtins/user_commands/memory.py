@@ -16,6 +16,7 @@ from kohakuterrarium.modules.user_command.base import (
 )
 from kohakuterrarium.terrarium.creature.memory import (
     agent_change_memory,
+    agent_earlier,
     agent_take_memory_over,
     read_memory,
 )
@@ -50,7 +51,8 @@ class MemoryCommand(BaseUserCommand):
     aliases = ["scratchpad", "pad"]
     description = (
         "Show or change the memory: [name] | set <name> <text> | share <name> | "
-        "keep <name> | delete <name> | clear | from <project>"
+        "keep <name> | delete <name> | before <name> | back <name> [number] | clear | "
+        "from <project>"
     )
     layer = CommandLayer.AGENT
 
@@ -68,6 +70,8 @@ class MemoryCommand(BaseUserCommand):
                 quoted, plain, text = _ARGS_RE.match(rest).groups()
                 name = quoted or plain or ""
                 return await _change(say, context.agent, verb, name, text)
+            case "before" | "back" if rest.strip() and words not in notes.current():
+                return await _earlier(say, context.agent, verb, rest)
             case "set" | "delete" | "keep" | "share":
                 usage = f"/{self.name} {verb} {say('<name>')}"
                 if verb == "set":
@@ -96,21 +100,53 @@ class MemoryCommand(BaseUserCommand):
             former = []
         name = "" if verb == "from" else words.strip('"')
         shown = _show(say, memory["notes"], name)
+        if not name and memory["gone"]:
+            names = ", ".join(note["name"] for note in memory["gone"])
+            said = "Deleted: {names}. /memory back <name> brings one back"
+            shown.output += "\n\n" + say(said, names=names)
         if not name and (former or (memory["kept"] or {}).get("unread")):
             shown.output += _about_files(say, former, memory["kept"]["unread"])
         return shown
 
 
+async def _earlier(say: Say, agent: object, verb: str, rest: str) -> UserCommandResult:
+    """Show what a note said before, or save one of these texts again."""
+    quoted, plain, number = _ARGS_RE.match(rest).groups()
+    name = quoted or plain or ""
+    memory = await read_memory(agent)
+    rows = [*memory["notes"], *memory["gone"]]
+    note = next((row for row in rows if row["name"] == name), None)
+    if note is None:
+        return UserCommandResult(error=say("There is no note '{name}'", name=name))
+    texts = await agent_earlier(agent, name, note["where"])
+    if not texts:
+        nothing = say("Nothing is known of what '{name}' said before", name=name)
+        return UserCommandResult(error=nothing)
+    if verb == "back":
+        at = int(number) if number.strip().isdecimal() else 1
+        if not 1 <= at <= len(texts):
+            usage = f"/memory back {say('<name>')} [1-{len(texts)}]"
+            return UserCommandResult(error=say.usage(usage))
+        return await _change(say, agent, "set", name, texts[at - 1]["text"], note)
+    parts = []
+    for i, one in reversed([*enumerate(texts, 1)]):
+        facts = ", ".join(filter(None, (_day(one), _author(say, one["by"]))))
+        parts.append(f"## {i}{f' ({facts})' if facts else ''}\n{one['text']}")
+    parts.append(say("/memory back {name} [number] saves one of them again", name=name))
+    return UserCommandResult(output="\n\n".join(parts))
+
+
 async def _change(
-    say: Say, agent: object, verb: str, name: str, text: str
+    say: Say, agent: object, verb: str, name: str, text: str, gone: dict | None = None
 ) -> UserCommandResult:
+    """Do what ``verb`` says with a note; ``gone`` tells where a deleted one was."""
     if verb == "set" and not text.strip():
         return UserCommandResult(error=say("What should '{name}' say?", name=name))
     notes = (await read_memory(agent))["notes"]
     note = next((note for note in notes if note["name"] == name), None)
     if note is None and verb != "set":
         return UserCommandResult(error=say("There is no note '{name}'", name=name))
-    where = note["where"] if note else SESSION
+    where = (note or gone or {"where": SESSION})["where"]
     if verb in _MOVES:
         where, moved = _MOVES[verb]
         text = note["text"]
@@ -130,8 +166,11 @@ async def _change(
         )
     if verb in _MOVES:
         return UserCommandResult(output=say(moved, name=name))
-    done = _DONE[where][0 if verb == "set" else 1]
-    return UserCommandResult(output=say(done, name=name))
+    said = [say(_DONE[where][0 if verb == "set" else 1], name=name)]
+    for one in newer["stale"]:
+        still = "'{words}' still stands in '{name}'"
+        said.append(say(still, words=one["words"], name=one["name"]))
+    return UserCommandResult(output="\n".join(said))
 
 
 def _about_files(say: Say, former: list[dict], unread: list[str]) -> str:
@@ -159,6 +198,13 @@ def _author(say: Say, by: str) -> str:
     return say(author_name(by))
 
 
+def _day(note: dict) -> str:
+    """The day of a note's last change; empty for today and when nobody knows it."""
+    day = datetime.fromtimestamp(note["at"]).date()
+    known = note["at"] and day != datetime.now().date()
+    return day.isoformat() if known else ""
+
+
 def _show(say: Say, notes: list[dict], name: str) -> UserCommandResult:
     if name:
         note = next((note for note in notes if note["name"] == name), None)
@@ -172,9 +218,8 @@ def _show(say: Say, notes: list[dict], name: str) -> UserCommandResult:
     for note in reversed(notes):
         who = _author(say, note["by"])
         shared = note["where"] != SESSION
-        day = f"{datetime.fromtimestamp(note['at']):%Y-%m-%d}" if shared else ""
         place = say(note["where"]) if shared else ""
-        facts = ", ".join(filter(None, (place, day, who)))
+        facts = ", ".join(filter(None, (place, _day(note), who)))
         head = f"## {note['name']}{f' ({facts})' if facts else ''}"
         text = note["text"]
         if len(text) > _SHOWN_CHARS:
