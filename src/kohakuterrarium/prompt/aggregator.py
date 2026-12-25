@@ -226,6 +226,21 @@ def _build_turned_off_tools(registry: Registry) -> str:
     )
 
 
+def _build_tools_aside(registry: Registry) -> str:
+    """Name the tools that a small context has no room for; empty when all fit."""
+    aside = registry.tools_aside
+    names = [*registry.list_tools(), *registry.list_subagents()]
+    listed = ", ".join(f"`{name}`" for name in names if name in aside)
+    if not listed:
+        return ""
+    return (
+        "## More tools\n\n"
+        f"You also have these; your tool list leaves them out to save room: {listed}. "
+        "Call `info` with the name of one when a task needs it: that tells how it works "
+        "and puts it into your list."
+    )
+
+
 def aggregate_system_prompt(
     base_prompt: str, registry: Registry | None = None, **options: Any
 ) -> str:
@@ -264,6 +279,7 @@ def prompt_sections(
     renderers: Container[str] | None = None,
     background_jobs: bool = True,
     working_folder: str = "",
+    presentation: bool = True,
 ) -> list[Section]:
     """The parts of a complete system prompt in stable component order.
 
@@ -271,7 +287,8 @@ def prompt_sections(
     contributes a part, the inventory is skipped when the provider already
     carries it natively, the call-syntax block only exists for text formats,
     inline tool usage appears only for tools resolved to ``full``,
-    ``## Tools turned off`` only while a registered tool is off, and the
+    ``## Tools turned off`` only while a registered tool is off, ``## More tools``
+    only while a small context has no room for all of them, and the
     execution model keeps only the parts about visible sub-agents and
     background-capable tools, and the ``working_folder`` is told while a visible
     tool works in it and the base prompt does not name it. Graph sections are owned
@@ -306,9 +323,10 @@ def prompt_sections(
     )
     parts.append(Section(BASE, rendered_base, same_as=anywhere))
 
-    presentation = build_presentation_section(runtime_plugins, plugin_context)
     if presentation:
-        parts.append(Section("presentation", presentation))
+        how = build_presentation_section(runtime_plugins, plugin_context)
+        if how:
+            parts.append(Section("presentation", how))
 
     is_native = tool_format == "native"
 
@@ -328,6 +346,8 @@ def prompt_sections(
         turned_off = _build_turned_off_tools(registry)
         if turned_off:
             parts.append(Section(TURNED_OFF, turned_off))
+        if aside := _build_tools_aside(registry):
+            parts.append(Section("aside", aside))
 
     # Plugin guidance shares the tool-guidance position before execution hints.
     if runtime_plugins is not None and plugin_context is not None:

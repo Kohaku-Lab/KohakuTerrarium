@@ -26,14 +26,11 @@ _NAMED_DEFAULT_SENTINELS: frozenset[str] = frozenset(
 )
 
 
-async def release_forked_llm(llm: LLMProvider) -> None:
-    """Close a finished sub-agent's fork; its borrowed client stays with the parent."""
+async def release_llm(llm: LLMProvider) -> None:
+    """Close the model connection of a run; a client it borrowed stays with its owner."""
     close = getattr(llm, "close", None)
-    if getattr(llm, "_borrowed_client", False) and callable(close):
-        try:
-            await close()
-        except Exception as exc:
-            logger.debug("Sub-agent provider fork close failed", error=str(exc))
+    if callable(close):
+        await close()
 
 
 def resolve_subagent_llm(

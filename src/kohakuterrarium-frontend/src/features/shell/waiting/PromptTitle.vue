@@ -3,7 +3,7 @@
     ><span class="min-w-0 truncate"
       ><b class="font-semibold">{{ item.who }}</b
       ><template v-if="ask?.subagent"> ({{ ask.subagent }})</template></span
-    >{{ " " }}<span class="shrink-0">{{ t(deed ? "touch.ask.wantsTo" : ask?.tool ? "touch.ask.wantsToRun" : ask ? "touch.ask.asksYou" : "touch.ask.waits") }}</span
+    >{{ " " }}<span class="shrink-0">{{ t(says) }}</span
     ><template v-if="ask?.tool"
       >{{ " " }}<b class="shrink-0 truncate font-semibold" :class="wrap ? 'max-w-full' : 'max-w-[70%]'" data-test="prompt-tool">{{ deed || ask.tool }}</b></template
     ><SiteChip v-if="wrap && item.machine" :node-id="item.machine" always-show class="self-center" data-test="prompt-machine"
@@ -25,4 +25,10 @@ const props = defineProps({ item: { type: Object, required: true }, wrap: Boolea
 const { t } = useI18n()
 const ask = computed(() => askOf(props.item))
 const deed = computed(() => (ask.value?.tool ? deedOf(ask.value, t) : ""))
+const says = computed(() => {
+  if (props.item.drive) return "drive.stop.of"
+  if (deed.value) return "touch.ask.wantsTo"
+  if (!ask.value) return "touch.ask.waits"
+  return ask.value.tool ? "touch.ask.wantsToRun" : "touch.ask.asksYou"
+})
 </script>

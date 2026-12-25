@@ -1,7 +1,6 @@
 """What the numbers of ``/api/metrics`` count, here and on the workers."""
 
 import asyncio
-from types import SimpleNamespace
 
 import pytest
 
@@ -14,7 +13,9 @@ from tests.helpers.node_link import node_under_test
 
 
 @pytest.mark.parametrize("way", ("local", "cluster"))
-async def test_sessions_creatures_connections_and_running_tools(tmp_path, way):
+async def test_sessions_creatures_connections_and_running_tools(
+    tmp_path, way, monkeypatch
+):
     begun, end = asyncio.Event(), asyncio.Event()
 
     @tool
@@ -37,9 +38,8 @@ async def test_sessions_creatures_connections_and_running_tools(tmp_path, way):
         alice = await add("alice", llm=ScriptedLLM(["[/wait][wait/]", "ready"]))
         await add("bob", llm=ScriptedLLM([]), graph=alice.graph_id)
         await add("solo", llm=ScriptedLLM([]))
-        alice.agent._mcp_manager = SimpleNamespace(
-            _sessions={"one": object(), "two": object()}
-        )
+        links = {"one": object(), "two": object()}
+        monkeypatch.setattr(alice.agent._mcp_manager, "_sessions", links)
         async with node_under_test(engine, way) as node:
 
             async def gauges():

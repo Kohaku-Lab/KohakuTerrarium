@@ -109,7 +109,7 @@ async def test_a_long_investigation_is_reminded_and_never_stopped(name, tmp_path
             name, "Inspect the supplied file.", background=False
         )
         result = manager.get_result(job_id)
-        child = manager._jobs[job_id].subagent
+        child = manager.get_live_subagent(job_id)
         messages = child.conversation.to_messages()
         assert result.turns == 26
         assert "Partial: evidence found" in result.output
@@ -124,7 +124,7 @@ async def test_a_long_investigation_is_reminded_and_never_stopped(name, tmp_path
         reminded = [
             number
             for number, call in enumerate(child.llm.call_log, start=1)
-            if any("[budget soft]" in str(message["content"]) for message in call)
+            if any("[budget] " in str(message["content"]) for message in call)
         ]
         assert reminded == [13, 25]
     finally:

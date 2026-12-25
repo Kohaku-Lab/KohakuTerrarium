@@ -19,10 +19,11 @@ from kohakuterrarium.api.routes.identity.node_routing import (
     is_host_target,
 )
 from kohakuterrarium.api.routing import Router
-from kohakuterrarium.core.config.words import in_all_languages
 from kohakuterrarium.errors import KTError
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.deferred import deferred, deferred_module
+
+in_all_languages = deferred("kohakuterrarium.core.config.words:in_all_languages")
 
 consume_reset_credit_async = deferred(
     "kohakuterrarium.studio.identity.codex.oauth:consume_reset_credit_async"

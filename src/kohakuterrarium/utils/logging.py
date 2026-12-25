@@ -20,11 +20,14 @@ import logging
 import os
 import re
 import sys
+import threading
+from contextlib import nullcontext
 from pathlib import Path
 from typing import IO, Any, cast
 
 from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.kt_logger import KTLogger
+from kohakuterrarium.utils.line_writer import LineWriter
 from kohakuterrarium.utils.secrets import hide_logins
 from kohakuterrarium.utils.switches import LOG_STDERR
 
@@ -329,26 +332,41 @@ class _ProcessLogFile(logging.FileHandler):
 
     Until then it follows the config directory. One that was deleted or moved away is
     made again with the next line. Where the file cannot be made (a read-only config
-    directory, a sandbox) the process runs without one.
+    directory, a sandbox) the process runs without one. Who logs does not wait for the
+    disk: another thread writes the lines, all of them before the process ends.
     """
 
     def __init__(self, name: str | None = None) -> None:
         path = log_dir() / (name or log_file_name())
         super().__init__(path, encoding="utf-8", delay=True)
         self._refused = False
+        self._begin()
+
+    def _begin(self) -> None:
+        """Set up what a process forked from this one cannot go on with."""
+        self._pid = os.getpid()
+        # Held while the file is written, opened or closed.
+        self._file_lock = threading.RLock()
+        self._lines = LineWriter(self._write_lines)
+
+    def _here(self) -> None:
+        if self._pid != os.getpid():
+            self._begin()
 
     def path(self) -> Path | None:
-        """The file, whether it is there already or not; ``None`` when it was refused."""
-        self.acquire()
-        try:
+        """The file, whether it is there already or not; ``None`` when it was refused.
+
+        Every line logged before is in it.
+        """
+        self._here()
+        self.flush()
+        with self._file_lock:
             if self._refused:
                 return None
             self._leave_lost()
             if self.stream is None:
                 self._follow()
             return Path(self.baseFilename)
-        finally:
-            self.release()
 
     def is_current(self) -> bool:
         """Whether lines go to a file of this process in the current config directory."""
@@ -356,10 +374,36 @@ class _ProcessLogFile(logging.FileHandler):
         return path is not None and self._fits(path)
 
     def emit(self, record: logging.LogRecord) -> None:
-        self._leave_lost()
+        self._here()
         if self.stream is None and not self._start():
             return
-        super().emit(record)
+        try:
+            line = self.format(record) + self.terminator
+        except Exception:
+            self.handleError(record)
+            return
+        self._lines.put(line)
+
+    def _write_lines(self, text: str) -> None:
+        with self._file_lock:
+            self._leave_lost()
+            if self.stream is None and not self._start():
+                return
+            try:
+                self.stream.write(text)
+                self.stream.flush()
+            except Exception:
+                self.handleError(logging.makeLogRecord({"msg": text}))
+
+    def flush(self) -> None:
+        """Wait until every line logged so far is in the file."""
+        self._lines.flush()
+
+    def close(self) -> None:
+        with self.lock or nullcontext():
+            self._lines.end()
+            with self._file_lock:
+                super().close()
 
     def _leave_lost(self) -> None:
         """Close the file when it is no longer at its path."""
@@ -369,17 +413,18 @@ class _ProcessLogFile(logging.FileHandler):
 
     def _start(self) -> bool:
         """Make the file; say once on stderr when that is refused."""
-        if self._refused:
-            return False
-        self._follow()
-        try:
-            os.makedirs(os.path.dirname(self.baseFilename), exist_ok=True)
-            self.stream = self._open()
-        except OSError as exc:
-            self._refused = True
-            _note_file_logging_off(exc)
-            return False
-        return True
+        with self._file_lock:
+            if self._refused or self.stream is not None:
+                return not self._refused
+            self._follow()
+            try:
+                os.makedirs(os.path.dirname(self.baseFilename), exist_ok=True)
+                self.stream = self._open()
+            except OSError as exc:
+                self._refused = True
+                _note_file_logging_off(exc)
+                return False
+            return True
 
     def _follow(self) -> None:
         if not self._fits(Path(self.baseFilename)):

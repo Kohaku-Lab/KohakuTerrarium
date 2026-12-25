@@ -1,5 +1,5 @@
 <template>
-  <div :draggable="!editingName" class="group flex items-center gap-2 px-3 py-1.5 hover:bg-warm-300/50 dark:hover:bg-warm-700/50 cursor-pointer" :class="{ 'opacity-70': resuming }" @click="onRowClick" @contextmenu.prevent="openMenu(contextMenuAnchor($event))">
+  <div :draggable="!editingName" class="rail-item group flex items-center gap-2 px-3 py-1.5 hover:bg-warm-300/50 dark:hover:bg-warm-700/50 cursor-pointer" :class="{ 'opacity-70': resuming }" @click="onRowClick" @contextmenu.prevent="openMenu(contextMenuAnchor($event))">
     <!-- Status dot -->
     <LookPair v-if="faces.length" :creatures="faces" class="[--look-under:var(--kt-shell-rail)] dark:[--look-under:#272421]"><span class="w-2 h-2 rounded-full shrink-0" :class="statusDot" :data-test="instance.is_live ? 'project-session-running' : undefined" /></LookPair>
     <span v-else class="w-2 h-2 rounded-full shrink-0" :class="statusDot" :data-test="instance.is_live ? 'project-session-running' : undefined" />
@@ -8,8 +8,9 @@
       <button type="button" class="block w-full min-w-0 text-left disabled:cursor-wait" :title="shownName" :disabled="resuming" @click.stop="onRowClick">
         <InlineName :defer-click="!instance.is_live" class="block kt-text-body truncate text-warm-800 dark:text-warm-200" :value="shownName" :disabled="!sessionTitle.canRename.value" :rename="sessionTitle.rename" @activate="onRowClick" @editing="editingName = $event" />
         <span v-if="resuming" class="block truncate kt-text-micro text-warm-500" data-test="rail-resuming">{{ resumeLabel(t, instance.saved_name) }}</span>
-        <span v-if="turnState && !asks.length" class="flex items-center gap-2 kt-text-micro" :class="statusColor" data-test="rail-turn">
-          <span class="truncate" :title="turnState === 'outage' ? t('outage.state') : undefined">{{ turnState === "idle" && rested ? rested : t(statusKey) }}</span>
+        <!-- One line: the time wraps out of it when the state needs the room. -->
+        <span v-if="turnState && !asks.length" class="flex flex-wrap gap-x-2 h-[1lh] overflow-hidden kt-text-micro" :class="statusColor" data-test="rail-turn">
+          <span class="max-w-full truncate" :title="turnState === 'outage' ? t('outage.state') : undefined">{{ turnState === "idle" && rested ? rested : t(statusKey) }}</span>
           <span v-if="elapsed" class="shrink-0 tabular-nums" data-test="rail-turn-elapsed">{{ elapsed }}</span>
           <span v-else-if="rested && turnState !== 'idle'" class="shrink-0 text-warm-500" data-test="rail-turn-ended">{{ rested }}</span>
         </span>
@@ -21,13 +22,13 @@
     <span v-if="instance.pwd_change_pending" class="shrink-0 kt-text-micro text-amber-shadow dark:text-amber-light" data-test="project-move-pending">{{ t("projectDrag.pendingBadge") }}</span>
 
     <!-- Surface indicators — Chat / Inspector -->
-    <button class="w-5 h-5 flex items-center justify-center rounded kt-text-caption shrink-0 disabled:cursor-wait" :disabled="resuming" :class="chatOpen ? 'bg-iolite text-white' : 'text-warm-400 hover:text-warm-700 hover:bg-warm-300 dark:hover:bg-warm-700'" :title="chatOpen ? t('shell.rail.closeChat') : t('shell.rail.openChat')" :aria-label="chatOpen ? t('shell.rail.closeChat') : t('shell.rail.openChat')" @click.stop="toggleChat"><span class="i-carbon-chat" /></button>
-    <button class="w-5 h-5 flex items-center justify-center rounded kt-text-caption shrink-0 disabled:cursor-wait" :disabled="resuming" :class="inspectorOpen ? 'bg-iolite text-white' : 'text-warm-400 hover:text-warm-700 hover:bg-warm-300 dark:hover:bg-warm-700'" :title="inspectorOpen ? t('shell.rail.closeInspector') : t('shell.rail.openInspector')" :aria-label="inspectorOpen ? t('shell.rail.closeInspector') : t('shell.rail.openInspector')" @click.stop="toggleInspector"><span class="i-carbon-radar" /></button>
+    <button class="rail-item__surface w-5 h-5 flex items-center justify-center rounded kt-text-caption shrink-0 disabled:cursor-wait" :disabled="resuming" :class="chatOpen ? 'bg-iolite text-white' : 'text-warm-400 hover:text-warm-700 hover:bg-warm-300 dark:hover:bg-warm-700'" :title="chatOpen ? t('shell.rail.closeChat') : t('shell.rail.openChat')" :aria-label="chatOpen ? t('shell.rail.closeChat') : t('shell.rail.openChat')" @click.stop="toggleChat"><span class="i-carbon-chat" /></button>
+    <button class="rail-item__surface w-5 h-5 flex items-center justify-center rounded kt-text-caption shrink-0 disabled:cursor-wait" :disabled="resuming" :class="inspectorOpen ? 'bg-iolite text-white' : 'text-warm-400 hover:text-warm-700 hover:bg-warm-300 dark:hover:bg-warm-700'" :title="inspectorOpen ? t('shell.rail.closeInspector') : t('shell.rail.openInspector')" :aria-label="inspectorOpen ? t('shell.rail.closeInspector') : t('shell.rail.openInspector')" @click.stop="toggleInspector"><span class="i-carbon-radar" /></button>
 
     <button type="button" class="w-5 h-5 flex items-center justify-center shrink-0 rounded text-warm-500 hover:bg-warm-300 dark:hover:bg-warm-700" :title="t('lab.rail.turn.actions')" data-test="rail-session-more" @click.stop="openMenu(buttonMenuAnchor($event))"><span class="i-carbon-overflow-menu-horizontal" /></button>
 
     <Teleport to="body">
-      <RailContextMenu v-if="menuPosition" :name="shownName" :position="menuPosition" :instance="instance" :chat-open="chatOpen" :inspector-open="inspectorOpen" @close="menuPosition = null" @toggle-chat="toggleChat" @toggle-inspector="toggleInspector" @detach="onDetach" @end="endConversation" />
+      <RailContextMenu v-if="menuPosition" :name="shownName" :position="menuPosition" :instance="instance" :chat-open="chatOpen" :inspector-open="inspectorOpen" @close="menuPosition = null" @toggle-chat="toggleChat" @toggle-inspector="toggleInspector" @detach="onDetach" @end="endConversation" @leave="keepOf" />
     </Teleport>
   </div>
 </template>
@@ -50,6 +51,7 @@ import { popOutInstance } from "@/features/shell/popout/useDesktopPopout"
 import { buttonMenuAnchor, contextMenuAnchor } from "@/design/menu/useFloatingMenu"
 import { runActionMenuId } from "@/ext/kinds/actions"
 import { useRailTurn } from "@/features/shell/rail/useRailTurn"
+import { useLeaving } from "@/features/shell/rail/useOpenStudio"
 import { useWaiting } from "@/features/shell/waiting/useWaiting"
 import { asksOf } from "@/features/shell/waiting/asks"
 import { useClusterStore } from "@/features/cluster/store/cluster"
@@ -119,9 +121,19 @@ function runMenuChoice(id) {
       return onDetach()
     case "end":
       return void endConversation()
+    case "make-creature":
+    case "save-team":
+      return void keepOf(id)
     default:
       return void runActionMenuId(id, { id: props.instance.id ?? "", name: props.instance.config_name || "" })
   }
+}
+
+const { saveTeam, makeCreature } = useLeaving()
+
+function keepOf(id) {
+  const { runtime_id: session, creatures } = props.instance
+  return id === "save-team" ? saveTeam(session) : makeCreature(session, creatures[0].creature_id)
 }
 
 async function openMenu(position) {
@@ -209,3 +221,15 @@ async function endConversation() {
   }
 }
 </script>
+
+<style scoped>
+.rail-item {
+  container-type: inline-size;
+}
+/* In a narrow rail their room goes to the name; the row opens the chat, its menu both. */
+@container (max-width: 199px) {
+  .rail-item__surface {
+    display: none;
+  }
+}
+</style>

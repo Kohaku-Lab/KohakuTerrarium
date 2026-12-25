@@ -14,6 +14,8 @@ logger = get_logger(__name__)
 
 # Bytes of a page in a new file. A commit writes every page it touches whole.
 PAGE_SIZE = 4096
+# The same in a session file, where nearly every commit adds a few hundred bytes.
+SESSION_PAGE_SIZE = 1024
 # Where the header of an SQLite file tells its page size; 1 stands for 65536.
 _SIZE_AT = slice(16, 18)
 

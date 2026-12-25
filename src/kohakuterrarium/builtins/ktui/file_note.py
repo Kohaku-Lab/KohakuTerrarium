@@ -31,10 +31,15 @@ LEFT_OUT_SIDE = (
     "{service} refused {n} picture, so the side question goes on without it.",
     "{service} refused {n} pictures, so the side question goes on without them.",
 )
+SOUND_LEFT_OUT = "{service} refused the sound, so the work goes on without it."
 ALONE = (
     "{machine} went on by itself from {since} to {until}: {n} message.",
     "{machine} went on by itself from {since} to {until}: {n} messages.",
 )
+
+LITTLE_ROOM = "{program} gives {model} only {room} tokens of context. KT leaves out what does not fit, so the creature knows less at a time. This gives it more: {setting}"
+LESS_ROOM = "{program} gives {model} only {room} of the {most} tokens of context it can have. KT leaves out what does not fit, so the creature knows less at a time. This gives it more: {setting}"
+AS_TEXT = "{model} takes no tool calls where it runs, so KT has it write them as text. That works less well than with a model that takes them."
 
 
 def _away(note: Mapping[str, Any]) -> Iterator[str]:
@@ -56,6 +61,12 @@ def _answering(note: Mapping[str, Any]) -> Iterator[str]:
     if note.get("waits"):
         yield say("If it finishes, the answer comes when it is back.")
     yield say("{command} answers again here.", command=ANSWER_AGAIN)
+
+
+def _little_room(note: Mapping[str, Any]) -> str:
+    sizes = {"room": f"{note['room']:,}", "most": f"{note['most']:,}"}
+    named = {key: note[key] for key in ("program", "model", "setting")}
+    return say(LESS_ROOM if note["most"] else LITTLE_ROOM, **named, **sizes)
 
 
 def _without_key(note: dict) -> str:
@@ -84,7 +95,9 @@ def _without_key(note: dict) -> str:
 
 def _left_out(note: Mapping[str, Any]) -> Iterator[str]:
     service, reason = note["service"], note.get("said")
-    if note.get("side"):
+    if note.get("sound"):
+        yield say(SOUND_LEFT_OUT, service=service)
+    elif note.get("side"):
         yield many(note["count"], *LEFT_OUT_SIDE, service=service)
     elif agent := note.get("subagent"):
         yield many(note["count"], *LEFT_OUT_BY, service=service, agent=agent)
@@ -177,6 +190,10 @@ def file_note_line(note: Mapping[str, Any]) -> str:
                 say(line, server=note["server"]),
                 said_service_error(note["error"]),
             ]
+        case "little_room":
+            said = [_little_room(note)]
+        case "calls_as_text":
+            said = [say(AS_TEXT, model=note["model"])]
         case "key_missing":
             said = [_without_key(note)]
         case "plugin_failed":

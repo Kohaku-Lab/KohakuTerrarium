@@ -66,7 +66,7 @@ TEXTS: dict[str, str] = {
     "done.creature": "Verbunden. Neue Sitzungen beginnen mit der Kreatur {creature}.",
     "note.small_context": "{model} läuft mit Platz für nur {tokens} Tokens. Am besten arbeitet KT mit 32.000 oder mehr. Bei Ollama OLLAMA_CONTEXT_LENGTH=32768 setzen und neu starten.",
     "note.address": "Die Adresse ist {address}.",
-    "note.no_tools": "{model} kann auf diesem Server keine Werkzeuge aufrufen, eine Kreatur könnte also nur reden. Wähle ein anderes Modell oder starte den Server mit Werkzeugen: llama.cpp mit --jinja, vLLM mit --enable-auto-tool-choice.",
+    "note.no_tools": "{model} nimmt auf diesem Server keine Werkzeugaufrufe an. KT lässt es sie deshalb als Text schreiben, was weniger gut geht. Besser: ein anderes Modell, oder den Server mit Werkzeugen starten: llama.cpp mit --jinja, vLLM mit --enable-auto-tool-choice.",
     # A look at a saved provider
     "look.ok": "{provider} antwortet, Modelle: {count}",
     "look.no_list": "{provider} antwortet, nennt aber seine Modelle nicht. Gib ihre Namen genau so ein, wie er sie schreibt.",

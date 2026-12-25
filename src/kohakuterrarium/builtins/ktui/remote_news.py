@@ -1,5 +1,5 @@
 """The server's change feed (``/ws/changes``): it says at once that the attached session has
-other creatures, channels or models. Without it ktui sees that at its next look.
+other creatures, channels, models or turns. Without it ktui looks on every beat of its own.
 """
 
 import asyncio
@@ -20,7 +20,10 @@ AGAIN_SECONDS = 5.0
 
 
 async def follow_news(session: "RemoteSession") -> None:
-    """Reads the members again whenever the server says so, until it is cancelled."""
+    """Looks at the session whenever the server says so, until it is cancelled.
+
+    ``session.hears`` tells meanwhile whether the server would say so.
+    """
     while True:
         try:
             async with ws_connect(
@@ -31,8 +34,11 @@ async def follow_news(session: "RemoteSession") -> None:
                     if watched != session.session_id:
                         watched = session.session_id
                         await ws.send(json.dumps({"watch": [f"session:{watched}"]}))
-                    if json.loads(await ws.recv()).get("type") == "changed":
-                        await session.spawn(session.follow_members())
+                    told = json.loads(await ws.recv())
+                    kinds = told.get("kinds") or ()
+                    if f"session:{watched}" in kinds:
+                        session.hears = True
+                        await session.spawn(session.look())
         except (
             OSError,
             asyncio.TimeoutError,
@@ -41,4 +47,6 @@ async def follow_news(session: "RemoteSession") -> None:
             ValueError,
         ) as exc:
             logger.debug("no news from the server", error=str(exc))
+        finally:
+            session.hears = False
         await asyncio.sleep(AGAIN_SECONDS)

@@ -209,11 +209,16 @@ def fetch_manifest(settings: AppSettings, *, force_refresh: bool = False) -> dic
     return data
 
 
-def _pick_release(manifest: dict, pinned: str | None) -> dict:
+def _pick_release(manifest: dict, pinned: str | None, plat: str) -> dict:
+    """The pinned release, or the newest one that has files for ``plat``."""
     releases = manifest.get("releases") or []
     if not isinstance(releases, list) or not releases:
         raise FeedError("manifest has no releases")
     if pinned is None:
+        # the macOS files of a release can follow hours after the others
+        for rel in releases:
+            if any(art.get("platform") == plat for art in rel.get("artifacts") or []):
+                return rel
         return releases[0]
     for rel in releases:
         if rel.get("version") == pinned:
@@ -251,7 +256,7 @@ def pick_target(
     manifest: dict, settings: AppSettings, *, platform_tag: str, py_abi_tag: str
 ) -> ReleaseTarget:
     """What the settings ask for in ``manifest``, for a platform and a Python."""
-    release = _pick_release(manifest, settings.pinned_version)
+    release = _pick_release(manifest, settings.pinned_version, platform_tag)
     artifact = _pick_artifact(release, platform_tag, py_abi_tag)
     return ReleaseTarget(
         version=release["version"],
@@ -266,9 +271,10 @@ def pick_target(
 
 
 def newest_version(settings: AppSettings, *, force_refresh: bool = False) -> str:
-    """The version the settings ask for, whatever Python it was built for."""
+    """The version the settings ask for on this system, whatever Python it was built for."""
     manifest = fetch_manifest(settings, force_refresh=force_refresh)
-    return _pick_release(manifest, settings.pinned_version)["version"]
+    release = _pick_release(manifest, settings.pinned_version, current_platform_tag())
+    return release["version"]
 
 
 def list_available_releases(

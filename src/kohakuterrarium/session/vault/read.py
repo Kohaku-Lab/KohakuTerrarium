@@ -4,7 +4,7 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
-from kohakuvault import KVault
+from kohakuterrarium.session.vault.library import KVault
 
 from kohakuterrarium.utils.file.beside import read_start
 from kohakuterrarium.utils.file.share import on_share

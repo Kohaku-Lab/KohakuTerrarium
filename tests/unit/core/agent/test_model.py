@@ -245,7 +245,7 @@ class TestSwitchModel:
         assert before.model == after.model == agent.llm.model
         assert before.selected_variations == {"reasoning": "medium", "context": "500k"}
         assert after.selected_variations == {"reasoning": "high", "context": "500k"}
-        assert ctx.model == "prev"
+        assert ctx.model == agent.llm.model
 
     def test_unknown_profile_raises(self, monkeypatch):
         monkeypatch.setattr(am, "resolve_controller_llm", lambda *a, **k: None)

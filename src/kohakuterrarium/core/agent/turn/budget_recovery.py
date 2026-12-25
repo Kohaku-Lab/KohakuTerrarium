@@ -7,7 +7,11 @@ from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.conversation.slips import AT_END, SLIPS_KEY, slips_after_drop
 from kohakuterrarium.llm.profiles.companies import info
 from kohakuterrarium.llm.profiles.types import model_identity_for
-from kohakuterrarium.llm.recovery.context_repair import ContextRepair
+from kohakuterrarium.llm.recovery.context_repair import (
+    SOUND_PART_TYPES,
+    ContextRepair,
+    refused_types,
+)
 from kohakuterrarium.llm.recovery.errors import drop_last_tool_round, said_words
 from kohakuterrarium.session.file_note import (
     FILE_NOTE,
@@ -91,16 +95,27 @@ def repair_controller(agent: Any, repair: ContextRepair) -> int:
     controller = getattr(agent, "controller", None)
     if controller is None:
         return 0
+    sounds = takes_sounds_out(controller.conversation, repair)
     changed = apply_context_repair(controller.conversation, repair)
     if changed and repair.kind == "strip_media":
         router = getattr(agent, "output_router", None)
         if router is not None:
-            tell_note(router, picture_note(agent.llm, changed, repair.reason))
+            note = left_out_note(agent.llm, changed, repair.reason, sounds=sounds)
+            tell_note(router, note)
     return changed
 
 
-def picture_note(llm: Any, count: int, reason: str) -> dict[str, Any]:
-    """The note that ``llm`` goes on without ``count`` pictures its service refused."""
+def takes_sounds_out(conversation: Conversation, repair: ContextRepair) -> bool:
+    """Whether ``repair`` leaves out sounds of ``conversation`` and not pictures."""
+    messages = conversation.snapshot_messages(preserve_pending_tail=True)
+    return refused_types(messages, repair.reason) == SOUND_PART_TYPES
+
+
+def left_out_note(
+    llm: Any, count: int, reason: str, *, sounds: bool = False
+) -> dict[str, Any]:
+    """The note that ``llm`` goes on without ``count`` pictures, or sounds, its service
+    refused."""
     identity = model_identity_for(llm)
     service = info(identity.provider or identity.provider_name or "").name
     return {
@@ -108,6 +123,7 @@ def picture_note(llm: Any, count: int, reason: str) -> dict[str, Any]:
         "count": count,
         "service": service or type(llm).__name__,
         "said": said_words(reason),
+        **({"sound": True} if sounds else {}),
     }
 
 
@@ -165,7 +181,7 @@ def apply_context_repair(conversation: Conversation, repair: ContextRepair) -> i
 
 def _kept_by_deserializer(part: Any) -> bool:
     """Whether ``Conversation.from_json`` keeps this serialized content part."""
-    return isinstance(part, dict) and part.get("type") in ("text", "image_url")
+    return isinstance(part, dict) and part.get("type") in ("text", "image_url", "file")
 
 
 def _slips_after_deserializer(

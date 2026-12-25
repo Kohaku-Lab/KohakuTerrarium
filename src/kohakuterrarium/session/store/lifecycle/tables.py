@@ -4,8 +4,6 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from kohakuvault import KVault
-
 from kohakuterrarium.session.store.events.path_codec import coded_events, writes_nodes
 from kohakuterrarium.session.store.lifecycle.table_policy import TablePolicy
 from kohakuterrarium.session.store.records.secret_rows import (
@@ -17,7 +15,8 @@ from kohakuterrarium.session.store.records.secret_rows import (
 from kohakuterrarium.session.store.records.storage import ConversationTable
 from kohakuterrarium.session.vault.held import HeldWrites
 from kohakuterrarium.session.vault.lenient import LenientTable
-from kohakuterrarium.session.vault.pages import PAGE_SIZE, ready_share
+from kohakuterrarium.session.vault.library import KVault
+from kohakuterrarium.session.vault.pages import SESSION_PAGE_SIZE, ready_share
 from kohakuterrarium.session.vault.read import open_read_table_or_absent
 from kohakuterrarium.utils.file.share import on_share
 from kohakuterrarium.utils.logging import get_logger
@@ -40,8 +39,9 @@ TABLE_NAMES: tuple[str, ...] = (
 )
 
 
-# What a table refers to is written before it; the rest follows in open order.
-_WRITTEN_FIRST = ("event_paths", "events")
+# What a table refers to is written before it: events name branch paths, and the
+# marks in ``state`` say which conversation is saved. The rest follows in open order.
+_WRITTEN_FIRST = ("event_paths", "events", "conversation", "messages")
 
 
 def _never() -> bool:
@@ -53,7 +53,7 @@ def new_table(path: str, name: str, policy: dict[str, TablePolicy]) -> KVault:
     return KVault(
         path,
         table=name,
-        page_size=PAGE_SIZE,
+        page_size=SESSION_PAGE_SIZE,
         enable_wal=not on_share(path),
         **policy[name].kvault_options(),
     )
@@ -88,9 +88,13 @@ def open_store_tables(
             table.enable_auto_pack()
     if not read_only:
         for name in sorted(TABLE_NAMES, key=lambda name: name not in _WRITTEN_FIRST):
-            table = getattr(store, name)
-            held = writes.table(table, name, buffers=name == "events")
-            setattr(store, name, held)
+            table = writes.table(
+                getattr(store, name),
+                name,
+                buffers=name == "events",
+                leads=name in _WRITTEN_FIRST,
+            )
+            setattr(store, name, table)
     store.meta = SettingsTable(store.meta)
     store.state = WatchedSettingsTable(store.state, store.tell_state)
     store.messages = LenientTable(store.messages)

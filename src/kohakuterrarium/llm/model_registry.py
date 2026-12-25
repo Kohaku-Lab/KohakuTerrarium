@@ -662,6 +662,12 @@ def known_model(model_id: str) -> VendorModel | None:
     return lookup(_cached_or_empty(), model_id)
 
 
+def hears_sounds(model_id: str | None) -> bool:
+    """Whether a model is known to take sounds."""
+    facts = known_model(model_id) if model_id else None
+    return facts is not None and "audio" in facts.input_modalities
+
+
 def sees_pictures(model_id: str | None) -> bool:
     """Whether a model takes pictures; one KohakuTerrarium does not know does."""
     facts = known_model(model_id) if model_id else None

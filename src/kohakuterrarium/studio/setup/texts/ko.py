@@ -66,7 +66,7 @@ TEXTS: dict[str, str] = {
     "done.creature": "연결되었습니다. 새 세션은 {creature} 크리처로 시작합니다.",
     "note.small_context": "{model} 모델이 {tokens} 토큰 공간만으로 실행되고 있습니다. KT는 32,000 이상에서 가장 잘 작동합니다. Ollama라면 OLLAMA_CONTEXT_LENGTH=32768로 설정하고 다시 시작하세요.",
     "note.address": "주소는 {address}입니다.",
-    "note.no_tools": "{model}은(는) 이 서버에서 도구를 호출할 수 없어 크리처가 대화만 할 수 있습니다. 다른 모델을 고르거나 도구를 켜고 서버를 시작하세요. llama.cpp는 --jinja, vLLM은 --enable-auto-tool-choice입니다.",
+    "note.no_tools": "{model}은(는) 이 서버에서 도구 호출을 받지 않아 KT가 호출을 텍스트로 쓰게 하지만, 그만큼 잘 작동하지는 않습니다. 다른 모델을 고르거나 도구를 켜고 서버를 시작하는 편이 좋습니다. llama.cpp는 --jinja, vLLM은 --enable-auto-tool-choice입니다.",
     # A look at a saved provider
     "look.ok": "{provider} 응답함, 모델 수: {count}",
     "look.no_list": "{provider}은(는) 응답하지만 모델 목록을 주지 않습니다. 제공자가 쓰는 그대로 모델 이름을 입력하세요.",

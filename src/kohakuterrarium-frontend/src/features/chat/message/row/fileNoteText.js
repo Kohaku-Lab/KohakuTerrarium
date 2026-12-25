@@ -22,7 +22,8 @@ export function fileNoteText(t, note) {
   if (note.kind === "picture_left_out") {
     const named = { service: note.service, count: note.count, agent: note.subagent }
     const by = note.side ? "Side" : note.subagent ? "By" : ""
-    const left = t(`chat.fileNote.pictureLeftOut${by}`, named)
+    const key = note.sound ? "soundLeftOut" : `pictureLeftOut${by}`
+    const left = t(`chat.fileNote.${key}`, named)
     return [left, refusalReason(t, note)].filter(Boolean).join(" ")
   }
   if (note.kind === "mcp_missing") {
@@ -37,6 +38,14 @@ export function fileNoteText(t, note) {
     const failed = t("chat.fileNote.pluginFailed", { plugin: note.plugin, hook: note.hook })
     return [failed, note.error].join("\n")
   }
+  if (note.kind === "little_room") {
+    const sizes = { room: note.room.toLocaleString(), most: note.most.toLocaleString() }
+    return t(note.most ? "chat.fileNote.lessRoom" : "chat.fileNote.littleRoom", {
+      ...note,
+      ...sizes,
+    })
+  }
+  if (note.kind === "calls_as_text") return t("chat.fileNote.callsAsText", { model: note.model })
   if (note.kind === "folder_gone") return t("chat.fileNote.folderGone", { folder: note.folder })
   if (note.kind === "not_saved") {
     return t("chat.fileNote.notSaved", { error: inPageLanguage(note, "error") })

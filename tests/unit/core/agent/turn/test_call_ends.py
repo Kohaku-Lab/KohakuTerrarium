@@ -16,6 +16,7 @@ from kohakuterrarium.llm.base import NativeToolCall
 from kohakuterrarium.modules.output.router.turn import TurnObserver
 from kohakuterrarium.modules.plugin.base import BasePlugin, PluginBlockError
 from kohakuterrarium.modules.plugin.calls import CallEnd, StopTurn
+from kohakuterrarium.modules.subagent import manager
 from kohakuterrarium.modules.subagent.config import SubAgentConfig
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.session.store import SessionStore
@@ -157,10 +158,10 @@ async def test_every_kind_of_refusal_ends_the_turn_and_not_the_agent(
     agent.output_router.add_secondary(StreamOutput("host", frames))
     if kind == "failed start":
 
-        def refuse(config):
+        def refuse(*_, **__):
             raise ValueError(reason)
 
-        monkeypatch.setattr(agent.subagent_manager, "_resolve_subagent_llm", refuse)
+        monkeypatch.setattr(manager, "resolve_subagent_llm", refuse)
     try:
         async with agent:
             if kind.startswith("turned off"):

@@ -216,11 +216,8 @@ class SubAgentBlock(Collapsible):
         self.start_time = time.monotonic()
         self._tools_container = Vertical(classes="sa-tools")
         self._result_widget = Static("", classes="sa-result")
-        # Unique keys preserve repeated same-name calls; the name index lets legacy
-        # completion events find the first still-running call.
-        self._tool_lines: dict[str, Static] = {}
-        self._tool_counter: int = 0
-        self._tool_name_keys: dict[str, list[str]] = {}
+        # The line of each call that has not ended: its id, its tool and the line.
+        self._open_lines: list[tuple[str, str, Static]] = []
         super().__init__(
             self._tools_container,
             self._result_widget,
@@ -252,17 +249,16 @@ class SubAgentBlock(Collapsible):
                 parts.append(f"  {self.result_summary[:50]}")
             return escape_markup("".join(parts))
 
-    def add_tool_line(self, tool_name: str, args_preview: str = "") -> str:
-        """Add a tool entry and return its update key."""
-        key = f"{tool_name}_{self._tool_counter}"
-        self._tool_counter += 1
+    def add_tool_line(
+        self, tool_name: str, args_preview: str = "", call: str = ""
+    ) -> None:
+        """Add the line of one call."""
         text = f"\u25cb {tool_name}"
         if args_preview:
             text += f"  {_compact_args_preview(args_preview)}"
         line = Static(plain(text), classes="sa-tool-line")
         line._raw_text = text
-        self._tool_lines[key] = line
-        self._tool_name_keys.setdefault(tool_name, []).append(key)
+        self._open_lines.append((call, tool_name, line))
         try:
             self._tools_container.mount(line)
         except Exception as e:
@@ -271,7 +267,6 @@ class SubAgentBlock(Collapsible):
             if not hasattr(self, "_pending_tool_lines"):
                 self._pending_tool_lines = []
             self._pending_tool_lines.append(line)
-        return key
 
     def on_mount(self) -> None:
         """Mount deferred tool lines and apply their state classes."""
@@ -283,20 +278,18 @@ class SubAgentBlock(Collapsible):
             del self._pending_tool_lines
 
     def update_tool_line(
-        self, tool_name: str, done: bool = True, error: bool = False
+        self, tool_name: str, error: bool = False, call: str = ""
     ) -> None:
-        """Complete the first running tool entry with the given name."""
-        keys = self._tool_name_keys.get(tool_name, [])
-        line = None
-        for key in keys:
-            candidate = self._tool_lines.get(key)
-            if candidate and getattr(candidate, "_raw_text", "").startswith("\u25cb "):
-                line = candidate
-                break
-        if not line:
+        """End the line of ``call``; without an id, the first open one of the tool."""
+        wanted, at = (call, 0) if call else (tool_name, 1)
+        found = next((one for one in self._open_lines if one[at] == wanted), None)
+        if found is None:
             return
-        old_text = getattr(line, "_raw_text", "")
-        new_text = old_text.replace("\u25cb ", "\u25cf " if done else "\u2717 ", 1)
+        self._open_lines.remove(found)
+        line = found[2]
+        new_text = line._raw_text.replace(
+            "\u25cb ", "\u2717 " if error else "\u25cf ", 1
+        )
         line._raw_text = new_text
         line.update(plain(new_text))
         cls = "-error" if error else "-done"

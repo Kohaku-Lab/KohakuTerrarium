@@ -66,7 +66,7 @@ TEXTS: dict[str, str] = {
     "done.creature": "接続しました。新しいセッションはクリーチャー {creature} で始まります。",
     "note.small_context": "{model} は {tokens} トークン分の広さしかない状態で動いています。KT には 32,000 以上が向いています。Ollama では OLLAMA_CONTEXT_LENGTH=32768 を設定して再起動してください。",
     "note.address": "アドレスは {address} です。",
-    "note.no_tools": "{model} はこのサーバーではツールを呼び出せないため、クリーチャーは会話しかできません。別のモデルを選ぶか、ツールを有効にしてサーバーを起動してください。llama.cpp は --jinja、vLLM は --enable-auto-tool-choice です。",
+    "note.no_tools": "{model} はこのサーバーではツール呼び出しを受け付けないため、KT は呼び出しをテキストで書かせますが、あまりうまくは動きません。別のモデルを選ぶか、ツールを有効にしてサーバーを起動するのがおすすめです。llama.cpp は --jinja、vLLM は --enable-auto-tool-choice です。",
     # A look at a saved provider
     "look.ok": "{provider} が応答しました。モデル数: {count}",
     "look.no_list": "{provider} は応答しますが、モデルの一覧を出しません。プロバイダーの表記どおりにモデル名を入力してください。",

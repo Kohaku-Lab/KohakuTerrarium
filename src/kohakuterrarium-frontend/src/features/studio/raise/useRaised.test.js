@@ -1,0 +1,89 @@
+import { beforeEach, describe, expect, it, vi } from "vitest"
+import { createPinia, setActivePinia } from "pinia"
+import { flushPromises, mount } from "@vue/test-utils"
+
+import { creatureAPI, raiseAPI } from "@/features/studio/api/api"
+import { useStudioCatalogStore } from "@/features/studio/store/catalog"
+import { useStudioCreatureStore } from "@/features/studio/store/creature"
+import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
+
+import { useRaised } from "./useRaised"
+
+/** The server: the files of one creature, and the state of them that `look` tells. */
+const disk = { description: "", files: "1", moved: "" }
+
+function written(description) {
+  disk.description = description
+  disk.files += "+"
+}
+
+const asked = () => {
+  if (disk.moved) return Promise.resolve({ moved_to: disk.moved })
+  const talk = { exists: false, session_id: "", busy: false, asks: false }
+  return Promise.resolve({ files: disk.files, trial: { ...talk }, keeper: { ...talk } })
+}
+
+async function open(moved = () => {}) {
+  let raised
+  mount({
+    setup() {
+      raised = useRaised(() => "tea", { moved })
+      return () => null
+    },
+  })
+  await raised.reload()
+  await flushPromises()
+  return raised
+}
+
+/** The page looks by itself every two seconds; here at once. */
+async function look(raised) {
+  await raised.look()
+  await flushPromises()
+}
+
+beforeEach(() => {
+  setActivePinia(createPinia())
+  Object.assign(disk, { description: "Brews.", files: "1", moved: "" })
+  vi.spyOn(raiseAPI, "look").mockImplementation(asked)
+  vi.spyOn(creatureAPI, "load").mockImplementation(async () => ({
+    name: "tea",
+    path: "C:\\work\\creatures\\tea",
+    config: { name: "tea", description: disk.description },
+    prompts: {},
+  }))
+  vi.spyOn(useStudioWorkspaceStore(), "refresh").mockResolvedValue()
+  vi.spyOn(useStudioCatalogStore(), "fetchAll").mockResolvedValue()
+})
+
+describe("the page of a creature whose files others change too", () => {
+  it("shows what the keeper wrote", async () => {
+    const raised = await open()
+    written("Brews and tells the time.")
+    await look(raised)
+    expect(useStudioCreatureStore().config.description).toBe("Brews and tells the time.")
+    expect(raised.differs.value).toBe(false)
+  })
+
+  it("keeps what the user typed until they take the files", async () => {
+    const raised = await open()
+    const creature = useStudioCreatureStore()
+    creature.patch("description", "Mine.")
+    written("Theirs.")
+    await look(raised)
+    expect(raised.differs.value).toBe(true)
+    expect(creature.config.description).toBe("Mine.")
+
+    await raised.takeFiles()
+    expect(raised.differs.value).toBe(false)
+    expect(creature.config.description).toBe("Theirs.")
+  })
+
+  it("goes to the new name", async () => {
+    const moved = vi.fn()
+    const raised = await open(moved)
+    disk.moved = "tea-timer"
+    await look(raised)
+    expect(moved.mock.calls).toEqual([["tea-timer"]])
+  })
+})

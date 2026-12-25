@@ -7,7 +7,8 @@
  * leaves or comes back, and when the server is back. Another host or login
  * starts from an empty list. A session deleted
  * elsewhere in the window leaves the list at once, then the list is read
- * again, and one renamed there shows its new name. Older replies are dropped. The session a Gem lives in is left out.
+ * again, and one renamed there shows its new name; what another window did is read
+ * once the server tells of it. Older replies are dropped. The session a Gem lives in is left out.
  */
 
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
@@ -26,6 +27,7 @@ import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { sessionAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 import { SERVER_BACK } from "@/platform/pageVersion/pageVersion"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 export const RECENT_LIMIT = 12
 
@@ -112,6 +114,7 @@ export function useRecentSessions(refreshKey) {
   })
   useListInStep(sessions, () => load())
   useComingBack(rows, load)
+  useServerChanged(["saved_sessions"], load)
   onMounted(() => {
     window.addEventListener(SERVER_BACK, load)
     load()

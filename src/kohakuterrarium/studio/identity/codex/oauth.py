@@ -11,7 +11,6 @@ import time
 import uuid
 from typing import Any
 
-from kohakuterrarium.core.config.words import translated
 from kohakuterrarium.llm.catalog_cache import invalidate_discovery
 from kohakuterrarium.llm.codex.auth import (
     CodexTokens,
@@ -27,7 +26,10 @@ from kohakuterrarium.studio.identity.codex.account import (
     list_reset_credits,
 )
 from kohakuterrarium.utils.config_dir import to_run
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
+
+translated = deferred("kohakuterrarium.core.config.words:translated")
 
 logger = get_logger(__name__)
 

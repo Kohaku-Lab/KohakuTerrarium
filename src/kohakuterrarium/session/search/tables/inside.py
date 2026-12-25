@@ -6,7 +6,6 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-from kohakuvault import TextVault
 
 from kohakuterrarium.session.search.tables import keywords as keyword_table
 from kohakuterrarium.session.search.tables.keywords import KeywordTable
@@ -17,6 +16,7 @@ from kohakuterrarium.session.search.tables.previous import (
 from kohakuterrarium.session.search.tables.state import IndexState
 from kohakuterrarium.session.search.tables.stored_vectors import TABLE as VECTORS
 from kohakuterrarium.session.search.tables.vectors import VectorTable
+from kohakuterrarium.session.vault.library import TextVault
 from kohakuterrarium.session.vault.read import open_read_table_or_absent, read_uri
 
 

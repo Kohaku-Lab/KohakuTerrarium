@@ -87,6 +87,8 @@ const entry = (wrapper, path) =>
   wrapper.findAll("button").find((button) => button.text().includes(path))
 const button = (wrapper, key) =>
   wrapper.findAll("button").find((item) => item.text() === `studio.picker.${key}`)
+/** The button that takes the marked folder; it names that one when there is one. */
+const choose = (wrapper) => button(wrapper, "use") || button(wrapper, "selectHighlighted")
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -124,7 +126,7 @@ describe("DirectoryPickerDialog on another machine", () => {
     await button(wrapper, "up").trigger("click")
     await flushPromises()
     await entry(wrapper, "/worker/old/src").trigger("click")
-    await button(wrapper, "selectHighlighted").trigger("click")
+    await choose(wrapper).trigger("click")
     expect(wrapper.emitted("pick")).toEqual([["/worker/old/src"]])
   })
 
@@ -135,7 +137,7 @@ describe("DirectoryPickerDialog on another machine", () => {
     expect(input.element.value).toBe("/worker/old")
     await input.setValue("/worker/new")
     if (by === "enter") await input.trigger("keydown.enter")
-    else await button(wrapper, "selectHighlighted").trigger("click")
+    else await choose(wrapper).trigger("click")
     expect(wrapper.emitted("pick")).toEqual([["/worker/new"]])
   })
 })
@@ -156,7 +158,7 @@ describe("DirectoryPickerDialog typed path and new folder", () => {
   it("picks a pasted path at once, without the quotes Windows puts around it", async () => {
     const wrapper = await openAt("")
     await at(wrapper, "picker-path-input").setValue('"C:\\work\\my repo"')
-    await button(wrapper, "selectHighlighted").trigger("click")
+    await choose(wrapper).trigger("click")
     await flushPromises()
     expect(wrapper.emitted("pick")).toEqual([["C:\\work\\my repo"]])
   })
@@ -165,7 +167,7 @@ describe("DirectoryPickerDialog typed path and new folder", () => {
     const wrapper = await openAt("C:\\work")
     await at(wrapper, "picker-path").trigger("click")
     await at(wrapper, "picker-path-input").setValue("C:\\gone")
-    await button(wrapper, "selectHighlighted").trigger("click")
+    await choose(wrapper).trigger("click")
     await flushPromises()
     expect(wrapper.emitted("pick")).toBeUndefined()
     expect(wrapper.text()).toContain("No such folder")
@@ -182,7 +184,7 @@ describe("DirectoryPickerDialog typed path and new folder", () => {
     await at(wrapper, "picker-make-folder").trigger("click")
     await flushPromises()
     expect(makeFolder).toHaveBeenCalledExactlyOnceWith(made)
-    await button(wrapper, "selectHighlighted").trigger("click")
+    await choose(wrapper).trigger("click")
     await flushPromises()
     expect(wrapper.emitted("pick")).toEqual([[made]])
   })
@@ -316,7 +318,7 @@ describe("DirectoryPickerDialog while a listing is slow", () => {
       await settle(held["X:\\"][0], late)
       expect(entry(wrapper, "C:\\work")).toBeTruthy()
       expect(wrapper.text()).not.toContain("X:")
-      await button(wrapper, "selectHighlighted").trigger("click")
+      await choose(wrapper).trigger("click")
       expect(wrapper.emitted("pick")).toEqual([["C:\\"]])
     }
   })
@@ -344,10 +346,10 @@ describe("DirectoryPickerDialog while a listing is slow", () => {
   it("offers no folder while another one is being opened", async () => {
     const held = holdListings()
     const wrapper = await openFolder(held, "C:\\work", "C:\\work\\a")
-    expect(button(wrapper, "selectHighlighted").element.disabled).toBe(false)
+    expect(choose(wrapper).element.disabled).toBe(false)
 
     await button(wrapper, "roots").trigger("click")
-    expect(button(wrapper, "selectHighlighted").element.disabled).toBe(true)
+    expect(choose(wrapper).element.disabled).toBe(true)
   })
 
   it("selects the current folder again when the highlighted folder is clicked again", async () => {
@@ -359,8 +361,8 @@ describe("DirectoryPickerDialog while a listing is slow", () => {
     await entry(wrapper, "C:\\work\\a").trigger("click")
     expect(entry(wrapper, "C:\\work\\a").classes()).not.toContain("border-iolite")
     expect(entry(wrapper, "C:\\work\\b").classes()).not.toContain("border-iolite")
-    expect(button(wrapper, "selectHighlighted").element.disabled).toBe(false)
-    await button(wrapper, "selectHighlighted").trigger("click")
+    expect(choose(wrapper).element.disabled).toBe(false)
+    await choose(wrapper).trigger("click")
     expect(wrapper.emitted("pick")).toEqual([["C:\\work"]])
   })
 
@@ -398,8 +400,8 @@ describe("DirectoryPickerDialog while a listing is slow", () => {
     expect(wrapper.emitted("pick")).toBeUndefined()
 
     await entry(wrapper, "C:\\work\\b").trigger("click")
-    expect(button(wrapper, "selectHighlighted").element.disabled).toBe(false)
-    await button(wrapper, "selectHighlighted").trigger("click")
+    expect(choose(wrapper).element.disabled).toBe(false)
+    await choose(wrapper).trigger("click")
     expect(wrapper.emitted("pick")).toEqual([["C:\\work\\b"]])
   })
 
@@ -411,8 +413,8 @@ describe("DirectoryPickerDialog while a listing is slow", () => {
     await settle(held["C:\\work\\a"][0], new Error("Permission denied"))
 
     expect(wrapper.text()).toContain("Permission denied")
-    expect(button(wrapper, "selectHighlighted").element.disabled).toBe(false)
-    await button(wrapper, "selectHighlighted").trigger("click")
+    expect(choose(wrapper).element.disabled).toBe(false)
+    await choose(wrapper).trigger("click")
     expect(wrapper.emitted("pick")).toEqual([["C:\\work"]])
   })
 

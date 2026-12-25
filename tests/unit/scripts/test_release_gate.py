@@ -1,4 +1,4 @@
-"""Nothing is published before every build of the release has succeeded."""
+"""Nothing is published before the builds it needs have succeeded, and only macOS waits for a Mac."""
 
 import re
 from pathlib import Path
@@ -27,6 +27,13 @@ PUBLISHERS = {
     "publish-package-indexes",
     "publish-winget",
 }
+MAC_BUILDS = {
+    "build-macos-release-tree",
+    "build-macos-terminal-runtime",
+    "build-macos-desktop",
+    "build-macos-portable",
+}
+MAC_PUBLISHERS = {"publish-macos", "publish-macos-manifests", "publish-homebrew"}
 DRY_RUN_CHECKS = {"check-homebrew"}
 
 
@@ -38,7 +45,31 @@ def _needs(name: str) -> set[str]:
 
 def test_every_job_is_a_known_build_or_publisher():
     known = {"meta", "release-ready"} | BUILDS | PUBLISHERS | DRY_RUN_CHECKS
-    assert set(JOBS) == known
+    assert set(JOBS) == known | MAC_BUILDS | MAC_PUBLISHERS
+
+
+def _runners(job: dict) -> set[str]:
+    cells = job.get("strategy", {}).get("matrix", {}).get("include", [])
+    return {job.get("runs-on", "")} | {cell.get("os", "") for cell in cells}
+
+
+def test_only_the_macos_files_wait_for_a_mac():
+    """GitHub can be out of Macs for hours, which would hold every system back."""
+    on_a_mac = {
+        name
+        for name, job in JOBS.items()
+        if any(runner.startswith("macos") for runner in _runners(job))
+    }
+    assert on_a_mac == MAC_BUILDS | DRY_RUN_CHECKS
+    waiting = {name for name in JOBS if _needs(name) & on_a_mac}
+    assert waiting <= MAC_BUILDS | MAC_PUBLISHERS | DRY_RUN_CHECKS
+
+
+@pytest.mark.parametrize("publisher", sorted(MAC_PUBLISHERS))
+def test_the_macos_files_join_a_release_that_is_out(publisher):
+    assert MAC_BUILDS | {"github-release", "publish-channel-manifests"} <= _needs(
+        publisher
+    )
 
 
 @pytest.mark.parametrize("check", sorted(DRY_RUN_CHECKS))
@@ -47,7 +78,7 @@ def test_a_check_of_the_dry_run_holds_no_release_up(check):
     assert not any(check in _needs(job) for job in JOBS)
 
 
-@pytest.mark.parametrize("publisher", sorted(PUBLISHERS))
+@pytest.mark.parametrize("publisher", sorted(PUBLISHERS | MAC_PUBLISHERS))
 def test_publisher_waits_for_every_build_and_the_yes_to_publish(publisher):
     assert BUILDS <= _needs(publisher)
     condition = JOBS[publisher]["if"]
@@ -102,9 +133,9 @@ def test_a_tag_starts_one_workflow_which_alone_makes_the_release():
     ] == ["release.yml"]
 
 
-@pytest.mark.parametrize("build", sorted(BUILDS))
+@pytest.mark.parametrize("build", sorted(BUILDS | MAC_BUILDS))
 def test_builds_do_not_wait_for_publishers(build):
-    assert not _needs(build) & PUBLISHERS
+    assert not _needs(build) & (PUBLISHERS | MAC_PUBLISHERS)
 
 
 def test_the_package_lists_start_no_build_of_the_site():

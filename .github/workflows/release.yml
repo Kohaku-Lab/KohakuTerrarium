@@ -239,16 +239,12 @@ jobs:
             py: "3.13"
             abi: cp313
             plat: linux-arm64
-          - os: macos-latest
-            py: "3.13"
-            abi: cp313
-            plat: macos-arm64
           - os: windows-latest
             py: "3.13"
             abi: cp313
             plat: win-x64
     runs-on: ${{ matrix.os }}
-    steps:
+    steps: &release-tree-steps
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.meta.outputs.ref }}
@@ -336,10 +332,9 @@ jobs:
         include:
           - { os: ubuntu-22.04, plat: linux-x64 }
           - { os: ubuntu-22.04-arm, plat: linux-arm64 }
-          - { os: macos-latest, plat: macos-arm64 }
           - { os: windows-latest, plat: win-x64 }
     runs-on: ${{ matrix.os }}
-    steps:
+    steps: &terminal-runtime-steps
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.meta.outputs.ref }}
@@ -359,12 +354,13 @@ jobs:
 
   # ── Gate: every build the release needs ────────────────────────────
   # Every publishing job needs this one, so a build that failed or got no
-  # runner leaves nothing published.
+  # runner leaves nothing published. The macOS builds are not among them: see
+  # the last section of this file.
   release-ready:
     needs: [meta, build-wheel, build-release-tree, build-terminal-runtime, build-desktop-tauri, build-linux-packages, build-portable, package-indexes]
     runs-on: ubuntu-latest
     steps:
-      - run: echo "every platform of ${VERSION} is built" | tee -a "$GITHUB_STEP_SUMMARY"
+      - run: echo "every platform of ${VERSION} but macOS is built" | tee -a "$GITHUB_STEP_SUMMARY"
         env:
           VERSION: ${{ needs.meta.outputs.version }}
 
@@ -374,7 +370,9 @@ jobs:
     if: needs.meta.outputs.publish == 'true'
     needs: [meta, release-ready, build-docker, github-release]
     runs-on: ubuntu-latest
-    steps:
+    env:
+      PLATFORMS: "{linux,win}"
+    steps: &channel-manifest-steps
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.meta.outputs.ref }}
@@ -391,7 +389,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: tarballs
-          pattern: release-tree-*
+          pattern: release-tree-${{ env.PLATFORMS }}-*
           merge-multiple: true
 
       - name: Flatten artifacts
@@ -433,6 +431,7 @@ jobs:
         with:
           name: channel-manifest
           path: ${{ needs.meta.outputs.channel }}.json
+          overwrite: true
 
       - name: Publish manifest to manifests-<channel> release
         # Overwrites the asset on the fixed-tag release so the launcher's
@@ -457,18 +456,24 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: terminal-runtime
-          pattern: terminal-runtime-*
+          pattern: terminal-runtime-${{ env.PLATFORMS }}-*
           merge-multiple: true
 
       - name: Publish the one-line installers and terminal runtimes
         # Fixed URLs: .../releases/download/manifests-<channel>/install.sh (or .ps1) and the
-        # kt-runtime-<platform> archives they fetch, overwritten by every release.
+        # kt-runtime-<platform> archives they fetch, overwritten by every release that is
+        # the newest of its channel.
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
         run: |
-          tag="manifests-${{ needs.meta.outputs.channel }}"
-          gh release upload "${tag}" \
+          channel="${{ needs.meta.outputs.channel }}"
+          newest=$(jq -r '.releases[0].version' "${channel}.json")
+          if [ "${newest}" != "${{ needs.meta.outputs.version }}" ]; then
+            echo "${newest} is newer: its installers stay"
+            exit 0
+          fi
+          gh release upload "manifests-${channel}" \
             packaging/terminal/install.sh packaging/terminal/install.ps1 \
             terminal-runtime/kt-runtime-* \
             --clobber \
@@ -487,10 +492,6 @@ jobs:
             platform: windows
             plat_tag: win-x64
             abi: cp313
-          - os: macos-latest
-            platform: macos
-            plat_tag: macos-arm64
-            abi: cp313
           - os: ubuntu-22.04
             platform: linux
             plat_tag: linux-x64
@@ -500,7 +501,7 @@ jobs:
             plat_tag: linux-arm64
             abi: cp313
     runs-on: ${{ matrix.os }}
-    steps:
+    steps: &desktop-steps
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.meta.outputs.ref }}
@@ -799,7 +800,7 @@ jobs:
           name: unsigned-linux-packages-${{ matrix.arch }}
           path: dist/linux/
 
-  # ── `kt` for winget and Homebrew ───────────────────────────────────
+  # ── `kt` for winget (Homebrew: build-macos-portable) ───────────────
   build-portable:
     needs: [meta, build-release-tree, build-terminal-runtime]
     strategy:
@@ -807,9 +808,8 @@ jobs:
       matrix:
         include:
           - { os: windows-latest, plat: win-x64, runtime: kt-runtime-win-x64.zip }
-          - { os: macos-latest, plat: macos-arm64, runtime: kt-runtime-macos-arm64.tar.gz }
     runs-on: ${{ matrix.os }}
-    steps:
+    steps: &portable-steps
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.meta.outputs.ref }}
@@ -882,13 +882,11 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: assets
-          pattern: portable-*
-          merge-multiple: true
+          name: portable-win-x64
       - uses: actions/download-artifact@v4
         with:
           path: assets
-          pattern: desktop-tauri-*
-          merge-multiple: true
+          name: desktop-tauri-win-x64
 
       - name: Install the tools
         run: |
@@ -952,13 +950,11 @@ jobs:
             --index out/package-index --keyring "${KEYRING_FILE}" --key "${KEY}"
           echo "sha=${sha}" >> "$GITHUB_OUTPUT"
 
-      - name: Write the Homebrew tap and the winget manifests
+      - name: Write the winget manifests
         run: |
-          base="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}"
-          python packaging/homebrew/write_tap.py --version "${VERSION}" \
-            --assets assets --base-url "${base}" --out out/homebrew-tap
           python packaging/winget/write_manifests.py --version "${VERSION}" \
-            --assets assets --base-url "${base}" --out out/winget \
+            --assets assets --out out/winget \
+            --base-url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}" \
             --notes-url "https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}"
 
       - name: Install, run and remove the packages in fresh systems (dry run)
@@ -975,26 +971,6 @@ jobs:
         with:
           name: package-indexes
           path: out/
-
-  # What only a Mac can show: the formula and the cask, from a server on the runner.
-  check-homebrew:
-    if: needs.meta.outputs.publish != 'true'
-    needs: [meta, package-indexes]
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ needs.meta.outputs.ref }}
-      - uses: actions/download-artifact@v4
-        with:
-          name: portable-macos-arm64
-          path: assets
-      - uses: actions/download-artifact@v4
-        with:
-          name: desktop-tauri-macos-arm64
-          path: assets
-      - name: Install, run and remove both
-        run: bash packaging/homebrew/check_on_mac.sh assets "${{ needs.meta.outputs.version }}"
 
   # ── Docker images ──────────────────────────────────────────────────
   # Built and pushed in one step, so this runs before the other publishing
@@ -1126,15 +1102,15 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: all-artifacts
-          pattern: release-tree-*
+          pattern: release-tree-{linux,win}-*
       - uses: actions/download-artifact@v4
         with:
           path: all-artifacts
-          pattern: desktop-*
+          pattern: desktop-tauri-{linux,win}-*
       - uses: actions/download-artifact@v4
         with:
           path: all-artifacts
-          pattern: portable-*
+          pattern: portable-win-*
       - uses: actions/download-artifact@v4
         with:
           path: all-artifacts/linux-packages
@@ -1149,7 +1125,7 @@ jobs:
           find all-artifacts/release-tree-* -type f -exec cp {} release/ \;
           # Desktop installers
           find all-artifacts/desktop-* -type f -exec cp {} release/ \;
-          # Packages for apt, dnf, winget and Homebrew
+          # Packages for apt, dnf and winget
           find all-artifacts/linux-packages all-artifacts/portable-* -type f -exec cp {} release/ \;
           # The shell's updater reads this from the latest stable release; a
           # nightly carries one too so the signed path can be tried against it.
@@ -1252,15 +1228,13 @@ jobs:
           done
 
   # ── Tell the package managers, once the files they fetch are there ──
-  # Each step does nothing without its secret. Homebrew and winget get stable
-  # releases only.
+  # Each does nothing without its secret. winget gets stable releases only.
   publish-package-indexes:
     if: needs.meta.outputs.publish == 'true'
     needs: [meta, package-indexes, github-release]
     runs-on: ubuntu-latest
     env:
       TITLE: ${{ needs.meta.outputs.title }}
-      STABLE: ${{ needs.meta.outputs.channel == 'stable' && needs.meta.outputs.prerelease == 'false' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -1287,27 +1261,6 @@ jobs:
           git commit -q -m "[CF-Pages-Skip] ${TITLE}"
           git push "--force-with-lease=package-index:${BEFORE}" \
             "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" package-index
-
-      - name: Update the Homebrew tap
-        env:
-          HOMEBREW_TAP_DEPLOY_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
-        run: |
-          if [ "${STABLE}" != "true" ] || [ -z "${HOMEBREW_TAP_DEPLOY_KEY}" ]; then
-            echo "Homebrew: nothing to do (stable: ${STABLE}, or no HOMEBREW_TAP_DEPLOY_KEY)"
-            exit 0
-          fi
-          umask 077
-          printf '%s\n' "${HOMEBREW_TAP_DEPLOY_KEY}" > "${RUNNER_TEMP}/tap-key"
-          export GIT_SSH_COMMAND="ssh -i ${RUNNER_TEMP}/tap-key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
-          git clone --depth 1 git@github.com:Kohaku-Lab/homebrew-tap.git tap
-          cp -r out/homebrew-tap/. tap/
-          cd tap
-          git add -A
-          git diff --cached --quiet && exit 0
-          git -c user.name="github-actions[bot]" \
-            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            commit -q -m "KohakuTerrarium ${TITLE}"
-          git push origin HEAD
 
   publish-winget:
     if: needs.meta.outputs.publish == 'true' && needs.meta.outputs.channel == 'stable' && needs.meta.outputs.prerelease == 'false'
@@ -1346,3 +1299,200 @@ jobs:
       sign: true
       release_tag: ${{ needs.meta.outputs.tag }}
     secrets: inherit
+
+  # ── macOS: the same steps in jobs of their own ─────────────────────
+  # GitHub can be out of Macs for hours, so nothing above waits for these jobs. The
+  # release goes out without the macOS files, and they follow by themselves: a job
+  # that got no Mac is started again by rerun-lost-jobs.yml. A macOS build that fails
+  # adds nothing to the release.
+  build-macos-release-tree:
+    needs: [meta, build-wheel]
+    strategy:
+      matrix:
+        include:
+          - { os: macos-latest, py: "3.13", abi: cp313, plat: macos-arm64 }
+    runs-on: ${{ matrix.os }}
+    steps: *release-tree-steps
+
+  build-macos-terminal-runtime:
+    needs: [meta]
+    strategy:
+      matrix:
+        include:
+          - { os: macos-latest, plat: macos-arm64 }
+    runs-on: ${{ matrix.os }}
+    steps: *terminal-runtime-steps
+
+  build-macos-desktop:
+    needs: [meta, build-macos-release-tree]
+    strategy:
+      matrix:
+        include:
+          - { os: macos-latest, platform: macos, plat_tag: macos-arm64, abi: cp313 }
+    runs-on: ${{ matrix.os }}
+    steps: *desktop-steps
+
+  build-macos-portable:
+    needs: [meta, build-macos-release-tree, build-macos-terminal-runtime]
+    strategy:
+      matrix:
+        include:
+          - { os: macos-latest, plat: macos-arm64, runtime: kt-runtime-macos-arm64.tar.gz }
+    runs-on: ${{ matrix.os }}
+    steps: *portable-steps
+
+  # What only a Mac can show: the formula and the cask, from a server on the runner.
+  check-homebrew:
+    if: needs.meta.outputs.publish != 'true'
+    needs: [meta, build-macos-portable, build-macos-desktop]
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.meta.outputs.ref }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: portable-macos-arm64
+          path: assets
+      - uses: actions/download-artifact@v4
+        with:
+          name: desktop-tauri-macos-arm64
+          path: assets
+      - name: Install, run and remove both
+        run: bash packaging/homebrew/check_on_mac.sh assets "${{ needs.meta.outputs.version }}"
+
+  # Adds the macOS files to the release and to its lists: checksums, the desktop
+  # updater's manifest and, while no newer release is out, the nightly shell manifest.
+  publish-macos:
+    if: needs.meta.outputs.publish == 'true'
+    needs: [meta, build-macos-desktop, build-macos-portable, github-release, publish-channel-manifests]
+    runs-on: ubuntu-latest
+    outputs:
+      newest: ${{ steps.newest.outputs.newest }}
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TAG: ${{ needs.meta.outputs.tag }}
+      VERSION: ${{ needs.meta.outputs.version }}
+      CHANNEL: ${{ needs.meta.outputs.channel }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.meta.outputs.ref }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: files
+          pattern: "{release-tree,desktop-tauri,portable}-macos-*"
+          merge-multiple: true
+      # the updater's manifest names the installers of every system
+      - uses: actions/download-artifact@v4
+        with:
+          path: installers
+          pattern: desktop-tauri-*
+          merge-multiple: true
+
+      - name: Write the lists of the whole release
+        shell: bash
+        run: |
+          mkdir lists
+          if compgen -G "installers/*.sig" > /dev/null; then
+            python packaging/desktop/updater_manifest.py \
+              --version "${VERSION}" \
+              --assets installers \
+              --base-url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}" \
+              --notes-url "https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}" \
+              --out lists/latest.json
+          fi
+          gh release download "${TAG}" -R "${GITHUB_REPOSITORY}" -p SHA256SUMS -D before
+          (cd files && sha256sum *) > new
+          [ ! -f lists/latest.json ] || (cd lists && sha256sum latest.json) >> new
+          awk 'NR == FNR { new[$2]; print; next } !($2 in new)' new before/SHA256SUMS \
+            | sort -k 2 > lists/SHA256SUMS
+          cat lists/SHA256SUMS
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            files/*
+            lists/*
+
+      # the lists name the files, so they come after them
+      - name: Add them to the release
+        shell: bash
+        run: |
+          gh release upload "${TAG}" files/* --clobber -R "${GITHUB_REPOSITORY}"
+          gh release upload "${TAG}" lists/* --clobber -R "${GITHUB_REPOSITORY}"
+
+      - name: Whether this is still the newest release of its channel
+        id: newest
+        shell: bash
+        run: |
+          gh release download "manifests-${CHANNEL}" -R "${GITHUB_REPOSITORY}" -p "${CHANNEL}.json" -D now
+          newest=$(jq -r --arg version "${VERSION}" '.releases[0].version == $version' "now/${CHANNEL}.json")
+          echo "newest=${newest}" | tee -a "$GITHUB_OUTPUT"
+
+      - name: Publish the nightly shell manifest
+        if: needs.meta.outputs.channel == 'nightly' && steps.newest.outputs.newest == 'true' && hashFiles('lists/latest.json') != ''
+        shell: bash
+        run: |
+          cp lists/latest.json shell.json
+          gh release upload manifests-nightly shell.json --clobber -R "${GITHUB_REPOSITORY}"
+
+  # The launcher and the one-line installer read these; a Mac gets the release before
+  # this one until then.
+  publish-macos-manifests:
+    if: needs.meta.outputs.publish == 'true'
+    needs: [meta, build-macos-terminal-runtime, publish-macos]
+    runs-on: ubuntu-latest
+    env:
+      PLATFORMS: "{linux,macos,win}"
+    steps: *channel-manifest-steps
+
+  # The formula and the cask are of macOS files only. Stable releases only.
+  publish-homebrew:
+    if: needs.meta.outputs.publish == 'true' && needs.meta.outputs.channel == 'stable' && needs.meta.outputs.prerelease == 'false' && needs.publish-macos.outputs.newest == 'true'
+    needs: [meta, publish-macos]
+    runs-on: ubuntu-latest
+    env:
+      TITLE: ${{ needs.meta.outputs.title }}
+      TAG: ${{ needs.meta.outputs.tag }}
+      VERSION: ${{ needs.meta.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.meta.outputs.ref }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: portable-macos-arm64
+          path: assets
+      - uses: actions/download-artifact@v4
+        with:
+          name: desktop-tauri-macos-arm64
+          path: assets
+
+      - name: Update the Homebrew tap
+        env:
+          HOMEBREW_TAP_DEPLOY_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
+        run: |
+          if [ -z "${HOMEBREW_TAP_DEPLOY_KEY}" ]; then
+            echo "Homebrew: nothing to do, no HOMEBREW_TAP_DEPLOY_KEY" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          umask 077
+          printf '%s\n' "${HOMEBREW_TAP_DEPLOY_KEY}" > "${RUNNER_TEMP}/tap-key"
+          export GIT_SSH_COMMAND="ssh -i ${RUNNER_TEMP}/tap-key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+          git clone --depth 1 git@github.com:Kohaku-Lab/homebrew-tap.git tap
+          python packaging/homebrew/write_tap.py --version "${VERSION}" --assets assets \
+            --base-url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}" --out tap
+          cd tap
+          git add -A
+          git diff --cached --quiet && exit 0
+          git -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "KohakuTerrarium ${TITLE}"
+          git push origin HEAD

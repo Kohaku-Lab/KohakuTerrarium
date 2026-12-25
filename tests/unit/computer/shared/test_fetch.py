@@ -1,7 +1,6 @@
 """Fetching a file whole or not at all, and unpacking archives."""
 
 import hashlib
-import io
 import os
 import stat
 import zipfile
@@ -81,10 +80,31 @@ def test_rights_and_links_are_kept(tmp_path):
         assert (tmp_path / "out/lib/real.so").stat().st_mode & 0o111
 
 
-def test_a_link_that_leads_out_is_refused(tmp_path):
-    archive = _archive(
-        tmp_path / "a.zip", ("lib/x", stat.S_IFLNK | 0o777, "../../secret")
-    )
+LINK = stat.S_IFLNK | 0o777
+
+
+@pytest.mark.parametrize(
+    "entries",
+    [
+        [("lib/x", LINK, "../../secret")],
+        # The link itself lies outside and points in.
+        [("in", stat.S_IFREG, "code"), ("../kept", LINK, "out/in")],
+        # The second link turns what the first one says into a way out.
+        pytest.param(
+            [
+                ("a/r/f", stat.S_IFREG, "code"),
+                ("p/f", stat.S_IFREG, "code"),
+                ("x", LINK, "p/q/r/../../../kept"),
+                ("p/q", LINK, "../a"),
+            ],
+            marks=pytest.mark.skipif(os.name == "nt", reason="needs links to folders"),
+        ),
+    ],
+)
+def test_a_link_that_leads_out_is_refused(tmp_path, entries):
+    kept = tmp_path / "kept"
+    kept.write_text("mine")
+    archive = _archive(tmp_path / "a.zip", *entries)
     with pytest.raises(PlaceUnavailableError, match="leads out"):
         fetch.unpack(archive, tmp_path / "out")
-    assert not io.BytesIO().read()
+    assert kept.read_text() == "mine"

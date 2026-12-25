@@ -19,6 +19,7 @@ import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.session.files import session_key
 from kohakuterrarium.session.readonly.metadata import read_session_meta
+from kohakuterrarium.session.resume.kept import bring_up_to_date
 from kohakuterrarium.session.resume.target import (
     SUCCESSOR_KEY,
     current_file,
@@ -115,6 +116,7 @@ async def restore_row(
             refusal = await asyncio.to_thread(refusal_for, session_dir, target)
             if refusal:
                 raise SessionNotResumableError(refusal)
+        await asyncio.to_thread(bring_up_to_date, target)
         classes = await asyncio.to_thread(read_run_classes, target)
         jobs = await asyncio.to_thread(read_killed_jobs, target)
         inputs = await asyncio.to_thread(read_waiting_inputs, target)
