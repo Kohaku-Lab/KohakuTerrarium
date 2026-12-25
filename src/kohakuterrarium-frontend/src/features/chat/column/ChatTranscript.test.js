@@ -126,7 +126,7 @@ it("draws the buttons of a row under the pointer at once, and of all rows once t
 
 // A move told live and found again in the history must be one line, at its place.
 it("says once, in its place, that the workspace moved: live and after reopening", async () => {
-  const text = "工作目录已从 C:\\old 改为 C:\\new"
+  const text = "The working folder was changed from C:\\old to C:\\new"
   const move = {
     type: "workspace_moved",
     event_id: 4,

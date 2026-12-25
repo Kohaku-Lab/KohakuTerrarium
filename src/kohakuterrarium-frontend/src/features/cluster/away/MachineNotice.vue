@@ -1,5 +1,5 @@
 <template>
-  <div class="kt-v2 kt-tap" :class="strip ? 'machine-strip kt-v2-line kt-v2-panel shrink-0 border-b px-4 py-2' : 'h-full overflow-y-auto flex flex-col px-5 py-6'" role="status" :data-test="strip ? 'machine-strip' : 'machine-notice'">
+  <div class="kt-v2 kt-tap" :class="strip ? 'machine-strip kt-v2-line kt-v2-panel shrink-0 border-b px-4 py-2' : 'h-full overflow-y-auto flex flex-col px-5 py-6'" :data-test="strip ? 'machine-strip' : 'machine-notice'">
     <div class="flex gap-3" :class="strip ? 'items-start' : 'm-auto w-full max-w-2xl flex-col items-center text-center'">
       <span v-if="!strip" class="w-12 h-12 rounded-full bg-warm-500/10 flex items-center justify-center"><span class="kt-text-h2 text-warm-500" :class="icon" /></span>
       <span v-else class="shrink-0 mt-0.5 text-warm-500" :class="icon" />
@@ -11,7 +11,7 @@
         </div>
 
         <p v-if="stopping" class="m-0 flex flex-wrap items-center gap-x-2 gap-y-1 kt-text-body text-warm-700 dark:text-warm-200" :class="strip ? 'basis-60' : 'justify-center'" data-test="machine-stops">
-          {{ t(stopping === "end_session" ? "machine.sessionEnds" : "machine.sessionStops", { machine: machine.nodeId }) }}
+          {{ ending }}
           <button type="button" class="kt-tap-around border-none bg-transparent kt-text-body text-iolite dark:text-iolite-light hover:underline" data-test="machine-keep" @click="keep">{{ t("machine.keep") }}</button>
         </p>
 
@@ -35,7 +35,7 @@
 
 <script setup>
 import { ElMessage } from "element-plus"
-import { computed } from "vue"
+import { computed, onActivated, onDeactivated, watch } from "vue"
 
 import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
 import { useTakeover } from "@/features/cluster/away/useTakeover"
@@ -43,6 +43,7 @@ import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
 import WaitingMessages from "@/features/cluster/away/WaitingMessages.vue"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { say } from "@/platform/announce/say"
 import { useI18n } from "@/platform/i18n/i18n"
 import { sessionAPI } from "@/platform/api/api"
 import { resumeLabel } from "@/platform/api/resumeProgress"
@@ -51,6 +52,7 @@ import { resumeLabel } from "@/platform/api/resumeProgress"
  * An open session whose machine is away or does not answer: which machine it
  * is, and what one can do. A whole page while there is nothing of the session
  * to show, a `strip` over the session otherwise. The conversation as saved can be read.
+ * A screen reader is told the whole of it when it appears, comes back to the screen or changes.
  */
 const props = defineProps({
   machine: { type: Object, required: true }, // {nodeId, since, silent, returning}
@@ -77,6 +79,19 @@ const hint = computed(() => {
 
 const cluster = useClusterStore()
 const stopping = computed(() => cluster.stoppingOf(props.sessionId || props.sessionName))
+
+const ending = computed(() => stopping.value && t(stopping.value === "end_session" ? "machine.sessionEnds" : "machine.sessionStops", { machine: props.machine.nodeId }))
+
+let onScreen = true
+const words = computed(() => [sentence.value, hint.value, ending.value].filter(Boolean).join(" "))
+const tell = () => onScreen && say(words.value)
+watch(words, tell, { immediate: true })
+onDeactivated(() => (onScreen = false))
+onActivated(() => {
+  if (onScreen) return
+  onScreen = true
+  tell()
+})
 
 async function keep() {
   try {

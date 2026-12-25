@@ -17,6 +17,7 @@ from kohakuterrarium.session.building import (
 )
 from kohakuterrarium.session.pearls.record import is_by_others, is_deletion
 from kohakuterrarium.session.repair.mark import SOURCE_KEY
+from kohakuterrarium.session.store.records.allowed import GRANTED
 from kohakuterrarium.session.store.records.artifacts import is_incoming
 from kohakuterrarium.session.store.records.forked import carry_checkpoints
 from kohakuterrarium.session.store.records.plugin_state import stays_when_forked
@@ -41,7 +42,7 @@ from kohakuterrarium.session.store.cut import Cut
 from kohakuterrarium.session.store.events.digest import job_of
 from kohakuterrarium.session.store.identity import CACHE_KEY, new_conversation_id
 from kohakuterrarium.session.given import GIVEN_KEY
-from kohakuterrarium.session.machines.holder import HEARD_BY_KEY, TEAM_KEY
+from kohakuterrarium.session.machines.holder import HEARD_BY_KEY, TEAM_KEY, TOLD_KEY
 from kohakuterrarium.session.run_state import LIFECYCLE_KEY, RUN_PREFIX
 from kohakuterrarium.session.store.joined.names import JOINED_KEY, MANIFEST_KEY
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
@@ -60,8 +61,8 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 # Its format, the file it was converted from, its forks, what a resume made of it, which
-# manager of the whole KT started it or who gave it, its team on other machines and who of it hears its
-# channels, who visits it from outside, what it asks the user, and whether it runs.
+# manager of the whole KT started it or who gave it, its team on other machines, what its machine told
+# of it and who hears its channels, who visits it from outside, what it asks the user, and whether it runs.
 _PARENT_ONLY_META = frozenset(
     {
         "format_version",
@@ -72,6 +73,7 @@ _PARENT_ONLY_META = frozenset(
         GIVEN_KEY,
         "lent_name",
         TEAM_KEY,
+        TOLD_KEY,
         HEARD_BY_KEY,
         GUESTS,
         OPEN_QUESTIONS,
@@ -402,8 +404,10 @@ def _fill_child(
         and not is_checkpoint_key(k)
         and not k.endswith(":branch_view")
         and not stays_when_forked(k)
-        # What waits for its turn waits in the parent, and only that one runs.
+        # What waits for its turn waits in the parent, and only that one runs. A call
+        # that a yes lets run once runs there too.
         and not k.startswith((TYPED_PREFIX, MAIL_PREFIX, RUN_PREFIX))
+        and not k.endswith(GRANTED)
     ]
     _copy_table(source.state, dest.state, keys=state_keys)
     for agent in saved_agents(source):
@@ -442,21 +446,23 @@ def perform_fork(
     mutate: Callable[[dict[str, Any]], dict[str, Any]] | None = None,
     name: str | None = None,
     pending_job_ids: set[str] | None = None,
+    may_be_empty: bool = False,
 ) -> SessionStoreLike:
     """Fork a session through one event, optionally rewriting that event.
 
     The child receives independent metadata, events, state, artifacts, and
     lineage, and the saved conversations up to the fork point, without any Drive
-    commitment. It has its name once it is complete.
+    commitment. It has its name once it is complete. With ``may_be_empty`` 0 stands for
+    the place before the first event.
     """
-    if at_event_id < 1:
+    if at_event_id < (0 if may_be_empty else 1):
         raise ValueError(
             f"at_event_id must be >= 1 (event_ids start at 1, got {at_event_id})"
         )
 
     source.flush()
     in_range, fork_point_event = _collect_copy_range(source, at_event_id)
-    if not in_range:
+    if not in_range and not may_be_empty:
         raise ValueError(
             f"No events found with event_id <= {at_event_id}; refusing to fork"
         )

@@ -227,6 +227,8 @@ useSpokenChat({
   name: () => creatureNameFor(tabKey.value, chat._rootSourceName),
   rows: () => viewport.messages.value || [],
   working: () => streaming.value,
+  waits: () => asked.value,
+  away: () => away.value,
   isChannel: () => Boolean(room.channel.value),
   t: it,
 })

@@ -151,7 +151,8 @@ _of_database: dict[str, UnsavedLogins] = {}
 
 def unsaved_logins(conn: sqlite3.Connection) -> UnsavedLogins:
     """Those of the database that ``conn`` has open."""
-    path = conn.execute("PRAGMA database_list").fetchone()[2]
+    path = getattr(conn, "stands_for", "")
+    path = path or conn.execute("PRAGMA database_list").fetchone()[2]
     return _of_database.setdefault(path, UnsavedLogins())
 
 

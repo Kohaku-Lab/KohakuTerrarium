@@ -494,6 +494,14 @@ class BasePlugin(UIOwnerMixin):
     applies_to: dict[str, list[str]] = {}
     # Renderer ids whose attach or detach changes get_prompt_content.
     prompt_renderers: frozenset[str] = frozenset()
+    # How lists of plugins show it: an entry of its own, not at all (``False``), or the
+    # name of a group of plugins that are one entry with a switch for each.
+    listed: bool | str = True
+    # Its place among the switches of that entry, the lowest first.
+    group_order: int = 0
+    # Where the settings page has what this plugin needs: ``section`` or ``section/card``;
+    # a section that a package adds is ``ext:<package>/<section>``.
+    settings_at: str = ""
     # Names ``<doc_prefix>:<topic>`` that ``info`` resolves through doc_topic.
     doc_prefix: str = ""
 

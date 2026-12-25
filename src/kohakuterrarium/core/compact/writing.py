@@ -1,14 +1,14 @@
 """Have a model write the summary of a compaction, and count what that took."""
 
 import asyncio
-from collections.abc import Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
 from kohakuterrarium.llm.base import BaseLLMProvider
 from kohakuterrarium.llm.create import create_llm_from_profile_name
 from kohakuterrarium.core.compact.carry import carry_over
-from kohakuterrarium.core.compact.idle.from_cache import FromCache
+from kohakuterrarium.core.compact.from_cache import FromCache
 from kohakuterrarium.core.compact.text import (
     EARLIER_SUMMARY_PREFIX,
     pieces_for_summary,
@@ -93,6 +93,16 @@ async def chosen_writer(name: str, answer: int, window: int, own: Any) -> Writer
     return Writer(llm, name, answer, room, own_window, whole)
 
 
+async def chosen_model(configured: str | None, own: Any) -> str:
+    """The model that writes for a creature with the model ``own``, empty for that one.
+
+    ``configured`` is the ``compact_model`` of the creature.
+    """
+    chosen = await compact_model_for(configured)
+    same = chosen.partition("@")[0] == selector_of(own).partition("@")[0]
+    return "" if same else chosen
+
+
 def _count(holder: Any, name: str) -> int:
     value = getattr(holder, name, None)
     return value if type(value) is int and value > 0 else 0
@@ -101,10 +111,19 @@ def _count(holder: Any, name: str) -> int:
 class SummaryWriting:
     """The writing of one summary: by the chosen model, else by the creature's own."""
 
-    def __init__(self, own: Any, answer: int, window: int) -> None:
+    def __init__(
+        self,
+        own: Any,
+        answer: int,
+        window: int,
+        find_behind: Callable[[], Awaitable[FromCache | None]] | None = None,
+    ) -> None:
         self._own = own
         self._answer = answer
         self._window = window
+        # Finds the request behind what the creature's own model has read, if that is
+        # the way for it to write.
+        self._find_behind = find_behind
         # Who wrote it, as a selector and as the API calls it.
         self.name = ""
         self.model = ""
@@ -115,13 +134,6 @@ class SummaryWriting:
         # The chosen one, once it is built, with its provider and API model.
         self._chosen: Any = None
         self._tried = ("", "")
-        # How the creature's own model writes behind the conversation, and the request.
-        self._behind: tuple[FromCache, str] | None = None
-
-    def ask_behind(self, behind: FromCache, asked: str) -> None:
-        """Have the creature's own model write ``asked`` as an answer to what it has
-        read, not from the text."""
-        self._behind = (behind, asked)
 
     async def write(self, text: str, configured: str | None) -> str:
         """The summary of ``text``; ``configured`` is the creature's ``compact_model``.
@@ -130,7 +142,7 @@ class SummaryWriting:
         """
         chosen = ""
         if not isinstance(self._own, demo.DemoProvider):
-            chosen = await compact_model_for(configured)
+            chosen = await chosen_model(configured, self._own)
         if chosen:
             try:
                 return await self._by_chosen(chosen, text)
@@ -145,16 +157,26 @@ class SummaryWriting:
                     model=chosen,
                     error=str(exc),
                 )
-        if self._behind is not None:
-            return await self._from_cache(*self._behind)
+        behind = await self._find_behind() if self._find_behind is not None else None
+        if behind is not None:
+            try:
+                return await self._from_cache(behind)
+            except Exception as exc:
+                if behind.alone:
+                    raise
+                logger.info(
+                    "No summary from the cache; it is written from the text",
+                    model=selector_of(self._own),
+                    error=str(exc),
+                )
         own = own_writer(self._own, self._answer, self._window)
         return await self._by(own, text)
 
-    async def _from_cache(self, behind: FromCache, asked: str) -> str:
+    async def _from_cache(self, behind: FromCache) -> str:
         llm, result = behind.sibling(), ""
         before = getattr(llm, "last_usage", None)
         try:
-            async with closed_after(behind.answer(llm, asked, self._answer)) as answer:
+            async with closed_after(behind.answer(llm, self._answer)) as answer:
                 async for chunk in answer:
                     result += chunk
         finally:
@@ -285,4 +307,10 @@ async def _close(llm: Any) -> None:
         logger.debug("summary model not closed", error=str(exc))
 
 
-__all__ = ["COUNTS", "MAX_SUMMARY_SPLITS", "SummaryWriting", "Writer"]
+__all__ = [
+    "COUNTS",
+    "MAX_SUMMARY_SPLITS",
+    "SummaryWriting",
+    "Writer",
+    "chosen_model",
+]

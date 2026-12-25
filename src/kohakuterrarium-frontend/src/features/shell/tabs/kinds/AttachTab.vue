@@ -48,7 +48,7 @@ import { sessionAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 import { lazyView } from "@/platform/pageVersion/lazyView"
 import { createChangePoller, sessionKind } from "@/platform/ws/serverChanges/poller"
-import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
+import { followKinds, useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 const MachineNotice = lazyView(() => import("@/features/cluster/away/MachineNotice.vue"), { prefetch: false })
 const SessionShellV2 = lazyView(loadSessionShell, { prefetch: false })
@@ -257,10 +257,16 @@ function markVisibleConversationRead() {
   for (const tab of chat.visibleTabs || []) chat.markAttentionRead(tab)
 }
 
-/** Messages may have been typed or taken back on another device meanwhile. */
-function reviewWaiting() {
-  if ((chat.awayMachine || Object.keys(chat.awayByTab).length) && document.visibilityState !== "hidden") void chat._reviewWaiting()
-}
+// Messages and answers for a machine that is away may be given or taken back on another device.
+let stopHeld = null
+watch(
+  () => Boolean(chat.awayMachine || Object.keys(chat.awayByTab).length),
+  (away) => {
+    stopHeld?.()
+    stopHeld = away ? followKinds(["held"], () => void chat._reviewWaiting()) : null
+  },
+  { immediate: true },
+)
 
 watch([isActiveAttachTab, () => chat.activeTab, () => chat.secondTab, () => chat.secondTabShown], markVisibleConversationRead, { immediate: true })
 watchEffect(() => {
@@ -270,7 +276,6 @@ watchEffect(() => {
 onMounted(async () => {
   window.addEventListener("focus", markVisibleConversationRead)
   document.addEventListener("visibilitychange", markVisibleConversationRead)
-  document.addEventListener("visibilitychange", reviewWaiting)
   await loadInstance()
   if (disposed) return
   refreshTimer = createChangePoller(
@@ -289,7 +294,7 @@ onUnmounted(() => {
   disposed = true
   window.removeEventListener("focus", markVisibleConversationRead)
   document.removeEventListener("visibilitychange", markVisibleConversationRead)
-  document.removeEventListener("visibilitychange", reviewWaiting)
+  stopHeld?.()
   if (refreshTimer) {
     refreshTimer.stop()
     refreshTimer = null

@@ -274,7 +274,7 @@ triggers:
     class: WebhookTrigger
 ```
 
-可以用的種類：`timer`、`schedule`（按鐘點，例如 `daily_at: "09:00"`；只要某幾天就加上 `days: [mon, thu]` 或 `days: [5, last]`）、`context`、`channel`、`custom`、`package`。要讓生物自己訂時間，給它 `add_schedule` 工具（見[工具與子代理](#工具與子代理)）。觸發器怎麼運作，見[概念：觸發器](../concepts/modules/trigger.md)。
+可以用的種類：`timer`、`schedule`（按鐘點，例如 `daily_at: "09:00"`；只要某幾天就加上 `days: [mon, thu]` 或 `days: [5, last]`）、`context`、`channel`、`custom`、`package`。要讓生物自己訂時間，給它 `add_schedule` 工具（見[工具與子代理](#工具與子代理)）。已經在執行的生物，可以由 [Gems](gems.md) 或[管理 KT 的 agent](symbionts.md#整個-kt) 訂時間：「每天早上九點告訴我有什麼新的」（`kt_change` 的 `times`）。觸發器怎麼運作，見[概念：觸發器](../concepts/modules/trigger.md)。
 
 ## 啟動觸發器
 

@@ -19,7 +19,15 @@ from kohakuterrarium.api.auth.dependencies import get_current_user
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.file_answer import file_answer
-from kohakuterrarium.api.receiver import GiveRequest, reach_of, receiver_of
+from kohakuterrarium.api.given.receiver import (
+    GiveAnswer,
+    GiveRequest,
+    answer,
+    folders_of,
+    reach_of,
+    receiver_of,
+    tell,
+)
 from kohakuterrarium.api.routes.persistence._executor import (
     run_in_persistence_executor,
 )
@@ -315,21 +323,24 @@ async def give_pearl_copy(
     service: TerrariumService = Depends(get_service),
     folders: SessionFolders = Depends(get_session_folders),
     paths: HostPaths = Depends(get_host_paths),
-) -> dict[str, str]:
+) -> GiveAnswer:
     """Copy the newest version, with what a page keeps, to the pearls of the person ``to``.
 
-    The copy is theirs alone, without the conversation and the earlier versions. The
-    pictures it shows go along, but for those on the machine that ``away`` in the answer
-    names, "" for none. ``to`` is how they write their name; 404 when nobody has it.
+    They are told of it. The copy is theirs alone, without the conversation and the
+    earlier versions, and has the pictures that it shows; ``pictures`` names those it
+    goes without, and ``away`` the machine that has more and is not connected. 404 when
+    nobody is called ``to``.
     """
     path, _ = await _find(folders, session_name)
-    receiver = await receiver_of(request, body.to)
+    person = await receiver_of(body.to)
+    into = await asyncio.to_thread(folders_of, person, user)
     pearl = path, creature, pearl_id
-    away = await give_pearl(
-        service, *pearl, receiver.folder, user.username, reach_of(paths)
+    made = await give_pearl(
+        service, *pearl, into.sessions, user.username, reach_of(paths)
     )
-    await receiver.look()
-    return {"to": receiver.user.username, "away": away}
+    await asyncio.to_thread(tell, person, made, user.username)
+    request.app.state.push.wake(person.id)
+    return answer(person, made)
 
 
 @router.delete(_PEARL)

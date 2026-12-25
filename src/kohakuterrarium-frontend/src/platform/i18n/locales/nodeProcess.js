@@ -6,6 +6,8 @@ export default {
     "node.stoppedUntil":
       "The process that runs your creatures kept ending, so it is stopped. It tries again at {time}. Your sessions are saved.",
     "node.start": "Start again",
+    "node.diskFull":
+      "The disk is full. You can read everything, but nothing new is saved until there is room.",
     "node.restarting": "The process of the creatures ended and is starting again.",
     "node.busy": "The creatures are busy with one long step; messages are read after it.",
     "node.leftOut": "Stays closed, because it was at work each time: {names}",
@@ -30,6 +32,7 @@ export default {
     "node.stoppedUntil":
       "執行生物的程序一再結束，所以先停下，{time} 會再試一次。工作階段都已保存。",
     "node.start": "重新啟動",
+    "node.diskFull": "磁碟滿了。原有的內容都能看，但清出空間之前無法儲存新的內容。",
     "node.restarting": "執行生物的程序結束了，正在重新啟動。",
     "node.busy": "生物正在做一個很長的步驟，做完才會讀訊息。",
     "node.leftOut": "每次結束時它都在工作，所以保持關閉：{names}",
@@ -52,6 +55,7 @@ export default {
     "node.stopped": "运行生物的进程一再结束，现在停下来等你。会话都已保存。",
     "node.stoppedUntil": "运行生物的进程一再结束，所以先停下，{time} 会再试一次。会话都已保存。",
     "node.start": "重新启动",
+    "node.diskFull": "磁盘满了。原有的内容都能看，但清出空间之前无法保存新的内容。",
     "node.restarting": "运行生物的进程结束了，正在重新启动。",
     "node.busy": "生物正在做一个很长的步骤，做完才会读消息。",
     "node.leftOut": "每次结束时它都在工作，所以保持关闭：{names}",
@@ -76,6 +80,8 @@ export default {
     "node.stoppedUntil":
       "クリーチャーを動かすプロセスが何度も終了したため、停止しています。{time} にもう一度試します。セッションは保存されています。",
     "node.start": "もう一度起動",
+    "node.diskFull":
+      "ディスクがいっぱいです。これまでの内容は見られますが、空きができるまで新しい内容は保存されません。",
     "node.restarting": "クリーチャーのプロセスが終了し、再起動しています。",
     "node.busy": "クリーチャーは長い処理の途中です。終わってからメッセージを読みます。",
     "node.leftOut": "終了のたびに作業中だったため、閉じたままです：{names}",
@@ -83,8 +89,7 @@ export default {
     "node.goOnAsk": "途切れたところから続けますか？",
     "node.goOn": "続ける",
     "node.goingOn": "クリーチャーが続きを始めます",
-    "settings.node.title":
-      "専用のプロセスで動かすと、クリーチャーが落ちたり固まったりしてもこのページは影響を受けません。クリーチャーは自動で戻り、途切れたターンは続けるかどうかの指示を待ちます。",
+    "settings.node.title": "クリーチャーを動かす場所",
     "settings.node.hint":
       "専用のプロセスで動かすと、クリーチャーが落ちたり固まったりしてもこのページは影響を受けません。自動で戻り、途切れたターンはあなたを待ちます。",
     "settings.node.same": "サーバーの中",
@@ -102,6 +107,8 @@ export default {
     "node.stoppedUntil":
       "크리처를 실행하는 프로세스가 계속 종료되어 멈춰 있습니다. {time}에 다시 시도합니다. 세션은 저장되어 있습니다.",
     "node.start": "다시 시작",
+    "node.diskFull":
+      "디스크가 가득 찼습니다. 기존 내용은 볼 수 있지만, 공간이 생길 때까지 새 내용은 저장되지 않습니다.",
     "node.restarting": "크리처 프로세스가 종료되어 다시 시작하는 중입니다.",
     "node.busy": "크리처가 긴 작업을 하는 중입니다. 끝난 뒤에 메시지를 읽습니다.",
     "node.leftOut": "종료될 때마다 작업 중이어서 닫힌 채로 둡니다: {names}",
@@ -127,6 +134,8 @@ export default {
     "node.stoppedUntil":
       "Der Prozess, in dem deine Kreaturen laufen, endete immer wieder und ist jetzt angehalten. Neuer Versuch um {time}. Deine Sitzungen sind gespeichert.",
     "node.start": "Neu starten",
+    "node.diskFull":
+      "Die Festplatte ist voll. Alles Vorhandene lässt sich lesen, aber Neues wird erst gespeichert, wenn wieder Platz ist.",
     "node.restarting": "Der Prozess der Kreaturen hat sich beendet und startet neu.",
     "node.busy":
       "Die Kreaturen sind mit einem langen Schritt beschäftigt; Nachrichten lesen sie danach.",

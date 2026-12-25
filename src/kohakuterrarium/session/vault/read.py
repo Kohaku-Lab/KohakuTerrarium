@@ -5,8 +5,9 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.session.vault.library import KVault
-
 from kohakuterrarium.utils.file.beside import read_start
+from kohakuterrarium.utils.file.computer import unreadable_for_room
+from kohakuterrarium.utils.file.room import is_open_now, still_uri
 from kohakuterrarium.utils.file.share import on_share
 
 _MISSING_TABLE = "no such table"
@@ -90,8 +91,9 @@ def read_uri(path: Path, snapshot: bool = True) -> str:
     Tables that are to be made by opening them cannot be opened so. ``snapshot`` is
     as in :func:`open_read_table`.
     """
-    mode = "immutable=1" if is_snapshot_target(path, snapshot) else "mode=ro"
-    return f"{path.absolute().as_uri()}?{mode}"
+    if is_snapshot_target(path, snapshot):
+        return still_uri(path)
+    return f"{path.absolute().as_uri()}?mode=ro"
 
 
 def has_wal(path: str | Path) -> bool:
@@ -107,9 +109,19 @@ def is_snapshot_target(path: Path, snapshot: bool) -> bool:
 
     Without a write-ahead log, as on a share, nothing tells that somebody writes.
     """
-    if not snapshot or wal_path(path).exists():
+    if not snapshot or is_open_now(path):
         return False
     return not on_share(path) or has_wal(path)
+
+
+def uri_for_full_disk(error: BaseException, path: Path) -> str:
+    """Names ``path`` so that it opens although its disk is full.
+
+    Empty when that is not what ``error`` says, or somebody has the file open.
+    """
+    if is_open_now(path) or not unreadable_for_room(error, path.parent):
+        return ""
+    return still_uri(path)
 
 
 def open_read_table(
@@ -117,14 +129,14 @@ def open_read_table(
 ) -> KVault | None:
     """Open ``table`` read-only with auto-pack; ``None`` when the table is absent.
 
-    ``snapshot`` reads of a file without ``-wal`` open immutable: no sidecars,
+    ``snapshot`` reads of a file that nobody has open open it immutable: no sidecars,
     but a writer that starts afterwards is not observed, so they suit
     request-scoped reads only. Otherwise the open shares the WAL and sees every
     committed row; on a checkpointed file it leaves ``-wal``/``-shm`` behind.
     An ``Exception`` raised here leaves no handle open.
     """
     if is_snapshot_target(path, snapshot):
-        target = path.absolute().as_uri() + "?immutable=1"
+        target = still_uri(path)
     else:
         target = str(path)
     try:
@@ -132,7 +144,10 @@ def open_read_table(
     except Exception as exc:
         if _MISSING_TABLE in str(exc):
             return None
-        raise
+        still = uri_for_full_disk(exc, path)
+        if not still or still == target:
+            raise
+        return open_read_table(path, table, snapshot=True, **options)
     try:
         vault.enable_auto_pack()
     except Exception:

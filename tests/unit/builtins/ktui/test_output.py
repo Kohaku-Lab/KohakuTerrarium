@@ -19,7 +19,9 @@ def _shell():
         app=SimpleNamespace(batch=nullcontext),
         chrome=SimpleNamespace(chatting=True),
         refresh=lambda: None,
-        interactions=SimpleNamespace(hold=lambda *args: None),
+        interactions=SimpleNamespace(
+            hold=lambda *args: None, answered_already=lambda *args: None
+        ),
     )
 
 

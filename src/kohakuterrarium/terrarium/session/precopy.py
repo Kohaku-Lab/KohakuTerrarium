@@ -9,7 +9,6 @@ preparation, so a copy that no longer matches the change is dropped.
 
 import asyncio
 import copy
-import os
 import sqlite3
 from collections.abc import AsyncIterator, Callable, Iterable, Mapping
 from contextlib import asynccontextmanager, suppress
@@ -37,6 +36,7 @@ from kohakuterrarium.terrarium.session.files import (
 )
 from kohakuterrarium.terrarium.session.merge_keys import KeyChanges, clashing_keys
 from kohakuterrarium.terrarium.session.session_copy import SessionCopy
+from kohakuterrarium.utils.file.atomic import replace_file
 from kohakuterrarium.utils.file.computer import computer_refusal
 from kohakuterrarium.utils.logging import get_logger
 
@@ -188,8 +188,8 @@ def _publish(item: _Fresh) -> SessionStore:
     item.store = None
     require_whole(partial)
     if artifacts_folder(partial).is_dir():
-        os.replace(artifacts_folder(partial), artifacts_folder(item.path))
-    os.replace(partial, item.path)
+        replace_file(artifacts_folder(partial), artifacts_folder(item.path))
+    replace_file(partial, item.path)
     with suppress(OSError):
         partial.with_name(f"{partial.name}.lock").unlink(missing_ok=True)
     return new_store(item.path)

@@ -48,6 +48,7 @@ class AppsPlugin(BasePlugin):
     """Contributes ``canvas`` with the configured host allow-list and limits."""
 
     name = "ui.apps"
+    listed = False
     description = "Canvas: pages, documents, code and images beside the chat."
     priority = 50
     prompt_renderers = frozenset({"kt.ui", RENDERER})
