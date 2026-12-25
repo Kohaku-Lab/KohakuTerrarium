@@ -106,16 +106,18 @@ async def hear_again(service: "MultiNodeTerrariumService") -> None:
     """
     await carry_out(service)
     record = record_of(service)
-    waiting = record.unheard
-    adapter = await local_broadcast_adapter(service) if waiting else None
+    adapter = await local_broadcast_adapter(service) if record.unheard else None
     if adapter is None:
         return
-    for bridge in list(waiting):
+    for bridge in list(record.unheard):
+        # Its channel may have been taken away while another was passed on.
+        if bridge not in record.unheard:
+            continue
         ends = (bridge.hearer, bridge.sender)
         nodes = [node for node, _graph in ends if node != HOST_NODE]
         here = [graph for node, graph in ends if node == HOST_NODE]
         if any(record.is_elsewhere(graph, node) for node, graph in ends):
-            waiting.discard(bridge)
+            record.unheard.discard(bridge)
             continue
         if not all(is_here(service, graph_id=graph) for graph in here):
             continue
@@ -123,13 +125,14 @@ async def hear_again(service: "MultiNodeTerrariumService") -> None:
             continue
         beside = {
             one.hearer
-            for one in waiting
+            for one in record.unheard
             if one.subscription == bridge.subscription and one != bridge
         }
         if any(record.is_rejoining(place) for place in beside):
             continue
         if not set(nodes) <= set(service.connected_nodes()):
             continue
+        others = {graph for _node, graph in beside - record.not_whole}
         try:
             await adapter.proxy_subscribe(
                 proxy_node=bridge.hearer[0],
@@ -137,14 +140,29 @@ async def hear_again(service: "MultiNodeTerrariumService") -> None:
                 graph_id=bridge.sender[1],
                 channel=bridge.channel,
                 target_graph_id=bridge.hearer[1],
-                others={graph for _node, graph in beside - record.not_whole},
+                others=others,
             )
         except Exception:
             logger.exception("a channel between nodes is not heard", bridge=str(bridge))
         else:
-            waiting.discard(bridge)
-            if hearing(service, bridge.subscription):
-                note_hearing(service, bridge.subscription, bridge.hearer[1])
+            await _is_heard(service, bridge, others)
+
+
+async def _is_heard(
+    service: "MultiNodeTerrariumService", bridge: Bridge, others: Collection[str]
+) -> None:
+    """Know that a channel is passed on, to ``others`` of that machine too.
+
+    What was taken away meanwhile is ended.
+    """
+    record, key = record_of(service), bridge.subscription
+    if bridge in record.unheard:
+        record.unheard.discard(bridge)
+        if hearing(service, key):
+            note_hearing(service, key, bridge.hearer[1])
+    waiting = {one.hearer[1] for one in record.unheard if one.subscription == key}
+    for graph_id in {bridge.hearer[1], *others} - waiting - hearing(service, key):
+        await unsubscribe(service, key, graph_id)
 
 
 async def end_subscriptions(service: "MultiNodeTerrariumService") -> None:

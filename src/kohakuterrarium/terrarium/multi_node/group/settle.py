@@ -210,6 +210,11 @@ def _with_channels(part: Part, names: Collection[str]) -> Part:
     return {**part, "creatures": creatures, "channels": [*part["channels"], *channels]}
 
 
+def are_one(parts: Collection[Part]) -> bool:
+    """Whether these parts all belong together by what they share."""
+    return len(_groups(list(parts), {})) < 2
+
+
 def _groups(parts: list[Part], held: dict[str, str]) -> list[list[Part]]:
     """The parts that belong together; one part is always one piece."""
     graph = joined_graph(parts, held)
@@ -364,4 +369,11 @@ def _having(parts: Iterable[Part], channel: str) -> list[Part]:
     return [part for part in parts if channel in _used(part)]
 
 
-__all__ = ["Settled", "as_known", "change_one_machine", "join_channels", "settle"]
+__all__ = [
+    "Settled",
+    "are_one",
+    "as_known",
+    "change_one_machine",
+    "join_channels",
+    "settle",
+]

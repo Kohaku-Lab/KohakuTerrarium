@@ -29,6 +29,19 @@ const CARD_TOOL_ARGS = {
 // Tools that take a list of steps, with the field in which each says what it does.
 const STEP_TOOLS = { computer_do: "do", browser_act: "kind" }
 
+// What a call on the team says without the names of its arguments, in this order.
+const TEAM_ARGS = {
+  group_add_node: ["name", "task"],
+  group_send: ["to", "message"],
+  send_channel: ["channel", "message"],
+  group_channel: ["action", "channel", "creature_id"],
+  group_control_node: ["action", "creature_id"],
+  group_remove_node: ["creature_id"],
+  group_wire: ["action", "from", "to"],
+}
+// Of these the words stand after a dot.
+const WORDS = new Set(["task", "message"])
+
 // What a call is about: the first of these that it has, which stands without its name.
 const LEADS = [
   ...["steps", "actions"],
@@ -40,10 +53,10 @@ const LEADS = [
 const leadOf = (args, keys, does) =>
   keys.find((key) => (typeof args[key] === "string" ? args[key].trim() : does && isList(args[key])))
 
-/** The arguments with the one that says what the call is about in front. */
-function leadFirst(args, lead) {
-  const entries = Object.entries(args)
-  return [...entries.filter(([key]) => key === lead), ...entries.filter(([key]) => key !== lead)]
+/** The arguments with those that say what the call is about in front. */
+function leadFirst(args, leads) {
+  const first = leads.filter((key) => key in args).map((key) => [key, args[key]])
+  return [...first, ...Object.entries(args).filter(([key]) => !leads.includes(key))]
 }
 
 const isList = (value) => Array.isArray(value) && value.length > 0
@@ -117,12 +130,14 @@ export function toolArgPieces(shown, { carded = false } = {}) {
   const call = { ...shown, name: toolOf(shown.name) }
   if (!call.args) return []
   const args = argsOf(call)
+  const team = TEAM_ARGS[call.name]
   let shownKeys = CARD_TOOL_ARGS[call.name]
   if (shownKeys && carded && call.status === "done")
     shownKeys = shownKeys.filter((key) => key !== "title")
   if (!args) return shownKeys ? [] : [{ text: String(call.args).slice(0, 80), file: null }]
   if (
     !shownKeys &&
+    !team &&
     typeof call.args === "string" &&
     !STEP_TOOLS[call.name] &&
     !Object.keys(args).some((key) => PATH_KEYS.has(key))
@@ -130,17 +145,18 @@ export function toolArgPieces(shown, { carded = false } = {}) {
     return [{ text: call.args.slice(0, MAX_VALUE), file: null }]
   if (CHANGE_TOOLS.has(call.name) && Object.keys(args).some((key) => PATH_KEYS.has(key)))
     shownKeys = [...PATH_KEYS]
-  const lead = leadOf(args, shownKeys || LEADS, STEP_TOOLS[call.name])
-  return leadFirst(args, lead)
+  const leads = team || [leadOf(args, shownKeys || LEADS, STEP_TOOLS[call.name])]
+  return leadFirst(args, leads)
     .filter(([key, value]) => (shownKeys ? shownKeys.includes(key) : key !== "info" || value))
-    .flatMap(([key, raw]) => {
+    .flatMap(([key, raw], at) => {
       const value = textOf(raw, STEP_TOOLS[call.name])
       const long = typeof value === "string" && value.length > MAX_VALUE
       const shown = long ? `${value.slice(0, MAX_VALUE)}...` : value
       const file =
         PATH_KEYS.has(key) && typeof value === "string" ? fileTarget(call, args, value) : null
+      const dot = team && at && WORDS.has(key) ? "· " : ""
       // The steps of a sub-agent have one line instead of arguments.
-      const named = key === lead || key === "info" ? "" : `${key}=`
+      const named = leads.includes(key) ? dot : key === "info" ? "" : `${key}=`
       if (!file) return [{ text: `${named}${shown} `, file: null }]
       return [
         ...(named ? [{ text: named, file: null }] : []),

@@ -337,19 +337,58 @@ async def test_old_packages_after_a_step_to_a_new_kt(
     assert "127.0.0.1 cannot be reached" in done["lines"][0]["text"]
 
 
+TEAM = """terrarium:
+  name: shop
+  creatures:
+    - {name: keeper, base_config: "@pots/creatures/potter"}
+    - {name: bob, base_config: "@plants/creatures/bob"}
+"""
+
+
 async def test_the_page_hears_why_the_code_of_a_package_does_not_start(friend, ask):
-    friend.write("plantkit/post.py", NO_LOGIN)
-    friend.write(
-        CONFIG,
-        "name: bob\ntriggers:\n"
-        "  - {name: post, type: package, module: plantkit.post, class: Post}\n",
-    )
+    """Started, added, in a team, as a recipe and out of a saved session; what ran goes
+    on without it, and all of them work once the package does."""
+    post = "  - {name: post, type: package, module: plantkit.post, class: Post}\n"
+    friend.write("plantkit/post.py", NO_LOGIN.replace("raise RuntimeError", "print"))
+    friend.write(CONFIG, f"name: bob\ntriggers:\n{post}")
+    friend.write("terrariums/shop/terrarium.yaml", TEAM)
     friend.commit()
     await ask(
         "POST", "/catalog/marketplace/install", spec=friend.root.as_uri(), name="plants"
     )
-    said = await ask("POST", "/sessions/active/creature", 500, config_path=BOB)
-    assert "No login for the post office" in said["detail"]
+    shop, starts = "@plants/terrariums/shop", "/sessions/active/creature"
+    saved = await ask("POST", starts, config_path=BOB)
+    [row] = saved["creatures"]
+    chat = f"/sessions/{saved['session_id']}/creatures/{row['creature_id']}/chat"
+    await ask("POST", chat, message="Hello?")
+    await ask("POST", f"/sessions/active/{saved['session_id']}/end")
+    [kept] = (await ask("GET", "/sessions"))["sessions"]
+    calm = (await ask("POST", starts, config_path="@pots/creatures/potter"))[
+        "session_id"
+    ]
+    asked = [
+        (starts, {"config_path": BOB}),
+        (f"/sessions/active/{calm}/creatures", {"name": "guest", "config_path": BOB}),
+        ("/sessions/active/terrarium", {"config_path": shop}),
+        (f"/sessions/active/{calm}/recipes", {"config_path": shop}),
+        (f"/persistence/resume/{kept['name']}/resume", {}),
+    ]
+    friend.write("plantkit/post.py", NO_LOGIN)
+    friend.commit()
+    await ask("POST", "/registry/plants/update")
+    _forget_code()
+    for path, body in asked:
+        said = await ask("POST", path, 500, **body)
+        assert said["detail"] == "plants 1.0.0: No login for the post office", path
+        [left] = await ask("GET", "/sessions/active")
+        [_potter] = await ask("GET", f"/sessions/active/{calm}/creatures")
+        assert left["session_id"] == calm, path
+    friend.write("plantkit/post.py", NO_LOGIN.replace("raise RuntimeError", "print"))
+    friend.commit()
+    await ask("POST", "/registry/plants/update")
+    _forget_code()
+    for path, body in asked:
+        await ask("POST", path, **body)
 
 
 @pytest.mark.parametrize(

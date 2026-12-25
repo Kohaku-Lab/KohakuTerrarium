@@ -1,12 +1,13 @@
 """What a host that starts again expects of the machines the one before knew."""
 
+import asyncio
 import json
 import time
 from types import SimpleNamespace
 
 import pytest
 
-from kohakuterrarium.api import deps
+from kohakuterrarium.api import deps, node
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.boot_restore import restore_on_boot
 from kohakuterrarium.api.routes.persistence.resume import resume  # noqa: F401
@@ -93,6 +94,78 @@ async def test_a_team_taken_apart_stays_so_for_a_host_killed_right_after(
         assert linked() == {"w1", "w2"}
         await one.service.disconnect(*ends, channel="talk")
         assert linked() == set()
+
+
+async def test_a_session_that_comes_back_is_only_in_the_team_it_says(
+    tmp_path, monkeypatch
+):
+    """The host was ended before it noted that the two are no team any more."""
+    async with host_and_worker(tmp_path, monkeypatch) as one:
+        known = one.sessions / known_machines.FILE_NAME
+        async with another_worker(one, "w2", tmp_path / "w2"):
+            made = [
+                await lifecycle.start_creature(
+                    one.service, config=AgentConfig(name=name), on_node=node
+                )
+                for name, node in (("tom", "w1"), ("lea", "w2"))
+            ]
+            tom, lea = (session.session_id for session in made)
+            ends = [session.creatures[0]["creature_id"] for session in made]
+            await one.service.connect(*ends, channel="plan")
+            before = known.read_text(encoding="utf-8")
+            await one.service.disconnect(*ends, channel="plan")
+            copy = one.service.mirror.path_of(lea)
+            await wait_until(lambda: copy.exists(), timeout=10)
+        await one.leave()
+        expect = known_machines.KnownMachines.expect
+
+        def expect_as_before(self):
+            known.write_text(before, encoding="utf-8")
+            expect(self)
+
+        monkeypatch.setattr(known_machines.KnownMachines, "expect", expect_as_before)
+        await one.restart_host()
+        await one.come_back()
+        async with another_worker(one, "w2", tmp_path / "w2"):
+            await wait_until(lambda: _listed(one) == {tom, lea}, timeout=20)
+            team_of = one.service._record.team_of
+            await wait_until(lambda: team_of(one.service, tom) == {tom}, timeout=10)
+
+
+async def test_who_comes_back_a_moment_before_the_team_is_brought_to_it(
+    tmp_path, monkeypatch
+):
+    """The other machine is there while the sessions of this one are being resumed."""
+    async with host_and_worker(tmp_path, monkeypatch) as one:
+
+        async def run(*names):
+            async with asyncio.timeout(20):
+                while {c.name for c in await one.service.list_creatures()} != {*names}:
+                    await asyncio.sleep(0.05)
+
+        async with another_worker(one, "w2", tmp_path / "w2"):
+            ends = []
+            for name, where in (("tom", "w1"), ("lea", "w2")):
+                session = await lifecycle.start_creature(
+                    one.service, config=AgentConfig(name=name), on_node=where
+                )
+                ends.append(session.creatures[0]["creature_id"])
+                copy = one.service.mirror.path_of(session.session_id)
+                await wait_until(lambda: copy.exists(), timeout=10)
+            await one.service.connect(*ends, channel="plan")
+        await one.leave()
+        await one.restart_host()
+        brings = node.bring_members_back
+
+        async def bring(service, node_id):
+            await brings(service, node_id)
+            if node_id == "w2":
+                await one.come_back()
+                await run("tom")
+
+        monkeypatch.setattr(node, "bring_members_back", bring)
+        async with another_worker(one, "w2", tmp_path / "w2"):
+            await run("tom", "lea")
 
 
 @pytest.fixture

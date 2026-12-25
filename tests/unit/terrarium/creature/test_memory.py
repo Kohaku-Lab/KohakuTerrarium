@@ -112,6 +112,13 @@ class TestMemory:
 
         moved = await change(agent, "plan", "one", found[0]["change_id"], KEPT)
         assert [n["where"] for n in moved["notes"]] == ["kept", "kept"]
+        base = moved["notes"][0]["change_id"]
+        back = await change(agent, "plan", "one", base)
+        assert [(n["name"], n["where"]) for n in back["notes"]] == [
+            ("plan", "session"),
+            ("build", "kept"),
+        ]
+        moved = await change(agent, "plan", "one", back["notes"][0]["change_id"], KEPT)
         await change(agent, "plan", None, moved["notes"][0]["change_id"], KEPT)
         assert [n["name"] for n in memory.agent_memory(agent)["notes"]] == ["build"]
 

@@ -10,6 +10,7 @@ import asyncio
 from collections.abc import Iterable
 from typing import Any
 
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.builtins.tui.output import TUIOutput
 from kohakuterrarium.builtins.tui.session import TUISession
 from kohakuterrarium.core.channel import BaseChannel, ChannelMessage
@@ -221,8 +222,8 @@ async def _send_to_channel_tab(
     channel = env.shared_channels.get(ch_name)
     if channel is None:
         tui.add_trigger_message(
-            "[error]",
-            f"Channel '{ch_name}' not found",
+            say("Error"),
+            say("There is no channel {name}.", name=f"#{ch_name}"),
             target=active_tab,
         )
         return

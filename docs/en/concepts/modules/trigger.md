@@ -52,7 +52,8 @@ answered the last firing, so a slow turn does not pile up ticks.
 Built-in trigger types:
 
 - **`timer`**: fires every N seconds.
-- **`schedule`**: fires by the clock: daily, hourly or every N minutes.
+- **`schedule`**: fires by the clock: daily, hourly or every N minutes, on every
+  day or only on certain weekdays or days of the month.
 - **`context`**: fires after debounced context updates.
 - **`channel`**: listens on a named channel; fires on message.
 - **`custom` / `package`**: your own trigger classes loaded from a

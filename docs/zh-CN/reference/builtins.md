@@ -214,8 +214,8 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 每个通用触发器类别都会通过
 `modules/trigger/callable.py:CallableTriggerTool` 包装成各自的工具。生物可以在 `tools:`
 下面列出触发器的 `setup_tool_name`，并指定
-`type: trigger` 来选择启用。工具描述会带上 `**Trigger**: ` 前缀，
-让 LLM 知道调用它会安装一个长期存在的副作用。这三个工具都会立即返回已安装的 trigger ID；触发器本身则在后台执行。
+`type: trigger` 来选择启用。这三个工具都会立即返回已安装的 trigger ID；触发器本身则在后台执行。
+计时器和排程每次触发时，生物会收到 `[Trigger <id> fired]` 这一行和下面的 prompt；用这个 id 调用 `delete_trigger` 就会结束。
 
  **`add_timer`**（包装 `TimerTrigger`）：安装周期性计时器。
 
@@ -228,7 +228,7 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 
  **`add_schedule`**（包装 `SchedulerTrigger`）：与时钟对齐的调度。
 
-- 参数：`prompt`（必填）；`every_minutes`、`daily_at`（HH:MM）、`hourly_at`（0-59）三者必须且只能择一。电脑睡过去的时间，醒来后会补一次。
+- 参数：`prompt`（必填）；`every_minutes`、`daily_at`（HH:MM）、`hourly_at`（0-59）三者必须且只能择一；`days` 可选（`mon` 到 `sun`、`1` 到 `31`、`last`；当月没有的日期算作最后一天）。电脑睡过去的时间，醒来后会补一次。
 
 ### 组工具（图编辑器）
 
@@ -365,7 +365,7 @@ Slash 命令位于 `src/kohakuterrarium/builtins/user_commands/`，作用于你�
 | `/fork [event_id] [--name name]` | | 把会话复制成新的 `.kohakutr` 文件，当前这个不变。 |
 | `/btw <question>` | | 带着对话的上下文问一个旁支问题。问题与回答都不会进入对话。 |
 | `/btw --continue\|--open\|--stop <job_id>` | | 继续一个旁支问题（`--continue <job_id> <question>`）、再次显示，或停止它。 |
-| `/memory [name]` | `/scratchpad`, `/pad` | 显示或修改记忆：`set <name> <text>`、`share <name>`、`keep <name>`、`delete <name>`、`before <name>`（以前写的内容）、`back <name> [number]`（重新存入以前的内容或已删除的笔记）、`clear`、`from <project>`（文件夹改名前的笔记）。 |
+| `/memory [name]` | `/scratchpad`, `/pad` | 显示或修改记忆：`set <name> <text>`、`share <name>`、`keep <name>`、`here <name>`（保留或团队的笔记改为只留在这个会话）、`delete <name>`、`before <name>`（以前写的内容）、`back <name> [number]`（重新存入以前的内容或已删除的笔记）、`clear`、`from <project>`（文件夹改名前的笔记）。 |
 | `/plugin [list\|enable\|disable\|toggle] [name]` | `/plugins` | 列出或切换插件。 |
 | `/module [list\|enable\|disable\|set\|edit\|reset] [name]` | `/modules`, `/mod` | 插件与工具和它们的选项：列出、切换、修改。 |
 | `/tool_options [tool] [option=value]` | `/tool-options`, `/tooloptions` | 显示或修改由供应商运行的工具的选项，只对这个会话有效。`--reset` 清除。 |

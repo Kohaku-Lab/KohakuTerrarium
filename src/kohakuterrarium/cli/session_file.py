@@ -87,7 +87,8 @@ def resolve_session(
         return next(by_last_use(sessions))
 
     if not query:
-        found = by_marks(by_last_use(sessions), CurrentEntries(session_root))
+        known = CurrentEntries(session_root)
+        found = by_marks(by_last_use(sessions, known.last_active), known)
         shown = listed(found.seen or found.away, sessions, 10)
         print(say("Recent sessions:"))
         aside = len(listed(found.away, sessions)) if found.seen and found.away else 0

@@ -162,7 +162,7 @@ stands for `/api/sessions/wiring/{session_id}/creatures/{creature_id}`.
 | `GET {topology}/channels` | The channels of the session. `attendance` lists who joined and left each, oldest first: `{creature_id, name, ts, joined}`. |
 | `POST {topology}/channels` | Add one. Body: [`ChannelAdd`](#channeladd). |
 | `GET \| PATCH \| DELETE {topology}/channels/{channel}` | Read one; change its `description` or `closed`; remove it. Removing or cutting may split the session in two. |
-| `POST {topology}/channels/{channel}/rename` | Rename it: `{name}`. |
+| `POST {topology}/channels/{channel}/rename` | Rename it: `{name}`, on every machine of the team. 409 `machine_away` while one of them is away, `name_taken` for a name of another channel or creature. |
 | `POST {topology}/channels/{channel}/send` | Send a message. Body: [`ChannelSend`](#channelsend). Returns `{"message_id", "status": "sent"}`. `held_for` names machines that are away and get it when they are back, `not_delivered_to` those it did not reach. |
 | `POST {topology}/creatures/{creature_id}/wire` | Let a creature listen to a channel or send on it. Body: [`WireChannel`](#wirechannel). |
 | `DELETE {topology}/creatures/{creature_id}/wire` | Take that back, with the same body. |
@@ -637,8 +637,9 @@ is gone, while this one has no kept notes; `POST .../memory/take-over` with
 `{"texts": [...]}`, each like a note.
 
 `PUT` takes `{"name", "text", "base", "where"}` and returns the notes; a note of
-the session saved with `"where": "team"` or `"kept"` moves there; `text: null`
-deletes the note. With `base`, the `change_id` you edited (`""` for a new
+the session saved with `"where": "team"` or `"kept"` moves there, and one of these saved
+with `"where": "session"` and its own `change_id` as `base` moves into the session;
+`text: null` deletes the note. With `base`, the `change_id` you edited (`""` for a new
 note), a note that changed since is left as it is and comes back in `conflict`;
 without it the text is saved in any case. `stale` (`[{"words", "name", "where"}]`)
 names the other notes that still say what the new text replaced. A name that cannot be used is a 400.

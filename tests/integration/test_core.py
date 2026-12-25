@@ -158,7 +158,7 @@ def _said_by_user(rows):
         for row in rows
         if row[0] == "user"
         and "background-finished" not in row[1]
-        and not row[1].startswith("[Tool ")
+        and not row[1].startswith(("[Tool ", "[Sub-agent "))
     ]
 
 
@@ -1770,7 +1770,7 @@ class TestCoreIntegration:
                     ScriptEntry("processed media", match="caption-for-the-snapshot"),
                     # Turn 7b: the model calls a tool that is turned off.
                     ScriptEntry("[/fail][fail/]", match="fail while off"),
-                    ScriptEntry("fail is off", match="is turned off for this agent"),
+                    ScriptEntry("fail is off", match="The user turned 'fail' off"),
                     # Turn 8: framework commands — ##jobs## lists jobs,
                     # ##info## fetches a tool's docs, ##read_job## on a
                     # ghost id errors, ##info## on an unknown tool errors.
@@ -1961,7 +1961,7 @@ class TestCoreIntegration:
                 m.get_text_content()
                 for m in agent.controller.conversation.get_messages()
             )
-            assert "Tool 'fail' is turned off for this agent" in convo7b
+            assert "The user turned 'fail' off" in convo7b
             assert convo7b.count("deliberate failure") == failures_before
             on = await service.toggle_module("solo", "tool", "fail")
             assert on == {"name": "fail", "enabled": True, "warning": ""}
@@ -3736,7 +3736,7 @@ class TestCoreIntegration:
             told = [
                 m
                 for m in agent.controller.conversation.to_messages()
-                if m["role"] == "user" and "## Running Jobs" in str(m["content"])
+                if m["role"] == "user" and "Still running in" in str(m["content"])
             ]
             assert len(told) <= 1
             asked = agent.llm.call_count

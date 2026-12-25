@@ -1022,6 +1022,10 @@ class TestAuthIntegration:
                 # ── 18. Guessing at a password gets slower, for that name only ──
                 _guessing_gets_slower(anonymous, host)
                 anonymous.cookies.clear()
+
+                # ── 19. A window goes on only while its own login does ──
+                _signing_out_ends_its_windows(anonymous, host)
+                anonymous.cookies.clear()
                 anonymous.cookies.update(cookies)
             finally:
                 anonymous.portal.call(worker.stop)
@@ -1041,6 +1045,33 @@ async def _run_creatures_on(worker, session_dir):
     TerrariumSessionAdapter(engine, worker)
     TerrariumBroadcastAdapter(engine, worker)
     return engine, attacher
+
+
+def _signing_out_ends_its_windows(client, host):
+    """Two browsers of alice watch for changes, and one of them signs out."""
+
+    def signed_in():
+        login = {"username": "alice", "password": "x"}
+        assert client.post("/api/auth/login", json=login, headers=host).is_success
+        cookie = client.cookies["kt_session"]
+        client.cookies.clear()
+        return {**host, "Cookie": f"kt_session={cookie}"}
+
+    def watches(window):
+        window.send_json({"watch": ["open_sessions"]})
+        return window.receive_json()["type"] == "watching"
+
+    desk, phone = signed_in(), signed_in()
+    news = f"/ws/changes?token={host['X-KT-Host-Token']}"
+    with (
+        client.websocket_connect(news, headers=desk) as here,
+        client.websocket_connect(news, headers=phone) as there,
+    ):
+        assert watches(here) and watches(there)
+        assert client.post("/api/auth/logout", headers=desk).is_success
+        with pytest.raises(WebSocketDisconnect):
+            watches(here)
+        assert watches(there)
 
 
 def _guessing_gets_slower(client, host):

@@ -25,7 +25,9 @@ tools:
   - {name: canvas, type: builtin}
 """
 LONG = "\n\n".join(f"Paragraph {n}. " + "Moss grows slowly. " * 12 for n in range(20))
-ANSWER = f"{LONG}\n\n| Jar | Day |\n|---|---|\n| one | 2026-12-11 |\n\n![shelf](shelf.png)"
+ANSWER = (
+    f"{LONG}\n\n| Jar | Day |\n|---|---|\n| one | 2026-12-11 |\n\n![shelf](shelf.png)"
+)
 SCRIPT = [
     {
         "match": "Sort the jars",
@@ -48,7 +50,12 @@ SCRIPT = [
             ],
         ],
     },
-    {"match": "Sort the jars", "response": ANSWER, "chunk_size": 40, "delay_per_chunk": 0.02},
+    {
+        "match": "Sort the jars",
+        "response": ANSWER,
+        "chunk_size": 40,
+        "delay_per_chunk": 0.02,
+    },
     {"response": "Done."},
 ]
 LEFT = "one => one.scrollHeight - one.scrollTop - one.clientHeight"

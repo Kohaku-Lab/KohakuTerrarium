@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 from weakref import WeakKeyDictionary
 
+from kohakuterrarium.builtins.plugins.permgate.ordered import ORDERED
 from kohakuterrarium.core.jobs.job import WAITS_FOR_USER
 from kohakuterrarium.errors import ConflictError, InvalidRequestError
 from kohakuterrarium.session.files import lasting_path
@@ -27,6 +28,7 @@ from kohakuterrarium.studio.node.sessions.stopping import stop_session
 from kohakuterrarium.studio.persistence.resume import resume_session
 from kohakuterrarium.studio.raising.before import Before
 from kohakuterrarium.studio.raising.keeper.desk import DESK_KEY, SECTION, KeeperDesk
+from kohakuterrarium.studio.raising.keeper.ordered import by_keeper, by_trial
 from kohakuterrarium.studio.raising.record import Raised, Records
 from kohakuterrarium.studio.sessions.live.tracking import STUDIO, keep
 from kohakuterrarium.studio.sessions.stop import marks
@@ -125,6 +127,9 @@ class Raising:
             return {"moved_to": record.moved_to}
         self._looked_at(place)
         files = await asyncio.to_thread(state_of_files, self.folder)
+        if record.asked and record.asked != files:
+            async with place.lock:
+                await self._note_change(place, record, files)
         keeper = self.live(record.keeper)
         if keeper is None or not is_at_work(keeper):
             async with place.lock:
@@ -143,7 +148,7 @@ class Raising:
                 "fault": self._fault(place, files),
             },
             "keeper": _facts(self.live(record.keeper), record.keeper),
-            # Another one for every state the keeper began with; "" when nothing differs.
+            # Another one for every state the keeper changed; "" when nothing differs.
             "before": "" if record.before == files else record.before,
         }
 
@@ -162,6 +167,18 @@ class Raising:
         chosen = record.works_in or self._works_in
         return Path(chosen or place.records.work_folder(self.folder))
 
+    def own_trial_folder(self) -> Path | None:
+        """The folder Studio made for the trial, None while it works in another one."""
+        place = _places[self.engine]
+        folder = self._trial_folder(place, place.records.of(self.folder))
+        return folder if place.records.is_work_folder(folder) else None
+
+    def own_tools(self) -> set[str]:
+        """The tools the creature on trial brings as files of its own."""
+        trial = self.live(_places[self.engine].records.of(self.folder).trial)
+        tools = trial.agent.config.tools if trial is not None else []
+        return {one.name for one in tools if one.type == "custom"}
+
     # ── opening them ─────────────────────────────────────────────
 
     async def open(self, kind: str) -> Any:
@@ -179,6 +196,7 @@ class Raising:
                 files = await asyncio.to_thread(state_of_files, self.folder)
                 await self._take(place, record, files)
                 creature = self.live(record.trial)
+                self._let_work(creature)
             else:
                 self._equip(creature)
         self._looked_at(place)
@@ -227,8 +245,17 @@ class Raising:
     def _equip(self, creature: Any) -> None:
         """Give the keeper the way to its creature."""
         desk = KeeperDesk(self)
-        self.engine._environments[creature.graph_id].register(DESK_KEY, desk)
+        environment = self.engine._environments[creature.graph_id]
+        environment.register(DESK_KEY, desk)
+        environment.register(ORDERED, by_keeper(self))
         creature.agent.set_system_prompt_section(SECTION, desk.section())
+
+    def _let_work(self, trial: Any) -> None:
+        """Let the creature on trial work without asking in the folder made for it."""
+        environment = self.engine._environments[trial.graph_id]
+        environment.register(ORDERED, by_trial(self))
+        # A question of the trial waits for the user, who has its page open.
+        trial.agent.output_router.look_nearby(lambda: True)
 
     async def _take(self, place: _Place, record: Raised, files: str) -> None:
         """Let the loaded trial go on with changed files, unless it is at work."""
@@ -248,6 +275,7 @@ class Raising:
             logger.warning("Changed files not taken over", error=str(exc))
             place.faults[str(self.folder)] = files, str(exc)
             return
+        self._let_work(self.live(record.trial))
         place.faults.pop(str(self.folder), None)
         record.taken = files
         await asyncio.to_thread(place.records.save)
@@ -279,14 +307,33 @@ class Raising:
         place, record = await self.place(), await self.record()
         async with place.lock:
             before = self._before(place, record)
-            record.before = await asyncio.to_thread(before.keep)
+            record.asked = await asyncio.to_thread(before.keep)
+            if not record.asked:
+                record.before = ""
             await asyncio.to_thread(place.records.save)
 
+    async def _note_change(self, place: _Place, record: Raised, files: str) -> None:
+        """The files, now of the state ``files``, are others than when the user asked."""
+        if not record.asked or record.asked == files:
+            return
+        await asyncio.to_thread(self._before(place, record).take)
+        record.before, record.asked = record.asked, ""
+        await asyncio.to_thread(place.records.save)
+
     async def note_made(self) -> None:
-        """Note which files the keeper made, once it has answered."""
+        """The keeper has answered: note which files it made, if it changed any."""
         place, record = await self.place(), await self.record()
-        if record.before:
-            await asyncio.to_thread(self._before(place, record).note_made)
+        async with place.lock:
+            before = self._before(place, record)
+            files = await asyncio.to_thread(state_of_files, self.folder)
+            if record.asked == files:
+                record.asked = ""
+                await asyncio.to_thread(before.let_go)
+                await asyncio.to_thread(place.records.save)
+                return
+            await self._note_change(place, record, files)
+            if record.before:
+                await asyncio.to_thread(before.note_made)
 
     async def compared(self) -> dict[str, Any]:
         """The creature as the keeper found it; see :meth:`Before.compared`."""
@@ -307,9 +354,9 @@ class Raising:
             await asyncio.to_thread(before.restore, files)
 
     async def _drop_before(self, place: _Place, record: Raised) -> None:
-        if record.before:
+        if record.before_in:
             await asyncio.to_thread(self._before(place, record).drop)
-        record.before = record.before_in = ""
+        record.asked = record.before = record.before_in = ""
 
     async def tried(self) -> list[dict[str, Any]]:
         """What was said in the trial that the keeper has not heard; now it has."""
@@ -417,6 +464,24 @@ def _facts(creature: Any, path: str) -> dict[str, Any]:
     }
 
 
+async def marks(service: Any, creatures: str) -> dict[str, str]:
+    """Which creatures of the folder ``creatures`` wait for the user or are at work.
+
+    ``{name: "asks" | "busy"}``, by the names of their folders.
+    """
+    found = {}
+    for record in (await Raising(service, creatures).place()).records.under(creatures):
+        raising = Raising(service, record.folder)
+        facts = [
+            _facts(raising.live(one), one) for one in (record.keeper, record.trial)
+        ]
+        for mark in ("asks", "busy"):
+            if any(one[mark] for one in facts):
+                found[raising.folder.name] = mark
+                break
+    return found
+
+
 async def _unload_unlooked(service: Any, place: _Place) -> None:
     """Unload the sessions of creatures whose page is closed, until none is left."""
     now: Callable[[], float] = asyncio.get_running_loop().time
@@ -435,4 +500,4 @@ async def _unload_unlooked(service: Any, place: _Place) -> None:
                     await raising._unload(path)
 
 
-__all__ = ["KEEPER", "TRIAL", "Raising"]
+__all__ = ["KEEPER", "TRIAL", "Raising", "marks"]

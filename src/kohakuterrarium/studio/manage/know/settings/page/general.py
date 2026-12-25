@@ -277,7 +277,7 @@ ENTRIES = (
             "cloudflare",
             "ngrok",
         ),
-        cards=("pairing",),
+        cards=("pairing", "own-phone", "own-phones"),
         by_user=ACCESS,
     ),
     setting(
