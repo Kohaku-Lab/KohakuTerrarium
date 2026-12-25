@@ -116,7 +116,10 @@
 }
 /* The buttons of an answer hang below it where a mouse points; with a finger they have a row of their own. */
 @media not (pointer: coarse) {
-  .kt-v2-transcript :deep(.kt-conversation-list :is(.kt-below-answer, .kt-conversation-file-note)) {
+  .kt-v2-transcript
+    :deep(
+      .kt-conversation-list :is(.kt-below-answer, .kt-command-answer, .kt-conversation-file-note)
+    ) {
     margin-top: 1.5rem;
   }
   /* A row that is a card as wide as the column stands clear of the buttons above it. */

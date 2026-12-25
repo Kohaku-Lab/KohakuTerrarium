@@ -113,6 +113,18 @@ describe("LabRecentPanel", () => {
     }
   })
 
+  it("reads on when all of the newest run", async () => {
+    const running = ["one", "two"].map((name) => ({ name, agents: ["a"], status: "running" }))
+    api.list.mockImplementation(async ({ limit }) => ({
+      total: 3,
+      sessions: limit > RECENT_LIMIT ? [...running, { name: "old_ab12", agents: ["a"] }] : running,
+    }))
+    const w = mountPanel()
+    await flushPromises()
+    expect(w.find("[data-test='lab-recent-old_ab12']").exists()).toBe(true)
+    expect(w.find("[data-test='lab-recent-running']").exists()).toBe(false)
+  })
+
   it("counts only what it lists, and is not empty without a word when all of them run", async () => {
     useConversationsStore().rows = ["one", "two"].map((name) => ({
       saved_name: name,

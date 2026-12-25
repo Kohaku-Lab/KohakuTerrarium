@@ -1,6 +1,6 @@
 <template>
-  <div :data-test="`project-session-${session.name}`" :draggable="!editingName" @click.self="open" @contextmenu="onContextMenu">
-    <button type="button" class="w-full flex items-center gap-2 pl-3 pr-3 py-1 text-left hover:bg-warm-300/50 dark:hover:bg-warm-700/50 disabled:cursor-wait" :class="busy ? 'opacity-70' : ''" :disabled="busy" :title="[row.label, row.damage ? t(`history.damage.${row.damage}`) : recentUnder(row)].filter(Boolean).join('\n')" @click="open">
+  <div :data-test="`project-session-${session.name}`" :draggable="!editingName" class="[@media(pointer:coarse)]:flex [@media(pointer:coarse)]:items-center" @click.self="open" @contextmenu="onContextMenu">
+    <button type="button" class="w-full min-w-0 flex items-center gap-2 pl-3 pr-3 py-1 text-left hover:bg-warm-300/50 dark:hover:bg-warm-700/50 disabled:cursor-wait" :class="busy ? 'opacity-70' : ''" :disabled="busy" :title="[row.label, row.damage ? t(`history.damage.${row.damage}`) : recentUnder(row)].filter(Boolean).join('\n')" @click="open">
       <span v-if="row.damage" class="i-carbon-warning-alt shrink-0 kt-text-micro" :class="row.damage === 'unreadable' ? 'text-coral' : 'text-amber'" data-test="project-session-damaged" />
       <span v-else class="w-1.5 h-1.5 rounded-full shrink-0 bg-warm-400" />
       <InlineName defer-click class="flex-1 min-w-0 truncate kt-text-body" :class="hidden ? 'text-warm-500 italic' : 'text-warm-700 dark:text-warm-300'" :value="row.label" :rename="sessionTitle.rename" @activate="open" @editing="editingName = $event" />
@@ -9,9 +9,11 @@
       <span v-if="away" class="shrink-0 kt-text-micro text-warm-500" :title="awaySentence(away)" data-test="project-session-away">{{ sessionLine(useClusterStore().stoppingOf(session.name), away) }}</span>
       <span v-else class="shrink-0 kt-text-micro text-warm-500 tabular-nums">{{ whenLabel(row.lastActive, t) }}</span>
     </button>
+    <!-- A mouse has the right-click; not every touch screen has a long press. -->
+    <button type="button" class="hidden [@media(pointer:coarse)]:flex shrink-0 -ml-3 items-center justify-center rounded text-warm-500" :title="t('lab.rail.turn.actions')" data-test="rested-session-more" @click.stop="openMenu(buttonMenuAnchor($event))"><span class="i-carbon-overflow-menu-horizontal" /></button>
 
     <Teleport to="body">
-      <div v-if="menuAt" ref="backdropEl" class="fixed inset-0 z-[60]" @click.stop="menuAt = null" @contextmenu.prevent.stop="menuAt = null">
+      <div v-if="menuAt" ref="backdropEl" class="kt-tap fixed inset-0 z-[60]" @click.stop="menuAt = null" @contextmenu.prevent.stop="menuAt = null">
         <div ref="menuEl" role="menu" :aria-label="row.label" class="absolute box-border max-w-[calc(100%-8px)] max-h-[calc(100%-8px)] overflow-auto w-52 bg-warm-50 dark:bg-warm-900 border border-solid border-warm-200 dark:border-warm-700 rounded shadow-lg py-1 kt-text-body" data-test="session-menu" @click.stop @contextmenu.prevent.stop>
           <div class="px-3 py-1 text-warm-400 truncate kt-text-micro uppercase tracking-wider border-b border-warm-200 dark:border-warm-700 mb-1">{{ row.label }}</div>
           <button v-for="item in menuItems" :key="item.id" type="button" role="menuitem" class="w-full text-left px-3 py-1.5 flex items-center gap-2 hover:bg-warm-200/60 dark:hover:bg-warm-800" :class="item.red ? 'text-coral' : ''" :data-test="`session-action-${item.id}`" @click="choose(item.id)"><span :class="item.icon" />{{ item.label }}</button>
@@ -31,7 +33,7 @@ import { MARKS } from "@/features/history/list/markEntries"
 import { openSaved } from "@/features/history/list/openSaved"
 import { recentUnder } from "@/features/lab/model/recentRow"
 import { sessionMenuItems } from "@/features/shell/rail/sessionMenu"
-import { contextMenuAnchor, useFloatingMenu } from "@/design/menu/useFloatingMenu"
+import { buttonMenuAnchor, contextMenuAnchor, useFloatingMenu } from "@/design/menu/useFloatingMenu"
 import { namesOf, useSessionMarksStore } from "@/features/shell/store/sessionMarks"
 import { useSessionTitle } from "@/features/shell/store/useSessionTitle"
 import { useClusterStore } from "@/features/cluster/store/cluster"
@@ -44,7 +46,7 @@ import { loadPart } from "@/platform/pageVersion/lazyView"
 
 /**
  * One stopped project session. A click opens the conversation or resumes
- * the saved session on its last node, one that cannot be read is shown in History; the right-click menu pins it, puts it away and deletes its data
+ * the saved session on its last node, one that cannot be read is shown in History; the menu (right-click, or its button for a finger) pins it, puts it away and deletes its data
  * when `deletable`; and `deleted` tells the owner to drop its cached row.
  * Other lists that show the session learn of it from the session-delete store.
  */

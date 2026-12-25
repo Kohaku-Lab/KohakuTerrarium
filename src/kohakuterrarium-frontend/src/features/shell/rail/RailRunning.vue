@@ -1,5 +1,5 @@
 <template>
-  <div>
+  <div class="kt-tap">
     <div class="flex items-center justify-between px-3 py-1">
       <span class="kt-text-micro uppercase tracking-wider text-warm-600 dark:text-warm-500 font-medium"> {{ t("lab.rail.running") }} </span>
       <span class="kt-text-caption text-warm-600 dark:text-warm-400">{{ rows.length }}</span>

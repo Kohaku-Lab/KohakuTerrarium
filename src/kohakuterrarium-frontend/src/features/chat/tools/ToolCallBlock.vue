@@ -1,15 +1,15 @@
 <template>
   <div class="rounded-lg overflow-hidden min-w-0" :data-calls="tc.id" :class="tc.kind === 'subagent' ? 'border border-taaffeite/25 dark:border-taaffeite/30' : 'border border-sapphire/20 dark:border-sapphire/25'">
     <!-- Header -->
-    <div class="kt-tap relative flex items-center gap-2 kt-text-caption px-3 py-1 min-h-8 cursor-pointer select-none min-w-0" :class="tc.kind === 'subagent' ? 'bg-taaffeite/8 dark:bg-taaffeite/12' : 'bg-sapphire/8 dark:bg-sapphire/12'" @click="$emit('toggle')">
+    <div class="kt-tap relative flex items-center gap-2 kt-text-caption px-3 py-1 min-h-8 [@media(pointer:coarse)]:min-h-11 cursor-pointer select-none min-w-0" :class="tc.kind === 'subagent' ? 'bg-taaffeite/8 dark:bg-taaffeite/12' : 'bg-sapphire/8 dark:bg-sapphire/12'" @click="$emit('toggle')">
       <RowButton :aria-expanded="expanded" :aria-label="heardAs" data-testid="tool-toggle" />
       <span :class="statusIcon.class" aria-hidden="true">{{ statusIcon.icon }}</span>
       <span class="font-semibold font-mono truncate min-w-0" aria-hidden="true" :class="tc.kind === 'subagent' ? 'text-taaffeite dark:text-taaffeite-light' : 'text-iolite dark:text-iolite-light'">
         {{ tc.kind === "subagent" ? `[${t("chat.call.sub")}] ${name}` : name }}
       </span>
-      <span class="text-warm-400 dark:text-warm-500 truncate flex-1 font-mono min-w-0">
+      <span class="text-warm-400 dark:text-warm-500 truncate flex-1 font-mono min-w-0 [@media(pointer:coarse)]:py-3 [@media(pointer:coarse)]:-my-3">
         <template v-for="(piece, i) in argPieces" :key="i"
-          ><span v-if="piece.file && openFile" role="link" tabindex="0" class="hover:text-iolite dark:hover:text-iolite-light underline decoration-dotted underline-offset-2" :title="piece.file.path" data-testid="tool-file-link" @click.stop="openFile(piece.file)" @keydown.enter.stop="openFile(piece.file)">{{ piece.text }}</span
+          ><span v-if="piece.file && openFile" role="link" tabindex="0" class="[@media(pointer:coarse)]:py-3 hover:text-iolite dark:hover:text-iolite-light underline decoration-dotted underline-offset-2" :title="piece.file.path" data-testid="tool-file-link" @click.stop="openFile(piece.file)" @keydown.enter.stop="openFile(piece.file)">{{ piece.text }}</span
           ><template v-else>{{ piece.text }}</template></template
         >
         <span v-if="tc.kind === 'subagent' && (tc.llm_name || tc.model)"> · {{ t("chat.call.model", { name: nameOfModel(tc.llm_name || tc.model) }) }}</span>
@@ -19,8 +19,10 @@
       <span v-if="tc.notStarted" class="kt-text-caption text-warm-500 shrink-0" data-testid="tool-not-started">{{ t("chat.call.notStarted") }}</span>
       <span v-if="away" class="kt-text-micro text-warm-500 shrink-0">{{ t("machine.awayShort") }}</span>
       <span v-else-if="elapsed" class="kt-text-micro text-warm-400 font-mono shrink-0">{{ elapsed }}</span>
-      <button v-if="showScreen" type="button" class="i-carbon-screen kt-text-body shrink-0 text-iolite hover:opacity-70" :title="t('chat.call.screen')" :aria-label="t('chat.call.screen')" data-testid="tool-screen" @click.stop="showIt" />
-      <button v-if="canPromote" type="button" class="i-carbon-send-to-back kt-text-body shrink-0 text-iolite hover:opacity-70" :title="t('chat.call.promote')" :aria-label="t('chat.call.promoteLabel')" data-testid="tool-promote" @click.stop="chat.promoteTask(tc.jobId || tc.id)" />
+      <span v-if="showScreen || canPromote" class="contents [@media(pointer:coarse)]:flex [@media(pointer:coarse)]:items-center [@media(pointer:coarse)]:gap-7 [@media(pointer:coarse)]:mx-3">
+        <button v-if="showScreen" type="button" class="i-carbon-screen kt-text-body shrink-0 text-iolite hover:opacity-70" :title="t('chat.call.screen')" :aria-label="t('chat.call.screen')" data-testid="tool-screen" @click.stop="showIt" />
+        <button v-if="canPromote" type="button" class="i-carbon-send-to-back kt-text-body shrink-0 text-iolite hover:opacity-70" :title="t('chat.call.promote')" :aria-label="t('chat.call.promoteLabel')" data-testid="tool-promote" @click.stop="chat.promoteTask(tc.jobId || tc.id)" />
+      </span>
       <span v-if="tc.result || tc.tools_used?.length || tc.children?.length || tc.status === 'running'" class="i-carbon-chevron-down text-warm-400 transition-transform kt-text-micro shrink-0" :class="{ 'rotate-180': expanded }" />
     </div>
 
@@ -38,6 +40,7 @@
 
     <!-- Expanded content -->
     <div v-if="expanded" class="border-t min-w-0" :class="tc.kind === 'subagent' ? 'border-taaffeite/15 dark:border-taaffeite/20' : 'border-sapphire/15 dark:border-sapphire/20'">
+      <p v-if="said" class="m-0 px-3 pt-2 kt-text-caption break-words text-warm-700 dark:text-warm-200 bg-sapphire/4 dark:bg-sapphire/6" data-testid="tool-said">{{ said }}</p>
       <template v-if="tc.kind === 'subagent'">
         <!-- Sub-agent nested tool calls (warm recessed bg — sapphire tool items pop against it) -->
         <div v-if="tc.children?.length" ref="childrenEl" class="px-2 py-1.5 space-y-1 bg-warm-100 dark:bg-warm-800/80 border-b border-taaffeite/15 dark:border-taaffeite/20 max-h-48 overflow-y-auto overflow-x-hidden min-w-0" @scroll="onChildrenScroll">
@@ -144,6 +147,7 @@ import { toolName } from "./chatToolGrouping.js"
 import { exitCode, plainEnd } from "./callEnd.js"
 import RefusedRow from "@/features/chat/message/row/RefusedRow.vue"
 import { refusalInResult, refusalTitle, saidInResult } from "@/features/chat/message/row/refusal.js"
+import { saidError } from "./saidErrors.js"
 import { toolArgPieces } from "./toolArgs.js"
 import { dragToolImageOut } from "./toolImageDrag.js"
 import { MediaImage } from "@/features/chat/markdown/MediaPreview.js"
@@ -307,10 +311,18 @@ const refusedChild = computed(() => (props.tc.kind === "subagent" && props.tc.st
 /** A tool call that a service or a server refused: `{refusal, rest}`. */
 const refusedCall = computed(() => (props.tc.kind !== "subagent" && props.tc.status === "error" ? refusalInResult(props.tc.result) : null))
 
-/** Why the call failed, in its first line; the opened row says it whole. */
+/** What KT itself says of a failed call, in the words of the page. */
+const said = computed(() => {
+  if (props.tc.kind === "subagent" || props.tc.status !== "error" || ended.value || refusedCall.value) return ""
+  const known = saidError(props.tc.result, props.tc.name)
+  return known ? t(known.key, known.values) : ""
+})
+
+/** Why the call failed, in one line; the opened row says it whole. */
 const failure = computed(() => {
   if (refusedChild.value || props.tc.status !== "error" || ended.value || props.expanded || typeof props.tc.result !== "string") return ""
   if (refusedCall.value) return refusalTitle(t, refusedCall.value.refusal)
+  if (said.value) return said.value
   const code = exitCode(props.tc.result)
   if (code !== null) return t("chat.call.exited", { code })
   return props.tc.result

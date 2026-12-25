@@ -4,6 +4,8 @@ import asyncio
 import json
 import os
 import shutil
+import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 import pytest
@@ -107,8 +109,25 @@ HERE = {
 }
 
 
+def _rows(file: bytes) -> bytes:
+    """All that the tables of a session file hold. In the file itself a long value is cut
+    into pages, a secret in it too."""
+    if not file.startswith(b"SQLite format 3"):
+        return b""
+    with closing(sqlite3.connect(":memory:")) as db:
+        # Read as a file without a write-ahead log, which memory cannot have.
+        db.deserialize(file[:18] + b"\x01\x01" + file[20:])
+        names = db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
+        rows = [
+            row for (name,) in names for row in db.execute(f'SELECT * FROM "{name}"')
+        ]
+    values = (value for row in rows for value in row)
+    return b"\n".join(v if isinstance(v, bytes) else str(v).encode() for v in values)
+
+
 def _found_in(*files: Path) -> set[str]:
-    data = b"".join(file.read_bytes() for file in files if file.is_file())
+    read = [file.read_bytes() for file in files if file.is_file()]
+    data = b"".join([*read, *map(_rows, read)])
     return {secret for secret in ALL if secret.encode() in data}
 
 

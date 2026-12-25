@@ -3,10 +3,12 @@
 from copy import deepcopy
 from typing import Any
 
+from kohakuterrarium.session.command_answers import COMMAND_ANSWERS
 from kohakuterrarium.session.store.records.snapshot import branch_path
 
 POINT_KEY = "resume:clean_checkpoint"
 VERSION = 2
+_SHOWN_ONLY = COMMAND_ANSWERS | {"plugin_hook_timing"}
 
 
 def open_point(store: Any) -> None:
@@ -111,7 +113,7 @@ def stage_point(
 
 
 def appended_to_point(store: Any, namespace: str, event: dict) -> None:
-    """Retain a candidate across display-only hook timing, not semantic appends."""
+    """Retain a candidate across what is only shown, not across semantic appends."""
     store._resume_point = None
     point = getattr(store, "_resume_candidate", None)
     if point is None:
@@ -119,7 +121,7 @@ def appended_to_point(store: Any, namespace: str, event: dict) -> None:
     turn = event.get("turn_index")
     if (
         point["namespace"] != namespace
-        or event.get("type") != "plugin_hook_timing"
+        or event.get("type") not in _SHOWN_ONLY
         or type(turn) is not int
         or turn > point["max_turn"]
     ):

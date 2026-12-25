@@ -15,8 +15,8 @@ vi.mock("@/platform/api/api", () => ({
 import DiffPage from "./DiffPage.vue"
 import FilePage from "./FilePage.vue"
 import FilesPage from "./FilesPage.vue"
-import TurnFiles from "./TurnFiles.vue"
 import { PHONE_INSTANCE, mountInSession, phoneChat } from "@/features/session/testing/phoneHost"
+import TurnChanges from "@/features/session/chat/TurnChanges.vue"
 import { provideChanges } from "@/features/session/model/changes/provideChanges"
 import { pointedFile } from "@/features/canvas/pointing/fileReference"
 import { ElMessageBox } from "element-plus"
@@ -39,7 +39,7 @@ const InTheChat = {
   inheritAttrs: false,
   setup(_, { attrs }) {
     provideChanges(() => attrs.creature)
-    return () => h(TurnFiles, attrs)
+    return () => h(TurnChanges, attrs)
   },
 }
 const chatWith = (messagesByTab) => phoneChat({ messagesByTab })
@@ -357,31 +357,33 @@ describe("DiffPage", () => {
   })
 })
 
-describe("TurnFiles", () => {
-  it("lists the turn's files, folds many and opens one with the others beside it", async () => {
+describe("the changes of a turn", () => {
+  it("lists its files, few at first, and opens one with the others beside it", async () => {
+    const show = vi.fn()
     const messages = [answer(...["a", "b", "c", "d", "e"].map((n) => write(`src/${n}.py`)))]
-    const { wrapper, ctx } = mountInSession(InTheChat, {
+    const { wrapper } = mountInSession(InTheChat, {
       instance,
       chat: chatWith({ root: messages }),
-      props: { messages, index: 0, creature: "lead" },
+      props: { messages, index: 0, creature: "lead", show },
     })
     const files = () => wrapper.findAll("[data-test^='turn-file-']").length
     expect(files()).toBe(3)
-    await tap(wrapper, "turn-files-all")
+    await tap(wrapper, "turn-changes-all")
     expect(files()).toBe(5)
     await tap(wrapper, "turn-file-1")
-    expect(ctx.side.value.payload).toMatchObject({ path: "/w/src/d.py", creature: "lead", at: 1 })
-    expect(ctx.side.value.payload.list).toHaveLength(5)
+    const [list, at] = show.mock.lastCall
+    expect(list[at]).toEqual({ path: "/w/src/d.py", creature: "lead" })
+    expect(list).toHaveLength(5)
   })
 
   it("is not there for a turn that wrote nothing", () => {
     const messages = [answer({ type: "tool", name: "read", args: { path: "a" }, status: "done" })]
-    const { wrapper } = mountInSession(TurnFiles, {
+    const { wrapper } = mountInSession(TurnChanges, {
       instance,
       chat: chatWith({}),
       props: { messages, index: 0, creature: "lead" },
     })
-    expect(find(wrapper, "turn-files").exists()).toBe(false)
+    expect(find(wrapper, "turn-changes").exists()).toBe(false)
   })
 })
 

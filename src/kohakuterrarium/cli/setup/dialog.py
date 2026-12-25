@@ -1,7 +1,6 @@
 """The questions of ``kt setup``, one numbered list at a time."""
 
 import asyncio
-import webbrowser
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +18,7 @@ from kohakuterrarium.studio.setup.connect.choice import (
 from kohakuterrarium.studio.setup.connect.request import ConnectRequest
 from kohakuterrarium.studio.setup.flow import SetupFlow
 from kohakuterrarium.studio.setup.programs import not_installed
+from kohakuterrarium.utils.browser_page import shown_in_browser
 from kohakuterrarium.utils.config_dir import config_path
 
 DEMO = {"type": "demo"}
@@ -202,7 +202,7 @@ class Dialog:
                 case name if name in PAGES:
                     prompts.say(action["url"])
                     if has_browser():
-                        webbrowser.open(action["url"])
+                        shown_in_browser(action["url"])
                 case name if name in INFORM:
                     prompts.say(action.get("text") or f"  {action['command']}")
                 case "open_settings_file":

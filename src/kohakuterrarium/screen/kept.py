@@ -30,9 +30,8 @@ async def keep(
     """
     told: dict[str, Any] = {"place": source.where, "picture": ""}
     try:
-        async with asyncio.timeout(WITHIN_S):
-            glance, picture = await _taken(source)
-    except (KTError, TimeoutError) as exc:
+        glance, picture = await asyncio.wait_for(_taken(source), WITHIN_S)
+    except (KTError, asyncio.TimeoutError) as exc:
         logger.debug("No picture of a screen was kept", error=str(exc))
         return told
     told |= glance

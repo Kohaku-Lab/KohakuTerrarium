@@ -7,9 +7,9 @@ request into the app's own view. The frontend therefore hands external links to
 the system browser first.
 """
 
-import webbrowser
 from urllib.parse import urlsplit
 
+from kohakuterrarium.utils.browser_page import shown_in_browser
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -52,10 +52,7 @@ def open_external(url: str) -> bool:
     if not is_openable(url):
         logger.warning("refused to open non-web link", scheme=urlsplit(str(url)).scheme)
         return False
-    try:
-        return bool(webbrowser.open(url))
-    except webbrowser.Error:
-        return False
+    return shown_in_browser(url)
 
 
 class AppLinks:

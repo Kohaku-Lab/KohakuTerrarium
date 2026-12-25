@@ -45,8 +45,7 @@ function transcript(messages) {
   return mount(ChatTranscriptSection, {
     props: {
       messages,
-      renderMessage: (message, context) =>
-        h(MessageRow, { message, messageIdx: context.absoluteIndex, tabId: "main" }),
+      renderMessage: (message) => h(MessageRow, { message, messageIdx: 0, tabId: "main" }),
     },
     global: { plugins: [createPinia()], provide: { [SENDER_SCOPE_KEY]: Scope } },
   })

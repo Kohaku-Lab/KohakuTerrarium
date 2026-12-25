@@ -16,6 +16,7 @@ from kohakuterrarium.session.store.records.artifacts import artifacts_folder
 from kohakuterrarium.studio.persistence.copies import copied_turn_end, until_copied
 from kohakuterrarium.studio.persistence.fork import (
     fork_session_handler,
+    is_nobody_yet,
     last_before,
     moment_of,
 )
@@ -76,7 +77,8 @@ async def fork_team(
     """Fork every part of a team at the same moment; the answer is about ``asked``.
 
     The place is one of ``asked``, or of the part that has ``agent``. The copies are a
-    team with each other, on the machines of the first.
+    team with each other, on the machines of the first. A part whose creatures all came
+    after that moment is not copied.
     """
     by_name = {part.name: part for part in parts}
     begins, own = by_name[asked], agent
@@ -97,11 +99,14 @@ async def fork_team(
         for part in parts:
             if part.name in made:
                 continue
+            last = await _last_before(service, part, moment)
+            if last is None:
+                continue
             made[part.name] = await fork_session(
                 service,
                 part.name,
                 part.path,
-                at_event_id=await _last_before(service, part, moment),
+                at_event_id=last,
                 name=name if part.name == asked else None,
                 may_be_empty=True,
             )
@@ -109,7 +114,7 @@ async def fork_team(
     except BaseException:
         await asyncio.to_thread(_remove, made)
         raise
-    return made[asked]
+    return made.get(asked, first)
 
 
 def _part_with(agent: str, parts: Sequence[Part], asked: str) -> tuple[Part, str]:
@@ -133,8 +138,9 @@ async def _moment(path: Path, event_id: int) -> float:
         await asyncio.to_thread(store.close, update_status=False)
 
 
-async def _last_before(service: Any, part: Part, moment: float) -> int:
-    """The id of the last event a part had at ``moment``, 0 for none."""
+async def _last_before(service: Any, part: Part, moment: float) -> int | None:
+    """The id of the last event a part had at ``moment``, 0 for none; None when none of
+    its creatures was there."""
     try:
         await ask_live(service, "sessions.last_event", part.name)
     except SessionNotLiveError:
@@ -149,28 +155,30 @@ async def _last_before(service: Any, part: Part, moment: float) -> int:
     # The times in a copy are by the clock of this computer.
     store = await open_owned_store(SessionStore.open_to_read, part.path)
     try:
-        return await store.run(last_before, store, moment)
+        last = await store.run(last_before, store, moment)
+        return None if await store.run(is_nobody_yet, store, last) else last
     finally:
         await asyncio.to_thread(store.close, update_status=False)
 
 
 def _make_team(parts: Sequence[Part], made: Mapping[str, Forked]) -> None:
     """Have the forks name each other; their creatures get ids of their own."""
-    files = {part.name: Path(made[part.name]["path"]) for part in parts}
+    files = {name: Path(one["path"]) for name, one in made.items()}
     members = [
         saved_member(saved_id(files[part.name]), part.node, files[part.name])
         for part in parts
+        if part.name in files
     ]
-    records = {
-        part.name: (_record(files[part.name]), _record(part.path)) for part in parts
-    }
+    firsts = {part.name: _record(part.path) for part in parts}
+    records = {name: (_record(file), firsts.pop(name)) for name, file in files.items()}
     # A session from before graphs were recorded has none.
     whole = {name: both for name, both in records.items() if all(both)}
-    graphs = copied_team(whole)
+    graphs = copied_team(whole, left_out=[one for one in firsts.values() if one])
     for name, file in files.items():
         store = SessionStore(str(file))
         try:
-            store.meta[TEAM_KEY] = members
+            if len(members) > 1:
+                store.meta[TEAM_KEY] = members
             if name in graphs:
                 store.meta[MANIFEST_KEY] = graphs[name]
         finally:
