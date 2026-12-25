@@ -292,6 +292,10 @@ class BaseLLMProvider:
         """The kinds of recordings that the service refused for this model."""
         return refused_by(self._endpoint())
 
+    def is_at(self, endpoint: tuple[str, str, str]) -> bool:
+        """Whether its requests go to the model that ``endpoint`` names."""
+        return self._endpoint() == endpoint
+
     def _endpoint(self) -> tuple[str, str, str]:
         base = str(getattr(self, "base_url", "") or "")
         return type(self).__name__, base, self.config.model
