@@ -195,8 +195,13 @@ def test_a_team_is_whole_again_after_its_machines_were_ended(tmp_path):
         made = server.post("/api/sessions/active/creature", body)
         return made["session_id"], made["creatures"][0]["creature_id"]
 
-    def connect(server: Server, sender: tuple[str, str], receiver: tuple[str, str]):
-        body = {"sender": sender[1], "receiver": receiver[1], "channel": "plan"}
+    def connect(
+        server: Server,
+        sender: tuple[str, str],
+        receiver: tuple[str, str],
+        channel: str = "plan",
+    ):
+        body = {"sender": sender[1], "receiver": receiver[1], "channel": channel}
         server.post(f"/api/sessions/topology/{sender[0]}/connect", body)
 
     def room(server: Server) -> tuple[str, dict[str, dict]]:
@@ -274,6 +279,8 @@ def test_a_team_is_whole_again_after_its_machines_were_ended(tmp_path):
         mika = add(server, host, "mika", "_host")
         otto = add(server, host, "otto", "_host")
         connect(server, mika, otto)
+        # Mika and Otto also have a channel of their own, which holds them together.
+        connect(server, mika, otto, "desk")
         ren = add(server, bay, "ren", "bay", typed="ren")
         ours, called = room(server)[0], "ren"
         # Whichever is listed first, they are called as a person called one of them, or
@@ -292,7 +299,8 @@ def test_a_team_is_whole_again_after_its_machines_were_ended(tmp_path):
             ends = {"sender": ren[1], "receiver": listener[1], "channel": "plan"}
             server.post(f"/api/sessions/topology/{room(server)[0]}/disconnect", ends)
         wait_until_sync(lambda: titles(server) == alone, what=f"{alone} again")
-        connect(server, ren, (ours, mika[1]))
+        for listener in (mika, otto):
+            connect(server, ren, listener)
         connect(server, mika, ren)
         whole(server)
 
