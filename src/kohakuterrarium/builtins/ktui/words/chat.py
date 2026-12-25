@@ -284,13 +284,6 @@ WORDS = {
         "이보다 이전 메시지는 없습니다",
         "keine älteren Nachrichten als diese",
     ),
-    "resumed session": (
-        "恢復的工作階段",
-        "恢复的会话",
-        "再開したセッション",
-        "이어서 연 세션",
-        "fortgesetzte Sitzung",
-    ),
     "resume complete": (
         "從這裡繼續",
         "从这里继续",
@@ -598,8 +591,6 @@ WORDS = {
         "입력 {prompt}(캐시 {cached}) · 출력 {out}",
         "Eingabe {prompt} (Cache {cached}) · Ausgabe {out}",
     ),
-    "{n} turn": ("{n} 輪", "{n} 轮", "{n} ターン", "{n}턴", "{n} Runde"),
-    "{n} turns": ("{n} 輪", "{n} 轮", "{n} ターン", "{n}턴", "{n} Runden"),
     "{n} tool": (
         "{n} 個工具",
         "{n} 个工具",

@@ -15,13 +15,6 @@ WORDS: dict[str, tuple[str, ...]] = {
         "MCP",
         "MCP",
     ),
-    "Error: {error}": (
-        "錯誤：{error}",
-        "错误：{error}",
-        "エラー: {error}",
-        "오류: {error}",
-        "Fehler: {error}",
-    ),
     "Disable a plugin": (
         "關掉一個外掛",
         "关掉一个插件",

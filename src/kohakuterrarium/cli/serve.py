@@ -16,7 +16,8 @@ from kohakuterrarium.cli._config_layers import (
     load_layered_config,
 )
 from kohakuterrarium.cli.kept_aside import tell_unsaved
-from kohakuterrarium.cli.words import say, serve as sentences, told
+from kohakuterrarium.cli.words import say, told
+from kohakuterrarium.cli.words.serving import serve as sentences
 from kohakuterrarium.cli.words.layout import facts
 from kohakuterrarium.cli.version import get_git_info, get_package_version
 from kohakuterrarium.utils.config_dir import config_path, server_run_dir, with_home

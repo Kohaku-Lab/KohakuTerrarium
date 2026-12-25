@@ -216,7 +216,6 @@ WORDS: dict[str, tuple[str, ...]] = {
         "원래 폴더 사용",
         "wird dort benutzt, wo es liegt",
     ),
-    "creatures": ("生物", "生物", "クリーチャー", "크리처", "Kreaturen"),
     "triggers": ("觸發器", "触发器", "トリガー", "트리거", "Trigger"),
     "subagents": (
         "子代理",

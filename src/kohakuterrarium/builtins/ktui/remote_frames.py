@@ -7,7 +7,7 @@ from collections import deque
 from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING, Any
 
-from kohakuterrarium.builtins.ktui.file_note import file_note_line
+from kohakuterrarium.builtins.outputs.file_note import file_note_line
 from kohakuterrarium.builtins.ktui.remote_outbox import (
     BLOCK_STATE,
     CANCEL,

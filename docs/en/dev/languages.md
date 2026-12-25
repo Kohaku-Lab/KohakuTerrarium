@@ -21,9 +21,10 @@ page: change the table with them.
 | the page | `src/kohakuterrarium-frontend/src/platform/i18n/locales/` |
 | the page of a session | `src/kohakuterrarium-frontend/src/features/session/model/strings/` |
 | ktui | `src/kohakuterrarium/builtins/ktui/words/` |
+| the plain terminal, the notes of a session | `src/kohakuterrarium/builtins/plain_words/` |
 | slash commands | `src/kohakuterrarium/builtins/command_words/` |
 | tools and plugins in Settings | `src/kohakuterrarium/builtins/module_words/` |
-| `kt` and its help | `src/kohakuterrarium/cli/words/`, `cli/gem/words/`, `core/config/words/` |
+| `kt` and its help | `src/kohakuterrarium/cli/words/`, `cli/select/words.py`, `cli/installs_words.py`, `cli/gem/words/`, `core/config/words/` |
 | the VS Code extension | `extensions/vscode/l10n/`, `extensions/vscode/package.nls*.json` |
 
 On the Python side the English sentence is the key of its translations: who changes it changes it where it is said too.

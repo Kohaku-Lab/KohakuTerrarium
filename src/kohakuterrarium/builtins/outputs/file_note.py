@@ -4,7 +4,7 @@ from collections.abc import Iterator, Mapping
 from typing import Any
 
 from kohakuterrarium.builtins.command_words.turn_error import said_service_error
-from kohakuterrarium.builtins.ktui.words import many, say
+from kohakuterrarium.builtins.plain_words import many, say
 from kohakuterrarium.session.file_note import (
     ANSWER_AGAIN,
     CUT_OFF,
