@@ -73,6 +73,8 @@ def test_an_agent_from_outside_is_invited_stopped_and_sent_away(tmp_path, browse
         assert joined.returncode == 0, joined.stderr
         # The page to connect leads back to the session, where the agent is now.
         part("invite-talk").click(timeout=SHOWN)
+        # It opens at the conversation with that agent.
+        part("guest-presence").wait_for(timeout=SHOWN)
         part("switch-helper").click(timeout=SHOWN)
 
         # Only what is meant for the person counts as unread, and only until it is read.

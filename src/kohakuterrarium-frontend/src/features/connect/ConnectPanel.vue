@@ -84,18 +84,19 @@ watch(
 )
 if (!props.sessionId) instances.fetchAll()
 
-function show(id) {
-  useTabsStore().openTab({ kind: "attach", id: `attach:${id}`, target: id })
+/** Opens the conversation with the creature `name` in the chosen session. */
+function show(name) {
+  useTabsStore().openSurface(session.value, "chat", { initialTab: name })
   emit("opened")
 }
 
 function added(creature) {
   if (props.sessionId) emit("added", creature)
-  else show(session.value)
+  else show(creature.name)
 }
 
 function talk(guest) {
   if (props.sessionId) emit("talk", guest)
-  else show(session.value)
+  else show(guest.name)
 }
 </script>
