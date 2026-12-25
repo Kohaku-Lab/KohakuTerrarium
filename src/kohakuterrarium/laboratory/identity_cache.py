@@ -318,7 +318,11 @@ class IdentityCache:
                 "account_id": local.account_id,
             }
         body = await self._request("get_codex_token", {})
-        return body["tokens"]
+        tokens = dict(body["tokens"])
+        # The clock of the host may differ from the one of this machine.
+        if (left := tokens.pop("expires_in", None)) is not None:
+            tokens["expires_at"] = time.time() + left
+        return tokens
 
     async def _request(self, type_: str, body: dict[str, Any]) -> dict[str, Any]:
         resp = await self._sender.request(

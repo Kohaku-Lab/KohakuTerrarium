@@ -486,6 +486,7 @@ async def test_a_lent_codex_login_is_renewed_by_the_host(monkeypatch, tmp_path):
             body={"model": "codex/gpt-6-sol"},
         )
         assert lent["answer"].pop("expires_at") == held[0].expires_at
+        assert lent["answer"].pop("expires_in") == pytest.approx(3600, abs=60)
         assert lent["answer"] == {"access_token": "first", "account_id": "account"}
         used = cache.sync_codex_tokens()
         assert (used.access_token, used.refresh_token) == ("first", "")
