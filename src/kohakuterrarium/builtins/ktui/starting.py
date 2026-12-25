@@ -74,15 +74,14 @@ class Starting:
             body["pwd"] = str(Path.cwd())
         await self.in_server(f"/api/sessions/active/{kind}", body)
 
-    async def in_server(
-        self,
-        path: str,
-        body: dict[str, Any] | None = None,
-        creature: str = "",
-        question: str = "",
-    ) -> None:
-        """Show the session that the server answers ``path`` with, ``creature`` in it and its
-        ``question``; this one goes on there."""
+    async def in_server(self, path: str, body: dict[str, Any]) -> None:
+        """Show the session that the server answers ``path`` with; this one goes on there."""
+        if session_id := await self.session_of(path, body):
+            self.shell.leave_for(Next(session_id))
+
+    async def session_of(self, path: str, body: dict[str, Any] | None = None) -> str:
+        """The id of the session that the server answers ``path`` with; empty, and said why,
+        when it does not start."""
         shell = self.shell
         shell.app.notify(say("the server starts it…"), "info")
         try:
@@ -90,9 +89,8 @@ class Starting:
         except RemoteError as exc:
             said = say("not started: {why}", why=reason_line(exc.detail))
             shell.app.notify(said, "error", ttl=REASON_SECONDS)
-            return
-        session_id = made.get("session", made)["session_id"]
-        shell.leave_for(Next(session_id, creature, "", question))
+            return ""
+        return made.get("session", made)["session_id"]
 
 
 def _for_server(ref: str) -> str:
