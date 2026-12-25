@@ -1,4 +1,7 @@
 /* The messages of a transcript as one centered reading column, at most `--kt-v2-read-width` wide. */
+.kt-v2-transcript {
+  container-type: inline-size;
+}
 .kt-v2-transcript :deep(.chat-messages-viewport) {
   container-type: size;
 }
@@ -100,5 +103,34 @@
 @media not (pointer: coarse) {
   .kt-v2-transcript :deep(.kt-conversation-list :is(.kt-below-answer, .kt-conversation-file-note)) {
     margin-top: 1.5rem;
+  }
+}
+.kt-v2-transcript--narrow :deep(.kt-conversation-list) {
+  max-width: none;
+  margin-left: 0;
+  padding-inline: 0;
+}
+/* The rows of a channel set their own distances. */
+.kt-v2-transcript--room :deep(.kt-conversation-list) {
+  gap: 0;
+}
+.kt-v2-transcript--room :deep(.kt-transcript-message-anchor) {
+  margin-bottom: 0;
+}
+.kt-v2-transcript--room :deep(.kt-transcript-processing) {
+  padding: 0.875rem 0 0;
+}
+@media (pointer: coarse) {
+  .kt-v2-transcript--room :deep(.kt-transcript-viewport) {
+    padding-inline: 0;
+  }
+  .kt-v2-transcript--room :deep(.kt-conversation-list) {
+    --slide-most: 0rem;
+    padding-inline: 1rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kt-v2-transcript :deep(.kt-conversation-list) {
+    transition: none;
   }
 }

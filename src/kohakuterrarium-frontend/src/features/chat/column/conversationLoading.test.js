@@ -1,9 +1,12 @@
+/** Whose history is read when a conversation is shown, over the real chat store. */
+
 import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { nextTick } from "vue"
+import { computed, defineComponent, h, nextTick } from "vue"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
-import ChatPanel from "./ChatPanel.vue"
+import ChatTranscript from "./ChatTranscript.vue"
+import { useConversation } from "./useConversation"
 import { useChatStore } from "@/features/chat/store/chat"
 import { terrariumAPI } from "@/platform/api/api"
 
@@ -16,9 +19,15 @@ const instance = {
 }
 const stubs = {
   ChatMessage: { props: ["message"], template: "<div>{{ message.content }}</div>" },
-  SiteChip: true,
-  StatusDot: true,
 }
+const View = defineComponent({
+  setup() {
+    const tabKey = computed(() => chat.activeTab)
+    const instanceId = computed(() => instance.id)
+    const conversation = useConversation({ chat, tabKey, instanceId })
+    return () => h("main", [h(ChatTranscript, { conversation })])
+  },
+})
 class Socket {
   static OPEN = 1
   readyState = 1
@@ -53,17 +62,15 @@ async function connect() {
   await vi.waitFor(() => expect(chat._historyLoaded).toBe(true))
   await flushPromises()
 }
-async function mountPanels() {
-  wrapper = mount(ChatPanel, {
+async function show() {
+  wrapper = mount(View, {
     attachTo: document.body,
-    props: { instance },
     global: { provide: { chatStore: chat }, stubs },
   })
   await flushPromises()
 }
-async function clickTab(name) {
-  const tab = wrapper.findAll('[role="tab"]').find((tab) => tab.text().includes(name))
-  await tab.trigger("click")
+async function pick(name) {
+  chat.setActiveTab(name)
   await flushPromises()
 }
 beforeEach(() => {
@@ -97,16 +104,16 @@ afterEach(() => {
 
 it("loads the clicked creature once without changing another creature's transcript", async () => {
   await connect()
-  await mountPanels()
+  await show()
   const alice = chat.messagesByTab.alice
-  await clickTab("bob")
+  await pick("bob")
   await vi.waitFor(() => expect(wrapper.text()).toContain("bob history"))
   expect(callsFor("bob")).toHaveLength(1)
   expect(chat.messagesByTab.alice).toBe(alice)
-  await clickTab("carol")
+  await pick("carol")
   await vi.waitFor(() => expect(wrapper.text()).toContain("carol history"))
-  await clickTab("bob")
-  await clickTab("bob")
+  await pick("bob")
+  await pick("bob")
   expect(callsFor("bob")).toHaveLength(1)
   expect(callsFor("carol")).toHaveLength(1)
 })
@@ -121,16 +128,15 @@ it("shares pending activation with other mounted views and repeated switches", a
         })
       : Promise.resolve(page(target)),
   )
-  await mountPanels()
-  await clickTab("bob")
+  await show()
+  await pick("bob")
   await vi.waitFor(() => expect(release).toBeTypeOf("function"))
-  const sibling = mount(ChatPanel, {
-    props: { instance },
+  const sibling = mount(View, {
     global: { provide: { chatStore: chat }, stubs },
   })
   try {
-    await clickTab("alice")
-    await clickTab("bob")
+    await pick("alice")
+    await pick("bob")
     expect(callsFor("bob")).toHaveLength(1)
     release(page("bob"))
     await vi.waitFor(() => expect(wrapper.text()).toContain("bob history"))
@@ -146,12 +152,12 @@ it.each(["paged", "legacy"])("remembers a successful empty %s history", async (k
       ? { events: [], messages: [] }
       : page(target, { empty: true, stream: options.stream || "events" }),
   )
-  await mountPanels()
-  await clickTab("bob")
+  await show()
+  await pick("bob")
   await vi.waitFor(() => expect(callsFor("bob").length).toBe(kind === "paged" ? 2 : 1))
   await flushPromises()
-  await clickTab("alice")
-  await clickTab("bob")
+  await pick("alice")
+  await pick("bob")
   expect(callsFor("bob")).toHaveLength(kind === "paged" ? 2 : 1)
   expect(chat.messagesByTab.bob).toEqual([])
 })
@@ -160,13 +166,13 @@ it("retries a failed activation on re-entry without an automatic request loop", 
   await connect()
   vi.spyOn(console, "error").mockImplementation(() => {})
   api.mockRejectedValueOnce(new Error("offline"))
-  await mountPanels()
-  await clickTab("bob")
+  await show()
+  await pick("bob")
   await vi.waitFor(() => expect(callsFor("bob")).toHaveLength(1))
   await flushPromises()
   expect(callsFor("bob")).toHaveLength(1)
-  await clickTab("alice")
-  await clickTab("bob")
+  await pick("alice")
+  await pick("bob")
   await vi.waitFor(() => expect(wrapper.text()).toContain("bob history"))
   expect(callsFor("bob")).toHaveLength(2)
 })
@@ -175,8 +181,8 @@ it("shows live output that arrives while a clicked tab loads after that tab's hi
   await connect()
   let release
   api.mockImplementationOnce(() => new Promise((resolve) => (release = resolve)))
-  await mountPanels()
-  await clickTab("bob")
+  await show()
+  await pick("bob")
   await vi.waitFor(() => expect(release).toBeTypeOf("function"))
   for (const content of ["new ", "live text"])
     chat._ws.onmessage({ data: JSON.stringify({ type: "text", source: "bob", content }) })
@@ -193,8 +199,8 @@ it("reads again when a local change overtakes the first read of a clicked tab", 
   await connect()
   let release
   api.mockImplementationOnce(() => new Promise((resolve) => (release = resolve)))
-  await mountPanels()
-  await clickTab("bob")
+  await show()
+  await pick("bob")
   await vi.waitFor(() => expect(release).toBeTypeOf("function"))
   chat._historyMutationSeqByTab.bob = (chat._historyMutationSeqByTab.bob || 0) + 1
   release(page("bob"))
@@ -224,8 +230,8 @@ it.each(["close", "instance"])("discards a delayed activation after %s changes",
         release = resolve
       }),
   )
-  await mountPanels()
-  await clickTab("bob")
+  await show()
+  await pick("bob")
   await vi.waitFor(() => expect(release).toBeTypeOf("function"))
   if (change === "close") chat.closeTab("bob")
   else chat.unbindFromInstance()
@@ -239,8 +245,8 @@ it.each(["close", "instance"])("discards a delayed activation after %s changes",
 
 it("keeps explicit reconnect refreshes for a previously loaded tab", async () => {
   await connect()
-  await mountPanels()
-  await clickTab("bob")
+  await show()
+  await pick("bob")
   await vi.waitFor(() => expect(wrapper.text()).toContain("bob history"))
   api.mockImplementation(async (_, target) => ({
     ...page(target),
@@ -257,7 +263,7 @@ it.each(["openTab", "setActiveTab", "initForInstance"])(
   "shares %s activation with the visible panel",
   async (entry) => {
     await connect()
-    await mountPanels()
+    await show()
     if (entry === "initForInstance") chat.initForInstance(instance, { initialTab: "bob" })
     else chat[entry]("bob")
     await vi.waitFor(() => expect(wrapper.text()).toContain("bob history"))
@@ -272,8 +278,8 @@ it("loads history even if a live frame already created a message in the hidden t
     ...page(target),
     is_processing: target === "bob",
   }))
-  await mountPanels()
-  await clickTab("bob")
+  await show()
+  await pick("bob")
   await vi.waitFor(() => expect(wrapper.text()).toContain("bob history"))
   expect(callsFor("bob")).toHaveLength(1)
   expect(chat.processingByTab.bob).toBe(true)
@@ -286,7 +292,7 @@ it.each(["dave", "bob"])("shows what %s did while its chat was not open", async 
     await vi.waitFor(() => expect(callsFor(name)).toHaveLength(1))
     chat.closeTab(name)
   }
-  await mountPanels()
+  await show()
   api.mockClear()
   for (const type of ["processing_start", "text", "processing_end"])
     chat._ws.onmessage({ data: JSON.stringify({ type, source: name, content: "live" }) })
@@ -299,8 +305,8 @@ it.each(["dave", "bob"])("shows what %s did while its chat was not open", async 
 
 it("loads a reopened tab after disposing its previous history controller", async () => {
   await connect()
-  await mountPanels()
-  await clickTab("bob")
+  await show()
+  await pick("bob")
   await vi.waitFor(() => expect(wrapper.text()).toContain("bob history"))
   chat.closeTab("bob")
   await flushPromises()
