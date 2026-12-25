@@ -54,6 +54,7 @@ export default {
   "common.resume": "再開",
   "common.retry": "再試行",
   "common.rootAgent": "ルートクリーチャー",
+  "common.fact": "{label}: {value}",
   "common.save": "保存",
   "common.settings": "設定",
   "common.status.running": "実行中",

@@ -13,6 +13,10 @@ export const roomsAPI = {
   async read(session, room, messageId = "") {
     return (await api.post(`${of(session, room)}/read`, { message_id: messageId })).data
   },
+  /** `{ stopped }`: whether a member was at work. */
+  async stop(session, room) {
+    return (await api.post(`${of(session, room)}/stop`)).data
+  },
   /** The messages that settled something, newest first. */
   async decisions(session, room) {
     return (await api.get(`${of(session, room)}/decisions`)).data.messages

@@ -104,6 +104,7 @@ import ActionButtons from "@/ext/kinds/ActionButtons.vue"
 import ChatComposer from "@/features/chat/composer/ChatComposer.vue"
 import GivenNotes from "@/features/chat/composer/GivenNotes.vue"
 import { shouldSendOnEnter } from "@/features/chat/composer/chatInput"
+import { useStopBesideSend } from "@/features/chat/composer/useStopBesideSend"
 import { handleSlashKeydown } from "@/features/chat/composer/slash/slashKeyboard"
 import { useI18n } from "@/platform/i18n/i18n"
 import { PROJECT_MOVE_HINT } from "@/features/shell/store/projectMove"
@@ -270,16 +271,10 @@ function onKeydown(e) {
   }
 }
 
-// Stop appears where Send was, so the second tap of a double tap must not reach it.
-const SETTLE_MS = 700
-let sentAt = 0
-function send() {
-  sentAt = Date.now()
-  return props.composer.send()
-}
-function interrupt() {
-  if (!isCompact.value || Date.now() - sentAt > SETTLE_MS) props.composer.interrupt()
-}
+const { send, stop: interrupt } = useStopBesideSend(isCompact, {
+  send: () => props.composer.send(),
+  stop: () => props.composer.interrupt(),
+})
 </script>
 
 <style scoped src="../../chat/composer/composer-look.css"></style>

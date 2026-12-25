@@ -91,6 +91,7 @@ export default {
   "common.resume": "Resume",
   "common.retry": "Retry",
   "common.rootAgent": "Root creature",
+  "common.fact": "{label}: {value}",
   "common.save": "Save",
   "common.settings": "Settings",
   "common.status": "Status",

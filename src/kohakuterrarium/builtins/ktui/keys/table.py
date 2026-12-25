@@ -553,7 +553,7 @@ KEYS = (
     ),
     Key(
         ESC_STOP,
-        "stop what runs last: the creature you see or your ! command",
+        "stop what you see: the creature, the team of a channel, or your ! command that runs last",
         EVERYWHERE,
         hint=_stop,
         right=True,
