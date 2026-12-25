@@ -38,7 +38,7 @@ from kohakuterrarium.cli.words import say
 from kohakuterrarium.launcher.migration import is_launcher_install
 from kohakuterrarium.launcher.package_install import package_install
 from kohakuterrarium.launcher.paths import config_home, runtime_dir
-from kohakuterrarium.link.client import home as link_home
+from kohakuterrarium.link.client.files import home as link_home
 from kohakuterrarium.serving.at_login.server import ServerStart
 from kohakuterrarium.serving.at_login.worker import LoginStart, installed_from
 from kohakuterrarium.utils.install.kind import python_install

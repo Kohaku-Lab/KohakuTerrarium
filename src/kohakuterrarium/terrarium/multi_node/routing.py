@@ -30,7 +30,7 @@ from kohakuterrarium.laboratory._internal.client import (
     RequestTimeoutError,
     ServiceNotAvailableError,
 )
-from kohakuterrarium.laboratory.node.apart.keeper import NodeStoppedError
+from kohakuterrarium.laboratory.node.apart.stopped import NodeStoppedError
 from kohakuterrarium.terrarium.graph.identity import AmbiguousTargetError
 from kohakuterrarium.terrarium.multi_node.absent import absent_graphs
 from kohakuterrarium.terrarium.multi_node.asking import ask_each

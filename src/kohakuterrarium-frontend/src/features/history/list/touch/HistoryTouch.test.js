@@ -39,14 +39,12 @@ vi.mock("@/features/history/viewer/modals/BuildEmbeddingsModal.vue", () => ({
   default: { props: ["sessionName"], template: "<div data-test='build'>{{ sessionName }}</div>" },
 }))
 const items = vi.hoisted(() => ({ value: [] }))
-const openWorkspace = vi.hoisted(() => vi.fn(async () => {}))
-vi.mock("@/features/studio/app/useStudioWorkspace", () => ({
-  useStudioWorkspace: () => ({ openWorkspace }),
-}))
+const openCreature = vi.hoisted(() => vi.fn(async () => true))
 vi.mock("@/features/shell/waiting/useWaiting", () => ({ useWaiting: () => ({ items }) }))
 
 import HistoryTouch from "./HistoryTouch.vue"
 import { useClusterStore } from "@/features/cluster/store/cluster"
+import { openStudioWith } from "@/features/shell/rail/studioDoor"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useInstancesStore } from "@/features/shell/store/instances"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
@@ -88,6 +86,7 @@ function measure() {
 }
 
 beforeEach(() => {
+  openStudioWith({ openCreature })
   setActivePinia(createPinia())
   vi.clearAllMocks()
   items.value = []
@@ -133,7 +132,7 @@ describe("a row of the History list", () => {
     expect(row("runs").get('[data-test="history-headline"]').text()).toBe("Rename variables")
   })
 
-  it("says what it is about and names the session once", async () => {
+  it("leads with the name the user gave, once, and says below what it is about", async () => {
     api.list.mockResolvedValue({
       sessions: [
         session("one", { project: { id: "p-app", name: "app" } }),
@@ -142,8 +141,14 @@ describe("a row of the History list", () => {
       total: 2,
     })
     await mountPage()
-    expect(row("one").get('[data-test="history-headline"]').text()).toBe("about one")
-    expect(under("one")).toMatch(/ · title one · app$/)
+    expect(row("one").get('[data-test="history-headline"]').text()).toBe("title one")
+    expect(row("one").get('[data-test="history-asked"]').text()).toBe("about one")
+    expect(
+      row("one")
+        .text()
+        .match(/title one/g),
+    ).toHaveLength(1)
+    expect(under("one")).toMatch(/ · app$/)
     expect(
       row("bare")
         .text()
@@ -151,7 +156,6 @@ describe("a row of the History list", () => {
     ).toHaveLength(1)
     expect(row("bare").get('[data-test="history-headline"]').text()).toBe("brave-otter")
     expect(row("bare").get('[data-test="history-asked"]').text()).toBe("Plot the rain of May")
-    expect(row("one").find('[data-test="history-asked"]').exists()).toBe(false)
     expect(row("one").text()).not.toContain("creature")
     expect(row("one").get('[role="img"]').attributes("aria-label")).toBe("1 creature")
   })
@@ -292,7 +296,7 @@ describe("the actions behind the three dots", () => {
     await press("history-resume")
     vi.unstubAllGlobals()
     _resetShellKindForTests()
-    expect(openWorkspace.mock.calls).toEqual(inStudio ? [["/w"]] : [])
+    expect(openCreature.mock.calls).toEqual(inStudio ? [[{ workspace: "/w", name: "tea" }]] : [])
     expect(create).toHaveBeenCalledTimes(1 - inStudio)
   })
 

@@ -26,6 +26,8 @@ export const useConversationsStore = defineStore("conversations", {
     rows: [],
     // Stands for the server's list these rows are; empty when they are not just that.
     _mark: "",
+    // When the server said last what they are; a row that did not change is as new as that.
+    readAt: 0,
     loading: false,
     // Whether this server has been asked once, with or without an answer.
     asked: false,
@@ -146,6 +148,7 @@ export const useConversationsStore = defineStore("conversations", {
       const list = Array.isArray(news) ? { mark: "", whole: true, rows: news, gone: [] } : news
       const { mark, whole, rows, gone } = list
       this._mark = mark
+      this.readAt = Date.now()
       if (!whole && !rows.length && !gone.length) return
       const fresh = rows.map((row) => mapConversation(row, hostScope))
       const left = new Set([...gone, ...rows.map((row) => row.id)])

@@ -616,8 +616,8 @@ async def _same_place_whatever_runs(shell: KtuiShell, app: App) -> None:
     app.inject({"text": ", and the rest"}, {"key": "enter"})
     await _until(lambda: "> half" not in screen(), "it sent: the input had the keys")
     # the rail had the keys: without it they are the input's again
-    await _until(lambda: "● helper" in screen(), "the rail")
-    y = next(i for i, line in enumerate(app.screen()) if "● helper" in line)
+    await _until(lambda: "○ helper" in screen(), "the rail")
+    y = next(i for i, line in enumerate(app.screen()) if "○ helper" in line)
     app.inject({"click": (8, y)})
     await asyncio.sleep(0.1)
     await resize(90)
@@ -717,7 +717,8 @@ async def _read_records(shell: KtuiShell, app: App) -> None:
     app.inject({"text": "printer took"})
     await says("> printer took", "tool bash")
     app.inject({"key": "enter"})
-    await says("command", "took")
+    await _until(lambda: "> printer took" not in "\n".join(app.screen()), "it found it")
+    await says("command", "took", "enter as JSON")
     app.inject({"key": "enter"})
     await says('"args": {')
     # what is typed on a page reaches no input, and the next view starts as text again
@@ -2566,7 +2567,7 @@ class TestKtuiWorkflow:
             await _until(lambda: "other" in shell.entries, "another creature")
             graph = engine.get_graph(helper.graph_id)
             app.inject({"key": "alt+2"})
-            await says("Session", "x remove   enter open", "esc back", "● other")
+            await says("Session", "x remove   enter open", "esc back", "○ other")
             app.inject({"key": "down"})
             await says("helper is not on #review.")
             app.inject({"key": "s"})
@@ -2598,7 +2599,7 @@ class TestKtuiWorkflow:
             await says("t start", "● other", "stopped")
             assert not other.is_running
             app.inject({"key": "t"})
-            await says("t stop", "● other")
+            await says("t stop", "○ other")
             assert other.is_running
             # how far its team may grow, and a channel: changed in a form in the picture's place
             await says("created by", "you or the recipe", "below it")
@@ -2643,7 +2644,7 @@ class TestKtuiWorkflow:
             app.inject({"key": "y"})
             await _until(lambda: "other" not in shell.entries, "other removed")
             await _until(
-                lambda: "● other" not in "\n".join(app.screen()), "its column gone"
+                lambda: "○ other" not in "\n".join(app.screen()), "its column gone"
             )
             app.inject({"key": "esc"})
             await _until(lambda: shell.chrome.page == "chat", "back in the chat")
@@ -2726,7 +2727,7 @@ class TestKtuiWorkflow:
                 plain.setenv("NO_COLOR", "1")
                 shell.refresh()
                 await _until(lambda: "● helper" in "\n".join(app.screen()), "stopped")
-                assert "● root" in "\n".join(app.screen())
+                assert "○ root" in "\n".join(app.screen())
             app.inject({"resize": (100, 30)})
             await _until(lambda: "creatures" in "\n".join(app.screen()), "the rail")
             await _type(app, "/start")
@@ -3236,7 +3237,8 @@ class TestKtuiWorkflow:
         await _until(lambda: "[ ] budget" in screen(), "the plugins")
         # one with nothing for a user to decide is not shown, and works
         assert "repeat_guard" not in screen()
-        assert focus.agent.plugins.is_enabled("repeat_guard")
+        listed = await session.engine.remote_service.list_modules(focus.creature_id)
+        assert next(m for m in listed if m["name"] == "repeat_guard")["enabled"]
         # two plugins are one entry there: its name, a switch for each and what each does
         rows = shell.chrome.pages.settings.modules.rows(shell.focused, ("plugin",))
         at = next(i for i, row in enumerate(rows) if row.action == "page:computer")

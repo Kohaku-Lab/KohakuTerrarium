@@ -302,9 +302,9 @@ export default {
     "chat.fileNote.callsAsText":
       "{model} 在它執行的地方不接受工具呼叫，所以 KT 讓它用文字寫出呼叫。效果比不上能直接呼叫工具的模型。",
     "chat.fileNote.notInBranchWere":
-      "這個分支裡沒有 {names}。那時牠們在團隊裡，但原本的工作階段沒有記下牠們的設定。",
+      "這個分支裡沒有 {names}。那時它們在團隊裡，但原本的工作階段沒有記下它們的設定。",
     "chat.fileNote.notInBranchMaybe":
-      "這個分支裡沒有 {names}。牠們已離開團隊，但原本的工作階段沒有記下是什麼時候。",
+      "這個分支裡沒有 {names}。它們已離開團隊，但原本的工作階段沒有記下是什麼時候。",
     "chat.fileNote.notInBranchMachines":
       "這個分支裡沒有團隊在 {machines} 上的部分，那些檔案已經不在了。",
     "chat.fileNote.folderGone":
@@ -1088,17 +1088,17 @@ export default {
     "chat.stopped.budget.money":
       "Die Geldgrenze von {count} ist erreicht (Sitzung → Einstellungen → Werkzeuge & Plugins → budget)",
     "chat.stopped.cost_reached":
-      "Die Geldgrenze von ${limit} ist erreicht: ${used} verbraucht, mit Subagenten",
+      "Die Geldgrenze von ${limit} ist erreicht: ${used} verbraucht, mit Sub-Agenten",
     "chat.stopped.goOn": "Mit ${more} mehr weiter",
     "chat.row.moreAllowed": "Du hast mehr erlaubt. Die Kreatur macht weiter.",
     "chat.fileNote.notCountedPrice":
       "KT kennt den Preis von {model} nicht. Was es kostet, zählt deshalb nicht für die Geldgrenze.",
     "chat.fileNote.notCountedPriceBy":
-      "Ein Subagent oder eine Verdichtung hat ein Modell benutzt, dessen Preis KT nicht kennt. Diese Kosten zählen nicht für die Geldgrenze.",
+      "Ein Sub-Agent oder eine Verdichtung hat ein Modell benutzt, dessen Preis KT nicht kennt. Diese Kosten zählen nicht für die Geldgrenze.",
     "chat.fileNote.notCountedSubscription":
       "{model} bezahlt dein Abo, deshalb zählt nichts davon für die Geldgrenze.",
     "chat.fileNote.notCountedSubscriptionBy":
-      "Ein Subagent oder eine Verdichtung hat ein Modell benutzt, das dein Abo bezahlt. Nichts davon zählt für die Geldgrenze.",
+      "Ein Sub-Agent oder eine Verdichtung hat ein Modell benutzt, das dein Abo bezahlt. Nichts davon zählt für die Geldgrenze.",
     "chat.stopped.max_turns": "Die Kreatur ist beendet: Rundengrenze ({count}) erreicht",
     "chat.stopped.max_tokens": "Die Kreatur ist beendet: Grenze von {limit} Tokens erreicht",
     "chat.stopped.max_duration":

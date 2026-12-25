@@ -50,8 +50,8 @@ import { useI18n } from "@/platform/i18n/i18n"
 import { useLongPress } from "@/platform/navigation/useLongPress"
 
 /**
- * One saved session: what it is about, or its name and what was asked first, then what it waits for or where it
- * stands, whether it was put away, when, on which other machine, its name and its project. Where one line is too
+ * One saved session: the name the user gave it and what it is about, or that alone, then what it waits for or where it
+ * stands, whether it was put away, when, on which other machine and its project. Where one line is too
  * short for all, the state goes under the rest. A damaged file is said instead of both, and
  * what was `said` there when the `search` found it by that. A tap emits `open`; the three dots
  * and a held finger `more`. While several are chosen (`choosing`) it shows whether it is.

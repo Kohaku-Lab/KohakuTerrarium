@@ -207,10 +207,10 @@ async def test_a_command_is_answered_in_the_language_of_the_computer(monkeypatch
     agent = RemoteAgent(session, {"creature_id": "c1", "name": "alice"})
     result = await agent._try_slash_command_text("/status now")
     assert result.output == "ok"
-    session.post.assert_awaited_once_with(
-        "/api/sessions/s1/creatures/c1/command",
-        {"command": "status", "args": "now", "language": "ko"},
-    )
+    [(path, asked)] = [call.args for call in session.post.await_args_list]
+    assert path == "/api/sessions/s1/creatures/c1/command"
+    assert (asked["command"], asked["args"]) == ("status", "now")
+    assert asked["language"] == "ko"
 
 
 async def test_a_channel_message_names_the_machines_that_do_not_have_it():

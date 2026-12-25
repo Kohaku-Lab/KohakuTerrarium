@@ -10,11 +10,11 @@ ANSWERS: dict[str, tuple[str, ...]] = {
         "den Ordner {folder} gibt es nicht",
     ),
     "It runs on another machine, and only one that runs with KT itself can be kept": (
-        "牠在另一台機器上執行，只有和 KT 本身一起執行的生物才能留下來",
+        "它在另一台機器上執行，只有和 KT 本身一起執行的生物才能留下來",
         "它在另一台机器上运行，只有和 KT 本身一起运行的生物才能留下来",
         "別のマシンで動いています。残せるのは KT 本体と一緒に動いているものだけです",
-        "다른 기계에서 실행 중입니다. KT 자체와 함께 실행되는 것만 남길 수 있습니다",
-        "Es läuft auf einem anderen Rechner; behalten kann man nur eines, das bei KT selbst läuft",
+        "다른 컴퓨터에서 실행 중입니다. KT 자체와 함께 실행되는 것만 남길 수 있습니다",
+        "Sie läuft auf einer anderen Maschine; behalten lässt sich nur eine, die bei KT selbst läuft",
     ),
     "the server does not know this command any more": (
         "伺服器已經不知道這個指令了",
