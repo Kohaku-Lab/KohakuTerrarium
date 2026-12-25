@@ -78,6 +78,6 @@ async def test_a_signal_to_every_process_leaves_the_end_to_the_host(tmp_path):
 
 async def test_nothing_starts_early_where_creatures_run_in_the_server(monkeypatch):
     monkeypatch.setenv("KT_NODE_PROCESS", "same")
-    before = psutil.Process().children()
+    before = set(psutil.Process().children())
     start_early()
-    assert psutil.Process().children() == before
+    assert set(psutil.Process().children()) <= before
