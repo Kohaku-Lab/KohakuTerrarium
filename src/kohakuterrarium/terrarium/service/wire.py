@@ -312,6 +312,11 @@ def pack_engine_event(e: EngineEvent) -> dict[str, Any]:
     }
 
 
+def is_known_kind(kind: str) -> bool:
+    """Whether this KT knows a kind of event that another one names."""
+    return kind in EventKind._value2member_map_
+
+
 def unpack_engine_event(d: dict[str, Any]) -> EngineEvent:
     return EngineEvent(
         kind=EventKind(d["kind"]),
@@ -342,7 +347,11 @@ def unpack_event_filter(d: dict[str, Any] | None) -> EventFilter | None:
     graph_ids = d.get("graph_ids")
     channels = d.get("channels")
     return EventFilter(
-        kinds={EventKind(v) for v in kinds} if kinds is not None else None,
+        kinds=(
+            {EventKind(v) for v in kinds if is_known_kind(v)}
+            if kinds is not None
+            else None
+        ),
         creature_ids=set(creature_ids) if creature_ids is not None else None,
         graph_ids=set(graph_ids) if graph_ids is not None else None,
         channels=set(channels) if channels is not None else None,
@@ -567,6 +576,7 @@ __all__ = [
     "unpack_creature_build_input",
     "unpack_creature_info",
     "unpack_disconnection_result",
+    "is_known_kind",
     "unpack_engine_event",
     "unpack_event_filter",
     "unpack_graph_topology",
