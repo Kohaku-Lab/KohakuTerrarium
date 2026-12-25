@@ -89,9 +89,11 @@ LLM 能带参数调用的一项有名字的能力。shell 命令、改文件、�
 
 一个配置项（`tool_doc_mode: brief | standard | full`），决定系统提示词是一开始就带上完整的工具文档（`full`，更大），还是只带名字和一行说明，附简短指引（`standard`）或不附（`brief`），Agent 需要时再用 `info` 展开。纯粹是取舍，别的都不变。完整说明：[提示词聚合](impl-notes/prompt-aggregation.md)。
 
-## Framework commands / 框架指令
+<a id="framework-commands--框架指令"></a>
 
-LLM 在一轮中途可以发出的行内指示，用来和框架对话，不用走一次完整的工具往返。它们和工具调用用**同一套语法**：生物配的 `tool_format`（bracket、XML 或 native）是哪种，它们就长什么样。这里说“指令”，指的是意图（和框架对话，而不是运行一个工具），不是说另有一套语法。
+## Framework commands / 框架命令
+
+LLM 在一轮中途可以发出的行内指示，用来和框架对话，不用走一次完整的工具往返。它们和工具调用用**同一套语法**：生物配的 `tool_format`（bracket、XML 或 native）是哪种，它们就长什么样。这里说“命令”，指的是意图（和框架对话，而不是运行一个工具），不是说另有一套语法。
 
 `tool_format: bracket` 时如下（`native` 的生物用的是 `info` 和 `skill` 这两个工具）：
 
@@ -100,7 +102,7 @@ LLM 在一轮中途可以发出的行内指示，用来和框架对话，不用�
 - `[/jobs][jobs/]`：列出正在运行的后台任务（带 ID）。
 - `[/wait]job_id[wait/]`：让当前这一轮停下来，等某个后台任务结束。
 
-指令名和工具名共用一个命名空间；“读任务输出”特意叫 `read_job`，免得和读文件的 `read` 工具撞名。
+命令名和工具名共用一个命名空间；“读任务输出”特意叫 `read_job`，免得和读文件的 `read` 工具撞名。
 
 ## Studio
 
