@@ -39,6 +39,27 @@ describe("withBranchPaths", () => {
     expect(page.history_page).toEqual({ stream: "events" })
   })
 
+  it("keeps a turn once, however many pages of a day name it", () => {
+    const page = () =>
+      withBranchPaths({
+        events: [{ parent_branch_path_ref: 0 }],
+        history_page: {
+          branch_paths: [
+            [
+              0,
+              [
+                [71, 1],
+                [72, 1],
+              ],
+            ],
+          ],
+        },
+      }).events[0].parent_branch_path
+    const [first, later] = [page(), page()]
+    expect(later).toEqual(first)
+    later.forEach((pair, i) => expect(pair).toBe(first[i]))
+  })
+
   it("returns a page of a server that sends full paths unchanged", () => {
     const page = { events: [{ parent_branch_path: [[1, 1]] }], history_page: { stream: "events" } }
     expect(withBranchPaths(page)).toBe(page)

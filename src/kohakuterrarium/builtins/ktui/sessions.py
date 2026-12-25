@@ -49,6 +49,7 @@ from kohakuterrarium.studio.persistence.viewer.export import (
 )
 from kohakuterrarium.studio.sessions.summary.edit import set_title
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.file.look import one_look
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import get_logger
 
@@ -73,6 +74,11 @@ def saved_sessions(limit: int | None = None) -> list[SavedEntry]:
     and how far, on which other machine, when. One that was merged into another is found under
     that one. Those put away come last and ``apart``. ``limit`` is for each of the two. Blocking.
     """
+    with one_look():
+        return _saved_sessions(limit)
+
+
+def _saved_sessions(limit: int | None) -> list[SavedEntry]:
     root = session_dir()
     files = saved_files(root) if root.exists() else []
     if not files:

@@ -71,7 +71,7 @@ def _active(agent: Any, name: str) -> Any:
 def _never_asks(agent: Any) -> bool:
     if _active(agent, "permgate") is None:
         return True
-    return asking.is_off(asking.file_for(remembered.context_of(agent)))
+    return asking.never_asks(remembered.context_of(agent))
 
 
 def _commands_unconfined(agent: Any) -> bool:
