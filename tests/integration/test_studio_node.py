@@ -163,6 +163,8 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     await ask("creatures.reload_credentials")
 
     # What it has said.
+    last = await ask("sessions.last_said", name=sid, creature="alice", limit=20)
+    assert last and len(last) <= 21
     index = await ask("sessions.history_index", name=sid)
     assert "alice" in index["targets"]
     page = {"stream": "events", "limit": 50}
