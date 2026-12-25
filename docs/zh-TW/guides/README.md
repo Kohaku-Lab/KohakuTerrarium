@@ -40,7 +40,7 @@ tags:
 - [從 Python 使用 Drive](programmatic-drive.md)：建立和管理 Drive，以及恢復後會怎樣。
 - [Studio](studio.md)：在程式裡管理套件、模型、金鑰和對話。
 - [Drive 與 /goal](goal.md)：交給生物一件要做很多輪、做到達成目標為止的事。
-- [Drive 與身分](drive-identity-recovery.md)：停掉對話時 Drive 留下什麼，逾時後怎麼再停一次。
+- [把 Drive 還給它的生物](drive-identity-recovery.md)：停掉對話時 Drive 留下什麼，逾時後怎麼再停一次。
 - [Gems](gems.md)：照看整個 KT、會自己醒來的生物。
 
 <a id="存續"></a>

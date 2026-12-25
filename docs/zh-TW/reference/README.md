@@ -24,4 +24,15 @@ tags:
 - [HTTP route](http-routes.md)：所有 route，以及各自接受的欄位。
 - [3.0 的模組位置](module-layout-3.0.md)：3.0 搬了哪些模組、哪些不變、哪些行為不同。
 - [2.2 的模組位置](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/docs/en/reference/module-layout-2.2.md)（英文）：哪些模組搬到哪裡，外掛、工具和套件的 import 要怎麼改。
-- [v1.3.0 發布說明](release-notes-1.3.0.md)：這一版改了什麼、相容性。
+- [v1.3.0 發布說明](release-notes-1.3.0.md)：這一版改了什麼、相容性、打包流程和驗證結果。
+
+## 這裡放什麼
+
+參考頁只寫確切的東西：
+
+- 指令的寫法
+- API 的位址
+- Python 的類別和進入點
+- 設定欄位和介面約定
+
+其他的放在別處：教學帶你走一遍，使用指南講怎麼完成一件事，核心概念說明為什麼設計成這樣，開發文件講怎麼改框架本身。
