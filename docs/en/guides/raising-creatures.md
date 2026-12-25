@@ -106,6 +106,9 @@ Say to the keeper when it shall wake, or set it yourself under **When it wakes**
 intervals**, or **Wake it at a time**, every day, on certain weekdays or on certain days of the
 month, the last one too. How that is written in its config is in [Configuration](configuration.md).
 
+In **Try** the clock does not wake it. **Wake it now, as at 08:00** under **When it wakes** sends
+the creature exactly what it is told at that time, so that you see what it does then.
+
 A running session keeps what it began with. After a change in Studio, **Run** starts another.
 
 ## Its files

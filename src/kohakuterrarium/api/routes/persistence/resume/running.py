@@ -79,7 +79,7 @@ async def answer_raised(
     service = service_factory()
     if (answer := await answer_running(service, path)) is not None:
         return answer
-    await ask_here(service, "raising.wake", path=str(path))
+    await ask_here(service, "raising.load_saved", path=str(path))
     return await answer_running(service, path)
 
 

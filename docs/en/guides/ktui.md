@@ -198,6 +198,7 @@ Besides the [commands every interface has](../reference/builtins.md#user-command
 | `/new` | Start another creature or a team in a session of its own. |
 | `/resume` | Go on with another saved session, found by its title or by what was said in it; the row shows the place. Attached to a server these are the sessions of that server, with those of its other machines. |
 | `/rename <title>`, `/export [md\|html\|jsonl] [path]` | Title the session; write the conversation to a file. |
+| `/parts` | In [a session from elsewhere](sessions.md#a-session-from-elsewhere): what was left out of it, and use it. |
 | `/give [name]` | Attached to a server with accounts: give another account [a copy of this session](give-a-copy.md). |
 | `/older`, `/copy` | Load older turns (`/older all`: all of them, so that `ctrl+f` finds them too), or older messages of the channel shown; copy the last reply. |
 | `/find` | On a channel: what was decided in it; type to find messages. |

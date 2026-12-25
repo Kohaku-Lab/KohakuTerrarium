@@ -40,8 +40,13 @@ async def test_neither_machine_hears_the_other_after_a_disconnect():
         service, tom, lea, out = await _team(service, "lea", "out")
         assert await _told(service) == {tom.graph_id, lea.graph_id, out.graph_id}
         ends = tom.creature_id, lea.creature_id
+        await service.connect(*ends, channel="more")
         await service.disconnect(*ends, channel="plan")
+        team = {tom.graph_id, lea.graph_id, out.graph_id}
+        assert record_of(service).team_of(service, tom.graph_id) == team
+        await service.disconnect(*ends, channel="more")
         assert await _told(service) == {tom.graph_id, out.graph_id}
+        assert record_of(service).team_of(service, lea.graph_id) == {lea.graph_id}
 
 
 async def test_the_other_way_goes_on_after_a_disconnect():
@@ -87,6 +92,41 @@ async def test_the_other_listeners_go_on_hearing_the_channel(parted, stays, away
         await service.disconnect(tom.creature_id, out.creature_id, channel="plan")
         info = await service.get_creature_info(tom.creature_id)
         assert info.send_channels == ()
+
+
+@pytest.mark.parametrize("how", ["disconnect", "one line"])
+async def test_who_has_no_line_left_goes_on_alone(how):
+    """lea and out are one graph on their machine, only by the channel tom sends on."""
+    async with two_workers() as (service, engines, _w1, _w2):
+        tom, lea, out = [
+            await service.add_creature(AgentConfig(name=name), on_node=node)
+            for name, node in (("tom", "w1"), ("lea", "w2"), ("out", "w2"))
+        ]
+        for sender, one in ((out, lea), (tom, lea), (tom, out)):
+            await service.connect(sender.creature_id, one.creature_id, channel="plan")
+        service = await service.restart_host()
+        if how == "disconnect":
+            for sender in (tom, out):
+                await service.disconnect(
+                    sender.creature_id, lea.creature_id, channel="plan"
+                )
+        else:
+            # The graph that the page knows the whole team by.
+            await service.wire_creature(
+                tom.graph_id, lea.creature_id, "plan", "listen", enabled=False
+            )
+        tom, lea, out = [
+            engines[node].get_creature(one.creature_id)
+            for node, one in (("w1", tom), ("w2", lea), ("w2", out))
+        ]
+        assert lea.graph_id != out.graph_id
+        team = {tom.graph_id, out.graph_id}
+        assert record_of(service).team_of(service, tom.graph_id) == team
+        assert record_of(service).team_of(service, lea.graph_id) == {lea.graph_id}
+        assert await _told(service) == team
+        await say(tom, "plan", "after it")
+        await wait_until(lambda: "after it" in read_by(out), timeout=10)
+        assert "after it" not in read_by(lea)
 
 
 @pytest.mark.parametrize("while_it", ["is heard again", "another is heard again"])

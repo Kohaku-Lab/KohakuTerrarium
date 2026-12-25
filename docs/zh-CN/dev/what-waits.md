@@ -42,7 +42,7 @@ Studio 的会话以它所做的生物称呼，不叫饲养者：服务器把名�
 
 比较的两边名字相同，所以它们的行另有 `generation`（`{"id", "at", "by", "why", "now"}`），各处都写明是哪一代在问，写法和比较的页面一样：
 “现在 · 缘由”或“13:25 · 缘由”（`generationText`、`Item.side`，ktui 是 `generation_line`）。ktui 就在用户所在的地方问 Studio 的问题，
-再把回答送到那个会话；没有在运行的饲育员或试用由 `raising.wake` 载入，Studio 给它的东西都在。停下来的 Drive 到它的会话里决定。
+再把回答送到那个会话；没有在运行的饲育员或试用由 `raising.load_saved` 载入，Studio 给它的东西都在。停下来的 Drive 到它的会话里决定。
 
 | 位置 | 读什么 | 何时出现 | 何时消失 |
 |---|---|---|---|

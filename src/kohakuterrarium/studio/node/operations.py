@@ -131,6 +131,10 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
         ("sessions.reread",),
         (),
     ),
+    "kohakuterrarium.studio.node.sessions.changing.using_all": (
+        ("sessions.allow_parts", "sessions.sealed_parts", "sessions.use_all_parts"),
+        (),
+    ),
     "kohakuterrarium.studio.raising.ops": (
         (
             "raising.before",
@@ -141,6 +145,7 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
             "raising.generations",
             "raising.give",
             "raising.go_back",
+            "raising.load_saved",
             "raising.look",
             "raising.marks",
             "raising.open",

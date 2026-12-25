@@ -49,7 +49,7 @@ name that is the first line of the wish. `who` and `creature` stay what the sess
 Two sides of a comparison have the same name, so their rows have `generation` too (`{"id", "at", "by", "why", "now"}`),
 and every place says which one asks, as the comparison does: *Now · why* or *13:25 · why* (`generationText`, `Item.side`,
 `generation_line` in ktui). ktui asks a question from Studio where the user is and sends the answer to its session; a
-sleeping keeper or trial is loaded for it by `raising.wake`, with all that Studio gives it. A stopped Drive is decided in its session.
+sleeping keeper or trial is loaded for it by `raising.load_saved`, with all that Studio gives it. A stopped Drive is decided in its session.
 
 | Place | Reads | Appears | Goes |
 |---|---|---|---|

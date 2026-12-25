@@ -292,7 +292,7 @@ async def stop_members(
     The saved files are marked before the runtime goes: a failed mark leaves the
     sessions running, so the caller can try again.
     """
-    _remote_unload_targets(cluster_session_ids, meta)
+    targets = _remote_unload_targets(cluster_session_ids, meta)
     await _remote_creature_ids(service, cluster_session_ids, meta)
     await mark_members(
         service,
@@ -310,7 +310,7 @@ async def stop_members(
         )
     # A lost reply can mean the worker already unloaded the graph, so a failure
     # keeps the marks until a retry confirms that all members are stopped.
-    await _unload_remote_sessions(service, cluster_session_ids, meta)
+    await _unload_remote_sessions(service, targets, meta)
     for member_id in cluster_session_ids:
         meta.pop(member_id, None)
     forget_graphs(service, [*cluster_session_ids, *own])
@@ -362,9 +362,9 @@ def _remote_unload_targets(session_ids, meta) -> list[tuple[str, str, str]]:
     return targets
 
 
-async def _unload_remote_sessions(service, session_ids, meta) -> None:
+async def _unload_remote_sessions(service, targets, meta) -> None:
     """Unload worker graphs through the session adapter, preserving saved state."""
-    for session_id, node, session_path in _remote_unload_targets(session_ids, meta):
+    for session_id, node, session_path in targets:
         response = await service._host.request(
             to_node=node,
             namespace="terrarium.session",

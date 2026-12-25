@@ -15,6 +15,14 @@ import kohakuterrarium.terrarium.graph.topology as _topology
 import kohakuterrarium.terrarium.resume.workspace as _workspace
 from kohakuterrarium.core.config.saved import saved_agent_config
 from kohakuterrarium.errors import SessionNotResumableError
+from kohakuterrarium.session.own.parts import EVERYTHING, OWN_PARTS, Known
+from kohakuterrarium.session.own.resuming import (
+    Asked,
+    folder_here,
+    known_of,
+    sifted_snapshot,
+    unread_folders,
+)
 from kohakuterrarium.session.resume.resume import _open_store_with_migration
 from kohakuterrarium.session.resume.async_flow import inject_saved_state_async
 from kohakuterrarium.session.resume.images import (
@@ -74,6 +82,7 @@ async def resume_manifest_into_engine(
     missing_images: MissingImagesPolicy = "warn",
     image_repair_confirmation: str | None = None,
     graph_id: str | None = None,
+    asked: Asked = Asked(),
 ) -> str | None:
     """Reserve identities, revalidate the writer view, then restore a manifest.
 
@@ -107,11 +116,14 @@ async def resume_manifest_into_engine(
                 "Session workspace metadata changed during resume preflight",
             )
         try:
+            meta = await store.run(_said_of_parts, store)
+            known = await asyncio.to_thread(known_of, path, meta, asked)
             locked_plan = _workspace.plan_workspace_resume(
                 locked_manifest,
                 replacements,
                 allow_valid_targets=allow_valid_targets,
                 closed_members=closed_members,
+                unread=await asyncio.to_thread(unread_folders, path, meta),
             )
         except BaseException:
             store.close(update_status=False)
@@ -128,7 +140,29 @@ async def resume_manifest_into_engine(
             io=io,
             missing_images=missing_images,
             image_repair_confirmation=image_repair_confirmation,
+            known=known,
+            chosen=_with_chosen_folder(locked_manifest, locked_plan, replacements, ids),
         )
+
+
+def _said_of_parts(store: SessionStore) -> dict[str, Any]:
+    """What a session file says of its parts, with every path as it was saved."""
+    return {key: store.meta.get(key) for key in (_manifest.MANIFEST_KEY, OWN_PARTS)}
+
+
+def _with_chosen_folder(
+    saved: _manifest.GraphManifest,
+    plan: _workspace.WorkspaceResumePlan,
+    replacements: dict[str, str] | None,
+    ids: dict[str, str],
+) -> frozenset[str]:
+    """The creatures whose folder the user chose, by the ids they get."""
+    return frozenset(
+        ids[item.creature_id]
+        for item in saved.creatures
+        if item.creature_id in (replacements or {})
+        or plan.working_dirs[item.creature_id] != item.pwd
+    )
 
 
 async def _resume_reserved_manifest(
@@ -141,8 +175,13 @@ async def _resume_reserved_manifest(
     io: str = "none",
     missing_images: MissingImagesPolicy = "warn",
     image_repair_confirmation: str | None = None,
+    known: Known = EVERYTHING,
+    chosen: Collection[str] = (),
 ) -> str:
-    """Restore a graph while the ids of its creatures are reserved."""
+    """Restore a graph while the ids of its creatures are reserved.
+
+    They get only the parts that are ``known``; the folder of a ``chosen`` one is.
+    """
     try:
         read = await store.run(
             apply_resume_image_policy,
@@ -171,11 +210,17 @@ async def _resume_reserved_manifest(
     generations = _manifest.saved_generations(manifest.creatures)
     try:
         for item in manifest.creatures:
-            config, missing = await asyncio.to_thread(item.filled_config)
+            config, missing, left = await asyncio.to_thread(
+                sifted_snapshot, item.config_snapshot, known, item.config_ref
+            )
+            is_chosen = item.creature_id in chosen
+            folder = await asyncio.to_thread(
+                folder_here, path, item.pwd, known, chosen=is_chosen
+            )
             creature = await engine.add_creature(
                 saved_agent_config(config),
                 llm=llm,
-                pwd=item.pwd,
+                pwd=folder,
                 io=io,
                 strict=False,
                 session=False,
@@ -190,6 +235,9 @@ async def _resume_reserved_manifest(
             )
             if missing:
                 creature.agent.missing_keys.marks = missing
+            creature.agent.left_out.take(known, left)
+            if folder != item.pwd:
+                creature.agent.left_out.stay_out_of(item.pwd, creature.build_pwd)
             creature.agent._llm_spec = None
             creature.config_name = item.config_name
             creature.config_ref = item.config_ref
@@ -261,6 +309,7 @@ async def _resume_reserved_manifest(
                 read.pop(item.name, None),
                 keep_model=llm is not None,
             )
+            creature.agent.left_out.tell_model(creature.agent)
             apply_creature_name(creature, item.name)
             creature.created_name = saved_first_name(item)
             if item.display_name is not None:

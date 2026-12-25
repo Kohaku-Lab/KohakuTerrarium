@@ -116,7 +116,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `POST /api/sessions/active/{session_id}/creatures/{creature_id}/rename` | 重新命名生物：`{name}`。 |
 | `POST /api/sessions/active/{session_id}/creatures/{creature_id}/look` | 替生物換形象：`{look}`，KT 內建形象的 id，或 `GET /api/looks` 裡的一個。沒有這個形象時回 400，並列出有哪些。 |
 | `POST /api/sessions/active/{session_id}/recipes` | 把一份配方加到執行中的工作階段：`{config_path}`。 |
-| `GET /api/sessions/restore-state` | 伺服器重新啟動後恢復了哪些工作階段，哪些沒有成功。`rows` 中帶有 `failed`（原因）的沒能恢復；屬於其他機器的還有 `node_id`、生物的 `names` 和 `again_at`。 |
+| `GET /api/sessions/restore-state` | 伺服器重新啟動後恢復了哪些工作階段，哪些沒有成功。`rows` 中帶有 `failed`（原因；`said` 是頁面各語言的說法）的沒能恢復，`title` 是工作階段的名字；屬於其他機器的還有 `node_id`、生物的 `names` 和 `again_at`。 |
 | `POST /api/sessions/restore-state/retry`、`POST /api/sessions/restore-state/dismiss` | 再試一次其中一個，或不再列出它：`{path}`。 |
 
 工作階段的內容是 `{"session_id", "name", "生物", "頻道", "created_at", "config_path", "pwd",
@@ -135,9 +135,9 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `POST {topology}/channels/{channel}/rename` | 重新命名：`{name}`，團隊的每台機器上都會改，離線的機器回來後再改。名字已被其他頻道或生物使用時回傳 409 `name_taken`。 |
 | `POST {topology}/channels/{channel}/send` | 送出訊息。內容：[`ChannelSend`](#channelsend)。返回 `{"message_id", "status": "sent"}`。`held_for` 是目前離線、回來後會收到的機器，`not_delivered_to` 是沒有送達的。 |
 | `POST {topology}/creatures/{creature_id}/wire` | 讓生物收聽頻道，或在頻道上發言。內容：[`WireChannel`](#wirechannel)。 |
-| `DELETE {topology}/creatures/{creature_id}/wire` | 取消它，內容相同。 |
+| `DELETE {topology}/creatures/{creature_id}/wire` | 取消它，內容相同。頻道上的其他生物照舊；沒有其他東西把牠留在工作階段裡的生物，會在自己的工作階段裡繼續。 |
 | `POST {topology}/connect` | 連接兩隻生物：`{sender, receiver, channel?}`。來自兩個工作階段的生物會讓它們合成一個，名稱沿用接收方的工作階段；使用者取的名稱優先於 KT 自動取的。 |
-| `POST {topology}/disconnect` | 切斷連接，內容相同。 |
+| `POST {topology}/disconnect` | 接收的一方不再聽到傳送的一方，內容相同。還有其他生物在收聽的頻道，傳送的一方會留著。 |
 | `POST /api/sessions/topology/{a_session_id}/merge/{b_session_id}` | 把兩個工作階段合成一個。查詢參數：`channel`，要使用的現有頻道；再給 `creature`（工作階段 b 的一隻生物）和 `direction`（`send` 或 `listen`），就只把這隻生物接到工作階段 a 的頻道上，而且只接這一個方向。不給 `creature` 時，兩個工作階段各取一隻生物相連。返回 `{"session_id", "merged"}`。 |
 | `GET \| POST {wiring}/outputs` | 生物的[輸出接線](../guides/terrariums.md#輸出接線)，或新增一條：`{to, with_content?, prompt?, prompt_format?, allow_self_trigger?}`。 |
 | `DELETE {wiring}/outputs/{edge_id}` | 移除一條接線。 |

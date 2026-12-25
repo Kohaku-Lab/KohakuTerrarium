@@ -15,7 +15,7 @@ import { computed } from "vue"
 
 import SiteChip from "@/features/cluster/SiteChip.vue"
 import { askOf, deedOf } from "@/features/shell/waiting/approval"
-import { shownWho } from "@/features/shell/waiting/model"
+import { shownWho } from "@/features/shell/waiting/shownWho"
 import { generationText } from "@/features/studio/raise/compare/generationText"
 import { useI18n } from "@/platform/i18n/i18n"
 

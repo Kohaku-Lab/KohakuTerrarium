@@ -5,7 +5,7 @@
  */
 
 import { baseName } from "@/design/folders/paths"
-import { shownWho } from "@/features/shell/waiting/model"
+import { shownWho } from "@/features/shell/waiting/shownWho"
 import { generationText } from "@/features/studio/raise/compare/generationText"
 
 export const LONG_LINES = 8

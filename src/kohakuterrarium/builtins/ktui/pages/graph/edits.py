@@ -95,19 +95,37 @@ class GraphEdit:
         graph = self._graph
         table = graph.send_edges if direction == SEND else graph.listen_edges
         on = channel not in table.get(cid, ())
-        await self._wire(cid, channel, direction, on)
+        others = [
+            one
+            for one in graph.creature_ids
+            if one != cid
+            and any(
+                channel in edges.get(one, ())
+                for edges in (graph.send_edges, graph.listen_edges)
+            )
+        ]
         name = self.shell.entries[cid].view.name
+        await self._wire(cid, channel, direction, on)
         text = say(SAID[direction, on], name=name, channel=channel)
-        self._made(text, lambda: self._wire(cid, channel, direction, not on))
+        self._made(text, lambda: self._wire(cid, channel, direction, not on, others))
 
-    async def _wire(self, cid: str, channel: str, direction: str, on: bool) -> None:
+    async def _wire(
+        self,
+        cid: str,
+        channel: str,
+        direction: str,
+        on: bool,
+        others: Iterable[str] = (),
+    ) -> None:
+        """``others`` are on the channel: a creature that lives in another session than
+        they do now joins theirs with it."""
         engine = self.shell.engine
         if not hasattr(engine, "wire_creature"):
             engine = LocalTerrariumService(engine)
-        entry = self.shell.entries.get(cid)
-        if entry is None:
+        entry, graph_id = self.shell.entries.get(cid), self._graph_with(cid)
+        if graph_id is None:
             raise Refused(say("that creature is gone"))
-        if (away := absence_of(entry.creature)) is not None:
+        if entry and (away := absence_of(entry.creature)) is not None:
             raise Refused(
                 say(
                     "{name} can be changed once {machine} is back",
@@ -115,8 +133,18 @@ class GraphEdit:
                     machine=away.machine,
                 )
             )
-        graph_id = entry.creature.graph_id
-        await engine.wire_creature(graph_id, cid, channel, direction, enabled=on)
+        found = [one for one in map(self._graph_with, others) if one is not None]
+        if on and found and graph_id not in found:
+            await engine.wire_creature(found[0], cid, channel, direction, join=True)
+        else:
+            await engine.wire_creature(graph_id, cid, channel, direction, enabled=on)
+
+    def _graph_with(self, cid: str) -> str | None:
+        """The graph a creature is in, also one that left an attached session."""
+        if (entry := self.shell.entries.get(cid)) is not None:
+            return entry.creature.graph_id
+        there = self.shell.splits.moved.get(cid)
+        return there.session_id if there else None
 
     def _made(self, text: str, reverse: Callable[[], Awaitable[Any]]) -> None:
         self.changes.append(Change(text, reverse))

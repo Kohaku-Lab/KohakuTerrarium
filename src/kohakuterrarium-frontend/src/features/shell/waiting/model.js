@@ -18,9 +18,6 @@ export function askedAt({ message, asked }) {
 
 const machineOf = (row, who) => otherMachine(row.creatures?.find((one) => one.name === who))
 
-/** The name to show for who asks: of a session of Studio the creature it is about. */
-export const shownWho = (item) => item.called || item.who
-
 /** The key of a drive that stopped, among all that waits. */
 export const driveKey = (id) => `drive:${id}`
 

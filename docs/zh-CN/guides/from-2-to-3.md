@@ -159,6 +159,7 @@ await engine.connect(alice, bob, channel="a_to_b")
 
 - 同一个图里的两个生物要有不同的名字，2.2 也是这样。
 - 有 `io="headless"` 时，生物不会读终端。没有它，程序在 2.2.7 可能跑完了也不会结束。
+- `Terrarium.resume` 接续从别的电脑来的会话文件时，不会使用[只有文件提到的](sessions.md#从别处来的会话)工具、程序和地址。`use_all_parts=True`（只有 3.0 有）就会使用。
 
 通过 HTTP 使用服务器的程序，2.2 的 REST 路由都还在，只少了列出可安装包的两个（`registry/remote` 和 `catalog/registry`）；这些包现在在 `GET /api/catalog/marketplace/packages`。
 

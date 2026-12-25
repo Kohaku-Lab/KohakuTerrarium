@@ -1,5 +1,6 @@
 """Bootstrap plugin loading — config + package discovery."""
 
+import importlib
 from typing import Any
 
 from kohakuterrarium.errors import ConfigError
@@ -254,7 +255,23 @@ def _load_one(
             f"Failed to load plugin {name!r} ({module}.{class_name}): {e}", cause=e
         )
         logger.debug("Plugin failure", plugin_name=name, exc_info=True)
+        return _guard_that_fails(module, class_name, name, e) if configured else None
+
+
+def _guard_that_fails(
+    module: str, class_name: str, name: str, error: Exception
+) -> BasePlugin | None:
+    """In the place of a guard of KT that its config cannot make: it refuses each call."""
+    if not module.startswith("kohakuterrarium."):
         return None
+    try:
+        guard = getattr(importlib.import_module(module), class_name)()
+    except Exception:
+        return None
+    if not isinstance(guard, BasePlugin) or not guard.refuses_unchecked:
+        return None
+    guard.name, guard.fault = name or guard.name, error
+    return guard
 
 
 def _options_of(plugin: BasePlugin) -> dict[str, Any]:
