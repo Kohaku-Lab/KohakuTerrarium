@@ -544,7 +544,7 @@ kt config key delete <provider>
 
 ### `kt config spawn`
 
-顯示或設定整個 KT 的[生成上限](configuration.md#生成上限)：由其他生物衍生的生物，底下可以活著多少生物。執行中的 KT 從下一次生成起就照新的值。
+顯示或設定整個 KT 的[生成上限](configuration.md#生成上限)：被開出來的生物最多可以再開多少隻。執行中的 KT 從下一次開生物起就照新的值。
 
 ```
 kt config spawn {show | set first <數字|unlimited|default> | set ratio <0-1|default>}

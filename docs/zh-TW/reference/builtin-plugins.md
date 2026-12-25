@@ -95,7 +95,7 @@ plugins:
   `web_fetch` 也會檢查每一次重新導向；它的瀏覽器在過濾 proxy 之後執行，因此腳本與嵌入檔案同樣遵守政策。DuckDuckGo 搜尋只有在其他搜尋引擎的主機也列出時才會詢問它們。
 - **網路政策服務**：啟用時外掛也透過 `runtime_services()` 發布 `network_policy` 服務，供在工具 hook 之外建立連線的元件（例如過濾 agent）使用。`check(host, port)` 回傳 `None` 表示允許，否則回傳簡短的拒絕原因，套用 `network` 與 `network_allowlist`；audit 模式下記錄後允許。`mode` 為 `"allow"` 或 `"deny"`。`requires_os_confinement` 在 `os_enforce=require` 生效時為真，表示繞過 `subprocess_runner` 起的 process 會逃過它要求的核心約束。每次讀取都跟隨外掛當下的選項。
 - **寫入政策服務**：啟用時外掛也發布 `write_policy` 服務，供在工具呼叫之外寫入檔案的元件（例如瀏覽器儲存下載）使用。`check(path)` 回傳 `None` 表示允許，否則回傳簡短的拒絕原因（例如 `fs_write=deny`），判斷與寫入工具的路徑參數完全相同：`fs_write`、工作區邊界、`fs_deny` 與 `fs_write_allow`。相對路徑以 agent 當下的工作資料夾解析（切換工作目錄後跟著變）；在沒有 agent 的宿主（例如 MCP 工具伺服器）裡，以外掛載入時的目錄解析。audit 模式下記錄後允許；每次呼叫都跟隨外掛當下的選項。
-- **衍生的生物**：由帶沙盒的生物衍生出來的生物（`group_add_node`）執行同一個沙盒。它以衍生者的選項為起點（包括 `locked` 與 `fs_write_allow`），即使自身設定沒有啟用沙盒也會被開啟。子生物自身設定裡的項目只能收緊：`fs_read`、`fs_write`、`network`、`syscall`、`backend`、`os_enforce` 取兩者中較嚴格的一方；`fs_deny` 與 `blocked_tools` 合併；兩份 `network_allowlist` 只保留共同的主機（沒有共同主機則關閉網路）；子生物的 `fs_write_allow` 項目只有在衍生者可寫的位置才保留。衍生者限制寫入（`fs_write=workspace`）時，工作資料夾位於其可寫根目錄之外的子生物會被拒絕。衍生者的沙盒關閉時不傳遞任何設定。由使用者啟動的生物不受影響。
+- **開出來的生物**：由開著沙盒的生物用 `group_add_node` 開出來的生物，執行同一個沙盒。它以開它的那隻的選項為起點（包括 `locked` 與 `fs_write_allow`），即使自身設定沒有啟用沙盒也會被開啟。子生物自身設定裡的項目只能收緊：`fs_read`、`fs_write`、`network`、`syscall`、`backend`、`os_enforce` 取兩者中較嚴格的一方；`fs_deny` 與 `blocked_tools` 合併；兩份 `network_allowlist` 只保留共同的主機（沒有共同主機則關閉網路）；子生物的 `fs_write_allow` 項目只有在開它的那隻可寫的位置才保留。開它的那隻限制寫入（`fs_write=workspace`）時，工作資料夾位於其可寫根目錄之外的子生物會被拒絕。開它的那隻沒開沙盒時，不傳任何設定。由使用者啟動的生物不受影響。
 - **持有服務**：外掛在整個生命週期內發布同一組 `network_policy` 與 `write_policy` 物件，元件可以跨呼叫持有。選項變更立即作用在持有的物件上，`enabled: false` 或 `backend: off` 會讓它全部允許。透過外掛管理器停用外掛只會停止把物件交給新的工具呼叫：已持有的物件仍按最後的選項回答，重新啟用後交出的是同一組物件。使用方可以依 `kohakuterrarium.modules.sandbox` 的 `NetworkPolicy` 與 `WritePolicy` 介面標注型別。
 - **哪些工具呼叫看得到**：生物與它的 sub-agent 的每次工具呼叫。sub-agent 的每次呼叫也會經過生物的 sandbox 檢查。設定在 sub-agent 本身的 sandbox 會加上它自己的規則：它的工具拿到的服務在每個面向都取兩者中較嚴的一方。
 - **子程序閘門**：外掛透過 `runtime_services()` 發布 `subprocess_runner` 服務。需要啟動子程序的工具（`bash` 等）從 `ToolContext.runtime_services` 取用。交給 `asyncio.create_subprocess_exec` 之前，runner 會拒絕：`syscall=pure` 時的一切啟動、`syscall=fs` 且 `fs_write=deny` 時的一切啟動，以及 `network=deny` 時含有網址或啟動已知網路程式（`curl`、`git`、`pip`、`python`……）的指令。指令在生物資料夾以外的地方執行時，工具會傳入 `workspace=<生物的資料夾>`：不論指令在哪裡執行，可寫範圍都屬於那個資料夾。
@@ -122,7 +122,7 @@ plugins:
 | MCP 伺服器 | 程式寫入的內容（核心能限制時；`uvx`、`npx` 等套件執行器的快取是開放的）；`file://` 資源 | 網址、重新導向與登入 | 指令規則 |
 | 套件的工具 | 它們宣告的：`path_arguments`、`touches` | `url_arguments`、`network_hosts`、`network_access`、`touches` | `subprocess_runner`、`touches` |
 | sub-agent | 以上全部，依生物的規則與它自己的 sandbox，取較嚴的一方 | 相同 | 相同 |
-| 衍生的生物 | 以上全部，見「衍生的生物」 | 相同 | 相同 |
+| 開出來的生物 | 以上全部，見「開出來的生物」 | 相同 | 相同 |
 | 外面的 agent（Claude Code、Codex 等） | 它們自己工具的路徑 | 它們自己工具的網址；指令規則 | 指令規則，執行前檢查 |
 
 能碰到的範圍改變時，桌面會重新啟動：裡面的程式會結束，生物也會被告知。MCP 伺服器的程式沿用啟動時的規則，但每次呼叫都會重新檢查；工作資料夾改變、而且核心限制著它時，它會重新啟動。`os_enforce=require` 時，無法限制程式寫入的地方（Windows、Mac、第二個座位）不會開。
@@ -333,9 +333,9 @@ plugins:
 
 sub-agent 遵循父 agent 的把關：問題在父 agent 的輸出上出現，並寫明是哪個 sub-agent。父 agent 沒有 output router 時會拒絕該呼叫。見[父 agent 的策略](../guides/sub-agents.md#父-agent-的策略)。
 
-由帶 permgate 的生物衍生出來的生物（`group_add_node`）也執行 permgate，它再衍生的也一樣。它以衍生當下衍生者的選項為起點，即使自身設定沒有啟用 permgate。自身設定只能更嚴格：只有兩邊都放行的工具才不詢問，`timeout_s` 取較短的一方。「這段對話都允許」屬於對話，對它同樣有效。問題出現在衍生的生物自己的輸出上，生物清單會顯示它在等待。沒有人能回答時，呼叫會等到 `timeout_s` 到時為止。沒有 permgate 的衍生者不傳遞任何設定。由使用者啟動的生物不受影響。
+由開著 permgate 的生物用 `group_add_node` 開出來的生物，也執行 permgate，它再開出來的也一樣。它以開它當下那隻的選項為起點，即使自身設定沒有啟用 permgate。自身設定只能更嚴格：只有兩邊都放行的工具才不詢問，`timeout_s` 取較短的一方。「這段對話都允許」屬於對話，對它同樣有效。問題出現在開出來的那隻自己的輸出上，生物清單會顯示它在等待。沒有人能回答時，呼叫會等到 `timeout_s` 到時為止。開它的那隻沒開 permgate 時，不傳任何設定。由使用者啟動的生物不受影響。
 
-使用者在一隻生物上打開或關掉它時，它把這記成使用者為這隻生物和它衍生的生物所做的選擇：打開時，整個 KT 都不問它也會問，直到你再次選擇都不問；關掉時，正在詢問的呼叫也會放行。見[單一生物](../guides/asking-before-changes.md#單一生物)。
+使用者在一隻生物上打開或關掉它時，它把這記成使用者為這隻生物和它開出來的生物所做的選擇：打開時，整個 KT 都不問它也會問，直到你再次選擇都不問；關掉時，正在詢問的呼叫也會放行。見[單一生物](../guides/asking-before-changes.md#單一生物)。
 
 網頁 UI 與 TUI 把核准渲染成輸出流上的行內提示詞；CLI 也透過同一個 output bus 出場，並經由 input loop 回覆。沒有使用者介面的無頭部署應該關掉 permgate 或設 `timeout_s`，讓沒人回應的呼叫被拒絕，而不是一直等。模型會被告知當時沒有人能回答。一輪在等待回答時因自己的 `timeout` 結束，`TurnResult.error` 與 `TurnTimeoutError` 會寫出那個沒人回答的問題。
 

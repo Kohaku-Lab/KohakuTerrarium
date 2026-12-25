@@ -79,7 +79,7 @@ tags:
 | `framework_hint_overrides` | dict[str,str] | `{}` | 否 | 取代系統提示詞中內建段落的文字；空字串會拿掉那一段。Key 有 `framework.execution_model`、`framework.call_syntax`、`framework.output_model`、`framework.untrusted_content`、`framework.group_model`、`framework.group_growth`。`framework_hints` 是它的另一個名稱，這個欄位是空的時候才讀。 |
 | `disable_provider_tools` | list[str] | `[]` | 否 | 不要生物自動得到的工具：目前後端的供應商原生工具與 MCP meta-tool。 |
 | `max_iterations` | int \| null | `null` | 否 | 父控制器與繼承它的 sub-agent 共用的次數預算。 |
-| `subagent_models`、`child_models` | dict[str,str] | `{}` | 否 | sub-agent 與它衍生的生物用的模型。見 [為單一生物覆寫模型設定](#為單一生物覆寫模型設定)。 |
+| `subagent_models`、`child_models` | dict[str,str] | `{}` | 否 | sub-agent 與它開出來的生物用的模型。見 [為單一生物覆寫模型設定](#為單一生物覆寫模型設定)。 |
 
 ### Controller 區塊
 
@@ -649,7 +649,7 @@ spawn:
   limit: 4             # 從 0 起的整數，或 unlimited
 ```
 
-第 n 代的生物底下可以有 `floor(first * ratio^(n-1))` 隻活著的生物，孩子的孩子也算。特權生物生成的是第 1 代。到 0 時該生物沒有 `group_add_node`。
+第 n 代的生物最多可以開出 `floor(first * ratio^(n-1))` 隻還活著的生物，再開出來的也算。特權生物開出來的是第 1 代。到 0 時該生物沒有 `group_add_node`。
 
 - `first`、`ratio`：這隻生物底下整條線的規則。只看一條線最上面那隻，也就是不由其他生物生成的那隻。沒寫的就用整個 KT 的值。
 - `limit`：只給這隻生物的數字，取代規則。特權生物沒有上限，會忽略它。
@@ -662,7 +662,7 @@ spawn:
 
 [worker](../guides/laboratory.md#對每台電腦都有效的設定) 上的生物用主機的值。
 
-被衍生的生物，自己的設定只看 `limit`，而且只能降低規則給它的數字。見[特權節點](../concepts/multi-agent/privileged-node.md#團隊可以長多大)。
+被開出來的生物，自己的設定只看 `limit`，而且只能降低規則給它的數字。見[特權節點](../concepts/multi-agent/privileged-node.md#團隊可以長多大)。
 
 ### 頻道訊息什麼時候讀
 
@@ -804,8 +804,8 @@ terrarium:
 |---|---|---|---|
 | `name` | str |（無）| 生物名稱。 |
 | `base_config` (或 `config`) | str |（無）| Config 路徑 (agent config)。 |
-| `privileged` | bool | `false` | 讓這個成員成為[特權節點](../concepts/multi-agent/privileged-node.md)。沒有它，成員只能管理自己衍生的生物。 |
-| `parent` | str |（無）| 這個成員屬於誰，就像是由對方衍生的一樣：對方能管理它和它底下的生物。`root` 指的是 root。`spawn` 沒寫的部分沿用對方的上限。 |
+| `privileged` | bool | `false` | 讓這個成員成為[特權節點](../concepts/multi-agent/privileged-node.md)。沒有它，成員只能管理自己開出來的生物。 |
+| `parent` | str |（無）| 這個成員屬於誰，就像是由對方開出來的一樣：對方能管理它和它開出來的生物。`root` 指的是 root。`spawn` 沒寫的部分沿用對方的上限。 |
 | `generation` | int | 從 `parent` 算出 | 在建立者這條線上的第幾代，底下能有幾隻生物由它算出：沒有 `parent`，或 `parent` 是特權生物時是 1。 |
 | `channels.listen` | list[str] | `[]` | 生物消費的頻道。 |
 | `channels.can_send` | list[str] | `[]` | 生物能發佈的頻道。特權生物能發佈到每一條頻道。 |

@@ -452,7 +452,7 @@ class MyChat(ChatApp):
 ```
 
 - `receive()` 建連線並產出訊息。每次新連線後先產 `Connected()`，KT 用 `history()` 讀回錯過的。也能產 `Typing(place, author_id)` 讓 KT 等還在打字的人；地點換 id 時產 `Moved(place, to)`。
-- `send()` 回訊息 id。要使用者處理時丟 `ChatRefused(message, fix)`；應用永遠不收這則丟 `MessageRefused(message)`；暫時不收丟 `NotNow(again_in=...)`，沒給時間時那地點下次有訊息再試。其他錯誤表示訊息可能已送到：KT 先用 `history()` 找再決定重送。同一則的 `key` 不變。
+- `send()` 回訊息 id。要使用者處理時丟 `ChatRefused(message, fix)`；應用永遠不收這則丟 `MessageRefused(message)`；暫時什麼都不收丟 `NotNow(message, again_in=...)`；沒給時間時，那地點下次有訊息進來、或你產出 `Reachable(place)` 時 KT 再試。等著的內容會留著，重啟後也在：頁面顯示還有多少和你給的 `message`（`key` 用法同上），生物也會被告知，等著的短文字會合成一則送出。其他錯誤表示訊息可能已送到：KT 先用 `history()` 找再決定重送。同一則的 `key` 不變。
 - `history()` 可不寫。那不確定送到沒的會再送一次；也沒 `confirms` 的話使用者會看到 KT 關著時寫的話遺失。
 - `confirms = True` 給在機器人確認前一直保留訊息的應用：KT 存好上一事件才向 `receive()` 要下一個，所以在 `yield` 之後繼續執行時確認。
 - 應用不告訴機器人屬於誰時 `owner_id` 留空。第一個把 KT 顯示代碼傳給機器人的就是擁有者。`pair_url` 是能做到這事的連結，裡面寫 `{code}`；連結要應用產生時寫 `pair_link(code)`。
@@ -625,7 +625,7 @@ async def _execute(self, args, **kwargs):
 | 一直跑或睡、沒 `await` | 一分鐘內超過 3 秒時對話會說是誰讓大家等。60 秒後那次呼叫被[結束](serving.md#伺服器停止回應時)；停在同一呼叫的是 10 分鐘後。 |
 | 輸入每次馬上回 | 會問得慢一點，下個事件也等前一個做完。log 指出它。 |
 | 輸出丟錯 | 對話說一次；其他輸出照樣收到全部。 |
-| `pre_llm_call` 每次請求加同一段文字 | 對話說一次。模型該一直有的文字用 [`get_prompt_content`](plugins.md)。 |
+| `pre_llm_call` 每次請求加同一段文字 | 對話說一次。模型該一直有的文字用 [`get_prompt_content`](plugins.md#prompt-貢獻)。 |
 
 ## 疑難排解
 

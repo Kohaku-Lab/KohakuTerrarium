@@ -143,7 +143,7 @@ subagents:
 
 生物自己也能叫 `fork` 做事，結果跟其他 sub-agent 一樣交給生物。另外 **`/fork` 指令**是別的東西：把整段對話複製成另一個 `.kohakutr` 檔。
 
-在程式裡拿這份副本，見 [`Agent.capture_context()`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/docs/en/reference/python.md#context-snapshots)（英文）。
+在程式裡拿這份副本，見 [`Agent.capture_context()`](../reference/python.md#context-快照)。
 
 <a id="服務型-preset"></a>
 
@@ -255,4 +255,4 @@ subagents:
           tool_call_budget: [40, 60]
 ```
 
-`auto-compact` 外掛包選 `compact.auto`；`compact` 區塊設 manager。三個檢查型 preset 預設都不選。與其默默延長輕量執行，不如把問題縮小，或改用圖裡的生物。
+`auto-compact` 這組外掛啟用 `compact.auto`，`compact` 區塊設定怎麼壓縮。三個查東西用的內建 sub-agent 預設兩樣都沒開。與其默默把小任務越拖越長，不如把問題縮小，或交給團隊裡的生物。

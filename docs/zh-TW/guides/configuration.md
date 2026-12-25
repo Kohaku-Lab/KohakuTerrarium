@@ -41,7 +41,7 @@ controller:
 
 `reasoning_effort: xhigh` 則不管哪個模型都這樣設。模型沒有這一級時用最接近、較低的一級。在對話裡選的（例如 `/model anthropic/claude-opus-5.6@reasoning=low`）優先於兩者。
 
-每個供應商寫法不同、要自己寫進請求的部分，看[設定檔參考：供應商專屬的 `extra_body`](../reference/configuration.md#provider-專屬-extra_body-說明)。
+送給供應商的請求裡，推理強度放在哪個欄位各家不同。要自己手動寫的話，看[設定檔參考：供應商專屬的 `extra_body`](../reference/configuration.md#provider-專屬-extra_body-說明)。
 
 或只在這一次執行換：
 
@@ -63,9 +63,9 @@ controller:
 
 ### 看供應商有哪些模型、加進來
 
-先在「設定」→ **供應商**設金鑰或登入。之後 KT 向供應商讀它有哪些模型：你自己加的相容 OpenAI 或 Anthropic 的供應商從你填的位址讀；Gemini、Codex、Grok、OpenRouter、DeepSeek、MiMo、Qwen、OpenCode Go 從各自服務讀。Qwen（阿里雲 Model Studio）要選發金鑰的區域，預設維吉尼亞，其他區域還要填 Model Studio 的 workspace ID。OpenRouter、OpenCode Go 沒金鑰也看得到公開清單。
+先在「設定」→ **供應商**設金鑰或登入。之後 KT 向供應商讀它有哪些模型：你自己加的相容 OpenAI 或 Anthropic 的供應商從你填的位址讀；Gemini、Codex、Grok、OpenRouter、DeepSeek、MiMo、Qwen、OpenCode Go 從各自服務讀。MiniMax 是內建的、相容 OpenAI 的供應商；套件也能替自己的供應商提供清單。Qwen（阿里雲 Model Studio）要選發金鑰的區域並存下它的位址，預設維吉尼亞，其他區域還要填 Model Studio 的 workspace ID。OpenRouter 和 OpenCode Go 沒登入、沒金鑰也看得到公開清單；設了金鑰後看到的是你帳號或 workspace 的清單。
 
-「設定」→ **模型**最上面是預設模型和壓縮用的模型，接著每個供應商的模型；還沒金鑰或登入的排下面。按**新增模型**（或供應商旁的 **+**）點一個模型就加入並打開。供應商不肯列時會說，仍能用**自行填寫**加。加的模型存在這裡，供應商連不上時也在。
+「設定」→ **模型**最上面是預設模型和壓縮用的模型，接著每個供應商的模型；還沒金鑰或登入的排下面。按**新增模型**（或供應商旁的 **+**）點一個模型就加入並打開；KT 裡已經有的只會打開。打開清單、換供應商或按**重新整理**，只會讀你選的那一家，清單分頁的一次抓一頁。供應商不肯列時會說，仍能用**自行填寫**加。加的模型存在這裡，供應商連不上時也在。
 
 打開一個模型能改它平常的推理、速度、快取、context 長度和輸出，改了立刻存，用到的地方都跟著變。改過的內建模型標**已修改**；你沒改的部分繼續隨新版 KT 更新。**…** 選單按**恢復原樣**回原設定。**所有設定**裡有其他欄位、選項和 `extra_body`。
 
@@ -73,17 +73,17 @@ controller:
 
 這台電腦或家中網路的供應商（例如 Ollama）不要金鑰。別處伺服器不要金鑰時，在「設定」→ **供應商**按**設定金鑰 → 不需要金鑰**。
 
-聊天裡換模型時，選供應商先看到 **KT 裡的模型**：你加的和 KT 推薦的，其他收在「顯示更多」。選**供應商模型**看供應商完整清單；KT 裡搜不到時也自動去那裡找。
+聊天裡換模型時，選供應商先看到 **KT 裡的模型**：你加的和 KT 推薦的，其他收在「顯示更多」。選**供應商模型**看供應商完整清單；KT 裡搜不到時也自動去那裡找。換到另一個也支援的供應商時，你自己選過的選項會保留。讀不到供應商清單時，你的模型照樣看得到。
 
-自己加的相容 OpenAI 供應商（例如轉送服務）通常只講得出模型名稱。這時 KT 到 [models.dev](https://models.dev) 查那個模型原廠資料，例如 `kimi-k3` 查 Moonshot 的。本機或家中網路的伺服器不查，上限由它自己決定。
+自己加的相容 OpenAI 供應商（例如轉送服務）通常只講得出模型名稱；用自己位址的 OpenAI、Codex 轉送服務也一樣。這時 KT 到 [models.dev](https://models.dev) 查那個模型原廠的資料，例如 `kimi-k3` 查 Moonshot 的，不看轉賣平台的。本機或家中網路的伺服器不查，上限由它自己決定。
 
 - context、最大輸出、看不看圖、推理強度和速度以 models.dev 為準；它沒有的用供應商說的。
-- KT 內建模型優先於兩者。
+- KT 內建的模型和模型系列優先於兩者，models.dev 的推理強度和上限只用在 KT 沒有的。
 - context 和輸出是原廠上限；模型頁面能用 `context=` 選小一點。
 - 有 fast 或 ultrafast（models.dev 標實驗性）的模型多出速度選項。
-- 每台電腦每天最多查一次；連不上時等一下再試，最久隔一天，手動重新整理一小時後能再查。請求裡沒有你的金鑰。連不上時最多等 30 秒，然後只用供應商說的。
+- 每台電腦每天最多查一次。連不上時 10 分鐘後再試，之後每次間隔加倍，最久一天；手動重新整理的話一小時後就能再查。請求裡沒有你的金鑰。連不上時最多等 30 秒，然後只用供應商說的。
 
-模型用 `provider/name` 分辨。同一個模型能用不同名稱加好幾次，各有不同 context 上限或選項。供應商清單的名稱和你已有的一樣時用你的。想兩個都留，到「設定」→ **模型** → **新增模型** → **自行填寫**選同一供應商，取另一個名稱，填模型 ID。
+模型用 `provider/name` 分辨。同一個模型能用不同名稱加好幾次，各有不同 context 上限或選項。供應商清單的名稱和你已有的一樣時用你的。在 **KT 裡的模型**選你要的那個名稱；從供應商清單選一個新的，按**儲存並切換**就加進來。名稱撞在一起但兩個都想留的話，到「設定」→ **模型** → **新增模型** → **自行填寫**選同一供應商，取另一個名稱，填清單上的模型 ID。
 
 刪自己加的供應商時可以連模型一起刪或留著。留著的有標記，用到時說供應商不在了；加回同名供應商又能用。正在用的對話不會自己換別的模型。
 
@@ -121,7 +121,7 @@ controller:
   llm: codex/gpt-daybreak-blue-latest
 ```
 
-只有通過 [Trusted Access for Cyber](https://learn.chatgpt.com/docs/cyber-safety) 核准的帳號能用。回答裡可能出現它背後的模型名稱。
+只有通過 [Trusted Access for Cyber](https://learn.chatgpt.com/docs/cyber-safety) 核准的身分、workspace、模型和產品能用。回答裡可能出現它背後的模型名稱。
 
 <a id="怎麼繼承-ootb-生物"></a>
 
@@ -183,9 +183,9 @@ tools:
 執行中的生物用 `/module set web_search backend deepseek_api`、`/module set web_fetch backend deepseek` 切換。在網頁和桌面應用程式：
 
 - 對話的**設定 → 工具與外掛**：只改這隻。改了自動存、下次呼叫用新的，之後接著做也在。
-- 左下的**設定 → 工具與外掛**：之後開的新對話都用，含生態瓶和其他電腦的生物。生物設定檔寫明的優先。
+- 左下的**設定 → 工具與外掛**：之後開的新對話都用，含生態瓶和其他電腦的生物。生物設定檔寫明的選項和外掛開關優先。
 
-改預設值不影響已有的對話。它只改已經有的工具和外掛的選項，不加新的。
+改預設值不影響已有的對話，接著做的、分支出來的也一樣。在對話裡改只動你選的那隻、你填的欄位。預設值只改已經有的工具和外掛的選項，不加新的。左下那一頁列的是內建工具和找到的外掛；對話裡的那一頁還會列出已載入、可以設定的自訂工具。
 
 預設值存 `~/.kohakuterrarium/module-defaults.json`（設了 `KT_CONFIG_DIR` 在那裡）。有管理員 token 時要有它才能改。ktui 裡 `/settings` → **工具**列生物的工具，按 `enter` 打開選項；`/module edit web_search` 用你的編輯器開。
 
@@ -278,7 +278,7 @@ subagents:
 fork_enabled: false
 ```
 
-`explore`、`critic`、`fork` 只能看，用 `read`、`glob`、`grep`、`tree`。每 12 次模型呼叫或 40 次工具呼叫提醒收尾，沒有上限、不自動壓縮。`fork` 用和生物一樣的模型。其他的自動壓縮，上限 `turn_budget: [40, 60]`、`tool_call_budget: [75, 100]`。怎麼改、`/btw` 怎麼用看 [sub-agent](sub-agents.md)。`/fork` 是另一回事：它複製整段對話。
+`explore`、`critic`、`fork` 只能看，用 `read`、`glob`、`grep`、`tree`。每 12 次模型呼叫或 40 次工具呼叫提醒收尾，沒有上限、不自動壓縮。`fork` 用和生物一樣的模型，但是另開一個供應商實例；開不出獨立實例的供應商不能用。其他的自動壓縮，上限 `turn_budget: [40, 60]`、`tool_call_budget: [75, 100]`。怎麼改、`/btw` 怎麼用看 [sub-agent](sub-agents.md)。`/fork` 是另一回事：它複製整段對話。
 
 只用設定檔、不寫程式也能做 sub-agent：寫 `type: custom`、不寫 `module`、`config`，把 `SubAgentConfig` 欄位直接寫在這裡：
 
@@ -385,7 +385,7 @@ output:
       options: { webhook_url: "${DISCORD_WEBHOOK}" }
 ```
 
-內建有 `stdout`、`stdout_prefixed`、`console_tts`、`dummy_tts`、`tui`。`console_tts`、`dummy_tts` 不會真的出聲；要有聲音自己寫或用套件的。
+內建有 `stdout`、`stdout_prefixed`、`console_tts`、`dummy_tts`、`tui`。沒有單純叫 `tts` 的類型，`console_tts`、`dummy_tts` 也不會真的出聲；要有聲音自己寫或用套件的。
 
 <a id="怎麼用外掛擋工具"></a>
 
@@ -460,9 +460,9 @@ KT 先找這隻自己的那項，再找它從哪隻套件生物改來的，最�
 | `claude` | `.claude/skills` | `.claude/skills` |
 | `agents` | `.agents/skills` | `.agents/skills` |
 
-都沒寫時三個來源都看。同名時表格下面的優先，專案優先於使用者。生物要寫完整名稱，例如 `"@/creatures/work"`。改了要開新對話清單才更新。這只決定去哪找 skill，不影響生物能讀哪些檔案，也不影響套件裡的 skill。
+都沒寫時三個來源都看。同名時表格下面的優先，專案優先於使用者。生物要寫完整名稱，例如 `"@/creatures/work"`。接著做一段對話時用的是目前的設定，但還原回來的系統訊息可能還列著以前找到的 skill；要完全更新就開新對話。這只決定去哪找 skill，不影響生物能讀哪些檔案，也不影響套件裡的 skill。
 
-檔案寫錯時生物照樣啟動、但沒有 skill，並在 log 寫一筆警告。Studio 顯示錯誤。
+KT 只檢查這隻用得到的那幾項。檔案讀不懂或用得到的項目寫錯時，生物照樣啟動、但沒有 skill，並在 log 寫一筆警告。Studio 顯示錯誤。
 
 ## 提示詞裡放多少工具說明？
 
@@ -550,7 +550,7 @@ name: reviewer
 session_key: shared-workspace
 ```
 
-同一個程式裡用 `Agent.build` 建的這兩隻，現在共用記憶和頻道。
+同一個 process 裡用 `Agent.build` 建的這兩隻，現在共用記憶和頻道。
 
 <a id="怎麼設定歷史搜尋與-embedding"></a>
 

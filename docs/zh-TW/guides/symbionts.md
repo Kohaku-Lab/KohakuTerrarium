@@ -36,7 +36,7 @@ kt link invite --privileged     # 和你自己加入的生物相同的權限
 kt link invite --kt             # 管理整個 KT
 ```
 
-你會拿到一小段文字。貼進你和那個 agent 的對話，再寫你要它做什麼。裡面有加入用的指令：
+你會拿到一小段文字。貼進你和那個 agent 的對話，再寫你要它做什麼。裡面有加入用的指令，指令裡的 `--name` 可以給 agent 換個名字：
 
 ```
 kt-link join k3f9-w2mc-7hqd-p5ta --at http://127.0.0.1:8001

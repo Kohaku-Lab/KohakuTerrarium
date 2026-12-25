@@ -11,7 +11,7 @@ tags:
 
 給寫過 2.2 東西的人。2.2.7 文件教過的每個 import 都還能用；模組換了位置的，log 會寫一次新位置（見 [3.0 的模組位置](../reference/module-layout-3.0.md)）。`BaseTool` 和 `BasePlugin` 的方法也都還在。大部分套件只要改 `kohaku.yaml` 一行。
 
-從 2.2 更早的版本過來的話，請先讀 [2.2 的模組位置](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/docs/en/reference/module-layout-2.2.md)（英文）。
+從 2.2 更早的版本過來的話，請先讀 [2.2 的模組位置](../reference/module-layout-2.2.md)。
 
 ## 從這裡開始
 

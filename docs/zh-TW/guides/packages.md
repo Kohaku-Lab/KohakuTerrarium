@@ -432,10 +432,10 @@ from kohakuterrarium import packages
 # (不做版本檢查，連鎖定版本的 spec 也一樣)。
 packages.ensure("@kt-biome")
 
-# 明確安裝 (市集 spec / git URL / 本地目錄)：
+# 明確安裝（市集 spec / git 網址 / 資料夾 / zip 檔）：
 packages.install_package_spec("@kt-biome@v4.1.0")
 packages.install_package("https://github.com/you/my-pack.git")
-packages.update_package("my-pack")        # git pull --ff-only；鎖定版本會拒絕
+packages.update_package("my-pack")        # 重新解析或 fast-forward；指名版本的會拒絕
 packages.install_package("./my-pack", editable=True)
 
 packages.uninstall_package("my-pack")
@@ -572,7 +572,7 @@ jobs:
 
 ### 版本管理
 
-`version:` 和 git tag 保持同步。`kt update` 把市集套件換成上面規則選的版本；一般 git clone 做 `git pull`。指名版本裝的（`kt install @pkg@v1.2.0`）留在那版，`kt update` 這樣告訴你；要換版本就再裝一次：
+`version:` 和 git tag 保持同步。`kt update` 把市集套件換成最新的、作者標明支援你這版 KT 的版本（都沒標時換成最新的，並告訴你），整套一次換好；一般 git clone 則 fast-forward。指名版本裝的（`kt install @pkg@v1.2.0`）留在那版，`kt update` 這樣告訴你；要換版本就再裝一次：
 
 ```bash
 kt install @my-pack@v0.2.0   # exactly this version, and stay on it
@@ -592,6 +592,7 @@ tools:
 
 套件宣告的 I/O 與觸發器也是同一個模式：
 
+<!-- kt-docs: needs kt-biome 4.2.0 -->
 ```yaml
 input:
   type: package

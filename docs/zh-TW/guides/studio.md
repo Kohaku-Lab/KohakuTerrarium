@@ -370,7 +370,7 @@ policies = studio.attach.policies_for_creature(cid)
 session_policies = studio.attach.policies_for_session(sid)
 ```
 
-這裡只回答可不可以。真正的即時內容在 HTTP 伺服器的 WebSocket（`/ws/sessions/...`、`/ws/logs`、`/ws/files/...`、`/ws/sessions/.../pty`）；在 Python 裡用生物的 `run_stream()` 和 `attach()`。
+現在這裡只回答有哪些連法。真正的即時串流是 HTTP 和 WebSocket 介面在用（`/ws/sessions/...`、`/ws/logs`、`/ws/files/...`、`/ws/sessions/.../pty`）；之後可以在 `studio.attach` 底下加給 Python 用的串流方法，`Terrarium` 不用改。
 
 <a id="編輯器"></a>
 

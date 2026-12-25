@@ -182,10 +182,10 @@ else:
 | 工具 | 誰有 | 做什麼 |
 |---|---|---|
 | `drive_create` | 每隻生物 | 建一個**自己的** Drive，範圍是自己、指派給自己。 |
-| `drive_status` | 每隻生物 | 列自己和底下生物的 Drive，或用 `drive_id` 看一個。 |
+| `drive_status` | 每隻生物 | 列自己和它開出來的生物的 Drive，或用 `drive_id` 看一個。 |
 | `drive_update` | 每隻生物 | 改自己的 Drive。 |
 | `drive_report` | 每隻生物 | 在自己的或指派給自己的 Drive 上回報進度和證據。 |
-| `drive_transition` | 每隻生物 | 改自己或底下生物的 Drive 狀態；讓指派給自己的繼續、等待或標卡住；提議完成。 |
+| `drive_transition` | 每隻生物 | 改自己或它開出來的生物的 Drive 狀態；讓指派給自己的繼續、等待或標卡住；提議完成。 |
 | `group_drive` | 只有特權生物 | 建整個圖的 Drive；在圖裡指派、改派、取消指派、換擁有者、喚醒、移除、修復，或重送沒送到的。 |
 
 `group_drive` 管整個圖，只有[特權生物](../concepts/multi-agent/privileged-node.md)有；特權生物開出來的生物沒有。打開 Drive 後系統提示詞多一小段，說明 Drive 是什麼、每一種怎麼用。目前有哪些 Drive 不寫在提示詞，生物從送來的事件和 `drive_status` 知道。

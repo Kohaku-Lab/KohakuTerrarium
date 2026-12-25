@@ -482,11 +482,11 @@ Side effect：未建索引的事件會索引起來 (冪等)；agent 執行中會
 
 #### 由誰建立，以及生成上限
 
-生物帶有 `parent_creature_id` 與 `spawn`；頻道帶有 `creator` 與 `closed`。`spawn` 中，`limit` 是它底下可以活著多少生物，`child_limit` 是它的新孩子底下可以有多少，`generation` 是它在這條線的第幾代（0：特權），`first` 與 `ratio` 是這條線的規則。`null` 表示不限。
+生物帶有 `parent_creature_id` 與 `spawn`；頻道帶有 `creator` 與 `closed`。`spawn` 中，`limit` 是它最多能開多少隻活著的生物，`child_limit` 是它新開的幫手最多能開多少，`generation` 是它在這條線的第幾代（0：特權），`first` 與 `ratio` 是這條線的規則。`null` 表示不限。
 
 | 方法 + 路徑 | 用途 |
 |---|---|
-| `DELETE /api/sessions/active/{session_id}/creatures/{creature_id}` | 移除一隻生物。它的孩子與頻道交給它的建立者；加上 `?subtree=true` 會把它底下的全部一起移除。回應中的 `waiting` 列出要等電腦回來才會移除的生物（`name`、`machine`）。 |
+| `DELETE /api/sessions/active/{session_id}/creatures/{creature_id}` | 移除一隻生物。它開出來的生物和頻道交給開它的那隻；加上 `?subtree=true` 會把它開出來的全部一起移除。回應中的 `waiting` 列出要等電腦回來才會移除的生物（`name`、`machine`）。 |
 | `PUT /api/sessions/active/{session_id}/creatures/{creature_id}/spawn` | 變更它的上限：body 為 `limit`（這隻生物；特權生物回 400）、`first` 與／或 `ratio`（整條線）。數量是從 0 起的整數或 `"unlimited"`，`ratio` 為 0 到 1，`"default"` 清除設定。回傳 `{"spawn"}`。 |
 | `PATCH /api/sessions/topology/{session_id}/channels/{channel}` | 變更頻道：body 為 `description`、`closed` 與／或 `attention`。`attention` 只改寫到的欄位，成員也是；`null` 拿掉一個。回傳該頻道。 |
 | `POST /api/sessions/topology/{session_id}/channels/{channel}/send` | 送出訊息：body 為 `content`、`sender`（預設 `"human"`）與 `reply_to`（所回覆訊息的 id）。帶上 `message_id`（訊息應有的 id）時，重複送出的訊息只算一次。回傳 `message_id`，以及還沒收到的電腦 `held_for` / `not_delivered_to`。 |
@@ -712,7 +712,7 @@ Body 與語義：
 
 - 每個變更 body 都攜帶 `expected_revision`（`progress` 例外，它僅追加）和可選的 `idempotency_key`。陳舊的 revision 是 `409`；用同一個冪等鍵配不同內容也是 `409`。
 - detail／回應的格式是 service 的 `DriveView` 序列化（record + assignment
-  + 衍生的 `availability`/`durability` + 按 actor 限定的 `allowed_actions`）。`pending_proposal_id` 是正在等待審批的終態提案，沒有則為 null。`goes_on_at` 是最近幾個輪沒有進展的 Drive 何時繼續，沒有則為 null。`waits_for` 列出它的生物交出去、它正在等的工作，每項是 `{"kind", "name"}`，kind 為 `creature`、`subagent`、`tool`、`command`（沒有名稱）或 `machine`（現在問不到的電腦）；沒有在等時為空。`status_change` 是 `{"what", "by", "at"}`：什麼給了 Drive 目前的狀態（`resumed`、`restarted`、`paused`、`interrupted`、`cancelled`……）、actor 與時間；較早寫下的記錄沒有它，為 null。
+  + 推算出來的 `availability`/`durability` + 按 actor 限定的 `allowed_actions`）。`pending_proposal_id` 是正在等待審批的終態提案，沒有則為 null。`goes_on_at` 是最近幾個輪沒有進展的 Drive 何時繼續，沒有則為 null。`waits_for` 列出它的生物交出去、它正在等的工作，每項是 `{"kind", "name"}`，kind 為 `creature`、`subagent`、`tool`、`command`（沒有名稱）或 `machine`（現在問不到的電腦）；沒有在等時為空。`status_change` 是 `{"what", "by", "at"}`：什麼給了 Drive 目前的狀態（`resumed`、`restarted`、`paused`、`interrupted`、`cancelled`……）、actor 與時間；較早寫下的記錄沒有它，為 null。
 - `propose` 在策略立即接受時回傳更新後的 detail，或在需要驗證器/另一個審批者定案時回傳 `{"proposal_id": ..., "target_status": ..., "pending": true}`——然後用那個 `proposal_id` 呼叫 `approve`。
 - Drive 至少一次投遞並邏輯去重；沒有恰好一次保證，一個被恢復的嘗試可能浮現一個復原警告（見 [Drive](../concepts/multi-agent/drive.md)）。
 

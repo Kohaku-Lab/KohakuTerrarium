@@ -169,7 +169,7 @@ Studio 永遠不需要知道一隻生物住在 process 內還是遠端電腦上�
 
 跨節點 connect 之後，兩個 worker 的圖形成一個*叢集*（cluster），即一個橫跨電腦的邏輯多生物圖。主機的 `MultiNodeTerrariumService` 利用 cluster 集合把列舉做摺疊（`list_creatures` 顯示聯集；`list_channels` 按名稱去重），所以前端看到的是一個連通分量，即使每個 worker 各自保留自己的引擎圖。
 
-熱插拔的運作方式相同：service 把新生物送到指定的節點。用 `group_add_node` 衍生的生物在生成者所在的節點上執行，或在 `machine` 指名的已連線 worker 上執行。
+熱插拔的運作方式相同：service 把新生物送到指定的節點。用 `group_add_node` 開出來的生物在開它的那隻所在的節點上執行，或在 `machine` 指名的已連線 worker 上執行。
 
 孩子在別的節點時，主機檢查整張圖的規則與上限，先為它保留位置，再讓那個節點啟動它。生物的資料夾、模型選擇和建立者的外掛規則會一起送去；套件則必須已安裝在那裡。孩子有自己的引擎圖，主機把它和建立者的圖連在一起，所以不需要頻道也是同一個團隊。受限帳號只能指名有資料夾開放給它的 worker。
 
@@ -252,7 +252,7 @@ Studio 的讀取 API（歷史、viewer、search、fork）都從鏡像讀，絕�
 
 ### 為什麼 meta 裡要存一份 config 快照
 
-對 recipe 定義的生物，worker 可以呼叫 `Agent.from_path(...)`，因為 recipe 資料夾在 worker 的檔案系統上是存在的。但是 inline 衍生的生物（SDK 情境，以及使用者用 `--home-dir` 隔離 worker 磁碟的 recipe）通常在這台電腦上沒有資料夾可以載入。為了讓那些生物可以在任何節點恢復，worker 的 `_ensure_store_meta`（`src/kohakuterrarium/machines/answers/_worker_session.py`）透過 `pack_agent_config` 擷取完整的 `AgentConfig` 並存在 `meta["config_snapshot"]` 下。對話的圖清單替每隻生物保存同樣的內容，恢復時照它重建。只有沒有清單的對話，才在 folder 存在時用 `config_path`，否則用快照（`session/resume/resume.py::_rebuild_agent`）。
+對 recipe 定義的生物，worker 可以呼叫 `Agent.from_path(...)`，因為 recipe 資料夾在 worker 的檔案系統上是存在的。但是 inline 開出來的生物（SDK 情境，以及使用者用 `--home-dir` 隔離 worker 磁碟的 recipe）通常在這台電腦上沒有資料夾可以載入。為了讓那些生物可以在任何節點恢復，worker 的 `_ensure_store_meta`（`src/kohakuterrarium/machines/answers/_worker_session.py`）透過 `pack_agent_config` 擷取完整的 `AgentConfig` 並存在 `meta["config_snapshot"]` 下。對話的圖清單替每隻生物保存同樣的內容，恢復時照它重建。只有沒有清單的對話，才在 folder 存在時用 `config_path`，否則用快照（`session/resume/resume.py::_rebuild_agent`）。
 
 ### 單生物 resume（CF-6 基準）
 
