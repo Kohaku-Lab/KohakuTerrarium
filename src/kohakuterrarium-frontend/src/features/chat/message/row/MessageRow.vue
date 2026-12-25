@@ -222,6 +222,9 @@
       <button v-if="canContinueApart" class="msg-action-btn" :title="t('chat.row.apart')" :aria-label="t('chat.row.apart')" :disabled="apart.busy.value" :aria-busy="apart.busy.value" data-test="continue-apart" @click="continueApart">
         <span class="i-carbon-branch kt-text-body" />
       </button>
+      <button v-if="canBecomeTwo" class="msg-action-btn" :title="t('budding.fromHere', { name: agentName })" :aria-label="t('budding.fromHere', { name: agentName })" data-test="become-two" @click="becomeTwo">
+        <span class="i-carbon-sprout kt-text-body" />
+      </button>
       <ActionButtons v-if="message.role === 'assistant'" target="message" role="assistant" :context="actionContext" button-class="msg-action-btn" />
     </div>
   </div>
@@ -306,7 +309,7 @@ import { useCodePin } from "@/features/chat/markdown/codePin.js"
 import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
 import { MediaImage } from "@/features/chat/markdown/MediaPreview.js"
 import { isSticker, useStickers } from "@/features/chat/markdown/stickers"
-import { CONTINUE_APART, useMessageActions } from "@/features/chat/message/messageActions.js"
+import { BECOME_TWO, CONTINUE_APART, useMessageActions } from "@/features/chat/message/messageActions.js"
 import { contentToText, rowPlace, useMessageRowActions } from "@/features/chat/message/useMessageRowActions.js"
 import ActionButtons from "@/ext/kinds/ActionButtons.vue"
 import MessageDecorators from "@/ext/kinds/MessageDecorators.vue"
@@ -473,7 +476,12 @@ const awayAt = computed(() => chat.machineAwayAt?.(messageTab.value) || "")
 const canRerun = computed(() => historyEditSupported.value && !awayAt.value)
 const apart = inject(CONTINUE_APART, null)
 const canContinueApart = computed(() => Boolean(apart?.offered() && props.message.turnIndex && !messageTab.value?.startsWith("ch:")))
-const continueApart = () => apart.from({ turn: props.message.turnIndex, branch: props.message.branchId, agent: creatureNameFor(messageTab.value, chat._rootSourceName) })
+const agentName = computed(() => creatureNameFor(messageTab.value, chat._rootSourceName))
+const answerPlace = () => ({ turn: props.message.turnIndex, branch: props.message.branchId, agent: agentName.value })
+const continueApart = () => apart.from(answerPlace())
+const two = inject(BECOME_TWO, null)
+const canBecomeTwo = computed(() => Boolean(two && props.message.turnIndex && !messageTab.value?.startsWith("ch:") && two.offered(agentName.value)))
+const becomeTwo = () => two.from({ ...answerPlace(), answer: wholeAnswer().trim() })
 const noteSettled = computed(() => isSettled(chat.messagesByTab[messageTab.value], rowPlace(props)))
 /** The question the note is about is still the newest one. */
 const canAnswerAgain = computed(() => canRerun.value && !branchOperationBusy.value && props.message.note?.turn != null && !(chat.messagesByTab[messageTab.value] || []).slice(rowPlace(props) + 1).some((row) => row.role === "user"))

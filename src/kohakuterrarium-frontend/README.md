@@ -28,6 +28,7 @@ src/
 │   ├── gems/                        # Gems
 │   ├── symbionts/                   # outside agents that manage the whole KT
 │   ├── guests/                      # outside agents invited into a session
+│   ├── budding/                     # a creature that becomes two
 │   ├── drives/                      # drives
 │   ├── canvas/                      # canvas cards
 │   ├── converter/                   # what opens sounds and videos: offered in the chat, its settings

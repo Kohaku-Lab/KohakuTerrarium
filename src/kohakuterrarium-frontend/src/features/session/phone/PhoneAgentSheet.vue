@@ -38,6 +38,8 @@
           <span class="text-warm-500">{{ it("looks.change") }}</span>
           <span class="flex items-center gap-1"><LookFace chosen :id="creature.look" :size="30" /><span class="i-carbon-chevron-right text-warm-400 shrink-0" /></span>
         </button>
+        <button v-if="creature && ctx.canBecomeTwo(creature)" type="button" class="kt-v2-line border-x-0 border-t-0 w-full min-h-12 flex items-center justify-between gap-3 py-2.5 border-b text-left text-warm-500" data-test="phone-agent-bud" @click="ctx.becomeTwo(creature)">{{ it("budding.menu") }}<span class="i-carbon-chevron-right text-warm-400 shrink-0" /></button>
+        <button v-if="creature?.bud_of && ctx.canBecomeTwo(creature)" type="button" class="kt-v2-line border-x-0 border-t-0 w-full min-h-12 flex items-center justify-between gap-3 py-2.5 border-b text-left text-warm-500" :disabled="busy" data-test="phone-agent-give-back" @click="takeBack">{{ it("budding.giveBack", { of: creature.bud_of.name }) }}<span class="i-carbon-chevron-right text-warm-400 shrink-0" /></button>
         <button type="button" class="kt-v2-line border-x-0 border-t-0 w-full min-h-12 flex items-center justify-between gap-3 py-2.5 border-b text-left text-warm-500" data-test="phone-agent-links" @click="ctx.openSheet('links', { kind: 'creature', id: row.id })">{{ it("touch.graph.links") }}<span class="i-carbon-chevron-right text-warm-400 shrink-0" /></button>
         <div class="flex items-center justify-between gap-3 py-2.5">
           <span class="text-warm-500">{{ t("phone.job") }}</span>
@@ -62,6 +64,7 @@
 import { computed, ref } from "vue"
 
 import AppSheet from "@/design/sheet/AppSheet.vue"
+import { useGiveBack } from "@/features/budding/useGiveBack"
 import CreatureMark from "@/design/CreatureMark.vue"
 import { askName } from "@/design/dialog/askName"
 import GuestMark from "@/design/GuestMark.vue"
@@ -76,7 +79,7 @@ import { useV2T } from "@/features/session/model/v2Strings"
 import { terrariumAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 
-/** One agent on a phone: status, model (opens the model sheet), tokens, name, look and job; start or stop it, or open its chat. */
+/** One agent on a phone: status, model (opens the model sheet), tokens, name, look, becoming two and job; start or stop it, or open its chat. */
 const nameOfModel = useModelNames()
 const props = defineProps({ name: { type: String, required: true } })
 
@@ -90,6 +93,7 @@ const stateText = computed(() => {
   return state === "outage" ? it("outage.state") : t(`status.state.${state}`)
 })
 const chat = ctx.chat
+const giveBack = useGiveBack()
 const busy = ref(false)
 const error = ref("")
 
@@ -119,6 +123,8 @@ async function rename() {
   // The sheet is that of the former name.
   if (name) await change(async () => (await ctx.renameCreature(creature.value, name)) && ctx.backSheet())
 }
+
+const takeBack = () => change(async () => (await giveBack(ctx.sessionId.value, creature.value)) && ctx.closeSheet())
 
 async function change(action) {
   if (busy.value) return

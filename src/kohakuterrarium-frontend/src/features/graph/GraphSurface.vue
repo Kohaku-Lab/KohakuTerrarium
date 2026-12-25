@@ -254,6 +254,10 @@ function onMenuPick(id) {
       return target.kind === "channel" ? actions.renameChannel(item) : actions.renameCreature(item)
     case "look":
       return askForLook(item.sessionId, item)
+    case "bud":
+      return actions.becomeTwo(item)
+    case "give-back":
+      return actions.giveBack(item)
     case "new-channel-from":
       quickAdd.value = { kind: "channel", context: { creatureId: item.id, handle: "send" } }
       return

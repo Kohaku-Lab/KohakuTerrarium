@@ -19,6 +19,7 @@ import { computed, provide, toRef, watch } from "vue"
 
 import MachineNotice from "@/features/cluster/away/MachineNotice.vue"
 import { useClusterStore } from "@/features/cluster/store/cluster"
+import { provideBecomeTwo } from "@/features/budding/becomeTwo"
 import { provideContinueApart } from "@/features/history/apart/useContinueApart"
 import SessionBar from "@/features/session/bar/SessionBar.vue"
 import ConfigNotes from "@/features/session/ConfigNotes.vue"
@@ -86,6 +87,7 @@ provideContinueApart(() => {
   if (![row.node_id, ...nodes].every(cluster.isThere)) return ""
   return row.saved_name || (!row.node_id || row.node_id === "_host" ? "" : row.runtime_id)
 })
+provideBecomeTwo(ctx)
 provideSessionQuestions(ctx, provideSessionCanvas(ctx, { phone: isCompact }))
 useUnseenWork(ctx)
 useRoomCounts(ctx)
