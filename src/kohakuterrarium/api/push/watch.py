@@ -5,7 +5,10 @@ from collections.abc import Callable
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
-from kohakuterrarium.api._io_executor import run_in_io_executor
+from kohakuterrarium.api._io_executor import (
+    run_in_io_executor,
+    run_in_persistence_executor,
+)
 from kohakuterrarium.api.push.devices import PushDevice
 from kohakuterrarium.api.push.items import (
     ENDED,
@@ -21,6 +24,7 @@ from kohakuterrarium.api.push.items import (
     outside_items,
     read_items,
     told_items,
+    waiting_in,
 )
 from kohakuterrarium.api.push.notices import SUMMARY, closing, opening, topic_of
 from kohakuterrarium.api.push.told import Kept, Known, Told, latest
@@ -88,9 +92,16 @@ class AccountWatch:
         self._missing: dict[str, float] = {}
         # What is being sent, by item and device.
         self._sending: dict[tuple[str, str], asyncio.Task] = {}
+        self._begin()
+        self.task = asyncio.create_task(self._run(), name="push")
+
+    def _begin(self) -> None:
+        """What is there from now on is news, and nothing of before."""
         # Whether nobody looked yet at what is there.
         self._is_new = True
-        self.task = asyncio.create_task(self._run(), name="push")
+        self._began = self._clock()
+        # The questions of before that a node which was not up could not tell.
+        self._old: frozenset[str] = frozenset()
 
     def wake(self) -> None:
         """Look at the sessions, pages and devices at once."""
@@ -115,7 +126,7 @@ class AccountWatch:
                 else:
                     self._news.stop()
                     self._known, self._asked, self._missing = {}, {}, {}
-                    self._is_new = True
+                    self._begin()
                     await run_in_io_executor(self._told.forget)
                     # One that was switched on meanwhile is looked after here.
                     if not self._wake.is_set():
@@ -136,19 +147,22 @@ class AccountWatch:
         else:
             self._news.follow(service)
         if service is None:
-            # Nothing goes on; the start of the node is heard, and all of it is news.
-            self._is_new = False
+            # Nothing goes on; the start of the node is heard.
+            await self._note_old()
             return BEAT_SECONDS
         running, left = await run_in_io_executor(self._told.look)
         self._take_over(left)
         others = _by_item(running)
-        self._is_new = self._is_new and not running and not left
+        if left or (self._is_new and running):
+            # Somebody looked before, and what they do not know is news.
+            self._is_new, self._began, self._old = False, 0.0, frozenset()
         elsewhere = latest(kept.asked for kept in running)
         directory = directory_of(service)
         asleep = directory is not None and directory.asleep
         # One that starts tells when it knows what it runs.
         starts = directory is not None and not asleep and not directory.is_current
         if starts or (asleep and all(one.over for one in self._known.values())):
+            await self._note_old()
             await run_in_io_executor(self._told.save, self._known, self._asked)
             return BEAT_SECONDS
         read = await self._read(service, asleep, elsewhere)
@@ -170,6 +184,15 @@ class AccountWatch:
         await run_in_io_executor(self._told.save, self._known, self._asked)
         self._is_new = False
         return max(0.0, min(waits))
+
+    async def _note_old(self) -> None:
+        """Take the first look in the files, while the node is not up."""
+        if self._is_new:
+            folders = self._push.folders_of(self.user)
+            self._old = await run_in_persistence_executor(
+                lambda: waiting_in(folders.index().stored())
+            )
+            self._is_new = False
 
     async def _read(
         self, service: Any, asleep: bool, elsewhere: dict[str, str]
@@ -241,11 +264,16 @@ class AccountWatch:
             if known is None and id in others:
                 continue
             if known is None:
-                # What was there before the first look is no news.
-                since = item.since or (0.0 if self._is_new else now)
+                since = item.since or (0.0 if self._was_there(item) else now)
                 known = self._known[id] = Known(item, since)
             known.item = item
             known.over = known.over or item.how == STOPPED_BY_USER
+
+    def _was_there(self, item: Item) -> bool:
+        """Whether an item is from before the first look, and so no news."""
+        if item.kind == ENDED:
+            return item.at < self._began
+        return self._is_new or item.id in self._old
 
     def _note_seen(self, others: _Others) -> None:
         """What asks nothing is over once somebody has its session before them."""

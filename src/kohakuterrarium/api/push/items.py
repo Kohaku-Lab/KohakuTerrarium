@@ -6,6 +6,7 @@ and in its notification. Pure functions.
 
 from collections.abc import Iterable
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
 from kohakuterrarium.modules.output.widgets.question import summarize_question
@@ -26,7 +27,7 @@ class Item:
     ``row`` is the id of its session in the list, ``scope`` the one a page opens it by,
     ``names`` all it is known by there and ``saved`` that of its file. ``how`` is the state the turn ended in, ``more``
     how many other results wait beside this one, ``since`` the time from which a result
-    may be told; 0 where the list does not say it. ``here``: whether its session runs in
+    may be told; 0 where the list does not say it, and ``at`` when a turn ended. ``here``: whether its session runs in
     this server, and is not only read from its file.
     """
 
@@ -42,6 +43,7 @@ class Item:
     how: str = ""
     more: int = 0
     since: float = 0.0
+    at: float = 0.0
     here: bool = True
     saved: str = ""
 
@@ -85,6 +87,11 @@ def _questions(row: dict[str, Any]) -> Iterable[dict[str, Any]]:
         yield {"id": id, "creature": drive["creature"], "text": drive.get("title")}
 
 
+def waiting_in(saved: Iterable[dict[str, Any]]) -> frozenset[str]:
+    """The ids of all that waits in the rows of the session index."""
+    return frozenset(one["id"] for row in saved for one in _questions(row))
+
+
 def end_id(row: str, asked: str) -> str:
     """The id for the end of the turn that was asked for at that time."""
     return f"{ENDED}:{row}:{asked}"
@@ -114,6 +121,7 @@ def _asked_turn(row: dict[str, Any], before: str) -> tuple[str, Item | None]:
         session=_name_of(row),
         who=str(turn.get("creature") or ""),
         how=state,
+        at=datetime.fromisoformat(turn["ended_at"]).timestamp(),
         saved=str(row.get("saved_name") or ""),
     )
 
@@ -231,4 +239,5 @@ __all__ = [
     "outside_items",
     "read_items",
     "told_items",
+    "waiting_in",
 ]
