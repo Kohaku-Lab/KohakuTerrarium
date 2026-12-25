@@ -562,9 +562,12 @@ class Terrarium:
         """
         return await _bud(self, self._creature(creature), asked or BudAsked(**how))
 
-    async def give_back(self, creature: CreatureRef) -> None:
-        """Have a bud write its original what it learned, and remove it after that turn."""
-        await _give_back(self, self._creature(creature))
+    async def give_back(self, creature: CreatureRef) -> Creature:
+        """Have a bud write its original what it learned; returns the original.
+
+        The bud is removed after that turn.
+        """
+        return await _give_back(self, self._creature(creature))
 
     async def settle(self, creature: CreatureRef) -> None:
         """Give an added creature the settings it waits for, and record that it has them."""

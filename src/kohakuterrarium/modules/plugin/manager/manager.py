@@ -275,6 +275,14 @@ class PluginManager(
             **place_in_lists({key: getattr(plugin, key, None) for key in SAID}),
         }
 
+    def not_for_buds(self) -> set[tuple[str, str]]:
+        """The plugins and keys whose state a bud of the creature begins without."""
+        return {
+            (getattr(plugin, "name", ""), key)
+            for plugin in self._plugins
+            for key in getattr(plugin, "not_for_buds", ())
+        }
+
     def get_plugin(self, name: str) -> "BasePlugin | None":
         """Return the registered plugin instance with this name, or None."""
         for p in self._plugins:

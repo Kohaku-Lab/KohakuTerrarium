@@ -1,6 +1,6 @@
 """Begin the record of a bud in the session of its original (requires blocking)."""
 
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 from typing import Any
 
@@ -17,6 +17,7 @@ from kohakuterrarium.session.store.inherited.begun import Beginning
 from kohakuterrarium.session.store.records.allowed import GRANTED
 from kohakuterrarium.session.store.records.forked import carry_checkpoints
 from kohakuterrarium.session.store.records.plugin_state import (
+    plugin_and_key,
     plugin_state_prefix,
     stays_when_forked,
 )
@@ -89,15 +90,21 @@ def _last_of(store: Any, agent: str, pair: tuple[int, int]) -> int | None:
 
 
 def begin_bud(
-    store: Any, agent: str, bud: str, taken: Taken, about: dict[str, Any]
+    store: Any,
+    agent: str,
+    bud: str,
+    taken: Taken,
+    about: dict[str, Any],
+    without: Collection[tuple[str, str]] = (),
 ) -> None:
     """Let ``bud`` begin as ``agent`` was at ``taken``, with its settings of now.
 
-    ``about`` goes into the first event the bud records.
+    ``about`` goes into the first event the bud records. ``without`` are the keys of
+    plugins, each behind the name of its plugin, whose state is not given on.
     """
     through = _through(store, agent, taken.before)
     with store.as_one():
-        _copy_rows(store, agent, bud)
+        _copy_rows(store, agent, bud, without)
         runs = _runs(store, agent, through)
         store.bud(bud, Beginning(agent, taken.before, through, runs), about)
         for question in _asked_before(store, agent, taken.before):
@@ -167,12 +174,16 @@ def _asked_before(store: Any, agent: str, before: int) -> Iterable[str]:
     return sorted(asked)
 
 
-def _copy_rows(store: Any, agent: str, bud: str) -> None:
+def _copy_rows(
+    store: Any, agent: str, bud: str, without: Collection[tuple[str, str]]
+) -> None:
     """Give the bud what the session keeps of its original beside the events."""
     prefix, plugins = f"{agent}:", plugin_state_prefix(agent)
     rows = {}
     for key in map(key_text, scan_keys(store.state)):
-        if key.startswith(plugins) and not stays_when_forked(key):
+        if key.startswith(plugins):
+            if stays_when_forked(key) or plugin_and_key(key) in without:
+                continue
             rows[plugin_state_prefix(bud) + key.removeprefix(plugins)] = key
         own = key.removeprefix(prefix)
         if key == own or ":" in own or own in _ITS_OWN or key == slips_key(agent):

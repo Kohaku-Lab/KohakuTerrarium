@@ -80,6 +80,10 @@ _MODULES: tuple[ModuleType, ...] = (
 # By the module that defines them, its operations and its streams. A module that
 # another one imports stands before it.
 LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
+    "kohakuterrarium.studio.node.sessions.changing.budding": (
+        ("sessions.bud", "sessions.bud_before", "sessions.give_back"),
+        (),
+    ),
     "kohakuterrarium.studio.manage.point.pages": ((), ("manage.page",)),
     "kohakuterrarium.studio.manage.afar.there": (
         (

@@ -3,6 +3,7 @@
 import asyncio
 import re
 import time
+from collections.abc import Iterable
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
@@ -56,20 +57,27 @@ if TYPE_CHECKING:
 logger = get_logger(__name__)
 
 
+# Why a creature cannot become two.
+_CANNOT = {
+    "outside": "{name} is an agent outside KohakuTerrarium: its conversation is not here, "
+    "so it cannot become two.",
+    "program": "{name} is run by another program, which keeps the conversation itself. "
+    "KohakuTerrarium cannot copy it, so it cannot become two.",
+    "unsaved": "{name} has no session that is saved, so it cannot become two.",
+}
+
+
 def refusal(creature: Creature) -> str:
-    """Why ``creature`` cannot become two; empty when it can."""
+    """Why ``creature`` cannot become two; empty when it can.
+
+    One of ``outside``, ``program`` (another one runs it) and ``unsaved``.
+    """
     if is_guest(creature):
-        return (
-            f"{creature.name} is an agent outside KohakuTerrarium: its conversation is "
-            "not here, so it cannot become two."
-        )
+        return "outside"
     if getattr(type(creature.agent), "is_external_creature", False):
-        return (
-            f"{creature.name} is run by another program, which keeps the conversation "
-            "itself. KohakuTerrarium cannot copy it, so it cannot become two."
-        )
+        return "program"
     if getattr(creature.agent, "session_store", None) is None:
-        return f"{creature.name} has no session that is saved, so it cannot become two."
+        return "unsaved"
     return ""
 
 
@@ -111,7 +119,7 @@ async def bud(
     leaves nothing behind.
     """
     if why := refusal(original):
-        raise InvalidRequestError(why)
+        raise InvalidRequestError(_CANNOT[why].format(name=original.name))
     if asked.folder not in ("", OWN, SAME):
         raise InvalidRequestError(f"folder is {OWN!r} or {SAME!r}")
     with under(limits_of(original)):
@@ -126,7 +134,7 @@ async def _bud(
     adding: dict[str, Any],
 ) -> Creature:
     graph_id = original.graph_id
-    name = _name_for(engine, original, asked.name.strip())
+    name = name_for(engine, original, asked.name.strip(), asked.taken)
     taken, store = await _taken(original, asked)
     own = await _own_folder(engine, original, asked.folder, name)
     try:
@@ -158,13 +166,20 @@ async def _take_back(engine: "Terrarium", made: Creature) -> None:
         await asyncio.shield(engine.remove_creature(made, split=False))
 
 
-def _name_for(engine: "Terrarium", original: Creature, wanted: str) -> str:
-    """``wanted`` if nobody in the graph is called so, else the next free name."""
+def name_for(
+    engine: "Terrarium", original: Creature, wanted: str = "", also: Iterable[str] = ()
+) -> str:
+    """The name of a bud: ``wanted``, or the next free one after its original.
+
+    ``also`` are names that are taken on other machines. Raises when ``wanted`` is.
+    """
     graph_id = original.graph_id
     if wanted:
         ensure_graph_name_available(
             engine._topology, engine._creatures, graph_id=graph_id, name=wanted
         )
+        if wanted in also:
+            raise InvalidRequestError(f"The team has a {wanted} already.")
         return wanted
     members = engine.get_graph(graph_id).creature_ids
     taken = {
@@ -172,6 +187,7 @@ def _name_for(engine: "Terrarium", original: Creature, wanted: str) -> str:
         for one in members
         for alias in creature_name_aliases(engine.get_creature(one))
     }
+    taken.update(also)
     base, descent = original.name, original.descent
     if descent is not None and re.fullmatch(re.escape(descent.name) + r"_\d+", base):
         base = descent.name
@@ -296,9 +312,11 @@ async def _bring_up(
     session = str(store.meta.get("session_id") or "")
     descent = Descent(key, original.name, time.time(), session, own)
     about = {"name": made.name, "of_name": original.name}
+    manager = getattr(original.agent, "plugins", None)
+    without = manager.not_for_buds() if manager is not None else set()
 
     def begin() -> None:
-        begin_bud(store, key, bud_key, taken, about)
+        begin_bud(store, key, bud_key, taken, about, without)
         keep_descent(store, bud_key, descent)
 
     await store.run(begin)
@@ -352,4 +370,4 @@ def _say(engine: "Terrarium", creature: Creature, text: str) -> None:
     run_detached(run_kept(creature, [entry], partial(engine.wake, creature)))
 
 
-__all__ = ["bud", "buds_place", "folder_of", "refusal", "why_same_folder"]
+__all__ = ["bud", "buds_place", "folder_of", "name_for", "refusal", "why_same_folder"]

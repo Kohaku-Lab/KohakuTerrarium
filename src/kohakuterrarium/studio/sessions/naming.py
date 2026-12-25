@@ -8,7 +8,11 @@ from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.studio._runtime import host_engine_or_none
-from kohakuterrarium.studio.node.sessions.here import HOST_NODE, ask_here
+from kohakuterrarium.studio.node.sessions.here import (
+    HOST_NODE,
+    ask_here,
+    creatures_here,
+)
 from kohakuterrarium.studio.sessions.registry import meta_for, stores_for
 from kohakuterrarium.studio.sessions.remote_meta import own_name
 from kohakuterrarium.terrarium.creature.ids import name_with_machine
@@ -122,6 +126,17 @@ def of_team(service: "TerrariumService", *, creature_id: str) -> dict[str, bool]
     """What a rename tells a machine about a team that goes on on other ones."""
     graph_id = _graph_of(service, creature_id)
     return {"in_team": True} if _teammates(service, graph_id) else {}
+
+
+def names_elsewhere(service: "TerrariumService", creature_id: str) -> list[str]:
+    """How the teammates of a creature on other machines are called."""
+    graphs = _teammates(service, _graph_of(service, creature_id))
+    if not graphs:
+        return []
+    found = {one["name"] for one in creatures_here(service, graphs)}
+    for infos in record_of(service).creatures.values():
+        found |= {info.name for info in infos if info.graph_id in graphs}
+    return sorted(found)
 
 
 def free_in_team(service: "TerrariumService", creature_id: str, name: str) -> str:

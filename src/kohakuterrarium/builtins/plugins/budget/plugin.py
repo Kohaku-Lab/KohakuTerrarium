@@ -47,6 +47,7 @@ class BudgetPlugin(BasePlugin):
     # Budget gates run before most user plugins to prevent downstream side effects.
     priority = 5
     kept_by_creature = frozenset({"cost_budget"})
+    not_for_buds = frozenset({_MORE, _TOLD})
 
     @classmethod
     def option_schema(cls) -> dict[str, dict[str, Any]]:
