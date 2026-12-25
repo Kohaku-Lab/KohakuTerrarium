@@ -14,6 +14,7 @@ import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.session.files import same_session, session_key
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
+from kohakuterrarium.studio.persistence.session_index.entry import STUDIO
 from kohakuterrarium.studio.sessions import index_hooks
 from kohakuterrarium.studio.sessions.live.registry import live_sessions
 from kohakuterrarium.studio.sessions.live.starting import file_made, store_opened
@@ -23,8 +24,6 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-# The kind of a keeper that raises creatures (``studio/raising/``).
-STUDIO = "studio"
 _LISTENER_ATTR = "_kt_live_listener"
 # The sessions that somebody else in this process loads after a restart, by their
 # keys: a file of each, and who that is.

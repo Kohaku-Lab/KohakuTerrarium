@@ -8,7 +8,7 @@ tags: [computer, screen]
 # computer_do
 
 Does steps and returns what happened, the open windows and a picture,
-once it is still (1.5 s at most).
+once it is still.
 
 ## Arguments
 
@@ -21,11 +21,12 @@ once it is still (1.5 s at most).
 ## Behavior
 
 - One list can hold a whole stretch: act, `wait` until it shows, changes or is
-  still, `picture`, go on. A `region` leaves out what always moves.
+  still, `picture`, go on.
 - With a fault in the list nothing is done. It ends early at a step that fails, a
   `wait` or `check` that does not hold, or a window that opens without one of them
   as the next step; `computer_do` calls after it in the same answer are not done.
 - `open` starts a program and waits for its window. `run` waits for its script.
+- `listen` records what plays during the steps after it.
 - Where only a part differs from your last whole picture, you get that part.
 - `click` with `text` finds the words; `repeat` does its `steps` until
   something holds:
@@ -63,6 +64,7 @@ once it is still (1.5 s at most).
 | hold | `keys`, kept down during its `steps` |
 | repeat | `steps`; `times` (100), `until` a condition |
 | picture | one more picture at this point; with `region` only that part, enlarged |
+| listen | `seconds`: put it before the step that plays. The call ends with the recording. You hear it, or get its loudness and spectrogram |
 | run | `code` in `language` bash or python; `timeout` seconds (600) |
 
 Without `x` and `y` a click or scroll happens where the pointer is.

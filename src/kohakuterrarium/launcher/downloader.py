@@ -9,7 +9,6 @@ library.
 import hashlib
 import shutil
 import tarfile
-import urllib.error
 import urllib.request
 import zlib
 from pathlib import Path
@@ -17,6 +16,7 @@ from typing import Callable
 
 from kohakuterrarium.launcher.feeds import USER_AGENT
 from kohakuterrarium.launcher.log import get_logger
+from kohakuterrarium.launcher.outside.fetch import NotReachedError, opened
 from kohakuterrarium.launcher.urls import allowed_url, landed_url
 
 
@@ -42,7 +42,7 @@ def download_to(
     *,
     progress: ProgressCallback | None = None,
     chunk_size: int = 65536,
-    timeout: float = 60.0,
+    timeout: float = 30.0,
 ) -> None:
     """Download an HTTPS resource and atomically verify it into ``dest``.
 
@@ -63,7 +63,7 @@ def download_to(
     done = 0
     total = 0
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with opened(req, timeout=timeout) as resp:
             landed = landed_url(resp, url)
             if not allowed_url(landed):
                 raise DownloadError(f"refusing a redirect to {landed!r}")
@@ -85,9 +85,11 @@ def download_to(
                         progress(done, total)
                     except Exception as e:  # pragma: no cover - callback isolation
                         log.debug("progress callback raised: %s", e)
-    except (urllib.error.URLError, TimeoutError, OSError) as e:
+    except OSError as e:
         if tmp.exists():
             tmp.unlink()
+        if isinstance(e, NotReachedError):
+            raise DownloadError(str(e)) from e
         raise DownloadError(f"download failed: {e}") from e
 
     actual = h.hexdigest()

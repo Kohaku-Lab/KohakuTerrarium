@@ -15,6 +15,7 @@ from kohakuterrarium.computer.windows.environment import KEPT
 from kohakuterrarium.computer.windows.hand.api import WindowsApi
 from kohakuterrarium.computer.windows.hand.scripts import run_script
 from kohakuterrarium.computer.behind.hand.words import WordReader
+from kohakuterrarium.computer.sound.takes import Takes
 from kohakuterrarium.computer.windows.seat.hand.cards import Placement
 from kohakuterrarium.computer.windows.seat.hand.devices import Devices
 from kohakuterrarium.computer.windows.seat.hand.eyes import Eyes
@@ -22,6 +23,7 @@ from kohakuterrarium.computer.windows.seat.hand.hand import SeatHand
 from kohakuterrarium.computer.windows.seat.hand.pipe import caller_of, wait_for_kt
 from kohakuterrarium.computer.windows.seat.line import IN_USE, name_for
 from kohakuterrarium.computer.windows.seat.sessions import own_session
+from kohakuterrarium.computer.windows.sound.loopback import of_the_desktop
 
 NOT_THE_SEAT = "This is not the second seat; the seat is session {session}."
 
@@ -70,6 +72,7 @@ class Server:
             connection.close()
             if welcome:
                 self._leave()
+            hand.takes.close()
             hand.let_go()
 
     def _answered(self, hand: SeatHand, request: dict[str, Any]) -> dict[str, Any]:
@@ -156,6 +159,7 @@ def main(session: int, networks: str, code: str) -> None:
     script = partial(run_script, api)
 
     def make_hand(stop: threading.Event) -> SeatHand:
-        return SeatHand(api, devices, Eyes(devices, read), cards, script, stop)
+        eyes, takes = Eyes(devices, read), Takes(of_the_desktop)
+        return SeatHand(api, devices, eyes, cards, script, stop, takes)
 
     Server(name_for(session), code, make_hand).run()

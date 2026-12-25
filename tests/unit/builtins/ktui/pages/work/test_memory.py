@@ -18,6 +18,7 @@ from kohakuterrarium.core.memory.kept.notes import KeptHost, KeptNotes
 from kohakuterrarium.core.memory.model import (
     CREATURE,
     KEPT,
+    SESSION,
     TEAM,
     USER,
     subagent_author,
@@ -190,6 +191,13 @@ async def test_a_note_is_kept_for_later_sessions_and_has_its_own_group(page):
     detail = NoteDetail(page.shell, page.memory, "c", "plan", KEPT)
     assert detail.facts().startswith("kept · changed by you ")
     assert f"a file in {page.kept.place.path}, yours to open" in detail.facts()
+
+    page.answers += [SESSION, KEPT]
+    await page.memory.menu("c", "plan", KEPT)
+    assert page.said[-1] == "note is now in this session only"
+    assert (page.notes.get("plan").text, page.kept.get("plan")) == ("one\ntwo", None)
+    await page.memory.menu("c", "plan")
+    assert SESSION not in [item["value"] for item in page.asked[-1].items]
 
     page.answers += ["edit", "three", "delete"]
     await page.memory.menu("c", "plan", KEPT)

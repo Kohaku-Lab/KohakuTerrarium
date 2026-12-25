@@ -16,10 +16,10 @@ tags:
 
 - **会话**：属于单一生物的私有状态。包含该生物的
   记忆、私有频道、TUI 参照、job store，以及任何
-  自订 extras。
+  自定义 extras。
 - **Environment**：整个执行过程共享的状态（更精确地说，是整个
   生态瓶共享）。包含共享的 channel registry，以及一个小型的
-  自订 context dict。
+  自定义 context dict。
 
 独立执行的生物会有一个会话。生态瓶则会有一个 environment，
 并且每只生物各自有一个会话。
@@ -78,7 +78,7 @@ Session（每个 Creature一个）
   可以在不了解彼此内部实现的情况下协调工作。
 - **把会话当成单一生物的状态总线**。 同一只生物内彼此协作的工具，
   可以把 `session.scratchpad` 当成 KV 汇合点。
-- **以 environment 为范围的自订 context**。 驱动生态瓶的 HTTP 应用程序，
+- **以 environment 为范围的自定义 context**。 驱动生态瓶的 HTTP 应用程序，
   可以把用户识别／request-id 放进 environment 的 `context` dict，
   让插件自行取用。
 

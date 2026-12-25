@@ -34,6 +34,7 @@ from kohakuterrarium.llm.responses.messages import ResponsesMessages
 from kohakuterrarium.llm.responses.usage import responses_usage
 from kohakuterrarium.utils.config_dir import to_run
 from kohakuterrarium.utils.deferred import deferred_module
+from kohakuterrarium.utils.outside.clients import async_client
 
 httpx = deferred_module("httpx")
 
@@ -136,7 +137,7 @@ class CodexSubscriptionSearchBackend:
             base_url=CODEX_BASE_URL,
             timeout=60.0,
             max_retries=1,
-            http_client=httpx.AsyncClient(timeout=60.0),
+            http_client=async_client(timeout=60.0),
         )
         collector = _SearchCollector(query=query, model=self.model)
         try:

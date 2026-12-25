@@ -7,7 +7,7 @@ another machine.
 
 import asyncio
 import json
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, wait
 from weakref import WeakValueDictionary
 
 import pytest
@@ -139,7 +139,7 @@ def next_program(monkeypatch, name: str) -> None:
 
 def test_what_is_wanted_of_a_start_happens_at_once(server, tmp_path, monkeypatch):
     """stop of a first start → a new name → the same for one that is opened again → end
-    → a creature that is just joining goes → a team → one that comes back after a
+    → one that comes back is listed with its creature, and asked for waits → a creature that is just joining goes → a team → one that comes back after a
     restart of KT is ended, and stays so."""
     snail = SlowCreature(tmp_path / "snail", "snail")
     hare = SlowCreature(tmp_path / "hare", "hare")
@@ -178,13 +178,18 @@ def test_what_is_wanted_of_a_start_happens_at_once(server, tmp_path, monkeypatch
     def running() -> list[str]:
         return [one["session_id"] for one in done("GET", "/active")]
 
+    def the_one_there() -> str:
+        """The session that has begun to start, once the list has it."""
+        wait_until_sync(lambda: len(running()) == 1, what="the session in the list")
+        return running()[0]
+
     def conversations() -> dict[str, str]:
         return {row["saved_name"]: row["id"] for row in done("GET", "/open")}
 
     one = {"config_path": str(snail.folder), "pwd": str(tmp_path)}
     with others, server() as client:
         starting = halfway("POST", "/active/creature", one)
-        (session,) = running()
+        session = the_one_there()
         done("DELETE", f"/active/{session}")
         assert gave_way(starting, "stopped")
         assert (saved(), running(), conversations()) == ({}, [], {})
@@ -213,6 +218,23 @@ def test_what_is_wanted_of_a_start_happens_at_once(server, tmp_path, monkeypatch
         assert gave_way(coming, "ended")
         assert (running(), conversations()) == ([], {})
 
+        coming = halfway("POST", f"/{name}/resume")
+        assert running() == []
+        asked = [
+            others.submit(ask, "GET", f"/active/{session}{what}")
+            for what in ("", "/creatures")
+        ]
+        assert not wait(asked, timeout=0.5).done
+        snail.let_go()
+        whole, members = [one.result(30).json() for one in asked]
+        assert (
+            [one["name"] for one in members]
+            == ["snail"]
+            == [one["name"] for one in whole["creatures"]]
+        )
+        assert coming.result(30).status_code == 200 and running() == [session]
+        done("DELETE", f"/active/{session}")
+
         quick = {"config_path": str(hare.folder), "pwd": str(tmp_path)}
         session = done("POST", "/active/creature", quick)["session_id"]
         members = f"/active/{session}/creatures"
@@ -229,7 +251,7 @@ def test_what_is_wanted_of_a_start_happens_at_once(server, tmp_path, monkeypatch
 
         race = {"config_path": str(recipe), "pwd": str(tmp_path)}
         starting = halfway("POST", "/active/terrarium", race)
-        (session,) = running()
+        session = the_one_there()
         done("DELETE", f"/active/{session}")
         assert gave_way(starting, "stopped")
         assert (saved(), running()) == (before, [])

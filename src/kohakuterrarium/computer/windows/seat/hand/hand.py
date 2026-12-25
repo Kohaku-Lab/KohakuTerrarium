@@ -10,9 +10,10 @@ from typing import Any
 
 from PIL import Image
 
-from kohakuterrarium.computer.shared import effect
+from kohakuterrarium.screen import effect
 from kohakuterrarium.computer.shared.files import is_there
 from kohakuterrarium.computer.shared.quality import VIEW_QUALITY
+from kohakuterrarium.computer.sound.takes import SoundError, Takes
 
 CLICK_MS = 30.0
 SETTLE_S = 0.05
@@ -60,7 +61,14 @@ class SeatHand:
     """
 
     def __init__(
-        self, api, devices, eyes, cards, script: Script, stop: threading.Event
+        self,
+        api,
+        devices,
+        eyes,
+        cards,
+        script: Script,
+        stop: threading.Event,
+        takes: Takes,
     ) -> None:
         self._api = api
         self._devices = devices
@@ -68,6 +76,7 @@ class SeatHand:
         self._cards = cards
         self._script = script
         self._stop = stop
+        self.takes = takes
         self.hurried = threading.Event()
         self._folder = Path.home()
         self._held_keys: list[int] = []
@@ -95,6 +104,11 @@ class SeatHand:
                 return {"windows": self._listed()}
             case "cards":
                 return {"cards": self._cards.misplaced()}
+            case "listen" | "listening" | "heard":
+                try:
+                    return self.takes.answer(request)
+                except SoundError as exc:
+                    raise HandError(str(exc)) from None
             case "exists":
                 path = self._folder / request["path"]
                 return {"exists": is_there(path, request.get("text", ""))}
@@ -233,7 +247,7 @@ class SeatHand:
                 pressed = self._press(step["keys"])
                 time.sleep(max(CLICK_MS, step.get("ms", 0)) / 1000)
                 self._release(pressed)
-            seen = not seconds or effect.shows(before, self._eyes.image, seconds)
+            seen = not seconds or effect.shows(before, self._eyes.image, seconds, step)
         return None if seen else effect.unseen(step)
 
     def _type(self, text: str, gap_ms: float) -> dict[str, Any] | None:

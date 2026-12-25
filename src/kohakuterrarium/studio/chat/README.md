@@ -11,6 +11,7 @@ chat/
 ├── wire.py          one live link: who is heard, new places, catching up, files
 ├── inbox.py         messages become one turn; kept until it is answered; retries
 ├── delivery.py      one place's share of the outbox, in order, each message once
+├── writing.py       what a place shows of an answer that is still being written
 ├── pieces.py        a long text as several messages or a file
 ├── connections.py   one connection per bot in the process, shared
 ├── symbols/         emoji, stickers and GIFs: small pictures, names that can be written
@@ -33,6 +34,11 @@ chat/
   few. `ChatDoor.outcome` tells who said something what became of it;
   `studio/gems/places/places.py` tells the creature once that its words wait, and once that
   they have arrived.
+- An answer grows only in a place that is `mine`, in an app with `STREAM`, and when nothing
+  else is to be sent there. What is shown stays the beginning of the message, so
+  `growing_text` leaves out what may still turn into a link, a block or a sticker, and
+  `split_text(begun=)` does not cut before its end. The next entry of the outbox that
+  begins with it completes it; else the end of the turn does.
 - In an app where a person has another id in every place (`ids_differ`), `Link.place_code`
   links a place, or lets one more person be heard there; it is good for one use.
 - An emoji stands in a text by its name. `symbols/` holds each picture once, as it came

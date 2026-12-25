@@ -29,11 +29,16 @@ export class RequestError extends Error {
 
 function addParam(query, name, value) {
   if (value === null || value === undefined) return
-  if (Array.isArray(value)) for (const item of value) addParam(query, `${name}[]`, item)
-  else query.append(name, value)
+  if (value instanceof Date) query.append(name, value.toISOString())
+  else if (typeof value !== "object") query.append(name, value)
+  else {
+    const list = Array.isArray(value) && !value.some((item) => item && typeof item === "object")
+    for (const [key, item] of Object.entries(value))
+      addParam(query, `${name}[${list ? "" : key}]`, item)
+  }
 }
 
-/** `url` with `params`: an object, whose empty values are left out and whose lists are sent as `name[]`, or a `URLSearchParams`. */
+/** `url` with `params`: an object, whose empty values are left out and whose lists are sent as `name[]` and objects as `name[key]`, or a `URLSearchParams`. */
 export function withParams(url, params) {
   let query = params
   if (!(params instanceof URLSearchParams)) {

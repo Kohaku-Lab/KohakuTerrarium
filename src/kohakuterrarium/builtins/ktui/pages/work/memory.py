@@ -28,6 +28,7 @@ NOTE_KINDS = ("note", TEAM, KEPT)
 MOVES = {
     TEAM: ("share it with the team", "note shared with the team"),
     KEPT: ("keep it for later sessions", "note kept for later sessions"),
+    SESSION: ("have it in this session only", "note is now in this session only"),
 }
 
 
@@ -102,6 +103,12 @@ class Memory:
         same = (n for n in notes if n["name"] == name and n["where"] == where)
         return next(same, None)
 
+    def _can_go(self, cid: str, name: str, kind: str, place: str) -> bool:
+        """Whether a note may move to ``place``."""
+        if place == SESSION:
+            return kind != "note" and self.find(cid, name) is None
+        return bool(memory_in(self.shell.entries[cid])[place])
+
     async def menu(self, cid: str, name: str, kind: str = "note") -> None:
         items = [
             {"label": say("edit"), "value": "edit"},
@@ -113,7 +120,7 @@ class Memory:
             *(
                 {"label": say(label), "value": place}
                 for place, (label, _) in MOVES.items()
-                if place != kind and memory_in(self.shell.entries[cid])[place]
+                if place != kind and self._can_go(cid, name, kind, place)
             ),
             {"label": say("delete"), "value": "delete"},
         ]

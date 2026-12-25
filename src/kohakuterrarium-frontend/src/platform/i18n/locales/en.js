@@ -91,6 +91,7 @@ export default {
   "common.resume": "Resume",
   "common.retry": "Retry",
   "common.rootAgent": "Root creature",
+  "common.fact": "{label}: {value}",
   "common.save": "Save",
   "common.settings": "Settings",
   "common.status": "Status",
@@ -636,7 +637,10 @@ export default {
     `${name} is ${size}, over the ${limit} attachment limit.`,
   "chat.given.picture": "This model does not see pictures: it gets the name and place of {name}.",
   "chat.given.sound":
-    "{name}: the creature gets its name and place; it does not see or hear it by itself.",
+    "{name}: this model does not hear; it gets the name, place, length and loudness.",
+  "chat.given.frames": "{name}: this model does not watch videos; it gets pictures from it.",
+  "chat.given.video":
+    "{name}: this model does not watch videos; it gets the name, place and length.",
   "chat.given.pages": "{name}: of a long PDF the creature reads the pages it needs.",
   "chat.given.rest": "{name}: the creature gets the beginning and reads on where it needs to.",
   "chat.given.content": "{name}: the creature gets its name and place, and opens what it needs.",
@@ -857,7 +861,7 @@ export default {
   "studio.creature.systemPrompt.modeReplace": "Takes the place of the prompt it is built on",
 
   "studio.creature.modules.title": "What it uses",
-  "studio.creature.modules.empty": "Nothing yet. Click something on the left to add it.",
+  "studio.creature.modules.empty": "Nothing yet. What you click under “{add}” comes here.",
   "studio.creature.modules.remove": "Remove",
   "studio.creature.modules.convertOverride": "Set it for this creature",
   "studio.creature.modules.inheritedFrom": "Comes from the creature it is built on",
@@ -1014,7 +1018,7 @@ export default {
   "studio.module.form.pluginNameHint": "Snake-case. The creature lists this under plugins:.",
   "studio.module.form.priority": "Priority",
   "studio.module.form.priorityHint":
-    "0-100. Lower priorities run first in pre-hooks, last in post-hooks.",
+    "0-100. The lower number runs first, before and after a call alike.",
   "studio.module.form.optionsSchema": "Option schema",
   "studio.module.form.optionsSchemaHint":
     "Keys a creature may pass under `options:`. Saved as <name>.schema.json next to the .py — the creature editor renders a real form for each key.",

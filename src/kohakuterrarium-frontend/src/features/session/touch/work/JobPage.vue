@@ -14,7 +14,7 @@
         <template v-else>
           <template v-for="(part, i) in media" :key="i">
             <MediaImage v-if="part.type === 'image_url'" :src="part.image_url.url" image-class="block max-w-full rounded-xl mb-2" />
-            <VideoFilePreview v-else :file="part.file" />
+            <GivenFile v-else :file="part.file" class="mb-2" />
           </template>
           <pre v-if="output || !media.length" class="rounded-xl bg-warm-100 dark:bg-warm-800/80 px-3 py-2.5" :class="TEXT" data-test="job-output">{{ output || t("touch.jobs.noOutput") }}</pre>
           <p v-if="job.part.resultMeta?.truncated" class="mt-1.5 text-[13px] text-amber-shadow dark:text-amber-light">{{ t("touch.jobs.cut") }}</p>
@@ -40,7 +40,7 @@
 import { computed } from "vue"
 
 import { MediaImage } from "@/features/chat/markdown/MediaPreview.js"
-import VideoFilePreview from "@/features/chat/message/VideoFilePreview.vue"
+import GivenFile from "@/features/chat/message/GivenFile.vue"
 import WaitingLine from "@/features/chat/tools/WaitingLine.vue"
 import { builtinToolBody } from "@/features/chat/tools/bodies/builtinToolBodies"
 import { creatureNameFor } from "@/features/session/model/creatureKeys"

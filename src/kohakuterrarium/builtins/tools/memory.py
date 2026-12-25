@@ -142,7 +142,10 @@ class MemoryTool(BaseTool):
         old = (others or pad.notes).get(name)
 
         def saved(change: NoteChange) -> ToolResult:
-            return _saved(change, old, _all(pad, shared, ""))
+            result = _saved(change, old, _all(pad, shared, ""))
+            if change.where == SESSION and old is None:
+                result.output += _beside(name, shared)
+            return result
 
         try:
             match args.get("action"):
@@ -194,6 +197,18 @@ class MemoryTool(BaseTool):
             return conflict_result(conflict)
         except ValueError as e:
             return ToolResult(error=str(e))
+
+
+def _beside(name: str, shared: dict[str, SharedNotes]) -> str:
+    """That a new note of the session stands beside a team or kept one of its name."""
+    places = [place for place, others in shared.items() if others.get(name)]
+    if not places:
+        return ""
+    which = " and ".join(_label(name, place) for place in places)
+    return (
+        f". The {which} stay{'s' if len(places) == 1 else ''} too: delete it with "
+        f"`where: {places[0]}` if this session alone should have it"
+    )
 
 
 def _label(name: str, place: str = SESSION) -> str:

@@ -1,5 +1,6 @@
 """The server's change feed (``/ws/changes``): it says at once that the attached session has
-other creatures, channels, models or turns. Without it ktui looks on every beat of its own.
+other creatures, channels, models or turns, and that something waits for the user anywhere.
+Without it ktui looks on every beat of its own.
 """
 
 import asyncio
@@ -17,6 +18,8 @@ if TYPE_CHECKING:
 logger = get_logger(__name__)
 
 AGAIN_SECONDS = 5.0
+# The lists of what waits for the user (``asked/managers.py``).
+ASKED = ("open_sessions", "symbionts", "gems")
 
 
 async def _hear(session: "RemoteSession", ws: Any) -> None:
@@ -24,11 +27,13 @@ async def _hear(session: "RemoteSession", ws: Any) -> None:
     while True:
         if watched != session.session_id:
             watched = session.session_id
-            await ws.send(json.dumps({"watch": [f"session:{watched}"]}))
-        told = json.loads(await ws.recv())
-        if f"session:{watched}" in (told.get("kinds") or ()):
+            wanted = [f"session:{watched}", *ASKED]
+            await ws.send(json.dumps({"watch": wanted}))
+        kinds = json.loads(await ws.recv()).get("kinds") or ()
+        if f"session:{watched}" in kinds:
             session.hears = True
             await session.spawn(session.look())
+        session.tell_asked(kind for kind in ASKED if kind in kinds)
 
 
 async def follow_news(session: "RemoteSession") -> None:
@@ -39,7 +44,7 @@ async def follow_news(session: "RemoteSession") -> None:
     while True:
         try:
             async with ws_connect(
-                session.socket_url("/ws/changes"), **session.socket_options()
+                session.socket_url("/ws/changes"), **await session.socket_options()
             ) as ws:
                 try:
                     await _hear(session, ws)
@@ -57,4 +62,5 @@ async def follow_news(session: "RemoteSession") -> None:
             logger.debug("no news from the server", error=str(exc))
         finally:
             session.hears = False
+            session.tell_asked(ASKED)
         await asyncio.sleep(AGAIN_SECONDS)

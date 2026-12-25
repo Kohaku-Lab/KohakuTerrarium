@@ -118,6 +118,7 @@ from kohakuterrarium.api.routes.identity import computer as identity_computer
 from kohakuterrarium.api.routes.identity import config_files as identity_config_files
 from kohakuterrarium.api.routes.identity import llm as identity_llm
 from kohakuterrarium.api.routes.identity import mcp as identity_mcp
+from kohakuterrarium.api.routes.identity import media as identity_media
 from kohakuterrarium.api.routes.identity import (
     session_summary as identity_session_summary,
 )
@@ -689,6 +690,7 @@ def _mount_phase0_stubs(app: FastAPI) -> None:
     app.include_router(
         identity_computer.router, prefix="/api/settings", tags=["identity"]
     )
+    app.include_router(identity_media.router, prefix="/api/settings", tags=["identity"])
     app.include_router(
         identity_settings.router, prefix="/api/settings", tags=["identity"]
     )

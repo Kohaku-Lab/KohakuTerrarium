@@ -11,8 +11,11 @@ from kohakuterrarium.builtins.tools.network import (
     active_policy,
     refusal,
 )
+from kohakuterrarium.launcher.outside.proxies import proxy_for
+from kohakuterrarium.launcher.outside.trust import named_file, system_file
 from kohakuterrarium.llm.recovery.service import ServiceAnswer
 from kohakuterrarium.utils.deferred import deferred_module
+from kohakuterrarium.utils.outside.clients import async_client
 from kohakuterrarium.utils.search_engine import DUCKDUCKGO_HOST
 
 ddgs_package = deferred_module("kohakuterrarium.builtins.tools.web.ddgs_package")
@@ -47,6 +50,16 @@ async def _check_search_hop(request: "httpx.Request") -> None:
         raise HopRefused(reason)
 
 
+def _way() -> dict[str, Any]:
+    """The proxy and the certificates for the package, which knows neither; blocks."""
+    way: dict[str, Any] = {}
+    if proxy := proxy_for(f"https://{DUCKDUCKGO_HOST}/"):
+        way["proxy"] = proxy
+    if file := named_file() or system_file():
+        way["verify"] = file
+    return way
+
+
 async def _search_ddg(query: str, max_results: int, region: str) -> list[dict]:
     """Run the synchronous ``ddgs`` client without blocking the event loop."""
 
@@ -58,7 +71,7 @@ async def _search_ddg(query: str, max_results: int, region: str) -> list[dict]:
             kwargs["backend"] = engines
         if region:
             kwargs["region"] = region
-        with ddgs_package.DDGS() as ddgs:
+        with ddgs_package.DDGS(**_way()) as ddgs:
             return list(ddgs.text(query, **kwargs))
 
     loop = asyncio.get_running_loop()
@@ -120,7 +133,7 @@ async def _search_httpx_ddg(
     if region:
         payload["kl"] = region
 
-    async with httpx.AsyncClient(
+    async with async_client(
         headers=headers,
         follow_redirects=True,
         timeout=15.0,

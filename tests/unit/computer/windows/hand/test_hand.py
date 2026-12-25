@@ -7,7 +7,7 @@ import threading
 import pytest
 from PIL import Image
 
-from kohakuterrarium.computer.shared import effect
+from kohakuterrarium.screen import effect
 from kohakuterrarium.computer.windows.hand import hand as module
 from kohakuterrarium.computer.windows.hand.arrivals import Arrivals
 from kohakuterrarium.computer.windows.hand.entrance.pipe import EntranceSlowError

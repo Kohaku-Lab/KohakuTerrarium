@@ -49,7 +49,7 @@ can install programs with `sudo apt-get install`, and it reaches none of your
 files except the working folder of its session, at `/work`. Turn **Project
 folder** off to keep that apart too, and **Internet** off for desktops without a
 network. Both count for desktops made afterwards. Programs there can play sound: you do
-not hear it, but the creature can record it into a file.
+not hear it, the creature does ([more](#sound-and-video)).
 
 With several places on, a creature works in the one you turned on first unless it, or you in
 the chat, names another. The set-up of WSL asks for an administrator, and Windows may have
@@ -87,6 +87,8 @@ the programs are downloaded after you accept it.
 - **Speed:** the emulator needs the virtualization of the processor. On Windows that is
   the feature *Windows Hypervisor Platform*, which works beside Hyper-V, WSL and Docker;
   on Linux it is `/dev/kvm`. The page says what is missing.
+- **Without an effect:** when nothing on the phone has changed after it typed or pressed a
+  key, the creature is told so, as on a desktop.
 - **Your own phone** is not used, also when it is connected to the computer. The phones
   have an ADB server of their own.
 - **Files:** the project folder is not in the phone. A creature that has a terminal gets
@@ -262,6 +264,21 @@ well.
 
 In a setup with several machines the page has a choice of the machine; each has
 places of its own.
+
+### Sound and video
+
+A creature hears what plays on its desktop for as long as it wants to: it starts a recording, presses
+play, and gets the sound with the answer. A model that hears gets the sound itself, any other its length,
+its loudness and a spectrogram: a picture of which tones sound when, and how strongly. The recording is
+in the chat, where you can play it too. What it has saved as a file, into `/work` on a Linux desktop, it
+opens with `read` in the same way. See [Give a creature files](giving-files.md#sound-and-video).
+
+| Where | What it hears |
+| --- | --- |
+| Linux desktop in Docker or WSL, second Windows seat | Everything that plays there |
+| Android phone | What its apps play; an app may forbid it, as some that stream films do |
+| Windows programs in the background | The programs it opened itself, not those from the Microsoft Store. Never yours, nor anything else you hear |
+| Second screen on Linux, Mac | Nothing yet; it can save a file |
 
 ### For one creature only
 

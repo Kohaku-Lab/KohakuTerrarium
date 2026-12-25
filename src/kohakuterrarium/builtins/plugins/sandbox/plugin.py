@@ -51,6 +51,7 @@ from kohakuterrarium.utils.policies import FolderLimits
 from kohakuterrarium.modules.tool.base import resolve_tool_path
 from kohakuterrarium.utils.host_api import ports as host_api_ports
 from kohakuterrarium.utils.file.path import coerce_fs_path, real_path
+from kohakuterrarium.utils.file.walk import without_braces
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.secrets import hide_logins
 from kohakuterrarium.utils.switches import SANDBOX_UNLOCK
@@ -488,12 +489,17 @@ class SandboxPlugin(BasePlugin):
         """What this sandbox does not hold back, for the pages that show it."""
         if not self._enabled:
             return []
+        if self._audit:
+            return [{"what": "audit", "names": [], "first": True}]
         profile = self._profile
         return gaps_of(
             self._context.host_agent if self._context is not None else None,
             commands=profile.syscall != "pure"
-            and not (profile.syscall == "fs" and profile.fs_write == "deny"),
+            and not (profile.syscall == "fs" and profile.fs_write == "deny")
+            and not (self._os_enforce == "require" and confinement_backend() is None),
             writes_free=self.leaves_commands_free(),
+            reads=profile.fs_read == "broad",
+            hosts=not self.judges_hosts(),
         )
 
     def _confine(
@@ -542,7 +548,10 @@ class SandboxPlugin(BasePlugin):
         )
         base = resolve_tool_path(folder, context)
         self._check_path("glob", base, "read", cwd)
-        pattern = pattern.replace("\\", "/")
+        for one in without_braces(pattern.replace("\\", "/")):
+            self._check_glob_pattern(one, base, cwd)
+
+    def _check_glob_pattern(self, pattern: str, base: Path, cwd: Path) -> None:
         if pattern.startswith("/") or PureWindowsPath(pattern).drive:
             self._violate("fs_read", pattern, "glob: pattern must be relative to path")
             return
@@ -578,8 +587,15 @@ class SandboxPlugin(BasePlugin):
         """Every ``(axis, reason)`` the file policy has against ``path``."""
         axis = "fs_write" if operation == "write" else "fs_read"
         level = getattr(self._profile, axis)
-        resolved = real_path(path)
         writing = axis == "fs_write"
+        roots = workspace_roots(cwd) if writing else [str(cwd)]
+        outside = (axis, f"path is outside working directory ({cwd})")
+        # A share is not asked where a path leads that is refused whatever it says.
+        if level == "workspace" and _on_other_share(
+            path, [*roots, *(self._write_allow if writing else ())], cwd
+        ):
+            return [outside]
+        resolved = real_path(path)
         if (
             writing
             and level != "deny"
@@ -593,9 +609,8 @@ class SandboxPlugin(BasePlugin):
         ]
         if level == "deny":
             denials.append((axis, f"{axis}=deny"))
-        roots = workspace_roots(cwd) if writing else [str(cwd)]
         if level == "workspace" and not self._under(resolved, roots, cwd):
-            denials.append((axis, f"path is outside working directory ({cwd})"))
+            denials.append(outside)
         return denials
 
     def check_write(self, path: str | Path) -> str | None:
@@ -821,6 +836,15 @@ def _resolve(path: str, cwd: Path) -> Path:
 def _configured(path: str, cwd: Path) -> Path:
     """A path of the options, which may name variables."""
     return _resolve(os.path.expandvars(path), cwd)
+
+
+def _on_other_share(path: Path, roots: Sequence[str], cwd: Path) -> bool:
+    """Whether ``path`` is on a network share of Windows that has none of ``roots``."""
+    drive = os.path.splitdrive(os.path.abspath(path))[0].lower()
+    return drive.startswith("\\\\") and all(
+        os.path.splitdrive(real_path(_configured(one, cwd)))[0].lower() != drive
+        for one in roots
+    )
 
 
 def _is_relative_to(path: Path, base: Path) -> bool:

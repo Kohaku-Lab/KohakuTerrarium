@@ -166,6 +166,10 @@ async def test_a_note_of_the_session_is_moved(context, notes, kept):
     keep = {"name": "plan", "content": "two", "where": "kept"}
     await _call(tool, context, action="write", **keep)
     assert (notes.get("plan"), kept.get("plan").text) == (None, "two")
+    here = {"name": "plan", "content": "three", "where": "session"}
+    said = await _call(tool, context, action="write", **here)
+    assert "The kept note 'plan' stays too" in said
+    assert (notes.get("plan").text, kept.get("plan").text) == ("three", "two")
 
 
 async def test_a_kept_note_changed_by_someone_else_is_shown_first(context, kept):

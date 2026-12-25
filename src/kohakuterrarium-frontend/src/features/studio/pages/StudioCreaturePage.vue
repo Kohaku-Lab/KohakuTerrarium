@@ -4,6 +4,7 @@
       <template #actions>
         <KButton variant="secondary" icon="i-carbon-play" :disabled="creature.saving || !creature.saved" :title="creature.dirty ? t('studioApp.run.saveFirst') : t('studioApp.run.hint')" data-test="creature-run" @click="onRun">{{ t("studioApp.run.label") }}</KButton>
       </template>
+      <template v-if="raised.state.value?.compared" #whole><CompareView :name="creatureNameProp" :raised="raised" /></template>
       <template #build><TalkBody kind="keeper" :raised="raised" /></template>
       <template #build-tools><TalkTools kind="keeper" :raised="raised" /></template>
       <template #try><TalkBody kind="trial" :raised="raised" /></template>
@@ -28,6 +29,7 @@ import { folderOf } from "@/features/studio/app/studioKinds"
 import { PROJECT_REF, rememberWorkspace } from "@/features/studio/app/useStudioRoute"
 import KButton from "@/features/studio/common/KButton.vue"
 import PartsAside from "@/features/studio/raise/anatomy/PartsAside.vue"
+import CompareView from "@/features/studio/raise/compare/CompareView.vue"
 import RaiseFrame from "@/features/studio/raise/frame/RaiseFrame.vue"
 import { leavePart, takePart } from "@/features/studio/raise/openPart"
 import TalkBody from "@/features/studio/raise/talk/TalkBody.vue"

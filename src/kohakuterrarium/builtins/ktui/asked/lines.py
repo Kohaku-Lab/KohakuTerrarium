@@ -9,6 +9,10 @@ from pathlib import Path
 
 _DIFFS = {".diff", ".patch"}
 _HEAD = re.compile(r"@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
+# Both sides of a rename stand in the line; the file is the new one.
+_FILE = re.compile(
+    r"^(?:diff --git .*? b/(.+)|\+\+\+ (?:b/)?([^\t\n]+))$", re.MULTILINE
+)
 _OF_LINE = 120
 
 
@@ -47,6 +51,12 @@ def lines_of(name: str, text: str) -> list[Line]:
     if is_patch(name):
         return [line for hunk in _hunks(text) for line in hunk.lines]
     return [Line(row, number) for number, row in enumerate(text.splitlines(), 1)]
+
+
+def files_of(patch: str) -> list[str]:
+    """The files a patch changes, those without lines to show included."""
+    found = [match[1] or match[2] for match in _FILE.finditer(patch)]
+    return list(dict.fromkeys(found))
 
 
 def new_in_patch(before: str, now: str) -> str:

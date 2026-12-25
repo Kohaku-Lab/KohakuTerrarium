@@ -4,7 +4,8 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from kohakuterrarium.core.given.files import inline_bytes, keep_file, own_copy
+from kohakuterrarium.core.given.files import own_copy
+from kohakuterrarium.core.given.shelf import inline_bytes, keep_file
 from kohakuterrarium.core.tools.output import materialize_image_part
 from kohakuterrarium.errors import KTError
 from kohakuterrarium.llm.message import (

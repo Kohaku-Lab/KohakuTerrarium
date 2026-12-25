@@ -21,7 +21,7 @@ from kohakuterrarium.session.vault.apart.program import is_corruption
 from kohakuterrarium.session.vault.lenient import is_damage
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.gems.host.desk import Desk
-from kohakuterrarium.studio.gems.record.model import Gem
+from kohakuterrarium.studio.gems.record.model import Gem, keeper_of
 from kohakuterrarium.studio.gems.record.refusals import NO_GEM
 from kohakuterrarium.studio.manage.afar import link
 from kohakuterrarium.studio.manage.caller import Reach
@@ -104,7 +104,7 @@ class GemSession:
     @property
     def keeper(self) -> dict[str, str]:
         """The Gem as the one who keeps the file of this session."""
-        return {"kind": "gem", "id": self._gem.id}
+        return keeper_of(self._gem)
 
     @property
     def creature(self) -> Any:

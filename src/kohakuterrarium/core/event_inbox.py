@@ -81,12 +81,15 @@ class EventInbox:
 
     def __init__(self) -> None:
         self._dq: deque[EventEnvelope] = deque()
+        # What waits for the next turn without opening one; older than the rest.
+        self._aside: deque[EventEnvelope] = deque()
         self._waiter: asyncio.Future | None = None
         self._put_waiter: asyncio.Future | None = None
         # Called after every change of what is queued.
         self.on_change: Callable[[], None] | None = None
 
     def __bool__(self) -> bool:
+        """Whether something waits that opens a turn."""
         return bool(self._dq)
 
     def __len__(self) -> int:
@@ -97,7 +100,34 @@ class EventInbox:
 
     def envelopes(self) -> tuple[EventEnvelope, ...]:
         """Every queued envelope, oldest first."""
-        return tuple(self._dq)
+        return (*self._aside, *self._dq)
+
+    @property
+    def aside(self) -> tuple[EventEnvelope, ...]:
+        """What waits until something else opens a turn."""
+        return tuple(self._aside)
+
+    def set_aside(self, pred: Callable[[TriggerEvent], bool]) -> None:
+        """Have the queued events matching ``pred`` open no turn, but join the next one.
+
+        An event that keeps its own turn stays as it is.
+        """
+        aside = [
+            env for env in self._dq if pred(env.event) and not keeps_own_turn(env.event)
+        ]
+        if aside:
+            self._aside.extend(aside)
+            self._leave_out(aside, only_ahead=True)
+
+    def _leave_out(
+        self, gone: list[EventEnvelope], *, only_ahead: bool = False
+    ) -> None:
+        """Take the envelopes ``gone`` out of what is queued."""
+        ids = {id(env) for env in gone}
+        self._dq = deque(env for env in self._dq if id(env) not in ids)
+        if not only_ahead:
+            self._aside = deque(env for env in self._aside if id(env) not in ids)
+        self._changed()
 
     def _changed(self) -> None:
         if self.on_change is not None:
@@ -124,7 +154,8 @@ class EventInbox:
 
     def drain_all(self) -> list[EventEnvelope]:
         """Atomically claim every queued envelope on the event-loop thread."""
-        items = list(self._dq)
+        items = list(self.envelopes())
+        self._aside.clear()
         self._dq.clear()
         self._changed()
         return items
@@ -162,8 +193,10 @@ class EventInbox:
         """Claim what the next turn opens with; the rest stays queued.
 
         That is the oldest envelope alone when it keeps its own turn, otherwise
-        everything that can share a turn.
+        everything that can share a turn, with what was set aside.
         """
+        if not self._dq:
+            return []
         if self.opens_own_turn():
             run = [self._dq.popleft()]
             self._changed()
@@ -181,10 +214,9 @@ class EventInbox:
         what was made before the envelope of that number.
         """
         taken: list[EventEnvelope] = []
-        left: list[EventEnvelope] = []
         held: set[tuple[str, str]] = set()
         closed = False
-        for env in self._dq:
+        for env in self.envelopes():
             event = env.event
             closed = closed or bool((event.context or {}).get("rerun"))
             if queued_before is not None and env.queued_at > queued_before:
@@ -192,13 +224,10 @@ class EventInbox:
             sender = sender_key(event)
             if keeps_own_turn(event) or env.number < after:
                 held.add(sender)
-            if closed or sender in held:
-                left.append(env)
-            else:
+            if not closed and sender not in held:
                 taken.append(env)
         if taken:
-            self._dq = deque(left)
-            self._changed()
+            self._leave_out(taken)
         return taken
 
     async def wait_nonempty(self) -> None:
@@ -241,7 +270,7 @@ class EventInbox:
 
     def edit(self, pending_id: str, content: Any) -> bool:
         """Rewrite a still-unclaimed event's content by pending id."""
-        for env in self._dq:
+        for env in self.envelopes():
             if pending_id_of(env.event) == pending_id:
                 env.event.content = clean_content(content)
                 self._changed()
@@ -250,19 +279,15 @@ class EventInbox:
 
     def withdraw(self, target: EventEnvelope) -> None:
         """Remove this envelope by identity if it is still queued."""
-        for index, env in enumerate(self._dq):
-            if env is target:
-                del self._dq[index]
-                self._changed()
-                return
+        if any(env is target for env in self.envelopes()):
+            self._leave_out([target])
 
     def remove_where(self, pred: Callable[[TriggerEvent], bool]) -> list[EventEnvelope]:
         """Remove and return envelopes whose events match ``pred``.
 
         The caller resolves them, for it knows what their removal means.
         """
-        removed = [env for env in self._dq if pred(env.event)]
+        removed = [env for env in self.envelopes() if pred(env.event)]
         if removed:
-            self._dq = deque(env for env in self._dq if not pred(env.event))
-            self._changed()
+            self._leave_out(removed)
         return removed

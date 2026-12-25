@@ -14,8 +14,9 @@ from PIL import Image, ImageChops
 from kohakuterrarium.computer.behind.hand.driver import Answer, Driver
 from kohakuterrarium.computer.behind.hand.serving import HandError, UserWorksError
 from kohakuterrarium.computer.behind.hand.words import NO_WORDS
-from kohakuterrarium.computer.shared import effect
+from kohakuterrarium.screen import effect
 from kohakuterrarium.computer.shared.files import is_there
+from kohakuterrarium.computer.sound.takes import SoundError, Takes
 from kohakuterrarium.computer.windows.hand.api import Box
 from kohakuterrarium.computer.windows.hand.arrivals import Arrivals, Step
 from kohakuterrarium.computer.windows.hand.desk import WindowsDesk, DeskWindow
@@ -105,6 +106,7 @@ class Hand:
         pages: ScrolledPages,
         entrances: Entrances,
         opener: Opener,
+        takes: Takes,
     ) -> None:
         self._desk = desk
         self._arrivals = arrivals
@@ -124,6 +126,7 @@ class Hand:
         self._dropped: set[int] = set()
         self._entrances = entrances
         self._opener = opener
+        self._takes = takes
         self._folder = Path.cwd()
         # while KohakuTerrarium opens its browser: the step, and the windows before it
         self._opening: Step | None = None
@@ -157,6 +160,11 @@ class Hand:
             case "exists":
                 path = self._folder / request["path"]
                 return {"exists": is_there(path, request.get("text", ""))}
+            case "listen" | "listening" | "heard":
+                try:
+                    return await asyncio.to_thread(self._takes.answer, request)
+                except SoundError as exc:
+                    raise HandError(str(exc)) from None
             case "opening":
                 self._opening = self._arrivals.begin(of=os.getppid())
                 self._known = {window.id for window in self._desk.windows()}
@@ -218,7 +226,7 @@ class Hand:
         until = asyncio.get_running_loop().time() + seconds
         while before is not None and self._shape() == shape:
             now = await self._driver.picture(window.process, window.id)
-            if now is None or effect.written(before, now):
+            if now is None or effect.seen(step, before, now):
                 return None
             if asyncio.get_running_loop().time() > until:
                 return {"text": f"{effect.unseen(step)['text']}. {DEAF_IN_BACKGROUND}"}

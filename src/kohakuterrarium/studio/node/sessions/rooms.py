@@ -4,6 +4,7 @@ A team over several machines has a graph on each; ``graphs`` names those of one 
 and every node answers for the ones it runs.
 """
 
+import asyncio
 from collections.abc import Iterator, Sequence
 from typing import Any
 
@@ -27,6 +28,23 @@ def _with_room(service: Any, graphs: Sequence[str], room: str) -> Iterator[Any]:
     for _graph_id, store, names in _rooms(service.engine, graphs):
         if room in names:
             yield store
+
+
+@node_op("rooms.stop")
+async def stop(
+    service: Any, *, graphs: list[str], room: str, again: bool = False
+) -> int:
+    """Stop the members of a room once; how many of them were at work.
+
+    What they told each other so far is read with the next thing that wakes them.
+    ``again``: only who answers a teammate is stopped.
+    """
+    members = [
+        one.agent.stop_answering_teammates(only_that=again)
+        for one in service.engine.list_creatures()
+        if one.graph_id in graphs and room in (*one.listen_channels, *one.send_channels)
+    ]
+    return sum(await asyncio.gather(*members))
 
 
 @node_op("rooms.states")

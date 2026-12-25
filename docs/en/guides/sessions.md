@@ -65,7 +65,8 @@ A creature works in KT, not in the window. It goes on as long as the KT it runs 
 | The lid: the computer sleeps | They stand still and go on when it wakes. **Keep the computer awake** in Settings → **Desktop** prevents that |
 
 Sessions that ran come back when the same KT starts again, and a creature that was in the
-middle of a turn goes on with it. Anything else you open from **History** → **Resume**.
+middle of a turn goes on with it. One that you had paused or stopped stays so. Each is told once which of
+its jobs ended with KT, and what others wrote to it that it had not read. Anything else you open from **History** → **Resume**.
 
 ## When you deleted a session
 
@@ -109,7 +110,7 @@ When history is stable, editing and regenerating a user turn rebuild its origina
 
 Saved assistant messages and settled tool results retain their structured content and call/result pairing. A failed tool may return diagnostic media or partial files; its saved output remains structured, with error and exit status recorded separately. Replaying a settled result does not execute the tool again. Different generated image bytes use different artifact paths, so a new sibling does not overwrite the earlier generated image. A settled background result is available to compatible branches that retain its call, but not to a branch that excludes that call; saving a result does not itself continue an unselected branch.
 
-Inline bytes are immutable copies: data URLs and inline file contents, including binary `FilePart.data_base64`, are retained in saved history, so mutating a derived workspace copy of an extracted file does not change later replay. Binary files are not reduced to display placeholders before storage. Request preparation still uses the existing file reader and provider capabilities; saving bytes does not imply that every MIME type is readable by the model, and display previews continue to omit base64 payloads. Live workspace paths (`file://` and similar) remain dynamic and are reread from disk when a request is prepared.
+Inline bytes are immutable copies: data URLs and inline file contents, including binary `FilePart.data_base64`, are retained in saved history, so mutating a derived workspace copy of an extracted file does not change later replay. The bytes of a sound or a video that a tool returns become a file beside the session instead. Binary files are not reduced to display placeholders before storage. Request preparation still uses the existing file reader and provider capabilities; saving bytes does not imply that every MIME type is readable by the model, and display previews continue to omit base64 payloads. Live workspace paths (`file://` and similar) remain dynamic and are reread from disk when a request is prepared.
 
 Generated artifacts live beside the session file in `<session>.artifacts/` (`generated_images/`, `generated_videos/`, `tool_outputs/`). An explicit `--session` path, programmatic `session=`, or `Terrarium(session_dir=...)` owns those artifacts even when `KT_SESSION_DIR` points at a different default directory. Outgoing provider requests resolve stored artifact URLs to data URLs at the provider boundary; the conversation snapshot keeps the compact session-relative reference. Local images are resolved only for the content the provider selects: images removed by an existing request budget, or from roles the provider does not send as images, do not need to be readable for that request.
 
@@ -502,31 +503,26 @@ synchronize this marker with the saved store before the rail refreshes.
 
 Resume is singleflight per saved session: concurrent browser requests share
 one server operation, while cancellation of one waiter does not cancel the
-shared resume. A failed operation can be retried. Cluster resume is all-or-error:
-if any member cannot resume or any saved link cannot be restored, the server
+shared resume. A failed operation can be retried. In a team over several
+machines, members whose machine is away do not hold up the others and
+[join later](laboratory.md#resume). For the others the resume is all-or-error:
+if one of them cannot resume or any saved link cannot be restored, the server
 compensates already resumed members, removes partial runtime metadata, preserves
 the original saved lifecycle, and returns a non-success response rather than a
 degraded partial cluster.
 
 ## Finding saved sessions in Studio
 
-The **History** page shows the name of the terrarium or of the primary creature, and
-below it the title. Resume, history, and deletion use the file name. Open chat
-and inspector tabs refresh their names when runtime metadata arrives, without
-closing the tab.
-
-Listing previews use the latest nonempty user message in the primary creature's
-saved active conversation, excluding tool feedback. Legacy sessions without a
-readable snapshot fall back to their first user-input event. An empty saved
-conversation has an empty preview. This is a short text preview, not an AI summary;
-compacted snapshots may not contain older user messages.
+A row of the **History** page says the title or the name of the session first, below it the
+summary and where that comes from (such as **from the first prompt**), then its creature,
+its turns and its working folder. The small arrow on the row opens the latest exchange.
 
 Search, choose a project, a month or a creature, and sort by **Recently active**,
 **Newest** or, for a search, **Best match** on that page. The search covers all saved
 sessions, not only the ones on the screen: their titles, summaries, folders and creatures,
 and what you and the creatures said in them. What tools returned is found by the search
 inside a session. A row found by what was said shows that place, and **View** opens the
-session at it. In **Find** a click on a result opens the place in the conversation, and the
+**Find** tab with the same words searched. There a click on a result opens the place in the conversation, and the
 small button on it the turn in **Trace**.
 
 The words are read once for each session. After an update KT does that by itself in the
@@ -547,7 +543,9 @@ is merged into another one, that one is pinned.
 The branch button under an answer copies the session up to that answer into a new one and
 opens it. The first session stays as it is. The new one has the files, turns and token
 counts up to there. **View** → **Diff** compares the two, and **Session tree** beside it
-shows what came from what. There is no button for a session on another machine or one that a Gems lives in.
+shows what came from what. The new one starts on the machine of
+the first. There is no button for a team spread over several machines, while that machine is away,
+or for the session a Gems lives in.
 
 ## Projects
 
@@ -556,23 +554,24 @@ running and saved sessions, so the history of one repository is in one place. **
 lists all sessions, the last used first; **Group by project** sorts them by project, and
 its filter shows one project only.
 
-- Every distinct session folder (`pwd`) is a **found** project. Nothing is
+- Every distinct session folder (`pwd`) is a project. Nothing is
   stored for it. A session in a subfolder of a known project folder belongs
   to that project; with nested projects the deepest one wins.
-- **Add folder**, rename, pin, or hide makes it a **saved** project. Saved
-  projects persist in `projects.json` in the config folder (per user,
+- The `+` beside **Projects** (**Add folder**), rename, pin, or hide keeps it
+  in `projects.json` in the config folder (per user,
   `users/<id>/projects.json`, when multi-user auth is on).
-- **Forget** removes only the saved record. The sessions stay, and a folder
-  that still has sessions shows again as a found project.
+- **Forget** removes only that record. The sessions stay, and a folder
+  that still has sessions is still listed.
 - Projects of one name show the folder above as well, such as **src** with *shop* or *blog* beside it.
 - **Order:** pinned projects first, then those used last. Drag a project to put it where
   you want it; a new one then comes first. The sessions of a project are dragged the same way.
 - **Move a session to another project** by dragging it there: its creatures work in that
-  folder from then on. A running one moves when its turn has ended. Not possible for
-  sessions on other machines, with [external creatures](external-creatures.md), with
-  creatures in different folders, or with a sandbox that locks the folder.
+  folder from then on. A running one moves when its turn has ended. A
+  session on another machine moves between the projects of that machine while it is connected. Not
+  possible for a team spread over several machines, with [external creatures](external-creatures.md),
+  with creatures in different folders, or with a sandbox that locks the folder.
 - Sessions with no folder (older sessions, terrariums whose creatures use
-  different folders) are listed as **unassigned**.
+  different folders) are listed under **No project**.
 
 A folder on a remote worker node is a different project from the same path
 on this host. See [HTTP API: Projects](../reference/http.md#projects) for the

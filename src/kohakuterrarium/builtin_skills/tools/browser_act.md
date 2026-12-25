@@ -96,6 +96,7 @@ opens no file dialog, drops the files there.
 
 - **done — found again as eN**: the page was drawn anew; the control with the
   same role, name and row was used.
+- **done — … so far**: nothing of it shows yet; `wait` for what is due.
 - **failed — ref eN is no longer on the page**, or is from a page the tab or
   frame has left: none there is surely the same. Use the refs it lists.
 - **failed — ref eN now points at a different element**: take a snapshot.
