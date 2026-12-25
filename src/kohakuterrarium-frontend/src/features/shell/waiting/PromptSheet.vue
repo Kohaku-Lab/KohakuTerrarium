@@ -35,7 +35,7 @@ import WholeWords from "@/design/text/WholeWords"
 import { UIEventBlock } from "@/features/chat/message/lazyBlock"
 import PromptTitle from "@/features/shell/waiting/PromptTitle.vue"
 import { allowedName, approvalOf, askOf, deedOf } from "@/features/shell/waiting/approval"
-import { shownWho } from "@/features/shell/waiting/model"
+import { shownWho } from "@/features/shell/waiting/shownWho"
 import { useSettledTap } from "@/features/shell/waiting/useSettledTap"
 import { useI18n } from "@/platform/i18n/i18n"
 

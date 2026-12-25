@@ -409,6 +409,8 @@ async def _run(
             approvals=approvals,
             task_run=task_run,
         )
+        if from_recipe or extra_creatures:
+            await engine.enroll_members(graph_id)
         if store is not None:
             run_end.ready(engine, graph_id)
         if io_mode != "ktui":

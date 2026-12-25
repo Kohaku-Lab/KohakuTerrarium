@@ -39,6 +39,7 @@ from kohakuterrarium.core.jobs.output import job_output
 from kohakuterrarium.modules.user_command.base import UserCommandContext
 from kohakuterrarium.session.command_answers import keep_answer
 from kohakuterrarium.session.history.replay import project_branch_metadata
+from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.creature.naming import as_member, record_key, root_id
 from kohakuterrarium.session.readonly.live import read_beside
 from kohakuterrarium.session.resume.staged import sent_name
@@ -140,80 +141,66 @@ def agent_triggers(agent: Any) -> list[dict[str, Any]]:
 # ---------------------------------------------------------------------------
 
 
+def member_to_wire(
+    engine: Terrarium, graph_id: str, creature_id: str, channel: str, direction: str
+) -> Creature:
+    """The creature a listen or send edge is for, once all that is named exists.
+
+    ``creature_id == "root"`` is the graph's privileged creature.
+    """
+    graph = engine.get_graph(graph_id)
+    if creature_id == "root":
+        creature_id = _root_id(engine, graph)
+        if not creature_id:
+            raise KeyError(f"session {graph_id!r} has no privileged creature")
+    if creature_id not in graph.creature_ids:
+        raise KeyError(f"creature {creature_id!r} not in session {graph_id!r}")
+    if channel not in graph.channels:
+        raise KeyError(f"channel {channel!r} not in session {graph_id!r}")
+    if direction not in ("listen", "send"):
+        raise ValueError(f"direction must be 'listen' or 'send', got {direction!r}")
+    return engine.get_creature(creature_id)
+
+
 def wire_creature_on_engine(
-    engine: Terrarium,
-    graph_id: str,
-    creature_id: str,
-    channel: str,
-    direction: str,
-    *,
-    enabled: bool = True,
+    engine: Terrarium, graph_id: str, creature_id: str, channel: str, direction: str
 ) -> None:
-    """Toggle a single creature's listen / send edge on a channel.
+    """Give a single creature a listen / send edge on a channel of its graph.
 
-    Pure engine-level op: mutates topology state, registers / removes
-    the channel trigger, and updates the creature's ``listen_channels``
-    / ``send_channels`` lists.  Mirrors the body of
-    ``studio.sessions.topology.wire_creature`` but lives in the
-    terrarium tier so the service Protocol's ``wire_creature`` method
-    can call it without a tier crossing.
-
-    Resolves ``creature_id == "root"`` to the graph's privileged
-    creature (same precedence rule as the studio helper).
+    Pure engine-level op: mutates topology state, registers the channel
+    trigger, and updates the creature's ``listen_channels`` /
+    ``send_channels`` lists.  ``channels.lifecycle.unwire_creature`` takes
+    an edge away.
     """
     _channels = _terrarium_channels
     _topo = _terrarium_topology
 
-    if creature_id == "root":
-        creature_id = _root_id(engine, engine.get_graph(graph_id))
-        if not creature_id:
-            raise KeyError(f"session {graph_id!r} has no privileged creature")
-
-    graph = engine.get_graph(graph_id)
-    if creature_id not in graph.creature_ids:
-        raise KeyError(f"creature {creature_id!r} not in session {graph_id!r}")
-    creature = engine.get_creature(creature_id)
-    if channel not in graph.channels:
-        raise KeyError(f"channel {channel!r} not in session {graph_id!r}")
+    creature = member_to_wire(engine, graph_id, creature_id, channel, direction)
+    creature_id, graph = creature.creature_id, engine.get_graph(graph_id)
     if direction == "listen":
-        _topo.set_listen(engine._topology, creature_id, channel, listening=enabled)
-        if enabled:
-            env = engine._environments.get(graph_id)
-            registry = (
-                getattr(env, "shared_channels", None) if env is not None else None
-            )
-            if registry is None:
-                raise KeyError(f"session {graph_id!r} has no shared channel registry")
-            _channels.register_channel_in_environment(
-                registry, graph.channels[channel], engine=engine, graph_id=graph_id
-            )
-            _channels.inject_channel_trigger(
-                creature.agent,
-                subscriber_id=record_key(creature),
-                channel_name=channel,
-                registry=registry,
-                ignore_sender=creature.name,
-                ignore_sender_id=creature.creature_id,
-            )
-            if channel not in creature.listen_channels:
-                creature.listen_channels.append(channel)
-                _channels.tell_of_earlier(engine, creature, channel)
-        else:
-            _channels.remove_channel_trigger(
-                creature.agent,
-                subscriber_id=record_key(creature),
-                channel_name=channel,
-            )
-            if channel in creature.listen_channels:
-                creature.listen_channels.remove(channel)
-    elif direction == "send":
-        _topo.set_send(engine._topology, creature_id, channel, sending=enabled)
-        if enabled and channel not in creature.send_channels:
-            creature.send_channels.append(channel)
-        elif not enabled and channel in creature.send_channels:
-            creature.send_channels.remove(channel)
+        _topo.set_listen(engine._topology, creature_id, channel, listening=True)
+        env = engine._environments.get(graph_id)
+        registry = getattr(env, "shared_channels", None) if env is not None else None
+        if registry is None:
+            raise KeyError(f"session {graph_id!r} has no shared channel registry")
+        _channels.register_channel_in_environment(
+            registry, graph.channels[channel], engine=engine, graph_id=graph_id
+        )
+        _channels.inject_channel_trigger(
+            creature.agent,
+            subscriber_id=record_key(creature),
+            channel_name=channel,
+            registry=registry,
+            ignore_sender=creature.name,
+            ignore_sender_id=creature.creature_id,
+        )
+        if channel not in creature.listen_channels:
+            creature.listen_channels.append(channel)
+            _channels.tell_of_earlier(engine, creature, channel)
     else:
-        raise ValueError(f"direction must be 'listen' or 'send', got {direction!r}")
+        _topo.set_send(engine._topology, creature_id, channel, sending=True)
+        if channel not in creature.send_channels:
+            creature.send_channels.append(channel)
 
     # Emit TOPOLOGY_CHANGED so engine subscribers (notably the runtime
     # graph prompt block) refresh the affected creature's listen/send
