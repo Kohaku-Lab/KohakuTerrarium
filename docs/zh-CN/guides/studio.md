@@ -1,6 +1,6 @@
 ---
 title: Studio
-summary: 在 Python 里使用 Studio：生物目录、设置、运行中的和存下的会话，以及编辑生物。
+summary: 用 Studio 类管理目录、身份、运行中的对话、存下的对话、连接策略和编辑流程。
 tags:
   - guides
   - studio
@@ -8,13 +8,13 @@ tags:
   - embedding
 ---
 
-# 在 Python 里使用 Studio
+# Studio 使用指南
 
-这一页给想把 KohakuTerrarium 放进 Python 服务、自动化程序或自己的网页的人。
+这一页写给要把 KohakuTerrarium 嵌进 Python 服务、自动化脚本或自定义面板的人。
 
-`Studio` 在 `Terrarium` 引擎上面，负责管理。命令行和网页做得到的事，都整理成几组放在这里：目录、设置与登录、会话、存下的对话、怎么连上，以及编辑生物。
+`Studio` 是架在 `Terrarium` 运行引擎之上的管理层。它包住一个引擎，把命令行和 HTTP 路由也在用的操作分成几组：目录、身份、对话、持久化、连接策略和编辑器。
 
-先读概念：[Studio](../concepts/studio.md)、[Terrarium](../concepts/multi-agent/terrarium.md)。每个方法的名称见 [Python API](../reference/python.md)。
+相关概念：[Studio](../concepts/studio.md)、[Terrarium](../concepts/multi-agent/terrarium.md)。方法的准确名字见 [Python API](../reference/python.md)。
 
 ## 快速开始
 
@@ -40,7 +40,7 @@ async def main():
 asyncio.run(main())
 ```
 
-写脚本时用 `async with Studio()`：它会启动自己的引擎，离开时关掉。已经有引擎的话，传给它就好：
+写脚本就用 `async with Studio()`：它启动并持有一个 `Terrarium` 引擎，退出时关掉。手上已经有引擎的话，直接传进去：
 
 ```python
 from kohakuterrarium import Studio, Terrarium
@@ -51,7 +51,7 @@ studio = Studio(engine=engine)
 
 <a id="构造方式"></a>
 
-## 几种开始的方式
+## 几种创建方式
 
 ### 空 Studio
 
@@ -60,7 +60,7 @@ async with Studio() as studio:
     print(studio.sessions.list())
 ```
 
-这样会有一个空的引擎，之后用 `studio.sessions` 加入会话。
+得到一个空引擎。用 `studio.sessions` 往里面加对话。
 
 ### 单只生物
 
@@ -73,7 +73,7 @@ finally:
     await studio.shutdown()
 ```
 
-`with_creature()` 适合只要一只生物的时候。它返回 `Studio`，刚创建的会话在 `studio.sessions.list()` 里。
+只想简单嵌入时，`with_creature()` 最方便。它返回一个 `Studio`，刚创建的对话从 `studio.sessions.list()` 里取。
 
 ### Terrarium 配方
 
@@ -86,53 +86,53 @@ finally:
     await studio.shutdown()
 ```
 
-一份配方会变成一张图，也就是一个会话，配方里的生物都在里面。它和其他会话一样：会存档、在 `studio.sessions.list()` 里有名字、之后可以恢复。
+一份配方建出一个团队（一个对话），配置里声明的生物全在里面。这个对话是正式登记过的：有自己的记录文件（session store），按名字出现在 `studio.sessions.list()` 里，以后能继续。`start_terrarium` 走的也是同一条路径。
 
-### 恢复已保存的会话
+### 继续存下的对话
 
 ```python
 async with Studio() as studio:
-    saved = studio.persistence.list(refresh=True)[0]["name"]     # 最新的一个
+    saved = studio.persistence.list(refresh=True)[0]["name"]     # the newest one
     session = await studio.persistence.resume(saved)
     print(session.session_id)
 ```
 
-或者直接用它开一个 Studio：
+也可以直接围着它建一个 Studio：
 
 ```python
 async with await Studio.resume(saved) as studio:
     print(studio.sessions.list())
 ```
 
-两者都可以给完整的路径，或平常存放的文件夹里的文件名。会话在列表上的标题不是这个名称。
+两种写法都接受完整路径，或默认对话目录里的文件名。对话列表里显示的标题不是它的名字。
 
 <a id="活动会话"></a>
 
-## 运行中的会话
+## 运行中的对话
 
-引擎里的一张图，在 Studio 里就是一个**会话**。只有一只生物的是生物会话，用配方创建的是生态瓶会话。
+Studio 把一个运行中的 `Terrarium` 团队叫做一个**对话**。只有一只生物的团队是生物对话，按配方建出来的是生态瓶对话。
 
-从这里开始的代码片段都用同一个 `studio`；最后用 `await studio.shutdown()` 结束它。
+下面的代码片段都用同一个 `studio`，用完用 `await studio.shutdown()` 结束它。
 
 ```python
 studio = Studio()
 session = await studio.sessions.start_creature(
     "@kt-biome/creatures/general",
-    pwd=".",                      # 它工作的文件夹
-    llm="openai/gpt-6-luna",      # profile / preset / 选择器
-    name="scratch-helper",        # 显示名称覆写
+    pwd=".",                      # the folder it works in
+    llm="openai/gpt-6-luna",      # profile / preset / selector
+    name="scratch-helper",        # display-name override
 )
 
 print(session.session_id)
 print(session.name)        # "scratch-helper"
-print(session.creatures)   # 生物摘要 dict 的列表
+print(session.creatures)   # list of creature summary dicts
 
 await studio.sessions.stop(session.session_id)
 ```
 
-（有好几台机器时，`start_creature(..., on_node="worker-a")` 可以指定在哪一台运行；默认 `"_host"` 就是这一台。）
+（多节点的 lab 部署里，`start_creature(..., on_node="worker-a")` 把生物放到指定的 worker 上；默认的 `"_host"` 表示在本机运行。）
 
-启动有好几只生物的配方：
+启动一份多生物配方：
 
 ```python
 session = await studio.sessions.start_terrarium(
@@ -151,7 +151,7 @@ for item in studio.sessions.list():
 handle = studio.sessions.get(session.session_id)
 ```
 
-在会话里找一只生物：
+在对话里找一只生物：
 
 ```python
 creature = studio.sessions.find_creature(session.session_id, "swe")
@@ -160,9 +160,9 @@ print(creature.agent.config.name)
 
 <a id="聊天与生物级操作"></a>
 
-## 聊天和对一只生物做的事
+## 聊天和针对一只生物的操作
 
-这些操作都用 `(session_id, creature_id)` 指出是哪一只。
+针对生物的操作，都用 `(session_id, creature_id)` 指定是哪一只。
 
 ```python
 sid = session.session_id
@@ -176,7 +176,7 @@ history = await studio.sessions.chat.history(sid, cid)
 branches = await studio.sessions.chat.branches(sid, cid)
 ```
 
-重新生成、编辑、倒带：可以用 `turn_index=`、`user_position=`、`branch_view=` 指定编辑过的对话里的哪一个分支，网页送的也是这些：
+重新生成、编辑和回退都支持分支参数（`turn_index=`、`user_position=`、`branch_view=`），和网页查看器发送的一样，所以脚本能对编辑过的聊天记录指定某个分支：
 
 ```python
 await studio.sessions.chat.regenerate(sid, cid)
@@ -185,7 +185,7 @@ await studio.sessions.chat.edit_message(sid, cid, msg_idx=1, content="better pro
 await studio.sessions.chat.rewind(sid, cid, msg_idx=1)
 ```
 
-停止工作和中断：
+中断和管理任务：
 
 ```python
 await studio.sessions.ctl.interrupt(sid, cid)
@@ -203,7 +203,7 @@ print(studio.sessions.state.working_dir(sid, cid))
 print(studio.sessions.state.system_prompt(sid, cid)["text"])
 ```
 
-插件、切换模型、斜线命令：
+插件、切换模型和斜杠命令：
 
 ```python
 plugins = studio.sessions.plugins.list(sid, cid)
@@ -218,7 +218,7 @@ await studio.sessions.command.execute(sid, cid, "status")
 
 ## 改变团队
 
-Studio 可以在一个会话里连接和断开生物：
+Studio 在引擎之上提供一组按对话划分的拓扑操作：
 
 ```python
 swe = "@kt-biome/creatures/swe"
@@ -231,9 +231,9 @@ await studio.sessions.connect(a, b, channel="review")
 await studio.sessions.disconnect(a, b, channel="review")
 ```
 
-连接把两张图接在一起时，引擎会合并它们，Studio 看到的就是一个会话。断开而分成两张图时，两边各有一份原来的历史。
+把原本分开的两个团队连起来时，`Terrarium` 引擎会合并它们，Studio 看到的就只剩一个对话。断开连接让团队一分为二时，引擎把原对话的历史复制到两边各自的记录里。
 
-要直接用引擎时，它在 `studio.engine`：
+要更底层的引擎访问，直接用 `studio.engine`：
 
 ```python
 async def watch():
@@ -243,7 +243,7 @@ async def watch():
 
 ## 目录
 
-命令行和网页用的也是这些：
+目录这一组是命令行和 HTTP 共用的读取和管理操作。
 
 <!-- kt-docs: not run: installs from GitHub -->
 ```python
@@ -256,7 +256,7 @@ pkg_name = studio.catalog.packages.install(
 studio.catalog.packages.update(pkg_name)
 ```
 
-内置组件与 schema：
+内置组件和 schema：
 
 ```python
 tools = studio.catalog.builtins.list("tools")
@@ -264,21 +264,21 @@ bash_info = studio.catalog.builtins.info("bash")
 schema = studio.catalog.introspect.builtin_schema("tools")
 ```
 
-有些调用需要一个工作区，也就是在网页的 Studio 里编辑的那个文件夹：
+依赖工作区的目录调用要传入一个工作区，也就是网页版 Studio 里编辑的那个目录：
 
 ```python
 from kohakuterrarium.studio.editors.workspace.fs import LocalWorkspace
 
-workspace = LocalWorkspace.open(".")    # 里面有 creatures/ 和 modules/ 的文件夹
+workspace = LocalWorkspace.open(".")    # the folder that holds creatures/ and modules/
 creatures = studio.catalog.creatures.list(workspace)
 modules = studio.catalog.modules.list(workspace, "tools")
 ```
 
 <a id="身份"></a>
 
-## 设置与登录
+## 模型、密钥和登录
 
-这一组包括模型设置和供应商、API 密钥、Codex 登录、MCP 服务器和界面偏好。
+`identity` 这一组管的是：LLM 配置和后端、API 密钥、Codex OAuth、MCP 服务器和界面偏好。
 
 ```python
 for backend in studio.identity.llm.list_backends():
@@ -291,7 +291,7 @@ profiles = studio.identity.llm.list_profiles()
 models = studio.identity.llm.list_models()
 ```
 
-API key：
+API 密钥：
 
 ```python
 studio.identity.keys.set("openai", "sk-...")
@@ -299,7 +299,7 @@ print(studio.identity.keys.list())
 studio.identity.keys.delete("openai")
 ```
 
-MCP 服务器：
+MCP 服务器列表：
 
 ```python
 studio.identity.mcp.upsert({
@@ -313,31 +313,31 @@ print(studio.identity.mcp.list())
 
 <a id="已保存会话的持久化"></a>
 
-## 存下的会话
+## 存下的对话
 
-列出存下的会话：
+列出存下的对话：
 
 ```python
 for row in studio.persistence.list(refresh=True):
     print(row["name"], row["status"])
 ```
 
-找到一个，看它的内容：
+定位并查看一个存下的对话：
 
 ```python
 name = studio.persistence.list()[0]["name"]
 path = studio.persistence.resolve_path(name)
-targets = studio.persistence.history_index(path)["targets"]   # 先是生物，再来是 "ch:<频道>"
+targets = studio.persistence.history_index(path)["targets"]   # creatures, then "ch:<channel>"
 history = studio.persistence.history(path, targets[0])
 ```
 
-在运行中的引擎里恢复：
+在运行中的引擎里继续：
 
 ```python
 session = await studio.persistence.resume(name)
 ```
 
-要在自己的界面里显示存下的会话，可以取得和网页一样的数据：
+`viewer` 下的方法生成网页对话查看器用的那些数据：
 
 ```python
 from kohakuterrarium.session.store import SessionStore
@@ -350,33 +350,33 @@ finally:
     store.close()
 ```
 
-删除一个会话，连同它的所有版本：
+删除一个对话的所有版本：
 
 ```python
-await studio.sessions.stop(session.session_id)      # 正在运行的会话不会被删除
+await studio.sessions.stop(session.session_id)      # a session that runs is not deleted
 deleted_paths = studio.persistence.delete(name)
 ```
 
-并入它的会话会一起删除。加上 `artifacts=True` 时，图片、视频和其他文件也会删除，除非另一个已保存的会话可能还要显示它们；`describe_deletion(name)` 会告诉你有多少，`joined` 则是会一起删除的会话。
+并进它的那些对话会一起删掉。加 `artifacts=True` 时，图片、视频和其他文件也一起删，但别的已保存对话可能还要显示的除外。`describe_deletion(name)` 告诉你这样的文件有多少个，`joined` 里是会一并删除的内容。
 
 <a id="挂载策略"></a>
 
-## 可以怎么连上
+## 连接策略
 
-问问看一只生物或一个会话可以用哪些方式连上：
+查一只生物或一个对话适合用哪些方式连上去：
 
 ```python
 policies = studio.attach.policies_for_creature(cid)
 session_policies = studio.attach.policies_for_session(sid)
 ```
 
-这里只回答可不可以。真正的实时内容在 HTTP 服务器的 WebSocket（`/ws/sessions/...`、`/ws/logs`、`/ws/files/...`、`/ws/sessions/.../pty`）；在 Python 里请用生物的 `run_stream()` 和 `attach()`。
+目前这一层只告诉你支持哪些方式。真正的实时流由 HTTP/WebSocket 适配层使用（`/ws/sessions/...`、`/ws/logs`、`/ws/files/...`、`/ws/sessions/.../pty`）。以后可以在 `studio.attach` 下加给程序用的流式辅助方法，`Terrarium` 不用改。
 
 <a id="编辑器"></a>
 
 ## 编辑生物和模块
 
-网页的 Studio 编辑器用的就是这一组，负责工作区里的文件和生成新文件的模板。
+`editors` 这一组管工作区里的文件和脚手架，是网页版 Studio 编辑器下面的那层 Python 代码。
 
 ```python
 from pathlib import Path
@@ -391,18 +391,18 @@ studio.editors.creatures.write_prompt(
 )
 ```
 
-自己写的模块也可以：
+模块相关的方法和自定义模块编辑器里的操作一一对应：
 
 ```python
-workspace.scaffold_module("tools", "my_tool", None)     # None：用第一个模板
+workspace.scaffold_module("tools", "my_tool", None)     # None: the first starter
 workspace.save_module_doc("tools", "my_tool", "# My tool")
 ```
 
 <a id="错误是类型化的-python-异常"></a>
 
-## 出错时
+## 出错时抛的是 Python 异常
 
-出错时会抛出 `kohakuterrarium.errors` 里的异常，和 HTTP 无关，照一般的方式接住就好：
+Studio 就是普通的 Python 代码，从不抛 HTTP 错误。失败时抛 `kohakuterrarium.errors` 这套异常，嵌入方按真实的异常类型捕获：
 
 ```python
 from kohakuterrarium import errors
@@ -415,13 +415,13 @@ except errors.KTError as e:
     print("studio operation failed:", e)
 ```
 
-KT 的 HTTP 服务器这样对应：`NotFoundError` 是 404，`ConflictError` 是 409，`InvalidRequestError` 和 `ValueError` 是 400，其他 `KTError` 是 500。自己做服务器时可以照着做。
+HTTP 层（`api/`）在一个适配器里做转换：`NotFoundError` → 404，`ConflictError` → 409，`InvalidRequestError`/`ValueError` → 400，其他 `KTError` → 500。如果你在 Studio 之上做自己的传输层，在边界上照这样映射。
 
-两个 Studio 互不影响：每个只管自己引擎里的会话。同一个进程里可以有好几个。
+两个 Studio 实例互不相干：对话登记表挂在实例上（跟着它的引擎），所以一个进程里嵌几个 Studio（或在多用户服务器里每个请求一个）不会串数据。
 
 ## Studio 与 Terrarium 怎么选
 
-只需要运行生物时，用 `Terrarium`：
+只需要运行时本身的能力，用 `Terrarium`：
 
 ```python
 async with Terrarium() as engine:
@@ -430,7 +430,7 @@ async with Terrarium() as engine:
     await engine.connect(a, b, channel="handoff")
 ```
 
-还需要管理的功能时，用 `Studio`：
+还要做管理，用 `Studio`：
 
 ```python
 async with Studio() as studio:
@@ -439,20 +439,20 @@ async with Studio() as studio:
     print([row["name"] for row in studio.persistence.list(refresh=True)])
 ```
 
-要直接用引擎时，随时可以用 `Studio.engine`。
+需要下到原始的运行时操作时，有 `Studio.engine`。
 
 <a id="常见误区"></a>
 
-## 容易弄错的地方
+## 容易踩的坑
 
-- **把 Studio 当成 Agent。** Studio 里没有模型，它只管理。会思考的是引擎里的生物。
-- **只给生物的 id。** 对一只生物做的事，要同时给 `session_id` 和 `creature_id`。
-- **程序结束时没有关掉。** 用 `async with Studio()`，或调用 `await studio.shutdown()`。
-- **在自己的界面里重写一遍设置、包或会话的规则。** 调用 Studio 或 KT 的 HTTP 路由就好。
+- **把 Studio 当 Agent 用。** Studio 里没有 LLM。它只管理对话；跑 LLM 控制器的是引擎里的生物。
+- **忘了对话这一层。** 针对单只生物的操作要同时给 `session_id` 和 `creature_id`。
+- **脚本里一直不关 Studio。** 用 `async with Studio()`，或者调用 `await studio.shutdown()`。
+- **在界面里把设置、包、对话的逻辑重写一遍。** 调用 Studio，或调用转给 Studio 的 HTTP 路由；别把这些规则复制一份。
 
-## 另请参阅
+## 延伸阅读
 
-- [从 Python 使用](programmatic-usage.md)：完整的说明。
-- [生态瓶](terrariums.md)：配方，以及运行中怎么改变团队。
-- [会话与恢复](sessions.md)：存下的 `.kohakutr` 文件。
-- [Python API](../reference/python.md)：每个方法。
+- [从 Python 使用](programmatic-usage.md)：完整的 Python 嵌入指南。
+- [生态瓶](terrariums.md)：运行时拓扑和配方。
+- [对话与继续](sessions.md)：存下的 `.kohakutr` 记录文件和怎么继续。
+- [Python API](../reference/python.md)：方法参考。
