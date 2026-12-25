@@ -34,6 +34,7 @@ from kohakuterrarium.session.search.tables.vectors import VectorTable
 from kohakuterrarium.session.occupancy.gate import occupied, resource_gate
 from kohakuterrarium.session.occupancy.registry import live_store_for
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.events.discovery import is_beside
 from kohakuterrarium.session.store.lifecycle.lock import (
     acquire_writer_lock,
     release_writer_lock,
@@ -194,7 +195,7 @@ def _source_agents(store, history: HistoryIndex) -> tuple[str, ...]:
                 f"Indexed Agent {name!r} has no physical source events; "
                 "refusing to replace its Search index."
             )
-    return tuple(sorted(names | physical))
+    return tuple(sorted(names | {n for n in physical if not is_beside(n)}))
 
 
 def _check_events(store, names) -> int:

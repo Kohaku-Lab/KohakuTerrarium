@@ -224,7 +224,7 @@ def build_summary_payload(
     event_totals["compact_turns"] = sorted(set(event_totals["compact_turns"]))
 
     forks = len(forks_of(Path(store.path), meta))
-    attached = len(store.discover_attached_agents())
+    attached = sum("plugin" not in one for one in store.discover_attached_agents())
 
     return {
         "session_name": session_name,

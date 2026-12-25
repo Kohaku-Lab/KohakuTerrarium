@@ -1,11 +1,45 @@
 import { describe, expect, it } from "vitest"
 import { computed, reactive } from "vue"
 
-import { eventRows, filterRows, logRows, rowKinds, rowSources } from "./debugModel"
+import {
+  eventRows,
+  filterRows,
+  logRows,
+  rowKinds,
+  rowPayload,
+  rowSources,
+  runRows,
+} from "./debugModel"
 import { lineDiff } from "../../../../design/diff/lineDiff"
 import { _replayEvents } from "@/features/chat/store/chat"
 
 describe("debug rows", () => {
+  it("shows the record of an agent beside a creature newest first, without the noise", () => {
+    const calls = [{ id: "c1", function: { name: "jot" } }]
+    const events = [
+      { type: "agent_attached", system_prompt: "WATCH the shore." },
+      { type: "user_message", content: [{ type: "text", text: "A pelican landed" }] },
+      { type: "processing_start" },
+      { type: "text_chunk", content: "No" },
+      { type: "assistant_message", message: { content: "", tool_calls: calls } },
+      { type: "tool_call", name: "jot", args: { text: "gulls" } },
+      { type: "tool_result", name: "jot", output: "written" },
+      { type: "token_usage", prompt_tokens: 50, completion_tokens: 5 },
+      { type: "processing_error", error: "out of money" },
+    ].map((event, at) => ({ ...event, event_id: at + 1, ts: 1_790_000_000 + at }))
+    const rows = runRows(events)
+    expect(rows.map((row) => [row.kind, row.preview.replace(/\s+/g, " ")])).toEqual([
+      ["processing_error", "out of money"],
+      ["tokens", "50 → 5"],
+      ["result", "written"],
+      ["tool", '{ "text": "gulls" }'],
+      ["user", "A pelican landed"],
+      ["prompt", "WATCH the shore."],
+    ])
+    expect(rowPayload(rows[0])).toEqual(events.at(-1))
+    expect(filterRows(rows, { query: "gulls" })).toHaveLength(1)
+  })
+
   it("merges every conversation's messages newest first, keeping order for equal times", () => {
     const rows = eventRows({
       root: [

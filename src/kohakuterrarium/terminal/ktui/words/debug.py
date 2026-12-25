@@ -254,5 +254,12 @@ WORDS = {
         "하위 에이전트 수치 {n}개",
         "{n} Sub-Agent-Werte",
     ),
+    "whose records": (
+        "誰的紀錄",
+        "谁的记录",
+        "誰の記録か",
+        "누구의 기록",
+        "Wessen Einträge",
+    ),
     "exit code": ("結束碼", "退出码", "終了コード", "종료 코드", "Exit-Code"),
 }

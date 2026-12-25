@@ -6,9 +6,11 @@
 * **prompt**: its system prompt as the model sees it now, by heading.
 * **trace**: its tool calls only.
 
-Each is a list, the newest at the end, and the record it is on in full beside it.
+Each is a list, the newest at the end, and the record it is on in full beside it. The last
+three are also there for an agent that a plugin runs beside a creature.
 """
 
+import asyncio
 import time
 from itertools import islice
 from typing import TYPE_CHECKING, Any
@@ -20,6 +22,11 @@ from kohakuterrarium.terminal.ktui.format import one_line
 from kohakuterrarium.terminal.ktui.frame.look import FRAME
 from kohakuterrarium.terminal.ktui.keys.stack import DETAIL, MAIN, Place
 from kohakuterrarium.terminal.ktui.logs.logtail import LogTail
+from kohakuterrarium.terminal.ktui.pages.debug.beside import (
+    Run,
+    events_beside,
+    runs_beside,
+)
 from kohakuterrarium.terminal.ktui.pages.debug.records import (
     Record,
     call_records,
@@ -47,6 +54,8 @@ LOG_SHOWN = 400
 # the newest events that are read
 EVENTS_READ = 1000
 READ_EVERY = 1.0
+# seconds between two readings of what an agent beside a creature did
+RUN_READ_EVERY = 5.0
 BODY_MAX = 40_000
 # cells of a record's kind
 KIND = 7
@@ -68,6 +77,12 @@ class DebugPage:
         self.frame = ListDetail(shell, DEBUG, views)
         self.view = LOGS
         self.target = ""
+        # the agent beside a creature that is shown in its place, and what it did
+        self.run: Run | None = None
+        self._run_events: list[dict] = []
+        self._runs: list[Run] = []
+        self._reading: asyncio.Task | None = None
+        self._run_due = 0.0
         # the record each view is on; none: the newest, also when newer ones come
         self._at: dict[str, str] = {}
         self._as_json = False
@@ -84,7 +99,9 @@ class DebugPage:
         if not self.frame.shown:
             self.target = self.shell.focus_id
             self._version = None
+            self._show_run(None)
             self._read_history()
+            self.shell.spawn(self._asked(self._find_runs))
         if place.item in VIEWS and place.item != self.view:
             self.view, self._as_json, self._version = place.item, False, None
         self._lay_out(inside=place.area == DETAIL and self.frame.narrow)
@@ -132,6 +149,34 @@ class DebugPage:
         if ask is not None:
             self.shell.spawn(self._asked(ask))
 
+    def _show_run(self, run: Run | None) -> None:
+        self.run, self._run_events = run, []
+        self._run_due = 0.0
+
+    async def _find_runs(self) -> list[Run]:
+        self._runs = await runs_beside(self.entry().agent)
+        return self._runs
+
+    def _follow_run(self) -> None:
+        """Read what the agent did since, one reading at a time."""
+        now = time.monotonic()
+        is_reading = self._reading is not None and not self._reading.done()
+        if not is_reading and now >= self._run_due:
+            self._run_due = now + RUN_READ_EVERY
+            self._reading = self.shell.spawn(self._read_run())
+
+    async def _read_run(self) -> None:
+        run, known = self.run, self._run_events
+        if run is None:
+            return
+        try:
+            events = await events_beside(self.entry().agent, run, known)
+        except Exception as exc:
+            logger.debug("record beside a creature not read", error=str(exc))
+            return
+        if self.run is run:
+            self._run_events = events
+
     async def _asked(self, ask: Any) -> None:
         try:
             await ask()
@@ -147,6 +192,8 @@ class DebugPage:
         if not now and self.view in OF_A_CREATURE and since < READ_EVERY:
             return False
         self._read_at = time.monotonic()
+        if self.run is not None and self.view in OF_A_CREATURE:
+            self._follow_run()
         try:
             version = self._newest()
             if version == self._version:
@@ -162,6 +209,8 @@ class DebugPage:
     def _newest(self) -> Any:
         """Changes when the view has something new."""
         agent = self.entry().agent
+        if self.run is not None and self.view in OF_A_CREATURE:
+            return self.view, self.run.id, len(self._run_events)
         match self.view:
             case "logs":
                 path = self._server_log()
@@ -180,7 +229,7 @@ class DebugPage:
             case "logs":
                 return self._logs()
             case "prompt":
-                records = prompt_records(self.entry().agent.get_system_prompt())
+                records = prompt_records(self._prompt())
             case "events":
                 records = event_records(self._events())
             case _:
@@ -195,11 +244,14 @@ class DebugPage:
         ]
 
     def _heading(self) -> str:
-        return (
-            self.entry().view.name
-            if self.view in OF_A_CREATURE
-            else say("this terminal")
-        )
+        if self.view not in OF_A_CREATURE:
+            return say("this terminal")
+        return self.run.label if self.run is not None else self.entry().view.name
+
+    def _prompt(self) -> str:
+        if self.run is None:
+            return self.entry().agent.get_system_prompt()
+        return next((e.get("system_prompt") or "" for e in self._run_events), "")
 
     def _logs(self) -> Groups:
         self.logs.unseen = 0
@@ -223,6 +275,8 @@ class DebugPage:
         return server_log(self.shell.engine.session.base_url)
 
     def _events(self) -> list[dict]:
+        if self.run is not None:
+            return self._run_events
         agent = self.entry().agent
         store, name = agent.session_store, agent.config.name
         if store is None:
@@ -278,7 +332,7 @@ class DebugPage:
     def can(self) -> frozenset[str]:
         """What the keys do: ``view`` ``find`` ``whose`` ``scroll`` ``enter:<word>``."""
         can = {"view", "find"}
-        if self.shell.multi and self.view in OF_A_CREATURE:
+        if (self.shell.multi or self._runs) and self.view in OF_A_CREATURE:
             can.add("whose")
         if not self.frame.reading:
             can.add("enter:read")
@@ -317,13 +371,42 @@ class DebugPage:
             case "find":
                 self.shell.spawn(self._find())
             case "whose" if "whose" in self.can():
+                if self._runs:
+                    self.shell.spawn(self._pick_whose())
+                    return
                 cids = list(self.shell.entries)
                 at = cids.index(self.entry().creature.creature_id)
-                self.target = cids[(at + 1) % len(cids)]
-                for view in OF_A_CREATURE:
-                    self._at.pop(view, None)
-                self._read_history()
-                self._again()
+                self._turn_to_records_of(cids[(at + 1) % len(cids)])
+
+    async def _pick_whose(self) -> None:
+        """Choose between the creatures and the agents that ran beside them."""
+
+        async def read() -> list[ListEntry]:
+            creatures = [
+                ListEntry(entry.view.name, action=cid)
+                for cid, entry in self.shell.entries.items()
+            ]
+            return [*creatures, *(run.entry() for run in await self._find_runs())]
+
+        chosen = await self.shell.palette.pick(
+            say("whose records"), say("reading the records…"), read
+        )
+        if not self.frame.shown:
+            return
+        self.frame.focus()
+        if chosen in self.shell.entries:
+            self._turn_to_records_of(chosen)
+        elif run := next((one for one in self._runs if one.id == chosen), None):
+            self._turn_to_records_of(self.target, run)
+
+    def _turn_to_records_of(self, creature: str, run: Run | None = None) -> None:
+        self.target = creature
+        self._show_run(run)
+        for view in OF_A_CREATURE:
+            self._at.pop(view, None)
+        if run is None:
+            self._read_history()
+        self._again()
 
     def _go(self, record_id: str) -> None:
         records = self._all()
