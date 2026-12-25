@@ -50,7 +50,7 @@ async def session_channel_observer(
 
     flt = EventFilter(
         kinds={EventKind.CHANNEL_MESSAGE},
-        graph_ids={session_id},
+        graph_ids={graph.graph_id},
     )
     try:
         async for event in service.subscribe(flt):
