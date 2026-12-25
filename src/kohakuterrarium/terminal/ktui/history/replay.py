@@ -17,11 +17,6 @@ from kohakuterrarium.builtins.command_words.turn_error import (
 )
 from kohakuterrarium.builtins.outputs.file_note import file_note_line, note_tone
 from kohakuterrarium.terminal.ktui.asked.card import is_asked, said as said_answer
-from kohakuterrarium.terminal.ktui.beside import (
-    side_goes_on,
-    tell_ended,
-    tell_started,
-)
 from kohakuterrarium.terminal.ktui.format import (
     args_preview,
     cleared_line,
@@ -34,6 +29,11 @@ from kohakuterrarium.terminal.ktui.format import (
     page_line,
     stop_line,
     trigger_line,
+)
+from kohakuterrarium.terminal.ktui.history.beside import (
+    side_goes_on,
+    tell_ended,
+    tell_started,
 )
 from kohakuterrarium.terminal.ktui.history.spent import CHILD_KINDS, child_stats
 from kohakuterrarium.terminal.ktui.view.calls.tool_bodies import (

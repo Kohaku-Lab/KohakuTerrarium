@@ -62,7 +62,6 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `shell/input.py` | `ShellInput`: submitting, queueing, which `!` command runs last |
 | `shell/user_command.py` | `UserCommand`: a `!` command, here or where the session is: runs until it ends or is stopped, is a job of the creature meanwhile, keeps the newest part of its output |
 | `view/commands.py` | `CommandCells`: the cells of `!` commands; inline, one that still runs is closed when something follows it |
-| `beside.py` | What was asked with `/btw`: its lines, and which one a money limit holds |
 | `plain.py` | `Plain`: terminal output without escape sequences |
 | `keys/` | `table.py` every key and what the last line says of it, as commands for KohakuTUI; `state.py` what is open, typed and waiting, `stack.py` the way back, `arming.py` esc and ctrl+c, `driver.py` the shell's side of them |
 | `shell/node_row.py` | `NodeRow`: what `OwnNode` says, over the input |
@@ -118,6 +117,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `questions.py` | The words of a question to the user and of its answers, for every terminal |
 | `asked/pending.py` | `Pending`: one waiting approval or question, its notice text and the dialog that answers it (declining first) |
 | `view/state.py` | The plain state beside a creature's document: jobs, messages |
+| `history/beside.py` | What was asked with `/btw`: its lines, and which one a money limit holds |
 | `history/spent.py` | Tokens and money of a conversation and its sub-agents, and the words for them |
 | `view/drawn.py` | What a transcript shows, set against the recorded history: after a lost connection or a change of members only what is new is drawn, all of it when another branch is shown |
 | `history/turns.py` | Which turns of a history are drawn: the last ones, those up to a message, or those before the ones shown; read through the session's index, so a long session opens at once |

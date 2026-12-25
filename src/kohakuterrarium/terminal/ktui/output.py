@@ -20,7 +20,6 @@ from kohakuterrarium.terminal.ktui.asked.card import REPLACED
 from kohakuterrarium.terminal.ktui.view.calls.call_ends import plain_end
 from kohakuterrarium.terminal.ktui.view.drawn import JOB_ENDS, Call, Recorded
 from kohakuterrarium.builtins.outputs.file_note import file_note_line, note_tone
-from kohakuterrarium.terminal.ktui.beside import tell_ended, tell_started
 from kohakuterrarium.terminal.ktui.format import (
     args_preview,
     cleared_line,
@@ -37,6 +36,7 @@ from kohakuterrarium.terminal.ktui.format import (
     trigger_line,
 )
 from kohakuterrarium.terminal.ktui.history.replay import draw, replay
+from kohakuterrarium.terminal.ktui.history.beside import tell_ended, tell_started
 from kohakuterrarium.terminal.ktui.history.spent import CHILD_KINDS, Usage, child_stats
 from kohakuterrarium.terminal.ktui.view.calls.tool_bodies import (
     files_of,
