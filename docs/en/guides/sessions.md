@@ -26,6 +26,7 @@ Concept primer: [history and compaction](../concepts/modules/history-and-compact
 | Go on from the middle in a new one | The branch button under an answer, in the chat or in **History** → **View** | `/fork` | |
 | Compare two | **History** → **View** → **Diff** | | |
 | Give it to somebody, or keep it as a file | **History** → the session's menu (`···`) → **Export as a session file**, **a web page** or **Markdown** | `/export` | |
+| Give a copy to another account of the same server | **History** → the session's menu (`···`) → **Give a copy to…**; see [Give somebody a copy](give-a-copy.md) | `/give` | `kt admin users give` |
 | Open one that somebody gave you | **History** → **Open a session file** | | `kt resume <file>` |
 | Delete it | **History** → the session's menu (`···`) → **Delete**; tick the box there to delete its pictures and videos too | The launcher | |
 | Delete several | **History** → **Select several**; on a phone it is in the sheet beside the search | | |
@@ -646,7 +647,7 @@ The whole of KT with its projects, Gems and settings: [Back up and move](back-up
 the `.kohakutr`, or a zip archive of it with its pictures and other files. It holds all of
 the session, also what tools returned. Whoever gets it opens it with **Open a session
 file** and can read it, search it and go on with it. A web page is only to be read, in any
-browser. On a server with accounts, [**Give a copy to…**](authentication.md#layer-4-user-accounts)
+browser. On a server with accounts, [**Give a copy to…**](give-a-copy.md)
 does the same without a file.
 
 ```bash

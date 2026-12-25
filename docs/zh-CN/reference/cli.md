@@ -990,6 +990,7 @@ Web server 的访问令牌、用户账号与邀请。见[登录与令牌](../gui
 | `kt admin users grant <username>` / `kt admin users demote <username>` | 把用户升为管理员，或把管理员降为用户。 |
 | `kt admin users trust <username>` | 这个账号什么都能用。 |
 | `kt admin users limit <username> [--folder PATH]` | 限制为自己的工作文件夹和每个 `--folder`，不能运行命令。正在运行的生物会停止。 |
+| `kt admin users give <username> <session>` | 把这台电脑上[一个会话的副本](../guides/give-a-copy.md)送给账号：文件、名称或标题都可以。 |
 | `kt admin users reset-password <username>` | 询问两次新密码，并让该用户登出。会话都保留。 |
 | `kt admin users disable <username>` / `kt admin users enable <username>` | 停用时也会吊销该用户的登录。 |
 | `kt admin users delete <username> [--yes]` | 一并删除该用户的登录会话与 API 令牌。`--yes` 跳过确认。 |

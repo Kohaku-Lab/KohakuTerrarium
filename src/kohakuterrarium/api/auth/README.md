@@ -42,8 +42,9 @@ the audit counts what is left. `contact` in
 `config.py` is the one line that says whom to ask, public and written by an administrator
 (`contact_routes.py`). `host_paths.py` gives each account a Studio project of its own; the
 one of the first administrator is the project of the server. How a copy of a session or a
-Pearl goes to another person: `api/receiver.py` finds the folder of a user name, and
-`studio/persistence/giving.py` and `studio/sessions/pearls/giving.py` write the copy there.
+Pearl goes to another person: `api/given/receiver.py` finds the folders of a user name and tells
+that person, and `studio/persistence/giving/` and `studio/sessions/pearls/giving.py` write
+the copy there.
 
 `public_requests.py` refuses requests from the internet while neither a host token nor
 required accounts are set (`refuse_public_without_login`). `entrance_mark.py` names the

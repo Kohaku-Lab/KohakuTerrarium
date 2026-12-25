@@ -314,6 +314,7 @@ are not affected.
         ├── gems/
         ├── work/          # the user's own folder
         ├── project/       # the user's own Studio project
+        ├── given.json     # what others gave this user
         └── sessions/
             └── <session-name>.kohakutr
 ```
@@ -338,18 +339,12 @@ copies it into one's own project. For the first administrator the button is **Ma
 change**, because everybody sees that copy. A creature that changes a file of a package with its tools is told
 that the file belongs to the package.
 
-**Give a copy.** **Give a copy to…** in the menu of a session under **History**, or on a Pearl,
-gives it to another person of this server, by their user name. A session goes with its whole
-conversation, pictures and files, a Pearl in its newest version without the conversation. The
-copy lands in the History or the Pearls of the other person with your name on it, and is theirs:
-what either of you changes, goes on with or deletes later does not reach the other. Nothing
-stays open between the two. What a session cost before it was given counts for the giver. A
-session whose creature or folder the receiver may not open goes on in the receiver's own
-work folder. Pictures and videos that a conversation or a Pearl shows from the folder it worked in
-go along with the copy, up to 32 MB each; when they are on a machine that is not connected, you
-are told that they did not. Your messages stay yours there: they carry your name, and what the
-receiver writes is their own. The same with the API: ``POST /api/sessions/<name>/give`` with
-``{"to": "name"}``; ``away`` in the answer names the machine whose pictures are missing.
+**Give a copy.** **Give a copy to…** in the menu of a session under **History**, or on a Pearl, gives
+it to another person of this server. The copy is theirs, works in their own folder, and nothing stays
+open between the two. Everybody with an account sees the names of the others there. What comes along
+and what stays: [Give somebody a copy](give-a-copy.md). The same with the API:
+``POST /api/sessions/<name>/give`` with ``{"to": "name"}``; ``left``, ``pictures`` and ``away`` in
+the answer say what did not come along.
 
 **Session names.** A session name in a request means the user's own session.
 Operators can also open sessions of the shared session folder by name, after
