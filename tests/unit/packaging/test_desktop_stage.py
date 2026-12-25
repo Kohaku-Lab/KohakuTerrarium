@@ -20,14 +20,13 @@ from tests.helpers.scripts import load_script
 stage = load_script("packaging/desktop/stage_runtime.py")
 
 PIN = {
-    "source": "https://example.test/releases/download",
+    "sources": ["https://example.test/releases/download"],
     "tag": "20260101",
     "python": "3.13.9",
     "variant": "install_only_stripped",
     "triples": {"win-x64": "x86_64-pc-windows-msvc"},
 }
 NAME = "cpython-3.13.9+20260101-x86_64-pc-windows-msvc-install_only_stripped.tar.gz"
-FOLDER = "https://example.test/releases/download/20260101"
 
 
 def _python_archive() -> bytes:
@@ -58,31 +57,30 @@ def test_an_installer_gets_the_numbers_of_the_version_and_nothing_else(tmp_path)
 def test_the_repository_can_be_staged_for_every_pinned_platform():
     pin = json.loads(stage.RUNTIME_PIN.read_text(encoding="utf-8"))
     for platform in pin["triples"]:
-        name, url = stage.python_asset(pin, platform)
-        assert name in url.replace("%2B", "+")
+        name, urls = stage.python_asset(pin, platform)
+        assert len(urls) > 1
+        assert all(name in url.replace("%2B", "+") for url in urls)
+        assert len(pin["sha256"][platform]) == 64
     with pytest.raises(ValueError):
         stage.python_asset(pin, "plan9")
     assert stage.core_version(stage.project_version())
 
 
-@pytest.mark.parametrize("marker", [" ", "*"], ids=["text", "binary"])
-def test_an_interpreter_is_kept_only_with_its_checksum(tmp_path, marker):
-    archive = _python_archive()
-    digest = hashlib.sha256(archive).hexdigest()
-    served = {
-        f"{FOLDER}/SHA256SUMS": f"aaa  other\n{digest} {marker}{NAME}\n".encode(),
-        f"{FOLDER}/{NAME.replace('+', '%2B')}": archive,
-    }
-    saved = stage.download_python(PIN, "win-x64", tmp_path, fetch=served.__getitem__)
-    assert saved.read_bytes() == archive
+def test_an_interpreter_is_kept_only_with_its_checksum(tmp_path):
+    folder = tmp_path / "mirror" / PIN["tag"]
+    folder.mkdir(parents=True)
+    (folder / NAME).write_bytes(_python_archive())
+    digest = hashlib.sha256(_python_archive()).hexdigest()
+    # The first address has nothing; the archive comes from the second.
+    sources = [(tmp_path / name).as_uri() for name in ("nothing", "mirror")]
+    pin = {**PIN, "sources": sources, "sha256": {"win-x64": digest}}
+    saved = stage.download_python(pin, "win-x64", tmp_path)
+    assert saved.read_bytes() == _python_archive()
     saved.unlink()
 
-    served[f"{FOLDER}/{NAME.replace('+', '%2B')}"] = archive + b"x"
-    with pytest.raises(ValueError, match="checksum"):
-        stage.download_python(PIN, "win-x64", tmp_path, fetch=served.__getitem__)
-    served[f"{FOLDER}/SHA256SUMS"] = b"aaa  other\n"
-    with pytest.raises(ValueError, match="not listed"):
-        stage.download_python(PIN, "win-x64", tmp_path, fetch=served.__getitem__)
+    (folder / NAME).write_bytes(b"another file")
+    with pytest.raises(SystemExit, match="gives another file"):
+        stage.download_python({**pin, "sources": sources[1:]}, "win-x64", tmp_path)
     assert not list(tmp_path.glob("*.tar.gz"))
 
 
@@ -165,14 +163,16 @@ def test_the_python_of_windows_gets_the_cpp_libraries_and_only_the_pinned_ones(
         for name in ("msvcp140.dll", "msvcp140_1.dll", "vcruntime140.dll"):
             archive.writestr(f"x.data/data/Scripts/{name}", b"new")
     digest = hashlib.sha256(wheel.getvalue()).hexdigest()
-    pin = {"cpp_runtime": {"win-x64": {"url": "u", "sha256": digest}}}
+    served = tmp_path / "wheel"
+    pin = {"cpp_runtime": {"win-x64": {"url": served.as_uri(), "sha256": digest}}}
     (tmp_path / "vcruntime140.dll").write_bytes(b"its own")
 
     def add(platform, data):
-        return stage.add_cpp_runtime(pin, platform, tmp_path, lambda _url: data)
+        served.write_bytes(data)
+        return stage.add_cpp_runtime(pin, platform, tmp_path)
 
     assert add("linux-x64", b"") == []
-    with pytest.raises(ValueError):
+    with pytest.raises(SystemExit):
         add("win-x64", b"another file")
     assert {path.name for path in add("win-x64", wheel.getvalue())} == {
         "msvcp140.dll",

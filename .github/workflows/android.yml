@@ -173,6 +173,29 @@ jobs:
             build/android-programs-sources.tar
           key: android-programs-${{ hashFiles('packaging/android/programs/**') }}
 
+      # Kept as soon as they are there, also when the build fails later: a build
+      # normally asks no other server for them.
+      - name: Look for the sources of the loader, bash and git
+        id: sources
+        if: steps.programs.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/kohakuterrarium/android-programs
+          key: android-sources-${{ hashFiles('packaging/android/programs/sources.toml') }}
+          restore-keys: |
+            android-sources-
+
+      - name: Fetch the sources that are missing
+        if: steps.programs.outputs.cache-hit != 'true'
+        run: python packaging/android/programs/build.py --fetch
+
+      - name: Keep the sources
+        if: steps.programs.outputs.cache-hit != 'true' && steps.sources.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.cache/kohakuterrarium/android-programs
+          key: android-sources-${{ hashFiles('packaging/android/programs/sources.toml') }}
+
       - name: Build the loader, bash and git
         if: steps.programs.outputs.cache-hit != 'true'
         run: |
@@ -214,7 +237,12 @@ jobs:
             -q
 
       - name: Briefcase create
-        run: briefcase create android
+        # A second try, for a server that did not answer.
+        run: |
+          briefcase create android --no-input || {
+            sleep 60; rm -rf build/kohakuterrarium/android
+            briefcase create android --no-input
+          }
 
       - name: Apply template overrides + sandbox assets
         # Briefcase Android has no native ``merge a tree into the
@@ -239,9 +267,12 @@ jobs:
         # the ``package android gradle`` argparser.  Signing is
         # done by ``apksigner`` (APK) + ``jarsigner`` (AAB) in the
         # ``Sign release artifacts`` step below.
+        #
+        # A second try: Gradle and Chaquopy ask several servers, one of them
+        # (chaquo.com) without a mirror.  What was fetched is kept.
         run: |
           briefcase update android
-          briefcase build android
+          briefcase build android || { sleep 60; briefcase build android; }
 
       - name: Package release (unsigned)
         # Run for releases + signed or tagged dispatches.  When the

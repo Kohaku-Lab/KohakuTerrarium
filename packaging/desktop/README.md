@@ -163,7 +163,7 @@ package could change, for updates too.
 The installers, the terminal runtime and the release trees must have the same minor version of
 Python; the builds stop when they differ. Change together:
 
-- `python-runtime.json`: `python`, `tag`, and the wheel of `cpp_runtime`, which is named after it;
+- `python-runtime.json`: `python`, `tag`, `sha256` (from the `SHA256SUMS` of that release), and the wheel of `cpp_runtime`, which is named after it;
 - `.github/workflows/release.yml`: `py` and `abi` of every release tree, and the `-cp3xx` names
   of the artifacts that later jobs download.
 
