@@ -241,7 +241,7 @@ plugins:
 | `turn_budget` | `[soft, hard]` ints 或 null | null | LLM 輪次數上限。soft = 警告；hard = 阻擋。hard 為 `0` 時不阻擋，每 `soft` 個輪次再警告一次；其他軸也一樣。 |
 | `tool_call_budget` | `[soft, hard]` ints 或 null | null | 總工具呼叫數上限。 |
 | `walltime_budget` | `[soft, hard]` 秒 或 null | null | 模型呼叫所花秒數的上限；不含工具與等待審批的時間。 |
-| `cost_budget` | `{soft, hard}` 或 `[soft, hard]` 美元，或 null | null | 這隻生物的工作階段可以花的錢，含子代理、壓縮和它生出的生物。到 hard 時大家的這一輪都結束。 |
+| `cost_budget` | `{soft, hard}` 或 `[soft, hard]` 美元，或 null | null | 這隻生物的工作階段可以花的錢，含子代理、`/btw`、壓縮和它生出的生物。到 hard 時大家的這一輪都結束。 |
 
 到達一個軸的 soft 時，模型會在最新的訊息旁邊讀到提醒。到達 hard 之後，每個工具呼叫和子代理都會被拒絕，訊息會說是哪個軸；模型就用手上有的東西回答，它仍然可以被詢問。同一個回答裡的呼叫是一起開始的，所以只要第一個還有額度，就會全部執行。
 
@@ -416,7 +416,7 @@ host-loop 檢查，因此仍需 `compact.auto` 才能自動壓縮。兩種情況
 |--------|------|------|------|
 | `gated_tools` | list[str] | `[]` | 需要核准的工具。空清單 = 每個工具；`"*"` 也符合每個工具。`ask` 本身就是在問使用者，只有寫出名稱時才需要核准。 |
 | `allowlist` | list[str] | `[]` | 永遠不需要核准的工具，即使也列在 `gated_tools` 中。 |
-| `skip_unchanging` | bool | `false` | 不詢問不改動任何東西的呼叫（工具類別上的 `changes_nothing`，或單次呼叫的 `only_reads(args)`）：讀取、搜尋、筆記、訊息、只是給你看的內容（`canvas`），以及隊伍裡誰聽得到誰（`group_channel`、`group_wire`）。加入生物仍會詢問。寫在 `gated_tools` 裡的工具照樣詢問。 |
+| `skip_unchanging` | bool | `false` | 不詢問不改動任何東西的呼叫（工具類別上的 `changes_nothing`，或單次呼叫的 `only_reads(args)`）：讀取、搜尋、筆記、訊息、只是給你看的內容（`canvas`），以及隊伍裡誰聽得到誰（`group_channel`、`group_wire`）。加入生物仍會詢問。寫在 `gated_tools` 裡的工具照樣詢問。 `mcp_call` 以伺服器說的為準（`readOnlyHint`）。 |
 | `timeout_s` | float | null | 等待使用者的秒數；null = 一直等。逾時沒有回應就拒絕。 |
 | `surface` | `modal` / `chat` | `modal` | 核准提示出現的位置。 |
 

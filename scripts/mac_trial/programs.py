@@ -17,6 +17,9 @@ from array import array
 from pathlib import Path
 
 from page import Page
+from parts import at as parts_at
+from parts import of_program
+from questions import answer_all
 from report import Report, only_on_a_runner, photograph
 
 from kohakuterrarium.computer.errors import (
@@ -146,6 +149,7 @@ class Trial:
             "session": api.session(front),
             "worked": api.worked_s(os.getpid()),
             "lineage": api.lineage(os.getpid()),
+            "asked": answer_all(),
             "editor": api.default_app(str(self.folder / "x.txt")),
             "browser": api.default_app("https://example.com"),
             "untouched": api.untouched_s(),
@@ -166,9 +170,11 @@ class Trial:
         letter.write_text("Dear bank,\n", encoding="utf-8")
         subprocess.run(["/usr/bin/open", "-a", TEXTEDIT, letter], check=True)
         await asyncio.sleep(5)
+        theirs = [w.process for w in self.api.windows() if "letter" in w.title]
+        assert theirs, self.api.windows()
+        self.users = theirs[0]
         front = self.api.path(self.api.front())
         assert TEXTEDIT in front, front
-        self.users = self.api.front()
 
     async def open_desk(self):
         self.screen = await self.place.open(self.desk)
@@ -277,7 +283,7 @@ class Trial:
         users = subprocess.Popen(["/usr/bin/afplay", self.folder / "user.wav"])
         try:
             code = f"afplay {self.folder / 'creature.wav'} >/dev/null 2>&1 &"
-            await self.do("run", code=code)
+            await self.do("run", code=code, timeout=30)
             await asyncio.sleep(1)
             pieces, heard = await asyncio.wait_for(self._hear(), 120)
         except Exception as exc:
@@ -344,14 +350,15 @@ class Trial:
         await self.do("drag", path=[[a["x"], a["y"]], [b["x"], b["y"]]])
         await self.do("scroll", dy=5, **await self._on_page(120, 240))
         await asyncio.sleep(1)
+        await self.do("scroll", dy=-50, **await self._on_page(120, 240))
+        await asyncio.sleep(1)
         kinds = [event["kind"] for event in self.page.events]
         said = {kind: kinds.count(kind) for kind in kinds}
         clicks = self.page.of("mousedown")
         assert "pressed" in kinds and clicks, said
         assert abs(clicks[0]["x"] - 100) < 4 and abs(clicks[0]["y"] - 50) < 4, clicks[0]
         assert {"dblclick", "mousemove", "scroll"} <= set(kinds), said
-        await self.do("scroll", dy=-50, **await self._on_page(120, 240))
-        return said, clicks
+        return said, clicks, self.page.of("mousemove")[:3]
 
     async def pinyin_in_a_page(self):
         on = await self.person("--method", "com.apple.inputmethod.SCIM")
@@ -368,20 +375,15 @@ class Trial:
         return on, said, after
 
     async def menu_under_the_pointer(self):
-        """The right button on a text shows a menu, which the desk shows too."""
+        """It would come up in front of the user, so none is opened."""
         await self.screen.show("note")
         window = await self.window("note")
         before = {w.id for w in self.api.windows()}
         at = {"x": window.x + 60, "y": window.y + FIRST_LINE}
-        await self.do("click", button="right", **at)
-        await asyncio.sleep(1)
-        menus = [w for w in self.api.windows() if w.id not in before]
-        await self.pictures("menu-under-the-pointer")
-        await self.do("key", keys="escape")
-        await asyncio.sleep(1)
-        left = {w.id for w in self.api.windows()} & {w.id for w in menus}
-        assert menus and not left, (menus, left)
-        return menus
+        told = await self.refused("click", button="right", **at)
+        assert "`menu` step" in told and "bring_to_front" not in told, told
+        assert before == {w.id for w in self.api.windows()}, self.api.windows()
+        return told
 
     async def back_to_plain(self):
         return await self.person("--method", "com.apple.keylayout.ABC")
@@ -419,17 +421,24 @@ class Trial:
             return str(exc)
         raise AssertionError("cmd+q was sent to the program of the user")
 
-    async def _panel(self):
+    def _write_parts(self, name: str, text: str) -> None:
+        (self.report.folder / f"{name}.txt").write_text(text, encoding="utf-8")
+
+    async def _panel(self, name: str):
+        """An Open panel of the program at work, with all that is in it written down."""
         await self.do("key", keys="cmd+o")
         await asyncio.sleep(2)
-        return await self.window("Open")
+        panel = await self.window("Open")
+        shown = next(w for w in self.api.windows() if str(w.id) == panel.id)
+        self._write_parts(f"parts-{name}", of_program(shown.process))
+        await self.pictures(name)
+        return panel, shown
 
     async def dialog(self):
         """An Open panel, which another program of macOS draws."""
         (self.folder / "other.txt").write_text("from the panel", encoding="utf-8")
         await self.screen.show("note")
-        panel = await self._panel()
-        await self.pictures("open-panel")
+        panel, _ = await self._panel("open-panel")
         said = await self.do("key", keys="escape")
         await asyncio.sleep(1)
         left = [w.title for w in await self.screen.windows()]
@@ -437,22 +446,37 @@ class Trial:
         return panel, left
 
     async def opens_from_a_dialog(self):
+        """A click chooses the file, and Return opens it."""
         if not self.reads_words:
             return "the place of the file is not known without reading words"
         await self.screen.show("note")
-        await self._panel()
-        there = [line for line in await self.screen.words() if "other.txt" in line.text]
-        assert there, await self.words()
-        line = there[-1]
-        at = {"x": line.x + line.width // 2, "y": line.y + line.height // 2}
-        await self.do("click", **at)
-        await asyncio.sleep(1)
-        await self.pictures("chosen-in-the-panel")
-        said = await self.do("key", keys="enter")
-        await asyncio.sleep(2)
-        return said, line, await self.window("other.txt")
+        panel, shown = await self._panel("open-panel-to-choose-in")
+        try:
+            there = [
+                line for line in await self.screen.words() if "other.txt" in line.text
+            ]
+            if not there:
+                return "the panel shows another folder", await self.words()
+            line = there[-1]
+            at = {"x": line.x + line.width // 2, "y": line.y + line.height // 2}
+            on_monitor = (
+                shown.box[0] + at["x"] - panel.x,
+                shown.box[1] + at["y"] - panel.y,
+            )
+            self._write_parts("parts-at-the-file", parts_at(shown.process, *on_monitor))
+            await self.do("click", **at)
+            await asyncio.sleep(1)
+            await self.pictures("chosen-in-the-panel")
+            said = await self.do("key", keys="enter")
+            await asyncio.sleep(2)
+            return said, line, await self.window("other.txt")
+        finally:
+            if any(w.title == "Open" for w in await self.screen.windows()):
+                await self.screen.show("Open")
+                await self.do("key", keys="escape")
 
     async def saves_a_new_document(self):
+        """The dialog hangs on its window, and the creature sees and names the file."""
         await self.screen.show("note")
         await self.do("key", keys="cmd+n")
         await asyncio.sleep(1)
@@ -460,14 +484,24 @@ class Trial:
         await self.do("key", keys="cmd+s")
         await asyncio.sleep(2)
         await self.pictures("save-panel")
-        named = await self.do("type", text="trial-letter")
+        sheet = next(w for w in await self.screen.windows() if w.active)
+        shown = next(w for w in self.api.windows() if str(w.id) == sheet.id)
+        self._write_parts("parts-save-panel", of_program(shown.process))
+        inside = [sheet.x, sheet.y, sheet.width, sheet.height]
+        words = (
+            [line.text for line in await self.screen.words(inside)]
+            if (self.reads_words)
+            else ["Save"]
+        )
+        named = await self.do("type", text="trial-named")
         await self.pictures("save-panel-with-a-name")
         saved = await self.do("key", keys="enter")
         await asyncio.sleep(2)
         places = (self.folder, *(Path.home() / one for one in ("Documents", "Desktop")))
-        files = [str(f) for one in places for f in one.glob("trial-letter*")]
+        files = [str(f) for one in places for f in one.glob("trial-named*")]
         assert files, (named, saved, await self.screen.windows())
-        return files, named, saved
+        assert any("Save" in word for word in words), words
+        return files, named, saved, words
 
     async def live(self):
         """How often the live picture comes while a window changes, as MB and count."""

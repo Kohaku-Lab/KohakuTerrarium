@@ -36,6 +36,8 @@ export default {
     "connect.program.install":
       "{program} has to be on the computer KT runs on. This page shows how to install it.",
     "connect.program.command": "Copy this, run it in a terminal on that computer and sign in.",
+    "connect.program.elsewhere":
+      "{program} runs on a computer. This opens the way to the KT there: scan its QR code.",
     "connect.program.look": "Signed in? Then let KT look again.",
     "connect.program.again":
       "Now choose it. KT installs its package and asks {program} whether you are signed in.",
@@ -84,6 +86,8 @@ export default {
     "connect.program.way": "KT 會使用你自己的 {program} 和它的訂閱，但看不到你的登入資料。",
     "connect.program.install": "執行 KT 的電腦上要有 {program}。這個頁面說明怎麼安裝。",
     "connect.program.command": "複製這行指令，在那台電腦的終端機執行並登入。",
+    "connect.program.elsewhere":
+      "{program} 要在電腦上執行。這裡會帶你連到那台電腦的 KT：掃描它的 QR code。",
     "connect.program.look": "登入好了嗎？讓 KT 再找一次。",
     "connect.program.again": "現在選它。KT 會安裝它的套件，並詢問 {program} 你是否已登入。",
     "connect.openrouter.way": "一把 OpenRouter 金鑰就能使用很多公司的模型，用多少付多少。",
@@ -126,6 +130,8 @@ export default {
     "connect.program.way": "KT 会使用你自己的 {program} 和它的订阅，但看不到你的登录信息。",
     "connect.program.install": "运行 KT 的电脑上要有 {program}。这个页面说明怎么安装。",
     "connect.program.command": "复制这行命令，在那台电脑的终端运行并登录。",
+    "connect.program.elsewhere":
+      "{program} 要在电脑上运行。这里会带你连到那台电脑的 KT：扫描它的二维码。",
     "connect.program.look": "登录好了吗？让 KT 再找一次。",
     "connect.program.again": "现在选它。KT 会安装它的包，并询问 {program} 你是否已登录。",
     "connect.openrouter.way": "一个 OpenRouter 密钥就能使用很多公司的模型，用多少付多少。",
@@ -175,6 +181,8 @@ export default {
       "KT が動いているコンピューターに {program} が必要です。このページにインストール方法があります。",
     "connect.program.command":
       "これをコピーし、そのコンピューターのターミナルで実行してログインします。",
+    "connect.program.elsewhere":
+      "{program} はコンピューターで動きます。ここから、そこの KT に接続します。QR コードを読み取ってください。",
     "connect.program.look": "ログインしたら、KT にもう一度探させます。",
     "connect.program.again":
       "これを選びます。KT がパッケージをインストールし、ログイン済みかを {program} に確認します。",
@@ -227,6 +235,8 @@ export default {
     "connect.program.install":
       "KT가 실행되는 컴퓨터에 {program} 프로그램이 있어야 합니다. 이 페이지에 설치 방법이 있습니다.",
     "connect.program.command": "이것을 복사해 그 컴퓨터의 터미널에서 실행하고 로그인하세요.",
+    "connect.program.elsewhere":
+      "{program}: 컴퓨터에서 실행되는 프로그램입니다. 여기서 그 컴퓨터의 KT에 연결합니다. QR 코드를 스캔하세요.",
     "connect.program.look": "로그인했나요? 그러면 KT에서 다시 찾아보세요.",
     "connect.program.again":
       "이제 선택하세요. KT가 패키지를 설치하고 로그인했는지 {program}에 물어봅니다.",
@@ -280,6 +290,8 @@ export default {
       "{program} muss auf dem Computer sein, auf dem KT läuft. Diese Seite zeigt, wie du es installierst.",
     "connect.program.command":
       "Kopiere das, führe es in einem Terminal auf diesem Computer aus und melde dich an.",
+    "connect.program.elsewhere":
+      "{program} läuft auf einem Computer. Hier verbindest du dich mit dem KT dort: Scanne seinen QR-Code.",
     "connect.program.look": "Angemeldet? Dann lass KT erneut suchen.",
     "connect.program.again":
       "Wähle es jetzt aus. KT installiert das Paket und fragt {program}, ob du angemeldet bist.",

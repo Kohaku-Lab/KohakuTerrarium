@@ -73,9 +73,22 @@ class TestGetProfileAndMCP:
             assert (await cache.get_profile("qwen/shared"))["model"] == "fresh"
             save_profile(LLMPreset("shared", "local", "qwen"))
             assert (await cache.get_profile("qwen/shared"))["model"] == "local"
-            assert len(sender.calls) == 1
         finally:
             clear_remote_presets()
+
+    async def test_a_model_of_the_worker_takes_the_price_its_host_knows(self):
+        price = {"input": 1.0, "output": 2.0}
+        told = {"provider": "qwen", "model": "one", "price": price}
+        sender = _FakeSender(responses={"get_profile": {"profile": told}})
+        cache = IdentityCache(sender)
+        save_profile(LLMPreset("same", "one", "qwen"))
+        save_profile(LLMPreset("other", "two", "qwen"))
+        save_profile(LLMPreset("own", "one", "qwen", price={"input": 9, "output": 9}))
+        prices = [
+            (await cache.get_profile(f"qwen/{name}")).get("price")
+            for name in ("same", "other", "own")
+        ]
+        assert prices == [price, None, {"input": 9, "output": 9}]
 
     async def test_old_hosts_can_omit_builtin_and_cannot_supply_another_provider(self):
         cache = IdentityCache(

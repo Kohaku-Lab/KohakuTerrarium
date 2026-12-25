@@ -77,6 +77,7 @@ KohakuTerrarium 是用來打造 agent 的框架：agent 會自己決定下一步
 - [驅力與 /goal](guides/goal.md)：交給生物一件要做好幾輪、做到達成目標為止的事。
 - [電腦操作](guides/computer-use.md)：生物自己的螢幕，在 Docker、WSL 裡，或 Linux 上你的螢幕旁邊。
 - [瀏覽器](guides/browser.md)：讓生物用真正的瀏覽器，以及它能連到哪些網站。
+- [連接 Claude Code、Codex、agy 等](guides/connect-agents.md)：由 KT 在團隊裡啟動、讓它進一個工作階段，或讓它管理 KT；什麼時候用哪一種。
 - [共生者](guides/symbionts.md)：用 `kt-link` 邀請 Claude Code、Codex 或其他 KT 外面的 agent 進入工作階段，或讓它管理整個 KT。
 - [外部生物](guides/external-creatures.md)：把別的 agent 程式當成 KT 的生物。
 

@@ -67,6 +67,16 @@ describe("strip", () => {
     ])
   })
 
+  it.each([
+    [{ running: true }, ["a"], ["a"], "waiting"],
+    [{ running: true }, [], ["a"], "asked"],
+    [{ running: false }, [], ["a"], "stopped"],
+    [{ running: true }, [], [], "idle"],
+  ])("marks a creature %j that %j wait and %j left a question", (about, waits, asked, mark) => {
+    const instance = { creatures: [{ name: "a", ...about }], channels: [] }
+    expect(stripTabs(instance, {}, waits, asked)[0].mark).toBe(mark)
+  })
+
   it("shows the job that holds others up, else the newest", () => {
     const held = { waitingFor: { id: "x" } }
     const jobs = { x: { startedAt: 1 }, y: { startedAt: 5 }, z: { startedAt: 9, ...held } }

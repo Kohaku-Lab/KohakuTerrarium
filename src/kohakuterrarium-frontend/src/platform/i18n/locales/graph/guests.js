@@ -1,9 +1,6 @@
 // Texts about Symbionts: agents outside KT that join a session.
 export default {
   en: {
-    "guests.title": "Invite an agent",
-    "guests.intro":
-      "Claude Code, Codex or any agent that can run a command joins this session as a Symbiont: it keeps running in its own program, and you and your creatures can talk with it here.",
     "guests.rights": "What it may do",
     "guests.normal": "Normal",
     "guests.normal.hint":
@@ -24,9 +21,9 @@ export default {
     "guests.away": "away",
     "guests.remove": "Remove",
     "guests.unused": "Invitations not used yet: {n}",
-    "guests.mark": "Symbiont",
+    "guests.mark": "outside KT",
     "guests.state": "Now",
-    "guests.markHint": "Symbiont: an agent that runs outside KT",
+    "guests.markHint": "Runs in its own program, outside KT",
     "guests.deafSince": "not listening since {since}",
     "guests.busySince": "busy since {since}",
     "guests.unheard":
@@ -44,9 +41,6 @@ export default {
       "It runs in its own program: from here you can ask it to stop, there you can stop it at once.",
   },
   "zh-TW": {
-    "guests.title": "邀請 agent",
-    "guests.intro":
-      "Claude Code、Codex 或任何能跑指令的 agent 都能以共生者的身分加入：它仍在自己的程式裡執行，你和你的生物可以在這裡和它說話。",
     "guests.rights": "它能做什麼",
     "guests.normal": "一般",
     "guests.normal.hint": "和每隻生物說話、使用頻道；可以加入並管理自己的生物。",
@@ -65,9 +59,9 @@ export default {
     "guests.away": "不在",
     "guests.remove": "請它離開",
     "guests.unused": "還沒用的邀請：{n}",
-    "guests.mark": "共生者",
+    "guests.mark": "在 KT 外面",
     "guests.state": "現在",
-    "guests.markHint": "共生者：在 KT 外面執行的 agent",
+    "guests.markHint": "在自己的程式裡執行，不在 KT 裡",
     "guests.deafSince": "從 {since} 起沒在聽",
     "guests.busySince": "從 {since} 起在忙",
     "guests.unheard":
@@ -83,9 +77,6 @@ export default {
     "guests.elsewhere": "它在自己的程式裡執行：在這裡可以請它停下，要立刻停就到那個程式裡停。",
   },
   "zh-CN": {
-    "guests.title": "邀请 Agent",
-    "guests.intro":
-      "Claude Code、Codex 或任何能跑命令的 Agent 都能以共生者的身份加入：它仍在自己的程序里运行，你和你的生物可以在这里和它说话。",
     "guests.rights": "它能做什么",
     "guests.normal": "普通",
     "guests.normal.hint": "和每只生物说话、使用频道；可以加入并管理自己的生物。",
@@ -104,9 +95,9 @@ export default {
     "guests.away": "不在",
     "guests.remove": "请它离开",
     "guests.unused": "还没用的邀请：{n}",
-    "guests.mark": "共生者",
+    "guests.mark": "在 KT 外面",
     "guests.state": "现在",
-    "guests.markHint": "共生者：在 KT 外面运行的 Agent",
+    "guests.markHint": "在自己的程序里运行，不在 KT 里",
     "guests.deafSince": "从 {since} 起没在听",
     "guests.busySince": "从 {since} 起在忙",
     "guests.unheard":
@@ -122,9 +113,6 @@ export default {
     "guests.elsewhere": "它在自己的程序里运行：在这里可以请它停下，要立刻停就到那个程序里停。",
   },
   ja: {
-    "guests.title": "エージェントを招待",
-    "guests.intro":
-      "Claude Code、Codex など、コマンドを実行できるエージェントが共生体としてこのセッションに参加します。自分のプログラムで動き続け、あなたとクリーチャーはここで会話できます。",
     "guests.rights": "できること",
     "guests.normal": "通常",
     "guests.normal.hint":
@@ -146,9 +134,9 @@ export default {
     "guests.away": "不在",
     "guests.remove": "退出させる",
     "guests.unused": "未使用の招待：{n}",
-    "guests.mark": "共生体",
+    "guests.mark": "KT の外",
     "guests.state": "現在",
-    "guests.markHint": "共生体：KT の外で動くエージェント",
+    "guests.markHint": "KT の外、自分のプログラムで動いています",
     "guests.deafSince": "{since} から待機していません",
     "guests.busySince": "{since} から作業中",
     "guests.unheard":
@@ -166,9 +154,6 @@ export default {
       "自分のプログラムで動いています。ここからは停止を頼めます。すぐ止めるにはそのプログラムで止めてください。",
   },
   ko: {
-    "guests.title": "에이전트 초대",
-    "guests.intro":
-      "Claude Code, Codex 등 명령을 실행할 수 있는 에이전트가 공생체로 이 세션에 참여합니다. 에이전트는 자기 프로그램에서 계속 실행되며, 사용자와 크리처가 여기서 함께 대화할 수 있습니다.",
     "guests.rights": "할 수 있는 일",
     "guests.normal": "일반",
     "guests.normal.hint":
@@ -189,9 +174,9 @@ export default {
     "guests.away": "자리 비움",
     "guests.remove": "내보내기",
     "guests.unused": "아직 사용하지 않은 초대: {n}",
-    "guests.mark": "공생체",
+    "guests.mark": "KT 밖",
     "guests.state": "지금",
-    "guests.markHint": "공생체: KT 밖에서 실행되는 에이전트",
+    "guests.markHint": "KT 밖, 자기 프로그램에서 실행됩니다",
     "guests.deafSince": "{since}부터 듣고 있지 않음",
     "guests.busySince": "{since}부터 작업 중",
     "guests.unheard":
@@ -209,9 +194,6 @@ export default {
       "자체 프로그램에서 실행 중입니다. 여기서는 중지를 요청할 수 있고, 바로 중지하려면 그 프로그램에서 하세요.",
   },
   de: {
-    "guests.title": "Agenten einladen",
-    "guests.intro":
-      "Claude Code, Codex oder jeder Agent, der einen Befehl ausführen kann, nimmt als Symbiont an dieser Sitzung teil: Er läuft in seinem eigenen Programm weiter, und du und deine Kreaturen sprecht hier mit ihm.",
     "guests.rights": "Was er darf",
     "guests.normal": "Normal",
     "guests.normal.hint":
@@ -233,9 +215,9 @@ export default {
     "guests.away": "weg",
     "guests.remove": "Entfernen",
     "guests.unused": "Noch nicht benutzte Einladungen: {n}",
-    "guests.mark": "Symbiont",
+    "guests.mark": "außerhalb von KT",
     "guests.state": "Jetzt",
-    "guests.markHint": "Symbiont: ein Agent, der außerhalb von KT läuft",
+    "guests.markHint": "Läuft in seinem eigenen Programm, außerhalb von KT",
     "guests.deafSince": "hört seit {since} nicht zu",
     "guests.busySince": "beschäftigt seit {since}",
     "guests.unheard":

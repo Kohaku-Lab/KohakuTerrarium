@@ -116,9 +116,14 @@ const _editorStoreOptions = {
   },
 
   actions: {
-    /** Open `path` of the machine `node`, by default the one the tree shows. */
+    /**
+     * Open `path` of the machine `node`, by default the one the tree shows. The file at
+     * the same path of another machine is closed first, unless it has changes.
+     */
     async openFile(path, node = this.node) {
       const state = _filesFor(this)
+      const other = this.openFiles[path]
+      if (other && !other.dirty && (other.node || THIS_SERVER) !== node) this.closeFile(path)
       state.selected = path
       if (this.openFiles[path]) {
         this.activeFilePath = path

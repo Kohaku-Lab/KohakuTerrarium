@@ -61,6 +61,10 @@ COMMANDS = {
         "errors debug problem broken 記錄 日誌 錯誤 除錯 問題 壞掉 日志 记录 错误 调试 问题 坏了 ログ エラー "
         "デバッグ 로그 오류 디버그 문제 protokoll fehler"
     ),
+    "now": (
+        "read later attention channel wake 現在讀 晚點讀 稍後 頻道 立刻讀 现在读 稍后读 频道 今すぐ読む 後で読む チャンネル "
+        "지금 읽기 나중에 채널 jetzt lesen später kanal"
+    ),
     "older": "history earlier previous 更早 以前 之前 較舊 较旧 過去 古い 이전 예전 frühere ältere",
     "renderer": (
         "mode inline fullscreen layout 全螢幕 版面 模式 全屏 布局 全画面 レイアウト モード 전체 화면 레이아웃 모드 "
@@ -72,6 +76,10 @@ COMMANDS = {
         "schlüssel anmeldung abo first run tutorial demo help guide learn begin 教學 "
         "導覽 示範 說明 新手 怎麼用 練習 教程 导览 演示 说明 怎么用 练习 チュートリアル デモ 使い方 初めて 튜토리얼 데모 사용법 연습 처음 "
         "hilfe anleitung üben einstieg"
+    ),
+    "lesson": (
+        "learn teach how to use tutorial guide show help begin beginner 教學 示範 怎麼用 新手 說明 導覽 "
+        "学习 演示 怎么用 说明 导览 使い方 案内 ヘルプ 初めて 사용법 안내 배우기 처음 anleitung lernen zeigen hilfe"
     ),
     "login": (
         "model provider key login subscription api 模型 供應商 提供者 金鑰 登入 訂閱 供应商 提供商 密钥 "
@@ -152,7 +160,8 @@ COMMANDS = {
         "コンピューター クラスター ノード サイト 기계 컴퓨터 클러스터 노드 사이트 rechner maschine knoten standort"
     ),
     "invite": (
-        "symbiont kt-link claude code codex outside agent 共生者 共生體 外部 代理 邀請 共生体 邀请 "
+        "symbiont kt-link connect invite claude code codex agy antigravity outside agent 連接 连接 つなぐ 연결 verbinden "
+        "共生者 共生體 外部 代理 邀請 共生体 邀请 "
         "シンビオント エージェント 招待 심비온트 외부 에이전트 초대 fremder einladen"
     ),
     "model": (

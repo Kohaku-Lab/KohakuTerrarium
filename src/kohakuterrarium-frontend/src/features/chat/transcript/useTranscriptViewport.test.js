@@ -287,6 +287,43 @@ describe("useTranscriptViewport and a reader who turns to the end of a growing a
     s.wrapper.unmount()
   })
 
+  it("stays at the end when the text gets shorter just after the wheel turned", async () => {
+    const { s, el } = await above()
+    s.viewport.handlers.onWheel({ deltaY: -100 })
+    s.viewport.handlers.onWheel({ deltaY: 600 })
+    el.scrollTop = 1600
+    s.viewport.handlers.onScroll()
+    await settle()
+    expect(s.viewport.isNearBottom.value).toBe(true)
+    // The line of what it does now goes, and the browser takes the view back by as much.
+    Object.assign(el, { scrollHeight: el.scrollHeight - 26, scrollTop: el.scrollTop - 26 })
+    s.viewport.handlers.onScroll()
+    await settle()
+    expect(s.viewport.isNearBottom.value).toBe(true)
+    s.wrapper.unmount()
+  })
+
+  it.each([
+    ["is written on", 30, true],
+    ["stands still", 0, false],
+  ])("a text that %s: a view 26 px up without a gesture", async (_, grown, follows) => {
+    const s = setup()
+    const el = fakeViewport()
+    let top = 0
+    Object.defineProperty(el, "scrollTop", {
+      get: () => top,
+      set: (value) => (top = Math.min(value, el.scrollHeight - el.clientHeight)),
+    })
+    s.viewport.handlers.onViewportReady(el)
+    for (let i = 0; i < 8; i += 1) await settle()
+    // It got shorter by 26 px, was measured, and got longer again.
+    Object.assign(el, { scrollTop: 1574, scrollHeight: 2000 + grown })
+    s.viewport.handlers.onScroll()
+    await settle()
+    expect(s.viewport.isNearBottom.value).toBe(follows)
+    s.wrapper.unmount()
+  })
+
   it("leaves one alone who turned back up on the way", async () => {
     const { s, el, scrollTo } = await above()
     s.viewport.handlers.onWheel({ deltaY: 600 })

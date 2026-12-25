@@ -2,6 +2,7 @@
 
 import asyncio
 import os
+import re
 import shutil
 import sqlite3
 import subprocess
@@ -10,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.core.tools.gate import visible_tool_names
 from kohakuterrarium.modules.output.event import UIReply
 from kohakuterrarium.modules.plugin.base import BasePlugin
@@ -62,6 +64,46 @@ async def test_the_gem_of_kt_makes_a_page_while_nobody_looks(life):
     assert result.error is None and "nobody is looking" in result.output
     (pearl,) = list_pearls(agent.session_store, agent.config.name)
     assert (pearl["kind"], pearl["title"]) == ("page", "Week")
+
+
+async def test_the_talk_of_others_in_a_channel_does_not_wake_it(life, ruby):
+    """Fault: a Gems that listens to a team began a turn for whatever was said there,
+    also while it rested, or lost what it was not woken for."""
+    engine, gem = life.engine, ruby.session.creature
+    folder = str(life.folder / "helper")
+    others = [
+        await engine.add_creature(folder, name=name, graph=gem.graph_id)
+        for name in ("ann", "ben")
+    ]
+    now = {"quiet_seconds": 0, "messages": 1, "pause_seconds": 0}
+    await engine.add_channel(gem.graph_id, "yard", attention=now)
+    for one, other in ((gem, others[0]), (others[0], others[1]), (others[1], gem)):
+        await engine.connect(one, other, channel="yard")
+    yard = engine.environment(gem.graph_id).shared_channels.get("yard")
+
+    async def unread_after(text, sender=None):
+        """What the Gems still has to read when nobody works any more."""
+        who = (sender.name, sender.creature_id) if sender else ("human", None)
+        await yard.send(ChannelMessage(sender=who[0], sender_id=who[1], content=text))
+        await life.settled()
+        waits = [e["preview"] for e in gem.agent.waiting_events if e.get("later")]
+        return re.findall(r"M\d+", " ".join(waits))
+
+    assert await unread_after("M1") == ["M1"]
+    assert await unread_after("M2", others[0]) == ["M1", "M2"]
+    assert await unread_after("M3 @Ruby") == []
+
+    await ruby.rest()
+    assert await unread_after("M4") == ["M4"]
+    assert await unread_after("M5", others[0]) == ["M4", "M5"]
+    assert ruby.gem.state.rest_until is not None
+    assert await unread_after("M6 @ruby", others[0]) == []
+
+    # Its next wake takes along what waited.
+    assert await unread_after("M7") == ["M7"]
+    ruby.wake_now()
+    await life.settled()
+    assert await unread_after("M8 @ann") == ["M8"]
 
 
 async def test_its_chat_says_why_it_woke(life, ruby):

@@ -46,6 +46,8 @@
   "settings.moduleInfo.plugin.budget.gap.cost_price.doc": "KT はこのモデルの価格を知らないため、費用は上限に数えません。価格を入れると数えます。",
   "settings.moduleInfo.plugin.budget.gap.cost_subscription.label": "ここでは金額を数えられません",
   "settings.moduleInfo.plugin.budget.gap.cost_subscription.doc": "このモデルはサブスクリプションに含まれるため、上限にはまったく数えません。",
+  "settings.moduleInfo.plugin.budget.gap.cost_turn.label": "確認はターンの合間だけ",
+  "settings.moduleInfo.plugin.budget.gap.cost_turn.doc": "自分で動くプログラム（Antigravity など）では、KT がこの上限を次に確認するのはターン全体が終わってからです。長いターンでは上限を超えることがあります。",
   "settings.moduleInfo.plugin.compact.auto": "回答で会話が長くなりすぎたら、ターンの終わりを待たずにすぐ圧縮を始めます。",
   "settings.moduleInfo.plugin.computer": "選んだコンピューターの画面でクリーチャーが作業できるようにします。",
   "settings.moduleInfo.plugin.computer.places.doc": "このクリーチャーだけが使う場所。空なら設定のものを使います。",

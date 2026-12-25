@@ -28,6 +28,7 @@ trigger_name = deferred("kohakuterrarium.builtins.command_words.trigger:trigger_
 file_note_line = deferred("kohakuterrarium.builtins.outputs.file_note:file_note_line")
 many = deferred("kohakuterrarium.builtins.plain_words:many")
 say = deferred("kohakuterrarium.builtins.plain_words:say")
+said_beside = deferred("kohakuterrarium.builtins.command_words.turn_error:said_beside")
 
 _FULL = frozenset({errno.ENOSPC, errno.EDQUOT})
 
@@ -234,7 +235,7 @@ class StdoutOutput(BaseOutputModule):
         job_id = metadata.get("job_id", "")
         status = say("error" if metadata.get("error") else "side conversation")
         started = activity_type == "btw_started"
-        text = say(detail) if started else detail or str(metadata.get("error") or "")
+        text = say(detail) if started else said_beside(detail, metadata)
         self._begin()
         _write_safe(sys.stdout, f"\n[btw {job_id} · {status}]\n{text}\n[/btw]\n")
         _flush_safe(sys.stdout)

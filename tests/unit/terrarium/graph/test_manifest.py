@@ -78,7 +78,7 @@ def _raw_manifest(**overrides):
 class _Store:
     def __init__(self):
         self.meta = {}
-        self._path = "test.kohakutr"
+        self._path = self.path = "test.kohakutr"
 
     def load_meta(self):
         return dict(self.meta)

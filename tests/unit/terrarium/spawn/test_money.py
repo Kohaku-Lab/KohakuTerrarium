@@ -2,8 +2,11 @@
 
 import pytest
 
+from kohakuterrarium import Terrarium
+from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.llm.cost import no_cost, paid_usd
 from kohakuterrarium.terrarium.spawn.money import Spender, Team
+from kohakuterrarium.testing.llm import ScriptedLLM
 from tests.helpers.machines.two_workers import team_of_two, two_workers
 
 
@@ -45,6 +48,32 @@ def test_whose_dollars_count_for_a_limit(rows, below, is_spent):
     ann = team.members["ANN"]
     assert paid_usd(team.cost_below(ann)) == below
     assert team.is_spent(ann) is is_spent
+
+
+@pytest.mark.timeout(60)
+async def test_one_removed_on_another_machine_counts_once(tmp_path):
+    """The session may still have it among those elsewhere, also by an earlier id."""
+    cost = {**no_cost(), "cost_usd": 1.5}
+    async with Terrarium(session_dir=str(tmp_path)) as engine:
+        ann = await engine.add_creature(
+            AgentConfig(name="ann"), llm=ScriptedLLM(["yes"]), io="none"
+        )
+        known = [
+            Spender(cid, "porter", ann.creature_id, False, cost)
+            for cid in ("porter_new", "porter_old")
+        ]
+        gone = {**cost, "name": "porter", "former_ids": ["porter_old"]}
+        store = ann.agent.session_store
+        store.state["ann:team_money"] = {
+            "elsewhere": {one.creature_id: dict(vars(one)) for one in known},
+            "gone": {"porter_new": gone},
+        }
+        file = store.path
+    async with Terrarium(session_dir=str(tmp_path)) as engine:
+        await engine.adopt_session(file, llm=ScriptedLLM(["yes"]))
+        [ann] = engine.list_creatures()
+        team = await ann.agent.team_money.costs()
+        assert [(name, paid_usd(paid)) for name, paid in team] == [("porter", 1.5)]
 
 
 @pytest.mark.timeout(60)

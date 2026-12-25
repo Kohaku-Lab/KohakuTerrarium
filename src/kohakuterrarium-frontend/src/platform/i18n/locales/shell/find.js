@@ -46,7 +46,7 @@ export default {
     "find.words.stats": "statistics usage tokens cost metrics numbers",
     "find.words.admin": "users accounts invitations people members",
     "find.words.guide": "help documentation docs manual how to",
-    "find.words.symbiont": "symbiont kt-link claude code codex outside agent",
+    "find.words.symbiont": "symbiont kt-link agy antigravity gemini outside agent invite connect",
   },
   "zh-TW": {
     "find.group.first": "從這裡開始",
@@ -92,7 +92,7 @@ export default {
     "find.words.stats": "統計 用量 花費 費用 數字 代幣",
     "find.words.admin": "使用者 帳號 邀請 成員 管理員",
     "find.words.guide": "說明 文件 教學 幫助 手冊 怎麼用",
-    "find.words.symbiont": "共生者 共生體 外部 代理 邀請",
+    "find.words.symbiont": "共生者 共生體 外部 代理 邀請 連接 antigravity",
   },
   "zh-CN": {
     "find.group.first": "从这里开始",
@@ -137,7 +137,7 @@ export default {
     "find.words.stats": "统计 用量 花费 费用 数字 令牌",
     "find.words.admin": "用户 账号 邀请 成员 管理员",
     "find.words.guide": "说明 文档 教程 帮助 手册 怎么用",
-    "find.words.symbiont": "共生者 共生体 外部 代理 邀请",
+    "find.words.symbiont": "共生者 共生体 外部 代理 邀请 连接 antigravity",
   },
   ja: {
     "find.group.first": "ここから始める",
@@ -183,7 +183,7 @@ export default {
     "find.words.stats": "統計 使用量 料金 費用 トークン",
     "find.words.admin": "ユーザー アカウント 招待 メンバー 管理者",
     "find.words.guide": "ヘルプ 文書 マニュアル 使い方",
-    "find.words.symbiont": "共生体 シンビオント 外部 エージェント 招待",
+    "find.words.symbiont": "共生体 シンビオント 外部 エージェント 招待 つなぐ antigravity",
   },
   ko: {
     "find.group.first": "여기서 시작",
@@ -229,7 +229,7 @@ export default {
     "find.words.stats": "통계 사용량 비용 요금 토큰",
     "find.words.admin": "사용자 계정 초대 구성원 관리자",
     "find.words.guide": "도움말 문서 설명서 사용법",
-    "find.words.symbiont": "공생체 심비온트 외부 에이전트 초대",
+    "find.words.symbiont": "공생체 심비온트 외부 에이전트 초대 연결 antigravity",
   },
   de: {
     "find.group.first": "Hier anfangen",
@@ -276,6 +276,6 @@ export default {
     "find.words.stats": "statistik verbrauch kosten zahlen",
     "find.words.admin": "benutzer konten einladungen mitglieder verwaltung",
     "find.words.guide": "hilfe dokumentation anleitung",
-    "find.words.symbiont": "symbiont fremder agent einladen",
+    "find.words.symbiont": "symbiont fremder agent einladen verbinden antigravity",
   },
 }

@@ -86,6 +86,10 @@ on other machines go too. What is still there:
   Settings → **Files** lists them.
 - **What you took out before**: a session you continued in a new one from the middle, an
   exported session file or page, or a [backup](back-up-and-move.md) of the KT folder.
+- **What a plugin wrote down of it** in files of its own, until that plugin runs again. KT then
+  tells a plugin that asks that you deleted the session, and it can
+  [forget it](../reference/plugin-hooks.md#sessions-that-a-plugin-remembers). For that a file in the
+  session folder keeps a fingerprint of the session's id, and nothing else of it.
 
 A session that you only closed is not deleted. It is in **History**.
 
@@ -530,7 +534,7 @@ A session that another KT has open, such as `kt run` in a terminal, says so in i
 Search, choose a project, a month or a creature, and sort by **Recently active**,
 **Newest** or, for a search, **Best match** on that page. The search covers all saved
 sessions, not only the ones on the screen: their titles, summaries, folders and creatures,
-and what you and the creatures said in them. What tools returned is found by the search
+who gave you a copy, and what you and the creatures said in them. What tools returned is found by the search
 inside a session. A row found by what was said shows that place, and **View** opens the
 **Find** tab with the same words searched. There a click on a result opens the place in the conversation, and the
 small button on it the turn in **Trace**.

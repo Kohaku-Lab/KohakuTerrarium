@@ -38,6 +38,17 @@ describe("file links in Markdown", () => {
     expect(open).toHaveBeenLastCalledWith({ path: "src/a.py", line: 14, endLine: null })
   })
 
+  it("opens a file named by a file address, and leaves one it cannot open as text", () => {
+    const { wrapper, links } = render(
+      "[a](file:///J:/my%20work/a.txt), [b](file:///home/me/b.py#L4), [c](file://server/share/c.txt)",
+    )
+    expect(links).toEqual([
+      ["a", "J:/my work/a.txt", undefined],
+      ["b", "/home/me/b.py", "4"],
+    ])
+    expect(wrapper.findAll("a").every((a) => a.attributes("href") === undefined)).toBe(true)
+  })
+
   it("keeps names Markdown would read as emphasis or escapes", () => {
     const { wrapper, links } = render(
       "In src/__init__.py and C:\\me\\.cfg\\a_b\\x.py, **src/b.py** and *docs/c.md*",

@@ -37,6 +37,7 @@ from kohakuterrarium.llm.message import (
     normalize_content_parts,
 )
 from kohakuterrarium.llm.recovery.refusal import refusal_of, stated_refusal
+from kohakuterrarium.llm.stream.signs import observe_signs
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.utils.logging import get_logger
 
@@ -244,11 +245,14 @@ class ExternalTurnMixin:
         self._external_turn_active = True
         if self.supports("steer"):
             self._steer_task = asyncio.create_task(self._steer_loop())
+        self.host.waits()
         try:
-            await self.run_turn(inputs)
+            with observe_signs(self.host.hears):
+                await self.run_turn(inputs)
             self._unread_slips = []
         finally:
             self._external_turn_active = False
+            self.host.turn_is_over()
             steer_task, self._steer_task = self._steer_task, None
             if steer_task is not None:
                 steer_task.cancel()

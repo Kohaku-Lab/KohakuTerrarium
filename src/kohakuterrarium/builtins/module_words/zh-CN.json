@@ -46,6 +46,8 @@
   "settings.moduleInfo.plugin.budget.gap.cost_price.doc": "KT 没有这个模型的价格，所以它花的钱不算进上限。填写价格之后就会算。",
   "settings.moduleInfo.plugin.budget.gap.cost_subscription.label": "这里算不出金额",
   "settings.moduleInfo.plugin.budget.gap.cost_subscription.doc": "这个模型由订阅支付，所以完全不算进上限。",
+  "settings.moduleInfo.plugin.budget.gap.cost_turn.label": "只在回合之间检查",
+  "settings.moduleInfo.plugin.budget.gap.cost_turn.doc": "自己运作的程序（例如 Antigravity）会做完整个回合，KT 才再检查这个上限，所以一个很长的回合可能超过它。",
   "settings.moduleInfo.plugin.compact.auto": "回答让对话变得太长时马上开始压缩，不等这一轮结束。",
   "settings.moduleInfo.plugin.computer": "让生物在你选的电脑屏幕上工作。",
   "settings.moduleInfo.plugin.computer.places.doc": "只给这只生物用的地方；空白就用设置里的。",

@@ -5,6 +5,7 @@ recording, run captures and output wiring see the same events a normal turn
 produces. Sinks for interfaces the creature does not declare drop their input.
 """
 
+import hashlib
 import uuid
 from typing import Any
 
@@ -12,6 +13,7 @@ from kohakuterrarium.core.incoming.startup_output import output_turn
 from kohakuterrarium.core.jobs.label import make_job_label
 from kohakuterrarium.core.spoken import SpokenText
 from kohakuterrarium.llm.message import content_parts_to_dicts
+from kohakuterrarium.llm.stream.signs import Sign
 from kohakuterrarium.parsing import TextEvent
 from kohakuterrarium.parsing.events import AssistantImageEvent
 from kohakuterrarium.utils.logging import get_logger
@@ -30,6 +32,14 @@ _USAGE_KEYS = (
     "reasoning_tokens",
     "cache_creation_input_tokens",
 )
+
+
+def job_of(name: str, call_id: Any) -> str:
+    """The job id of the call that the harness knows as ``name`` and ``call_id``: always
+    the same for the two."""
+    if not call_id:
+        return f"{name}_{uuid.uuid4().hex[:8]}"
+    return f"{name}_{hashlib.sha256(str(call_id).encode()).hexdigest()[:12]}"
 
 
 class HostOutputMixin:
@@ -56,6 +66,7 @@ class HostOutputMixin:
         return self._turn_end_reason
 
     def _begin_turn(self) -> None:
+        self.turn_is_over()
         self._turn_text = SpokenText()
         self._thoughts = []
         self._turn_end_reason = None
@@ -89,13 +100,17 @@ class HostOutputMixin:
         """Stream assistant text to every output, like model text."""
         if not chunk or self._ended("emit_text"):
             return
+        self._answers()
         await self._flush_thoughts()
         self._turn_text.add(chunk)
         await self.creature.output_router.route(TextEvent(text=chunk))
 
     async def emit_thought(self, chunk: str) -> None:
         """Buffer reasoning text; published as one reasoning record per round."""
-        if not chunk or self._drop("thoughts", "emit_thought"):
+        if not chunk:
+            return
+        self.hears(Sign.THINKS)
+        if self._drop("thoughts", "emit_thought"):
             return
         if self._ended("emit_thought"):
             return
@@ -138,6 +153,9 @@ class HostOutputMixin:
             )
             if kind == "compact_done":
                 self.creature.repeat_notes()
+                self._ends("compaction")
+            else:
+                self._begins("compaction")
             return
         if kind not in TOOL_ACTIVITY_KINDS:
             raise ValueError(
@@ -150,11 +168,12 @@ class HostOutputMixin:
         await self.creature._flush_output()
         self._turn_text.note(kind)
         name = str(payload.get("name") or "tool")
-        job_id = f"{name}_{payload.get('id') or uuid.uuid4().hex[:8]}"
+        job_id = job_of(name, payload.get("id"))
         _, label = make_job_label(job_id)
         router = self.creature.output_router
         match kind:
             case "tool_start":
+                self._begins(job_id)
                 args = dict(payload.get("args") or {})
                 router.notify_activity(
                     "tool_start",
@@ -197,22 +216,25 @@ class HostOutputMixin:
                     f"[{label}] {'ERROR: ' + str(error) if failed else 'OK'}",
                     metadata=metadata,
                 )
+                self._ends(job_id)
 
     async def emit_usage(self, usage: dict[str, Any]) -> None:
         """Report token usage and context fill for the current harness round.
 
         Keys: the usual ``prompt_tokens`` / ``completion_tokens`` /
         ``cached_tokens`` / ``total_tokens`` / ``reasoning_tokens``, plus
-        ``context_used`` (tokens in the harness context, defaults to
-        ``prompt_tokens``), ``context_size`` (its window) and ``cost_usd`` (what
-        the round costs by API, when the harness knows it).
+        ``context_used`` (tokens in the harness context), ``context_size`` (its
+        window) and ``cost_usd`` (what the round costs by API, when the harness
+        knows it). ``prompt_tokens`` is all input of the round, the cached part
+        included; without it ``context_used`` counts, and the other way round.
         """
         if self._drop("usage", "emit_usage"):
             return
         creature = self.creature
         normalized = {k: int(usage[k]) for k in _USAGE_KEYS if usage.get(k) is not None}
         if usage.get("context_used") is not None:
-            normalized["prompt_tokens"] = int(usage["context_used"])
+            normalized["context_used"] = int(usage["context_used"])
+            normalized.setdefault("prompt_tokens", normalized["context_used"])
         normalized.setdefault("prompt_tokens", 0)
         normalized.setdefault("completion_tokens", 0)
         normalized.setdefault(
@@ -234,6 +256,7 @@ class HostOutputMixin:
         """Show an image the harness produced, like a model-generated image."""
         if self._drop("images", "emit_image") or self._ended("emit_image"):
             return
+        self._answers()
         await self._flush_thoughts()
         await self.creature.output_router.route(
             AssistantImageEvent(
@@ -256,6 +279,7 @@ class HostOutputMixin:
         await self._flush_thoughts()
         await self.creature._flush_output()
         self._turn_end_reason = reason
+        self.turn_is_over()
         if error:
             self.turn_error = error
             self.creature.output_router.notify_activity(

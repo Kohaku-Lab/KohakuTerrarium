@@ -6,6 +6,7 @@ from typing import Any
 
 from kohakuterrarium.core.budget import BudgetAxis, dollars
 from kohakuterrarium.llm.cost import provider_of, uncounted_by
+from kohakuterrarium.llm.profiles.backend_registry import package_backends
 from kohakuterrarium.llm.profiles.resolve import get_default_model, get_profile
 from kohakuterrarium.modules.plugin.calls import StopTurn
 
@@ -75,6 +76,17 @@ def default_uncounted() -> tuple[str, str]:
     return (selector, why) if why else ("", "")
 
 
+def whole_turns(agent: Any) -> list[str] | None:
+    """Whom the limit can stop only between turns: the model of ``agent``, or without one
+    the services whose own program works. None when nobody is like that."""
+    if agent is None:
+        found = package_backends().values()
+        return sorted(one.name for one in found if one.is_bound) or None
+    if not getattr(type(agent), "is_external_creature", False):
+        return None
+    return [str(getattr(getattr(agent, "llm", None), "model", "") or "")]
+
+
 def without_price(cost: dict[str, Any]) -> list[str]:
     """Why some of what ``cost`` holds is not counted in dollars."""
     kinds = (("price", "unpriced"), ("subscription", "covered"))
@@ -91,6 +103,7 @@ __all__ = [
     "default_uncounted",
     "next_step",
     "reached",
+    "whole_turns",
     "who_spent",
     "without_price",
 ]

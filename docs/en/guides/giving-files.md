@@ -39,7 +39,8 @@ Text you paste stays text, however long it is.
 | A folder | Its place and the names of what is in it. ktui takes one of its own computer; a browser cannot, so attach the files or write the path. |
 
 Whatever a model will not get, KT says before you send: under the attached files on the page, and
-in a notice in ktui.
+in a notice in ktui. A model with a context below 100,000 tokens gets less at once: a shorter part of a
+recording, fewer pages of a PDF and fewer pictures. The note says how much, and the creature opens the rest itself.
 
 A file is read once, with the message that brings it. Later turns send the same text again, also
 after you change the file or resume the session, so the provider's cache stays valid. To show a

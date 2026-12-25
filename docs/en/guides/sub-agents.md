@@ -178,7 +178,9 @@ subagents:
 question nor its answer becomes parent LLM input, and completion does not wake
 the parent controller. It can run while the parent is busy. A follow-up continues
 the side transcript, not a fresh snapshot of the parent's latest conversation;
-wait for completion or stop the side run before continuing it.
+wait for completion or stop the side run before continuing it. What it costs counts
+for the creature, in a row of its own in `kt usage`, and towards its
+[money limit](cost.md#stop-at-a-limit).
 
 With session persistence enabled, the transcript is saved under the same
 sub-agent run and job ID, with source provenance and an inherited-message count.

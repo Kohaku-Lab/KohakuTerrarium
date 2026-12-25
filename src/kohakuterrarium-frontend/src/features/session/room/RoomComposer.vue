@@ -1,5 +1,5 @@
 <template>
-  <div class="room-composer kt-tap relative" data-bottom-bar :class="{ 'room-composer--touch': touch }" @keyup="pick.look" @click="pick.look">
+  <div class="room-composer kt-tap relative" data-bottom-bar data-control="session.say" :class="{ 'room-composer--touch': touch }" @keyup="pick.look" @click="pick.look">
     <MentionList v-if="pick.open.value" :options="pick.options.value" :word="pick.word.value" :selected="pick.selected.value" @choose="pick.choose" @select="pick.selected.value = $event" />
     <p v-if="movePending" class="mb-1.5 kt-text-caption text-amber-shadow dark:text-amber-light" role="status">{{ it(PROJECT_MOVE_HINT) }}</p>
     <p v-if="waiters.length && !touch" class="mb-1.5 flex flex-wrap items-center gap-x-2 kt-text-caption text-amber-shadow dark:text-amber-light" role="status" data-test="room-waiting">

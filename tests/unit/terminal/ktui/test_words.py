@@ -34,12 +34,21 @@ from kohakuterrarium.builtins.subagent_catalog import list_builtin_subagents
 from kohakuterrarium.builtins.tool_catalog import list_builtin_tools
 from kohakuterrarium.studio.gems.words import refused
 from kohakuterrarium.core.compact.shown import SKIPPED
-from kohakuterrarium.hosting.stopped_words import STOPPED_UNTIL
+from kohakuterrarium.hosting.stopped_words import (
+    HANGS,
+    RESTARTING,
+    STANDS,
+    STANDS_UNTIL,
+    STOPPED_UNTIL,
+)
 from kohakuterrarium.modules.output.questions.model import Answer, answer_message
 from kohakuterrarium.terminal import launch as cli
 from kohakuterrarium.utils.wording.language import LANGUAGES as OFFERED
 from kohakuterrarium.utils.wording.language import prefer
 
+PAGE_WORDS = (
+    "kohakuterrarium-frontend/src/platform/i18n/locales/machines/nodeProcess.js"
+)
 PAGES = ("chat", "graph", "work", "debug", "settings")
 SITUATIONS = (
     {},
@@ -47,6 +56,8 @@ SITUATIONS = (
     {"draft": True, "working": "coder"},
     {"working": "coder", "chats": 2, "waiting": 2, "queued": 1, "active": 1},
     {"working": "coder", "outage": True},
+    {"node": "hangs"},
+    {"node": "stopped"},
     {"fullscreen": False},
     {"editing": True},
     {"opened": True},
@@ -112,6 +123,13 @@ def test_every_sentence_is_there_in_every_language():
         for text in translated:
             assert text.strip(), english
             assert _places(text) == _places(english), text
+
+
+@pytest.mark.parametrize("sentence", [HANGS, RESTARTING, STANDS, STANDS_UNTIL])
+def test_the_page_and_the_terminal_say_the_same_of_the_process(sentence):
+    page = Path(ktui.__file__).parents[3] / PAGE_WORDS
+    there = page.read_text("utf-8")
+    assert {text for text in (sentence, *WORDS[sentence]) if text not in there} == set()
 
 
 def test_a_sentence_has_one_translation():

@@ -149,7 +149,7 @@ class _Fold:
             "data": spec.get("data"),
             "allowed_hosts": list(spec.get("allowed_hosts") or []),
         }
-        self._append(pearl, event, version, _event_version_id(event), recorded=False)
+        self._append(pearl, event, version, event_version_id(event), recorded=False)
 
     def _image(self, event: dict[str, Any]) -> None:
         preview = event.get("canvas_preview")
@@ -172,7 +172,7 @@ class _Fold:
             "made_by": "creature",
             "change": {"kind": "made"},
         }
-        self._append(pearl, event, version, _event_version_id(event), recorded=False)
+        self._append(pearl, event, version, event_version_id(event), recorded=False)
 
     def _append(
         self,
@@ -227,7 +227,8 @@ def _content(version: dict[str, Any]) -> tuple[str, str]:
     return str(version.get("artifact")), data
 
 
-def _event_version_id(event: dict[str, Any]) -> str:
+def event_version_id(event: dict[str, Any]) -> str:
+    """The id of the version that an event made which does not name one."""
     return f"e_{event.get('event_id')}"
 
 

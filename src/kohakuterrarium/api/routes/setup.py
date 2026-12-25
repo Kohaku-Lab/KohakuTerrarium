@@ -24,6 +24,7 @@ from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.db import connection
 from kohakuterrarium.api.auth.dependencies import get_auth_config, get_optional_user
 from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.routes.catalog.install_flight import install_flight
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.studio.node.sessions.here import ask_here
@@ -243,6 +244,49 @@ async def approvals(
     """Choose whether creatures ask before they change something; returns the choice."""
     flow.choose_approvals(body.choice)
     return (await flow.view(lang))["approvals"]
+
+
+@router.get("/offers")
+async def read_offers(
+    lang: str = Query(default="en"),
+    reason: str = Depends(guest_reason),
+    user: User | None = Depends(get_optional_user),
+    flow: "SetupFlow" = Depends(get_flow),
+):
+    """The recommended packages this caller was not told of yet; none for one who may
+    not install them."""
+    if reason:
+        return {"offers": []}
+    return {"offers": await flow.offers(lang, user_id=_id(user))}
+
+
+@router.post("/offers/{package}", dependencies=_owner)
+async def take_offer(
+    package: str,
+    lang: str = Query(default="en"),
+    flow: "SetupFlow" = Depends(get_flow),
+):
+    """Install a recommended package; ``offer`` as it is then, or the ``problem``."""
+
+    async def install() -> dict:
+        return await flow.take(package, lang)
+
+    return await install_flight.run(f"offer:{package}", package, install)
+
+
+@router.delete("/offers/{package}", dependencies=_owner)
+async def put_offer_away(
+    package: str,
+    user: User | None = Depends(get_optional_user),
+    flow: "SetupFlow" = Depends(get_flow),
+):
+    """Do not mention a recommended package to this user again."""
+    await asyncio.to_thread(flow.put_away, package, user_id=_id(user))
+    return {"ok": True}
+
+
+def _id(user: User | None) -> int | None:
+    return user.id if user is not None else None
 
 
 @router.get("/tutorial", dependencies=_owner)

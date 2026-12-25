@@ -21,7 +21,7 @@
       <div :class="$slots.above ? 'px-4 pt-1.5 pb-2' : empty ? 'px-4' : 'kt-v2-composer-pad px-4 pb-4'" data-test="v2-composer-area">
         <div ref="composerColumnEl" class="relative w-full" :class="narrow ? '' : 'kt-v2-read'">
           <ConversationError :conversation="conversation" class="mb-1.5" />
-          <TurnNotices :instance="ctx.instance.value" :tab-key="tabKey" :root-name="chat._rootSourceName" :processing="viewport.processing.value" :kept="viewport.messages.value.length > 0 && !chat.awayMachine" />
+          <TurnNotices :instance="ctx.instance.value" :tab-key="tabKey" :root-name="chat._rootSourceName" :processing="viewport.processing.value" :kept="viewport.messages.value.length > 0 && !chat.awayMachine" :unsaved="unsaved" :machine="chat.machineOfTab?.(tabKey) || ''" :silent="!!silentMachine && !streaming && !chat.machineMissing" />
           <EdgeFigure v-if="look && figurePx && !$slots.above" :key="tabKey" v-bind="figure" @greeted="wake" @change="ctx.changeLook(creature)" />
           <RoomComposer v-if="room.channel.value" :composer="composer" :tab-key="tabKey" :move-pending="movePending" @pick-file="ctx.openSide('files', { pick: true })" />
           <ChatComposerBar v-else v-model:choosing="choosing" :composer="composer" :chat="chat" :tab-key="tabKey" :move-pending="movePending" @show-pending="viewport.scrollToMessage" @pick-file="ctx.openSide('files', { pick: true })" />
@@ -63,6 +63,7 @@ import { usePearlHost } from "@/features/canvas/cards/pearlHost"
 import RoomScreens from "@/features/session/room/RoomScreens.vue"
 import StoppedDrives from "@/features/session/drives/StoppedDrives.vue"
 import { provideSessionScreens } from "@/features/chat/tools/screen/sessionScreens"
+import { useClusterStore } from "@/state/machines/cluster"
 import { recoveryLabel } from "@/features/chat/store/sending/recovery"
 import { toolArgsProgressLabel } from "@/features/chat/tools/toolArgsProgress"
 import ChatComposerBar from "@/features/session/chat/composer/ChatComposerBar.vue"
@@ -79,6 +80,7 @@ import ChatTranscript from "@/features/chat/column/ChatTranscript.vue"
 import ConversationError from "@/features/chat/column/ConversationError.vue"
 import JumpToLatest from "@/features/chat/column/JumpToLatest.vue"
 import { addReference } from "@/features/files/reference/fileReference"
+import { isSavingNote } from "@/features/chat/message/refused/fileNote"
 import { DROPPED_REFERENCE } from "@/features/chat/message/messageActions"
 import { popupOpen } from "@/platform/keyboard/focus/popups"
 import { openModel } from "@/features/session/chat/slash/commandPages"
@@ -145,6 +147,7 @@ const props = defineProps({
 })
 
 const ctx = useSessionV2()
+const cluster = useClusterStore()
 const slots = useSlots()
 const chat = ctx.chat
 const { t: it } = useI18n()
@@ -202,6 +205,11 @@ const outage = useOutage(
   () => chat,
   (tab) => openModel(ctx, tab),
 )
+const silentMachine = computed(() => {
+  const machine = chat.machineOfTab?.(tabKey.value) || ""
+  return cluster.isSilent(machine) ? machine : ""
+})
+const unsaved = computed(() => (chat.unsavedByTab?.[tabKey.value] && (viewport.messages.value || []).findLast(isSavingNote)?.note) || null)
 const silence = useSilence(tabKey, () => chat)
 // Nothing is known of the work while the server does not answer.
 const answerWaits = computed(() => Object.values(chat.answersOut || {}).some((answer) => !answer.ended && answer.tab === tabKey.value))
@@ -216,6 +224,7 @@ const processingLabel = computed(() => {
   const n = runningJobs.value
   if (recovery.value) return recoveryLabel(recovery.value, n, it)
   if (asked.value) return it("chat.processingAsk")
+  if (silentMachine.value) return it("machine.silent", { machine: silentMachine.value })
   if (silence.line.value) return silence.line.value
   const writing = toolArgsProgressLabel(toolArgs.value, it)
   if (writing) return writing

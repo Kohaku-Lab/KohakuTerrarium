@@ -21,7 +21,7 @@ from urllib.parse import quote
 from kohakutui import App, Event
 from kohakutui.ui import Button, Card, Component, Composer, Node
 
-from kohakuterrarium.builtins.command_words.turn_error import said_reason
+from kohakuterrarium.builtins.command_words.turn_error import ASK_AGAIN, said_reason
 from kohakuterrarium.terminal.ktui.remote.absence import absence_of
 from kohakuterrarium.terminal.ktui.around.gems.gems import Gems
 from kohakuterrarium.terminal.ktui.around.kt import Kt
@@ -52,14 +52,16 @@ from kohakuterrarium.terminal.ktui.models.book import ModelBook
 from kohakuterrarium.terminal.ktui.models.items import model_id
 from kohakuterrarium.terminal.ktui.output import KtuiOutput
 from kohakuterrarium.terminal.ktui.palette.palette import Palette
+from kohakuterrarium.terminal.ktui.shell.node_row import NodeRow
 from kohakuterrarium.terminal.ktui.shell.prompt_history import PromptHistory
+from kohakuterrarium.terminal.ktui.pages.teaching import Teaching
 from kohakuterrarium.terminal.ktui.updates import notice as update_notice
 from kohakuterrarium.terminal.ktui.updates import watch_packages
 from kohakuterrarium.terminal.ktui.room.lines import called
 from kohakuterrarium.terminal.ktui.start.sessions import Sessions
 from kohakuterrarium.terminal.ktui.setup.setup import Setup
 from kohakuterrarium.terminal.ktui.splits import Splits
-from kohakuterrarium.terminal.ktui.standing import Standing
+from kohakuterrarium.terminal.ktui.standing import Standing, notes_to_tell
 from kohakuterrarium.terminal.ktui.start.starting import Starting
 from kohakuterrarium.terminal.ktui.settings.sign_in import SignIn
 from kohakuterrarium.terminal.ktui.view.calls.tool_bodies import MediaPlace
@@ -73,6 +75,7 @@ from kohakuterrarium.terminal.ktui.history.turns import Part
 from kohakuterrarium.terminal.ktui.ui.block import UiContext, UiHost
 from kohakuterrarium.terminal.ktui.ui.tool_widgets import ToolWidgets
 from kohakuterrarium.terminal.ktui.view.view import CreatureView
+from kohakuterrarium.terminal.ktui.view.state import MORE_BESIDE
 from kohakuterrarium.terminal.ktui.words import reason_of, say
 from kohakuterrarium.terminal.ktui.words_of_the_engine import tell
 from kohakuterrarium.core.token_ledger import context_figures
@@ -149,6 +152,7 @@ class KtuiShell(ShellInput):
         self.asks = Asks(self)
         self.gone = Gone(self)
         self.converter = ConverterOffer(self)
+        self.node_row = NodeRow(self)
         self.settings = Settings(self)
         self.messages = MessageActions(self)
         self.composing = ComposerHelper(self)
@@ -206,6 +210,7 @@ class KtuiShell(ShellInput):
         self._dialogs: list[asyncio.Task] = []
         self.keys = Keys(self)
         self.palette = Palette(self)
+        self.teaching = Teaching(self)
         self.models = ModelBook(self, self._models_read)
         # columns and rows, as the app last reported them
         self.size: tuple[int, int] = tuple(shutil.get_terminal_size((100, 30)))
@@ -353,6 +358,7 @@ class KtuiShell(ShellInput):
         while True:
             self.standing.look()
             await asyncio.sleep(1.0)
+            self.teaching.second_passed()
             for entry in self.entries.values():
                 entry.view.time_passes()
             if self.mode == "fullscreen":
@@ -470,6 +476,7 @@ class KtuiShell(ShellInput):
             self.spawn(self.gone.recall())
             self.spawn(watch_packages(self.app))
             self.spawn(self.setup.first_run())
+            self.spawn(self.teaching.load())
             consumer = asyncio.create_task(self._consume())
             watcher = asyncio.create_task(self._watch_engine())
             ticker = asyncio.create_task(self._tick())
@@ -500,7 +507,7 @@ class KtuiShell(ShellInput):
 
     def tell_config_notes(self, entry: Entry) -> None:
         """What its config says in vain, below what its transcript shows."""
-        notes = list(getattr(entry.creature, "config_notes", ()))
+        notes = notes_to_tell(entry.creature)
         for note in notes:
             entry.view.render("notice", f"! {said_reason(note)}", "attention", None)
         for name, new in updates_for(notes).items():
@@ -521,6 +528,7 @@ class KtuiShell(ShellInput):
     def _mount(self) -> None:
         app = self.app
         self.history = PromptHistory(self.focused.creature.name)
+        self.node_row.build()
         self.composer = app.bottom.add(
             Composer(
                 placeholder=self.placeholder(),
@@ -619,6 +627,9 @@ class KtuiShell(ShellInput):
     def act(self, name: str, focus: Any = None) -> None:
         """What a bound key does (the actions of the key table), and esc. ``focus``: the id of
         the control that had the keys."""
+        self.teaching.pressed(name)
+        if name == "end_lesson":
+            return
         if name.startswith("pick_"):
             self.palette.key(name.removeprefix("pick_"))
             return
@@ -644,12 +655,18 @@ class KtuiShell(ShellInput):
                     self.interactions.open_current()
             case "next_approval":
                 self.interactions.next()
+            case "restart_node":
+                self.node_row.start_again()
             case "outage_now":
                 self.focused.agent.outage.try_now()
             case "outage_stop":
                 self.focused.agent.outage.stop_trying()
             case "allow_more":
+                view = self.focused.view
                 self.focused.agent.allow_more()
+                if view.more == MORE_BESIDE:
+                    view.more = False
+                    view.render("notice", say(ASK_AGAIN), "accent", None)
             case "get_converter":
                 self.spawn(self.converter.for_shown())
             case "unqueue":
@@ -814,7 +831,9 @@ class KtuiShell(ShellInput):
         for entry in self.entries.values():
             entry.view.stand(unheard_words(entry.creature))
         self.chrome.refresh()
+        self.node_row.refresh()
         self.keys.refresh()
+        self.teaching.look()
         self.attention.update()
         shown = (*self._border(), self.placeholder())
         if shown != self._shown:

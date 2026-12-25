@@ -123,7 +123,7 @@ LLM 之後的路徑是一條改寫鏈：外掛可以改寫最終的助理文字�
 
 `llm/recovery/outage.py` 分辨哪些錯誤會自己過去（連不上、服務過載、有明確結束時間的頻率限制），哪些需要人處理（沒有額度、金鑰錯誤）。遇到會自己過去的錯誤時，這一輪不會失敗：生物的 `OutageDesk` (`core/recovery/outage.py`) 會留住它，每次等得更久一點再問一次；同一個程序裡等同一個服務的生物會輪流問。子代理在它所屬生物的 `OutageDesk` 等。用戶端從 `service_outage` activity 讀到狀態，也可以結束等待或立刻再問。等待期間，工作的時間限制會停住 (`utils/timing/work_clock.py`)。每個供應商要等多久是一項設定 (`llm/profiles/outage.py`)。
 
-請求已經送出、還沒有回答，是另一回事：沒有任何東西出錯。生物的 `SilenceDesk` (`core/recovery/silence.py`) 在 20 秒後以 `service_silence` activity 說明，並不改變請求本身。`chat_with_recovery` 在那裡登記生物或子代理的每個請求，在第一個字或工具呼叫時結束。在那之前服務在做什麼，由供應商經 `llm/stream/signs.py` 告知：請求送出了、有資料進來、模型在思考。前兩項由 `sign_hooks` 的 hook 從連線上讀到，因為 SDK 會丟掉 keep-alive。
+請求已經送出、還沒有回答，是另一回事：沒有任何東西出錯。生物的 `SilenceDesk` (`core/recovery/silence.py`) 在 20 秒後以 `service_silence` activity 說明，並不改變請求本身。`chat_with_recovery` 在那裡登記生物或子代理的每個請求，在第一個字或工具呼叫時結束。在那之前服務在做什麼，由供應商經 `llm/stream/signs.py` 告知：請求送出了、有資料進來、模型在思考。前兩項由 `sign_hooks` 的 hook 從連線上讀到，因為 SDK 會丟掉 keep-alive。外部生物不經 KT 發出請求；它的 `ExternalHost` (`external/host/waiting.py`) 在一輪開始時、以及最後一個執行中的呼叫結束後登記一個。
 
 ---
 
@@ -248,7 +248,7 @@ Transport：`stdio` (子程序走 stdin/stdout) 與 `streamable_http`、`http` /
 
 ### 3.8 機器與程序
 
-`HostNode` (`machines/node/host.py`) 是一個帳號 (或沒有帳號的伺服器) 的引擎，以及服務它的 worker 的部分。預設情況下，這個引擎在網頁伺服器旁邊自己的程序裡跑 (`laboratory/node/apart/`)，死掉時會被重新啟動；兩者之間的連線，與 host 和另一台電腦上的 worker 之間的相同。
+`HostNode` (`machines/node/host.py`) 是一個帳號 (或沒有帳號的伺服器) 的引擎，以及服務它的 worker 的部分。預設情況下，這個引擎在網頁伺服器旁邊自己的程序裡跑 (`machines/node/apart/`)，死掉時會被重新啟動；兩者之間的連線，與 host 和另一台電腦上的 worker 之間的相同。
 
 要對生物做任何事，都是問 `TerrariumService` (`terrarium/service/`)，由它找到生物所在的機器。在那裡執行的是 `studio/node/` 的一個操作，用 `@node_op` 以名稱註冊。worker 記錄自己的工作階段，host 保留每一份的副本 (`session/sync/`、`session/mirror/`)，所以 worker 不在時仍然可以讀取與恢復。
 

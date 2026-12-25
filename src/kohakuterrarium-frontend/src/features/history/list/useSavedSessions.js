@@ -95,7 +95,7 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
 
   const rows = computed(() =>
     sessions.value.map((session) => {
-      const row = historyRow(session)
+      const row = historyRow(session, t)
       const live = liveOf(session, conversations.liveBySavedName)
       const status = statusNow(row, live)
       const busy = live?.creatures?.some((c) => ["running", "waiting"].includes(c.turn?.state))
@@ -104,6 +104,13 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
     }),
   )
   const filtered = computed(() => !!search.value.trim())
+  /** Whether the whole list of a project is shown in which teams of others work. */
+  const teamsHere = computed(
+    () =>
+      !filtered.value &&
+      !narrowing.narrowed.value &&
+      conversations.teamsIn(project.value).length > 0,
+  )
   const sorts = computed(() => (filtered.value ? [...SORTS, BEST] : SORTS))
   const size = computed(() => (endless && grouped.value ? WHOLE : PAGE))
   const hasMore = computed(() => endless && read.value < total.value)
@@ -426,6 +433,7 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
     resuming,
     embeddings,
     filtered,
+    teamsHere,
     fetchSessions,
     more,
     page,

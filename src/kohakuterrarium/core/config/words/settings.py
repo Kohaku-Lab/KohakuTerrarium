@@ -36,6 +36,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "'{name}'은(는) 특권 노드라서 개수 제한이 없습니다",
         "„{name}“ ist privilegiert und hat keine Grenze",
     ),
+    "Unknown key in {key}: {names}": (
+        "{key} 裡有 KT 不認得的鍵：{names}",
+        "{key} 里有 KT 不认得的键：{names}",
+        "{key} に KT の知らないキーがあります：{names}",
+        "{key}에 KT가 모르는 키가 있습니다: {names}",
+        "In {key} steht etwas, das KT nicht kennt: {names}",
+    ),
     "Unknown key in spawn: {names}": (
         "`spawn` 裡有 KT 不認得的鍵：{names}",
         "`spawn` 里有 KT 不认得的键：{names}",

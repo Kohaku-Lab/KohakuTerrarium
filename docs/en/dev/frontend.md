@@ -105,9 +105,9 @@ drawn, loaded or scrolled is made there once.
 
 `features/chat/transcript/` holds which rows are mounted, following the end, the place of the reader and paging. A place
 that needs a row of its own form passes `draw(row, message, context)` instead of a switch. The message box of a session is
-`features/session/chat/ChatComposer.vue`.
+`features/chat/composer/ChatComposer.vue`.
 
-Of a conversation that goes on for hours the page holds the newest part (`chat/store/history/held.js`); what comes before
+Of a conversation that goes on for hours the page holds the newest part (`features/chat/store/history/held.js`); what comes before
 it is read again when somebody scrolls up. Nothing is let go of while a reader is above the end or has left the
 conversation there. So `messagesByTab` is never the whole conversation: ask the server for that.
 
@@ -115,20 +115,20 @@ What a turn changed is one card, `features/chat/changes/TurnChanges.vue`, on eve
 line that opens to it with `folded` (a node, the side of Workspace), and with `show` on the phone, which has a page for one
 change. The answer to a command that a person typed is a row of the log (`session/command_answers.py`), so a reloaded and a
 saved conversation show it. It also goes to every window that has the conversation open, which knows by `answer_id` one it has
-already; until the log is read the page shows its own copy (`chat/store/commandResults.js`).
+already; until the log is read the page shows its own copy (`features/chat/store/commandResults.js`).
 
-When a tool fails with a sentence that KT itself wrote, `chat/tools/saidErrors.js` finds its text, and
+When a tool fails with a sentence that KT itself wrote, `features/chat/tools/saidErrors.js` finds its text, and
 the opened call has what the tool said below. The sentences and their texts are in `builtins/tool_words/` of the Python
 package, which the terminals read as well. The test reads the tools: who changes a sentence there changes it in that folder.
 What a program or a service says is never translated.
 
-A row keeps its message object when the log takes the place of the live stream (`chat/store/continuedRows.js`), so what the
+A row keeps its message object when the log takes the place of the live stream (`features/chat/store/continuedRows.js`), so what the
 reader opened or marked in it stays. State of a row is therefore never kept under the id of its message.
 
 Scrolling up a long conversation stays smooth because a row that did not change is not drawn again:
 
 - `keptRows` gives Vue the same vnode for a row until its message, or something reactive that `draw` read, changes. So
-  `draw` must not read the whole list; what a row needs from it goes through `perMessage` (`transcript/places.js`), which
+  `draw` must not read the whole list; what a row needs from it goes through `perMessage` (`features/chat/transcript/places.js`), which
   tells the row only when the answer for its message changes.
 - What appears only under the pointer (`useLaterParts`) is drawn once the rows stand still, or at once under the pointer
   and the keyboard.
@@ -253,7 +253,7 @@ File system watcher (watchfiles). Messages:
 
 ## Adding a view to a session
 
-1. Create the component under `features/session/` (`dock/widgets/`, `side/`, or a folder for a page).
+1. Create the component under `features/session/` (`features/session/dock/widgets/`, `features/session/side/`, or a folder for a page).
 2. Name it in `WIDGETS`, `SIDES` or `TABS` of `features/session/model/registry.js`.
 3. Add its button in `features/session/model/sessionModel.js` (`MORE_ITEMS`, `dockItems` or `SESSION_TABS`).
 4. Add its texts (`widget.<id>.title`, `side.<id>.title` or `tab.<id>`) in `platform/i18n/locales/session/`, in every

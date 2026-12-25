@@ -34,6 +34,7 @@ KohakuTerrarium 的 `kt` CLI 和 网页界面是同一个引擎的两种界面�
 | `kt config mcp list/add/delete` | 设置 → **MCP 服务器** | ✅ |
 | `kt config mcp edit` | 设置 → MCP 服务器 → 行 **编辑** 按钮 → 弹窗 | ✅ |
 | `kt config spawn show/set` | 设置 → **行为** → 生物能生成多少生物 | ✅ |
+| `kt config attention show/set` | 设置 → **行为** → 频道里的消息 | ✅ |
 | `kt config node show/set` | 设置 → **行为** → **高级** → 生物在哪里运行 | ✅ |
 | `kt config logs show/set` | 设置 → **文件** → 日志 | ✅ |
 | `kt config compaction show/set` | 设置 → **模型** → 压缩用的模型、闲置时压缩 | ✅ |
@@ -54,7 +55,7 @@ KohakuTerrarium 的 `kt` CLI 和 网页界面是同一个引擎的两种界面�
 | `kt history search/index` | 和 `kt search`、`kt embedding` 相同 | ✅ |
 | `kt history rebuild` | 没有：会话必须在各处都关闭 | 🔧 |
 | `kt drive ...` | 打开的会话的 **驱力**；已保存的在 历史 → **查看** → **驱力** | ✅ |
-| `kt link invite/list/remove` | Agent 列表旁的 **+** → **外面的 Agent**，见[共生者](symbionts.md) | ✅ |
+| `kt link add/invite/list/remove` | Agent 列表旁的 **+** → **Claude Code、Codex、agy…**，见[连接 Claude Code、Codex、agy 等](connect-agents.md) | ✅ |
 | `kt gems ...` | 侧边栏的 **Gems**，见 [Gems](gems.md) | ✅ |
 
 ## 包管理（Packages）

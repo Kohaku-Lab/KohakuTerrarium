@@ -274,7 +274,17 @@ triggers:
     class: WebhookTrigger
 ```
 
-可以用的种类：`timer`、`schedule`（按钟点，例如 `daily_at: "09:00"`；只要某几天就加上 `days: [mon, thu]` 或 `days: [5, last]`）、`context`、`channel`、`custom`、`package`。要让生物自己定时间，给它 `add_schedule` 工具（见[工具与子代理](#工具与子代理)）。已经在运行的生物，可以由 [Gems](gems.md) 或[管理 KT 的 Agent](symbionts.md#整个-kt) 定时间：“每天早上九点告诉我有什么新的”（`kt_change` 的 `times`）。触发器怎么运作，见[概念：触发器](../concepts/modules/trigger.md)。
+可以用的种类：`timer`、`schedule`（按钟点，例如 `daily_at: "09:00"`；只要某几天就加上 `days: [mon, thu]` 或 `days: [5, last]`）、`context`、`channel`、`custom`、`package`。要让生物自己定时间，给它 `add_schedule` 工具（见[工具与子代理](#工具与子代理)）。已经在运行的生物，可以由你（见[下面](#定时提醒)）、[Gems](gems.md) 或[管理 KT 的 Agent](symbionts.md#整个-kt) 定时间：“每天早上九点告诉我有什么新的”（`kt_change` 的 `times`）。触发器怎么运作，见[概念：触发器](../concepts/modules/trigger.md)。
+
+### 定时提醒
+
+你可以用自己的话，在固定时间告诉运行中的生物一件事，例如每 30 分钟“重读一次你的规则，对照你正在做的事”：
+
+- **网页和手机：** 会话的设置 → **触发器** →“在固定时间告诉它一件事”。每一行会显示下次的时间，也在那里修改或移除。
+- **ktui：** 设置 `alt+5` → **触发器**。
+- **任何聊天：** `/triggers every 30m <内容>`、`/triggers hourly 15 <内容>` 或 `/triggers daily 09:00 <内容>`；时间后面加上 `on mon,thu` 就只在这几天。`/triggers` 列出全部，`/triggers remove 1` 移除一个。
+
+时间按时钟算：每 30 分钟就是整点和半点。生物在工作时遇到的时间会略过，所以提醒不会越积越多；每天一次的（`daily`）则会在两个步骤之间送到。提醒存在会话里，生物在别的机器上也能用，按那台机器的时钟。会话没有运行时，时间不算数。由其他程序（Claude Code、Codex）运行的生物没有这个功能。
 
 ## 启动触发器
 

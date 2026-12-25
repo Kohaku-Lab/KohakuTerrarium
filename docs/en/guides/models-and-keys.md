@@ -39,7 +39,7 @@ With [accounts](authentication.md) on, only an administrator sees Providers and 
 ChatGPT, Grok, Kimi Code, GLM Coding and OpenCode Go need no address. ChatGPT: `kt login codex`, or
 **Log in** under Settings → **Providers**. Grok: KT uses the sign-in of the Grok CLI. The others give
 you a key on their page; enter it at their name. Claude and Antigravity work through the packages
-`kt-claude-code` and `kt-agy`. What is left of a subscription is under Settings → **Providers**.
+`kt-claude-code` and `kt-agy`; **Connect a model** installs them as models, and [connecting them](connect-agents.md) as creatures of a team. What is left of a subscription is under Settings → **Providers**.
 
 ### OpenRouter
 

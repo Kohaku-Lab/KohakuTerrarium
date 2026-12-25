@@ -16,6 +16,7 @@ import GapLines from "./GapLines.vue"
 import FoldSummary from "@/design/FoldSummary.vue"
 import { pricePlace } from "@/features/settings/models/ownPrice"
 import { openSettingsSection } from "@/state/settings/settingsNav"
+import { useAuthStore } from "@/platform/hosts/auth"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**

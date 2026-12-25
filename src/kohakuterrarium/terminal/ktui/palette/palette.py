@@ -85,6 +85,11 @@ class Palette:
         """Open in place of the input box."""
         return self._line is not None
 
+    @property
+    def everything(self) -> bool:
+        """Open by ctrl+k, with all there is to go to."""
+        return self.covers and self._choose == self._act
+
     # -- opening --------------------------------------------------------
 
     def toggle(self, focus: Any = None) -> None:
@@ -110,7 +115,7 @@ class Palette:
 
     def reread(self) -> None:
         """More is known of what ctrl+k lists; the list stays on its entry."""
-        if self.covers and self._choose == self._act:
+        if self.everything:
             here = self._here()
             self._entries = entries(self.shell)
             self._draw(keep=here)

@@ -3,6 +3,8 @@ export function stateWords(state, t) {
   switch (state) {
     case "waiting":
       return t("touch.ask.waits")
+    case "asked":
+      return t("question.list")
     case "outage":
       return t("outage.state")
     case "away":

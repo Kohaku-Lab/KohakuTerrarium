@@ -258,6 +258,9 @@ class AgentConfig:
     # Limits on the creatures this one spawns in a terrarium graph.
     spawn: SpawnConfig = field(default_factory=SpawnConfig)
 
+    # Channel -> when this creature reads its messages, where not as the others do.
+    attention: dict[str, dict[str, Any]] = field(default_factory=dict)
+
     # The servers for every creature that are among ``mcp_servers``; the creature goes on
     # following them. None for one that has only its own.
     mcp_registry: list[dict[str, Any]] | None = field(default=None, kw_only=True)

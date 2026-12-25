@@ -14,6 +14,7 @@ from kohakuterrarium.builtins.plugins.budget.money import (
     default_uncounted,
     next_step,
     reached,
+    whole_turns,
     who_spent,
     without_price,
 )
@@ -185,6 +186,7 @@ class BudgetPlugin(BasePlugin):
             "axes": budgets.snapshot(),
             "hard_walled": budgets.is_hard_walled(),
             "uncounted": without_price(self._cost) if budgets.cost else [],
+            "whole_turns": bool(budgets.cost and self._whole_turns()),
             "team": self._team if budgets.cost else 0.0,
             "who": self._who if budgets.cost else "",
             "bud_of": bud_of,
@@ -239,26 +241,30 @@ class BudgetPlugin(BasePlugin):
         return {"more": MoreCommand()}
 
     def gaps(self) -> list[dict[str, Any]]:
-        """Whose money the limit does not count: that of a model without a price, and
-        that of its original and its buds."""
+        """What the money limit does not reach, for its creature or for a new one."""
         if self._budgets is None or self._budgets.cost is None:
             return []
         bud_of, buds = self._apart()
-        found = [("cost_bud_of", [bud_of] if bud_of else []), ("cost_buds", buds)]
         context = self._context
         model, why = context.uncounted if context is not None else default_uncounted()
-        found.insert(0, (f"cost_{why}", [model] if why else []))
-        return [
-            {"what": what, "names": names, "first": True}
-            for what, names in found
-            if names
-        ]
+        found = [(f"cost_{why}", [model])] if why else []
+        if (whole := self._whole_turns()) is not None:
+            found.append(("cost_turn", whole))
+        if bud_of:
+            found.append(("cost_bud_of", [bud_of]))
+        if buds:
+            found.append(("cost_buds", buds))
+        return [{"what": w, "names": names, "first": True} for w, names in found]
 
     def _apart(self) -> tuple[str, list[str]]:
         """Whose bud the creature is, and its own buds, when it has a money limit."""
         if self._context is None or self._budgets is None or self._budgets.cost is None:
             return "", []
         return self._context.counted_apart
+
+    def _whole_turns(self) -> list[str] | None:
+        context = self._context
+        return whole_turns(context.host_agent if context is not None else None)
 
     async def _count_money(self) -> None:
         if self._context is None or self._budgets is None or self._budgets.cost is None:

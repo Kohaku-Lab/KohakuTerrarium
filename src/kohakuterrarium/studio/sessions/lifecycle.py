@@ -345,7 +345,15 @@ async def _start_remote_terrarium(
     )
 
 
-def list_sessions(service: "TerrariumService") -> list[SessionListing]:
+async def listed_sessions(service: "TerrariumService") -> list[SessionListing]:
+    """:func:`list_sessions` for the event loop; only names are read off it."""
+    return list_sessions(service, await asyncio.to_thread(listings_here, service))
+
+
+def list_sessions(
+    service: "TerrariumService",
+    here: tuple[list[SessionListing], set[str]] | None = None,
+) -> list[SessionListing]:
     """List every active session (one per graph).
 
     Includes both the graphs of this computer (walked off its engine) AND
@@ -364,9 +372,12 @@ def list_sessions(service: "TerrariumService") -> list[SessionListing]:
     without it the user sees two rail entries after a cross-node connect.
 
     A session that is still being resumed is not listed: creatures of it are missing.
+    ``here`` are the :func:`listings_here`, when they are read already. All else is of
+    one moment on the event loop.
     """
     meta_registry = meta_for(service)
-    out, coming = listings_here(service)
+    out, coming = here or listings_here(service)
+    out, coming = list(out), coming | record_of(service).assembling
     seen = {listing.session_id for listing in out}
     for sid in list(meta_registry.keys()):
         meta = meta_registry.get(sid)
@@ -826,6 +837,7 @@ async def add_creature(
     session_id: str,
     config: CreatureConfig,
     *,
+    llm: str | None = None,
     is_privileged: bool | None = None,
     start: bool = True,
     watched: bool = False,
@@ -844,7 +856,8 @@ async def add_creature(
     wiring in the config raise ``InvalidRequestError``.
 
     The creature joins the session's member group, so it stays in the
-    session until removed. ``is_privileged`` None makes it privileged, as any
+    session until removed. ``llm`` is its model instead of the config's.
+    ``is_privileged`` None makes it privileged, as any
     creature the user adds. ``sent`` as in :func:`start_creature`. A team gets it at
     its :func:`cluster_fold.home_member`.
     """
@@ -858,6 +871,7 @@ async def add_creature(
                 "sessions.add_creature",
                 session_id=session_id,
                 config=config,
+                llm=llm,
                 is_privileged=is_privileged,
                 start=start,
                 watched=watched,
@@ -880,6 +894,7 @@ async def add_creature(
             graph_id=session_id,
             on_node=on_node,
             name=config.name,
+            llm=llm,
             is_privileged=is_privileged,
             start=start,
             pwd=session_pwd(service, session_id),

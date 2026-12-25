@@ -473,6 +473,14 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
         await ask("rooms.team_join", graph_id=part["graph_id"], marks=marks)
         kept = await ask("rooms.decisions", **room)
         assert [m["message_id"] for m in kept] == left
+    # What another machine said last of when a channel is read holds here too.
+    graph_id = part["graph_id"]
+    for at, mode, holds in ((2.0, "named", "named"), (1.0, "everyone", "named")):
+        channels = {"talk": {"mode": mode, "changed_at": at}}
+        await ask("rooms.attention_join", graph_id=graph_id, channels=channels)
+        kept = await ask("rooms.attention_read", graph_id=graph_id)
+        assert kept["talk"]["mode"] == holds
+    assert await ask("rooms.read_now", **room) == []
     assert await ask("rooms.stop", **room) == 0
     found = await ask("rooms.find", **room, words="tiles", limit=5)
     assert [m["message_id"] for m in found["messages"]] == [said]

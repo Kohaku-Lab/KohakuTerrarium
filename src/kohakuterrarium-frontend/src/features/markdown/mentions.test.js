@@ -18,6 +18,14 @@ describe("names in a text", () => {
     expect(names("mail ann@bob.org, @annex, @ann_2, @@ann, a/@ann, @nobody")).toEqual([])
   })
 
+  it("knows a name in other letters and the one word for everybody, as the server does", () => {
+    expect(names("@Ann, @BOB")).toEqual(["ann", "bob"])
+    const everybody = (text, among) => splitMentions(text, among).map((piece) => piece.everybody)
+    expect(everybody("@All", NAMES)).toEqual([true])
+    expect(everybody("@all", ["all"])).toEqual([undefined])
+    expect(names("@allies")).toEqual([])
+  })
+
   it("keeps the text around them whole", () => {
     const text = "hi @bob, see @human!"
     const pieces = splitMentions(text, NAMES)

@@ -37,6 +37,7 @@
     "features/update",
     "features/setup",
     "features/settings",
+    "features/connect",
     "features/catalog",
     "features/gems",
     "features/lab",

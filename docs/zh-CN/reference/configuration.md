@@ -72,6 +72,7 @@ tags:
 | `memory` | bool \| dict | `true` | 否 | `false` 不带 [`memory`](builtins.md) 工具；`{enabled: false}` 意思相同。`folder` 决定谁共享保留的笔记：`project`（默认，同一个项目文件夹的所有会话）、`creature`（这只生物的所有会话），或一个文件夹的路径（相对于生物的文件夹）。 |
 | `history` | dict | `{}` | 否 | 会话历史的搜索：`history.embedding` 的各个 key。见 [历史搜索](#历史搜索)。 |
 | `spawn` | dict | `{}` | 否 | 生物底下可以活着多少生物：`first`、`ratio`、`limit`。见 [生成上限](#生成上限)。 |
+| `attention` | dict | `{}` | 否 | 频道名称对应到这只生物什么时候读那里的消息，和其他生物不同时才写。见 [频道消息什么时候读](#频道消息什么时候读)。 |
 | `output_wiring` | list | `[]` | 否 | 每只生物的轮次输出自动路由。见 [输出接线](#输出接线)。 |
 | `skills` | list[str] | `[]` | 否 | 要打开的包 skill。包的 skill 没列在这里就是停用；`"*"` 打开找到的所有包 skill。 |
 | `skill_index_budget_bytes` | int | `4096` | 否 | 系统提示词里 skill 索引的字节上限。 |
@@ -667,6 +668,55 @@ spawn:
 被派生的生物，自己的设置只看 `limit`，而且只能降低规则给它的数字。见
 [特权节点](../concepts/multi-agent/privileged-node.md#团队可以长多大)。
 
+### 频道消息什么时候读
+
+在听一个频道的每只生物都会收到每条消息。这里决定谁立刻读，也就是为它开一个回合；
+其他生物稍后把收到的一起读。
+
+| 消息 | 立刻读的 |
+|---|---|
+| 用 `@名字` 点名，或回复一条消息 | 被点名的，以及被回复的那只 |
+| 有 `@all` | 所有生物 |
+| 用户写的，没有点名 | 正在对话的：最近 3 个回合内在这个频道写过。一只都没有时，所有生物 |
+| 生物写的，没有点名 | 唯一的另一个监听者。有好几只在听时，没有。配方的 `root` 每个频道都听，旁边有其他监听者时不算。生物还欠生成它的那只一个回答时，那只也会立刻读 |
+
+频道安静 60 秒，或累积 10 条时，生物就读等着它的消息，但离上次这样读至少隔 3 分钟。
+它为了别的事开始的回合，或正在进行的回合，会顺便带上。等着的消息跟会话一起保存，
+重启不会丢失。数字和规则都能改：
+
+```yaml
+# 写在配方的频道
+channels:
+  review:
+    description: 要看的修改
+    attention:
+      mode: addressed      # 如上；everyone：每条都立刻读；
+                           # named：只有被点名才立刻读
+      quiet_seconds: 60
+      messages: 10
+      pause_seconds: 180
+      active_turns: 3
+      members:
+        archivist: named   # 只写模式，或写同样的字段
+```
+
+```yaml
+# 写在生物的配置，用频道名称
+attention:
+  review: named
+  alarm: { quiet_seconds: 10, pause_seconds: 0 }
+```
+
+没写的字段，依次看：频道的 `members`、生物的配置、频道、整个 KT。用 `named` 时，没点到名的
+消息会等到别的事开始一个回合。
+
+整个 KT 的值在设置里（网页的“行为”、`kt ui` 的“频道消息”），也可以用
+[`kt config attention`](cli.md#kt-config-attention) 改，存在 `~/.kohakuterrarium/attention.json`。
+工作节点上的生物用主机的值。频道和成员各自的设置在频道的成员那里和关系图里，会跟着会话保存，
+从它做成的配方也会带上。
+
+`group_send`、输出接线和暂停中的生物不受影响。别人聊天不会叫醒 Gems（[什么时候醒来](../guides/gems.md#什么时候醒来)）。
+
 ---
 
 ## 节点进程 (`node.json`)
@@ -751,6 +801,7 @@ terrarium:
       description: str
       creator: str       # 它属于哪个成员
       closed: bool       # 默认 false
+      attention: str | dict   # 它的消息什么时候读；默认跟 KT 一样
     # 或简写，字符串就是 description：
     # <name>: "description"
 ```
@@ -800,6 +851,7 @@ terrarium:
 | `description` | str | `""` | 会写在频道拓扑提示词里。 |
 | `creator` | str |（无）| 频道属于哪个成员。这个成员和它上面的生物可以修改、关闭、删除它。没写时属于特权生物。 |
 | `closed` | bool | `false` | 只有创建者、它上面的生物和特权生物能加入成员。 |
+| `attention` | str \| dict | 跟 KT 一样 | [它的消息什么时候读](#频道消息什么时候读)；`members` 用名字写个别的生物。 |
 
 所有图频道都是广播：每个监听者都收到每一次 send。
 旧的 `type:` 字段仍会被解析，但引擎层直接忽略；新设置请省略它。

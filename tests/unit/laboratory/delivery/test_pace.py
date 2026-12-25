@@ -29,18 +29,44 @@ async def on_the_way(pace):
 
 async def test_a_quick_line_gets_four_whole_pieces_and_a_slow_one_little():
     pace = Pace()
-    for _ in range(6):
+    for _ in range(8):
         for size in await on_the_way(pace):
             answered(pace, size, 0.01)
     pieces = await on_the_way(pace)
     assert pieces == [PIECE_BYTES] * 4
-    for _ in range(12):
-        for size in pieces:
-            answered(pace, size, 2.0)
+    for size in pieces:
+        answered(pace, size, 2.0)
+    assert sum(await on_the_way(pace)) < PIECE_BYTES * 2
+
+
+@pytest.mark.parametrize("before", [0, 12], ids=["from the start", "after a quick one"])
+async def test_what_is_on_the_way_on_a_slow_line_is_through_in_less_than_a_second(
+    before,
+):
+    """A message sent meanwhile waits behind it."""
+    a_second, there_and_back = 50_000, 0.2
+    pace = Pace()
+    for _ in range(before):
+        for size in await on_the_way(pace):
+            answered(pace, size, 0.01)
+    waits = []
+    for _ in range(60):
         pieces = await on_the_way(pace)
-    assert sum(pieces) <= 32 * 1024
-    answered(pace, pieces[0], 0.01)
-    assert sum(await on_the_way(pace)) > 32 * 1024
+        waits.append(sum(pieces) / a_second)
+        ahead = 0
+        for size in pieces:
+            ahead += size
+            answered(pace, size, there_and_back + ahead / a_second)
+    assert max(waits[20:]) < 1
+    assert min(waits[20:]) > there_and_back
+
+
+async def test_a_line_that_became_longer_is_used_again():
+    pace = Pace()
+    for took in [0.01] * 12 + [0.9] * 40:
+        for size in await on_the_way(pace):
+            answered(pace, size, took)
+    assert await on_the_way(pace) == [PIECE_BYTES] * 4
 
 
 async def test_a_far_machine_is_not_taken_for_a_slow_line():

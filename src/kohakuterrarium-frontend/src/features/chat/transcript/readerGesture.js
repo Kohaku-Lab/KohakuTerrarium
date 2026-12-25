@@ -1,7 +1,8 @@
 /**
  * Whether the reader moves a scroll view themselves: a wheel or a key upwards, a
  * finger, the scroll bar, or a selection drawn past the edge. A scroll the reader
- * set going (a flick, a smooth key step) belongs to the gesture until it rests.
+ * set going (a flick, a smooth key step) belongs to the gesture until it rests, or
+ * until a wheel or a key turns it towards the end.
  * `toEnd` is called for a key that asks for the end of the view, `down` for one that
  * goes on towards it.
  */
@@ -25,6 +26,8 @@ export function createReaderGesture({ toEnd, down } = {}) {
   let lastAt = -Infinity
 
   const sign = () => (lastAt = performance.now())
+  /** The reader turns towards the end: what moves the view up from now on is not theirs. */
+  const turnDown = () => (lastAt = -Infinity)
   const acting = () => held || performance.now() - lastAt < GESTURE_MS
 
   function onDown(event) {
@@ -45,8 +48,13 @@ export function createReaderGesture({ toEnd, down } = {}) {
     if (event.target !== document.body && !view?.contains(event.target)) return
     if (isUpKey(event)) sign()
     else if (isWriting(event.target)) return
-    else if (isEndKey(event)) toEnd?.()
-    else if (DOWN_KEYS.includes(event.key)) down?.()
+    else if (isEndKey(event)) {
+      turnDown()
+      toEnd?.()
+    } else if (DOWN_KEYS.includes(event.key)) {
+      turnDown()
+      down?.()
+    }
   }
   const LISTENERS = [
     ["pointerdown", onDown],
@@ -76,5 +84,5 @@ export function createReaderGesture({ toEnd, down } = {}) {
     if (acting()) sign()
   }
 
-  return { acting, attach, detach, movedUp, pullsBar: () => onBar, sign }
+  return { acting, attach, detach, movedUp, pullsBar: () => onBar, sign, turnDown }
 }

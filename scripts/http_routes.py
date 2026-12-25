@@ -99,7 +99,10 @@ FAMILIES: list[tuple[tuple[str, ...], dict[str, str]]] = [
         },
     ),
     (("/api/settings",), {"en": "Settings", "zh-TW": "設定", "zh-CN": "设置"}),
-    (("/api/setup",), {"en": "Setup", "zh-TW": "首次設定", "zh-CN": "首次设置"}),
+    (
+        ("/api/setup", "/api/programs"),
+        {"en": "Setup", "zh-TW": "首次設定", "zh-CN": "首次设置"},
+    ),
     (("/api/audit",), {"en": "What is open", "zh-TW": "檢查", "zh-CN": "检查"}),
     (
         ("/api/auth",),

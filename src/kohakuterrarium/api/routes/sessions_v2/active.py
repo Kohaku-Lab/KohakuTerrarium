@@ -440,8 +440,7 @@ async def active_session_rows(service: TerrariumService) -> list[dict]:
     visible on the next read.
     """
     await follow_sessions(service)
-    sessions = await asyncio.to_thread(lifecycle.list_sessions, service)
-    return [s.to_dict() for s in sessions]
+    return [one.to_dict() for one in await lifecycle.listed_sessions(service)]
 
 
 async def active_session_row(service: TerrariumService, session_id: str) -> dict:
@@ -635,19 +634,26 @@ async def add_session_creature(
     )
     try:
         with start_errors_told():
-            cid = await _added(service, session_id, cfg, watched=req.watched)
+            cid = await _added(
+                service, session_id, cfg, llm=req.llm, watched=req.watched
+            )
     except NotFoundError as e:
         raise HTTPException(404, str(e))
     return {"creature_id": cid, "status": "running"}
 
 
 async def _added(
-    service: TerrariumService, session_id: str, config: CreatureConfig, *, watched: bool
+    service: TerrariumService,
+    session_id: str,
+    config: CreatureConfig,
+    *,
+    llm: str | None,
+    watched: bool,
 ) -> str:
     """The id of a creature that joined; a mistyped field in its config is a 400."""
     try:
         return await lifecycle.add_creature(
-            service, session_id, config, watched=watched
+            service, session_id, config, llm=llm, watched=watched
         )
     except (TypeError, AttributeError) as e:
         raise HTTPException(400, error_text(e)) from e

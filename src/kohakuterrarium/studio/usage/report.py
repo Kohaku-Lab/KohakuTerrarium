@@ -22,6 +22,7 @@ _HEAD = (
 _WHAT = {
     "": "answers",
     "compaction": "compaction",
+    "btw": "side conversations (/btw)",
     "session_summary": "session summaries",
     "web_search": "web search",
     "embedding": "embeddings for the history search",

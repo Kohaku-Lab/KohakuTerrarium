@@ -11,6 +11,7 @@ from urllib.parse import urlsplit
 
 from kohakuterrarium.api.push.devices import PushDevice
 from kohakuterrarium.api.push.items import (
+    CRASHED,
     CUT_OFF,
     GEMS,
     GIVEN,
@@ -28,6 +29,8 @@ WORDS = (
     "allowTool",
     "cutOffBody",
     "cutOffMany",
+    "crashedBody",
+    "crashedMany",
     "completedTitle",
     "completedBody",
     "completedBodySummary",
@@ -101,8 +104,11 @@ def _words_of(item: Item, device: PushDevice, said: str) -> tuple[str, str]:
         word = "givenPearl" if item.how == "pearl" else "givenSession"
         # A device of before has no words for it.
         return _say(device, word, name=name) or name, copy
-    if item.how == CUT_OFF:
-        word = "cutOffMany" if item.more else "cutOffBody"
+    if item.how in (CUT_OFF, CRASHED):
+        one, many = ("cutOffBody", "cutOffMany")
+        if item.how == CRASHED:
+            one, many = ("crashedBody", "crashedMany")
+        word = many if item.more else one
         # A device of before has no words for it.
         text = _say(device, word, target=target, n=str(item.more + 1))
         text = text or _say(device, "waitingBody", target=target)

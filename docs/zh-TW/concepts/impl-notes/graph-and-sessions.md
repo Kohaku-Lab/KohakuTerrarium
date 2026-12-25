@@ -110,7 +110,7 @@ job，輪次彙總與 artifact 檔案。每隻生物的資料以它當時所在�
 執行中的 agent：未結束的輪次、壓縮、子代理執行與附加的 agent 都以新
 id 在新 store 繼續。
 
-新種類的記錄不需要在這裡登記：`state` 的每個鍵、`lifecycle/tables.TABLE_NAMES`
+新種類的記錄不需要在這裡登記：`state` 的每個鍵、`session/store/lifecycle/tables.TABLE_NAMES`
 中其他資料表的每一列，以及 artifact 資料夾中的每個檔案都會複製。鍵的某個 `:` 分段
 是記錄鍵時，它屬於該生物；其他鍵或檔案路徑只補上空缺，因此必須在各工作階段
 之間唯一。只有描述工作階段本身的 `meta` 是按名稱複製的。

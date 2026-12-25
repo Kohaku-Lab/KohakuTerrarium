@@ -130,6 +130,17 @@ def _of_creature(plugin: BudgetPlugin, cost: dict, states: dict) -> Awaitable[No
 
 
 class TestMoney:
+    @pytest.mark.parametrize("outside", [True, False])
+    @pytest.mark.parametrize("limit", [5.0, None])
+    async def test_a_program_of_its_own_is_said_to_be_stopped_only_between_turns(
+        self, outside, limit
+    ):
+        plugin = BudgetPlugin(cost_budget={"hard": limit} if limit else None)
+        host = type("Host", (), {"is_external_creature": outside})()
+        await plugin.on_load(PluginContext(_host_agent=host))
+        found = [gap["what"] for gap in plugin.gaps()]
+        assert found == (["cost_turn"] if outside and limit else [])
+
     @pytest.mark.parametrize(
         ("option", "reminds", "stops"),
         [

@@ -74,7 +74,7 @@ import {
 import { noteDelivery } from "@/features/chat/store/inbound/channelDelivery"
 import { channelRow } from "@/features/chat/store/inbound/channelRow"
 import { roomFor } from "@/features/chat/store/history/held"
-import { continuedRows } from "@/features/chat/store/continuedRows"
+import { continuedRows, withCutAnswer } from "@/features/chat/store/continuedRows"
 import {
   channelMessageId,
   forgetUnsure,
@@ -2563,6 +2563,8 @@ const _chatStoreOptions = {
     savedSubagentUsage: null,
     /** Creatures that left, `{name, prompt, completion, cached, total, cost}`, by the same answer. */
     leftUsage: [],
+    /** Rows by creature that the page showed while this session had another id, see `takeSeen`. */
+    seenByName: {},
     /** @type {Object<string, {name: string, type: string, startedAt: number}>} Running background jobs */
     runningJobs: {},
     /** @type {Object<string, number>} Unread message counts per tab */
@@ -3037,6 +3039,8 @@ const _chatStoreOptions = {
         }
         // Same instance, WS already up: live WS frames stream new events, so
         // only tabs that just changed owner reload history inside syncRoster.
+        // One that waits to be opened again has its session back by now.
+        this._comesBack?.now()
         return
       }
       if (this._instanceId !== instance.id || hostChanged) releaseRoster(this)
@@ -3916,7 +3920,8 @@ const _chatStoreOptions = {
             completion: prev.completion + (evt.completion_tokens || 0),
             total: prev.total + (evt.total_tokens || 0),
             cached: prev.cached + (evt.cached_tokens || 0),
-            lastPrompt: (isTokenEvt && evt.prompt_tokens) || prev.lastPrompt,
+            lastPrompt:
+              (isTokenEvt && (evt.context_tokens || evt.prompt_tokens)) || prev.lastPrompt,
             cost: sumCosts([prev.cost, costIn(evt, evt.total_tokens)]),
           }
         }
@@ -6671,11 +6676,12 @@ const _chatStoreOptions = {
     _setMessages(tab, next) {
       const holds = this.unsavedByTab[tab] ? next?.findLast(isSavingNote) : null
       next = next?.filter((row) => row === holds || !isSavingNote(row))
-      const prev = toRaw(this.messagesByTab[tab])?.map(toRaw)
+      const prev = toRaw(this._seenIn(tab, next))?.map(toRaw)
       if (Array.isArray(prev) && Array.isArray(next)) {
         const byId = new Map()
         for (const m of prev) if (m?.id != null) byId.set(m.id, m)
         const continued = continuedRows(prev, next)
+        if (this.machineAwayAt(tab)) next = withCutAnswer(prev, next, continued)
         for (let i = 0; i < next.length; i++) {
           const fresh = next[i]
           const same = fresh?.id != null ? byId.get(fresh.id) : undefined

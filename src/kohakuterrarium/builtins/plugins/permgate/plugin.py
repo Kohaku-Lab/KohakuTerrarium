@@ -6,22 +6,21 @@ output-event bus. Empty ``gated_tools`` means every non-allowlisted tool.
 
 from copy import deepcopy
 from typing import Any, Callable
-from uuid import uuid4
 
 import kohakuterrarium.builtins.plugins.permgate.asking as asking
 import kohakuterrarium.builtins.plugins.permgate.own_word as own_word
 import kohakuterrarium.builtins.plugins.permgate.refusal as refusal
 import kohakuterrarium.builtins.plugins.permgate.remembered as remembered
-from kohakuterrarium.builtins.plugins.permgate.arguments import (
-    describe_args,
-    shown_args,
+from kohakuterrarium.builtins.plugins.permgate.arguments import shown_args
+from kohakuterrarium.builtins.plugins.permgate.card import (
+    ALLOW,
+    ALWAYS,
+    approval_card,
 )
 from kohakuterrarium.builtins.plugins.permgate.inherit import asks_less, child_options
 from kohakuterrarium.builtins.plugins.permgate.ordered import is_ordered
 from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
-from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.questions.calls import call_key
-from kohakuterrarium.modules.output.questions.deeds import approval_question
 from kohakuterrarium.modules.output.widgets.legacy import nobody_answered
 from kohakuterrarium.modules.plugin.base import (
     BasePlugin,
@@ -38,20 +37,17 @@ from kohakuterrarium.utils.tool_names import (
 
 logger = get_logger(__name__)
 
-_NEVER_ASK = {
-    "id": asking.NEVER_ASK,
-    "label": "Allow everything, never ask again",
-    "description": "no creature asks any more; Settings turns it back on",
-    "style": "secondary",
-}
+
+def _nothing() -> None:
+    """Nobody wants to hear of the answer."""
 
 
-def _only_reads(tool: Any, args: dict | None) -> bool:
+def _only_reads(tool: Any, args: dict | None, context: Any) -> bool:
     """Whether ``tool`` says clearly that a call with ``args`` changes nothing."""
     if args is None or not isinstance(tool, BaseTool):
         return False
     try:
-        return tool.only_reads(args) is True
+        return tool.only_reads(args, context) is True
     except Exception as e:
         logger.warning("A tool cannot tell what its call does", error=str(e))
         return False
@@ -241,7 +237,7 @@ class PermGatePlugin(BasePlugin):
             return False
         if not self._skip_unchanging:
             return True
-        if _only_reads(tool, args):
+        if _only_reads(tool, args, context):
             return False
         return not getattr(known, "changes_nothing", False)
 
@@ -292,7 +288,11 @@ class PermGatePlugin(BasePlugin):
         return questions.take_grant(name, call_key(name, args, cwd), cwd)
 
     async def pre_tool_execute(self, args: dict, **kwargs: Any) -> dict | None:
-        """Gate the tool call on user consent."""
+        """Gate the tool call on user consent.
+
+        ``agreed`` among ``kwargs`` is called when the user said yes to this very call,
+        for whoever runs it and would ask about it too.
+        """
         tool_name = self._asked_name(args, **kwargs)
         if tool_name is None:
             return None
@@ -304,53 +304,24 @@ class PermGatePlugin(BasePlugin):
 
         tool, context = kwargs.get("tool"), kwargs.get("context")
         cwd = str(getattr(context, "working_dir", "") or "")
+        agreed = kwargs.get("agreed") or _nothing
         if self._was_allowed(kwargs.get("tool_name") or tool_name, args, cwd):
+            agreed()
             return None
 
-        subagent = kwargs.get("subagent")
         shown = shown_args(_explained(tool, args, context))
-        asked = {"tool": tool_name, "args": shown, "subagent": subagent}
         always = _allowed_as(tool, tool_name)
-        in_folder = getattr(tool, "runs_in_folder", True)
-        event_id = f"{asking.EVENT_PREFIX}{uuid4().hex[:12]}"
         choice_file = asking.file_for(ctx)
-        event = OutputEvent(
-            type="confirm",
-            interactive=True,
+        event = approval_card(
+            tool_name,
+            shown,
+            always=always,
+            ends_asking=choice_file is not None,
+            cwd=cwd if getattr(tool, "runs_in_folder", True) else "",
+            job_id=str(kwargs.get("job_id") or ""),
+            subagent=kwargs.get("subagent") or "",
             surface=self._surface,
-            id=event_id,
             timeout_s=self._timeout_s,
-            payload={
-                "prompt": approval_question(asked),
-                "detail": describe_args(shown),
-                "tool": tool_name,
-                "always": always,
-                "subagent": subagent or "",
-                "job_id": str(kwargs.get("job_id") or ""),
-                "args": shown,
-                "cwd": cwd if in_folder else "",
-                "truncated": any("size" in arg for arg in shown),
-                "options": [
-                    {
-                        "id": "allow_once",
-                        "label": "Allow once",
-                        "style": "primary",
-                    },
-                    {
-                        "id": "allow_session",
-                        "label": "Always allow",
-                        "description": f"{always}, in this session",
-                        "style": "secondary",
-                    },
-                    {
-                        "id": "deny",
-                        "label": "Deny",
-                        "style": "danger",
-                    },
-                    *([_NEVER_ASK] if choice_file is not None else []),
-                ],
-                "default": "deny",
-            },
         )
 
         try:
@@ -359,7 +330,7 @@ class PermGatePlugin(BasePlugin):
             def still_asks() -> bool:
                 return self._asked_name(args, **kwargs) is not None
 
-            with asking.on_screen(event_id, still_asks, router):
+            with asking.on_screen(event.id, still_asks, router):
                 reply = await ctx.emit_and_wait(event, timeout_s=self._timeout_s)
         except Exception as e:
             # Approval failures are fail-closed so tools never execute implicitly.
@@ -369,15 +340,15 @@ class PermGatePlugin(BasePlugin):
 
         action = reply.action_id
 
-        if action == "allow_session":
+        if action == ALWAYS:
             self._always_allow(always)
             asking.let_through()
-            return None
+            return agreed()
         if action == asking.NEVER_ASK and choice_file is not None:
             asking.never_ask_again(ctx, choice_file)
-            return None
-        if action == "allow_once":
-            return None
+            return agreed()
+        if action == ALLOW:
+            return agreed()
         if action == "__timeout__":
             if not router.attended:
                 raise PluginBlockError(
