@@ -485,20 +485,6 @@ WORDS = {
         "문서",
         "Dokumentation",
     ),
-    "Into this session": (
-        "加入這個工作階段",
-        "加入这个会话",
-        "このセッションに",
-        "이 세션으로",
-        "In diese Sitzung",
-    ),
-    "it goes on in the KT server for that": (
-        "為此它會改在 KT 伺服器裡繼續",
-        "为此它会改在 KT 服务器里继续",
-        "そのためセッションは KT サーバーで続きます",
-        "이를 위해 세션은 KT 서버에서 이어집니다",
-        "dafür geht sie im KT-Server weiter",
-    ),
     "all sessions, and what is left of subscriptions": (
         "所有工作階段，以及訂閱還剩多少",
         "所有会话，以及订阅还剩多少",
@@ -527,19 +513,19 @@ WORDS = {
         "스스로 깨어나 KT를 돌보는 크리처",
         "Kreaturen, die von selbst aufwachen und sich um dein KT kümmern",
     ),
-    "Agents outside KT": (
-        "KT 外面的 agent",
-        "KT 外面的 agent",
-        "KT の外のエージェント",
-        "KT 밖의 에이전트",
-        "Agenten außerhalb von KT",
+    "Claude Code, Codex, agy …": (
+        "Claude Code、Codex、agy…",
+        "Claude Code、Codex、agy…",
+        "Claude Code、Codex、agy など",
+        "Claude Code, Codex, agy 등",
+        "Claude Code, Codex, agy …",
     ),
-    "Claude Code, Codex and others that manage KT": (
-        "Claude Code、Codex 等，由它們管理 KT",
-        "Claude Code、Codex 等，由它们管理 KT",
-        "KT を管理する Claude Code、Codex など",
-        "KT를 관리하는 Claude Code, Codex 등",
-        "Claude Code, Codex und andere, die KT verwalten",
+    "in this team, in this session, or managing KT": (
+        "在這個團隊、進這個工作階段，或管理 KT",
+        "在这个团队、进这个会话，或管理 KT",
+        "このチームで、このセッションで、または KT の管理",
+        "이 팀에서, 이 세션에서, 또는 KT 관리",
+        "in diesem Team, in dieser Sitzung oder als Verwalter von KT",
     ),
     "accounts, phone and remote, screens, updates, security check": (
         "帳號、手機與遠端、螢幕、更新、安全檢查",

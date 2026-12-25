@@ -86,7 +86,7 @@ LOCAL_COMMANDS = [
     {"name": "login", "desc": "sign in to a provider: /login <provider>"},
     {
         "name": "invite",
-        "desc": "agents outside KT (Claude Code, Codex, …): who is here; invite one, take one out",
+        "desc": "connect Claude Code, Codex, agy …: in this team, in this session, or managing KT; who is here",
     },
     {
         "name": "gems",

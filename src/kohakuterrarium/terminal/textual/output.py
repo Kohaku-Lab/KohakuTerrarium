@@ -808,7 +808,7 @@ class TUIOutput(TUIKtUiMixin, BaseOutputModule):
                 total_in += data.get("prompt_tokens", 0)
                 total_out += data.get("completion_tokens", 0)
                 total_cached += data.get("cached_tokens", 0)
-                last_prompt = data.get("prompt_tokens", 0)
+                last_prompt = data.get("context_tokens") or data.get("prompt_tokens", 0)
         if total_in or total_out:
             self._tui.restore_token_usage(
                 total_in, total_out, last_prompt, total_cached

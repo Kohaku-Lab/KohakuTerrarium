@@ -9,10 +9,7 @@
       <p v-if="here || offer.state === 'ready'" role="status" class="m-0 mt-0.5 flex items-start gap-1.5 kt-text-caption leading-5 text-warm-700 dark:text-warm-200" :data-test="`offer-state-${offer.package}`"><span v-if="here" class="i-carbon-checkmark-filled text-sage mt-0.5 shrink-0" aria-hidden="true" />{{ taken ? taken.done : offer.state_text }}</p>
     </div>
     <div class="ml-auto flex items-center gap-1">
-      <template v-if="here">
-        <button v-if="offer.kind === 'program' && !connected" type="button" :class="PRIMARY" :data-test="`offer-connect-${offer.package}`" @click="connectModel()">{{ t("setup.connect") }}</button>
-        <button v-else type="button" :class="LINK" :data-test="`offer-look-${offer.package}`" @click="look">{{ offer.look }}</button>
-      </template>
+      <button v-if="here" type="button" :class="LINK" :data-test="`offer-look-${offer.package}`" @click="look">{{ offer.look }}</button>
       <button v-else type="button" :class="PRIMARY" :disabled="busy" :aria-label="`${offer.button}: ${offer.package}`" :data-test="`offer-take-${offer.package}`" @click="take"><span v-if="busy" class="i-carbon-circle-dash animate-spin" aria-hidden="true" />{{ offer.button }}</button>
       <button v-if="mentioned && !busy" type="button" class="min-h-11 sm:min-h-9 px-2 rounded-lg border-none bg-transparent kt-text-body whitespace-nowrap text-warm-500 hover:text-warm-800 dark:hover:text-warm-100" :data-test="`offer-away-${offer.package}`" @click="$emit('away')">{{ taken ? t("common.close") : offer.away }}</button>
     </div>
@@ -28,7 +25,7 @@ import { ERROR, LINK, PRIMARY } from "@/features/accounts/hosts/fields/styles"
 import ProblemCard from "@/features/setup/screen/attempt/ProblemCard.vue"
 import { errorOf } from "@/features/setup/sessions"
 import { setupAPI } from "@/state/setup/setupApi"
-import { connectModel, setup } from "@/state/setup/state"
+import { openConnect } from "@/state/connect/openConnect"
 import { useAuditStore } from "@/state/audit/audit"
 import { useTabsStore } from "@/state/tabs/tabs"
 import { useCopy } from "@/platform/clipboard/useCopy"
@@ -36,7 +33,8 @@ import { useI18n } from "@/platform/i18n/i18n"
 
 /**
  * One package KT recommends: what one gets, the press that installs it, and what came of
- * that. `mentioned` lets the user put it away, or close it once it is installed.
+ * that. That of a program is installed where the program is connected. `mentioned` lets the
+ * user put it away, or close it once it is installed.
  */
 const props = defineProps({
   offer: { type: Object, required: true },
@@ -53,10 +51,9 @@ const taken = ref(null)
 const problem = ref(null)
 const error = ref("")
 const here = computed(() => Boolean(taken.value) || props.offer.state === "installed")
-// Unknown counts as connected: a view that was not loaded belongs to a KT that was set up.
-const connected = computed(() => setup.view?.connected !== false)
 
 async function take() {
+  if (props.offer.kind === "program") return openConnect("creature", props.offer.program)
   busy.value = true
   problem.value = null
   error.value = ""

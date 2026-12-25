@@ -50,13 +50,25 @@ class Offer:
                 "title": f"{kind}.title",
                 "detail": f"{kind}.detail",
                 "state_text": f"state.{state}",
-                "button": "button.ready" if state == "ready" else "button.missing",
+                "button": f"button.{self._button(state)}",
                 "done": f"done.{done}",
                 "away": "away",
                 "look": "look",
             }.items()
         }
-        return {"package": self.package, "kind": kind, "state": state, **shown}
+        return {
+            "package": self.package,
+            "program": self.program.provider if self.program else "",
+            "kind": kind,
+            "state": state,
+            **shown,
+        }
+
+    def _button(self, state: str) -> str:
+        """A program is connected, which installs its package on the way."""
+        if self.program:
+            return "program"
+        return "ready" if state == "ready" else "missing"
 
 
 STARTER_OFFER = Offer(STARTER)

@@ -55,7 +55,7 @@ KohakuTerrarium 的 `kt` CLI 和 网页界面是同一个引擎的两种界面�
 | `kt history search/index` | 和 `kt search`、`kt embedding` 相同 | ✅ |
 | `kt history rebuild` | 没有：会话必须在各处都关闭 | 🔧 |
 | `kt drive ...` | 打开的会话的 **驱力**；已保存的在 历史 → **查看** → **驱力** | ✅ |
-| `kt link invite/list/remove` | Agent 列表旁的 **+** → **外面的 Agent**，见[共生者](symbionts.md) | ✅ |
+| `kt link add/invite/list/remove` | Agent 列表旁的 **+** → **Claude Code、Codex、agy…**，见[连接 Claude Code、Codex、agy 等](connect-agents.md) | ✅ |
 | `kt gems ...` | 侧边栏的 **Gems**，见 [Gems](gems.md) | ✅ |
 
 ## 包管理（Packages）

@@ -18,6 +18,7 @@ vi.mock("@/platform/ws/serverChanges/useServerChanged", () => ({
 
 import LabOffers from "./LabOffers.vue"
 import { setup } from "@/state/setup/state"
+import { useTabsStore } from "@/state/tabs/tabs"
 
 const names = (lab) =>
   lab
@@ -28,7 +29,7 @@ beforeEach(() => {
   setActivePinia(createPinia())
   changes.length = 0
   setup.view = ownerView({ needed: false, fresh: false, connected: true })
-  const claude = offer("kt-claude-code", { kind: "program" })
+  const claude = offer("kt-claude-code", { kind: "program", program: "claude-code" })
   api.offers.mockResolvedValue({ offers: [offer("kt-biome"), claude] })
 })
 
@@ -51,6 +52,13 @@ it("keeps an installed one to say so, and forgets one that was put away", async 
   }
   expect(api.putAway.mock.calls).toEqual([["kt-claude-code"]])
   expect(lab.find('[data-test="lab-offers"]').exists()).toBe(false)
+})
+
+it("leads from a program to the one place where it is connected", async () => {
+  const lab = mount(LabOffers)
+  await flushPromises()
+  await lab.find('[data-test="offer-take-kt-claude-code"]').trigger("click")
+  expect(useTabsStore().byId.symbiont).toMatchObject({ start: "creature", program: "claude-code" })
 })
 
 it("waits until the first run is over", async () => {

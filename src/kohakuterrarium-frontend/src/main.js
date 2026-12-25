@@ -23,6 +23,7 @@ import { tabKindRegistry } from "@/state/tabs/tabKindRegistry"
 import { useThemeStore } from "@/platform/prefs/theme"
 import { registerViewWidgetRenderer } from "@/features/chat/widgets/view/register"
 import { registerBuiltinTabKinds } from "@/features/shell/macro/registerBuiltins"
+import { registerConnect } from "@/features/connect/register"
 import { registerSetupSection } from "@/features/setup/section"
 import { loadFirstScreen } from "@/features/shell/macro/lazyParts"
 import { beginSidebar } from "@/state/sessions/sidebarStart"
@@ -76,6 +77,7 @@ async function bootstrap() {
   const popoutScope = popoutScopeFromSearch(location.search)
   const secondary = Boolean(overlayKey || popoutScope)
   registerBuiltinTabKinds()
+  registerConnect()
   registerSetupSection()
   // The tab this window opens on starts loading now, not once the shell is up.
   const opening = secondary

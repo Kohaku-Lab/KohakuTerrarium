@@ -125,7 +125,7 @@ These work in every session, also in one that runs in ktui itself:
 | `/gems` | Your [Gems](gems.md): set one up, talk to it, its diary and list, wake it or let it rest, its settings and chat apps. |
 | `/pearls` | The [pearls](canvas.md) of every session, found by name, text or creature: read one, its versions, copy, delete. |
 | `/studio` | [Creatures of your own](raising-creatures.md): raise one, change one by talking, try it, start it, give it a login or a key it needs, make one of the creature you talk with. |
-| `/invite` | Agents from outside KT, in a session or managing the whole KT ([Symbionts](symbionts.md)): what each did last; write to one, take one out, invite one. |
+| `/invite` | Connect [Claude Code, Codex, agy and others](connect-agents.md): in this team, in this session, or managing the whole KT. Also who came in from outside ([Symbionts](symbionts.md)) and what each did last; write to one, take one out. |
 | `/sessions` | The saved sessions: rename, pin, hide, delete one, or go on with it. |
 | `/usage` | What all sessions used and cost, by day, model and session, and what is left of subscriptions. |
 | `/space` | What sessions take on the disk, and the files that may go. |
@@ -180,7 +180,7 @@ On the Graph page, the arrow keys move over the creatures, the channels and wher
 | `d`, `g` | The creature [becomes two](become-two.md); one that came out of another gives back what it learned and leaves. |
 | `e` | Change the channel and when its messages are read; on a crossing, when this creature reads them there; on a creature, how many it may spawn. |
 | `x` | Remove the creature or the channel. |
-| `i` | Invite an agent from outside KT, a [Symbiont](symbionts.md). |
+| `i` | Connect [Claude Code, Codex, agy and others](connect-agents.md): as a creature of this team, into the session, or to manage KT. |
 | `u` | Undo the last change to a channel or to who sends or listens. |
 
 ### On several machines

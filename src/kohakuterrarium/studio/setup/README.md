@@ -21,6 +21,7 @@ async for event in flow.connect(ConnectRequest("key", key=typed), "zh-TW").event
 | `detect/` | what is on this computer |
 | `connect/` | one attempt: find the place that answers (`locate`), reach, ask, save; `look` checks a saved provider without asking a model |
 | `programs.py` | programs with their own login, through a package |
+| `as_creature.py` | Claude Code, Codex and Antigravity as creatures of a team: their state, and what a creature of one is started with |
 | `problems.py` | a failure as title, cause and actions |
 | `llm/profiles/companies.py` | names, key pages, known key shapes |
 | `memory.py` | a local model that fits this computer |

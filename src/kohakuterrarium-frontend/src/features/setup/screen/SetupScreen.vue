@@ -21,6 +21,16 @@
       <LessonList v-if="showing" @pick="lead" />
       <SourceList v-if="view.searched" :view="view" :searching="searching" @pick="pick" @search="search">
         <template #first><StarterCard v-if="view.starter" :offer="view.starter" :again="again" /></template>
+        <template #subscriptions>
+          <button type="button" class="w-full min-h-14 px-4 py-3 flex items-start gap-3 border-none bg-transparent text-left hover:bg-warm-200/60 dark:hover:bg-warm-800/60" data-test="setup-programs" @click="openConnect()">
+            <span class="i-carbon-partnership mt-0.5 shrink-0 kt-text-title text-iolite" aria-hidden="true" />
+            <span class="flex-1 min-w-0">
+              <span class="block kt-text-body font-medium text-warm-800 dark:text-warm-100">{{ t("programs.title") }}</span>
+              <span class="block kt-text-caption leading-5 text-warm-500">{{ t("programs.about") }}</span>
+            </span>
+            <span class="i-carbon-chevron-right mt-1 shrink-0 text-warm-400" aria-hidden="true" />
+          </button>
+        </template>
         <LessonsCard v-if="!view.lessons_over && !toGem" v-bind="lessons" @begin="tutorial({ demo: !view.connected })" />
       </SourceList>
       <template v-else>
@@ -54,6 +64,7 @@
 import { computed, nextTick, onBeforeUnmount } from "vue"
 
 import { ERROR, LINK, PRIMARY } from "@/features/accounts/hosts/fields/styles"
+import { openConnect } from "@/state/connect/openConnect"
 import AttemptCard from "@/features/setup/screen/attempt/AttemptCard.vue"
 import ChoiceList from "@/features/setup/screen/ChoiceList.vue"
 import GuestCard from "@/features/setup/screen/GuestCard.vue"

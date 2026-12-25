@@ -231,13 +231,15 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `POST /api/setup/code` | 交出登入頁面顯示的代碼：`{attempt, code}`。 |
 | `POST /api/setup/approvals` | 生物改東西之前是否先詢問：`{choice}` 為 `ask` 或 `free`。`free` 對正在執行的生物也生效。 |
 | `POST /api/setup/start` | 準備第一隻生物：`{choice}` 為 `ready` 或 `own`；不填就用設定時連接的那隻。回傳 `{creature, folder, message}`。 |
-| `GET /api/setup/offers` | `{offers}`：KT 推薦、這裡還沒裝、在這台主機上用得到，而且這位使用者沒有收起的套件，每個是 `{package, kind, state, title, detail, button, ...}`。`kind` 是 `starter` 或 `program`；`state` 是 `missing`，套件隨 KT 附上時是 `ready`。 |
+| `GET /api/setup/offers` | `{offers}`：KT 推薦、這裡還沒裝、在這台主機上用得到，而且這位使用者沒有收起的套件，每個是 `{package, program, kind, state, title, detail, button, ...}`。`kind` 是 `starter` 或 `program`，`program` 這時是它在 `/api/programs` 的 id；`state` 是 `missing`，套件隨 KT 附上時是 `ready`。 |
 | `POST /api/setup/offers/{package}` | 安裝其中一個：`{offer, problem}`，其中一個是 null。 |
 | `DELETE /api/setup/offers/{package}` | 不再向這位使用者提起它。 |
 | `GET /api/setup/tutorial` | 練習用的工作階段與目前這一課：`{available, session_id, creature_id, demo, lesson, after, texts}`。 |
 | `POST /api/setup/tutorial` | 教學的一步：`{action, demo?, lesson?}`。`start` 開啟練習的工作階段，`act` 做這一課的動作，`done` 標記 `lesson` 完成，`next` 到下一課，`leave` 結束（之後開始下一個工作階段時，練習的工作階段會結束，那次回應裡的 `put_away` 是它的 id；重新啟動後也不會再回來，但留在歷史裡），`remove` 刪除練習資料夾。回傳同樣的內容；`act` 之後 `todo` 是 `{session_id, send, open, card}`：要送給生物的訊息，或要顯示的東西，`card` 為 `{title, lines}`。 |
 | `POST /api/setup/answered` | 第一個問題已得到回答。 |
 | `POST /api/setup/dismiss`、`POST /api/setup/reopen` | 停止或重新提供設定。 |
+| `GET /api/programs` | 可以當生物的 Claude Code、Codex 和 Antigravity，每個是 `{id, name, detail, about, usable, asks_sign_in, installs, package, page, command, terms, button}`：在不在那台機器上、有沒有登入。查詢參數：`lang`、`node`（一台已連接的機器）。 |
+| `POST /api/programs/{program}/prepare` | 缺少套件時安裝，檢查程式，並回傳啟動它的生物所需的 `{creature, models: [{id, name}], model}`；要使用者先做的事以 `{problem}` 回傳，和首次設定相同。`program` 是 `claude-code`、`codex` 或 `agy`。不會問任何模型。查詢參數：`lang`、`node`。 |
 | `POST /api/setup/withdraw` | 不再使用另一個程式的登入：`{source}`。 |
 | `GET /api/lessons` | 使用者看過哪些頁面示範：`{new, way, seen}`。`new`：KT 第一次詢問時，他還沒有已儲存的工作階段。`way`：他想先要什麼，`creature`、`gem` 或空字串。`seen`：示範的 id。 |
 | `POST /api/lessons/way` | 使用者想先要什麼：`{way}`。 |
@@ -1402,6 +1404,7 @@ Request / response 用到的 Pydantic 模型。
 | `name` | str | 是 | |
 | `config_path` | str \| None | 否 | |
 | `config_yaml` | str \| None | 否 | 設定本身。 |
+| `llm` | str | 否 | `""`。不用設定裡的模型，改用 `provider/name`。 |
 | `listen_channels` | list[str] | 否 | `[]` |
 | `send_channels` | list[str] | 否 | `[]` |
 | `watched` | bool | 否 | `false`。有人看著這個工作階段，可以被詢問。 |

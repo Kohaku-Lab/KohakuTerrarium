@@ -337,10 +337,10 @@ KEYS = (
     ),
     Key(
         "i",
-        "invite an agent outside KT; who was invited",
+        "connect Claude Code, Codex, agy …; who is here",
         GRAPH,
         (("i", "graph_invite"),),
-        _can("invite", "invite agent"),
+        _can("invite", "connect agent"),
         page="graph",
     ),
     Key(

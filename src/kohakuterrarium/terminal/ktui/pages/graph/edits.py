@@ -44,6 +44,7 @@ class Change:
     reverse: Callable[[], Awaitable[Any]]
 
 
+Ask = Callable[["KtuiShell"], Awaitable[adding.Wanted | None]]
 OPEN, CLOSED = "open", "closed"
 # the channel for a graph that has none
 TEAM = "team"
@@ -289,13 +290,15 @@ class GraphEdit:
 
     # -- creatures ------------------------------------------------------
 
-    async def add_creature(self) -> None:
+    async def add_creature(self, ask: Ask = adding.ask) -> str:
+        """Adds what ``ask`` learned from the user; its name, empty when they left."""
         shell = self.shell
-        if (wanted := await adding.ask(shell)) is None:
-            return
+        if (wanted := await ask(shell)) is None:
+            return ""
         channel = await self._way_in() if wanted.machine else ""
         name = await adding.start(shell, wanted, self._graph.graph_id, channel)
         shell.app.notify(say("added {name}", name=name), "success")
+        return name
 
     async def _way_in(self) -> str:
         """The channel by which a creature of another machine joins: the first one of the
