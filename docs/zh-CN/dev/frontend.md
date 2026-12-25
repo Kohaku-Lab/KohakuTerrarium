@@ -72,7 +72,7 @@ src/kohakuterrarium-frontend/src/
 `provideSessionV2` 把会话的 context (`features/session/model/sessionContext.js`) 交给每个部分：instance、当前页面，以及打开
 小工具或侧边视图的函数。
 
-## 对话只有一个栏位组件
+## 对话栏只有一个组件
 
 所有显示对话的地方都用 `features/chat/column/ChatTranscript.vue` 画消息，旁边的 `useConversation.js` 负责加载消息、较早的页面和记录的
 细节。消息的显示、加载或滚动要修，只在这里修一次。
@@ -113,7 +113,8 @@ id 来存。
 - 和名称相同的提示文字不会再读一次，由同一个文件处理。
 - `platform/announce/say.js` 的 `say(text)` 会排队等候，`{ urgent: true }` 会打断：只用在问题、批准和拒绝。
 - 进行中的回答按整段说出，长段落分成句子，代码和表格一次说完（`features/session/chat/spokenPieces.js`）。一直没有内容时，
-  偶尔会说仍在进行。
+  偶尔会说仍在进行，但回合在等用户时不说。
+- 提问的卡片是一个组，名称是问题本身加上回答在等什么，这样走到第一个按钮时两者都听得到。
 - 阅读器对按钮只读名称，所以控件里不放别的控件。整行都能按的行，第一个子元素是盖住整行的
   `RowButton`（`design/`），行里其他按钮和它并排。
 - 方向键在页面里另有用途的地方，取得焦点的是放在 `application` 里的 `toolbar`（关系图就是）：Orca 在 `application` 里面会把

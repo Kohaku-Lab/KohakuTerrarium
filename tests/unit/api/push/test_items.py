@@ -66,10 +66,11 @@ def test_everything_that_waits_is_told_once_and_rows_that_were_not_read_are_uncl
         ],
     )
     dormant = _row(id="t", is_live=False, questions=[{"id": "q3", "creature": "bo"}])
-    away = _row(id="a", is_live=False, is_away=True)
+    asked = {"id": "q4", "creature": "cat", "wait": True, "away_at": "desk"}
+    away = _row(id="a", is_live=False, is_away=True, questions=[asked])
     read = read_items([waiting, dormant, away, _row(id="u")], {"t": ASKED})
-    assert set(read.items) == {"q1", "q2", f"drive:d@{LATER}", "q3"}
-    assert read.unclear == {"u", "a"} and read.asked == {"t": ASKED}
+    assert set(read.items) == {"q1", "q2", f"drive:d@{LATER}", "q3", "q4"}
+    assert read.unclear == {"u"} and read.asked == {"t": ASKED}
 
 
 def _gem(*results: tuple[str, float]) -> list[dict]:

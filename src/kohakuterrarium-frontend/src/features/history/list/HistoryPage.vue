@@ -15,7 +15,7 @@
         <button type="button" :class="GHOST" data-test="history-import" @click="importFile()">
           <span class="i-carbon-document-import" /><span class="history-word">{{ t("history.openFile") }}</span>
         </button>
-        <button type="button" :class="[GHOST, choosing ? '!border-iolite !text-iolite' : '']" :aria-pressed="choosing" data-test="history-choose" @click="choosing = !choosing">
+        <button type="button" :class="[GHOST, choosing ? '!border-iolite !text-iolite' : '']" :aria-pressed="choosing" data-control="history.choose" data-test="history-choose" @click="choosing = !choosing">
           <span class="i-carbon-checkbox-checked" /><span class="history-word">{{ t("history.choose") }}</span>
         </button>
         <button type="button" :class="GHOST" :disabled="loading" :title="t('lab.history.refresh')" data-test="history-refresh" @click="fetchSessions(true)"><span class="i-carbon-renew" :class="loading ? 'animate-spin' : ''" /></button>
@@ -45,7 +45,7 @@
         <button type="button" :class="[GHOST, grouped ? '!border-iolite !text-iolite' : '']" :aria-pressed="grouped" data-test="history-group" @click="grouped = !grouped">
           <span class="i-carbon-folders" /><span class="history-word">{{ t("lab.history.groupByProject") }}</span>
         </button>
-        <button v-if="!filtered && (away || showAway)" type="button" :class="[GHOST, showAway ? '!border-iolite !text-iolite' : '']" :aria-pressed="showAway" :title="t(showAway ? 'marks.stopShowing' : 'marks.show')" data-test="history-show-hidden" @click="showAway = !showAway">
+        <button v-if="!filtered && (away || showAway)" type="button" :class="[GHOST, showAway ? '!border-iolite !text-iolite' : '']" :aria-pressed="showAway" :title="t(showAway ? 'marks.stopShowing' : 'marks.show')" data-control="history.hidden" data-test="history-show-hidden" @click="showAway = !showAway">
           <span :class="showAway ? 'i-carbon-view' : 'i-carbon-view-off'" /><span v-if="!showAway" class="kt-text-caption tabular-nums">{{ away }}</span>
         </button>
       </div>
