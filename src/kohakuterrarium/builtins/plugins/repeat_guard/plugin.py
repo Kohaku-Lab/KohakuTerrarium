@@ -55,6 +55,7 @@ class RepeatGuardPlugin(BasePlugin):
     """Blocks a call that keeps failing and ends a turn that repeats refused calls."""
 
     name = "repeat_guard"
+    listed = False
     description = (
         "Stops a tool call that keeps failing the same way with the same arguments, "
         "and ends a turn that keeps repeating a refused call."

@@ -87,6 +87,10 @@ export const pearlsAPI = {
   async savedAs(scope) {
     return (await api.get(`${base(scope)}/saved-as`)).data
   },
+  /** What a copy brings from outside the working folder, by name. */
+  async lookBeforeGiving(scope) {
+    return (await api.get(`${saved(scope)}/give`, { timeout: 0 })).data.outside
+  },
   /** Give the person called `to` a copy of the newest version; answers `{to, left, pictures}`. */
   async give(scope, to) {
     return (await api.post(`${saved(scope)}/give`, { to }, { timeout: 0 })).data

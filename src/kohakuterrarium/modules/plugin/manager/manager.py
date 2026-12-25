@@ -24,6 +24,7 @@ from kohakuterrarium.modules.plugin.dispatch import (
 )
 from kohakuterrarium.modules.plugin.calls import CallEnd, StopTurn
 from kohakuterrarium.modules.plugin.docs import PluginDocsMixin
+from kohakuterrarium.modules.plugin.listing import SAID, place_in_lists
 from kohakuterrarium.modules.plugin.manager.commands import (
     PluginCommandRefreshMixin,
 )
@@ -255,9 +256,7 @@ class PluginManager(
             "enabled": getattr(plugin, "name", "") not in self._disabled,
             "description": getattr(plugin, "description", ""),
             "description_i18n": getattr(plugin, "description_i18n", {}),
-            "group": getattr(plugin, "group", ""),
-            "group_order": getattr(plugin, "group_order", 0),
-            "settings_at": getattr(plugin, "settings_at", ""),
+            **place_in_lists({key: getattr(plugin, key, None) for key in SAID}),
         }
 
     def get_plugin(self, name: str) -> "BasePlugin | None":
