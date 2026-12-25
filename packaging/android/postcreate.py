@@ -238,9 +238,6 @@ _ANDROID_DROP_PACKAGES: tuple[str, ...] = (
     # ``read_pdf`` tool consumers already lazy-import → absence is
     # a graceful tool-unavailable error, not a boot crash.
     "pymupdf",
-    # Sounds and videos.  Native FFmpeg; no Chaquopy wheel.  Without it KT
-    # plays WAV and MP3 as they are and names every other recording.
-    "av",
     # gitpython itself is pure-Python and installs fine, but it
     # shells out to the system ``git`` binary which Android
     # doesn't ship.  Currently unused in our source; keeping out

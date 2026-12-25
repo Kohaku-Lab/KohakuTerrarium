@@ -1493,8 +1493,9 @@ From the server:
   with `activity_type: "session_info"` for each creature: model, context size,
   tokens, `capabilities`, what waits, and `given`: what the model gets of files: `pictures`
   (whether it sees them), `sound`, `video` (whether it gets the recording itself), `frames`
-  (whether it gets pictures from a video), `converts` (whether more than WAV and MP3 can be
-  opened), `whole_text`, `lines`, `line_chars` (up to so many bytes,
+  (whether it gets pictures from a video), `converts` (whether every kind of recording can be
+  opened; else `formats`, `played_bytes`: the sounds beside WAV and MP3 that it gets as they are, up to
+  that size, and `converter_mb`: what to download for the rest, 0 where there is nothing), `whole_text`, `lines`, `line_chars` (up to so many bytes,
   lines and characters in a line it gets all of a text) and
   `read_bytes` (above it only the place of a file is told).
 - `user_input`: a message, also of another client. `input_queued`: it waits

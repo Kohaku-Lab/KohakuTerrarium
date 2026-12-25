@@ -14,6 +14,7 @@ from kohakuterrarium.testing.llm import ScriptedLLM
 
 DATA = base64.b64encode(b"RIFFsound").decode("ascii")
 URL = f"data:audio/wav;base64,{DATA}"
+GOOGLE_HEARS = {f"audio/{name}" for name in ("aac", "aiff", "flac", "m4a", "ogg")}
 PIXEL = "data:image/jpeg;base64,/9j/"
 
 
@@ -72,7 +73,13 @@ def test_the_responses_api_gets_a_sound_as_a_data_url():
             {},
             {"audio"},
         ),
-        ("https://openrouter.ai/api/v1", "google/x", {}, {"audio", "video"}),
+        (
+            "https://openrouter.ai/api/v1",
+            "google/x",
+            {},
+            {"audio", "video", *GOOGLE_HEARS},
+        ),
+        ("https://openrouter.ai/api/v1", "openai/x", {}, {"audio", "video"}),
         ("http://127.0.0.1:8080/v1", "own", {}, {"audio", "video"}),
     ],
 )

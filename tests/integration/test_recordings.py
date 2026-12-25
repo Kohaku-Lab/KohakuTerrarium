@@ -16,8 +16,9 @@ from fastapi.testclient import TestClient
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.testing.llm_seam import real_llm_providers
+from tests.helpers.converter import nothing_opens
 from tests.helpers.fake_model_server import Answer, fake_model_server
-from tests.helpers.recordings import film, tone
+from tests.helpers.recordings import film, sounding, tone
 from tests.helpers.waiting import wait_until_sync
 
 pytest.importorskip("av")
@@ -203,3 +204,83 @@ def test_each_model_gets_of_a_recording_what_it_takes(client, tmp_path):
         rescued = ask(said, *shorter)
         assert len(_parts(rescued, "input_audio")) == 1
         assert not _parts(rescued, "file")
+
+
+def test_a_computer_without_a_converter_gets_one_when_asked(
+    client, tmp_path, monkeypatch
+):
+    """The user gives a voice message, is told that nothing here opens it, presses the one
+    button for that, and the creature hears it without being given it again."""
+    voice = sounding(tmp_path / "voice.opus", "libopus")
+    media = "/api/settings/media"
+
+    def settled() -> dict:
+        wait_until_sync(lambda: client.get(media).json()["status"] != "setting_up")
+        return client.get(media).json()
+
+    with fake_model_server() as service, nothing_opens(monkeypatch) as index:
+        backend = {"name": "acme", "backend_type": "openai"}
+        backend["base_url"] = service.base_url
+        _posted(client, "/api/settings/backends", backend)
+        _posted(client, "/api/settings/keys", {"provider": "acme", "key": "k"})
+        row = {"name": "hears", "model": "hears", "provider": "acme"}
+        row |= {"takes": MODELS["hears"], "max_context": 128_000}
+        _posted(client, "/api/settings/profiles", row)
+        client.put("/api/settings/session-summary", json={"source": "off"})
+        path = {"config_path": str(_ear(tmp_path)), "name": "ear"}
+        made = _posted(client, "/api/sessions/active/agents", path)
+        ear = f"/api/sessions/{made['session_id']}/creatures/{made['agent_id']}"
+
+        def ask(*said: dict) -> dict:
+            service.script.append(Answer("Yes."))
+            _posted(client, f"{ear}/chat", {"content": list(said)})
+            return service.chats[-1]
+
+        def needs() -> list[dict]:
+            history = client.get(f"{ear}/history").json()["events"]
+            return [one for one in history if one.get("kind") == "needs_converter"]
+
+        def given(path: Path, mime: str) -> dict:
+            data = base64.b64encode(path.read_bytes()).decode("ascii")
+            file = {"name": path.name, "mime": mime, "data_base64": data}
+            return {"type": "file", "file": file}
+
+        # What the service takes as it is needs nothing: it is the very file.
+        note = tmp_path / "note.wav"
+        note.write_bytes(tone(3))
+        listen = {"type": "text", "text": "Listen."}
+        (part,) = _parts(ask(listen, given(note, "audio/wav")), "input_audio")
+        assert base64.b64decode(part["input_audio"]["data"]) == note.read_bytes()
+        assert not needs()
+
+        # The rest is told: to the model what it lacks, to the user once what to do.
+        deaf = ask(listen, given(voice, "audio/ogg"))
+        assert len(_parts(deaf, "input_audio")) == 1
+        assert "3.00 s" in _told(deaf)
+        ask(listen)
+        (told,) = needs()
+        assert told["names"] == ["voice.opus"] and told["size_mb"] == 28
+        # It belongs to that answer: another version of it does not show the note.
+        assert (told["turn_index"], told["branch_id"]) == (told["turn"], 1)
+        assert client.get(media).json()["status"] == "can_set_up"
+
+        # The line breaks, and the next press gets it. An open page hears of it.
+        index.is_up = False
+        _posted(client, f"{media}/set-up")
+        assert settled()["fault"]
+        index.is_up = True
+        with client.websocket_connect(f"/ws{ear.removeprefix('/api')}/chat") as page:
+            assert page.receive_json()["given"]["converts"] is False
+            _posted(client, f"{media}/set-up")
+            while (now := page.receive_json()).get("activity_type") != "session_info":
+                pass
+            assert now["given"]["converts"]
+        now = settled()
+        assert (now["status"], now["uses"], now["fault"]) == ("ready", "fetched", "")
+        heard = ask(listen)
+        assert len(_parts(heard, "input_audio")) == 2 and "LUFS" in _told(heard)
+
+        # Deleted again, what was heard once is not taken from the conversation.
+        assert client.delete(f"{media}/converter").json()["status"] == "can_set_up"
+        assert _parts(ask(listen), "input_audio") == _parts(heard, "input_audio")
+        assert len(needs()) == 1

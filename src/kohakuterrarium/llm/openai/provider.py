@@ -97,6 +97,10 @@ logger = get_logger(__name__)
 OPENAI_BASE_URL = "https://api.openai.com/v1"
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 
+_GOOGLE_SOUNDS = frozenset(
+    f"{SOUND}/{name}" for name in ("aac", "aiff", "flac", "m4a", "ogg")
+)
+
 
 class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
     """OpenAI-compatible provider with retries, tools, caching, and reasoning echo."""
@@ -207,7 +211,12 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
             # The models from GPT-6 on hear only through the Responses API.
             hears = not self.config.model.startswith("gpt-6")
             return frozenset({SOUND}) if hears else frozenset()
-        return frozenset({SOUND}) if self.api_dialect == "gemini" else PLAYED
+        if self.api_dialect == "gemini":
+            return frozenset({SOUND})
+        # OpenRouter passes any format on, and Google's models take these.
+        google = self.config.model.startswith("google/")
+        takes_more = google and "openrouter.ai" in self.base_url.lower()
+        return PLAYED | _GOOGLE_SOUNDS if takes_more else PLAYED
 
     def _new_client(self) -> Any:
         """Build an SDK client for the current key and endpoint."""

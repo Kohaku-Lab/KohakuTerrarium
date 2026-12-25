@@ -86,8 +86,6 @@ dependencies = [
     # consumers lazy-import so absence degrades gracefully).
     # 2.x adds onnxruntime, networkx and a layout model that KT does not use.
     "pymupdf>=1.24.3,<2",
-    # Opens sounds and videos; stripped on Android, where only WAV and MP3 are played.
-    "av>=14.0.0",
     # >=11 floor for Chaquopy (Android) compat; the Image API we use is stable.
     "Pillow>=11.0.0",
     # MCP 2.x removed APIs used by the current client integration.
@@ -164,6 +162,12 @@ browser-use = [
     "playwright>=1.64",
 ]
 
+# Opens every kind of sound and video. It holds FFmpeg with GPL parts, so nothing that is
+# packaged includes it: KT downloads it when the user asks for it.
+media = [
+    "av>=14.2.0",
+]
+
 # The program beside a creature's Linux screen. The Docker desktop brings its own.
 computer-use = [
     "python-xlib>=0.33",
@@ -198,6 +202,7 @@ dev = [
     "psutil>=5.9",
     "keyring>=25.0.0",
     "python-xlib>=0.33",
+    "av>=14.2.0",
     "markdown-it-py>=3.0.0",
     # Starlette 1.2+ uses HTTPX2 for TestClient and deprecates the HTTPX fallback.
     "httpx2>=2.0.0",

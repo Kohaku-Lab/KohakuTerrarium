@@ -52,6 +52,7 @@ NOT_GIVEN = {
     "sound": "{name}: this model does not hear; it gets the name, place, length and loudness",
     "frames": "{name}: this model does not watch videos; it gets pictures from it",
     "video": "{name}: this model does not watch videos; it gets the name, place and length",
+    "converter": "{name}: this computer has nothing yet that opens it; alt+g downloads that",
     "pages": "{name}: of a long PDF the creature reads the pages it needs",
     "rest": "{name}: the creature gets the beginning and reads on where it needs to",
     "content": "{name}: the creature gets its name and place and opens what it needs",
@@ -416,6 +417,8 @@ class ComposerHelper:
         except OSError:
             return
         if missing:
+            entry.view.usage.lacks_converter |= missing == "converter"
+            self.shell.keys.refresh()
             said = say(NOT_GIVEN[missing], name=path.name)
             self.shell.app.notify(said, "info")
 

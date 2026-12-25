@@ -80,6 +80,7 @@ than 15 minutes.
 | `alt+v` | Attach the picture or files on the clipboard. `/attach <path>` attaches a file or a folder. An image dropped on the terminal, or its path pasted, is attached too. See [Give a creature files](giving-files.md). |
 | `ctrl+g` | Write the message in `$EDITOR`. |
 | `alt+t`, `alt+x` | While the service of a model does not answer: ask it now, or stop trying. |
+| `alt+g` | Download what [opens every kind of sound and video](giving-files.md#sound-and-video), where the creature runs. |
 | `esc` | One step back: close, leave a page, clear the draft. |
 | `esc` `esc` | Stop what runs last: the creature you see, or your `!` command. |
 | `ctrl+l` | Draw the screen again. |

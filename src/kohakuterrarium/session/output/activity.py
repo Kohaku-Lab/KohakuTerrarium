@@ -21,6 +21,7 @@ from kohakuterrarium.modules.output.router.turn import (
 )
 from kohakuterrarium.session.file_note import (
     FILE_NOTE,
+    NEEDS_CONVERTER,
     PICTURE_LEFT_OUT,
     SAVED_AGAIN,
 )
@@ -94,7 +95,7 @@ class SessionActivityMixin:
     def _handle_file_note(self, name: str, detail: str, metadata: dict) -> None:
         if not metadata.get("recorded"):
             note = metadata["note"]
-            in_turn = note.get("kind") == PICTURE_LEFT_OUT
+            in_turn = note.get("kind") in (PICTURE_LEFT_OUT, NEEDS_CONVERTER)
             self._record(FILE_NOTE, note, in_turn=in_turn)
 
     def _skip_activity(self, name: str, detail: str, metadata: dict) -> None:

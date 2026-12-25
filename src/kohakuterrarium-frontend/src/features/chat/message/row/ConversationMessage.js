@@ -61,7 +61,7 @@ export default defineComponent({
     bare: { type: Boolean, default: false },
   },
   emits: ["reply", "widget-message", "widget-state"],
-  setup(props, { emit }) {
+  setup(props, { emit, slots }) {
     const t = useSharedT()
     const locale = useSharedLocale()
     const compactExpanded = ref(false)
@@ -318,6 +318,8 @@ export default defineComponent({
           message.note.file
             ? h("div", [`${t("chat.fileNote.file")} `, h("code", message.note.file)])
             : null,
+          // What the user can do about it, from a host that offers that.
+          slots.note?.(),
         ])
       } else if (role === "compact") {
         const hasSummary = Boolean(message.summary)

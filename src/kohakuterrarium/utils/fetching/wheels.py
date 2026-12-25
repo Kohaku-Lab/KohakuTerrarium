@@ -1,7 +1,10 @@
 """Get packages of the Python index in fixed versions."""
 
 import asyncio
+import platform
 import shutil
+import sys
+import sysconfig
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -20,6 +23,22 @@ run_pip = deferred("kohakuterrarium.utils.outside.running:run_pip")
 FILES = "https://files.pythonhosted.org/packages/"
 _MB = 1_000_000
 _ONE_WHEEL = ("--no-deps", "--only-binary", ":all:", "--require-hashes")
+_SYSTEMS = {"win32": "win", "darwin": "mac", "linux": "linux"}
+_MACHINES = {"amd64": "amd64", "x86_64": "amd64", "arm64": "arm64", "aarch64": "arm64"}
+# A Python without its global lock takes wheels of its own.
+_FREE = "t" if sysconfig.get_config_var("Py_GIL_DISABLED") else ""
+PYTHON = f"cp{sys.version_info[0]}{sys.version_info[1]}{_FREE}"
+
+
+def system() -> str:
+    """This system as the tables of files name it, empty where there are no files for it."""
+    if hasattr(sys, "getandroidapilevel"):
+        return ""
+    if sys.platform == "linux" and platform.libc_ver()[0] != "glibc":
+        return ""
+    kind = _SYSTEMS.get(sys.platform)
+    machine = _MACHINES.get(platform.machine().lower())
+    return f"{kind}-{machine}" if kind and machine else ""
 
 
 @dataclass(frozen=True)
