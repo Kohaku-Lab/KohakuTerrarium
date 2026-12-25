@@ -7,7 +7,7 @@ from kohakuterrarium.core.tools.switch import (
     agent_tool_inventory as agent_tool_inventory,
 )
 from kohakuterrarium.core.agent.tools.gate import prompt_is_stale
-from kohakuterrarium.core.agent.history.settings import keep_setting
+from kohakuterrarium.core.agent.left_out import keep_options
 from kohakuterrarium.core.agent.missing_keys import saved_options
 from kohakuterrarium.modules.tool.runtime_options import validate_tool_options
 from kohakuterrarium.utils.logging import get_logger
@@ -223,7 +223,7 @@ class ToolOptions:
                     return {}
                 raw = raw if isinstance(raw, dict) else {}
             if isinstance(raw, dict):
-                return saved_options(self._agent, raw)
+                return saved_options(self._agent, TOOL_OPTIONS_STATE_SUFFIX, raw)
         session = getattr(self._agent, "session", None)
         extra = getattr(session, "extra", None) if session is not None else None
         raw = extra.get(TOOL_OPTIONS_STATE_SUFFIX) if isinstance(extra, dict) else None
@@ -233,7 +233,7 @@ class ToolOptions:
         persisted = {**self._pending_values, **self._values}
         store = getattr(self._agent, "session_store", None)
         if store is not None:
-            keep_setting(store, self._state_key(), dict(persisted))
+            keep_options(self._agent, store, self._state_key(), dict(persisted))
         session = getattr(self._agent, "session", None)
         extra = getattr(session, "extra", None) if session is not None else None
         if isinstance(extra, dict):

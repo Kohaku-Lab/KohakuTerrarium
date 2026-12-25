@@ -200,6 +200,11 @@ class AppOutputMixin:
         self.committer.text(f"[yellow]◷ {escape(outage_line(told))}[/yellow]")
         self._invalidate()
 
+    def on_service_silence(self, told: list[dict[str, Any]]) -> None:
+        """Say in the live region which requests a service has not begun to answer."""
+        self.live_region.show_silence(told)
+        self._invalidate()
+
     def on_interrupt_notice(self, detail: str = "") -> None:
         """Commit an 'interrupted' notice to scrollback."""
         self._flush_assistant_message()

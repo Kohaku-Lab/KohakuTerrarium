@@ -13,6 +13,7 @@
         <PartWords :part="part" />
       </button>
       <PartChange v-if="changes.has(part.id)" :id="part.id" class="px-4 pb-3" :before="before.find((one) => one.id === part.id)" :now="part" :texts="changes.get(part.id)" :busy="busy === part.id" :disabled="building" @take-back="$emit('take-back', part.id)" />
+      <slot :name="part.id" />
     </div>
   </nav>
 </template>
@@ -22,7 +23,7 @@ import PartChange from "@/features/studio/raise/anatomy/PartChange.vue"
 import PartWords from "@/features/studio/raise/anatomy/PartWords.vue"
 import { useI18n } from "@/platform/i18n/i18n"
 
-/** Every part of the creature as a paragraph. What the keeper changed is marked, compared and taken back in its place. */
+/** Every part of the creature as a paragraph, and below it the slot of its id. What the keeper changed is marked, compared and taken back in its place. */
 defineProps({
   /** What `describe()` tells. */
   parts: { type: Array, default: () => [] },

@@ -71,6 +71,15 @@ class Generations:
         """The newest whose files were in ``state``."""
         return next((one for one in reversed(self.rows()) if one.state == state), None)
 
+    def told(self, key: str) -> dict[str, Any] | None:
+        """One of them for a list: ``id``, ``at``, ``by``, ``why``, and whether it is ``now``."""
+        rows = self.rows()
+        one = next((one for one in rows if one.id == key), None)
+        if one is None:
+            return None
+        shown = {name: getattr(one, name) for name in ("id", "at", "by", "why")}
+        return {**shown, "now": one.state == rows[-1].state}
+
     def folder(self, key: str) -> Path:
         if not any(one.id == key for one in self.rows()):
             raise InvalidRequestError(f"There is no generation {key!r}")

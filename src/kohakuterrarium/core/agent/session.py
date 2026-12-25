@@ -42,6 +42,7 @@ from kohakuterrarium.session.history.conversation_log import (
     read_conversation,
 )
 from kohakuterrarium.session.output.output import SessionOutput
+from kohakuterrarium.session.own.parts import vouch_search as _vouch_search
 from kohakuterrarium.session.readonly.live import read_beside
 from kohakuterrarium.terrarium.creature.host_resources import engine_of
 from kohakuterrarium.utils.logging import get_logger
@@ -104,6 +105,7 @@ class AgentSessionMixin:
         if self.session_store:
             if embed_cfg := history_embedding(self.config):
                 self.session_store.state["embedding_config"] = embed_cfg
+                _vouch_search(self.session_store, embed_cfg)
 
         # Get the actual model name from the LLM provider
         model = (
@@ -210,6 +212,7 @@ class AgentSessionMixin:
         embedding = history_embedding(self.config)
         if embedding and store.state.get("embedding_config") is None:
             store.state["embedding_config"] = embedding
+            _vouch_search(store, embedding)
         sync_pinned_with_store(self, store)
         self.load_waiting_slips()
         load_known_files(self)

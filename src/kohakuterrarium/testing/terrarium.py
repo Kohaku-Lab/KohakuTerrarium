@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from types import SimpleNamespace
 from typing import Any
 
+from kohakuterrarium.core.agent.left_out import LeftOut
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.core.config.serde import pack_agent_config
 from kohakuterrarium.modules.output.base import OutputModule
@@ -54,6 +55,7 @@ class _FakeAgent:
             _profile_max_context=8000,
         )
         self.compact_manager = None
+        self.left_out = LeftOut()
         self.session_store = None
         self.session = None
         self.executor = None

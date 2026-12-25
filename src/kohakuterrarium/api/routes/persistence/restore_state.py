@@ -5,8 +5,10 @@ last outcome, and the sessions of workers that did not come back; ``POST .../ret
 resumes one failed row now; ``POST .../dismiss`` drops a row so it is not restored again.
 """
 
+import asyncio
 from collections.abc import Callable
 from functools import partial
+from pathlib import Path
 from typing import Any
 
 from fastapi import Depends, HTTPException, Request
@@ -14,8 +16,10 @@ from pydantic import BaseModel
 
 from kohakuterrarium.api.auth.dependencies import get_auth_config
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
+from kohakuterrarium.api.auth.scopes import user_id_for_session_dir
 from kohakuterrarium.api.boot_restore import folder_refusal, service_resolver
 from kohakuterrarium.api.deps import get_present_service
+from kohakuterrarium.api.errors import said_in_all
 from kohakuterrarium.api.restore_setting import auto_resume_enabled
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
@@ -33,6 +37,8 @@ from kohakuterrarium.api.routes.persistence.resume.coordinator import (
     resume_coordinator,
 )
 from kohakuterrarium.studio.node.sessions.here import ask_here, directory_of
+from kohakuterrarium.studio.persistence.known_as import known_as
+from kohakuterrarium.studio.persistence.viewer.paths import listing_folder
 from kohakuterrarium.studio.sessions.live import live_sessions, path_key
 from kohakuterrarium.studio.sessions.live.restore import restore_row
 from kohakuterrarium.terrarium.multi_node.record import record_of
@@ -50,23 +56,42 @@ def shown_paths(
     paths: HostPaths = Depends(get_host_paths),
     folders: SessionFolders = Depends(get_session_folders),
 ) -> Callable[[str], bool]:
-    """Dependency: whether a session file is one the caller may be told of."""
+    """Dependency: whether a session file is one the caller may be told of.
+
+    Without accounts the sessions of an account wait for the accounts.
+    """
     accounts = get_auth_config(request).multi_user_enabled
 
     def shown(path: str) -> bool:
-        return not paths.refuses(path) and (not accounts or folders.holds(path))
+        if paths.refuses(path):
+            return False
+        if accounts:
+            return folders.holds(path)
+        return user_id_for_session_dir(listing_folder(path))[1] is None
 
     return shown
 
 
 def _row_view(row: dict) -> dict:
-    return {
+    """A row for the page; one that failed has its reason and the title of its session."""
+    failed = row.get("failed")
+    about = {}
+    if failed:
+        title = known_as(Path(row.get("path") or ""))["title"]
+        about = {"said": said_in_all(failed), "title": title}
+    return about | {
         "path": row.get("path"),
         "session_id": row.get("session_id"),
-        "failed": row.get("failed"),
+        "failed": failed,
         "restored_this_boot": is_back(row),
         "added_at": row.get("added_at"),
     }
+
+
+def _rows_of_host(shown: Callable[[str], bool]) -> list[dict]:
+    """The rows of this process that the caller may see (requires blocking)."""
+    rows = live_sessions().rows()
+    return [_row_view(row) for row in rows if shown(row.get("path") or "")]
 
 
 def failed_on_workers(service: Any) -> list[dict]:
@@ -78,6 +103,7 @@ def failed_on_workers(service: Any) -> list[dict]:
             "path": why.path,
             "session_id": graph_id,
             "failed": why.error,
+            "said": said_in_all(why.error),
             "restored_this_boot": False,
             "added_at": why.at,
             "node_id": node,
@@ -111,11 +137,9 @@ async def restore_state(
             if shown(outcome.get("path") or "")
         ],
         "rows": [
-            _row_view(row)
-            for row in live_sessions().rows()
-            if shown(row.get("path") or "")
-        ]
-        + failed_on_workers(service),
+            *await asyncio.to_thread(_rows_of_host, shown),
+            *failed_on_workers(service),
+        ],
     }
 
 
@@ -140,7 +164,9 @@ async def retry_restore(
             return {"path": target.path, "status": "restored", "session_id": place[1]}
         return {"path": target.path, "status": "failed", "error": why.error}
 
-    return await resume_coordinator.run(f"restore:{path_key(target.path)}", retry)
+    outcome = await resume_coordinator.run(f"restore:{path_key(target.path)}", retry)
+    said = said_in_all(outcome.get("error") or "")
+    return outcome | ({"said": said} if said else {})
 
 
 def _must_be_shown(shown: Callable[[str], bool], path: str) -> None:

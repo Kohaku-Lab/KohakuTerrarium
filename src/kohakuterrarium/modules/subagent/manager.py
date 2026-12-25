@@ -322,6 +322,7 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
         if plugins is not None and self._parent_plugins is not None:
             plugins.set_failure_callback(self._parent_plugins.note_failure)
             plugins.tell_note = self._parent_plugins.tell_note
+            plugins.guards.belong_to(self._parent_plugins.guards, config.name)
         llm = self._model_for(config, models)
         if snapshot is not None and llm is self.llm:
             raise ValueError(
@@ -354,6 +355,9 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
         child = job.subagent
         child.on_checkpoint = job.record.save
         child.on_note = self.on_note
+        desk = getattr(self._host_agent, "silence", None)
+        if desk is not None:
+            child.controller.asks = partial(desk.asks, job=job.job_id)
         if job.for_user or self._on_tool_activity is None:
             return
         told = self._on_tool_activity

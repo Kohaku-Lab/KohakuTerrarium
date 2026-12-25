@@ -82,12 +82,15 @@ import { _resetDensityForTests, useDensity } from "@/platform/device/useDensity"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { sessionAPI } from "@/platform/api/api"
+import { useAuthStore } from "@/platform/hosts/auth"
+import { stubServers } from "@/platform/hosts/testing/fakeServers"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const t = (key) => useI18n().t(key)
 
 beforeEach(() => {
   setActivePinia(createPinia())
+  stubServers({ "": {} })
   pending.load = undefined
   pending.away = ""
   pending.known = null
@@ -99,6 +102,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.unstubAllGlobals()
   useDensity().setOverride("auto")
 })
 
@@ -185,6 +189,24 @@ it("says so when another window deletes the stopped session it shows", async () 
   tellChanged("saved_sessions")
   await flushPromises()
   expect(w.text()).toBe(t("touch.session.unsaved"))
+  w.unmount()
+})
+
+it("keeps a session that only the login of before knows, when accounts are turned off", async () => {
+  const servers = { "": { accounts: "required", users: { cookie: { id: 2, username: "ben" } } } }
+  stubServers(servers)
+  await useAuthStore().check()
+  const w = mount(AttachTab, { props: { tab: { id: "attach:sid", target: "sid" } } })
+  await flushPromises()
+  await vi.dynamicImportSettled()
+  await flushPromises()
+  servers[""] = {}
+  pending.load = null
+  sessionAPI.describeDeletion.mockRejectedValue({ response: { status: 404 } })
+  await useAuthStore().check()
+  await w.get("[data-test='shell-v2']").trigger("click")
+  await flushPromises()
+  expect(w.find("[data-test='attach-retry']").exists()).toBe(true)
   w.unmount()
 })
 

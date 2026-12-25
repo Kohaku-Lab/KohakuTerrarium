@@ -8,7 +8,9 @@ from typing import Any
 
 from kohakuterrarium.llm.responses.messages import MESSAGE_PHASES, ResponsesMessages
 from kohakuterrarium.llm.responses.sealed import SEALED_REASONING, OutputLayout
+from kohakuterrarium.llm.responses.wire import event_field
 from kohakuterrarium.llm.stream.segments import TurnSegmentsBuilder
+from kohakuterrarium.llm.stream.signs import Sign, tell_sign
 
 
 def _parts_text(parts: Any) -> str:
@@ -56,8 +58,12 @@ class ResponsesReasoningCollector:
         self._messages.consume(event)
         self._layout.consume(event)
         match getattr(event, "type", ""):
+            case "response.output_item.added":
+                if event_field(event_field(event, "item"), "type") == "reasoning":
+                    tell_sign(Sign.THINKS)
             case "response.reasoning_text.delta":
                 piece = getattr(event, "delta", None)
+                tell_sign(Sign.THINKS)
                 if isinstance(piece, str):
                     item_id = getattr(event, "item_id", None)
                     self._text_by_item[item_id] = (
@@ -70,6 +76,7 @@ class ResponsesReasoningCollector:
                     )
             case "response.reasoning_summary_text.delta":
                 piece = getattr(event, "delta", None)
+                tell_sign(Sign.THINKS)
                 if isinstance(piece, str):
                     self.summary += piece
                     self.segments.append_reasoning(

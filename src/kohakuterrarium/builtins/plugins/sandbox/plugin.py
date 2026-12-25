@@ -8,16 +8,21 @@ start programs outside a tool call.
 """
 
 import os
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path, PureWindowsPath
 from typing import Any
 from urllib.parse import urlparse
 
+from kohakuterrarium.errors import GuardFailedError
 from kohakuterrarium.builtins.plugins.sandbox.confine import (
     ConfinedCommand,
     confine_command,
     confinement_backend,
+)
+from kohakuterrarium.builtins.plugins.sandbox.failing import (
+    SERVICE,
+    refuses_when_it_fails,
 )
 from kohakuterrarium.builtins.plugins.sandbox.holding import gaps_of, limits_of_folder
 from kohakuterrarium.builtins.plugins.sandbox.policies import (
@@ -101,6 +106,12 @@ class SandboxPlugin(BasePlugin):
     priority = 90
     inherit_fork_policy = True
     guards_calls = True
+
+    @property
+    def refuses_unchecked(self) -> bool:
+        """Whether a call is refused that this sandbox failed to check."""
+        return self._enabled and not self._audit
+
     # The rules of the creature hold for its sub-agents as they are at each call.
     copied_to_subagents = False
     joins_services = True
@@ -297,6 +308,7 @@ class SandboxPlugin(BasePlugin):
 
     def refresh_options(self) -> None:
         """Rebuild policy from runtime-editable plugin options."""
+        self.fault = None
         backend = str(self.options.get("backend") or "auto").lower()
         self._enabled = bool(self.options.get("enabled", True)) and backend != "off"
         self._audit = backend == "audit"
@@ -317,6 +329,7 @@ class SandboxPlugin(BasePlugin):
         """Gate known file/network/tool operations before execution."""
         if not self._enabled:
             return None
+        self._require_whole()
         tool_name = str(kwargs.get("tool_name") or "")
         context = kwargs.get("context")
         if current_tool_name(tool_name) in self._blocked_tools:
@@ -369,10 +382,24 @@ class SandboxPlugin(BasePlugin):
         """
         if not self._enabled:
             return {}
+        try:
+            return self._services(context)
+        except Exception as exc:
+            if not self.refuses_unchecked:
+                raise
+            return self._refusing(exc)._services(None)
+
+    def _refusing(self, error: Exception) -> "SandboxPlugin":
+        """A sandbox that refuses everything, for this one that failed with ``error``."""
+        guard = SandboxPlugin()
+        guard.fault, guard.report_failure = error, self.report_failure
+        return guard
+
+    def _services(self, context: Any) -> dict[str, Any]:
         around = getattr(context, "runtime_services", None) or {}
         outer = around.get("subprocess_runner")
         if outer is self._joined and outer is not None:
-            return outer.runtime_services(None)
+            return outer._services(None)
         if isinstance(outer, SandboxPlugin) and outer is not self:
             return self._joined_services(outer, context)
         return {
@@ -386,13 +413,25 @@ class SandboxPlugin(BasePlugin):
         if self._audit:
             return {}
         if outer._audit:
-            return self.runtime_services(None)
+            return self._services(None)
         folder = str(_context_cwd(context, self._context))
         options = outer.options_for_child(self.options, folder, active=True)
         if self._joined is None or self._joined.options != options:
             self._joined = SandboxPlugin(options)
         self._joined._context = outer._context
-        return self._joined.runtime_services(None)
+        self._joined.report_failure = self.report_failure
+        return self._joined._services(None)
+
+    def _require_whole(self) -> None:
+        """Raise what keeps this sandbox from checking anything."""
+        if self.fault is not None:
+            raise self.fault
+
+    def _failed(self, error: Exception, again: Callable[[], Any]) -> PluginBlockError:
+        """What refuses the work that a service of this sandbox failed to check."""
+        if self.report_failure is None:
+            return GuardFailedError(self.name, str(error) or type(error).__name__)
+        return self.report_failure(error, SERVICE, again)
 
     async def run_subprocess_exec(
         self,
@@ -419,8 +458,7 @@ class SandboxPlugin(BasePlugin):
                 input_data=input_data,
                 max_output_bytes=max_output_bytes,
             )
-        self._judge_command(argv, shown=" ".join(argv))
-        command = self._confine(argv, cwd if workspace is None else workspace)
+        command = self._allowed(argv, cwd if workspace is None else workspace)
         try:
             return await _run_plain_subprocess(
                 command.argv,
@@ -437,6 +475,12 @@ class SandboxPlugin(BasePlugin):
             raise PluginBlockError(spawn_failure(command, exc)) from exc
         finally:
             command.close()
+
+    @refuses_when_it_fails
+    def _allowed(self, argv: list[str], folder: str | Path | None) -> ConfinedCommand:
+        """``argv`` as it may run here."""
+        self._judge_command(argv, shown=" ".join(argv))
+        return self._confine(argv, folder)
 
     def _judge_command(
         self, argv: list[str], *, shown: str = "", held: bool = True
@@ -455,6 +499,7 @@ class SandboxPlugin(BasePlugin):
         if not held and self._os_enforce == "require":
             self._violate("syscall", "spawn", NO_KERNEL_RULE)
 
+    @refuses_when_it_fails
     def confined(
         self,
         argv: list[str],
@@ -468,6 +513,7 @@ class SandboxPlugin(BasePlugin):
         self._judge_command(argv)
         return self._confine(argv, folder, own=write_allow, started_elsewhere=True).argv
 
+    @refuses_when_it_fails
     def limits_for(self, folder: Path | None) -> FolderLimits:
         """See :class:`~kohakuterrarium.utils.policies.ProgramPolicy`."""
         if not self._enabled or self._audit:
@@ -617,6 +663,13 @@ class SandboxPlugin(BasePlugin):
         """Why writing ``path`` is refused, or ``None`` to allow it."""
         if not self._enabled:
             return None
+        try:
+            return self._write_denial(path)
+        except GuardFailedError as failed:
+            return str(failed)
+
+    @refuses_when_it_fails
+    def _write_denial(self, path: str | Path) -> str | None:
         cwd = self._live_cwd()
         target = _resolve(str(path), cwd)
         denials = self._path_denials(target, "write", cwd)
@@ -694,6 +747,13 @@ class SandboxPlugin(BasePlugin):
         """Why a connection to ``host:port`` is refused, or ``None`` to allow it."""
         if not self._enabled:
             return None
+        try:
+            return self._host_denial(host, port)
+        except GuardFailedError as failed:
+            return str(failed)
+
+    @refuses_when_it_fails
+    def _host_denial(self, host: str, port: int) -> str | None:
         if self._profile.network == "deny":
             reason: str | None = NETWORK_DENIED
         else:
@@ -709,12 +769,14 @@ class SandboxPlugin(BasePlugin):
 
     def network_mode(self) -> str:
         """The network level in force: ``allow`` or ``deny``."""
+        if self.fault is not None and self.refuses_unchecked:
+            return "deny"
         return self._profile.network if self._enabled else "allow"
 
     def judges_hosts(self) -> bool:
         """Whether this policy has a rule about which hosts may be reached."""
         return self._enabled and (
-            self._profile.network == "deny" or bool(self._network_allowlist)
+            self.network_mode() == "deny" or bool(self._network_allowlist)
         )
 
     def leaves_commands_free(self) -> bool:
@@ -725,7 +787,9 @@ class SandboxPlugin(BasePlugin):
 
     def requires_os_confinement(self) -> bool:
         """Whether every spawned process must run under kernel confinement."""
-        return self._enabled and not self._audit and self._os_enforce == "require"
+        return self.refuses_unchecked and (
+            self._os_enforce == "require" or self.fault is not None
+        )
 
     def _violate(self, axis: str, requested: str, message: str) -> None:
         full = f"SandboxViolation[{axis}]: {message} ({hide_logins(requested)})"

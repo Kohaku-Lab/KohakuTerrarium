@@ -5,7 +5,8 @@
  */
 
 import { baseName } from "@/design/folders/paths"
-import { shownWho } from "@/features/shell/waiting/model"
+import { shownWho } from "@/features/shell/waiting/shownWho"
+import { generationText } from "@/features/studio/raise/compare/generationText"
 
 export const LONG_LINES = 8
 const LONG_CHARS = 600
@@ -176,6 +177,12 @@ export function askOf(item) {
   return { tool, args: item.message.payload?.args, subagent, text: promptSummary(item.message) }
 }
 
+/** Who asks `item`, with the generation of the creature that does in a comparison. */
+export const speakerOf = (item, t) =>
+  [shownWho(item), item.generation && generationText(item.generation, t)]
+    .filter(Boolean)
+    .join(" · ")
+
 /**
  * One line for a place that already shows `name`: what is asked, after who
  * asks unless that is `name` too, or just that someone waits.
@@ -183,7 +190,7 @@ export function askOf(item) {
 export function waitLine(item, name, t) {
   const ask = askOf(item) || {}
   const { tool = "", text = "" } = ask
-  const who = item.who === name ? name : shownWho(item)
+  const who = item.who === name ? name : speakerOf(item, t)
   if (item.drive) {
     const line = t("drive.stop.line", { status: t("drive.status.stopped"), why: text })
     return who === name ? line : `${who} · ${line}`

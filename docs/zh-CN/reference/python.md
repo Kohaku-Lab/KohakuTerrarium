@@ -346,12 +346,14 @@ async with await kt.Agent.build("@kt-biome/creatures/general", io="headless") as
 - `await Terrarium.from_recipe(recipe, *, pwd=None, llm=None, io="config", session=None) -> Terrarium`：
   应用配方的引擎 (`TerrariumConfig` 或 YAML 路径 / `@pkg` 引用)；
   参数与 `apply_recipe` 相同。
-- `await Terrarium.resume(store, *, pwd=None, workspace_overrides=None, llm=None, io="none", missing_images="warn", image_repair_confirmation=None) -> Terrarium`：
+- `await Terrarium.resume(store, *, pwd=None, workspace_overrides=None, llm=None, io="none", missing_images="warn", image_repair_confirmation=None, use_all_parts=False) -> Terrarium`：
   新引擎 + 认领一个已保存的会话 (`SessionStore` 或路径；
   `llm` 是选择器字符串或供应商)。`io` 与 `add_creature` 相同；默认不启动
   已保存设置里的输入。`workspace_overrides` 给个别生物另一个文件夹，不能和 `pwd` 一起用
   (见[会话](../guides/sessions.md))。图片文件不见时的做法由 `missing_images` 决定：
-  `"warn"`、`"ignore"` 或 `"error"`。
+  `"warn"`、`"ignore"` 或 `"error"`。`use_all_parts=True` 会使用只有
+  [从别处来的会话](../guides/sessions.md#从别处来的会话)的文件提到的内容；
+  不写时不使用它们，并发出 `LeftOutWarning`。
 - `await Terrarium.with_creature(config, *, pwd=None, io=None) -> tuple[Terrarium, Creature]`：
   一次建好引擎 + 一只生物；`io` 与 `add_creature` 相同。
 - `async with Terrarium() as engine: ...`：`__aexit__` 会调用 `shutdown()`。
@@ -411,7 +413,7 @@ async with await kt.Agent.build("@kt-biome/creatures/general", io="headless") as
   `"none"`、`"hosted"` 或 `"headless"`，意义同 `add_creature`。
   `session` 遵循 `add_creature` 的契约，但会替整张图创建一个
   生态瓶型的 store；`session_name` 不为空时，它从第一条记录起就叫这个名字。
-- `await engine.adopt_session(store, *, pwd=None, workspace_overrides=None, llm=None, io="none", missing_images="warn", image_repair_confirmation=None, graph_id=None, closed_members=()) -> str`：
+- `await engine.adopt_session(store, *, pwd=None, workspace_overrides=None, llm=None, io="none", missing_images="warn", image_repair_confirmation=None, use_all_parts=False, graph_id=None, closed_members=()) -> str`：
   把已保存的会话恢复进这个运行中的引擎；返回 `graph_id`。保存的 id 只要
   没被运行中的生物或图占用就会保留，见[恢复后的 id](../guides/sessions.md#恢复后的-id)。
 - `await engine.attach_session(graph, store)`：把一个

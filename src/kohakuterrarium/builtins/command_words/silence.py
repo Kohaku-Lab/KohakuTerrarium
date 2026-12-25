@@ -1,0 +1,44 @@
+"""How a terminal says that a service has a request and has not begun to answer."""
+
+from collections.abc import Callable
+from datetime import datetime, timezone
+from typing import Any
+
+from kohakuterrarium.builtins.command_words import Say
+from kohakuterrarium.utils.language import system_language
+
+_SAID = {
+    "silent": "The service of {service} has the request and has not begun to answer",
+    "works": "The service of {service} is at work and has not begun to answer",
+    "thinks": "The model of {service} is thinking and has not begun to answer",
+}
+
+
+def silence_of(told: list[dict[str, Any]], job: str = "") -> dict[str, Any] | None:
+    """The request of the sub-agent's ``job`` among what ``SilenceDesk.told`` gives;
+    without one that of the creature itself."""
+    return next((one for one in told if one["job"] == job), None)
+
+
+def silence_line(
+    one: dict[str, Any],
+    say: Callable[..., str] | None = None,
+    time_first: bool = False,
+) -> str:
+    """The line for one entry of ``SilenceDesk.told``, with how long it is by now.
+
+    ``time_first`` is for a row that may cut its end.
+    """
+    say = say or Say(system_language())
+    since = datetime.fromisoformat(one["waits_since"])
+    gone = max(0, int((datetime.now(timezone.utc) - since).total_seconds()))
+    minutes, seconds = divmod(gone, 60)
+    hours, minutes = divmod(minutes, 60)
+    time = (
+        f"{hours}:{minutes:02d}:{seconds:02d}" if hours else f"{minutes}:{seconds:02d}"
+    )
+    said = say(_SAID[one["how"]], service=one["service"])
+    return f"{time} · {said}" if time_first else f"{said} · {time}"
+
+
+__all__ = ["silence_line", "silence_of"]

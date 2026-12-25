@@ -107,6 +107,11 @@ presets: `src/kohakuterrarium/modules/sandbox/presets.py`.
 
 ### Behaviour
 
+- **When the sandbox itself fails**: a call whose check crashes is refused, also when the
+  options of the sandbox are wrong. The creature reads that the sandbox is at fault, not its
+  call. A warning with the reason stands over the conversation until the sandbox works again;
+  its button switches the sandbox off (`/plugin disable sandbox` in a terminal). With
+  `backend: audit` or `off` the call goes on.
 - **Path scopes**: `workspace` allows the working directory (for writes
   also the system temp directories and the user caches); `broad` allows
   anywhere; `deny` blocks all paths. Under every scope the deny-list wins:
@@ -598,6 +603,11 @@ allow" holds for it as well, since it belongs to the session. The question appea
 output, and lists of creatures show that creature as waiting. Where nobody can
 answer, the call waits until `timeout_s` passes. A spawner without permgate passes
 nothing on. Creatures started by a user are not affected.
+
+Switched on or off by the user in one creature, it keeps that as the user's choice for this
+creature and those it spawns: on, it asks also where the whole KT never asks, until that is said
+anew; off, it lets through what it asks about now. See
+[One creature](../guides/asking-before-changes.md#one-creature).
 
 The web UI and TUI render the approval as an inline prompt on the
 output stream; CLI surfaces it via the same output bus and replies

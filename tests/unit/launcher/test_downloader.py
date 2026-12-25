@@ -8,6 +8,7 @@ timed out on some CI runners' sandbox-restricted networking).
 
 import hashlib
 import io
+import os
 import tarfile
 
 import pytest
@@ -151,6 +152,25 @@ def test_extract_tarball_rejects_symlinks(tmp_path):
     dest = tmp_path / "out"
     with pytest.raises(_d.DownloadError):
         _d.extract_tarball(src, dest)
+
+
+def test_a_damaged_archive_is_a_download_error(tmp_path):
+    """Any other error would end the start instead of asking the feed for a release."""
+    zstandard = pytest.importorskip("zstandard")
+    plain = tmp_path / "plain.tar"
+    with tarfile.open(plain, "w") as tar:
+        info = tarfile.TarInfo("site-packages/x.bin")
+        info.size = 400_000
+        tar.addfile(info, io.BytesIO(os.urandom(info.size)))
+    packed = zstandard.ZstdCompressor().compress(plain.read_bytes())
+    middle = len(packed) // 2
+    for number, damaged in enumerate(
+        (packed[:middle], b"no archive", packed[:4] + b"\xff" * 64 + packed[68:])
+    ):
+        archive = tmp_path / f"{number}.tar.zst"
+        archive.write_bytes(damaged)
+        with pytest.raises(_d.DownloadError):
+            _d.extract_tarball(archive, tmp_path / str(number))
 
 
 def test_extract_tarball_rejects_unknown_extension(tmp_path):
