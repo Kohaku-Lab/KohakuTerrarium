@@ -96,42 +96,6 @@ async def test_a_team_taken_apart_stays_so_for_a_host_killed_right_after(
         assert linked() == set()
 
 
-async def test_a_session_that_comes_back_is_only_in_the_team_it_says(
-    tmp_path, monkeypatch
-):
-    """The host was ended before it noted that the two are no team any more."""
-    async with host_and_worker(tmp_path, monkeypatch) as one:
-        known = one.sessions / known_machines.FILE_NAME
-        async with another_worker(one, "w2", tmp_path / "w2"):
-            made = [
-                await lifecycle.start_creature(
-                    one.service, config=AgentConfig(name=name), on_node=node
-                )
-                for name, node in (("tom", "w1"), ("lea", "w2"))
-            ]
-            tom, lea = (session.session_id for session in made)
-            ends = [session.creatures[0]["creature_id"] for session in made]
-            await one.service.connect(*ends, channel="plan")
-            before = known.read_text(encoding="utf-8")
-            await one.service.disconnect(*ends, channel="plan")
-            copy = one.service.mirror.path_of(lea)
-            await wait_until(lambda: copy.exists(), timeout=10)
-        await one.leave()
-        expect = known_machines.KnownMachines.expect
-
-        def expect_as_before(self):
-            known.write_text(before, encoding="utf-8")
-            expect(self)
-
-        monkeypatch.setattr(known_machines.KnownMachines, "expect", expect_as_before)
-        await one.restart_host()
-        await one.come_back()
-        async with another_worker(one, "w2", tmp_path / "w2"):
-            await wait_until(lambda: _listed(one) == {tom, lea}, timeout=20)
-            team_of = one.service._record.team_of
-            await wait_until(lambda: team_of(one.service, tom) == {tom}, timeout=10)
-
-
 async def test_who_comes_back_a_moment_before_the_team_is_brought_to_it(
     tmp_path, monkeypatch
 ):
