@@ -22,6 +22,7 @@ _MORE_TEXT = (
     "[Your last turn was ended because a limit was reached. The user lets you go on "
     "beyond it. Pick up where you left off, and answer what was said meanwhile.]"
 )
+_MORE_SHOWN = "You allowed more. The creature goes on."
 
 
 class AgentCallEndsMixin:
@@ -99,8 +100,9 @@ class AgentCallEndsMixin:
         """
         if self.plugins is None or not self.plugins.allow_more():
             return False
+        detail = "the user allows more than the limit"
         self.post_event(
-            go_on_event(MORE_ALLOWED, _MORE_TEXT, "the user allows more than the limit")
+            go_on_event(MORE_ALLOWED, _MORE_TEXT, detail, shown=_MORE_SHOWN)
         )
         return True
 

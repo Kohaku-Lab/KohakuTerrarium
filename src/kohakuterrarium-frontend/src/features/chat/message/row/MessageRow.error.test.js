@@ -1,10 +1,11 @@
 import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { ref } from "vue"
 
 import { _replayEvents, useChatStore } from "@/features/chat/store/chat"
 import { activeSection } from "@/features/settings/store/settingsNav"
-import { packagesAPI, registryAPI } from "@/platform/api/api"
+import { packagesAPI, registryAPI, terrariumAPI } from "@/platform/api/api"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -12,6 +13,8 @@ import { loadLocale } from "@/platform/i18n/locales"
 
 import ChatMessage from "@/features/chat/message/ChatMessage.vue"
 import ConversationMessage from "./ConversationMessage.js"
+import { useMoreAllowed } from "@/features/chat/column/useMoreAllowed"
+import { AFTER_LIMIT } from "./messageError.js"
 import { AFTER_REFUSAL, saidInResult } from "./refusal.js"
 
 const row = (content) =>
@@ -74,6 +77,29 @@ describe("an error in the chat", () => {
       const whole = mount(ConversationMessage, { props: { message } }).text()
       expect(whole).toMatch(/May 6[\s\S]*Weekly limit reached\./)
     }
+  })
+
+  it("lets the user go on beyond a money limit from the last ended turn only", async () => {
+    const parts = { code: "cost_reached", limit: "1.00", used: "1.20", more: "1.00" }
+    const end = { type: "processing_error", error_type: "Stopped", error: "the money limit" }
+    const saved = [1, 2].map((event_id) => ({ ...end, event_id, stopped: true, stop_parts: parts }))
+    const { messages } = _replayEvents([], saved)
+    const goOn = vi.spyOn(terrariumAPI, "goOn").mockResolvedValue({})
+    const processing = ref(false)
+    const creature = ref({ creature_id: "ann-1" })
+    const way = useMoreAllowed({ messages: ref(messages), processing, sessionId: () => "s", creature })
+    const global = { provide: { [AFTER_LIMIT]: way } }
+    const rows = messages.map((message) =>
+      mount(ChatMessage, { props: { message, messageIdx: 0, tabId: "main" }, global }),
+    )
+    const button = (at) => rows[at].find("[data-action=allow-more]")
+    expect(rows[1].text()).toContain("$1.20")
+    expect([button(0).exists(), button(1).exists()]).toEqual([false, true])
+    await button(1).trigger("click")
+    expect(goOn).toHaveBeenCalledWith("s", "ann-1", { more: true })
+    processing.value = true
+    await flushPromises()
+    expect(button(1).exists()).toBe(false)
   })
 
   describe("of a refusal of the model's service", () => {
