@@ -1,6 +1,6 @@
 ---
 title: 輸出
-summary: 生物如何對外說話：將文字、活動與結構化事件扇出到各個 sink 的輸出 route 器。
+summary: 生物如何對外說話：將文字、活動與結構化事件扇出到各個 sink 的輸出 router。
 tags:
   - concepts
   - module

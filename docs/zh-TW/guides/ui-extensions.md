@@ -283,7 +283,7 @@ kt.isOverlayVisible("pet")  // reactive visibility, including a native window st
 - `clickThrough: true` 時，視窗只在帶 `kt-overlay-hit` 類別的元素上攔截滑鼠，其餘部分讓點擊穿到底下的東西。在這種元素的 `pointerdown` 處理函式裡呼叫 `startDrag(event)` 來移動視窗。沒有可靠全域指標座標的外殼（包括 Wayland）會把這種懸浮視窗留在應用層。
 - 沒有 `clickThrough` 時，主機畫一個可以拖動視窗並隱藏懸浮視窗的標題列。
 - 在桌面視窗裡，`move(left, top)` 與 `resize(width, height)` 使用邏輯像素，`hide()` 關閉視窗。縮放時保持原生的底部中央錨點；位置使用外殼的幾何，不用 WebView 的 `screenX/Y`。重設位置會把依內容決定大小的懸浮視窗移到中央，其他的回到宣告的大小與錨點；待處理的重設在下次以原生方式打開時套用。
-- 視窗載入與主視窗相同的網頁介面來源與對話 cookie。外殼只讓懸浮視窗移動、縮放與關閉自己；它不能打開其他視窗，也不能用應用程式的其他原生指令。
+- 視窗載入與主視窗相同的網頁介面來源與 session cookie。外殼只讓懸浮視窗移動、縮放與關閉自己；它不能打開其他視窗，也不能用應用程式的其他原生指令。
 
 ### 指令與快捷鍵
 

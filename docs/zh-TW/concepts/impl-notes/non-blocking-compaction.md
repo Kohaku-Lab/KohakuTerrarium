@@ -121,7 +121,7 @@ tags:
 
 ## 取消與終結事件
 
-設定了輸出 route 器時，每次派發的嘗試都會發出 `compact_start`，接著恰好一個終結事件：`compact_complete` 或 `compact_skipped`。任務第一次執行之前就被取消時，仍會發出 `compact_skipped`，下一次壓縮可以開始。`compact_complete` 一旦發出，之後的取消或寫入失敗都不得再發出第二個終結事件，也不得把已套用的摘要改標為略過。任務在完成後的收尾期間仍算執行中。
+設定了輸出 router 時，每次派發的嘗試都會發出 `compact_start`，接著恰好一個終結事件：`compact_complete` 或 `compact_skipped`。任務第一次執行之前就被取消時，仍會發出 `compact_skipped`，下一次壓縮可以開始。`compact_complete` 一旦發出，之後的取消或寫入失敗都不得再發出第二個終結事件，也不得把已套用的摘要改標為略過。任務在完成後的收尾期間仍算執行中。
 
 `CompactManager.cancel()` 取消它看到的那個任務並等待它結束。它的清理不會影響後繼任務。它不會回復已套用的摘要，也不保證完成被中斷的 checkpoint。
 

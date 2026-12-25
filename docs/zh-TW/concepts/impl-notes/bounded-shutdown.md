@@ -44,7 +44,7 @@ tags:
 
 ### 遲來的寫入
 
-期限第一次到期時，agent 在返回之前撤銷它的出口：`OutputRouter.revoke()` 丟棄之後的事件（也涵蓋作為 route 器次要輸出的對話輸出），`Conversation.seal()` 讓每次改動都拋出 `ConversationSealedError`。被放棄的工作之後才完成時，不能改變歷史或輸出。它的失敗會寫入 log。
+期限第一次到期時，agent 在返回之前撤銷它的出口：`OutputRouter.revoke()` 丟棄之後的事件（也涵蓋作為 router 次要輸出的對話輸出），`Conversation.seal()` 讓每次改動都拋出 `ConversationSealedError`。被放棄的工作之後才完成時，不能改變歷史或輸出。它的失敗會寫入 log。
 
 被放棄的工作還活著時，`start()` 拒絕重新啟動（`ConflictError`）。全部結束之後，`start()` 會重新打開這些出口。
 

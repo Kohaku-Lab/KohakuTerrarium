@@ -262,7 +262,7 @@ Transport：`stdio` (子程序走 stdin/stdout) 與 `streamable_http`、`http` /
 
 ### 3.10 保留登入的瀏覽器
 
-一個帳號的登入狀態放在一個瀏覽器裡 (`browser/kept/`)，由它的生物的對話共用。每個對話拿到一份租約，只看得到自己的分頁。最後一段對話結束時，瀏覽器也結束；有自己網路規則的對話會得到自己的瀏覽器。
+一個帳號的登入狀態放在一個瀏覽器裡 (`browser/kept/`)，由它的生物的 session 共用。每個 session 拿到一份租約，只看得到自己的分頁。最後一個 session 結束時，瀏覽器也結束；有自己網路規則的 session 會用自己的瀏覽器。
 
 細節參考 `browser/README.md`。
 

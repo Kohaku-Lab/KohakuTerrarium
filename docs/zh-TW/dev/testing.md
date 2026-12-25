@@ -73,7 +73,7 @@ pytest --no-header -q                     # 安靜一點
 
 ## 需要瀏覽器的測試
 
-大多數瀏覽器測試不需要瀏覽器：對話由一個實作真實 driver 協定的 scripted
+大多數瀏覽器測試不需要瀏覽器：session 由一個實作真實 driver 協定的 scripted
 driver（`tests/helpers/browser/driver.py`）驅動。少數幾個會透過 Playwright
 跑真正的 Chromium，對象是 loopback 上的 fixture 站台
 （`tests/helpers/browser/site.py`，頁面在 `tests/fixtures/browser/site/`）：

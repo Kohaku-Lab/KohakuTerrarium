@@ -13,7 +13,7 @@ tags:
 
 ## Creature / 生物
 
-一個獨立的 agent。KohakuTerrarium 的第一等抽象。一隻生物有控制器、工具、觸發器、(通常有的) sub-agent、輸入、輸出、對話、以及選用的外掛。它可以單獨執行，也可以放進生態瓶裡。完整說明：[什麼是 agent](foundations/what-is-an-agent.md)。
+一個獨立的 agent。KohakuTerrarium 最基本的單位。一隻生物有控制器、工具、觸發器、(通常有的) sub-agent、輸入、輸出、對話、以及選用的外掛。它可以單獨執行，也可以放進生態瓶裡。完整說明：[什麼是 agent](foundations/what-is-an-agent.md)。
 
 ## Controller / 控制器
 
@@ -29,15 +29,15 @@ tags:
 
 ## Output / 輸出
 
-生物向外界說話的方式。一個 route 器接收控制器產生的一切 (文字 chunk、工具活動、token 用量)，然後分發到一個或多個 sink：stdout、TTS、Discord、檔案。完整說明：[輸出](modules/output.md)。
+生物向外界說話的方式。一個 router 接收控制器產生的一切 (文字 chunk、工具活動、token 用量)，然後分發到一個或多個 sink：stdout、TTS、Discord、檔案。完整說明：[輸出](modules/output.md)。
 
 ## Tool / 工具
 
 LLM 可以帶參數呼叫的具名能力。shell 指令、檔案編輯、網頁搜尋。工具也可以是訊息匯流排、狀態 handle、或一個巢狀 agent，框架不管呼叫之後背後做什麼。完整說明：[工具](modules/tool.md)。
 
-## Sub-agent / sub-agent
+## Sub-agent
 
-由父生物為某個有界任務派生出來的巢狀生物。有自己的 context、(通常) 是父 agent 工具的子集。概念上也是一種工具：從 LLM 的角度看，呼叫 sub-agent 和呼叫任何工具沒有兩樣。完整說明：[sub-agent](modules/sub-agent.md)。
+父生物為了一件範圍明確的任務開出來的巢狀生物。有自己的 context、(通常) 是父 agent 工具的子集。概念上也是一種工具：從 LLM 的角度看，呼叫 sub-agent 和呼叫任何工具沒有兩樣。完整說明：[sub-agent](modules/sub-agent.md)。
 
 ## TriggerEvent
 
@@ -191,7 +191,7 @@ YAML 設定檔。引擎本身永遠存在；配方只是「加入這些生物、
 
 ## kt-biome
 
-官方 out-of-the-box 套件，內含好用的生物、生態瓶、範例外掛。不是核心框架的一部分，是展示 + 起步點。請見 [github.com/Kohaku-Lab/kt-biome](https://github.com/Kohaku-Lab/kt-biome)。
+官方的現成套件，裝著好用的生物、生態瓶和範例外掛。不屬於核心框架，是示範，也是起點。請見 [github.com/Kohaku-Lab/kt-biome](https://github.com/Kohaku-Lab/kt-biome)。
 
 ## Compose 代數
 
