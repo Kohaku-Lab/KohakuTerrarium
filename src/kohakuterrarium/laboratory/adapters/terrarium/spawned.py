@@ -60,6 +60,7 @@ async def spawn_creature(
                 "by_hand": body.get("by_hand") or [],
             },
             _creator=Place.from_dict(body["creator"]),
+            _look=body.get("look", ""),
         )
     except BaseException:
         _drop_empty(engine, graph_id)

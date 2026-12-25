@@ -31,6 +31,10 @@
       </template>
       <template v-else>
         <p v-if="maker" :class="NOTE" data-test="links-maker">{{ t("graph.team.madeBy", { name: maker.name }) }}</p>
+        <button type="button" class="kt-v2-line w-full min-h-14 px-4 py-2 flex items-center gap-3 border-x-0 border-t-0 border-b text-left text-[15.5px] text-warm-800 dark:text-warm-100" :disabled="!!working" data-test="links-rename" @click="rename">
+          <span class="flex-1 min-w-0">{{ t("lab.history.rename") }}</span
+          ><span class="i-carbon-chevron-right text-warm-400 shrink-0" />
+        </button>
         <button type="button" class="kt-v2-line w-full min-h-14 px-4 py-2 flex items-center gap-3 border-x-0 border-t-0 border-b text-left text-[15.5px] text-warm-800 dark:text-warm-100" role="switch" :aria-checked="item.closed" :disabled="!!working" data-test="links-closed" @click="work('closed', () => actions.updateChannel(item, { closed: !item.closed }))">
           <span class="flex-1 min-w-0">{{ t("graph.team.closed") }}</span>
           <span class="text-lg shrink-0" :class="item.closed ? 'i-carbon-checkbox-checked text-iolite dark:text-iolite-light' : 'i-carbon-checkbox text-warm-400'" />
@@ -72,7 +76,7 @@ import { useI18n } from "@/platform/i18n/i18n"
 /**
  * The connections of one creature or channel (`kind`, `id` as in the graph):
  * who sends and listens where, whom a creature's results go to, who made it and
- * how far its team may grow, whether a channel is closed, and taking it out of
+ * how far its team may grow, the name of a channel and whether it is closed, and taking it out of
  * the session, which needs a second tap.
  */
 const props = defineProps({
@@ -133,6 +137,9 @@ function setWire(other) {
   const wire = wireTo(other)
   return work(`wire:${other.id}`, () => (wire ? actions.removeEdge(wire) : actions.connect("wire", { creature: item.value }, { creature: other })))
 }
+
+// The sheet is that of the former name.
+const rename = async () => void ((await work("rename", () => actions.renameChannel(item.value))) && ctx.backSheet())
 
 async function remove() {
   if (!sure.value) return void (sure.value = true)

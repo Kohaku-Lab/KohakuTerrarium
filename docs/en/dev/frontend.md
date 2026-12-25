@@ -97,6 +97,10 @@ drawn, loaded or scrolled is made there once.
 that needs a row of its own form passes `draw(row, message, context)` instead of a switch. The message box of a session is
 `features/session/chat/ChatComposer.vue`.
 
+Of a conversation that goes on for hours the page holds the newest part (`chat/store/history/held.js`); what comes before
+it is read again when somebody scrolls up. Nothing is let go of while a reader is above the end or has left the
+conversation there. So `messagesByTab` is never the whole conversation: ask the server for that.
+
 What a turn changed is one card, `features/session/chat/TurnChanges.vue`, on every surface: whole where there is room, one
 line that opens to it with `folded` (a node, the side of Workspace), and with `show` on the phone, which has a page for one
 change. The answer to a command that a person typed is a row of the log (`session/command_answers.py`), so a reloaded and a

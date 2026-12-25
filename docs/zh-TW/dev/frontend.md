@@ -87,6 +87,9 @@ src/kohakuterrarium-frontend/src/
 `features/chat/transcript/` 決定掛載哪些列、怎麼跟著結尾、讀到哪裡，以及怎麼載入較早的訊息。某一處的列需要不同的樣子時，傳入
 `draw(row, message, context)`，不加開關。工作階段的輸入框是 `features/session/chat/ChatComposer.vue`。
 
+對話持續幾個小時時，頁面只留最新的一段（`chat/store/history/held.js`），往上捲動時再把前面的讀回來。讀者停在結尾上方，或離開時停在
+那裡，就什麼都不會放掉。所以 `messagesByTab` 不一定是整段對話，要整段就問伺服器。
+
 一輪改了哪些檔案，在每個地方都是同一張卡片 `features/session/chat/TurnChanges.vue`：地方夠大時整張顯示，加上 `folded`
 （圖上的節點、工作區側欄）時是可以打開的一行，手機有單獨看一個改動的頁面，所以傳入 `show`。使用者輸入的指令得到的回答是紀錄裡的一列
 （`session/command_answers.py`），重新載入和已儲存的對話都看得到。它同時送給所有開著這個對話的視窗，各視窗以 `answer_id` 認出已經有的那份；讀到紀錄之前，頁面顯示自己留的那份（`chat/store/commandResults.js`）。
