@@ -163,6 +163,11 @@ accounts have a switch for it: look at the privacy page of your provider.
   `kt config provider outage`; for one creature in
   [its config](../reference/configuration.md#while-a-service-does-not-answer). `kt run --task` and input from a
   pipe end with the error at once, unless one of these settings is set.
+- **The service says nothing.** After 20 seconds without a word the chat says that the service has
+  the request and has not begun to answer, with the time and **Stop** beside it. When the service
+  shows that it works, or that the model thinks, it says that instead. This is no fault: a model on
+  your own computer reads a long prompt for minutes, and long thinking is normal. Nothing is cut off or
+  asked again. The row of a sub-agent says the same of its request.
 - **No credit or quota left.** Nothing is tried again, unless the provider says that it returns within 6
   hours. When it names a later time, such as that of a weekly limit, the error says so.
 - **Not sure what is wrong.** `kt doctor` checks the credentials, `kt doctor --ping` makes one real

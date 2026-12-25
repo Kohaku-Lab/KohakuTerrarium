@@ -23,12 +23,15 @@ vi.mock("@/features/shell/newSession/workdirPrompt", () => ({
 }))
 
 import { useChatStore } from "@/features/chat/store/chat"
-import { draftKeyFor } from "@/features/session/chat/drafts"
+import { draftKeyFor, moveDrafts } from "@/features/session/chat/drafts"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useInstancesStore } from "@/features/shell/store/instances"
+import { alsoHandOver } from "@/features/shell/store/lastRun"
 import { followJoined } from "@/features/shell/tabs/kinds/followJoined"
 import { registerTabKind } from "@/features/shell/tabs/store/tabKindRegistry"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+
+alsoHandOver(moveDrafts)
 
 const ANNA = { name: "anna", creature_id: "1" }
 const OTTO = { name: "otto", creature_id: "2" }

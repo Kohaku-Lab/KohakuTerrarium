@@ -15,7 +15,7 @@ vi.mock("@/features/models/inventory/useModelInventory", async () => {
   return { __inventory: state, useModelInventory: () => state }
 })
 vi.mock("@/platform/api/api", () => ({
-  terrariumAPI: { switchCreatureModel: vi.fn() },
+  terrariumAPI: { switchCreatureModel: vi.fn(), getAsking: vi.fn(), setAsking: vi.fn() },
   settingsAPI: {
     getUIPrefs: vi.fn(),
     updateUIPrefs: vi.fn().mockResolvedValue({ values: {} }),
@@ -82,6 +82,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   switched.mockImplementation(async (_sid, _name, model) => ({ model }))
   __inventory.models.value = MODELS
+  terrariumAPI.getAsking.mockResolvedValue({ asks: null, whose: "", settings: true })
 })
 
 afterEach(() => {
@@ -213,6 +214,28 @@ describe("the phone's model sheet", () => {
       "codex/gpt-6@reasoning=high,context=200000",
     )
     expect(switched).not.toHaveBeenCalled()
+  })
+
+  it("has the creature go ahead, and says whose choice holds", async () => {
+    expect($((await open("lead")).wrapper, "model-asking").exists()).toBe(false)
+    terrariumAPI.getAsking.mockResolvedValue({ asks: true, whose: "settings", settings: true })
+    const { wrapper } = await open("lead")
+    const pressed = (id) => $(wrapper, `asking-${id}`).attributes("aria-pressed")
+    expect([pressed("ask"), pressed("free"), pressed("settings")]).toEqual([
+      "false",
+      "false",
+      "true",
+    ])
+    terrariumAPI.setAsking.mockResolvedValue({ asks: false, whose: "here", settings: true })
+    await $(wrapper, "asking-free").trigger("click")
+    await flushPromises()
+    expect(terrariumAPI.setAsking.mock.calls[0].slice(1)).toEqual(["lead", "free"])
+    expect([pressed("free"), pressed("settings")]).toEqual(["true", "false"])
+    terrariumAPI.setAsking.mockRejectedValue(new Error("no way"))
+    await $(wrapper, "asking-ask").trigger("click")
+    await flushPromises()
+    expect($(wrapper, "asking-error").text()).toContain("no way")
+    expect(pressed("free")).toBe("true")
   })
 
   it("searches all providers at once", async () => {

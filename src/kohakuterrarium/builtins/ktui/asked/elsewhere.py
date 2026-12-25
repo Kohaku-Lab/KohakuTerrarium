@@ -1,8 +1,8 @@
 """What waits for the user in the other sessions of the server that ktui is attached to.
 
 It is counted with what waits here, and choosing one goes on in its session, with that very
-question open; one of a session whose machine is away is asked here. The server's list of open
-sessions is its one source, as for the web page.
+question open; one of a session whose machine is away is asked here, and so is one of a creature
+that is made in Studio. The server's list of open sessions is its one source, as for the web page.
 """
 
 import time
@@ -12,9 +12,13 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Any, NamedTuple
 from urllib.parse import quote
 
-from kohakuterrarium.builtins.ktui.asked.while_away import LaterDesk, ask_here
-from kohakuterrarium.builtins.ktui.commands import run_command
-from kohakuterrarium.builtins.ktui.format import one_line, waited
+from kohakuterrarium.builtins.ktui.asked.from_here import FarDesk, ask_here
+from kohakuterrarium.builtins.ktui.format import (
+    generation_line,
+    generation_time,
+    one_line,
+    waited,
+)
 from kohakuterrarium.builtins.ktui.interactions import away_at
 from kohakuterrarium.builtins.ktui.palette.entry import Entry
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
@@ -29,6 +33,8 @@ if TYPE_CHECKING:
 logger = get_logger(__name__)
 
 OPEN = "/api/sessions/open"
+STUDIO, GEMS = "studio", "gem"
+DRIVE = "drive:"
 
 
 class CameFrom(NamedTuple):
@@ -67,16 +73,53 @@ class Asked:
     def session(self) -> str:
         return _called(self.row)
 
+    @property
+    def is_made(self) -> bool:
+        """Whether its session is one in which Studio makes a creature."""
+        return _kept_by(self.row) == STUDIO
+
+    @property
+    def is_asked_here(self) -> bool:
+        """Whether the answer is given without going to its session."""
+        if self.is_made:
+            return not self.id.startswith(DRIVE)
+        return bool(self.away_at) and not self.row.get("is_live")
+
+    @property
+    def who(self) -> str:
+        """The creature as the user knows it: the keeper speaks for the one it makes."""
+        return (self.row.get("called") or {}).get(self.creature) or self.creature
+
+    @property
+    def side(self) -> str:
+        """Which of two generations asks that are compared, else empty."""
+        one = self.row.get("generation")
+        return generation_line(one) if one else ""
+
+    @property
+    def speaker(self) -> str:
+        return " · ".join(filter(None, (self.who, self.side)))
+
+    @property
+    def then(self) -> str:
+        """What there is besides the answer, for one that is made."""
+        return say("the rest of the making is on the page") if self.is_made else ""
+
     def entry(self) -> Entry:
         since = time.time() - self.asked_at if self.asked_at else None
         # a session is often called as the one creature in it
-        who = "" if self.creature == self.session else f"{self.creature}: "
-        about = one_line(f"{who}{self.text}".rstrip(": "), 120)
+        who = "" if self.who == self.session else self.who
+        speaks = " · ".join(filter(None, (who, self.side)))
+        about = one_line(": ".join(filter(None, (speaks, self.text))), 120)
+        later = self.then
         if machine := self.away_at:
             later = say("{machine} gets the answer once it is back", machine=machine)
-            about = f"{about} · {later}"
+        about = " · ".join(filter(None, (about, later)))
+        # A long name is cut at its end, and two generations have the same.
+        compared = self.row.get("generation")
+        when = generation_time(compared) if compared else ""
         return Entry(
-            name=self.session,
+            name=" · ".join(filter(None, (when, self.session))),
             about=about,
             kind="" if since is None else waited(max(0.0, since)),
             action=f"far:{self.id}",
@@ -87,6 +130,10 @@ class Asked:
 
 def _called(row: dict[str, Any]) -> str:
     return one_line(str(row.get("title") or row.get("config_name") or row["id"]))
+
+
+def _kept_by(row: dict[str, Any]) -> str:
+    return (row.get("kept_by") or {}).get("kind") or ""
 
 
 def _asked(row: dict[str, Any]) -> Iterator[Asked]:
@@ -107,7 +154,7 @@ def _asked(row: dict[str, Any]) -> Iterator[Asked]:
         yield Asked(str(one["id"]), name, text, waits, at, row, machine)
     for drive in row.get("stopped_drives") or ():
         at = datetime.fromisoformat(drive["at"]).timestamp()
-        item_id, title = f"drive:{drive['drive_id']}", str(drive.get("title") or "")
+        item_id, title = f"{DRIVE}{drive['drive_id']}", str(drive.get("title") or "")
         yield Asked(item_id, str(drive["creature"]), title, False, at, row)
 
 
@@ -165,7 +212,7 @@ class Elsewhere:
             row
             for row in self._rows.values()
             if row.get("to_decide")
-            and not row.get("kept_by")
+            and _kept_by(row) != GEMS
             and row.get("runtime_id") not in here
         ]
         items = [one for row in rows for one in _asked(row)]
@@ -186,19 +233,20 @@ class Elsewhere:
         fresh = [one for one in items if one.id not in (self._told or ())]
         if self._told is not None:
             for one in fresh:
-                self.shell.attention.asked(f"{one.session} · {one.text}")
+                said = (one.session, one.side, one.text)
+                self.shell.attention.asked(" · ".join(filter(None, said)))
         self._told = held | {one.id for one in items}
         if changed:
             self.shell.refresh()
 
     def _asked_here(self, listed: set[str]) -> set[str]:
-        """Those of other sessions that stand in the queue here; one that is not ``listed``
-        any more has its answer."""
+        """Those of other sessions that stand in the queue here or were answered from it
+        just now; one that is not ``listed`` any more has its answer."""
         queue = self.shell.interactions
-        held = {p.id for p in queue.items if isinstance(p.router, LaterDesk)}
+        held = {p.id for p in queue.items if isinstance(p.router, FarDesk)}
         for over in held - listed:
             queue.supersede(over)
-        return held & listed
+        return {one for one in listed if one in held or queue.sent(one)}
 
     def stopped(self) -> list[str]:
         """The drives of the session on screen that stopped and need the user."""
@@ -235,20 +283,26 @@ class Elsewhere:
             await shell.chrome.drives.fresh()
             shell.chrome.choose(f"drive:{drive_id}")
         else:
-            await run_command(shell, "/drives")
+            await shell.command("/drives")
 
     async def go(self, chosen: Asked) -> None:
-        """Go on in its session; one that sleeps is resumed by the server."""
+        """Go on in its session, or ask it here; a session that sleeps is resumed by the
+        server."""
         shell, row = self.shell, chosen.row
-        if row.get("is_live"):
-            there = Next(str(row["runtime_id"]), chosen.creature, "", chosen.id)
-            shell.leave_for(there)
-            return
-        if chosen.away_at:
-            await ask_here(shell, chosen)
+        there = str(row["runtime_id"]) if row.get("is_live") else ""
+        saved = str(row.get("saved_name") or row["id"])
+        if not (there or chosen.away_at):
+            path = f"/api/sessions/{quote(saved, safe='')}/resume"
+            there = await shell.starting.session_of(path)
+            if not there:
+                return
+        if chosen.is_asked_here:
+            asked = await ask_here(shell, chosen, there or saved)
             self._take(shell.engine.session.ids)
-            return
-        name = quote(str(row.get("saved_name") or row["id"]), safe="")
-        await shell.starting.in_server(
-            f"/api/sessions/{name}/resume", creature=chosen.creature, question=chosen.id
-        )
+            if asked:
+                return
+        if there:
+            shell.leave_for(Next(there, chosen.creature, "", chosen.id))
+        else:
+            said = say("{machine} is away", machine=chosen.away_at)
+            shell.app.notify(said, "warning")

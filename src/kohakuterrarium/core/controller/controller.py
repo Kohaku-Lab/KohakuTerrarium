@@ -234,6 +234,8 @@ class Controller:
         self.media_session_path: str | None = None
         # Called before each LLM request so deferred prompt refreshes land between calls.
         self.before_llm_request: Callable[[], Awaitable[None]] | None = None
+        # Opens a request at the ``SilenceDesk`` of the creature, given the provider.
+        self.asks: Callable[[Any], Any] | None = None
         # Called once the messages of a request are settled, after any compaction.
         self.before_send: Callable[[], None] | None = None
         # Hears of each message with the ends of jobs that joins the conversation.
@@ -465,6 +467,7 @@ class Controller:
         )
         kwargs.setdefault("reports", CallReports(self.output_router, self.registry))
         kwargs["remake"] = self._remake
+        kwargs["asks"] = self.asks and partial(self.asks, self.llm)
         return chat_with_recovery(self.llm, self.output_router, messages, **kwargs)
 
     async def _note_fault(self, content: str, exc: Exception) -> None:

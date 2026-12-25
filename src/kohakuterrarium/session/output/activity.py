@@ -16,6 +16,7 @@ from kohakuterrarium.llm.cost import add_cost, cost_fields
 from kohakuterrarium.llm.message import ASSISTANT_STATE_KEYS
 from kohakuterrarium.modules.output.router.turn import (
     OUTAGE_ACTIVITY,
+    SILENCE_ACTIVITY,
     fails_turn,
     is_of_service,
 )
@@ -71,6 +72,7 @@ class SessionActivityMixin:
         "tool_window": "_skip_activity",
         "event_queue": "_skip_activity",
         OUTAGE_ACTIVITY: "_skip_activity",
+        SILENCE_ACTIVITY: "_skip_activity",
         SAVED_AGAIN: "_skip_activity",
     }
 

@@ -242,20 +242,6 @@ WORDS = {
         "KT 밖의 에이전트(Claude Code, Codex 등): 보기, 초대, 내보내기",
         "Agenten außerhalb von KT (Claude Code, Codex, …): wer da ist; einladen, entfernen",
     ),
-    "a creature that looks after your whole KT by itself": (
-        "自己照看你整個 KT 的生物",
-        "自己照看你整个 KT 的生物",
-        "KT 全体を自分で見守るクリーチャー",
-        "KT 전체를 스스로 돌보는 크리처",
-        "eine Kreatur, die von selbst nach deinem ganzen KT sieht",
-    ),
-    'A Gems is a creature that looks after your whole KT. It wakes by itself, at least once a day, and tells you what is worth knowing, in Discord, Telegram or QQ too.\n\nSet one up in a terminal. The first line makes it, the second talks with it here, the third links a chat app:\n\n```\nkt gems new Ruby --for "keep my projects tidy"\nkt gems open Ruby\nkt gems connect Ruby\n```': (
-        'Gems 是照看你整個 KT 的生物。它會自己醒來，至少一天一次，把值得知道的事告訴你，也能在 Discord、Telegram 或 QQ 說。\n\n在終端機裡設定。第一行建立它，第二行在這裡和它聊天，第三行連接聊天軟體：\n\n```\nkt gems new Ruby --for "整理我的專案"\nkt gems open Ruby\nkt gems connect Ruby\n```',
-        'Gems 是照看你整个 KT 的生物。它会自己醒来，至少一天一次，把值得知道的事告诉你，也能在 Discord、Telegram 或 QQ 说。\n\n在终端里设置。第一行创建它，第二行在这里和它聊天，第三行连接聊天软件：\n\n```\nkt gems new Ruby --for "整理我的项目"\nkt gems open Ruby\nkt gems connect Ruby\n```',
-        'Gems は KT 全体を見守るクリーチャーです。少なくとも 1 日 1 回は自分で目を覚まし、知っておくとよいことを Discord、Telegram、QQ でも知らせます。\n\nターミナルで設定します。1 行目で作り、2 行目でここで話し、3 行目でチャットアプリをつなぎます：\n\n```\nkt gems new Ruby --for "プロジェクトを整理"\nkt gems open Ruby\nkt gems connect Ruby\n```',
-        'Gems는 KT 전체를 돌보는 크리처입니다. 적어도 하루에 한 번 스스로 깨어나 알아 둘 만한 것을 Discord, Telegram, QQ로도 알려 줍니다.\n\n터미널에서 설정하세요. 첫 줄은 만들고, 둘째 줄은 여기서 대화하고, 셋째 줄은 채팅 앱을 연결합니다:\n\n```\nkt gems new Ruby --for "내 프로젝트 정리"\nkt gems open Ruby\nkt gems connect Ruby\n```',
-        'Ein Gems ist eine Kreatur, die nach deinem ganzen KT sieht. Es wacht von selbst auf, mindestens einmal am Tag, und sagt dir, was wissenswert ist, auch in Discord, Telegram oder QQ.\n\nRichte es in einem Terminal ein. Die erste Zeile legt es an, die zweite öffnet das Gespräch hier, die dritte verbindet eine Chat-App:\n\n```\nkt gems new Ruby --for "halte meine Projekte in Ordnung"\nkt gems open Ruby\nkt gems connect Ruby\n```',
-    ),
     "title this session": (
         "為這個工作階段命名",
         "为这个会话命名",
@@ -334,12 +320,12 @@ WORDS = {
         "{name}님이 세션 “{title}”의 사본을 주었습니다 · /resume으로 엽니다",
         "{name} hat dir eine Kopie der Sitzung „{title}“ gegeben · /resume öffnet sie",
     ),
-    "{name} gave you a copy of the Pearl “{title}” · the web page shows it": (
-        "{name} 送了你珍珠「{title}」的副本 · 請在網頁上查看",
-        "{name} 送了你珍珠“{title}”的副本 · 请在网页上查看",
-        "{name} からパール「{title}」のコピーを受け取りました · Web ページで見られます",
-        "{name}님이 진주 “{title}”의 사본을 주었습니다 · 웹 페이지에서 볼 수 있습니다",
-        "{name} hat dir eine Kopie der Perle „{title}“ gegeben · die Webseite zeigt sie",
+    "{name} gave you a copy of the Pearl “{title}” · /pearls shows it": (
+        "{name} 送了你珍珠「{title}」的副本 · 用 /pearls 查看",
+        "{name} 送了你珍珠“{title}”的副本 · 用 /pearls 查看",
+        "{name} からパール「{title}」のコピーを受け取りました · /pearls で見られます",
+        "{name}님이 진주 “{title}”의 사본을 주었습니다 · /pearls 에서 볼 수 있습니다",
+        "{name} hat dir eine Kopie der Perle „{title}“ gegeben · /pearls zeigt sie",
     ),
     "write the conversation to a file · [md|html|jsonl] [path]": (
         "把對話寫入檔案 · [md|html|jsonl] [路徑]",

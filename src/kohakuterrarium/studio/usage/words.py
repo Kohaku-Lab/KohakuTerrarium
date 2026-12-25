@@ -1,4 +1,4 @@
-"""What ``kt usage`` prints."""
+"""What the report of the use says."""
 
 WORDS: dict[str, tuple[str, ...]] = {
     "What the sessions of this KT recorded, with sub-agents, compaction, session summaries, web searches by a model, pictures, videos and embeddings by an API. Money is worked out from list prices; what the provider bills is what counts. Not in it: answers cut off before the provider told their tokens.": (

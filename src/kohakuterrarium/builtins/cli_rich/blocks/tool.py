@@ -6,6 +6,7 @@ children), background promotion, and language-aware syntax highlighting.
 """
 
 import time
+from typing import Any
 
 from rich.console import Group, RenderableType
 from rich.padding import Padding
@@ -30,6 +31,7 @@ from kohakuterrarium.builtins.cli_rich.theme import (
     ICON_SUBAGENT,
     fmt_elapsed_compact,
 )
+from kohakuterrarium.builtins.command_words.silence import silence_line
 from kohakuterrarium.builtins.ktui.words import many, say
 
 # Preview limits preserve conversational scrollback without discarding agent context.
@@ -109,6 +111,8 @@ class ToolCallBlock:
         self.running_total_tokens: int = 0
         self.children: list["ToolCallBlock"] = []
         self.expanded: bool = False
+        # Its request that a service has not begun to answer.
+        self.silence: dict[str, Any] | None = None
 
     @property
     def is_subagent(self) -> bool:
@@ -240,6 +244,8 @@ class ToolCallBlock:
         return None
 
     def _live_body(self) -> RenderableType | None:
+        if self.status == "running" and self.silence:
+            return Text(silence_line(self.silence), style="dim")
         if self.children and not self.expanded:
             return None
         if self.status == "running":
@@ -340,6 +346,8 @@ class ToolCallBlock:
         if self.elapsed >= 0.5:
             secs = int(self.elapsed)
             line.append(f"  {secs // 60:02d}:{secs % 60:02d}", style="dim")
+        if self.silence:
+            line.append(f"  {silence_line(self.silence)}", style="dim")
         return line
 
     def build_dispatch_notice(self) -> RenderableType:
