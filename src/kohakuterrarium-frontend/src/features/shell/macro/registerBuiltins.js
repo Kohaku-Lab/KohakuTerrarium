@@ -23,7 +23,7 @@ import { lazyView } from "@/platform/pageVersion/lazyView"
 
 import HomeTab from "@/features/shell/tabs/kinds/home/HomeTab.vue"
 import { loadSessionShell } from "@/features/session/loadShell"
-import { SymbiontTab } from "@/features/symbionts/lazy"
+import { ConnectTab } from "@/features/connect/lazy"
 
 const AttachTab = lazyView(
   async () => {
@@ -105,5 +105,5 @@ export function registerBuiltinTabKinds() {
   alsoHandOver(async (from, to) =>
     (await import("@/features/chat/composer/drafts")).moveDrafts(from, to),
   )
-  registerTabKind({ kind: "symbiont", component: SymbiontTab })
+  registerTabKind({ kind: "symbiont", component: ConnectTab })
 }

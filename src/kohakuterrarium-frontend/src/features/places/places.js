@@ -21,7 +21,7 @@ import { useWaiting } from "@/features/waiting/useWaiting"
 import { useTabsStore } from "@/state/tabs/tabs"
 import { parseTabId } from "@/state/tabs/tabsUrl"
 import { useLocaleStore } from "@/platform/i18n/locale"
-import { ANSWERS, openConnect } from "@/features/connect/openConnect"
+import { ANSWERS, openConnect } from "@/state/connect/openConnect"
 import { guideUrl } from "@/platform/links/guide"
 import { openExternal } from "@/platform/links/openLinks"
 

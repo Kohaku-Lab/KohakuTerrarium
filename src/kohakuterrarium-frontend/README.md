@@ -27,7 +27,7 @@ src/
 │   ├── sessions/                    # running and saved sessions, their members, projects and names
 │   ├── tabs/ settings/ palette/     # what is open and where it is
 │   ├── machines/ gems/ setup/       # machines, Gems, how far the first run is
-│   └── attention/ waiting/ resume/ newSession/ message/
+│   └── attention/ waiting/ resume/ newSession/ message/ connect/
 ├── features/                        # one folder per subject, with its components, stores and helpers
 │   ├── shell/                       # the frame: list on the left, tabs, phone shell, palette, windows
 │   ├── session/                     # a session: its pages, dock, side views, members, phone layout

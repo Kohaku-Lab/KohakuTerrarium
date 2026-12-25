@@ -7,7 +7,7 @@ import { programsAPI } from "@/features/connect/programsApi"
 import { guestsAPI } from "@/features/symbionts/guests/guestsApi"
 import { useInstancesStore } from "@/state/sessions/instances"
 import { symbiontsAPI } from "@/features/symbionts/api"
-import { addApi } from "@/features/session/model/add/runAddPlan"
+import { addApi } from "@/state/sessions/adding/runAddPlan"
 import { configAPI } from "@/platform/api/api"
 
 vi.mock("@/features/connect/programsApi", () => ({

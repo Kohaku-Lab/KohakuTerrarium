@@ -47,7 +47,7 @@
 import { computed, nextTick, onBeforeUnmount } from "vue"
 
 import { ERROR, LINK, PRIMARY } from "@/features/accounts/hosts/fields/styles"
-import { openConnect } from "@/features/connect/openConnect"
+import { openConnect } from "@/state/connect/openConnect"
 import AttemptCard from "@/features/setup/screen/attempt/AttemptCard.vue"
 import ChoiceList from "@/features/setup/screen/ChoiceList.vue"
 import GuestCard from "@/features/setup/screen/GuestCard.vue"

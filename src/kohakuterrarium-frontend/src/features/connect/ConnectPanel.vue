@@ -32,7 +32,7 @@ import { computed, ref, useId, watch } from "vue"
 
 import { INPUT } from "@/features/accounts/hosts/fields/styles"
 import AsCreature from "@/features/connect/AsCreature.vue"
-import { ANSWERS } from "@/features/connect/openConnect"
+import { ANSWERS } from "@/state/connect/openConnect"
 import InvitePanel from "@/features/symbionts/guests/InvitePanel.vue"
 import { useInstancesStore } from "@/state/sessions/instances"
 import { useTabsStore } from "@/state/tabs/tabs"
