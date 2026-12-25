@@ -38,16 +38,15 @@ from kohakuterrarium.terrarium.drive.service.wire import (
     DriveView,
 )
 from kohakuterrarium.terrarium.multi_node.asking import ask_each
+from kohakuterrarium.terrarium.multi_node.channels import cluster_members_for
 
 
 class MultiNodeDriveServiceMixin:
     """Route drive reads and mutations to authoritative worker services."""
 
     async def _parts_of(self, graph_id: str) -> list[tuple[str, str]]:
-        """The machines a graph lies on, each with the name of the graph there."""
-        members = getattr(self, "_cluster_members_for", None)
-        parts = list(members(graph_id)) if callable(members) else []
-        if len(parts) > 1:
+        """The connected machines a graph lies on, each with its name there."""
+        if parts := cluster_members_for(self, graph_id):
             return parts
         return [(await self._resolve_graph_home(graph_id), graph_id)]
 
@@ -101,11 +100,7 @@ class MultiNodeDriveServiceMixin:
             )
 
         if graph_id is not None:
-            cluster_members = getattr(self, "_cluster_members_for", None)
-            members = (
-                list(cluster_members(graph_id)) if callable(cluster_members) else []
-            )
-            if len(members) > 1:
+            if members := cluster_members_for(self, graph_id):
                 views = []
                 seen: set[str] = set()
                 for node_id, member_graph_id in members:
@@ -268,7 +263,10 @@ class MultiNodeDriveServiceMixin:
         is_privileged: bool = False,
         operator: bool = False,
     ) -> DriveView:
-        node_id, part_id = await self._part_with(graph_id, request.assignee_creature_id)
+        owner = request.scope_id if request.scope_type == "creature" else None
+        node_id, part_id = await self._part_with(
+            graph_id, owner or request.assignee_creature_id
+        )
         if request.scope_type == "graph" and request.scope_id == graph_id:
             request = replace(request, scope_id=part_id)
         return await self.service_for(node_id).create_drive(

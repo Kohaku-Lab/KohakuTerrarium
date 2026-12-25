@@ -57,7 +57,7 @@ def _request(url: str, method: str, path: str, **kwargs: Any) -> Any:
     try:
         detail = answer.json()["detail"]
     except (ValueError, KeyError, TypeError):
-        detail = f"status {answer.status_code}"
+        detail = say("the server answered {code}", code=answer.status_code)
     raise _Failed(str(detail))
 
 

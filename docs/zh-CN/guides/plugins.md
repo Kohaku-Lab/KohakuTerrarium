@@ -140,6 +140,24 @@ class ToolGuard(BasePlugin):
 - hook 里读 `self.options["most"]`，生物运行中改的值就会从下一次调用生效。由选项计算出来的东西放进 `refresh_options()`，每次修改后都会运行。
 - 配置里的值不对时，构建生物就会出错：`'most' must be an integer`。
 
+### 几个插件对用户是同一件事
+
+`group` 相同的插件，在列出或开关插件的每个地方都是一项，里面各有一个开关。KT 自己的 `computer` 与 `browser` 就是这样成为一项的。
+
+```python
+class Forecast(BasePlugin):
+    name = "forecast"
+    group = "Weather"
+    group_order = 1
+    settings_at = "ext:my-weather/stations"
+```
+
+- `group` 也是这一项的名称。`group_order` 决定开关的顺序，小的在前。
+- `settings_at` 写设置页里有这个插件所需东西的那一节，KT 的或包加上的都可以，也可写成 `section/card`；这一项会有一个打开它的按钮。
+- 配置、`/plugin <name>` 和 API 仍然各用各的插件名称。
+- Studio 从 `kohaku.yaml` 里的条目列出包的插件：把这三个 key 也写在那里。
+- `standing()` 返回一个词，说明插件现在为它的生物做什么。KT 有对应文字时就会显示。
+
 ### 插件的持久状态
 
 `context.get_session_state(key)` / `set_session_state(key, value)` 保存会话里所有生物共享的状态。团队分布在几台机器上时，每台机器各存一份；用户始终允许的工具（`permgate`）由 KT 保持一致。

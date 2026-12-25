@@ -21,10 +21,12 @@ def cluster_groups(service: "TerrariumService") -> dict[str, set[str]]:
 
     Reads ``service._cluster_links`` — a set of ``frozenset({(node,
     graph), (node, graph)})`` pairs recorded by ``cross_node_connect``
-    / ``ensure_channel_replicated``. Builds connected components via
-    union-find, then for each component returns the set of member
-    graph_ids. Returns an empty dict when the service has no cluster-
-    link surface (standalone mode) or no links recorded.
+    / ``ensure_channel_replicated`` — and the links of the host's record,
+    whose machines are away or have not brought their part back. So a group
+    keeps its id and members while one of them is away; which of them can be
+    asked now says ``channels.cluster_members_for``. Returns an empty dict
+    when the service has no cluster-link surface (standalone mode) or no
+    links recorded.
 
     Cluster IDs use the graph_id (sid) directly — the ``node`` part of
     each pair is dropped because the studio's ``_meta`` is keyed by sid
@@ -37,7 +39,9 @@ def cluster_groups(service: "TerrariumService") -> dict[str, set[str]]:
     ``sessions.cluster_fold`` module re-exports it for the session-
     lifecycle callers that have always read it from there.
     """
-    return groups_of(getattr(service, "_cluster_links", None) or ())
+    remembered = getattr(getattr(service, "_record", None), "links", None) or ()
+    links = getattr(service, "_cluster_links", None) or ()
+    return groups_of({*links, *remembered})
 
 
 def groups_of(links: Iterable[frozenset[tuple[str, str]]]) -> dict[str, set[str]]:
@@ -77,7 +81,8 @@ def session_scope(service: "TerrariumService", session_id: str) -> set[str]:
     """Return every graph id that belongs to one session.
 
     Members on other workers keep their own graph ids, so a cluster's scope holds
-    all of them. A session outside any cluster is only itself.
+    all of them, those of absent workers too. A session outside any cluster is only
+    itself.
     """
     for members in cluster_groups(service).values():
         if session_id in members:
@@ -149,28 +154,30 @@ def fold_clusters(
         present = [m for m in members if m in index]
         if not present:
             continue
-        if len(present) == 1:
-            # No cross-link — surface the engine graph as-is.
+        graph_id = min(gid for _node, gid in members)
+        if len(present) == 1 and present[0][1] == graph_id:
+            # Nothing to join — surface the engine graph as-is.
             out.append(index[present[0]])
             continue
-        out.append(_build_cluster_entry(present, index))
+        out.append(_build_cluster_entry(graph_id, present, index))
     # Sort by graph_id for stable rendering order.
     out.sort(key=lambda g: (g.get("graph_id") or "", g.get("node_id") or ""))
     return out
 
 
 def _build_cluster_entry(
+    graph_id: str,
     present: list[tuple[str, str]],
     index: dict[tuple[str, str], dict[str, Any]],
 ) -> dict[str, Any]:
     """Build the cluster graph entry from its member engine-graphs.
 
-    ``graph_id`` is the lexicographically-smallest member's id, the one
-    :func:`groups_of` names the cluster by, on whichever machine it is; members
-    whose machine is away or silent come after the others.
+    ``graph_id`` is the id :func:`groups_of` names the cluster by, also while the
+    machine of that member is away; members whose machine is away or silent come
+    after the others.
     """
     present.sort(key=lambda member: (is_absent(index[member]), member[::-1]))
-    primary_node, primary_gid = present[0]
+    primary_node = present[0][0]
     seen_creatures: set[str] = set()
     creature_ids: list[str] = []
     creature_dicts: list[dict[str, Any]] = []
@@ -205,7 +212,7 @@ def _build_cluster_entry(
                 # worker-local engine graph breaks the
                 # creature↔channel edge render (#150).
                 cdict = dict(cdict)
-                cdict["graph_id"] = primary_gid
+                cdict["graph_id"] = graph_id
                 cdict["home_node"] = cdict.get("home_node") or node_id
                 creature_dicts.append(cdict)
         for ch in g.get("channels", []) or []:
@@ -232,7 +239,7 @@ def _build_cluster_entry(
             seen_edges.add(key)
             output_edges.append(ed)
     cluster_entry: dict[str, Any] = {
-        "graph_id": primary_gid,
+        "graph_id": graph_id,
         "node_id": primary_node,
         "creature_ids": creature_ids,
         "channels": channels,

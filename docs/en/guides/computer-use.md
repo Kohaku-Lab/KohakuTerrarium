@@ -22,6 +22,7 @@ and the window you are in are not used.
 |---|---|---|---|
 | Choose where creatures work | Settings → **Computer and browser** | | |
 | Internet and project folder of new desktops | Settings → **Computer and browser** → **New desktops** | | |
+| Switch it on or off for a running creature | The session's **Settings** → **Tools & Plugins** → **Plugins** → **Computer and browser** → **Its own computer** | `/plugin` → **Computer and browser** | |
 | Give one creature its own place | **Studio** → the creature → **Habits** | | `computer` under `plugins:` in its config |
 | Watch the screen, work at it | **Screen** at the bottom right of the chat, or the screen button on a card | | |
 | See the desktops that are kept | Settings → **Computer and browser** | `/computer list` | |
