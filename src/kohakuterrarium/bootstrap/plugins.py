@@ -22,7 +22,7 @@ from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.plugin.listing import SAID
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 from kohakuterrarium.packages.resolve import declared_by, ensure_package_importable
-from kohakuterrarium.packages.walk import is_gone, list_packages
+from kohakuterrarium.packages.walk import is_gone, is_shown, list_packages
 from kohakuterrarium.packages.words import said_by_package
 from kohakuterrarium.utils.logging import get_logger
 
@@ -229,7 +229,7 @@ def _load_one(
             for key in SAID:
                 if key in declared:
                     setattr(plugin, key, declared[key])
-            if is_gone(declared):
+            if not is_shown(declared):
                 plugin.listed = False
         if configured:
             for note in unknown_options(plugin, options or {}):
