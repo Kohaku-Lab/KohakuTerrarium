@@ -35,8 +35,14 @@ NOT_TAKEN = (
     "clipboard with a `run` step (Set-Clipboard) and paste it with ctrl+v. If it was "
     "not in a text field, click there first"
 )
+IN_THE_WAY = (
+    "{part}: this program takes only keys, and the input method of this desktop would "
+    "make other characters of them. Put the text on the clipboard with a `run` step "
+    "(Set-Clipboard) and paste it with ctrl+v. Typing works here once the user adds an "
+    "English keyboard in the language settings of Windows"
+)
 SHIFT_IS_LATE = (
-    "typed with keys through the input method of this desktop, and some programs, such "
+    "typed with keys that the input method of this desktop looks at, and some programs, such "
     "as Blender, then get capitals and signs with Shift wrong: look at what arrived. If "
     "it is wrong, put the text on the clipboard with a `run` step (Set-Clipboard) and "
     "paste it with ctrl+v. It does not happen once the user adds an English keyboard in "
@@ -241,8 +247,9 @@ class SeatHand:
         seen: dict[bool, Piece] = {}
         with self._devices.letters as letters:
             piece: Piece | None = None
-            with_shift = False
-            for char in text.replace("\r\n", "\n"):
+            with_shift, left = False, ""
+            text = text.replace("\r\n", "\n")
+            for index, char in enumerate(text):
                 self._go_on()
                 if char in "\n\t":
                     self._end(piece)
@@ -252,6 +259,9 @@ class SeatHand:
                     time.sleep(gap_ms / 1000)
                     continue
                 stroke = None if self._held_keys else letters.stroke(char)
+                if letters.in_the_way:
+                    left = text[index:]
+                    break
                 by_key = stroke is not None
                 if piece is not None and piece.by_key != by_key:
                     self._end(piece)
@@ -270,7 +280,10 @@ class SeatHand:
             self._end(piece)
         unseen = [piece for piece in seen.values() if not piece.was_seen]
         notes = [self._without_effect(unseen)] if unseen else []
-        if letters.is_slow and with_shift:
+        if left:
+            part = f"not typed from {shortened(left)!r} on"
+            notes.append(IN_THE_WAY.format(part=part if left != text else "not typed"))
+        elif letters.is_slow and with_shift:
             notes.append(SHIFT_IS_LATE)
         return {"text": ". Also: ".join(notes)} if notes else None
 
@@ -309,8 +322,7 @@ class SeatHand:
         if all(piece.by_key for piece in pieces):
             return NOT_SEEN
         kept = next(piece.text for piece in pieces if not piece.by_key)
-        shown = kept[:SHOWN_CHARS] + ("..." if len(kept) > SHOWN_CHARS else "")
-        return NOT_TAKEN.format(text=shown)
+        return NOT_TAKEN.format(text=shortened(kept))
 
     def _code(self, name: str) -> int:
         code = self._devices.code_of(name)
@@ -341,6 +353,10 @@ def written(before: Image.Image, now: Image.Image) -> bool:
         return True
     box = ImageChops.difference(before, now).getbbox()
     return box is not None and min(box[2] - box[0], box[3] - box[1]) >= WRITTEN_PIXELS
+
+
+def shortened(text: str) -> str:
+    return text[:SHOWN_CHARS] + ("..." if len(text) > SHOWN_CHARS else "")
 
 
 def gives_letter(keys: str) -> bool:
