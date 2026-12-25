@@ -152,8 +152,8 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 |---|---|
 | `POST {creature}/chat` | 送出訊息並等待完整的回答。內容：[`AgentChat`](#agentchat)。返回 `{"response"}`。 |
 | `POST /api/sessions/{session_id}/task` | 交付一件任務給使用者會對話的那隻生物，等它和它的團隊做完。逐行回傳 JSON：`news`、`ping`，最後是帶有 `answer` 與 `status` 的 `done`。生物所在的機器斷線時（`news`：`away`、`back`），回答會等它回來。關閉連線就收回任務。 |
-| `POST {creature}/input` | 交出訊息，不等回答：`{content, event_id, branch_view?, answers?}`。`answers` 是在這則訊息之前給的回答，也就是 `ui_reply` 與 `widget_msg` 框架，會先於訊息生效。生物的機器離線時，回答裡會有 `waiting`。 |
-| `POST {creature}/input/answers` | 只交出對問題的回答，不帶訊息，生物的機器離線時也可以：`{answers}`，框架與上面相同。`waiting` 列出正在等機器的回答：`{event_id, action_id, values, machine, ...}`。 |
+| `POST {creature}/input` | 交出訊息，不等回答：`{content, event_id, branch_view?, answers?}`。`answers` 是在這則訊息之前給的回答，也就是 `ui_reply` 與 `widget_msg` 訊框，會先於訊息生效。生物的機器離線時，回答裡會有 `waiting`。 |
+| `POST {creature}/input/answers` | 只交出對問題的回答，不帶訊息，生物的機器離線時也可以：`{answers}`，訊框與上面相同。`waiting` 列出正在等機器的回答：`{event_id, action_id, values, machine, ...}`。 |
 | `GET {creature}/input`、`GET /api/sessions/{session_id}/input` | 正在等機器回來的內容，一隻生物的或整個工作階段的：`inputs` 是訊息，`answers` 是對問題的回答。 |
 | `DELETE {creature}/input/{event_id}` | 收回一則。已經送出時 `withdrawn` 是 false。 |
 | `DELETE {creature}/input/answers/{event_id}` | 收回正在等待的、對問題 `event_id` 的回答。 |
@@ -324,7 +324,9 @@ Side effect：索引在第一次請求或 30 秒過後會重建。
 
 - Body：`at_turn`，搭配 `agent`（預設是主要生物）和 `branch`（那一輪有多個版本時選哪一個）；或 `at_event_id`。可另加 `name` 和 `mutate`（`{"kind", "args"}`）。
 - Response：`{"session_id", "fork_point", "path", "name", "on_node"}`；用 `name` 打開新的工作階段，在 `on_node` 這台機器上（空的就是這台）。
-- 狀態碼：`201`、`400`（沒有這個位置）、`404`、`409`（有工作正跨過那一處）。
+- 跨好幾台機器的團隊會整個複製：每一部分留在自己的機器上，都到同一時刻為止。`at_event_id` 指的是所問工作階段裡的事件。回答說的是那個工作階段的副本。
+- 在那個位置之後才加入的生物不在新的工作階段裡，它建立的頻道也不在。
+- 狀態碼：`201`、`400`（沒有這個位置）、`404`、`409`（有工作正跨過那一處，或另一台機器最後寫的還沒送到這裡）。
 
 ### `GET /api/sessions/open`
 
@@ -336,7 +338,7 @@ Gems 自己住的工作階段是 `{"kind": "gem", "id"}`，其他是 `null`；`G
 `started_at`、`ended_at`、`creature`，以及正在執行的工具或子代理名稱 `job`，沒有時為
 `null`；狀態不明時整個為 `null`）、`waiting`（正在等使用者回答的生物名稱）與 `asks`（各自的問題：
 `creature`、`id`、`tool` 與 `subagent`（不是工具核准時為空），以及 `text`，即呼叫或問題的第一行，
-最多 200 個字元；呼叫有檔案、生物或頻道的名稱時，寫在 `args`，每項 `{name, value}`）。所列是該生物最早的一個未答問題，`count` 是它未答問題的總數。
+最多 200 個字元；呼叫有檔案、生物或頻道的名稱時，寫在 `args`，每項 `{name, value}`）。所列是該生物最早的一個未答問題，`count` 是它未答問題的總數。生物所在的機器不在時，它的問題以 `away_at` 寫明那台機器；回答會在這裡等到機器回來。Studio 的列（`kept_by.kind` 是 `studio`）另有 `called`，即在那裡說話的生物要顯示的名字：`{"keeper": "tea-friend"}`。
 
 加上 `?since=<mark>` 時，回答是 `{"mark", "whole", "rows", "gone"}`：帶有該 `mark` 的那次回答之後有變化的列，以及已經不在的每一列的 `id`。`mark` 為空或無法辨識時是完整清單（`whole` 為真）。`?told=true` 供剛從 `/ws/changes` 得知變化的一方使用：清單可以和那則通知一樣新。
 
@@ -1290,7 +1292,7 @@ Response：`{"status": "removed", "name"}`。
 
 - 送入：`{watch: [kind, ...]}`，取代目前關注的集合。kind 有
   `runtime_graph`、`active_sessions`、`open_sessions`、`projects`、`metrics`、
-  `session:<id>`、`drives:<id>`、`drive:<session>/<drive>`、`guests:<id>`、`pearl:<session>/<creature>/<pearl>`（以儲存的名稱，各自編碼）、`prefs`（為使用者的每個瀏覽器設定的值）、`settings`（整個 KT 的設定）、`returns`（其他機器上沒能恢復的工作階段）、`packages`（已安裝的套件）、`saved_sessions`（清單中已儲存工作階段的內容，不含最後使用時間）、`pearls`（所有已儲存工作階段的珍珠）、`node`、`nodes`、`remote_access`、`joining`、`gems`、`symbionts`、`gem:<id>` 和 `symbiont:<id>`（該頁面所顯示的內容）。未知的 kind 不會出現在回應中。
+  `session:<id>`、`drives:<id>`、`drive:<session>/<drive>`、`guests:<id>`、`pearl:<session>/<creature>/<pearl>`（以儲存的名稱，各自編碼）、`prefs`（為使用者的每個瀏覽器設定的值）、`settings`（整個 KT 的設定）、`returns`（其他機器上沒能恢復的工作階段）、`packages`（已安裝的套件）、`saved_sessions`（清單中已儲存工作階段的內容，不含最後使用時間）、`pearls`（所有已儲存工作階段的珍珠）、`node`、`nodes`、`remote_access`、`joining`、`gems`、`symbionts`、`gem:<id>` 和 `symbiont:<id>`（該頁面所顯示的內容）、`held`（在這裡等著不在的機器的訊息和回答）。未知的 kind 不會出現在回應中。
 - 送出：開始關注後傳送 `{type: "watching", kinds, stamps}`，讀取較慢的清單加入時會再傳送一次；有變化時傳送
   `{type: "changed", kinds, stamps}`（`stamps`：`{kind: 文字}`）；20 秒沒有其他訊框時傳送 `{type: "alive"}`。清單每 4 秒讀取一次；工作階段開始、結束或成員改變時，也會讀取 `projects` 和 `saved_sessions`；任何一台機器上的
   輪次開始、詢問使用者、繼續或結束時，也會讀取 `open_sessions` 和 `session:<id>`，最多每半秒一次。
@@ -1594,7 +1596,7 @@ Request / response 用到的 Pydantic 模型。
   - `content: str`。
 - `activity: assistant_message_edited`：`post_llm_call` 外掛改寫最終的助理訊息時發出。
 - `activity`：多種類型，以 `activity_type` 區分，例如 `session_info`、`tool_start`、`tool_done`、`tool_error`、`token_usage`、`subagent_start`、`subagent_done`、`trigger_fired`、`background_result`、`compact_start`、`compact_complete`、`processing_error`。
-  - 其他欄位視 `activity_type` 而定：`args`、`job_id`、`tools_used`、`result`、`output`、`turns`、`duration`、`task`、`trigger_id`、`event_type`、`channel`、`sender`、`content`、`prompt_tokens`、`completion_tokens`、`total_tokens`、`cached_tokens`、`reasoning_tokens`（僅在供應方回報時）、`round`、`summary`、`messages_compacted`、`notes_chars`（`summary` 結尾有多少字元是記憶的筆記）、`because`（`idle` 表示在生物閒置時壓縮）、`session_id`、`model`、`agent_name`、`max_context`、`compact_threshold`、`error_type`、`error`、`messages_cleared`、`background`、`subagent`、`tool`、`interrupted`、`final_state`（`error`、`interrupted`、`cancelled` 或 `not_started`）、`waiting_for`、`waiting_for_tool`、`waiting_for_about`、`returns_at`、`refusal`。
+  - 其他欄位視 `activity_type` 而定：`args`、`job_id`、`tools_used`、`result`、`output`、`turns`、`duration`、`task`、`trigger_id`、`event_type`、`channel`、`sender`、`content`、`prompt_tokens`、`completion_tokens`、`total_tokens`、`cached_tokens`、`reasoning_tokens`（僅在供應商回報時）、`round`、`summary`、`messages_compacted`、`notes_chars`（`summary` 結尾有多少字元是記憶的筆記）、`because`（`idle` 表示在生物閒置時壓縮）、`session_id`、`model`、`agent_name`、`max_context`、`compact_threshold`、`error_type`、`error`、`messages_cleared`、`background`、`subagent`、`tool`、`interrupted`、`final_state`（`error`、`interrupted`、`cancelled` 或 `not_started`）、`waiting_for`、`waiting_for_tool`、`waiting_for_about`、`returns_at`、`refusal`。
   - 模型的服務拒絕時有 `refusal`：`kind`（`key`、`sign_in`、`credit`、`limit`、`model`、`region`、`context`、`content`、`picture`、`size`、`address`、`busy`、`away` 或 `refused`）、`service`、`provider`、`model`、`said`（服務的原話）、`page`（帳號儲值的頁面）與 `own`（網址是使用者自己填的）。空的欄位不會出現。
 - `processing_start`、`processing_end`。
 - `user_input`：`content: str | list[dict]`。

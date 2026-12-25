@@ -12,6 +12,7 @@ import time
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timezone
+from email.utils import mktime_tz, parsedate_tz
 from typing import Any
 
 from kohakuterrarium.errors import ConfigError, ResponseStreamError
@@ -60,6 +61,8 @@ _TOLD = re.compile(
     r"((?:\d+(?:\.\d+)?\s*(?:ms|h|m|s)[a-z]*\s*)+)",
     re.IGNORECASE,
 )
+# The ``Date`` of an answer has whole seconds, and the answer was on its way.
+_CLOCKS_AGREE_S = 60.0
 _DATE = re.compile(
     r"(\d{4}-\d\d-\d\d)(?:T| at | )(\d\d:\d\d(?::\d\d)?)(?:\.\d+)?\s*(?:Z|UTC|\+00:00)"
 )
@@ -182,18 +185,22 @@ def _said(exc: BaseException) -> str:
 
 
 def told_time(exc: BaseException, now: float) -> float | None:
-    """When the service said that it answers again: from headers, fields or words."""
-    waits = [retry_after(exc, now)]
+    """When the service said that it answers again: from headers, fields or words.
+
+    By the clock that says ``now``, also where that of the service says otherwise.
+    """
+    there = _its_clock(exc, now)
+    waits = [retry_after(exc, there)]
     raw = getattr(exc, "raw_event", None)
     for payload in (error_payload(exc), raw, _get(raw, "error")):
-        waits.append(_seconds(_get(payload, "resets_at"), now))
+        waits.append(_seconds(_get(payload, "resets_at"), there))
         waits.append(_seconds(_get(payload, "resets_in_seconds")))
         headers = _get(_get(payload, "metadata"), "headers")
         # OpenRouter tells the reset of its free models in milliseconds.
         reset = _seconds(_get(headers, "X-RateLimit-Reset"))
-        waits.append(reset / 1000 - now if reset else None)
-        waits.append(_date(_get(payload, "resets_at"), now))
-        waits.append(_date(_get(_get(payload, "metadata"), "resets_at"), now))
+        waits.append(reset / 1000 - there if reset else None)
+        waits.append(_date(_get(payload, "resets_at"), there))
+        waits.append(_date(_get(_get(payload, "metadata"), "resets_at"), there))
         details = _get(payload, "details")
         for detail in details if isinstance(details, list) else ():
             waits.append(duration(str(_get(detail, "retryDelay") or "")))
@@ -201,11 +208,23 @@ def told_time(exc: BaseException, now: float) -> float | None:
     if told := _TOLD.search(said):
         waits.append(duration(told[1]))
     if any(word in said.lower() for word in _QUOTA):
-        waits.append(_date(said, now))
+        waits.append(_date(said, there))
     for wait in waits:
         if wait is not None and 0 < wait <= _LONGEST_TOLD_S:
             return now + wait
     return None
+
+
+def _its_clock(exc: BaseException, now: float) -> float:
+    """What the clock of the service said with ``exc``; ``now`` when it is close to that
+    or not known."""
+    headers = getattr(getattr(exc, "response", None), "headers", None) or {}
+    try:
+        date = parsedate_tz(headers.get("date") or "")
+        said = mktime_tz(date) if date is not None else now
+    except (TypeError, ValueError, OverflowError):
+        return now
+    return said if abs(said - now) > _CLOCKS_AGREE_S else now
 
 
 def _get(value: Any, name: str) -> Any:

@@ -3,12 +3,16 @@
 import os
 import time
 
+import pytest
+
 from kohakuterrarium.builtins.ktui import sessions
 from kohakuterrarium.builtins.ktui.palette.rank import found
+from kohakuterrarium.builtins.ktui.saved_there import entry_of
 from kohakuterrarium.builtins.ktui.sessions import (
     recent_sessions,
     saved_name,
     saved_sessions,
+    without,
 )
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.projects import mark_sessions
@@ -141,3 +145,23 @@ def test_a_converted_session_is_listed_once_by_its_new_file(monkeypatch, tmp_pat
     entries = {entry.name: entry.action for entry in saved_sessions()}
     assert entries.pop("nameless").endswith("nameless.kohakutr-v4")
     assert entries == {"Now": str(new)} and old.exists()
+    # who goes on with it since before it was converted is not offered it again
+    left = without(str(old), saved_sessions())
+    assert [entry.name for entry in left] == ["nameless"]
+
+
+HERE, FAR = {"name": "a", "node_id": ""}, {"name": "b", "node_id": "desk"}
+
+
+@pytest.mark.parametrize(
+    "row, about",
+    [
+        ({"creatures": ["a", "b", "c", "d"]}, "a, b, c +1 · 2 turns"),
+        ({"parts": [HERE, FAR]}, "2 turns · partly on desk"),
+        ({"parts": [FAR]}, "2 turns · on desk"),
+        ({"given": {"by": "mika"}}, "from mika · 2 turns"),
+    ],
+)
+def test_a_session_of_a_server_says_who_is_in_it_where_and_from_whom(row, about):
+    given = {"name": "s", "title": "Labels", "turn_count": 2, **row}
+    assert entry_of(given).about == about

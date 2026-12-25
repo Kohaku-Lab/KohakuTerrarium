@@ -4,6 +4,7 @@ from collections.abc import Iterable
 from typing import Any
 
 from kohakuterrarium.llm.cost import add_cost
+from kohakuterrarium.session.store.latecomers import joins_with
 from kohakuterrarium.session.store.protocol import SessionStoreLike
 from kohakuterrarium.session.vault.io import (
     copy_rows,
@@ -45,6 +46,16 @@ class Cut:
         for key in map(key_text, scan_keys(source.events)):
             if key not in keys:
                 self._behind.setdefault(_agent_of(key), key)
+
+    def latecomers(self) -> set[str]:
+        """The creatures that joined the session after the cut."""
+        firsts = {
+            key: agent
+            for agent, key in self._behind.items()
+            if agent not in self._taken
+        }
+        rows = read_values(self._source.events, list(firsts), what="first event")
+        return {firsts[key_text(key)] for key, event in rows if joins_with(event)}
 
     def copy_turn_rollups(self, dest: SessionStoreLike) -> None:
         """Copy the figures of the turns that the fork has."""

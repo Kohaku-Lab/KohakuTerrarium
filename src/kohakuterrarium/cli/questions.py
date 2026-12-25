@@ -83,6 +83,11 @@ class TypedAnswers:
         else:
             self._focus.agent.input.ask_again()
 
+    def end(self) -> None:
+        """The run ends: ask nothing more, no line either."""
+        self._over, self._waiting = True, []
+        self._focus.agent.input.put_away()
+
     def _typed(self, line: str | None) -> bool:
         """Take a line as the answer; None: nothing more is typed."""
         if line is None:
@@ -169,6 +174,11 @@ class _Question:
 
     def _no_words(self) -> str:
         return str(self._payload.get("default") or "") or say("no answer")
+
+    def leave(self) -> None:
+        """Answer it for somebody who left: no."""
+        offered = [one.get("id") for one in self._options]
+        self.reply("deny" if "deny" in offered else "cancel")
 
     def _default(self) -> str | None:
         default = self._payload.get("default")

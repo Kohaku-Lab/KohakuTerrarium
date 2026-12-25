@@ -96,6 +96,8 @@ TEXTS: dict[str, str] = {
     "problem.proxy_sign_in.cause": "KT는 이 프록시를 거쳐 {host}에 연결합니다.",
     "problem.proxy_refused.title": "프록시 {proxy}에서 KT를 통과시키지 않습니다",
     "problem.proxy_refused.cause": "꺼져 있거나 {host}을(를) 허용하지 않을 수 있습니다.",
+    "problem.not_allowed.title": "이 네트워크에서 KT가 {host}에 연결하지 못하게 합니다",
+    "problem.not_allowed.cause": "대신 자체 페이지를 보여 줍니다. 네트워크 관리자에게 {address}을(를) 허용해 달라고 하세요.",
     "problem.tls.title": "{host} 연결을 신뢰할 수 없습니다",
     "problem.tls.cause": "회사 네트워크는 인증서를 자체 인증서로 바꾸는 경우가 많습니다.",
     "problem.server_down.title": "{host}에서 응답이 없습니다",

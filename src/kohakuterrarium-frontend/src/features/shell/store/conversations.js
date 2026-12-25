@@ -10,6 +10,7 @@ import { useLocaleStore } from "@/platform/i18n/locale"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { useSessionRenameStore } from "@/features/shell/store/sessionRename"
+import { noteRuns } from "@/features/shell/store/lastRun"
 import { fromSidebar } from "@/features/shell/store/sidebarStart"
 import { sessionAPI } from "@/platform/api/api"
 import { translate } from "@/platform/i18n/i18n"
@@ -112,6 +113,7 @@ export const useConversationsStore = defineStore("conversations", {
             return false
           this._take(news, hostScope)
           this.runningKnown = true
+          noteRuns(this.liveRows)
           for (const { runtime_id, saved_name } of this.liveRows)
             useTabsStore().updateSurfaceMeta(runtime_id, { saved_name })
           this._warnMoveErrors(hostScope)
@@ -449,6 +451,7 @@ function mapConversation(data, hostScope) {
     last_active: data.last_active || null,
     project: data.project || null,
     kept_by: data.kept_by || null,
+    called: data.called || {},
     started_by: data.started_by || "",
     turn: data.turn || null,
     waiting: data.waiting || [],

@@ -17,6 +17,7 @@ from kohakuterrarium.core.agent.history.settings import (
     MODEL_SELECTION_STATE_KEY,
     keep_setting,
 )
+from kohakuterrarium.core.agent.part_notes import check_lost_limits
 from kohakuterrarium.errors import ProviderMissingError
 from kohakuterrarium.utils.logging import get_logger
 
@@ -268,3 +269,4 @@ def restore_selections(
                 plugin_name=name,
                 exc_info=True,
             )
+    check_lost_limits(agent)

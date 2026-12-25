@@ -647,14 +647,15 @@ export const terrariumAPI = {
     return data
   },
 
-  /** Execute a slash command on a terrarium creature */
-  async executeCreatureCommand(id, name, command, args = "") {
+  /** Execute a slash command on a terrarium creature; the answer to a line `typed` into its conversation stays there */
+  async executeCreatureCommand(id, name, command, args = "", typed = "") {
     const { data } = await detached.post(
       `/sessions/${id}/creatures/${encodeTarget(name)}/command`,
       {
         command,
         args,
         language: useLocaleStore().locale,
+        typed,
       },
     )
     return data
@@ -1763,14 +1764,11 @@ export const settingsAPI = {
     const url = `/settings/backends/${encodeURIComponent(name)}/models`
     const { data } = await api.post(url, undefined, {
       timeout: LLM_CALL_TIMEOUT_MS,
-      ...(refresh || revalidate
-        ? {
-            params: {
-              ...(refresh ? { refresh: true } : {}),
-              ...(revalidate ? { revalidate: true } : {}),
-            },
-          }
-        : {}),
+      params: {
+        lang: useLocaleStore().locale,
+        ...(refresh ? { refresh: true } : {}),
+        ...(revalidate ? { revalidate: true } : {}),
+      },
     })
     return data
   },

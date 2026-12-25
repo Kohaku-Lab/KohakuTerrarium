@@ -4,7 +4,7 @@ import { accountKey } from "@/platform/hosts/accountKey"
 
 const KEY = "kt.push"
 
-/** `{id, ended, told, works}`: its id at the server, whether ended turns and results of a Gems are told, and whether the last message arrived. Null while it is off. */
+/** `{id, ended, told, given, works}`: its id at the server, whether ended turns, results of a Gems and copies that somebody gave are told, and whether the last message arrived. Null while it is off. */
 export function keptPush() {
   try {
     const kept = JSON.parse(localStorage.getItem(accountKey(KEY)))
@@ -27,7 +27,7 @@ export function keepPush(kept) {
 export function pushTells(kind) {
   const kept = keptPush()
   if (!kept?.works) return false
-  // What a Gems tells is shown here too while the page is in front, where nothing is sent.
-  if (kind === "told") return kept.told !== false && !document.hasFocus()
+  // These are shown here too while the page is in front, where nothing is sent.
+  if (kind === "told" || kind === "given") return kept[kind] !== false && !document.hasFocus()
   return kind === "waiting-input" || (kind === "completed" && kept.ended)
 }

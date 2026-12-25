@@ -27,6 +27,7 @@ class StoreDerivedMixin:
         mutate: Callable[[dict], dict] | None = None,
         name: str | None = None,
         pending_job_ids: set[str] | None = None,
+        may_be_empty: bool = False,
     ) -> "SessionStore":
         """Create an independent child session through ``at_event_id``."""
         return perform_fork(
@@ -36,6 +37,7 @@ class StoreDerivedMixin:
             mutate=mutate,
             name=name,
             pending_job_ids=pending_job_ids,
+            may_be_empty=may_be_empty,
         )
 
     def token_usage(

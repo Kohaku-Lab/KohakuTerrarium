@@ -547,8 +547,10 @@ The branch button under an answer copies the session up to that answer into a ne
 opens it. The first session stays as it is. The new one has the files, turns and token
 counts up to there. **View** → **Diff** compares the two, and **Session tree** beside it
 shows what came from what. The new one starts on the machine of
-the first. There is no button for a team spread over several machines, while that machine is away,
-or for the session a Gems lives in.
+the first. A team spread over several machines is copied as a whole: each part stays on its machine
+and ends at the same moment. A creature that joined after that answer is not in the new session.
+There is no button while one of its machines is away, or for the
+session a Gems lives in.
 
 ## Projects
 
@@ -797,7 +799,14 @@ compact:
 
 Compaction runs in the background (see [concepts/modules/history-and-compaction](../concepts/modules/history-and-compaction.md)): the controller keeps running; when the new summary is ready, the conversation is swapped. Each compaction is logged as an event.
 
-The summary costs the full input price of the model that writes it, so a cheaper model can be chosen for every creature: Settings → **Models** → **Model for compaction**, or the same entry on ktui's Settings page. One example that was tried is DeepSeek V4.1 Flash (the preset `openrouter/deepseek-v4.1-flash-1214`, not the dearer `openrouter/deepseek-v4.1-flash`): in a small trial with three long conversations its summaries served the later work as well as those of Claude Sonnet 5.6, for 0.003 to 0.014 USD and one to three minutes each. It counts from the next compaction on, in running creatures and on worker machines too. A creature's own `compact_model` comes first; `inherit` there means the creature's own model. When the chosen model fails, the creature's own model writes the summary, and the line in the chat names both. A window smaller than the creature's is no obstacle: the text is summarized in parts.
+The creature's own model writes the summary in the cheaper of two ways, which KT works out each time:
+
+- **In the conversation itself.** It is asked with one more message. The provider then reads nearly all of the request from its cache, for a tenth of the price of input or less, and the model has every tool result in full.
+- **From the text.** The older part goes out as a new request at the full price, with tool results of more than 500 characters shortened. That costs less where long tool results make up most of a conversation, and it is the only way when the cache has run out. It also follows when the answer in the conversation is no summary; both requests are counted then.
+
+In a small trial with Claude Haiku 5.5 on two conversations of 63,000 and 67,000 tokens the summaries of both ways served the later work equally well. The first way cost 0.0022 USD each. The second cost 0.0041 USD for the one with many short messages, and 0.0015 USD for the one that had mostly read long files.
+
+A cheaper model can also be chosen for every creature; it always reads the text: Settings → **Models** → **Model for compaction**, or the same entry on ktui's Settings page. One example that was tried is DeepSeek V4.1 Flash (the preset `openrouter/deepseek-v4.1-flash-1214`, not the dearer `openrouter/deepseek-v4.1-flash`): in a small trial with three long conversations its summaries served the later work as well as those of Claude Sonnet 5.6, for 0.003 to 0.014 USD and one to three minutes each. It counts from the next compaction on, in running creatures and on worker machines too. A creature's own `compact_model` comes first; `inherit` there means the creature's own model. When the chosen model fails, the creature's own model writes the summary, and the line in the chat names both. A window smaller than the creature's is no obstacle: the text is summarized in parts.
 
 ### Compact while idle
 
@@ -806,7 +815,7 @@ A provider keeps a conversation in its cache only for a while: Claude for five m
 - **Where:** Settings → **Models** → **Compact while idle** on the page and the phone, the same entry on ktui's Settings page, `kt config compaction set when_idle <tokens|on|off>`, or `when_idle: 150000` under `compact:` of one creature (`0` = never for this one). You choose from how many tokens on; `on` is 100,000.
 - **What it saves:** a conversation of 200,000 tokens with Claude Opus 5.6 (4 USD per million tokens of input, 5 when written to the cache, 0.20 read from it, 20 for output). Coming back to all of it costs 1.00 USD. The summary costs about 0.30 USD, of which 0.04 are for reading the conversation, and coming back to the 50,000 tokens that are left costs 0.25: 0.55 USD together. If you do not come back at all, the 0.30 USD are spent for nothing.
 - **When it does nothing:** KT works out both ways with the prices it knows. It leaves the conversation alone when the summary would save less than a tenth, when it does not know a price, while anything runs or waits (a turn, a background job, a question to you, a model service that is away), when something is about to wake the creature before the cache is gone (a timer or schedule, a Drive that pauses or waits for a time, a wake planned in `/persistent` mode, a Gems), and when the computer slept until the cache was gone. It happens once in each idle time.
-- **With which models:** only where the provider says how long its cache lasts: Claude at Anthropic (API key) and through OpenRouter, and GPT-5.6 and later with an API key at OpenAI or through OpenRouter. Not with a ChatGPT login, Gemini, DeepSeek or Grok, and not with older Claude models while they think, because these lose their cache with the next message anyway.
+- **With which models:** only where the provider says how long its cache lasts: Claude at Anthropic (API key) and through OpenRouter, and GPT-5.6 and later with an API key at OpenAI or through OpenRouter. Claude Code too, with a `kt-claude-code` newer than 0.4.10: its answers say how long the cache lasts, an hour within the usage of a subscription and five minutes beyond it. What is saved there is usage of the plan. Anthropic does not publish how it weighs cached tokens, so KT compares list prices there as well. Not with a ChatGPT login, Gemini, DeepSeek or Grok, and not with older Claude models while they think, because these lose their cache with the next message anyway.
 - **Who writes it:** the creature's own model, asked in the conversation itself, so that nearly all of it comes from the cache. A **Model for compaction** that you chose writes it instead. It has none of the conversation in its cache; KT counts it at its full price.
 
 The line in the chat says that it happened while you were away, and opens to the summary. The session keeps every message, and editing or rerunning an older one goes back behind the summary as after every compaction.

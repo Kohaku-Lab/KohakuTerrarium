@@ -14,6 +14,9 @@ from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 async def look(service: LocalTerrariumService) -> list[dict[str, Any]]:
     """The findings of this node as plain data."""
     machine = await asyncio.to_thread(machine_findings)
+    if service.engine.settings_of_host is not None:
+        # Whether creatures here ask is a setting of the host, which says it of itself.
+        machine = [one for one in machine if one.id != "approvals.off"]
     found = [*machine, *creature_findings(service.engine)]
     return [finding.as_dict() for finding in found]
 

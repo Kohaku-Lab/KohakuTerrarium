@@ -662,6 +662,8 @@ spawn:
 { "first": 16, "ratio": 0.5 }
 ```
 
+[worker](../guides/laboratory.md#對每台機器都有效的設定) 上的生物用主機的值。
+
 被衍生的生物，自己的設定只看 `limit`，而且只能降低規則給它的數字。見
 [特權節點](../concepts/multi-agent/privileged-node.md#團隊可以長多大)。
 

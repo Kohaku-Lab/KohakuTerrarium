@@ -30,6 +30,11 @@ from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.builtins.outputs.stdout import _write_safe
 from kohakuterrarium.core.jobs.ending import ending_of
 from kohakuterrarium.llm.message import content_display_text
+from kohakuterrarium.session.command_answers import (
+    COMMAND_ANSWERS,
+    COMMAND_ERROR,
+    in_order_given,
+)
 from kohakuterrarium.session.given import WRITTEN_BY
 from kohakuterrarium.session.history.replay import (
     dedupe_adjacent_duplicate_events,
@@ -273,7 +278,7 @@ class SessionReplay:
         # Resume displays only the live branch after regeneration or edit-and-rerun.
         live_ids = select_live_event_ids(events)
 
-        for event in events:
+        for event in in_order_given(events):
             eid = event.get("event_id")
             if isinstance(eid, int) and eid not in live_ids:
                 continue
@@ -435,6 +440,13 @@ class SessionReplay:
             self._flush_text_buffer()
             line = escape(file_note_line(data))
             self._committer.text(f"[dim]{line}[/dim]")
+            return
+
+        if etype in COMMAND_ANSWERS and data.get("detail"):
+            self._flush_text_buffer()
+            tone = "red" if etype == COMMAND_ERROR else "dim"
+            said = escape(f"{data.get('command')}\n{data['detail']}")
+            self._committer.text(f"[{tone}]{said}[/{tone}]")
             return
 
         if etype == "processing_error":

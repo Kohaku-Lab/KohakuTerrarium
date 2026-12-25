@@ -2,14 +2,17 @@
 
 import importlib.util
 import os
+import re
 import ssl
 import sys
 from pathlib import Path
 from typing import Any
 
 _NAMED = ("SSL_CERT_FILE", "SSL_CERT_DIR")
-# Conda marks with this that it set the variable itself, to the public ones.
+# Conda marks with this that it set the variable itself, to the public ones here. The
+# mark stays when the user names other ones.
 _BY_CONDA = "__CONDA_OPENSSL_{name}_SET"
+_OF_CONDA = re.compile(r"[\\/]ssl[\\/](cacert\.pem|certs)$")
 # Where Linux systems keep the certificates of the system in one file.
 _BUNDLES = (
     "/etc/ssl/certs/ca-certificates.crt",
@@ -27,9 +30,24 @@ def named_file() -> str:
     return _named("SSL_CERT_FILE")
 
 
+def unusable_file() -> str:
+    """Why no certificate can come from the file that the user named, or ``""``."""
+    file = named_file()
+    if not file:
+        return ""
+    if not os.path.isfile(file):
+        return f"SSL_CERT_FILE names a file that is not there: {file}"
+    try:
+        ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT).load_verify_locations(file)
+    except (OSError, ssl.SSLError):
+        return f"SSL_CERT_FILE names a file without a certificate in PEM form: {file}"
+    return ""
+
+
 def _named(variable: str) -> str:
     marker = _BY_CONDA.format(name=variable.removeprefix("SSL_"))
-    return "" if os.environ.get(marker) else os.environ.get(variable, "")
+    value = os.environ.get(variable, "")
+    return "" if os.environ.get(marker) and _OF_CONDA.search(value) else value
 
 
 def system_file() -> str:
@@ -108,4 +126,10 @@ def trust_as_the_system_does() -> None:
     ssl._create_default_https_context = _default_context
 
 
-__all__ = ["named_file", "system_file", "trust_as_the_system_does", "trusted"]
+__all__ = [
+    "named_file",
+    "system_file",
+    "trust_as_the_system_does",
+    "trusted",
+    "unusable_file",
+]

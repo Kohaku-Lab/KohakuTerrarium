@@ -1,7 +1,7 @@
 """What a device is sent: a notification in its language, or that one is over.
 
-The page gives the words when it switches a device on, with ``{target}``, ``{summary}``
-and ``{tool}`` in them. Pure functions.
+The page gives the words when it switches a device on, with ``{target}``, ``{summary}``,
+``{tool}`` and ``{name}`` in them. Pure functions.
 """
 
 import hashlib
@@ -10,7 +10,7 @@ import re
 from urllib.parse import urlsplit
 
 from kohakuterrarium.api.push.devices import PushDevice
-from kohakuterrarium.api.push.items import GEMS, TOLD, WAITS, Item
+from kohakuterrarium.api.push.items import GEMS, GIVEN, TOLD, WAITS, Item
 
 # The texts a page gives, and how long one may be.
 WORDS = (
@@ -25,6 +25,8 @@ WORDS = (
     "stoppedBody",
     "toldBody",
     "toldMore",
+    "givenSession",
+    "givenPearl",
     "answered",
     "testTitle",
     "testBody",
@@ -63,7 +65,7 @@ def _say(device: PushDevice, word: str, **values: str) -> str:
 
 def _target(item: Item) -> str:
     """The session and who in it, as the page names them."""
-    session, who = _short(item.session, _NAME), _short(item.who, _NAME)
+    session, who = _short(item.session, _NAME), _short(item.called or item.who, _NAME)
     return " · ".join(dict.fromkeys(name for name in (session, who) if name))
 
 
@@ -79,6 +81,11 @@ def _words_of(item: Item, device: PushDevice, said: str) -> tuple[str, str]:
         more = _say(device, "toldMore", n=str(item.more)) if item.more else ""
         first = text or _say(device, "toldBody", target=target)
         return target, "\n".join(part for part in (first, more) if part)
+    if item.kind == GIVEN:
+        name, copy = _short(item.who, _NAME), _short(item.session, _NAME)
+        word = "givenPearl" if item.how == "pearl" else "givenSession"
+        # A device of before has no words for it.
+        return _say(device, word, name=name) or name, copy
     if item.kind == WAITS:
         title, short, long = "waitingTitle", "waitingBody", "waitingBodySummary"
         said = _say(device, "allowTool", tool=item.tool) if item.tool else item.text
@@ -106,6 +113,8 @@ def opening(
     scope = item.saved if away else item.scope
     if asks:
         place = ["waiting", item.id, scope]
+    elif item.place:
+        place = list(item.place)
     elif item.scope.startswith(GEMS):
         place = ["gems", item.scope.removeprefix(GEMS)]
     else:

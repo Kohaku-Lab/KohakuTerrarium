@@ -731,3 +731,51 @@ def test_a_fork_has_the_numbers_and_the_channel_only_up_to_its_cut(tmp_path):
             child.close()
     finally:
         source.close()
+
+
+def test_a_fork_has_no_creature_that_joined_after_its_cut(tmp_path):
+    """It would sit there without a past, and the outputs of the others lead to it."""
+    source = _store(tmp_path)
+
+    def creature(name, parent=None, wired=()):
+        config = {"name": name, "output_wiring": [{"to": to} for to in wired]}
+        about = {"creature_id": f"{name}_1", "name": name, "config_snapshot": config}
+        return {**about, "parent_creature_id": parent}
+
+    try:
+        source.meta["agents"] = ["lead", "quiet", "late"]
+        source.meta["live_graph_manifest"] = {
+            "creatures": [
+                creature("lead", wired=("late_1", "late", "quiet")),
+                creature("quiet", parent="late_1"),
+                creature("late", parent="lead_1"),
+            ],
+            "channels": [
+                {"name": "all", "creator": "lead_1"},
+                {"name": "plans", "creator": "late_1"},
+                {"name": "late", "direct": True},
+            ],
+            "listen": [["lead_1", "all"], ["late_1", "all"], ["lead_1", "plans"]],
+            "send": [["lead_1", "late"]],
+        }
+        source.append_event("lead", "activity:session_info", {})
+        cut = source.append_event("lead", "text", {"content": "a"}, turn_index=1)[1]
+        source.append_event("late", "activity:session_info", {})
+        source.state["late:llm_profile"] = "m"
+        # It was there before it said anything.
+        source.append_event("quiet", "user_input", {"content": "b"}, turn_index=1)
+        child = perform_fork(source, str(tmp_path / "child.kohakutr"), at_event_id=cut)
+        try:
+            graph = child.meta["live_graph_manifest"]
+            lead, quiet = graph["creatures"]
+            assert [lead["name"], quiet["name"]] == ["lead", "quiet"]
+            assert lead["config_snapshot"]["output_wiring"] == [{"to": "quiet"}]
+            assert quiet["parent_creature_id"] == "lead_1"
+            assert [one["name"] for one in graph["channels"]] == ["all"]
+            assert (graph["listen"], graph["send"]) == ([["lead_1", "all"]], [])
+            assert child.load_meta()["agents"] == ["lead", "quiet"]
+            assert child.state.get("late:llm_profile") is None
+        finally:
+            child.close()
+    finally:
+        source.close()

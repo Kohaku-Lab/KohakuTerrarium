@@ -5,12 +5,14 @@ the test, and what KT sends there is opened with them and given to the phone's w
 The browser gives the phone another address meanwhile, and a Gems finds something out.
 What nobody answers goes from the phone too: taken back, too late, or let through for ever.
 Two servers that share one KT tell it each thing once, whichever of them runs, sleeps or ends.
+What another person gave is told too, also to somebody whose creatures all rest.
 """
 
 import json
 
 import httpx
 import pytest
+from PIL import Image
 
 from tests.e2e._kt import Kt, free_port
 from tests.helpers.gem_life import call
@@ -62,6 +64,12 @@ SHOWS = """() => {
   self.registration.getNotifications = async ({ tag } = {}) =>
     self.shown.filter((one) => !tag || one.tag === tag)
 }"""
+# What a page finds of them, by their ids.
+LEFT = """
+  if (window.ServiceWorkerRegistration)
+    ServiceWorkerRegistration.prototype.getNotifications = async () =>
+      (await leftOnPhone()).map((id) => ({ data: { id }, close: () => closeOnPhone(id) }))
+"""
 # The browser ends the subscription and lets the worker make another one.
 RENEWED = """async (given) => {
   let key
@@ -414,6 +422,7 @@ def test_each_account_hears_of_its_own_also_after_a_restart(tmp_path):
         phone = phones[name]
         key = http.get("/api/push").json()["key"]
         words = {"waitingBody": "{target}", "completedBody": "{target}"}
+        words["givenSession"] = "{name} gave you a copy"
         body = {"endpoint": phone.endpoint, "keys": phone.keys, "key": key}
         answer = http.put("/api/push/devices", json={**body, "words": words})
         assert answer.status_code == 200, answer.text
@@ -443,6 +452,12 @@ def test_each_account_hears_of_its_own_also_after_a_restart(tmp_path):
             server.post(chat, {"content": "Paint it", "event_id": "1"})
             name, asked = heard()
             assert name == "ann" and asked["asks"]
+            # Nothing of Bob's has run yet.
+            (row,) = server.get("/api/sessions/open")
+            to_bob = f"/api/sessions/{row['saved_name']}/give"
+            server.post(to_bob, {"to": "bob"})
+            name, gift = heard()
+            assert (name, gift["title"]) == ("bob", "ann gave you a copy")
             logins = dict(server.http.cookies), dict(bob.cookies)
 
         # The question still waits; it is not told again, but what comes then is.
@@ -462,6 +477,12 @@ def test_each_account_hears_of_its_own_also_after_a_restart(tmp_path):
             name, ended = heard()
             assert (name, ended["asks"]) == ("ann", "")
 
+            # The gift is not told again, and goes once Bob has seen it on another device.
+            (told,) = bob.get("/api/given").json()["given"]
+            assert bob.post("/api/given/seen", json={"ids": [told["id"]]}).is_success
+            name, over = heard()
+            assert (name, over["do"], over["id"]) == ("bob", "close", gift["id"])
+
             # Ann signs out there, and her phone hears nothing more.
             server.post("/api/auth/logout", {})
             server.post("/api/auth/login", accounts["ann"])
@@ -473,6 +494,134 @@ def test_each_account_hears_of_its_own_also_after_a_restart(tmp_path):
             )
             assert bob.post(f"/api/push/devices/{bobs}/try").json()["sent"]
             assert heard()[0] == "bob" and service.none_came()
+
+
+ALBUM = """<p>Album</p><img id="one"><script>
+document.getElementById("one").src = kt.data.pics[0]
+</script>"""
+
+
+def test_somebody_opens_a_copy_from_a_closed_phone(tmp_path, browser):
+    """It says whose words and answers they are, and shows what only data names."""
+    folder = tmp_path / "anns-shed"
+    (folder / "pics").mkdir(parents=True)
+    picture = folder / "pics" / "my shed.png"
+    Image.new("RGB", (40, 30), "blue").save(picture)
+    (folder / "config.yaml").write_text(
+        "name: painter\nsystem_prompt: You paint.\ntool_format: bracket\n"
+        "tools: [{name: canvas}, {name: bash}]\n"
+        "plugins: [{name: permgate, options: {gated_tools: [bash]}}]\n"
+    )
+    data = json.dumps({"pics": [str(picture)]})
+    made = call("canvas", ALBUM, action="make", kind="page", title="Album", data=data)
+    script = [
+        {"match": "Sweep", "response": call("bash", "echo swept")},
+        {"match": "blocked by user", "response": "Then not."},
+        {"match": "Show the shed", "response": made},
+        {"response": "Here it is."},
+    ]
+    kt = Kt(tmp_path / "home", script)
+    kt.command = "tests.helpers.kt_push_service"
+    kt.env["KT_AUTH_MULTI_USER"] = "required"
+    service, mine, errors = PushService(), Subscription("phone"), []
+    with serving(service) as push_url:
+        kt.env["KT_TEST_PUSH_SERVICE"] = push_url
+        with kt.serve() as server:
+            server.post("/api/auth/first-admin", {"username": "ann", "password": "a"})
+            server.post("/api/auth/users", {"username": "bob", "password": "b"})
+            made = server.post(
+                "/api/sessions/active/creature",
+                {"config_path": str(folder), "pwd": str(folder), "name": "Shed"},
+            )
+            one = made["creatures"][0]["creature_id"]
+            chat = f"/api/sessions/{made['session_id']}/creatures/{one}/input"
+
+            def ann_sees(what: str, found) -> dict:
+                """Ann's session, once ``found`` says so of its row."""
+
+                def row():
+                    (row,) = server.get("/api/sessions/open")
+                    return row if found(row) else None
+
+                return wait_until_sync(row, what=what, timeout=60)
+
+            server.post(chat, {"content": "Sweep", "event_id": "1"})
+            asks = ann_sees("the question", lambda row: row["asks"])["asks"]
+            no = {"type": "ui_reply", "event_id": asks[0]["id"], "action_id": "deny"}
+            server.post(f"{chat}/answers", {"answers": [no]})
+            rests = lambda row: row["turn"]["state"] == "completed"  # noqa: E731
+            ann_sees("the end", rests)
+            server.post(chat, {"content": "Show the shed", "event_id": "2"})
+
+            def pearls() -> list:
+                return server.get("/api/pearls", refresh=True)["pearls"]
+
+            (pearl,) = wait_until_sync(pearls, what="the page", timeout=60)
+            ann_sees("the end", rests)
+
+            phone = browser.new_context(
+                viewport={"width": 390, "height": 844},
+                locale="en-US",
+                color_scheme="dark",
+                has_touch=True,
+                is_mobile=True,
+            )
+            keys = {"endpoint": mine.endpoint, "keys": mine.keys}
+            phone.add_init_script(f"const GIVEN = {json.dumps(keys)};{PHONE}")
+            left = []
+            phone.expose_function("leftOnPhone", lambda: left)
+            phone.expose_function("closeOnPhone", left.remove)
+            phone.add_init_script(LEFT)
+            login = {"username": "bob", "password": "b"}
+            assert phone.request.post(f"{server.url}/api/auth/login", data=login).ok
+            page = phone.new_page()
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            page.goto(f"{server.url}/?open=settings/notifications")
+            page.locator("[data-push-switch]:visible").click(timeout=SHOWN)
+            page.locator("[data-push-given]:visible").wait_for(timeout=SHOWN)
+            page.goto("about:blank")
+            (worker,) = phone.service_workers
+            worker.evaluate(SHOWS)
+
+            def bob_taps(gave: str, title: str) -> None:
+                """The phone shows one notification of what Ann gave, and leads there."""
+                message = json.loads(mine.read(service.next().body))
+                worker.evaluate("self.shown = []")
+                shown = worker.evaluate(PUSHED, json.dumps(message))
+                assert [(one["title"], one["body"]) for one in shown] == [(gave, title)]
+                left.append(message["id"])
+                page.goto(shown[0]["data"]["page"])
+
+            def is_seen() -> bool:
+                given = phone.request.get(f"{server.url}/api/given").json()["given"]
+                return all(one["seen"] for one in given)
+
+            session = pearl["session"]
+            title = server.post(f"/api/sessions/{session}/give", {"to": "bob"})["title"]
+            bob_taps("ann gave you a copy of a session", title)
+            page.get_by_text("echo swept").first.click(timeout=SHOWN)
+            page.get_by_text("ann said no to bash.").first.wait_for(timeout=SHOWN)
+            assert page.get_by_text("You said no").count() == 0
+            wait_until_sync(is_seen, what="the copy to be seen")
+            # The page in front takes the notification away itself.
+            wait_until_sync(
+                lambda: page.wait_for_timeout(50) or not left, what="none shown"
+            )
+            page.goto("about:blank")
+
+            at = f"{session}/{pearl['creature']}/{pearl['pearl_id']}"
+            gone = server.post(f"/api/pearls/{at}/give", {"to": "bob"})
+            assert gone["pictures"] == []
+            bob_taps("ann gave you a copy of a Pearl", "Album")
+            frame = page.frame_locator("[data-test=app-frame-iframe]")
+            drawn = "one => one.naturalWidth"
+            wait_until_sync(
+                lambda: frame.locator("#one").evaluate(drawn, timeout=SHOWN) == 40,
+                what="the picture",
+            )
+            wait_until_sync(is_seen, what="the Pearl to be seen")
+            assert errors == []
+            phone.close()
 
 
 def test_two_servers_of_one_kt_tell_a_phone_each_thing_once(tmp_path, browser):
@@ -550,6 +699,17 @@ def test_two_servers_of_one_kt_tell_a_phone_each_thing_once(tmp_path, browser):
             assert (
                 session(other)["questions"] == [] and session(other)["to_decide"] == 0
             )
+
+            # The first look at its own server wakes the process, and no list shows the
+            # question again meanwhile.
+            woken = other.said().count("state=ready")
+
+            def is_awake() -> bool:
+                row = session(other)
+                assert (row["questions"], row["to_decide"]) == ([], 0), row
+                return row["is_live"] and other.said().count("state=ready") > woken
+
+            wait_until_sync(is_awake, what="the node to wake", timeout=60)
 
             # The next turn takes the place of the one before.
             say("Paint more")

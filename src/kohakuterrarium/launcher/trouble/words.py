@@ -26,6 +26,10 @@ PROXY_REFUSED = (
     "it through. Check HTTPS_PROXY, or ask whoever runs the network to allow "
     "github.com."
 )
+NOT_ALLOWED = (
+    "KohakuTerrarium could not be downloaded: this network shows a page of its own "
+    "instead. Ask whoever runs it to allow github.com and githubusercontent.com."
+)
 NOT_TRUSTED = (
     "KohakuTerrarium could not be downloaded: this network uses a certificate of its "
     "own that this computer does not know. Ask for its file and add it to the "
@@ -108,6 +112,19 @@ WORDS: dict[str, tuple[str, ...]] = {
         "KohakuTerrarium konnte nicht heruntergeladen werden: Der Proxy dieses Netzes "
         "lässt es nicht durch. Prüfe HTTPS_PROXY, oder bitte die Verwaltung des Netzes, "
         "github.com zu erlauben.",
+    ),
+    NOT_ALLOWED: (
+        "無法下載 KohakuTerrarium：這個網路擋下了它，改為顯示自己的頁面。請管理網路的人放行 "
+        "github.com 和 githubusercontent.com。",
+        "无法下载 KohakuTerrarium：这个网络拦下了它，改为显示自己的页面。请管理网络的人放行 "
+        "github.com 和 githubusercontent.com。",
+        "KohakuTerrarium をダウンロードできませんでした。このネットワークが代わりに独自のページを"
+        "返しています。管理者に github.com と githubusercontent.com の許可を頼んでください。",
+        "KohakuTerrarium을 다운로드하지 못했습니다. 이 네트워크가 대신 자체 페이지를 보여 줍니다. "
+        "네트워크 관리자에게 github.com과 githubusercontent.com을 허용해 달라고 하세요.",
+        "KohakuTerrarium konnte nicht heruntergeladen werden: Dieses Netz zeigt "
+        "stattdessen eine eigene Seite. Bitte die Verwaltung des Netzes, github.com und "
+        "githubusercontent.com zu erlauben.",
     ),
     NOT_TRUSTED: (
         "無法下載 KohakuTerrarium：這個網路用自己的憑證，而這台電腦不認得它。請索取憑證檔案，"

@@ -106,12 +106,13 @@ describe("useBottomFootprint", () => {
       return this.dataset.test === "host" ? 600 : 0
     })
     let style
+    const moved = ref("0px")
     const Host = defineComponent({
       setup() {
         const hostEl = ref(null)
         const el = ref(null)
         const besideEl = ref(null)
-        style = useBottomFootprint(hostEl, el, "--kt-test", { beside: besideEl })
+        style = useBottomFootprint(hostEl, el, "--kt-test", { beside: besideEl, moved })
         return () =>
           h("div", { ref: hostEl, "data-test": "host" }, [
             h("div", { ref: el, "data-test": "target" }),
@@ -128,6 +129,12 @@ describe("useBottomFootprint", () => {
     boxes.beside = [440, 470, 200, 300]
     observer.callback()
     expect(style.value).toBeNull()
+
+    // Moved back without a new size, of which no observer tells.
+    boxes.beside = [440, 470, 50, 150]
+    moved.value = "150px"
+    await nextTick()
+    expect(style.value).toEqual({ "--kt-test": "200px" })
     wrapper.unmount()
   })
 })

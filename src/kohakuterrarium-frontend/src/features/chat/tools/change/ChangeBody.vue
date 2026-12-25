@@ -2,7 +2,7 @@
   <div class="min-w-0" data-test="change-body">
     <div class="flex items-center gap-2 pl-3 pr-1.5 min-h-8 kt-text-caption text-warm-500">
       <span class="i-carbon-document shrink-0" aria-hidden="true" />
-      <button v-if="openFile" type="button" class="min-w-0 truncate font-mono hover:text-iolite dark:hover:text-iolite-light hover:underline" :title="change.path" data-test="change-open" @click.stop="openFile({ path: change.path, line: firstLine, endLine: null })">{{ shownPath }}</button>
+      <button v-if="openFile" type="button" class="min-w-0 truncate [@media(pointer:coarse)]:py-3 font-mono hover:text-iolite dark:hover:text-iolite-light hover:underline" :title="change.path" data-test="change-open" @click.stop="openFile({ path: change.path, line: firstLine, endLine: null })">{{ shownPath }}</button>
       <span v-else class="min-w-0 truncate font-mono" :title="change.path">{{ shownPath }}</span>
       <ChangeCounts :counts="changeCounts(change, host?.isUndone)" />
       <span class="flex-1" />

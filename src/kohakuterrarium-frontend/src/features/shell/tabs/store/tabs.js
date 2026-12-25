@@ -801,6 +801,10 @@ export const useTabsStore = defineStore("tabs", {
           return null
         }
         if (prepared.action !== "resume") return null
+        const { useConversationsStore } = await import("@/features/shell/store/conversations")
+        const { handOver, lastRunOf } = await import("@/features/shell/store/lastRun")
+        const row = useConversationsStore().rows.find((one) => one.saved_name === sessionName)
+        const last = lastRunOf([row?.conversation_id, sessionName])
         const result = await resumeWithImageChoices((imageOptions) =>
           sessionAPI.resume(sessionName, {
             onNode,
@@ -815,6 +819,7 @@ export const useTabsStore = defineStore("tabs", {
         if (!result) return null
         id = result.instance_id
         resumeMeta = resumedTabMeta(result, sessionName)
+        await handOver(last, id)
       } else {
         if (!configPath) throw new Error("createSession: configPath required")
         if (!pwd) throw new Error("createSession: pwd required")

@@ -63,6 +63,7 @@ from kohakuterrarium.builtins.ktui.splits import Moved
 from kohakuterrarium.builtins.ktui.words import said_by_server, say
 from kohakuterrarium.session.history.page_paths import whole_paths
 from kohakuterrarium.session.machines.holder import HOST_NODE
+from kohakuterrarium.studio.attach.bridge import NODE_LOST
 from kohakuterrarium.studio.attach.io import TEAM_CHANGED
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
 from kohakuterrarium.utils.logging import get_logger
@@ -77,6 +78,8 @@ MEDIA_MAX_BYTES = 8 * 1024 * 1024
 RETRY_PAUSES = (1.0, 2.0, 4.0, 5.0)
 POLL_SECONDS = 5.0
 SELDOM_SECONDS = 60.0
+# what a server says when it has nothing to say
+_BARE = ("Not Found", "Method Not Allowed", "Internal Server Error")
 # a file goes to the server in pieces of so many bytes
 UPLOAD_PIECE = 64 * 1024
 
@@ -92,6 +95,8 @@ class RemoteSession(FrameDispatch):
         super().__init__()
         self.base_url = base_url.rstrip("/")
         self.session_id = session_id
+        # the ids of the session and of its parts on other machines
+        self.ids = {session_id}
         self._way = way_in(self.base_url, token)
         self._app = AppPass(self.base_url)
         self.http = self._client()
@@ -267,22 +272,27 @@ class RemoteSession(FrameDispatch):
             raise RemoteError(say("server not reachable: {why}", why=why)) from exc
         self.line.heard()
         if response.status_code >= 400:
+            status = response.status_code
             try:
                 said = response.json()
                 detail = said.get("detail")
             except Exception:
-                said, detail = {}, response.text
-            if said.get("code") and said.get("machine"):
-                raise Unanswered(said_by_server(str(detail)), response.status_code)
+                said = {}
+                detail = "" if "<" in response.text else response.text
             if isinstance(detail, dict):
                 detail = detail.get("message") or detail
-            raise RemoteError(said_by_server(str(detail)), response.status_code)
+            if not detail or detail in _BARE:
+                told = say("the server answered {code}", code=status)
+            else:
+                told = said_by_server(str(detail))
+            unanswered = said.get("code") and said.get("machine")
+            raise (Unanswered if unanswered else RemoteError)(told, status)
         return response
 
-    async def get(self, path: str, **params: Any) -> Any:
+    async def get(self, path: str, *, timeout: Any = 30, **params: Any) -> Any:
         if params:
             path = f"{path}?{httpx.QueryParams(params)}"
-        return await self._call("GET", path)
+        return await self._call("GET", path, timeout=timeout)
 
     async def export(self, agent: str, fmt: str) -> str:
         """The full recorded conversation of one creature, as the server's viewer saves it."""
@@ -293,7 +303,7 @@ class RemoteSession(FrameDispatch):
     async def opened(self) -> dict[str, Any]:
         """What the server's list of open sessions says of this one."""
         rows = await self.get("/api/sessions/open") or []
-        return next((r for r in rows if r.get("runtime_id") == self.session_id), {})
+        return next((r for r in rows if r.get("runtime_id") in self.ids), {})
 
     async def title(self) -> str:
         """The name the session was given; empty when it has none."""
@@ -375,6 +385,12 @@ class RemoteSession(FrameDispatch):
 
     async def _members(self) -> list[dict]:
         """The creatures of the session; of the one it is part of once a merge ended it."""
+        listed = await self._listed()
+        parts = {str(info["graph_id"]) for info in listed if info.get("graph_id")}
+        self.ids = {self.session_id, *parts}
+        return listed
+
+    async def _listed(self) -> list[dict]:
         path = "/api/sessions/active"
         try:
             return await self.get(f"{path}/{self.session_id}/creatures") or []
@@ -547,7 +563,7 @@ class RemoteSession(FrameDispatch):
                 await held.read(ask, anew)
                 creature.agent._branch_view = dict(held.branches)
                 if held.answered or absence_of(creature) is not None:
-                    held.answered = await self._answered(creature)
+                    held.answered = await self.answers_held(creature)
         except RemoteError as exc:
             if exc.status is not None and absence_of(creature) is None:
                 self.on_state(
@@ -559,7 +575,7 @@ class RemoteSession(FrameDispatch):
         self.outbox.known({str(event.get("pending_id")) for event in held.events})
         return list(held.events)
 
-    async def _answered(self, creature: RemoteCreature) -> set[str]:
+    async def answers_held(self, creature: RemoteCreature) -> set[str]:
         """The questions of a creature whose answers the server holds for its machine."""
         cid = creature.creature_id
         body = await self.get(f"/api/sessions/{self.session_id}/creatures/{cid}/input")
@@ -656,6 +672,7 @@ class RemoteSession(FrameDispatch):
         news = asyncio.create_task(follow_news(self))
         try:
             while not self._closed:
+                part_lost = False
                 try:
                     if self.line.lost:
                         self._again.set()
@@ -697,8 +714,9 @@ class RemoteSession(FrameDispatch):
                 ) as exc:
                     logger.debug("remote socket dropped", error=str(exc))
                     close = getattr(exc, "rcvd", None)
-                    if close is not None and close.reason == TEAM_CHANGED:
+                    if close is not None and close.reason in (TEAM_CHANGED, NODE_LOST):
                         self._rejoining = True
+                        part_lost = close.reason == NODE_LOST
                     self.line.refused = _refusal(exc)
                 if self._closed:
                     break
@@ -716,6 +734,8 @@ class RemoteSession(FrameDispatch):
                 self.connected = False
                 self._early.clear()
                 if self._rejoining:
+                    if part_lost:
+                        await self._pause(RETRY_PAUSES[0])
                     continue
                 await self._pause(RETRY_PAUSES[min(failures, len(RETRY_PAUSES) - 1)])
                 failures += 1

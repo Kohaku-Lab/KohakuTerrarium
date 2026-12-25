@@ -59,6 +59,7 @@ async def run_typed_command(
         is_operator=authority.is_operator,
         folders=authority.open_here,
         language=language,
+        typed=text,
     )
     failed = result["error"]
     return {
@@ -68,4 +69,5 @@ async def run_typed_command(
         "command": text,
         "detail": failed or result["output"],
         "data": result.get("data"),
+        "answer_id": result.get("answer_id", ""),
     }

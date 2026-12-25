@@ -27,10 +27,73 @@ ANSWERS: dict[str, tuple[str, ...]] = {
         "Dein Konto ist auf diesem Server eingeschränkt und kann das nicht nutzen. "
         "Ein Administrator kann das in der Kontenliste ändern.",
     ),
+    "A turn is still running. Stop it, or wait until it has ended.": (
+        "它還在回應。先停止它，或等它結束。",
+        "它还在回应。先停止它，或等它结束。",
+        "まだ応答中です。停止するか、終わるまで待ってください。",
+        "아직 응답 중입니다. 멈추거나 끝날 때까지 기다리세요.",
+        "Es antwortet noch. Halte es an, oder warte, bis es fertig ist.",
+    ),
+    "A message still waits for its turn. Try again after that.": (
+        "還有訊息在等它處理。處理完後再試一次。",
+        "还有消息在等它处理。处理完后再试一次。",
+        "まだ順番を待っているメッセージがあります。その後でもう一度試してください。",
+        "아직 차례를 기다리는 메시지가 있습니다. 그 뒤에 다시 시도하세요.",
+        "Eine Nachricht wartet noch. Versuche es danach noch einmal.",
+    ),
+    "The conversation is being compacted. Try again once that is done.": (
+        "對話正在壓縮。完成後再試一次。",
+        "对话正在压缩。完成后再试一次。",
+        "会話を圧縮しています。終わってからもう一度試してください。",
+        "대화를 압축하는 중입니다. 끝난 뒤 다시 시도하세요.",
+        "Das Gespräch wird gerade verdichtet. Versuche es danach noch einmal.",
+    ),
+    "The conversation is being changed. Try again in a moment.": (
+        "對話正在更改。稍後再試一次。",
+        "对话正在更改。稍后再试一次。",
+        "会話を変更しています。少し待ってからもう一度試してください。",
+        "대화를 바꾸는 중입니다. 잠시 뒤 다시 시도하세요.",
+        "Das Gespräch wird gerade geändert. Versuche es gleich noch einmal.",
+    ),
+    "A tool or a job in the background is still running. Stop it, or wait for it.": (
+        "還有工具或背景工作在執行。先停止它，或等它完成。",
+        "还有工具或后台任务在运行。先停止它，或等它完成。",
+        "ツールかバックグラウンドの処理がまだ動いています。停止するか、終わるまで待ってください。",
+        "도구나 백그라운드 작업이 아직 실행 중입니다. 멈추거나 끝날 때까지 기다리세요.",
+        "Ein Werkzeug oder eine Hintergrundaufgabe läuft noch. Halte sie an, oder warte darauf.",
+    ),
+    "What was stopped is still ending. Try again in a moment.": (
+        "剛停止的工作還在結束。稍後再試一次。",
+        "刚停止的工作还在结束。稍后再试一次。",
+        "停止した処理がまだ終わっていません。少し待ってからもう一度試してください。",
+        "멈춘 작업이 아직 끝나는 중입니다. 잠시 뒤 다시 시도하세요.",
+        "Was angehalten wurde, endet noch. Versuche es gleich noch einmal.",
+    ),
+    "The creature is paused. Start it again first.": (
+        "這隻生物已暫停。請先讓它繼續。",
+        "这只生物已暂停。请先让它继续。",
+        "このクリーチャーは一時停止中です。先に再開してください。",
+        "이 크리처는 일시 중지되어 있습니다. 먼저 다시 시작하세요.",
+        "Die Kreatur pausiert. Setze sie zuerst fort.",
+    ),
+    "The creature is stopped. Start it again first.": (
+        "這隻生物已停止。請先重新啟動它。",
+        "这只生物已停止。请先重新启动它。",
+        "このクリーチャーは停止しています。先に起動してください。",
+        "이 크리처는 멈춰 있습니다. 먼저 다시 시작하세요.",
+        "Die Kreatur ist angehalten. Starte sie zuerst wieder.",
+    ),
 }
 
 WORDS: dict[str, tuple[str, ...]] = {
     **ANSWERS,
+    "the server answered {code}": (
+        "伺服器回答 {code}",
+        "服务器回答 {code}",
+        "サーバーの応答は {code} でした",
+        "서버가 {code}(으)로 답했습니다",
+        "der Server hat mit {code} geantwortet",
+    ),
     "signed in to {url}, kept on this computer; to forget it: {command}": (
         "已登入 {url}，並記在這台電腦上；要忘記它：{command}",
         "已登录 {url}，并记在这台电脑上；要忘记它：{command}",

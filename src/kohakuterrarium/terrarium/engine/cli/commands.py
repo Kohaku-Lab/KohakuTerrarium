@@ -14,6 +14,7 @@ from kohakuterrarium.modules.user_command.base import (
     UserCommandContext,
     parse_slash_command,
 )
+from kohakuterrarium.session.command_answers import keep_answer
 from kohakuterrarium.terrarium.engine.cli.terminal_input import reads_terminal
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
@@ -155,6 +156,8 @@ async def _dispatch_engine_command(
             reason_of(exc), command=f"/{name}", error=True, target=target
         )
         return True
+    if result is not None:
+        keep_answer(cmd_context.agent, text, result)
     if result is None:
         tui.add_system_notice(
             say("Unknown command: /{name}", name=name),

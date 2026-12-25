@@ -752,8 +752,8 @@ WORDS = {
     "Compact while idle": (
         "閒置時壓縮",
         "闲置时压缩",
-        "休んでいる間に圧縮",
-        "쉬는 동안 압축",
+        "待機中に圧縮",
+        "대기 중에 압축",
         "Im Leerlauf verdichten",
     ),
     "from {tokens} tokens on": (
@@ -780,8 +780,8 @@ WORDS = {
     "compact while idle: {idle}": (
         "閒置時壓縮：{idle}",
         "闲置时压缩：{idle}",
-        "休んでいる間に圧縮：{idle}",
-        "쉬는 동안 압축: {idle}",
+        "待機中に圧縮：{idle}",
+        "대기 중에 압축: {idle}",
         "im Leerlauf verdichten: {idle}",
     ),
     "model for compaction: {model}": (
