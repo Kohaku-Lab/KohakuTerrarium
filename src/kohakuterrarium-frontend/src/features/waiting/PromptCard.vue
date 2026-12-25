@@ -26,7 +26,7 @@
         <span class="i-carbon-chevron-right shrink-0" />
       </button>
     </template>
-    <div v-else-if="item.message" class="kt-prompt-other min-h-0 overflow-y-auto overscroll-contain px-3 pb-3"><UIEventBlock :message="item.message" :away-at="item.awayAt" @reply="onReply" /></div>
+    <div v-else-if="item.message" class="kt-prompt-other min-h-0 overflow-y-auto overscroll-contain px-3 pb-3"><UIEventBlock :message="item.message" :away-at="item.awayAt" :machine="item.machine" @reply="onReply" /></div>
   </section>
 </template>
 

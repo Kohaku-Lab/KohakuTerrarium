@@ -12,7 +12,7 @@ from kohakuterrarium.terminal.ktui.frame.widths import MIN_WIDTH, RAIL, clamped
 from kohakuterrarium.terminal.ktui.pages.graph.picture import state
 from kohakuterrarium.terminal.ktui.pages.work.items import running
 from kohakuterrarium.terminal.ktui.palette.entry import Entry, row
-from kohakuterrarium.terminal.ktui.remote.absence import MARK as AWAY
+from kohakuterrarium.terminal.ktui.remote.absence import MARK as AWAY, machine_of
 from kohakuterrarium.terminal.ktui.view.signs import ASKS, IDLE
 from kohakuterrarium.terminal.ktui.words import say
 
@@ -74,7 +74,8 @@ class Rail:
             icon, tone, _ = state(shell, entry)
             unread = str(entry.view.unread or "")
             action = f"creature:{cid}"
-            out.append(Entry(entry.view.name, "", unread, action, icon, tone))
+            machine = machine_of(entry.creature)
+            out.append(Entry(entry.view.name, machine, unread, action, icon, tone))
         return out
 
     def channels(self) -> list[Entry]:

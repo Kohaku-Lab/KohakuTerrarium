@@ -1134,6 +1134,7 @@ export default {
 
   // ─── Cluster (lab-host 다중 노드 UI) ─────────────────────────────
   "cluster.pill.sites": ({ n }) => `LAB · 컴퓨터 ${n}대`,
+  "cluster.pill.away": ({ n }) => `LAB · ${n}대 연결 끊김`,
   "cluster.pill.tooltip": ({ n }) => `컴퓨터 ${n}대 연결됨 — 자세히 보려면 클릭`,
   "cluster.popover.title": "연결된 컴퓨터",
   "cluster.popover.close": "닫기",

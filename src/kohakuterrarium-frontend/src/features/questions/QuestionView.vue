@@ -10,7 +10,7 @@
         <h3 class="m-0 mb-2 kt-text-title font-semibold text-warm-800 dark:text-warm-100">
           {{ spec.title }}<span v-if="spec.number > 1" class="ml-2 kt-text-caption font-normal text-warm-500">{{ t("pearl.version", { n: spec.number }) }}</span>
         </h3>
-        <QuestionText full :spec="spec"><ShownList :items="shown" :version="leaves" @open="openItem" /></QuestionText>
+        <QuestionText full :spec="spec" :machine="machine"><ShownList :items="shown" :version="leaves" @open="openItem" /></QuestionText>
         <details v-if="earlier.length" open class="mt-4 kt-text-caption" data-test="question-earlier">
           <summary class="cursor-pointer text-warm-500">{{ t("question.earlier", { n: earlier.length }) }}</summary>
           <ol class="m-0 mt-1.5 p-0 list-none flex flex-col gap-1.5">

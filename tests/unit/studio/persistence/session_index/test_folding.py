@@ -175,3 +175,18 @@ def test_a_team_is_found_once_by_what_any_of_its_parts_say(index, words, names):
     index.upsert_many(entries)
     page = index.list(search=words, sort="name", order="asc")
     assert ([row["name"] for row in page.rows], page.total) == (names, len(names))
+
+
+@pytest.mark.parametrize("first", ["home", "far"])
+def test_a_team_stays_in_the_folder_it_was_begun_in(index, first):
+    """A creature at home that joined would take the project of the far one away."""
+    parts = [_entry(name, "", 1, team={"far": "w1", "home": "_host"}) for name in "ab"]
+    for one, name in zip(parts, ("home", "far")):
+        one.name, one.pwd, one.filename = name, f"/{name}", f"{name}.kohakutr"
+        one.node_id = "w1" if name == "far" else ""
+        one.created_at = f"2026-01-0{1 if name == first else 2}T00:00:00"
+    index.upsert_many(parts)
+    far = {("w1", "/far"): 1} if first == "far" else {}
+    counts = index.location_counts()
+    assert {at: n for at, (n, _) in counts.items()} == {("", "/home"): 1, **far}
+    assert index.list(locations={("w1", "/far")}).total == len(far)
