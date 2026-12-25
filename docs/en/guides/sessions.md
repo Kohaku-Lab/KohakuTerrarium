@@ -40,6 +40,9 @@ its conversation, channels and wiring; one that joined later is not. Without an 
 machines, wherever you type it, and saves the new session on the computer that runs KT for
 all of them. A session from an older KT may not know enough of
 somebody who left: then the branch says who is missing.
+A creature that [another program runs](external-creatures.md) goes on in a copy of that
+program's conversation. Where the program cannot make one, the creature is given what was
+said before as text, and the chat says so.
 
 ## When a creature stops
 
