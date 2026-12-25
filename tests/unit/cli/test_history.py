@@ -27,14 +27,14 @@ def session(tmp_path, monkeypatch):
 
 def test_a_session_never_indexed_is_searched_under_filters(session, capsys):
     assert history_cli.search_cli("s", "needle") == 0
-    assert "Found 3 result(s)" in capsys.readouterr().out
+    assert '"needle": 3 ' in capsys.readouterr().out
     history_cli.search_cli("s", "needle", types=["tool_result"])
-    assert "Found 2 result(s)" in capsys.readouterr().out
+    assert '"needle": 2 ' in capsys.readouterr().out
     history_cli.search_cli("s", "needle", tool="bash")
     out = capsys.readouterr().out
-    assert "Found 1 result(s)" in out and "tool_result:bash" in out
+    assert '"needle": 1 ' in out and "tool_result:bash" in out
     assert history_cli.search_cli("s", "needle", mode="semantic") == 1
-    assert "No vector index found" in capsys.readouterr().out
+    assert "kt embedding s" in capsys.readouterr().out
 
 
 def test_a_running_session_is_searched_up_to_its_newest_event(session, capsys):
@@ -46,7 +46,7 @@ def test_a_running_session_is_searched_up_to_its_newest_event(session, capsys):
         before = writer.load_meta()["last_active"]
         capsys.readouterr()
         assert history_cli.search_cli("s", "needle") == 0
-        assert "Found 4 result(s)" in capsys.readouterr().out
+        assert '"needle": 4 ' in capsys.readouterr().out
         assert writer.load_meta()["last_active"] == before
     finally:
         writer.close(update_status=False)

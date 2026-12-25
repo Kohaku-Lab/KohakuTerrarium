@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 from weakref import WeakKeyDictionary
 
+from kohakuterrarium.builtins.plugins.permgate.ordered import ORDERED
 from kohakuterrarium.core.jobs.job import WAITS_FOR_USER
 from kohakuterrarium.errors import ConflictError, InvalidRequestError
 from kohakuterrarium.session.files import lasting_path
@@ -27,6 +28,7 @@ from kohakuterrarium.studio.node.sessions.stopping import stop_session
 from kohakuterrarium.studio.persistence.resume import resume_session
 from kohakuterrarium.studio.raising.before import Before
 from kohakuterrarium.studio.raising.keeper.desk import DESK_KEY, SECTION, KeeperDesk
+from kohakuterrarium.studio.raising.keeper.ordered import by_keeper, by_trial
 from kohakuterrarium.studio.raising.record import Raised, Records
 from kohakuterrarium.studio.sessions.live.tracking import STUDIO, keep
 from kohakuterrarium.studio.sessions.stop import marks
@@ -165,6 +167,18 @@ class Raising:
         chosen = record.works_in or self._works_in
         return Path(chosen or place.records.work_folder(self.folder))
 
+    def own_trial_folder(self) -> Path | None:
+        """The folder Studio made for the trial, None while it works in another one."""
+        place = _places[self.engine]
+        folder = self._trial_folder(place, place.records.of(self.folder))
+        return folder if place.records.is_work_folder(folder) else None
+
+    def own_tools(self) -> set[str]:
+        """The tools the creature on trial brings as files of its own."""
+        trial = self.live(_places[self.engine].records.of(self.folder).trial)
+        tools = trial.agent.config.tools if trial is not None else []
+        return {one.name for one in tools if one.type == "custom"}
+
     # ── opening them ─────────────────────────────────────────────
 
     async def open(self, kind: str) -> Any:
@@ -182,6 +196,7 @@ class Raising:
                 files = await asyncio.to_thread(state_of_files, self.folder)
                 await self._take(place, record, files)
                 creature = self.live(record.trial)
+                self._let_work(creature)
             else:
                 self._equip(creature)
         self._looked_at(place)
@@ -230,8 +245,17 @@ class Raising:
     def _equip(self, creature: Any) -> None:
         """Give the keeper the way to its creature."""
         desk = KeeperDesk(self)
-        self.engine._environments[creature.graph_id].register(DESK_KEY, desk)
+        environment = self.engine._environments[creature.graph_id]
+        environment.register(DESK_KEY, desk)
+        environment.register(ORDERED, by_keeper(self))
         creature.agent.set_system_prompt_section(SECTION, desk.section())
+
+    def _let_work(self, trial: Any) -> None:
+        """Let the creature on trial work without asking in the folder made for it."""
+        environment = self.engine._environments[trial.graph_id]
+        environment.register(ORDERED, by_trial(self))
+        # A question of the trial waits for the user, who has its page open.
+        trial.agent.output_router.look_nearby(lambda: True)
 
     async def _take(self, place: _Place, record: Raised, files: str) -> None:
         """Let the loaded trial go on with changed files, unless it is at work."""
@@ -251,6 +275,7 @@ class Raising:
             logger.warning("Changed files not taken over", error=str(exc))
             place.faults[str(self.folder)] = files, str(exc)
             return
+        self._let_work(self.live(record.trial))
         place.faults.pop(str(self.folder), None)
         record.taken = files
         await asyncio.to_thread(place.records.save)

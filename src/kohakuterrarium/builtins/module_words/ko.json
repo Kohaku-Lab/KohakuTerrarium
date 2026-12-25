@@ -254,5 +254,7 @@
   "settings.moduleValue.shell": "셸",
   "settings.moduleValue.transparent": "투명",
   "settings.moduleValue.webp": "WebP",
-  "settings.moduleValue.workspace": "작업 공간만"
+  "settings.moduleValue.workspace": "작업 공간만",
+  "settings.moduleField.gif.label": "움직이는 그림",
+  "settings.moduleField.gif.doc": "크리처가 GIF를 요청할 수 있습니다. 서비스가 지원해야 합니다."
 }

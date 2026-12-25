@@ -16,6 +16,7 @@ from kohakuterrarium.cli.extension.scaffold import (
     sdk_testing_dir,
 )
 from kohakuterrarium.cli.words import reason, say
+from kohakuterrarium.cli.words.layout import facts
 from kohakuterrarium.studio.catalog.builtins import (
     extension_module_types,
     get_extension_modules,
@@ -30,7 +31,7 @@ def extension_list_cli() -> int:
     """Show all installed extension modules (tools, plugins, presets)."""
     packages = list_extension_packages()
     if not packages:
-        print("No packages installed.")
+        print(say("No package is installed."))
         return 0
 
     module_types = extension_module_types()
@@ -41,22 +42,26 @@ def extension_list_cli() -> int:
             continue
 
         found_any = True
-        editable_tag = " (editable)" if pkg["editable"] else ""
-        print(f"{pkg['name']} v{pkg['version']}{editable_tag}")
+        print(_titled(pkg))
         if pkg.get("description"):
             print(f"  {pkg['description']}")
         for mt in module_types:
             items = pkg.get(mt, [])
             if items:
-                label = mt.replace("_", " ")
+                label = say(mt)
                 names = [(i["name"] if isinstance(i, dict) else str(i)) for i in items]
                 print(f"  {label} ({len(items)}): {', '.join(names)}")
         print()
 
     if not found_any:
-        print("No extension modules found in installed packages.")
+        print(say("No package here brings modules of its own."))
 
     return 0
+
+
+def _titled(pkg: dict) -> str:
+    own = f" ({say('used where it is')})" if pkg["editable"] else ""
+    return f"{pkg['name']} {pkg['version']}{own}"
 
 
 def extension_info_cli(name: str) -> int:
@@ -64,15 +69,13 @@ def extension_info_cli(name: str) -> int:
     packages = list_extension_packages()
     pkg_match = [p for p in packages if p["name"] == name]
     if not pkg_match:
-        print(f"Package not found: {name}")
+        print(say("There is no package '{name}' here.", name=name))
         return 1
 
     pkg = pkg_match[0]
-    editable_tag = " (editable)" if pkg["editable"] else ""
-    print(f"Package: {pkg['name']} v{pkg['version']}{editable_tag}")
-    if pkg.get("description"):
-        print(f"Description: {pkg['description']}")
-    print(f"Path: {pkg['path']}")
+    print(_titled(pkg))
+    rows = (("description", pkg.get("description")), ("folder", pkg["path"]))
+    print("\n".join(facts((say(field), value) for field, value in rows)))
     print()
 
     all_types = ("creatures", "terrariums", *extension_module_types())
@@ -80,7 +83,7 @@ def extension_info_cli(name: str) -> int:
         modules = get_extension_modules(name, module_type)
         if not modules:
             continue
-        label = module_type.replace("_", " ").title()
+        label = say(module_type)
         print(f"{label} ({len(modules)}):")
         for mod in modules:
             if isinstance(mod, dict):
@@ -111,8 +114,11 @@ def extension_new_cli(name: str, *, ui: bool = False, directory: str = ".") -> i
         say("{folder} is there, with {count} files.", folder=root, count=len(written))
     )
     if ui and not sdk_testing_dir().is_dir():
-        print("Note: the SDK test double was not found (frontend not built);")
-        print("      ui/test/kt-sdk/ is empty.")
+        empty = (
+            "The page of KT is not built here, so {folder} is empty and the tests of "
+            "the page cannot run yet."
+        )
+        print(say(empty, folder="ui/test/kt-sdk"))
     folder = str(root) if root.is_absolute() else f"./{root.as_posix()}"
     folder = f'"{folder}"' if " " in folder else folder
     talk = f'kt run @{name}/creatures/{CREATURE} --task "{FIRST_TASK}"'
