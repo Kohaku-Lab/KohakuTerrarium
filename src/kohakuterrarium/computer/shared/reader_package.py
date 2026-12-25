@@ -175,6 +175,11 @@ class ReaderPackage:
         return self.path / "networks"
 
     @property
+    def for_hand(self) -> str:
+        """The networks as a hand is told of them; empty where nothing reads words."""
+        return str(self.networks) if runtime_for_here() is not None else ""
+
+    @property
     def there(self) -> bool:
         return (self.networks / READS).is_file()
 

@@ -2,6 +2,7 @@
 
 import argparse
 import asyncio
+import json
 import os
 import plistlib
 import re
@@ -23,6 +24,8 @@ SHOWN = re.compile(
 )
 KEYS = ("option+up", "option+down", "option+2", "option+b", "option+return", "ctrl+c")
 TERMINAL = "Terminal"
+ITERM, ITS_DOMAIN = Path("/Applications/iTerm.app"), "com.googlecode.iterm2"
+PROFILE = "kohakuterrarium-trial"
 # What a shell says of its language, by name; None: it says nothing.
 SHELLS = {"no LANG": None, "en_US": "en_US.UTF-8", "zh_TW": "zh_TW.UTF-8", "C": "C"}
 
@@ -74,8 +77,15 @@ class Trial:
             self.said, sys.executable, str(HERE / "person.py"), *words
         )
 
-    async def in_a_window(self, name: str, *command: str, app: str = TERMINAL) -> Path:
-        """Run a command in a window of a terminal; the file it leaves when it ends."""
+    async def in_a_window(self, name: str, *command: str) -> Path:
+        """Run a command in a window of Terminal; the file it leaves when it ends."""
+        start, ended = self.script(name, *command)
+        subprocess.run(["/usr/bin/open", "-a", TERMINAL, start], check=True, timeout=60)
+        await asyncio.sleep(15)
+        return ended
+
+    def script(self, name: str, *command: str) -> tuple[Path, Path]:
+        """A script that does a command, and the file it leaves when that ended."""
         ended = self.report.folder / f"{name}.ended"
         start = self.folder / f"{name}.command"
         start.write_text(
@@ -87,9 +97,7 @@ class Trial:
             encoding="utf-8",
         )
         start.chmod(0o755)
-        subprocess.run(["/usr/bin/open", "-a", app, start], check=True)
-        await asyncio.sleep(15)
-        return ended
+        return start, ended
 
     async def a_new_shell_has_python(self):
         """Which names of Python and pip somebody finds who opens Terminal."""
@@ -146,7 +154,10 @@ class Trial:
         assert ended.exists(), "ctrl+c twice did not end ktui"
         again = await self.in_a_window("resumed", "kt", "resume", "--last")
         await self.picture("ktui-resumed")
-        await self.person("--type", "/exit", "--press", "return")
+        await self.person("--type", "/exit")
+        await asyncio.sleep(1)
+        await self.picture("ktui-resumed-and-exit-typed")
+        await self.person("--press", "return")
         await asyncio.sleep(6)
         assert chats and again.exists(), (chats, again)
 
@@ -174,22 +185,20 @@ class Trial:
         checked = self.said("kt", "validate", team, check=False)
         ended = await self.in_a_window("team", "kt", "ui", team)
         await self.picture("team")
-        for key in ("option+down", "option+down", "option+2"):
+        for key in ("option+down", "option+2"):
             await self.person("--press", key)
             await asyncio.sleep(2)
             await self.picture(f"team-after-{key}")
+        # the first ctrl+c takes away what option+2 wrote
+        await self.person("--press", "ctrl+c")
+        await asyncio.sleep(3)
         await self.person("--press", "ctrl+c", "ctrl+c", "--pause", "0.4")
         await asyncio.sleep(6)
         assert ended.exists(), "ctrl+c twice did not end ktui"
         return files, checked
 
-    async def _keys_in(self, app: str, name: str) -> list[str]:
-        log = self.report.folder / f"keys-{name}.txt"
-        script = str(HERE / "keys_here.py")
-        await self.in_a_window(
-            f"keys-{name}", sys.executable, script, str(log), app=app
-        )
-        assert log.exists(), f"nothing ran in {app}"
+    async def _keys_in(self, name: str, log: Path) -> list[str]:
+        assert log.exists(), f"nothing ran for {name}"
         came = {}
         for key in KEYS:
             before = log.read_text(encoding="utf-8")
@@ -199,11 +208,37 @@ class Trial:
         await self.person("--press", "q")
         return came
 
+    async def _keys_in_terminal(self, name: str) -> list[str]:
+        log = self.report.folder / f"keys-{name}.txt"
+        script = str(HERE / "keys_here.py")
+        await self.in_a_window(f"keys-{name}", sys.executable, script, str(log))
+        return await self._keys_in(name, log)
+
     async def option_key_in_terminal(self):
-        return await self._keys_in(TERMINAL, "terminal")
+        return await self._keys_in_terminal("terminal")
 
     async def option_key_in_iterm(self):
-        return await self._keys_in("iTerm", "iterm")
+        """iTerm as it comes, with a profile that starts the script by itself."""
+        assert ITERM.exists(), "iTerm is not installed"
+        log = self.report.folder / "keys-iterm.txt"
+        script = str(HERE / "keys_here.py")
+        start, _ = self.script("keys-iterm", sys.executable, script, str(log))
+        self.said("/usr/bin/xattr", "-dr", "com.apple.quarantine", str(ITERM))
+        profiles = Path.home() / "Library/Application Support/iTerm2/DynamicProfiles"
+        profiles.mkdir(parents=True, exist_ok=True)
+        profile = {"Name": PROFILE, "Guid": PROFILE}
+        profile |= {"Custom Command": "Yes", "Command": f"/bin/bash {start}"}
+        (profiles / f"{PROFILE}.json").write_text(json.dumps({"Profiles": [profile]}))
+        for name, value in {
+            "Default Bookmark Guid": ("-string", PROFILE),
+            "SUEnableAutomaticChecks": ("-bool", "false"),
+            "SUHasLaunchedBefore": ("-bool", "true"),
+        }.items():
+            self.said("/usr/bin/defaults", "write", ITS_DOMAIN, name, *value)
+        subprocess.run(["/usr/bin/open", "-a", ITERM], check=True, timeout=60)
+        await asyncio.sleep(20)
+        await self.picture("iterm")
+        return await self._keys_in("iterm", log)
 
     async def option_as_meta_in_terminal(self):
         """The same with the check box of Terminal's profile ticked."""
@@ -226,7 +261,7 @@ class Trial:
             input=plistlib.dumps(about),
             check=True,
         )
-        return profile, await self._keys_in(TERMINAL, "terminal-meta")
+        return profile, await self._keys_in_terminal("terminal-meta")
 
     async def run(self) -> int:
         for does in (
