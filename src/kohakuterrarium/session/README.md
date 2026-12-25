@@ -78,7 +78,9 @@ A row about one file (event counters, digests, the clean continuation point, tex
 an event, the former search index) goes into no copy; `is_of_one_file` in
 `store/records/state_rows.py` names them for merge, split, fork and mirror alike. A fork
 also leaves out what is true of the run of its parent: its run records, waiting
-messages, questions and team.
+messages, questions, the calls that a yes still lets run once, and team. What the user
+allowed (`store/records/allowed.py`) is in no copy that somebody else gets, and not in an
+imported session.
 
 Locks are taken in this order: the occupancy of the file, its writer lock, the lock of its
 Drives; inside a running store the thread of the store, the flush lock, the lock of the

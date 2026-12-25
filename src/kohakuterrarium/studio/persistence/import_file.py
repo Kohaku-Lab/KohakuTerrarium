@@ -20,6 +20,7 @@ from kohakuterrarium.session.repair.check import looks_broken
 from kohakuterrarium.session.repair.mend import finish_mended
 from kohakuterrarium.session.repair.salvage import salvage
 from kohakuterrarium.session.resume.target import current_file
+from kohakuterrarium.session.store.records.allowed import forget_allowed
 from kohakuterrarium.session.store.records.artifacts import artifacts_folder
 from kohakuterrarium.session.store.records.guests import GUESTS
 from kohakuterrarium.session.store.records.state_rows import EMBEDDING_KEY
@@ -126,10 +127,11 @@ def _unpack(archive: ZipFile, folder: Path) -> Path | None:
 def _leave_behind(building: Path) -> None:
     """Forget what belongs to the place the session came from.
 
-    That is the model, address and key it was searched with, and the agents outside
-    KT that have a place in the original.
+    That is the model, address and key it was searched with, the agents outside
+    KT that have a place in the original, and what its user allowed.
     """
     with closing(connect_private(building)) as db, db:
+        forget_allowed(db)
         for table, key in (("state", EMBEDDING_KEY), ("meta", GUESTS)):
             if db.execute(
                 "SELECT 1 FROM sqlite_master WHERE name = ?", (table,)

@@ -17,6 +17,7 @@ from kohakuterrarium.session.building import (
 )
 from kohakuterrarium.session.pearls.record import is_by_others, is_deletion
 from kohakuterrarium.session.repair.mark import SOURCE_KEY
+from kohakuterrarium.session.store.records.allowed import GRANTED
 from kohakuterrarium.session.store.records.artifacts import is_incoming
 from kohakuterrarium.session.store.records.forked import carry_checkpoints
 from kohakuterrarium.session.store.records.plugin_state import stays_when_forked
@@ -402,8 +403,10 @@ def _fill_child(
         and not is_checkpoint_key(k)
         and not k.endswith(":branch_view")
         and not stays_when_forked(k)
-        # What waits for its turn waits in the parent, and only that one runs.
+        # What waits for its turn waits in the parent, and only that one runs. A call
+        # that a yes lets run once runs there too.
         and not k.startswith((TYPED_PREFIX, MAIL_PREFIX, RUN_PREFIX))
+        and not k.endswith(GRANTED)
     ]
     _copy_table(source.state, dest.state, keys=state_keys)
     for agent in saved_agents(source):
