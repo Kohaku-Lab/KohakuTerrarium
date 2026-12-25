@@ -70,6 +70,39 @@ async def test_a_title_stands_whatever_its_machine_sends_later(
             assert ahead == pytest.approx(600, abs=5), key
 
 
+async def test_a_worker_that_was_started_again_tells_times_of_the_clock_here(
+    tmp_path, monkeypatch
+):
+    """Fault: what it sent of a session it left had the times of its own clock."""
+    clock = SimpleNamespace(time=lambda: time.time() + 600)
+    monkeypatch.setattr(lab_client, "time", clock)
+    async with host_and_worker(tmp_path, monkeypatch) as one:
+        made = await lifecycle.start_creature(
+            one.service, config=AgentConfig(name="far"), on_node="w1"
+        )
+        copy = one.sessions / "mirror" / f"{made.session_id}.kohakutr"
+        await wait_until(copy.exists, timeout=10, what="the copy")
+        far = one.engine.get_creature(made.creatures[0]["creature_id"])
+        store = far.agent.session_store
+        path = Path(store.path)
+        await wait_until(
+            lambda: read_session_meta(copy).get("last_active"), timeout=10, what="times"
+        )
+        await one.leave()
+        # Noted while nobody hears of it.
+        store.meta["mood"] = "calm"
+        await one.restart_worker()
+        await wait_until(
+            lambda: read_session_meta(copy).get("mood") == "calm",
+            timeout=10,
+            what="the news",
+        )
+        there, kept = read_session_meta(path), read_session_meta(copy)
+        for key in ("created_at", "last_active"):
+            ahead = moment(there[key]) - moment(kept[key])
+            assert ahead == pytest.approx(600, abs=5), key
+
+
 class _UsedUp(RuntimeError):
     """A service refuses until a time that it names."""
 
