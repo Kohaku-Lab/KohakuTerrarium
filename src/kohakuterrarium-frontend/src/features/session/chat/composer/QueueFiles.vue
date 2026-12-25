@@ -10,6 +10,7 @@
 import { computed } from "vue"
 
 import { contentToEditableDraft } from "@/features/chat/composer/chatAttachments"
+import { splitAnswered } from "@/state/message/answered"
 import { attachmentIcon } from "@/features/chat/composer/composerAttachments"
 
 /** What a queued message carries beside its words: the first by name, the number of the others. */
@@ -17,5 +18,5 @@ const props = defineProps({ message: { type: Object, required: true } })
 
 // One that this page did not send is known by the names of its files only.
 const named = (name) => ({ name, kind: "file" })
-const files = computed(() => props.message.files?.map(named) || contentToEditableDraft(props.message.rawContent ?? "").attachments)
+const files = computed(() => props.message.files?.map(named) || contentToEditableDraft(splitAnswered(props.message.rawContent ?? "").rest).attachments)
 </script>

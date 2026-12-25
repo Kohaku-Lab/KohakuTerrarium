@@ -225,7 +225,7 @@ tools:
 
 怎么写一个工具，见[自定义模块](custom-modules.md)。
 
-有些供应商自己带着工具，例如用 Codex 的生物会有 `image_gen`。不想要的话：
+有些供应商自己带着工具，例如用 ChatGPT 或 Grok 订阅的生物会有 `image_gen`。不想要的话：
 
 ```yaml
 disable_provider_tools:
@@ -233,6 +233,23 @@ disable_provider_tools:
 ```
 
 想留着但改它的选项，就在 `tools:` 里写出它，以你写的为准。
+
+用其他供应商的生物，把这个工具写进去也能画图：
+
+```yaml
+tools:
+  - image_gen
+```
+
+由哪个模型画，跟选对话的模型一样：网页在“设置”→“模型”→“图片用的模型”，单个对话在模型菜单的“图片”。如果这只生物一定要用某一个，就写在配置里：
+
+```yaml
+tools:
+  - name: image_gen
+    options:
+      model: gemini/gemini-nano-banana-3
+      last_pictures: 2   # 选用；不写就由生物每次自己决定
+```
 
 ### 改东西前先询问
 

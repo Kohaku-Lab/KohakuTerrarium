@@ -67,6 +67,7 @@ from kohakuterrarium.core.conversation.file_note import (
     CUT_OFF,
     NEEDS_CONVERTER,
 )
+from kohakuterrarium.utils.wording.answered import split_answered
 
 if TYPE_CHECKING:
     from kohakuterrarium.terminal.ktui.view.view import CreatureView
@@ -312,14 +313,14 @@ class _Replay:
         match kind:
             case "user_input" | "user_input_injected":
                 self.flush_text()
-                content = content_display_text(data.get("content", ""))
+                quote, said = split_answered(data.get("content", ""))
+                content = content_display_text(said)
                 turn = event.get("turn_index")
                 if content:
                     turn = turn if isinstance(turn, int) else None
                     pending_id = data.get("pending_id")
-                    view.render(
-                        "user_message", content, pending_id, turn, *_user_of(data)
-                    )
+                    by = data.get(WRITTEN_BY) or None
+                    view.render("user_message", content, pending_id, turn, by, quote)
                 for url, name in images_of(data.get("content")):
                     view.render("image", url, name)
                 for url, name in files_of(data.get("content")):

@@ -42,7 +42,7 @@ from kohakuterrarium.terminal.ktui.settings.converter import ConverterOffer
 from kohakuterrarium.terminal.ktui.settings.everywhere import Everywhere
 from kohakuterrarium.terminal.ktui.settings.forms import Forms
 from kohakuterrarium.terminal.ktui.frame.look import paint
-from kohakuterrarium.terminal.ktui.format import one_line
+from kohakuterrarium.terminal.ktui.format import QUOTE_WAITS, one_line
 from kohakuterrarium.terminal.ktui.guests import Guests, guest_of, unheard_words
 from kohakuterrarium.terminal.ktui.asked.interactions import Interactions
 from kohakuterrarium.terminal.ktui.settings.kept import Kept
@@ -50,6 +50,7 @@ from kohakuterrarium.terminal.ktui.keys.driver import Keys
 from kohakuterrarium.terminal.ktui.keys.stack import CHAT
 from kohakuterrarium.terminal.ktui.models.book import ModelBook
 from kohakuterrarium.terminal.ktui.models.items import model_id
+from kohakuterrarium.terminal.ktui.models.pictures import Draws
 from kohakuterrarium.terminal.ktui.output import KtuiOutput
 from kohakuterrarium.terminal.ktui.palette.palette import Palette
 from kohakuterrarium.terminal.ktui.shell.node_row import NodeRow
@@ -81,6 +82,7 @@ from kohakuterrarium.core.token_ledger import context_figures
 from kohakuterrarium.packages.installed.newer import updates_for
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.page_links import page_address
+from kohakuterrarium.utils.wording.answered import answered_line
 
 logger = get_logger(__name__)
 
@@ -138,6 +140,7 @@ class KtuiShell(ShellInput):
         self.chrome = Chrome(self)
         self.kept = Kept(self)
         self.asks = Asks(self)
+        self.draws = Draws(self)
         self.gone = Gone(self)
         self.converter = ConverterOffer(self)
         self.node_row = NodeRow(self)
@@ -192,8 +195,8 @@ class KtuiShell(ShellInput):
         # turns started from here run to completion or interrupt, never get cancelled by us
         self._turns: set[asyncio.Task] = set()
         self._sending: dict[str, int] = {}
-        # the last messages as they were typed, by their id in the queue
-        self._typed: dict[str, str] = {}
+        # the last messages as they were typed, and what they answer, by their id in the queue
+        self._typed: dict[str, tuple[str, dict | None]] = {}
         self._picker_open = False
         # the dialogs open now
         self._dialogs: list[asyncio.Task] = []
@@ -787,6 +790,9 @@ class KtuiShell(ShellInput):
         if self.mode == "fullscreen" and is_narrow(self.size[0]):
             # the tabs above the input name it
             name = ""
+        if channel is None and (quote := self.messages.answered):
+            line = one_line(answered_line(quote), QUOTE_WAITS)
+            name = f"{name} {line}".strip()
         if channel is None and (machine := machine_of(self.focused.creature)):
             name = f"{name} · {machine}" if name else machine
         if channel is not None:

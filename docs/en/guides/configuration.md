@@ -331,7 +331,7 @@ tools:
 See [Custom Modules](custom-modules.md) for the protocol.
 
 Provider-offered tools can also appear automatically. For example, a
-Codex-backed creature gets `image_gen` injected unless you opt out:
+creature on a ChatGPT or Grok subscription gets `image_gen` injected unless you opt out:
 
 ```yaml
 disable_provider_tools:
@@ -340,6 +340,24 @@ disable_provider_tools:
 
 If you want to keep the tool but override its knobs, wire it
 explicitly under `tools:`; the explicit entry wins over auto-injection.
+
+A creature on any other provider draws too once it lists the tool:
+
+```yaml
+tools:
+  - image_gen
+```
+
+Which model draws is [chosen like the one that talks](models-and-keys.md#the-model-that-draws).
+A creature that always wants a certain one names it:
+
+```yaml
+tools:
+  - name: image_gen
+    options:
+      model: gemini/gemini-nano-banana-3
+      last_pictures: 2   # optional; without it the creature decides per picture
+```
 
 ### Asking before changes
 

@@ -58,6 +58,9 @@ class Keys:
         working = not on_channel and shell.is_busy(entry)
         team_works = on_channel and works_in(shell, chrome.channel.name)
         command = None if on_channel else shell.last_command(entry)
+        answering = (
+            chrome.channel.answering if on_channel else shell.composing.quote
+        ) is not None
         return KeyState(
             fullscreen=shell.mode == "fullscreen",
             page=chrome.page,
@@ -71,7 +74,7 @@ class Keys:
             opened=chrome.place() != BASE,
             draft=shell.composing.has_draft,
             editing=shell.messages.editing is not None,
-            answering=on_channel and chrome.channel.answering is not None,
+            answering=answering,
             working=entry.view.name if working else "",
             team=chrome.channel.name if on_channel and team_works else "",
             command=command.title if command else "",
@@ -162,7 +165,7 @@ class Keys:
             case "cancel_edit":
                 shell.messages.cancel_edit()
             case "drop_answer":
-                shell.chrome.channel.drop_answer()
+                (shell.chrome.channel or shell.composing).drop_answer()
             case "clear":
                 shell.composing.clear()
             case "stop" if (channel := shell.chrome.channel) is not None:

@@ -16,6 +16,11 @@ from kohakuterrarium.llm.codex.image.budget import (
     save_image_count,
     valid_image_count,
 )
+from kohakuterrarium.llm.pictures.choice import (
+    CREATURE_DECIDES,
+    get_last_pictures,
+    get_picture_model,
+)
 from kohakuterrarium.llm.profiles.compaction.idle import (
     DEFAULT_TOKENS,
     get_compact_when_idle,
@@ -23,6 +28,7 @@ from kohakuterrarium.llm.profiles.compaction.idle import (
 )
 from kohakuterrarium.llm.profiles.compaction.model import get_compact_model
 from kohakuterrarium.studio.identity import session_summary
+from kohakuterrarium.studio.identity.llm import pictures
 from kohakuterrarium.studio.identity.llm.default import (
     choose_compact_model,
     get_default,
@@ -117,6 +123,43 @@ COMPACTIONS = group(
     _set_compactions,
     "It holds from the next compaction on, for running creatures too. A creature that "
     "names a model or a number for it in its own settings keeps that one.",
+)
+
+
+def _set_pictures(here: Any, new: dict[str, Any]) -> None:
+    changes = dict(new)
+    if "model" in changes:
+        changes["model"] = _model(changes["model"])
+    try:
+        pictures.change_settings(changes)
+    except ValueError as exc:
+        raise InvalidRequestError(str(exc)) from exc
+
+
+def _last_pictures(given: Any) -> int:
+    word = str(given).strip().lower()
+    return CREATURE_DECIDES if word in ("creature", "-1") else whole(given)
+
+
+PICTURES = group(
+    [
+        Value(
+            "model",
+            "a picture model as provider/model from kt_look at='settings/picture-model', "
+            "or none: that of the service the user is signed in to",
+            lambda here: get_picture_model(),
+        ),
+        Value(
+            "last_pictures",
+            "how many of the last pictures of a conversation go along with every "
+            "request: 0 to 16, or creature: it decides itself",
+            lambda here: get_last_pictures(),
+            _last_pictures,
+        ),
+    ],
+    _set_pictures,
+    "It holds from the next picture on, for every creature with the tool image_gen whose "
+    "conversation or own settings do not name another model.",
 )
 
 
@@ -321,6 +364,7 @@ __all__ = [
     "IMAGES",
     "LOGS",
     "MODELS",
+    "PICTURES",
     "ATTENTION",
     "SPAWN",
     "SUMMARIES",

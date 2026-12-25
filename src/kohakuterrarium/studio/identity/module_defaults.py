@@ -55,10 +55,19 @@ def load_defaults(*, watched: bool = False) -> dict[str, Any]:
 
 def module_catalog(plugins: "PluginManager | None" = None) -> list[dict]:
     """List configurable tools and discovered plugins without starting an agent."""
-    modules = list_configurable_tools()
+    modules = [_without_own_places(module) for module in list_configurable_tools()]
     for plugin in (plugins or init_plugins([])).list_plugins_with_options():
         modules.append({"type": "plugin", **plugin})
     return modules
+
+
+def _without_own_places(module: dict) -> dict:
+    """``module`` without the options whose default is set on another page."""
+    schema = {k: v for k, v in module["schema"].items() if not v.get("default_in")}
+    return module | {
+        "schema": schema,
+        "options": {k: v for k, v in module["options"].items() if k in schema},
+    }
 
 
 def list_defaults() -> list[dict]:
@@ -103,8 +112,25 @@ def _in_todays_names(
 ) -> dict[str, Any]:
     """``options`` without what an earlier version saved and this one does not have."""
     if module["type"] != "plugin":
-        return options
+        return {k: v for k, v in options.items() if k in module["schema"]}
     return plugins.get_plugin(module["name"]).current_options(options)
+
+
+def drop_default(module_type: str, name: str, option: str) -> None:
+    """Forget the saved default of one option, which another setting holds now."""
+    path = defaults_path()
+    if option not in _saved_options(module_type, name):
+        return
+    with FileLock(path.with_suffix(".lock")):
+        saved = load_defaults(watched=True)
+        saved[module_type][name]["options"].pop(option, None)
+        text = json.dumps(saved, ensure_ascii=False, indent=2, sort_keys=True)
+        write_atomic(path, text.encode("utf-8"))
+
+
+def _saved_options(module_type: str, name: str) -> dict[str, Any]:
+    entry = load_defaults(watched=True).get(module_type, {}).get(name, {})
+    return entry.get("options") or {}
 
 
 def patch_defaults(

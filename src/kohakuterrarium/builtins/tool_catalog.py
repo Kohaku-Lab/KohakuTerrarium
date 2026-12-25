@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Callable, TypeVar
 from kohakuterrarium.builtins.tool_manifest import TOOL_MODULES
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.platform.mobile_sandbox import is_mobile_profile
-from kohakuterrarium.utils.tool_names import current_tool_name
+from kohakuterrarium.utils.tool_names import IMPLIED_OPTIONS, current_tool_name
 
 if TYPE_CHECKING:
     from kohakuterrarium.modules.tool.base import BaseTool, ToolConfig
@@ -152,9 +152,13 @@ def get_builtin_tool(
     if _is_hidden_under_mobile_profile(name):
         return None
     tool_cls = _lookup_tool(name)
-    if tool_cls:
-        return tool_cls(config=config)
-    return None
+    if tool_cls is None:
+        return None
+    tool = tool_cls(config=config)
+    if name not in _BUILTIN_TOOLS and (implied := IMPLIED_OPTIONS.get(name)):
+        tool.config.extra = {**implied, **tool.config.extra}
+        tool.refresh_runtime_options(dict(tool.config.extra))
+    return tool
 
 
 def list_builtin_tools() -> list[str]:

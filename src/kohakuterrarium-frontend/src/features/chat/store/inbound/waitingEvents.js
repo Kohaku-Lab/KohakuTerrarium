@@ -74,6 +74,7 @@ export function syncQueuedMessages(queue, waiting, known) {
     const item = held.get(message.eventId)
     if (message.fromBackend && wordsOf(item) !== message.content) message.content = wordsOf(item)
     if (message.fromBackend) message.files = item.files || []
+    if (message.fromBackend) message.quote = item.quote || null
     if (item && message.unsent && !item.unsent) message.unsent = false
     held.delete(message.eventId)
   }
@@ -84,6 +85,7 @@ export function syncQueuedMessages(queue, waiting, known) {
       role: "user",
       content: wordsOf(item),
       files: item.files || [],
+      quote: item.quote || null,
       eventId: item.id,
       queued: true,
       backendQueued: true,

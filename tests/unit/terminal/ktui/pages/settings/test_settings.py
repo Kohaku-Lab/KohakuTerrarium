@@ -18,7 +18,9 @@ from kohakuterrarium.terminal.ktui.pages.settings.rows import (
 )
 from kohakuterrarium.terminal.ktui.pages.settings.sections import SECTIONS
 from kohakuterrarium.studio.identity import node_settings as node
+from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
 from kohakuterrarium.llm.codex.image.budget import global_image_count
+from kohakuterrarium.llm.pictures.choice import get_picture_model
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.llm.profiles.removal import delete_backend
 from kohakuterrarium.llm.profiles.compaction.idle import get_compact_when_idle
@@ -201,6 +203,37 @@ async def test_the_models_of_every_creature_are_chosen_in_one_section(tmp_path):
         on = ("from 150,000 tokens on", 150_000)
         assert said == ["off", on, on[0], ("off", 0)]
         assert [list(wrong) for wrong in shell.wrong] == [["tokens"]]
+
+
+async def test_the_model_that_draws_is_chosen_for_all_and_for_one(tmp_path):
+    save_api_key("gemini", SECRET)
+    nano, lite = "gemini/gemini-nano-banana-3", "gemini/gemini-3.1-flash-lite-image"
+    async with _shown(tmp_path, inside("models", "model:pictures")) as (shell, page):
+        shell.choices += [nano]
+        await _enter(shell, page)
+        assert get_picture_model() == nano and nano in page.row().detail
+        # Those without a key are not offered here.
+        assert not [one for one in shell.menus[0] if one.startswith("openai/")]
+
+        # A creature without the tool has no such row.
+        page.show(inside("model"))
+        await shell.settle()
+        assert "Model for pictures" not in [row.label for row in page._rows()]
+        agent = shell.entries["alice"].agent
+        agent.add_tool(get_builtin_tool("image_gen"))
+        shell.draws.forget()
+        page.refresh()
+        await shell.settle()
+        page.refresh()
+        [row] = [row for row in page._rows() if row.label == "Model for pictures"]
+        assert "as in Settings" in row.detail
+        shell.choices += [lite, "last", "2"]
+        for said in ("chosen in this conversation", "go along: 2"):
+            await _choose(shell, page, row)
+            [row] = [row for row in page._rows() if row.label == "Model for pictures"]
+            assert said in row.detail
+        assert agent.registry.get_tool("image_gen").model == lite
+        assert get_picture_model() == nano
 
 
 async def test_what_holds_for_every_creature_is_switched_or_set_in_a_form(tmp_path):

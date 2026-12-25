@@ -1566,6 +1566,12 @@ Request / response 用到的 Pydantic 模型。
 `{"pearl_id", "title", "kind", "version", "place": {"element", "text", "lines": [from, to], "box": [left, top, right, bottom], "of"}}`；
 `place` 的欄位都可以省略，`box` 是占寬和高的比例（0 到 1），以 `of` 指的東西（`page`、`canvas`、`img` 或 `video`）為準。
 
+同一種 part 放在訊息的最前面，就表示這則訊息在回覆對話裡的哪一則：
+`{"target": "message", "by": "creature"|"user", "turn", "text", "chosen", "name", "files", "tools", "after"}`。
+`text` 是那則訊息的開頭（160 個字元就夠），有 `chosen: true` 時則是被選起來的那一段。
+除了 `target` 和 `by` 都可以省略：`name` 是寫那則訊息的另一個人，`files` 和 `tools` 是沒有文字的訊息裡有什麼，
+`after` 是它前面那則使用者訊息的開頭。模型只會讀到用這些寫成的一行。
+
 ### `ScratchpadPatch`
 
 | 欄位 | 型別 | 必要 |

@@ -79,6 +79,7 @@ async def page(request, tmp_path):
         artifacts=[],
         traces=SimpleNamespace(items={}),
     )
+    creature = SimpleNamespace(creature_id="c", agent=agent)
     answers, asked, said = [], [], []
 
     async def panel(spec):
@@ -90,7 +91,7 @@ async def page(request, tmp_path):
     text = SimpleNamespace(update=lambda **props: drawn.append(props["value"]))
     doc = SimpleNamespace(add=lambda spec: drawn.append(spec.value) or text)
     shell = SimpleNamespace(
-        entries={"c": SimpleNamespace(view=view, agent=agent)},
+        entries={"c": SimpleNamespace(view=view, agent=agent, creature=creature)},
         interactions=SimpleNamespace(items=[]),
         elsewhere=SimpleNamespace(items=[], cut_off=[]),
         panel=panel,

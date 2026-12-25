@@ -9,6 +9,7 @@ from kohakuterrarium.llm.message import (
     TextPart,
     normalize_content_parts,
 )
+from kohakuterrarium.utils.wording.answered import split_answered
 
 
 def _name_of(part: FilePart | ImagePart) -> str:
@@ -18,14 +19,16 @@ def _name_of(part: FilePart | ImagePart) -> str:
 
 
 def carried(content: Any) -> dict[str, Any]:
-    """The names of the ``files`` in ``content`` and its ``text`` without them; empty
-    for a message that is only words."""
+    """The names of the ``files`` in ``content``, its ``text`` without them and as ``quote``
+    the message it answers, if any; empty for a message that is only words."""
     parts = normalize_content_parts(content) if isinstance(content, list) else None
+    quote, parts = split_answered(parts)
     files = [one for one in parts or () if isinstance(one, (FilePart, ImagePart))]
-    if not files:
+    if not files and not quote:
         return {}
     said = [one.text for one in parts if isinstance(one, TextPart) and one.text]
-    return {"files": [_name_of(one) for one in files], "text": "\n".join(said)}
+    found = {"files": [_name_of(one) for one in files], "text": "\n".join(said)}
+    return {**found, "quote": quote} if quote else found
 
 
 __all__ = ["carried"]

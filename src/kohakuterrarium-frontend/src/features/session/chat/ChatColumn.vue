@@ -7,12 +7,12 @@
       <ChatEmptyHero v-else :tab-key="tabKey" />
     </div>
     <ChatTranscript v-else :conversation="conversation" :narrow="narrow" :empty-subtitle="it('chat.getStarted')" :processing="showProcessing" :processing-label="processingLabel" :processing-actions="lineActions" :processing-still="!!outage.line.value" :processing-quiet="silent" :processing-asks="processingLabel === it('chat.processingAsk')" :reconnecting="chat.wsStatus === 'reconnecting' && !(chat.awaitsFirstConnection && opening) && !chat.machineMissing && !addressClosed && !serverSilent" :draw="draw">
-      <template v-if="room.channel.value" #over>
-        <RoomScreens @shown="viewport.isNearBottom.value && viewport.followAfterSend()" />
+      <template v-if="room.channel.value || room.pill.value" #over>
+        <RoomScreens v-if="room.channel.value" @shown="viewport.isNearBottom.value && viewport.followAfterSend()" />
         <RoomPill v-if="room.pill.value || newBelow" :has-new="newBelow" @latest="conversation.jumpToLatest" />
         <JumpToLatest v-else :show="!viewport.isNearBottom.value" @jump="conversation.jumpToLatest" />
       </template>
-      <template v-else #end><StoppedDrives :tab-key="tabKey" @decided="viewport.followAfterSend()" /></template>
+      <template v-if="!room.channel.value" #end><StoppedDrives :tab-key="tabKey" @decided="viewport.followAfterSend()" /></template>
     </ChatTranscript>
     <RoomActions v-if="room.menu.value" :key="messageId(room.menu.value.row)" />
     <div class="shrink-0" :class="$slots.above ? 'kt-v2-chrome relative' : ''">

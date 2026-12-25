@@ -615,6 +615,17 @@ export const terrariumAPI = {
     return (await api.get(`/sessions/${id}/creatures/${encodeTarget(name)}/asking`)).data
   },
 
+  /** Whether a creature `has` the picture tool, its `model`, `last_pictures`, and `whose` choice they are. */
+  async getPictures(id, name) {
+    return (await api.get(`/sessions/${id}/creatures/${encodeTarget(name)}/pictures`)).data
+  },
+
+  /** Set `model` or `last_pictures`, null to follow the settings; answers like `getPictures`. */
+  async setPictures(id, name, changes) {
+    const at = `/sessions/${id}/creatures/${encodeTarget(name)}/pictures`
+    return (await api.put(at, changes)).data
+  },
+
   /** Have it `ask`, go ahead (`free`), or do as `settings` say; answers like `getAsking`. */
   async setAsking(id, name, choice) {
     const at = `/sessions/${id}/creatures/${encodeTarget(name)}/asking`
@@ -1906,6 +1917,19 @@ export const settingsAPI = {
   async setCompactModel(name) {
     const { data } = await api.post("/settings/compact-model", { name })
     return data
+  },
+  /** The picture model of every creature, how many last pictures go along, and all models. */
+  async getPictureSettings() {
+    return (await api.get("/settings/pictures")).data
+  },
+  async savePictureSettings(changes) {
+    return (await api.put("/settings/pictures", changes)).data
+  },
+  async addPictureModel(model) {
+    return (await api.post("/settings/pictures/models", model)).data
+  },
+  async removePictureModel(provider, model) {
+    return (await api.delete("/settings/pictures/models", { params: { provider, model } })).data
   },
   /** From how many tokens on an idle conversation is compacted: `{tokens, default}`, 0 for never. */
   async getCompactIdle() {

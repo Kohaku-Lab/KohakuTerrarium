@@ -52,7 +52,6 @@ WORDS = {
     ),
     "<name>": "<이름>",
     "<text>": "<내용>",
-    "List models or switch: /model [name]": "모델 나열 또는 전환: /model [name]",
     "List, inspect, turn on/off, or edit module options at runtime (plugins + tools + provider-native tools). /module enable|disable|set|edit|reset <name> …": (
         "실행 중 모듈 옵션 나열, 확인, 켜기/끄기, 편집(플러그인 + 도구 + 제공자 기본 도구). /module enable|disable|set|edit|reset <name> …"
     ),
