@@ -37,6 +37,7 @@ from kohakuterrarium.builtins.ktui.servers import running_sessions
 from kohakuterrarium.builtins.ktui import KtuiConfig, KtuiShell
 from kohakuterrarium.builtins.ktui.pages.graph.growth import Growth, growth
 from kohakuterrarium.builtins.ktui import channels as ktui_channels
+from kohakuterrarium.builtins.ktui.around import kt as ktui_kt
 from kohakuterrarium.builtins.ktui import everywhere, guests, interactions
 from kohakuterrarium.builtins.ktui import shell as ktui_shell
 from kohakuterrarium.builtins.ktui import sign_in as ktui_sign_in
@@ -1827,20 +1828,19 @@ class TestKtuiWorkflow:
             app.inject({"key": "esc"})
             await _until(lambda: "message solo" in screen(), "the input box back")
 
-            # whoever looks for a Gem is told how to get one, not led to the plugin inside it
+            # whoever looks for a Gems is led to the list of them, not to the plugin inside
+            # it; without a KT to ask it says why, and the input is there again
+            def no_server() -> dict:
+                raise RuntimeError("KT has no room here")
+
+            monkeypatch.setattr(ktui_kt, "ensure_server", no_server)
             app.inject({"key": "ctrl+k"})
             await asyncio.sleep(0.2)
             app.inject({"text": "gem"})
             await _until(lambda: "›   /gems " in screen(), "the command found first")
             app.inject({"key": "enter"})
-            await _until(lambda: "kt gems connect Ruby" in screen(), "what to type")
-            app.inject({"key": "enter"})
+            await _until(lambda: "KT has no room here" in screen(), "why there is no list")
             await _until(lambda: "message solo" in screen(), "the input box again")
-            # the former name of the command leads there too
-            await _type(app, "/gem")
-            await _until(lambda: "kt gems connect Ruby" in screen(), "the same card")
-            app.inject({"key": "enter"})
-            await _until(lambda: "message solo" in screen(), "the input box once more")
 
             # bare /model opens the picker (not a printed list); esc leaves the model alone
             before = creature.agent.llm_identifier()
@@ -2795,6 +2795,7 @@ class TestKtuiWorkflow:
             ScriptEntry("bob is greeted", match="Say hello to bob."),
             ScriptEntry("said while away", match="meanwhile"),
             ending,
+            between := ScriptEntry("word by word " * 12, "slowly now", 0.3),
             still := ScriptEntry("still at it " * 12, "take long", 0.3),
             ScriptEntry(
                 "[/ask]\n@@title=Left or right?\n@@wait=true\n[ask/]", match="show bob"
@@ -2848,7 +2849,7 @@ class TestKtuiWorkflow:
                 json={"config_path": str(creature)},
                 timeout=30,
             ).json()
-            slow = (slow, still)
+            slow = (slow, still, between)
             story = self._attached(
                 url, created["session_id"], tmp_path, slow, ending, monkeypatch
             )
@@ -2864,7 +2865,7 @@ class TestKtuiWorkflow:
         ending: ScriptEntry,
         monkeypatch,
     ) -> None:
-        slow, still = slow
+        slow, still, between = slow
         app = App(
             backend="test",
             size=(100, 30),
@@ -3022,6 +3023,27 @@ class TestKtuiWorkflow:
         await _until(lambda: bool(redrawn) and session.connected, "the late link")
         monkeypatch.setattr(ktui_remote, "ws_connect", connect)
         await _until(lambda: not shell.is_busy(shell.focused), "the end of the turn")
+
+        # a reply that ends after the link is up and before its history is read stands there
+        # once
+        history = session.history
+
+        async def late_history(*args, **kwargs):
+            between.delay_per_chunk = 0
+            while (await session.get(members))[0]["turn"]["state"] == "running":
+                await asyncio.sleep(0.05)
+            return await history(*args, **kwargs)
+
+        await _type(app, "slowly now")
+        await _until(lambda: "word by word" in screen(), "the first words")
+        monkeypatch.setattr(session, "history", late_history)
+        redrawn.clear()
+        await session.drop()
+        await _until(lambda: bool(redrawn), "the history read late")
+        monkeypatch.setattr(session, "history", history)
+        await _until(lambda: not shell.is_busy(shell.focused), "the end of that turn")
+        texts = [m.text for m in shell.focused.view.messages.values()]
+        assert sum(text.count("word by word") for text in texts) == 12
 
         # nor is anything drawn twice when a creature joins while another one works; what it
         # asks shows at once. One that is gone cannot be written to, and what was typed stands
@@ -3541,10 +3563,36 @@ async def _goes_on_with_another(url: str, session_id: str) -> None:
             "the other conversation",
             30,
         )
-        # a pearl is not drawn here: its call says where it can be seen
-        assert f"to see it: {url}" in "\n".join(apps[1].screen())
+        await _what_all_sessions_have(apps[1])
         await _type(apps[1], "/exit")
         assert await asyncio.wait_for(run, 10) == 0
+
+
+async def _what_all_sessions_have(app: App) -> None:
+    """A call that made a pearl names ``/pearls``, where its text is read; ``/sessions`` pins
+    the other session, and says so."""
+    screen = lambda: "\n".join(app.screen())  # noqa: E731
+    assert "to see it: /pearls" in screen()
+    await _type(app, "/pearls")
+    await _until(lambda: "Kelp" in _picked_from(app), "the pearl in the list")
+    app.inject({"key": "enter"})
+    await _until(lambda: "b open in the browser" in screen(), "the pearl")
+    app.inject({"key": "esc"})
+    await _until(lambda: "b open in the browser" not in screen(), "it closed")
+    await _type(app, "/sessions")
+    await _until(lambda: "enter: rename, pin, hide" in screen(), "the saved sessions")
+    assert "Is this brief?" not in _picked_from(app), "the one that is open is left out"
+    app.inject({"key": "enter"})
+    await _until(lambda: "‹ back" in screen(), "what can be done with it")
+    await _type(app, "pin")
+    await _until(lambda: "pinned ·" in _picked_from(app), "that it is pinned")
+    app.inject({"key": "esc"})
+    await _until(lambda: "enter: rename" not in screen(), "the list closed")
+
+
+def _picked_from(app: App) -> str:
+    """The rows of the list over the input."""
+    return "\n".join(app.screen()).rpartition("╰")[2]
 
 
 def _every_frame(monkeypatch, app: App) -> list[str]:

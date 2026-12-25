@@ -842,6 +842,20 @@ WORDS = {
         "세션 비교, 세션 파일 열기, 다른 사람에게 사본 주기",
         "zwei Sitzungen vergleichen, eine Sitzungsdatei öffnen, jemandem eine Kopie geben",
     ),
+    "reading…": (
+        "讀取中…",
+        "读取中…",
+        "読み込み中…",
+        "읽는 중…",
+        "wird gelesen…",
+    ),
+    "⟳ drive turn · {kind} {id}": (
+        "⟳ 驅力的一輪 · {kind} {id}",
+        "⟳ 驱力的一轮 · {kind} {id}",
+        "⟳ ドライブのターン · {kind} {id}",
+        "⟳ 드라이브 턴 · {kind} {id}",
+        "⟳ Runde des Drive · {kind} {id}",
+    ),
     "not answered yet": (
         "還沒回答",
         "还没回答",

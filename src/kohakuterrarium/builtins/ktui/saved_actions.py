@@ -101,7 +101,7 @@ async def act_on_saved(
             on = not (pinned if choice == "pinned" else hidden)
             await _mark(ui, names, {choice: on})
         case "delete":
-            await _delete(ui, name, names, url)
+            await delete_asked(ui, name, names, url)
     return None
 
 
@@ -215,7 +215,7 @@ def _describe(names: tuple[str, ...]) -> tuple[dict | None, set[str]]:
     }, ids
 
 
-async def _delete(
+async def delete_asked(
     ui: Asking, name: str, names: tuple[str, ...] = (), url: str = ""
 ) -> None:
     """Delete a session once confirmed; its pictures and other files only when chosen.
@@ -308,4 +308,4 @@ async def _delete_now(
     return "", stay
 
 
-__all__ = ["SEP", "Asking", "act_on_listed", "act_on_saved"]
+__all__ = ["SEP", "Asking", "act_on_listed", "act_on_saved", "delete_asked"]

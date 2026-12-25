@@ -7,6 +7,7 @@ import httpx
 import pytest
 
 from kohakuterrarium.builtins.ktui.channels import ChannelView
+from kohakuterrarium.builtins.ktui.outside import Outside
 from kohakuterrarium.builtins.ktui.pages.graph.growth import Growth, growth
 from kohakuterrarium.builtins.cli_rich.dialogs.drive.format import project_view
 from kohakuterrarium.builtins.ktui.pages.work.goals import _history
@@ -111,47 +112,74 @@ async def test_the_team_edits_reach_the_routes_of_the_server():
     assert set(session.calls[1::2]) == {"read again"}
 
 
-async def test_agents_outside_kt_go_through_the_guest_routes(monkeypatch):
-    session = _Session()
-    engine = RemoteEngine(session)
-    guests, managing = "/api/sessions/s1/guests", "/api/symbionts"
-    left = {"id": "m0", "name": "gone", "left": 5.0}
-    here = {"id": "m1", "name": "claude", "left": None}
-    answers = {
-        guests: {"guests": [{"guest_id": "g1"}], "invitations": []},
-        managing: {"symbionts": [left, here], "invitations": [{"guest_id": "m2"}]},
-    }
+class _Kt:
+    """The KT of an attached session: what it was asked, and its ``answers``."""
 
-    async def get(path):
-        answer = answers[path]
+    def __init__(self, session, answers):
+        self.session, self.answers, self.calls = session, answers, []
+
+    async def url(self):
+        return "http://box:9"
+
+    async def get(self, path):
+        answer = self.answers[path]
         if isinstance(answer, Exception):
             raise answer
         return answer
 
-    monkeypatch.setattr(session, "get", get, raising=False)
-    listed = await engine.guests()
+    async def post(self, path, body):
+        self.calls.append((path, body))
+
+    async def delete(self, path):
+        self.calls.append((path, None))
+
+
+async def test_agents_outside_kt_go_through_the_guest_routes():
+    session = _Session()
+    guests, managing = "/api/sessions/s1/guests", "/api/symbionts"
+    left = {"id": "m0", "name": "gone", "left": 5.0}
+    here = {"id": "m1", "name": "claude", "left": None}
+    other = {"guests": [{"guest_id": "g2"}], "invitations": []}
+    answers = {
+        guests: {"guests": [{"guest_id": "g1"}], "invitations": []},
+        managing: {"symbionts": [left, here], "invitations": [{"guest_id": "m2"}]},
+        "/api/sessions/active": [
+            {"session_id": one, "name": f"of {one}"} for one in ("s1", "s2", "s3")
+        ],
+        "/api/sessions/s2/guests": other,
+        "/api/sessions/s3/guests": RemoteError("it has ended", 404),
+    }
+    kt = _Kt(session, answers)
+    outside = Outside(kt)
+    listed = await outside.guests()
     assert [g["guest_id"] for g in listed["guests"]] == ["g1", "m1"]
     assert listed["guests"][1]["whole_kt"] and listed["invitations"][0]["whole_kt"]
     assert listed["manageable"]
+    everywhere = (await outside.guests(everywhere=True))["guests"]
+    assert everywhere[2:] == [
+        {"guest_id": "g2", "session": "of s2", "session_id": "s2"}
+    ]
     # A laboratory host is managed by nobody; any other failure is told.
     answers[managing] = RemoteError("a laboratory host", 409)
-    listed = await engine.guests()
+    listed = await outside.guests()
     assert not listed["manageable"] and len(listed["guests"]) == 1
     answers[managing] = RemoteError("broken", 500)
     with pytest.raises(RemoteError):
-        await engine.guests()
+        await outside.guests()
 
-    await engine.invite_guest(True)
-    await engine.invite_manager()
-    await engine.remove_manager("m1")
-    await engine.remove_guest("g1")
-    assert session.calls == [
-        (f"{guests}/invitations", {"privileged": True, "at": session.base_url}),
-        (f"{managing}/invitations", {"at": session.base_url}),
+    await outside.invite_guest(True)
+    await outside.invite_manager()
+    await outside.remove_manager("m1")
+    await outside.remove_guest("g1")
+    await outside.remove_guest("g2", "s2")
+    assert kt.calls == [
+        (f"{guests}/invitations", {"privileged": True, "at": "http://box:9"}),
+        (f"{managing}/invitations", {"at": "http://box:9"}),
         (f"{managing}/m1", None),
         (f"{guests}/g1", None),
-        "read again",
+        ("/api/sessions/s2/guests/g2", None),
     ]
+    assert session.calls == ["read again", "read again"]
     creature = RemoteCreature(session, {"creature_id": "g1", "guest": {"waiting": 1}})
     assert creature.guest == {"waiting": 1}
     creature.update({"creature_id": "g1", "guest": {"waiting": 0}})

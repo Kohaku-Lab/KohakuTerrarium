@@ -1,0 +1,151 @@
+"""The whole KT around a session, used from inside ktui: its Gems, the user's own creatures,
+what was used, the disk, the machines, the picture of a creature.
+
+A real server; the keys go in through ``App.inject`` and the screen is read.
+"""
+
+import asyncio
+from pathlib import Path
+
+import httpx
+from kohakutui import App
+
+from kohakuterrarium.api.app import create_app
+from kohakuterrarium.api.deps import set_service
+from kohakuterrarium.builtins.ktui import interactions, shell
+from kohakuterrarium.studio.setup import approvals
+from kohakuterrarium.terrarium.engine.cli.ktui_remote import attach_ktui
+from kohakuterrarium.terrarium.engine.engine import Terrarium
+from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+from kohakuterrarium.testing.llm_seam import install_llm_seam
+from tests.helpers.gem_life import CREATURE, Mind, Minds
+from tests.helpers.ktui_terminal import Terminal
+from tests.helpers.local_server import serving
+from tests.helpers.waiting import wait_until
+
+
+def test_the_kt_around_a_session_is_used_from_ktui(monkeypatch, tmp_path):
+    """Each is found by a word of the user and used to its end: a Gems gets something to do
+    and rests, what was used and what the disk holds are read, no machine is there yet, the
+    creature gets another picture. Then a creature of the user's own that cannot be read
+    says why, and its keeper is asked to mend it.
+    """
+    sessions = tmp_path / "sessions"
+    sessions.mkdir()
+    monkeypatch.setenv("KT_SESSION_DIR", str(sessions))
+    monkeypatch.setattr(interactions, "SETTLE_SECONDS", 0.1)
+    minds = Minds()
+    install_llm_seam(monkeypatch, lambda: Mind(minds))
+    for name in ("alice", "jewel"):
+        (tmp_path / name).mkdir()
+        config = CREATURE.format(name=name)
+        (tmp_path / name / "config.yaml").write_text(config, encoding="utf-8")
+    approvals.choose(True)
+    set_service(LocalTerrariumService(Terrarium(session_dir=str(sessions))))
+    try:
+        with serving(create_app()) as url:
+            asyncio.run(_story(url, tmp_path, monkeypatch))
+    finally:
+        set_service(None)
+
+
+async def _story(url: str, folder: Path, monkeypatch) -> None:
+    async with httpx.AsyncClient(base_url=url, timeout=60) as http:
+        body = {"config_path": str(folder / "alice"), "pwd": str(folder)}
+        made = await http.post("/api/sessions/active/creature", json=body)
+        here = made.json()["session_id"]
+        ruby = {"name": "Ruby", "creature": str(folder / "jewel")}
+        assert (await http.post("/api/gems", json=ruby)).status_code == 200
+        apps: list[App] = []
+
+        def opened(**given) -> App:
+            apps.append(App(backend="test", size=(120, 40), **given))
+            return apps[-1]
+
+        monkeypatch.setattr(shell, "App", opened)
+        run = asyncio.create_task(attach_ktui(url, here, renderer="fullscreen"))
+        try:
+            await wait_until(lambda: apps or run.done(), what="the terminal")
+            terminal = Terminal(apps[0])
+            await terminal.shows("message alice")
+            await _a_gems(terminal, http)
+            await _figures(terminal)
+            await _a_picture(terminal, http, here)
+            await _one_that_is_broken(terminal, http)
+            await wait_until(lambda: len(apps) > 1, what="the keeper")
+            keeper = Terminal(apps[1])
+            await keeper.shows("It does not start any more", "config.yaml")
+            await keeper.line("/exit")
+            assert await asyncio.wait_for(run, 20) == 0
+        finally:
+            for app in apps:
+                app.stop()
+            run.cancel()
+
+
+async def _found(terminal: Terminal, word: str, command: str) -> None:
+    """Opens in the palette what ``word`` finds first."""
+    terminal.keys("ctrl+k")
+    await asyncio.sleep(0.2)
+    terminal.text(word)
+    await terminal.shows(f"›   {command} ")
+    terminal.keys("enter")
+
+
+async def _a_gems(terminal: Terminal, http: httpx.AsyncClient) -> None:
+    await _found(terminal, "discord", "/gems")
+    await terminal.shows("Gems · which one?", "◆ Ruby")
+    terminal.keys("enter")
+    await terminal.shows("Rest today", "Let it go")
+    await terminal.line("Its list")
+    await terminal.shows("The list of Ruby")
+    terminal.keys("enter")
+    await terminal.shows("What shall it do?")
+    await terminal.line("sweep the shed")
+    await terminal.shows("Not started · from you")
+    [gem] = (await http.get("/api/gems")).json()
+    [item] = (await http.get(f"/api/gems/{gem['id']}/work")).json()
+    assert item["what"] == "sweep the shed"
+    terminal.keys("esc")
+    await terminal.shows("Rest today")
+    await terminal.line("Rest today")
+    await terminal.shows("End the rest")
+    [gem] = (await http.get("/api/gems")).json()
+    assert gem["rest_until"]
+    terminal.keys("esc")
+    await terminal.hides("End the rest")
+
+
+async def _figures(terminal: Terminal) -> None:
+    for word, command, seen in (
+        ("subscriptions", "/usage", "Used"),
+        ("rubbish", "/space", "Disk space used"),
+        ("other computers", "/machines", "Machines"),
+    ):
+        await _found(terminal, word, command)
+        await terminal.shows(seen, "esc close")
+        terminal.keys("esc")
+        await terminal.hides("esc close")
+
+
+async def _a_picture(terminal: Terminal, http: httpx.AsyncClient, here: str) -> None:
+    await _found(terminal, "avatar", "/look")
+    await terminal.shows("Look of alice")
+    await terminal.line("Onyx")
+    await terminal.shows("use this one")
+    terminal.text("u")
+    await terminal.shows("alice looks different now")
+    [alice] = (await http.get(f"/api/sessions/active/{here}")).json()["creatures"]
+    assert alice["look"] == "onyx"
+
+
+async def _one_that_is_broken(terminal: Terminal, http: httpx.AsyncClient) -> None:
+    opened = await http.post("/api/studio/workspace/open", json={"path": "@"})
+    folder = Path(opened.json()["root"]) / "creatures" / "gull"
+    folder.mkdir(parents=True)
+    (folder / "config.yaml").write_text("name: gull\n  - oops: [", encoding="utf-8")
+    await _found(terminal, "new creature", "/studio")
+    await terminal.shows("! gull", "Its files cannot be read.")
+    terminal.keys("enter")
+    await terminal.shows("let the keeper mend it")
+    terminal.text("m")

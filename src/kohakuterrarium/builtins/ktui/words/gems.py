@@ -90,14 +90,14 @@ WORDS = {
         "它做了什么、告诉你什么",
         "したことと、伝えてきたこと",
         "한 일과 알려 준 것",
-        "was sie tat und dir sagte",
+        "was es tat und dir sagte",
     ),
     "give it something to do": (
         "交給它一件事",
         "交给它一件事",
         "用事を頼む",
         "할 일 주기",
-        "gib ihr etwas zu tun",
+        "gib ihm etwas zu tun",
     ),
     "until tomorrow morning": (
         "到明天早上",
@@ -111,14 +111,14 @@ WORDS = {
         "名字、模型、节奏、时间、特别留意什么",
         "名前、モデル、リズム、時刻、見守るもの",
         "이름, 모델, 리듬, 시간, 돌볼 것",
-        "Name, Modell, Rhythmus, Zeiten, worauf sie achtet",
+        "Name, Modell, Rhythmus, Zeiten, worauf es achtet",
     ),
     "Sessions it started": (
         "它開的工作階段",
         "它开的会话",
         "開始したセッション",
         "시작한 세션",
-        "Sitzungen, die sie begonnen hat",
+        "Sitzungen, die es begonnen hat",
     ),
     "Remove {name}?": (
         "要請 {name} 離開嗎？",
@@ -160,7 +160,7 @@ WORDS = {
         "在它自己的会话",
         "専用のセッションで",
         "자신의 세션에서",
-        "in ihrer eigenen Sitzung",
+        "in seiner eigenen Sitzung",
     ),
     "its sessions": (
         "它的工作階段",
@@ -188,7 +188,7 @@ WORDS = {
         "回答前等几秒，看你是不是还没说完",
         "答える前に続きを待つ秒数",
         "답하기 전에 말이 더 오는지 기다리는 초",
-        "Sekunden, die sie auf mehr Worte wartet, bevor sie antwortet",
+        "Sekunden, die es auf mehr Worte wartet, bevor es antwortet",
     ),
     "wrote there and is not heard: {names}": (
         "在那裡寫過、它沒在聽的人：{names}",
@@ -223,7 +223,7 @@ WORDS = {
         "没有特别指定，所有会话和项目它都看得到",
         "特になし。すべてのセッションとプロジェクトが見えます",
         "특별히 없음; 모든 세션과 프로젝트를 봅니다",
-        "nichts Bestimmtes; sie sieht alle Sitzungen und Projekte",
+        "nichts Bestimmtes; es sieht alle Sitzungen und Projekte",
     ),
     "Settings of {name}": (
         "{name} 的設定",
@@ -237,7 +237,7 @@ WORDS = {
         "固定几点醒来？例如：09:00 21:00",
         "必ず目を覚ます時刻は？例：09:00 21:00",
         "반드시 깨어나는 시간은? 예: 09:00 21:00",
-        "Wann wacht sie auf jeden Fall auf? Zum Beispiel: 09:00 21:00",
+        "Wann wacht es auf jeden Fall auf? Zum Beispiel: 09:00 21:00",
     ),
     "Quiet hours, for example 22:00 08:00. It goes on working, and results ring when they are over. Empty: none": (
         "安靜時間，例如 22:00 08:00。它照常工作，過了這段時間才通知你。留空：不設",
@@ -342,14 +342,14 @@ WORDS = {
         "+ 交给它一件事",
         "+ 用事を頼む",
         "+ 할 일 주기",
-        "+ Gib ihr etwas zu tun",
+        "+ Gib ihm etwas zu tun",
     ),
     "What shall it do?": (
         "它要做什麼？",
         "它要做什么？",
         "何をさせますか？",
         "무엇을 하게 할까요?",
-        "Was soll sie tun?",
+        "Was soll getan werden?",
     ),
     "Its name": (
         "名字",
@@ -357,13 +357,6 @@ WORDS = {
         "名前",
         "이름",
         "Name",
-    ),
-    "today": (
-        "今天",
-        "今天",
-        "今日",
-        "오늘",
-        "heute",
     ),
     "Install kt-biome to connect Discord, Telegram or QQ.": (
         "安裝 kt-biome 就能連接 Discord、Telegram 或 QQ。",
@@ -889,13 +882,6 @@ WORDS = {
         "明日",
         "내일",
         "morgen",
-    ),
-    "yesterday": (
-        "昨天",
-        "昨天",
-        "昨日",
-        "어제",
-        "gestern",
     ),
     "You stopped it.": (
         "你停掉了。",
