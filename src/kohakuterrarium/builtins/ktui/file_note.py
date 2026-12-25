@@ -55,7 +55,8 @@ LITTLE_ROOM = "{program} gives {model} only {room} tokens of context. KT leaves 
 LESS_ROOM = "{program} gives {model} only {room} of the {most} tokens of context it can have. KT leaves out what does not fit, so the creature knows less at a time. This gives it more: {setting}"
 AS_TEXT = "{model} takes no tool calls where it runs, so KT has it write them as text. That works less well than with a model that takes them."
 
-REQUEST_CUT = "The last request was about {size} tokens, and {program} gives {model} only {room}. It leaves out the rest without saying so, so the model has not read everything. A long text is better kept in a file, which the creature reads in parts."
+REQUEST_CUT = "The last request was about {size} tokens, and {program} gives {model} only {room}. It leaves out the rest without saying so, so the model has not read everything."
+LONG_MESSAGE = "This message is about {size} tokens, too much at once for the {room} tokens of context that {model} has. The creature gets its beginning, its end and the place of a file with all of it, which it can read in parts."
 
 
 def _away(note: Mapping[str, Any]) -> Iterator[str]:
@@ -225,6 +226,9 @@ def file_note_line(note: Mapping[str, Any]) -> str:
             sizes = {key: f"{note[key]:,}" for key in ("size", "room")}
             named = {key: note[key] for key in ("program", "model")}
             said = [say(REQUEST_CUT, **named, **sizes)]
+        case "long_message":
+            sizes = {key: f"{note[key]:,}" for key in ("size", "room")}
+            said = [say(LONG_MESSAGE, model=note["model"], **sizes)]
         case "calls_as_text":
             said = [say(AS_TEXT, model=note["model"])]
         case "key_missing":

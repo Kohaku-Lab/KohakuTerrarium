@@ -167,11 +167,15 @@ def format_messages_for_summary(messages: list, calls: dict | None = None) -> st
 
 
 def summary_input(messages: list) -> str:
-    """The text of detached ``messages`` a summary is written from (blocking)."""
+    """The text of detached ``messages`` a summary is written from (blocking).
+
+    Of a message too long for the context it is what the model got of it.
+    """
     parts, calls = [], tool_calls_of(messages)
     for start in range(0, len(messages), _SLICE):
         piece = Conversation()
-        part = without_notes(messages[start : start + _SLICE])
+        read = [message.as_sent() for message in messages[start : start + _SLICE]]
+        part = without_notes(read)
         piece._messages = summaries_without_words(part)
         shown = capture_context(piece, provider_safe=False).conversation()
         parts.append(format_messages_for_summary(shown.get_messages(), calls))

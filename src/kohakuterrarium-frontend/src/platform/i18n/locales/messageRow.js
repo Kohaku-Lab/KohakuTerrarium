@@ -103,7 +103,9 @@ export default {
     "chat.fileNote.lessRoom":
       "{program} gives {model} only {room} of the {most} tokens of context it can have. KT leaves out what does not fit, so the creature knows less at a time. This gives it more: {setting}",
     "chat.fileNote.requestCut":
-      "The last request was about {size} tokens, and {program} gives {model} only {room}. It leaves out the rest without saying so, so the model has not read everything. A long text is better kept in a file, which the creature reads in parts.",
+      "The last request was about {size} tokens, and {program} gives {model} only {room}. It leaves out the rest without saying so, so the model has not read everything.",
+    "chat.fileNote.longMessage":
+      "This message is about {size} tokens, too much at once for the {room} tokens of context that {model} has. The creature gets its beginning, its end and the place of a file with all of it, which it can read in parts.",
     "chat.fileNote.callsAsText":
       "{model} takes no tool calls where it runs, so KT has it write them as text. That works less well than with a model that takes them.",
     "chat.fileNote.folderGone":
@@ -248,7 +250,9 @@ export default {
     "chat.fileNote.lessRoom":
       "{model} 最多可以有 {most} Token 的上下文，{program} 只給它 {room}。放不下的 KT 會省略，所以這隻生物一次知道得比較少。這樣可以給它更多：{setting}",
     "chat.fileNote.requestCut":
-      "剛才的請求大約有 {size} Token，而 {program} 只給 {model} {room}。多出來的部分它不說一聲就省略，所以模型沒有讀到全部。長的文字放進檔案比較好，生物會分段讀。",
+      "剛才的請求大約有 {size} Token，而 {program} 只給 {model} {room}。多出來的部分它不說一聲就省略，所以模型沒有讀到全部。",
+    "chat.fileNote.longMessage":
+      "這則訊息大約有 {size} Token，對 {model} 的 {room} Token 上下文來說一次太多了。生物會拿到開頭、結尾，以及存有全文的檔案位置，可以分段讀。",
     "chat.fileNote.callsAsText":
       "{model} 在它執行的地方不接受工具呼叫，所以 KT 讓它用文字寫出呼叫。效果比不上能直接呼叫工具的模型。",
     "chat.fileNote.folderGone":
@@ -388,7 +392,9 @@ export default {
     "chat.fileNote.lessRoom":
       "{model} 最多可以有 {most} Token 的上下文，{program} 只给它 {room}。放不下的 KT 会省略，所以这只生物一次知道得比较少。这样可以给它更多：{setting}",
     "chat.fileNote.requestCut":
-      "刚才的请求大约有 {size} Token，而 {program} 只给 {model} {room}。多出来的部分它不说一声就省略，所以模型没有读到全部。长的文字放进文件比较好，生物会分段读。",
+      "刚才的请求大约有 {size} Token，而 {program} 只给 {model} {room}。多出来的部分它不说一声就省略，所以模型没有读到全部。",
+    "chat.fileNote.longMessage":
+      "这条消息大约有 {size} Token，对 {model} 的 {room} Token 上下文来说一次太多了。生物会拿到开头、结尾，以及存有全文的文件位置，可以分段读。",
     "chat.fileNote.callsAsText":
       "{model} 在它运行的地方不接受工具调用，所以 KT 让它用文字写出调用。效果比不上能直接调用工具的模型。",
     "chat.fileNote.folderGone":
@@ -534,7 +540,9 @@ export default {
     "chat.fileNote.lessRoom":
       "{model} は {most} トークンのコンテキストを持てますが、{program} は {room} しか与えていません。入りきらないものは KT が省くため、このクリーチャーが一度に把握できることは少なくなります。増やす設定：{setting}",
     "chat.fileNote.requestCut":
-      "今回のリクエストは約 {size} トークンですが、{program} が {model} に与えるのは {room} だけです。残りは何も言わずに省かれるため、モデルはすべてを読んでいません。長い文章はファイルに入れておくと、クリーチャーが分けて読みます。",
+      "今回のリクエストは約 {size} トークンですが、{program} が {model} に与えるのは {room} だけです。残りは何も言わずに省かれるため、モデルはすべてを読んでいません。",
+    "chat.fileNote.longMessage":
+      "このメッセージは約 {size} トークンあり、{model} の {room} トークンのコンテキストには一度に多すぎます。クリーチャーには冒頭と末尾、そして全文を収めたファイルの場所が渡され、分けて読めます。",
     "chat.fileNote.callsAsText":
       "{model} は今の実行環境ではツール呼び出しを受け付けないため、KT は呼び出しをテキストで書かせます。ツールに対応したモデルほどうまくは動きません。",
     "chat.fileNote.folderGone":
@@ -682,7 +690,9 @@ export default {
     "chat.fileNote.lessRoom":
       "{model}은(는) 컨텍스트를 {most} 토큰까지 쓸 수 있지만 {program}이(가) 주는 것은 {room} 토큰뿐입니다. 들어가지 않는 내용은 KT가 빼므로 크리처가 한 번에 파악할 수 있는 내용이 줄어듭니다. 늘리는 설정: {setting}",
     "chat.fileNote.requestCut":
-      "방금 보낸 요청은 약 {size} 토큰인데 {program}이(가) {model}에 주는 것은 {room}뿐입니다. 나머지는 아무 말 없이 빠지므로 모델이 전부 읽지는 못했습니다. 긴 글은 파일에 두는 편이 좋습니다. 크리처가 나누어 읽습니다.",
+      "방금 보낸 요청은 약 {size} 토큰인데 {program}이(가) {model}에 주는 것은 {room}뿐입니다. 나머지는 아무 말 없이 빠지므로 모델이 전부 읽지는 못했습니다.",
+    "chat.fileNote.longMessage":
+      "이 메시지는 약 {size} 토큰으로, {model}의 컨텍스트 {room} 토큰에는 한 번에 너무 많습니다. 크리처는 앞부분과 끝부분, 그리고 전체가 담긴 파일의 위치를 받아 나누어 읽을 수 있습니다.",
     "chat.fileNote.callsAsText":
       "{model}은(는) 지금 실행되는 곳에서 도구 호출을 지원하지 않아, KT가 호출을 텍스트로 쓰게 합니다. 도구 호출을 지원하는 모델만큼 잘 작동하지는 않습니다.",
     "chat.fileNote.folderGone":
@@ -835,7 +845,9 @@ export default {
     "chat.fileNote.lessRoom":
       "{program} gibt {model} nur {room} der {most} Tokens Kontext, die es haben kann. Was nicht hineinpasst, lässt KT weg; die Kreatur weiß also weniger auf einmal. Damit bekommt es mehr: {setting}",
     "chat.fileNote.requestCut":
-      "Die letzte Anfrage hatte etwa {size} Tokens, und {program} gibt {model} nur {room}. Den Rest lässt es weg, ohne es zu sagen; das Modell hat also nicht alles gelesen. Ein langer Text gehört besser in eine Datei, die die Kreatur in Teilen liest.",
+      "Die letzte Anfrage hatte etwa {size} Tokens, und {program} gibt {model} nur {room}. Den Rest lässt es weg, ohne es zu sagen; das Modell hat also nicht alles gelesen.",
+    "chat.fileNote.longMessage":
+      "Diese Nachricht hat etwa {size} Tokens, zu viel auf einmal für die {room} Tokens Kontext von {model}. Die Kreatur bekommt ihren Anfang, ihr Ende und den Ort einer Datei mit dem ganzen Text, die sie in Teilen lesen kann.",
     "chat.fileNote.callsAsText":
       "{model} nimmt dort, wo es läuft, keine Werkzeugaufrufe an. KT lässt das Modell sie deshalb als Text schreiben. Das klappt schlechter als mit einem Modell, das sie annimmt.",
     "chat.fileNote.folderGone":

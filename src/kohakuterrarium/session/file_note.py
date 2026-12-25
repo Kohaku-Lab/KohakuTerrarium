@@ -70,6 +70,10 @@ CALLS_AS_TEXT = "calls_as_text"
 # ``model``, which leaves out the rest without saying so.
 REQUEST_CUT = "request_cut"
 
+# A message had about ``size`` tokens, too many for the ``room`` that ``model`` has. The
+# model gets its beginning, its end and the place of a file with all of it.
+LONG_MESSAGE = "long_message"
+
 # What each start of the creature may tell of again.
 AT_EACH_START = frozenset(
     {MCP_MISSING, KEY_MISSING, PLUGIN_FAILED, LITTLE_ROOM, CALLS_AS_TEXT}
@@ -281,8 +285,14 @@ def file_note_text(note: dict) -> str:
             return (
                 f"The last request was about {note['size']:,} tokens, and {note['program']} gives "
                 f"{note['model']} only {note['room']:,}. It leaves out the rest without "
-                "saying so, so the model has not read everything. A long text is better "
-                "kept in a file, which the creature reads in parts."
+                "saying so, so the model has not read everything."
+            )
+        case "long_message":
+            return (
+                f"This message is about {note['size']:,} tokens, too much at "
+                f"once for the {note['room']:,} tokens of context that {note['model']} has. The "
+                "creature gets its beginning, its end and the place of a file with all "
+                "of it, which it can read in parts."
             )
         case "folder_gone":
             return (
