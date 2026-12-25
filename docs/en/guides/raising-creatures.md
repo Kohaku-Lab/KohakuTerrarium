@@ -68,8 +68,6 @@ folder of yours, the keeper asks which one before it builds anything. To try it 
 the folder button at the top of **Try** and choose yours. There it asks before it changes
 something, if your KT asks.
 
-The conversations of **Build** and **Try** stay out of **History**; the button with the eye there shows them too.
-
 ## Say what was wrong
 
 Go to **Build** and say it in your words: *The table is too long, I only need what went up.*
@@ -115,6 +113,14 @@ In **Try** the clock does not wake it. **Wake it now, as at 08:00** under **When
 the creature exactly what it is told at that time, so that you see what it does then.
 
 A running session keeps what it began with. After a change in Studio, **Run** starts another.
+
+## Where these conversations are
+
+The talk with the keeper, the trials and the comparisons belong to the creature: you find them on
+its page in Studio, and the search does while Studio is open. They are no sessions of yours, so
+**History**, the projects, **Stats**, the terminal and a [Gems](gems.md) leave them out. In
+**History** the eye beside the search shows them, marked **Studio** with the name of the creature.
+What they cost is counted, as one line **Studio** (see [Cost](cost.md)).
 
 ## Its files
 

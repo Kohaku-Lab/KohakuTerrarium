@@ -7,6 +7,7 @@ import socket
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -20,9 +21,9 @@ TUNNEL = "tunnel_" + "0123456789abcdef" * 2
 SRC = Path(__file__).resolve().parents[2] / "src"
 
 
-@pytest.mark.xdist_group("mcp-subprocess")
-@pytest.mark.timeout(600)
-def test_a_session_behind_openais_tunnel(tmp_path):
+@pytest.fixture
+def endpoint(tmp_path):
+    """The command in a folder of its own, and what a client of OpenAI gets."""
     home, project = tmp_path / "home", tmp_path / "project"
     home.mkdir()
     project.mkdir()
@@ -81,75 +82,103 @@ def test_a_session_behind_openais_tunnel(tmp_path):
     choose = ["setup", "--non-interactive", "--mode", "openai", "--port", port]
     choose += ["--tunnel-client-bin", sys.executable, "--openai-tunnel-id"]
 
-    # Nothing is saved until the tunnel, the key and the program are all there.
-    key.write_bytes("\ufeffsk-stand-in".encode("utf-16-le"))
-    for wrong, reason in (
-        ([*choose, TUNNEL], "key file"),
-        ([*choose, TUNNEL, "--openai-key-file", key], "plain text"),
-        ([*choose, "my-tunnel", "--openai-key-file", key], "tunnel ID"),
-        ([*choose, TUNNEL, "--origin", "https://a.example"], "--origin"),
-    ):
-        code, said = cli(*wrong)
-        assert code == 1 and reason in said, said
-        assert not store.record_path.exists()
     key.write_text(fake_tunnel_client.KEY + "\n")
-    code, said = cli(*choose, TUNNEL, "--openai-key-file", key)
-    assert code == 0 and TUNNEL in said, said
-    secret = store.load().secret
-    assert cli("workspace", "add", "project", ".")[0] == 0
 
-    try:
+    def begin():
+        code, said = cli(*choose, TUNNEL, "--openai-key-file", key)
+        assert code == 0 and TUNNEL in said, said
+        assert cli("workspace", "add", "project", ".")[0] == 0
         # Without a public address, ``start`` is ready once OpenAI answers the client.
         code, said = cli("start", "--wait", "120")
-        assert code == 0 and TUNNEL in said and secret not in said, said
-        code, said = cli("url")
-        assert code == 0 and said.split()[-1] == TUNNEL and secret not in said
+        assert code == 0 and TUNNEL in said and store.load().secret not in said, said
         online = settled(lambda s: s["state"] == "ready")
         assert online["tunnel_state"] == "online" and online["public_origin"] is None
+        return online
 
-        # The client got the secret where neither its log nor other programs show it,
-        # and nothing that was meant for another client.
-        seen = json.loads((home / "client-seen.json").read_text())
-        assert secret not in seen["env"]["MCP_SERVER_URL"]
-        assert secret not in " ".join(seen["argv"])
-        assert secret not in (store.directory / "tunnel.log").read_text()
-        assert "another-" not in json.dumps(seen["env"])
-        assert "TUNNEL_CLIENT_HTTP_PROXY" not in seen["env"]
-        assert seen["env"]["CONTROL_PLANE_HTTP_PROXY"] == "http://proxy.invalid:1"
-
-        listed = ask_from_chatgpt("workspaces")["workspaces"]
-        assert [entry["workspace_id"] for entry in listed] == ["project"]
-        tree = ask_from_chatgpt("tree", workspace_id="project")
-        assert "note.txt" in tree["output"]
-
-        # A key that OpenAI refuses is said as that; the server keeps running.
-        answers = home / "openai-answers.json"
-        answers.write_text(json.dumps({"http_status": 401}))
-        refused = settled(lambda s: not s["public_ready"])
-        assert refused["local_ready"] and "401" in refused["error"]
-        answers.write_text(json.dumps({"failure_category": "network_error"}))
-        settled(lambda s: "network_error" in (s["error"] or ""))
-        answers.unlink()
-        again = settled(lambda s: s["public_ready"])
-        assert again["instance_id"] == online["instance_id"]
-
-        # Another mode needs its address again and keeps nothing of this one.
-        code, said = cli("setup", "--non-interactive", "--mode", "external")
-        assert code == 1 and "--origin" in said, said
-        code, said = cli(
-            *("setup", "--non-interactive", "--mode", "external"),
-            *("--origin", "https://kt.invalid"),
-        )
-        assert code == 0, said
-        saved = json.loads(store.record_path.read_text())
-        assert not [name for name in saved if "openai" in name or "client" in name]
-        assert store.load().secret == secret
-        # Until the restart, the running server is still the one behind the tunnel.
-        assert cli("url")[1].split()[-1] == TUNNEL
-        assert cli("url", "--configured")[1].strip() == store.load().url
-        client = store.openai_url_path.read_text()
-    finally:
-        cli("stop")
+    yield SimpleNamespace(
+        home=home,
+        store=store,
+        key=key,
+        choose=choose,
+        cli=cli,
+        settled=settled,
+        ask=ask_from_chatgpt,
+        begin=begin,
+    )
+    seen = store.openai_url_path
+    client = seen.read_text() if seen.exists() else None
+    cli("stop")
     assert status(store)["state"] == "stopped"
+    assert client, "no client of OpenAI ran"
     with pytest.raises(httpx.TransportError):
         httpx.get(client + "/readyz", trust_env=False)
+
+
+@pytest.mark.timeout(120)
+def test_a_session_behind_openais_tunnel(endpoint):
+    cli, store, home = endpoint.cli, endpoint.store, endpoint.home
+    # Nothing is saved until the tunnel, the key and the program are all there.
+    endpoint.key.write_bytes("\ufeffsk-stand-in".encode("utf-16-le"))
+    for wrong, reason in (
+        ([*endpoint.choose, TUNNEL], "key file"),
+        ([*endpoint.choose, TUNNEL, "--openai-key-file", endpoint.key], "plain text"),
+        (
+            [*endpoint.choose, "my-tunnel", "--openai-key-file", endpoint.key],
+            "tunnel ID",
+        ),
+        ([*endpoint.choose, TUNNEL, "--origin", "https://a.example"], "--origin"),
+    ):
+        code, said = endpoint.cli(*wrong)
+        assert code == 1 and reason in said, said
+        assert not endpoint.store.record_path.exists()
+    endpoint.key.write_text(fake_tunnel_client.KEY + "\n")
+    endpoint.begin()
+    secret = store.load().secret
+    code, said = cli("url")
+    assert code == 0 and said.split()[-1] == TUNNEL and secret not in said
+
+    # The client got the secret where neither its log nor other programs show it,
+    # and nothing that was meant for another client.
+    seen = json.loads((home / "client-seen.json").read_text())
+    assert secret not in seen["env"]["MCP_SERVER_URL"]
+    assert secret not in " ".join(seen["argv"])
+    assert secret not in (store.directory / "tunnel.log").read_text()
+    assert "another-" not in json.dumps(seen["env"])
+    assert "TUNNEL_CLIENT_HTTP_PROXY" not in seen["env"]
+    assert seen["env"]["CONTROL_PLANE_HTTP_PROXY"] == "http://proxy.invalid:1"
+
+    listed = endpoint.ask("workspaces")["workspaces"]
+    assert [entry["workspace_id"] for entry in listed] == ["project"]
+    tree = endpoint.ask("tree", workspace_id="project")
+    assert "note.txt" in tree["output"]
+
+
+@pytest.mark.timeout(120)
+def test_a_refused_key_and_another_way_in(endpoint):
+    cli, store, settled = endpoint.cli, endpoint.store, endpoint.settled
+    online, secret = endpoint.begin(), endpoint.store.load().secret
+    # A key that OpenAI refuses is said as that; the server keeps running.
+    answers = endpoint.home / "openai-answers.json"
+    answers.write_text(json.dumps({"http_status": 401}))
+    refused = settled(lambda s: not s["public_ready"])
+    assert refused["local_ready"] and "401" in refused["error"]
+    answers.write_text(json.dumps({"failure_category": "network_error"}))
+    settled(lambda s: "network_error" in (s["error"] or ""))
+    answers.unlink()
+    again = settled(lambda s: s["public_ready"])
+    assert again["instance_id"] == online["instance_id"]
+
+    # Another mode needs its address again and keeps nothing of this one.
+    code, said = cli("setup", "--non-interactive", "--mode", "external")
+    assert code == 1 and "--origin" in said, said
+    code, said = cli(
+        *("setup", "--non-interactive", "--mode", "external"),
+        *("--origin", "https://kt.invalid"),
+    )
+    assert code == 0, said
+    saved = json.loads(store.record_path.read_text())
+    assert not [name for name in saved if "openai" in name or "client" in name]
+    assert store.load().secret == secret
+    # Until the restart, the running server is still the one behind the tunnel.
+    assert cli("url")[1].split()[-1] == TUNNEL
+    assert cli("url", "--configured")[1].strip() == store.load().url

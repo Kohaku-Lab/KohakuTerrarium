@@ -25,7 +25,8 @@ async def get_usage(
 ):
     """Return tokens and cost since a moment, in total and by session, largest first.
 
-    ``unread`` counts the sessions that could not be read and are not in it.
+    What Studio used is one of them, without a ``name``. ``unread`` counts the sessions
+    that could not be read and are not in it.
     """
     now = datetime.now().astimezone()
     if since.tzinfo is None:

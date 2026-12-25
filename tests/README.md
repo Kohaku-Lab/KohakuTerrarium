@@ -61,11 +61,13 @@ What keeps tests independent across workers:
   pytest that starts KT sets `KT_CONFIG_DIR` itself.
 - Tests that share one real resource carry `@pytest.mark.xdist_group(...)`
   and run in order on one worker: `ports` (probe-a-free-port-then-reuse),
-  `mcp-subprocess` (real `mcp-serve` children), `browser` (real Chromium:
+  `browser` (real Chromium:
   `tests/integration/test_browser.py`, `tests/unit/browser/test_driver.py` and
-  the Chromium probe tests in `tests/unit/browser/test_hidden.py`),
-  and the whole e2e tier (`e2e`, added automatically). Everything else is
-  distributed per test.
+  the Chromium probe tests in `tests/unit/browser/test_hidden.py`).
+  Everything else is distributed per test, e2e too: each journey has servers,
+  folders and ports of its own.
+- A connect to a closed port of this computer is refused at once on Windows too
+  (`tests/helpers/closed_ports.py`); by itself Windows takes two seconds.
 - On Windows every event loop uses two of the machine's 16,000 temporary TCP
   ports. `tests/helpers/windows_runs.py` closes them so that they are free at
   once; otherwise several runs together use them all up, and a new loop waits
