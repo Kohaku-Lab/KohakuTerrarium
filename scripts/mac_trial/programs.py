@@ -33,7 +33,7 @@ from kohakuterrarium.computer.places.protocol import READY, Desk
 
 HERE = Path(__file__).parent
 CHINESE = "琥珀生態瓶 Grüße 你好，世界"
-TEXTEDIT = "TextEdit"
+TEXTEDIT, TERMINAL = "TextEdit", "Terminal.app"
 # What macOS calls them in English and in Traditional Chinese.
 SAVE, UNNAMED = ("Save", "儲存"), ("Untitled", "未命名")
 RATE = 48_000
@@ -543,10 +543,12 @@ class Trial:
             f"2> {self.report.folder / 'ktui-errors.txt'}\n"
         )
         start.chmod(0o755)
+        before = {w.id for w in self.api.windows()}
         subprocess.run(["/usr/bin/open", "-a", "Terminal", start], check=True)
         await asyncio.sleep(12)
         others = await self.screen.others()
-        theirs = [w for w in self.api.windows() if "Terminal" in w.owner]
+        new = [w for w in self.api.windows() if w.id not in before and w.layer == 0]
+        theirs = [w for w in new if TERMINAL in self.api.path(w.process)]
         assert theirs, others
         assert await self.screen.show(theirs[0].title), (theirs, others)
         await asyncio.sleep(3)
