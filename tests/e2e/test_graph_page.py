@@ -535,7 +535,9 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
             assert there[0] == line[0] and abs(there[1] - line[1]) <= 3, (line, there)
 
         reads_on(chat, chat.evaluate(READS))
-        page.locator("[data-test=graph-opened-chat]").click()
+        [running] = server.get("/api/sessions/active")
+        page.goto(f"{server.url}/?open=session/{running['session_id']}")
+        page.locator("[data-test=switch-Otto]").click(timeout=SHOWN)
         whole = page.locator("[data-test=v2-chat-column-host]")
         whole.locator(".kt-transcript-viewport").hover()
         page.mouse.wheel(0, -700)
