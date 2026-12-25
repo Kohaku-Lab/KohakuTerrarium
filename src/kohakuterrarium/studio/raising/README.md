@@ -56,10 +56,17 @@ raising/
 - `show` tells the keeper which part the user has open on the page; it stands in front of
   their next message when it is another one than before.
 - Every creature has one picture from the start (`Raised.looks`): the one its config states,
-  else one that is kept with its folder. Its trials and every session started from the folder
-  wear it (`faces.py`, `Terrarium.look_kept`), on another machine too. A member of a team has
-  the one of its own folder, unless another member wears that. One the user picks in a session
-  stays in that session. The keeper has its own (`KEEPER_LOOK`).
+  else one that is kept with its folder. The list of Studio (`raising.looks`), its trials and
+  every session started from the folder wear it (`faces.py`, `Terrarium.look_kept`), on
+  another machine too. One the user picks, in Studio or in a session (`Terrarium.keep_look`),
+  goes into its config and is worn by all that run. Where the user may only read, and in an
+  installed package, only the record has it. There is one record for each session folder, so
+  an account has its own. A member of a team has the one of its own folder. Where one creature is there
+  twice the second has another, and one picked for a member stands in the recipe. A new name
+  and a copy keep the picture, and what goes into a package states it in its config. The
+  keeper has its own (`KEEPER_LOOK`).
+- The keeper is told which language the user writes, and what the page calls a creature in
+  it (`keeper/keeping.py`).
 - What the user tried stands in front of their next message to the keeper, once
   (`Raising.tried`, `keeper/keeping.py`).
 - With "ask before changes" on, the keeper asks only for what leaves the folder of the

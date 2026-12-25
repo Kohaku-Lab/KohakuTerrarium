@@ -9,6 +9,7 @@ one that is not called here fails the test.
 import asyncio
 import json
 import re
+import shutil
 import time
 from dataclasses import asdict
 from pathlib import Path
@@ -594,7 +595,7 @@ async def _raise_creatures(
 
     config = yaml.safe_load((folder / "config.yaml").read_text(encoding="utf-8"))
     daily = {"type": "schedule", "options": {"daily_at": "08:00"}, "prompt": "Rise."}
-    text = yaml.safe_dump(config | {"triggers": [daily]})
+    text = yaml.safe_dump(config | {"triggers": [daily], "look": "jade"})
     (folder / "config.yaml").write_text(text, encoding="utf-8")
 
     await ask("raising.before", at=at)
@@ -614,6 +615,22 @@ async def _raise_creatures(
         await asyncio.sleep(0.01)
     assert await ask("raising.before", at=at)
     assert set(await ask("raising.faces", ref=str(folder))) == {""}
+    shown = await ask("raising.looks", creatures=str(folder.parent))
+    # A copy is shown like it at once, and what is given away names its picture.
+    twin = shutil.copytree(folder, folder.parent / "twin")
+    for one in (folder, twin):
+        config = yaml.safe_load((one / "config.yaml").read_text(encoding="utf-8"))
+        config.pop("look", None)
+        (one / "config.yaml").write_text(yaml.safe_dump(config), encoding="utf-8")
+    await ask("raising.copied", source=str(folder), copy=str(twin))
+    looks = await ask("raising.looks", creatures=str(folder.parent))
+    assert looks[twin.name] == looks[folder.name] == shown[folder.name] == "jade"
+    gift = shutil.copytree(folder, script.root / "gift" / folder.name)
+    source, gifts = str(folder.parent), str(gift.parent)
+    await ask("raising.given", source=source, given=gifts)
+    config = yaml.safe_load((gift / "config.yaml").read_text(encoding="utf-8"))
+    assert config["look"] == "jade"
+    shutil.rmtree(twin)
     marks = await ask("raising.marks", creatures=str(folder.parent))
     assert folder.name not in marks
     await ask("raising.restore", at=at, files=["prompts/system.md"])

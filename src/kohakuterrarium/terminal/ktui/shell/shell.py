@@ -720,12 +720,24 @@ class KtuiShell(ShellInput):
         spec: Component,
         on_open: Callable[[Node], Any] | None = None,
         unseen: float = 0.0,
+        following: Callable[[Any], Component | None] = lambda _: None,
     ) -> Any:
         """Opens a dialog and waits for its answer; the key line knows what is open. It
-        takes no key before it was on screen for ``unseen`` seconds."""
+        takes no key before it was on screen for ``unseen`` seconds. A dialog that
+        ``following`` returns for the answer takes its place at once: no key goes past it.
+        """
+
+        async def answered() -> Any:
+            shown, settle = spec, unseen
+            while shown is not None:
+                answer = await self.app.run_dialog_async(
+                    shown, on_open=on_open, settle=settle
+                )
+                shown, settle = following(answer), 0.0
+            return answer
+
         self.palette.close(refocus=False)
-        opened = self.app.run_dialog_async(spec, on_open=on_open, settle=unseen)
-        task = asyncio.create_task(opened)
+        task = asyncio.create_task(answered())
         self._dialogs.append(task)
         self.refresh()
         try:

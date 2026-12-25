@@ -36,6 +36,9 @@ import { hostHeaders } from "@/platform/api/hostHeaders"
 import { probeHost } from "@/platform/hosts/probe"
 import { forgetUnsentWork } from "@/platform/prefs/unsentWork"
 
+/** What a host asks for; the answer is being typed while one of these is its status. */
+const QUESTIONS = ["page", "token", "login"]
+
 /** Default capabilities snapshot — used when no probe has run yet, or
  *  when the probe failed (e.g. host unreachable).  Conservative
  *  defaults treat every layer as ``off`` so the UI doesn't pre-
@@ -202,13 +205,16 @@ export const useAuthStore = defineStore("auth", {
   actions: {
     /** Ask the active host whether it answers, what it advertises and whether
      *  the saved logins are good, and keep the answer: capabilities, status,
-     *  and who is logged in. Without an answer the known user stays. Returns
-     *  the probe's answer. */
+     *  and who is logged in. Without an answer the known user stays, and so does
+     *  a question the page asks. Returns the probe's answer. */
     async check() {
       const hosts = useHostsStore()
       const key = this._activeKey
       const answer = await probeHost(_addressed(hosts.loginHost))
       if (key !== this._activeKey) return answer
+      this.ready = true
+      if (answer.status === "unreachable" && QUESTIONS.includes(this.statusByHost[key]))
+        return answer
       this.capabilitiesByHost = {
         ...this.capabilitiesByHost,
         [key]: answer.capabilities || this.capabilitiesByHost[key] || _defaultCapabilities(),
@@ -217,7 +223,6 @@ export const useAuthStore = defineStore("auth", {
       if (answer.name) this.nameByHost = { ...this.nameByHost, [key]: answer.name }
       if (answer.user !== undefined) this._keepUser(hosts.activeHost, answer.user)
       this._setStatus(key, answer.status)
-      this.ready = true
       return answer
     },
 

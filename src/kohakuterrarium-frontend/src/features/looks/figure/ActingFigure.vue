@@ -238,6 +238,10 @@ defineExpose({
   width: 100%;
   height: 100%;
 }
+/* Without an address yet the browser would draw a broken picture. */
+.acting__box > img:not([src]) {
+  display: none;
+}
 /* A loop is drawn so large that the head keeps its size, on the same edge. */
 .acting__box > .acting__sheet {
   inset: auto auto 0 50%;

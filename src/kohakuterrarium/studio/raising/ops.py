@@ -8,9 +8,11 @@ import asyncio
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.core.config.load import find_config_file
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.packages.resolve import resolve_any_path
 from kohakuterrarium.studio.raising import sessions
+from kohakuterrarium.studio.raising.faces import faces_given, records_of
 from kohakuterrarium.studio.raising.sessions import KEEPER, TRIAL, Raising
 from kohakuterrarium.terrarium.service.node.registry import node_op
 
@@ -215,6 +217,38 @@ async def faces(service: Any, *, ref: str) -> dict[str, str]:
     return await Raising(service, await asyncio.to_thread(folder)).faces()
 
 
+@node_op("raising.looks")
+async def looks(service: Any, *, creatures: str) -> dict[str, str]:
+    """The picture of every creature in the folder ``creatures``, by the names of their
+    folders; one that was never shown gets its own."""
+
+    def those() -> list[Path]:
+        folder = Path(creatures)
+        inside = sorted(folder.iterdir()) if folder.is_dir() else []
+        return [one for one in inside if one.is_dir() and find_config_file(one)]
+
+    found = {}
+    for one in await asyncio.to_thread(those):
+        found |= {one.name: (await Raising(service, one).faces(first=True))[""]}
+    return found
+
+
+@node_op("raising.copied")
+async def copied(service: Any, *, source: str, copy: str) -> None:
+    """The creature in the folder ``copy`` is that of ``source`` in another place."""
+    records = await records_of(service.engine)
+    if look := records.look(source):
+        records.keep_look(copy, look)
+        await asyncio.to_thread(records.save)
+
+
+@node_op("raising.given")
+async def given(service: Any, *, source: str, given: str) -> None:
+    """The creatures in the folder ``given`` go to somebody else, made of those in
+    ``source``."""
+    await faces_given(service.engine, Path(source), Path(given))
+
+
 @node_op("raising.forget")
 async def forget(service: Any, *, at: dict[str, str]) -> None:
     await Raising(service, **at).forget()
@@ -226,6 +260,7 @@ __all__ = [
     "before",
     "begun",
     "compare",
+    "copied",
     "end_comparison",
     "faces",
     "forget",
@@ -233,7 +268,9 @@ __all__ = [
     "give",
     "go_back",
     "load_saved",
+    "given",
     "look",
+    "looks",
     "marks",
     "open_session",
     "remove_creature",
