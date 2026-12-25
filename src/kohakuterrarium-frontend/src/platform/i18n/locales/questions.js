@@ -1,6 +1,10 @@
 // The questions creatures put to the user. Merged into each locale by ``./index.js``.
 export default {
   en: {
+    "raise.compare.now": "Now",
+    "raise.compare.hand": "changed by hand",
+    "raise.compare.back": "went back to: {why}",
+    "raise.wish": "Build a creature that does this: {wish}",
     "question.list": "For you to decide",
     "question.listEmpty": "Nothing waits for you.",
     "question.waits": "waits for your answer",
@@ -61,6 +65,10 @@ export default {
     "question.next": "Next: {title}",
   },
   "zh-TW": {
+    "raise.compare.now": "現在",
+    "raise.compare.hand": "自己動手改的",
+    "raise.compare.back": "改回：{why}",
+    "raise.wish": "做一隻生物，讓它會這件事：{wish}",
     "question.list": "等你決定",
     "question.listEmpty": "沒有事情在等你。",
     "question.waits": "停下來等你回答",
@@ -120,6 +128,10 @@ export default {
     "question.next": "下一個：{title}",
   },
   "zh-CN": {
+    "raise.compare.now": "现在",
+    "raise.compare.hand": "自己动手改的",
+    "raise.compare.back": "改回：{why}",
+    "raise.wish": "做一只生物，让它会这件事：{wish}",
     "question.list": "等你决定",
     "question.listEmpty": "没有事情在等你。",
     "question.waits": "停下来等你回答",
@@ -179,6 +191,10 @@ export default {
     "question.next": "下一个：{title}",
   },
   ja: {
+    "raise.compare.now": "今",
+    "raise.compare.hand": "手で変更",
+    "raise.compare.back": "戻した変更：{why}",
+    "raise.wish": "次のことをするクリーチャーを作ってください：{wish}",
     "question.list": "あなたの判断待ち",
     "question.listEmpty": "待っているものはありません。",
     "question.waits": "回答を待って止まっています",
@@ -238,6 +254,10 @@ export default {
     "question.next": "次：{title}",
   },
   ko: {
+    "raise.compare.now": "지금",
+    "raise.compare.hand": "직접 바꿈",
+    "raise.compare.back": "되돌림: {why}",
+    "raise.wish": "이 일을 하는 크리처를 만들어 주세요: {wish}",
     "question.list": "결정을 기다리는 일",
     "question.listEmpty": "기다리는 일이 없습니다.",
     "question.waits": "답을 기다리며 멈춰 있습니다",
@@ -297,6 +317,10 @@ export default {
     "question.next": "다음: {title}",
   },
   de: {
+    "raise.compare.now": "Jetzt",
+    "raise.compare.hand": "von Hand geändert",
+    "raise.compare.back": "zurück zu: {why}",
+    "raise.wish": "Bau eine Kreatur, die das tut: {wish}",
     "question.list": "Zu entscheiden",
     "question.listEmpty": "Nichts wartet auf dich.",
     "question.waits": "wartet auf deine Antwort",

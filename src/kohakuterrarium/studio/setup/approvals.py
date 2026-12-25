@@ -16,6 +16,7 @@ from kohakuterrarium.studio.identity.module_defaults import (
 from kohakuterrarium.utils.saved_sessions import any_saved_session
 
 GATE = "permgate"
+_USUAL = {"gated_tools": [], "allowlist": [], "skip_unchanging": True}
 
 
 def decide() -> bool:
@@ -40,6 +41,11 @@ def asks() -> bool:
     if _choice() or _configured():
         return bool(_entry().get("enabled"))
     return True
+
+
+def for_one() -> dict[str, Any]:
+    """What a single creature needs to know of Settings: whether they ask, and how."""
+    return {"ask": asks(), "options": _entry().get("options") or dict(_USUAL)}
 
 
 def answered() -> bool:
@@ -73,7 +79,7 @@ def gate_defaults() -> dict[str, Any]:
 def _set_default(ask: bool) -> None:
     options: dict[str, Any] = {}
     if ask and not _entry().get("options"):
-        options = {"gated_tools": [], "allowlist": [], "skip_unchanging": True}
+        options = _USUAL
     patch_defaults("plugin", GATE, options, enabled=ask, watched_only=ask)
 
 
@@ -96,5 +102,6 @@ __all__ = [
     "choose",
     "decide",
     "default_changed",
+    "for_one",
     "gate_defaults",
 ]

@@ -16,6 +16,7 @@ from kohakuterrarium.session.run_sync.leave_out import copy_for_others, own_copy
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.records.questions import open_questions_in
 from kohakuterrarium.studio.persistence.import_file import import_session_file
+from kohakuterrarium.studio.sessions.creature.asking import asking_of, choose_asking
 from kohakuterrarium.studio.sessions.live.run_classes import (
     apply_run_classes,
     read_killed_jobs,
@@ -27,10 +28,21 @@ from kohakuterrarium.terrarium.service.direct import (
     open_questions_of,
     question_of,
 )
+from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.llm import ScriptedLLM
 
 from tests.helpers.git_tree import Tree
 from tests.helpers.waiting import wait_until
+
+
+async def _asking(talk: "_Talk") -> dict:
+    service = LocalTerrariumService(talk.engine)
+    return await asking_of(service, talk.ada.creature_id)
+
+
+async def _choose(talk: "_Talk", choice: str) -> dict:
+    service = LocalTerrariumService(talk.engine)
+    return await choose_asking(service, talk.ada.creature_id, choice)
 
 
 def _ask(**args: object) -> str:
@@ -389,6 +401,10 @@ async def test_a_yes_holds_after_a_restart_and_not_for_who_gets_the_session(tmp_
     await asyncio.wait_for(talk.say("and the other"), 30)
     assert other.read_text() == "one"
 
+    # It is let go ahead with everything, which is about the own session only.
+    told = await _choose(talk, "free")
+    assert (told["asks"], told["whose"]) == (False, "here")
+
     # One more listed call was not made yet; who gets the session is asked about it.
     given = talk.sessions / "given.kohakutr"
     copy_for_others(Path(talk.path)).rename(given)
@@ -400,12 +416,14 @@ async def test_a_yes_holds_after_a_restart_and_not_for_who_gets_the_session(tmp_
     for path in (given, imported):
         await talk.restart(_write(second, "one"), "Refused.", path=str(path))
         turn = talk.say("the second one")
+        assert (await _asking(talk))["whose"] != "here"
         await wait_until(lambda: question_of(talk.ada), timeout=15, what="an approval")
         assert not second.exists()
         talk.press(question_of(talk.ada).id, "deny")
         await turn
     # The own session makes it without asking.
     await talk.restart(_write(second, "one"), "Written.", path=own)
+    assert await _asking(talk) == told
     await asyncio.wait_for(talk.say("the second one"), 30)
     assert second.read_text() == "one"
     await talk.engine.shutdown()

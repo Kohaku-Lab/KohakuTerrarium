@@ -177,7 +177,9 @@ class GemSession:
                 return
             await asyncio.to_thread(mark_live, self._engine, session_id, store)
             if self.creature is not None:
-                await agent_toggle_plugin(self.creature.agent, GemsPlugin.name, False)
+                await agent_toggle_plugin(
+                    self.creature.agent, GemsPlugin.name, False, by_hand=False
+                )
 
     def _loaded(self) -> str:
         """The session of its file when a cut wake loaded it, else empty."""
@@ -320,7 +322,7 @@ class GemSession:
         for name, wanted in ((GemsPlugin.name, True), (GATE, False)):
             plugins = agent.plugins
             if plugins.get_plugin(name) and plugins.is_enabled(name) != wanted:
-                await agent_toggle_plugin(agent, name, wanted)
+                await agent_toggle_plugin(agent, name, wanted, by_hand=False)
         if self._desk.prompt() not in agent.get_system_prompt():
             agent.refresh_system_prompt()
 

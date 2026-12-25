@@ -17,6 +17,7 @@ import {
 } from "@/features/attention/store/attention"
 import { chatStoreOf, loadChatStores } from "@/features/chat/store/chatStores"
 import { isPatient } from "@/features/questions/model"
+import { speakerOf } from "@/features/shell/waiting/approval"
 import { wantedQuestions } from "@/features/questions/wanted"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { isShownBeside } from "@/features/shell/waiting/shownBeside"
@@ -172,8 +173,8 @@ function create() {
   /** Who asks `item` and in which session; one name when both have the same. */
   function whereAsked(item) {
     const session = sessionName(item.sessionId)
-    const who = shownWho(item)
-    return session && session !== who ? `${session} · ${who}` : who
+    const who = speakerOf(item, (...said) => translate(useLocaleStore().current || "en", ...said))
+    return session && session !== shownWho(item) ? `${session} · ${who}` : who
   }
 
   /** Answer `item`; false, and said so, when the session cannot be reached now. */

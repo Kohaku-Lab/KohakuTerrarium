@@ -256,7 +256,7 @@ def test_run_update_happy_path(monkeypatch, cfg_home):
 
     monkeypatch.setattr(_r, "resolve_feed", lambda cfg, **k: _Target())
 
-    def fake_fetch_and_extract(url, sha, tarball_cache, extract_dir, progress=None):
+    def fake_fetch_and_extract(url, sha, tarball_cache, extract_dir, **_):
         # Pretend we downloaded the tarball + extracted it into extract_dir.
         # We simulate by extracting our prebuilt fixture tar into extract_dir.
         import tarfile as _tf
@@ -295,7 +295,7 @@ def test_run_update_aborts_on_smoke_failure(monkeypatch, cfg_home):
 
     monkeypatch.setattr(_r, "resolve_feed", lambda cfg, **k: _Target())
 
-    def fake_fetch_and_extract(url, sha, tarball_cache, extract_dir, progress=None):
+    def fake_fetch_and_extract(url, sha, tarball_cache, extract_dir, **_):
         import tarfile as _tf
         import shutil as _sh
 

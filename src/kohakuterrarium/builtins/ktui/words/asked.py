@@ -37,6 +37,35 @@ WORDS = {
         "“{session}”에서 물었습니다 · 답하면 그곳으로 이동합니다",
         "in {session} gefragt · zum Antworten geht es dorthin",
     ),
+    # a creature that Studio makes
+    "{name} is made in Studio": (
+        "{name} 正在 Studio 裡製作",
+        "{name} 正在 Studio 里制作",
+        "{name} は Studio で作成中",
+        "{name}은(는) Studio에서 만드는 중",
+        "{name} entsteht in Studio",
+    ),
+    "the rest of the making is on the page": (
+        "其餘的製作在網頁上",
+        "其余的制作在网页上",
+        "作成の続きはページで",
+        "나머지 제작은 페이지에서",
+        "alles Weitere dazu auf der Seite",
+    ),
+    "changed by hand": (
+        "自己動手改的",
+        "自己动手改的",
+        "手で変更",
+        "직접 바꿈",
+        "von Hand geändert",
+    ),
+    "went back to: {why}": (
+        "改回：{why}",
+        "改回：{why}",
+        "戻した変更：{why}",
+        "되돌림: {why}",
+        "zurück zu: {why}",
+    ),
     "In my own words": (
         "用自己的話回答",
         "用自己的话回答",
@@ -88,12 +117,12 @@ WORDS = {
         "답을 기다리지 않고 계속합니다",
         "es macht ohne die Antwort weiter",
     ),
-    "asked {waited} ago": (
-        "{waited} 前提出",
-        "{waited} 前提出",
-        "{waited} 前に質問",
-        "{waited} 전에 물음",
-        "vor {waited} gefragt",
+    "asked {when}": (
+        "{when}提出",
+        "{when}提出",
+        "{when}に質問",
+        "{when}에 물어봄",
+        "gefragt {when}",
     ),
     "Send the {n} remark": (
         "送出這 {n} 則意見",

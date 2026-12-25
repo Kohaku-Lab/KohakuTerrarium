@@ -413,13 +413,6 @@ WORDS = {
         "파일을 직접 연 사람",
         "jemand, der ihre Datei geöffnet hat",
     ),
-    "sub-agent {name}": (
-        "子代理 {name}",
-        "子代理 {name}",
-        "サブエージェント {name}",
-        "하위 에이전트 {name}",
-        "Sub-Agent {name}",
-    ),
     "a program": ("程式", "程序", "プログラム", "프로그램", "ein Programm"),
     "share it with the team": (
         "分享給團隊",

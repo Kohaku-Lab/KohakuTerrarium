@@ -267,6 +267,7 @@ class HostSpawns:
                 "name": order["name"],
                 "pwd": pwd,
                 "plugins": order["plugins"],
+                "by_hand": order.get("by_hand") or [],
                 "graph_id": _id_beside(part["graph_id"] for part in parts),
                 "parent_creature_id": creature_id,
                 "creator": Place.of(gctx.caller).to_dict(),

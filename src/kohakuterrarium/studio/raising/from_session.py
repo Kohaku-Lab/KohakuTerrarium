@@ -29,6 +29,9 @@ from kohakuterrarium.utils.env_interp import literally
 _as_block = deferred("ruamel.yaml.scalarstring:LiteralScalarString")
 
 RECIPE = "terrarium.yaml"
+ELSEWHERE = (
+    "It runs on another machine, and only one that runs with KT itself can be kept"
+)
 PROMPT = "prompts/system.md"
 # In the meta of a session: the folder its team was last saved in.
 SAVED_AS = "team_saved_in"
@@ -120,12 +123,15 @@ async def creature_from(
 
     It descends from the config that one was started with, and has what was changed
     in the session on top. ``conversation`` is a file with what was said, "" when that
-    is nothing.
+    is nothing. In a session of several machines only one that runs here can be made from.
     """
+    here = {one.creature_id: one.graph_id for one in service.engine.list_creatures()}
+    if creature_id not in here:
+        raise NotFoundError(ELSEWHERE)
+    # what runs here of a session of several machines has an id of its own
+    session_id = here[creature_id]
     store, manifest = _session(service, session_id)
-    item = next((c for c in manifest.creatures if c.creature_id == creature_id), None)
-    if item is None:
-        raise NotFoundError(f"The session has no creature {creature_id!r}")
+    item = next(c for c in manifest.creatures if c.creature_id == creature_id)
     ws = LocalWorkspace.open(workspace)
 
     def write() -> str:
