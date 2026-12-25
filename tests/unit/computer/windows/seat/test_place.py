@@ -66,7 +66,7 @@ def windows(monkeypatch):
         monkeypatch.setattr(sessions, name, getattr(windows, name))
     monkeypatch.setattr(allowing, "is_allowed", windows.is_allowed)
     monkeypatch.setattr(allowing, "run_command", windows.run_as_administrator)
-    monkeypatch.setattr(Holder, "connect", lambda self: windows.connect())
+    monkeypatch.setattr(Holder, "connect", lambda self, needs_click: windows.connect())
     monkeypatch.setattr(place, "runtime_for_here", lambda: None)
     return windows
 
@@ -114,7 +114,8 @@ async def test_the_administrator_is_asked_once_and_the_password_each_time(
 @pytest.mark.parametrize(
     ("said", "reason"),
     [
-        ("asks\nended 2 0", holder.NOT_OPENED),
+        ("asks\nwith the keyboard\nended 2 0", holder.NOT_OPENED),
+        ("asks\nwithout the keyboard\nended 2 0", holder.NOT_OPENED),
         ("connected\nasks\nconnected\nlocked\nended 1 1", holder.LOCKED),
     ],
 )
@@ -129,9 +130,11 @@ async def test_the_user_learns_why_the_seat_did_not_open(
     )
     monkeypatch.setattr(holder, "SCRIPT", script)
     monkeypatch.setattr(sessions, "connected_seat", lambda: None)
+    clicks = []
     with pytest.raises(PlaceUnavailableError) as refused:
-        await Holder(tmp_path).connect()
+        await Holder(tmp_path).connect(lambda: clicks.append(1))
     assert str(refused.value) == reason
+    assert len(clicks) == said.count("without the keyboard")
 
 
 async def test_a_creature_never_makes_windows_ask(windows, seat, tmp_path):

@@ -339,7 +339,9 @@ desk, and outlives sessions and KohakuTerrarium.
   every monitor. First Windows tries by itself: it keeps the password of the user's own
   sign-in for this, if seats were allowed by then. When that is refused, or the seat still
   shows its lock screen after 20 seconds, the window comes to the front and Windows asks
-  for the password in its own dialog, once; the script only names the user. A standard user
+  for the password in its own dialog, once; the script only names the user. The question
+  gets the keyboard, as only a press of the user on "Open the seat" leads to it; where
+  Windows refuses that, the page says to click into the field first. A standard user
   outside the group Remote Desktop Users never gets back into a seat that is signed in. The
   holder is a process of its own, as each new connection may cost a password, and is found
   again by its number and start time. `sound.txt` tells it whether the seat is heard, and

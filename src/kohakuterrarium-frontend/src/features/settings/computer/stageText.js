@@ -12,6 +12,7 @@ const STAGES = [
   [/^installing programs$/, "programs", []],
   [/^asking an administrator$/, "administrator", []],
   [/^asking for the password$/, "password", []],
+  [/^asking for the password, after a click into its field$/, "clickFirst", []],
   [/^the question for the administrator was not agreed to$/, "refused", []],
   [/^the question for the password was closed, or the password was wrong$/, "notOpened", []],
   [/^nobody answered the question for the password$/, "noAnswer", []],

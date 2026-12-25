@@ -130,7 +130,37 @@ public static class Question {
     public static void Allow(object ocx, bool on) { Switch(ocx, BeforeConnecting, on); Switch(ocx, IfRefused, on); }
 }
 
+// Windows leaves the keyboard with the program that has it; a thread that shares its input may pass it on.
+public static class Front {
+    delegate bool Each(IntPtr w, IntPtr more);
+    [DllImport("user32.dll")] static extern bool EnumWindows(Each each, IntPtr more);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr w);
+    [DllImport("user32.dll")] static extern bool IsHungAppWindow(IntPtr w);
+    [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr w, uint which);
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr w);
+    [DllImport("user32.dll")] static extern bool AttachThreadInput(uint one, uint other, bool on);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr w, IntPtr process);
+    [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+    [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    // The visible window that belongs to another one, or none.
+    public static IntPtr DialogOf(IntPtr owner) {
+        IntPtr found = IntPtr.Zero;
+        EnumWindows(delegate(IntPtr w, IntPtr more) { if (w != owner && IsWindowVisible(w) && GetAncestor(w, 3) == owner) found = w; return found == IntPtr.Zero; }, IntPtr.Zero);
+        return found;
+    }
+    public static bool Give(IntPtr w) {
+        IntPtr front = GetForegroundWindow(); if (front == w) return true;
+        uint own = GetCurrentThreadId(), other = GetWindowThreadProcessId(front, IntPtr.Zero);
+        bool shared = other != 0 && other != own && !IsHungAppWindow(front) && AttachThreadInput(own, other, true);
+        SetForegroundWindow(w);
+        if (shared) AttachThreadInput(own, other, false);
+        return GetForegroundWindow() == w;
+    }
+}
+
 public class SeatWindow : Form {
+    // So many looks Windows gets to let the question have the keyboard.
+    const int GivenIn = 6;
     // A seat that is connected but not signed in after this long stays at its lock screen.
     const int LockedMs = 20000;
     readonly RdpControl rdp;
@@ -180,8 +210,19 @@ public class SeatWindow : Form {
     void Call(string what) { rdp.Ocx.GetType().InvokeMember(what, BindingFlags.InvokeMethod, null, rdp.Ocx, null); }
     public void Start() { Question.Allow(rdp.Ocx, false); Call("Connect"); timer.Start(); }
 
-    bool asked, signedIn;
-    int connectedAt;
+    bool asked, signedIn, given;
+    int connectedAt, tries;
+    IntPtr users;
+    // The user pressed the button that leads to the question, so the keyboard goes to it, once.
+    void GiveKeyboard() {
+        IntPtr question = Front.DialogOf(Handle);
+        if (question == IntPtr.Zero) return;
+        given = Front.Give(question) || ++tries == GivenIn;
+        // A window that is refused the front can also lose its place above the others.
+        OnTop(Handle); OnTop(question);
+        if (given) Log.Say(tries == GivenIn ? "without the keyboard" : "with the keyboard");
+    }
+    static void OnTop(IntPtr w) { SetWindowPos(w, (IntPtr)(-1), 0, 0, 0, 0, 0x1 | 0x2 | 0x10); }
     public void SignedIn() { signedIn = true; }
     // After a connection ended: whether the user is asked for the password now, which happens once.
     // The control has forgotten the name when Windows refused its first try.
@@ -202,7 +243,7 @@ public class SeatWindow : Form {
     // The entry in the taskbar is only for the question; the window stays shown, as a hidden one gets no pictures.
     void InTaskbar(bool on) {
         int style = GetWindowLong(Handle, -20);
-        SetWindowLong(Handle, -20, on ? (style & ~0x80) | 0x40000 : (style & ~0x40000) | 0x80);
+        SetWindowLong(Handle, -20, on ? (style & ~0x08000080) | 0x40000 : (style & ~0x40000) | 0x08000080);
         ITaskbarList list = (ITaskbarList)new TaskbarList(); list.HrInit(); if (on) list.AddTab(Handle); else list.DeleteTab(Handle);
     }
     // Windows centres its question on this window, so it stands on the pointer's screen for it.
@@ -211,9 +252,11 @@ public class SeatWindow : Form {
         Controls.Add(asks); ClientSize = new Size((int)(560 * scale), (int)(620 * scale));
         Location = new Point(area.X + (area.Width - Width) / 2, area.Y + (area.Height - Height) / 2);
         TopMost = true; InTaskbar(true);
+        if (Visible) { users = Front.GetForegroundWindow(); Front.Give(Handle); }
     }
     // Out of sight, in the size of the seat; its programs draw on.
     public void Away() {
+        if (Front.GetForegroundWindow() == Handle) Front.Give(users);
         TopMost = false; Controls.Remove(asks); InTaskbar(false);
         ClientSize = new Size(1920, 1080); SetWindowPos(Handle, (IntPtr)1, 20000, 0, 0, 0, 0x1 | 0x10);
     }
@@ -230,6 +273,7 @@ public class SeatWindow : Form {
     void Look() {
         int now = Convert.ToInt32(Get(rdp.Ocx, "Connected"));
         Follow();
+        if (asked && !given && now != 1) GiveKeyboard();
         if (now == 1 && before == 1 && !signedIn && Environment.TickCount - connectedAt > LockedMs) {
             connectedAt = Environment.TickCount;
             if (asked) Log.Say("locked");

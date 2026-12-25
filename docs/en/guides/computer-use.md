@@ -217,7 +217,7 @@ chat.
 
 **Open the seat** in **Settings > Computer and browser** opens it: Windows asks for an administrator
 the first time, then for your Windows password, not the PIN, unless it still has it from your
-own sign-in. KohakuTerrarium never sees the password. A creature cannot open the seat; when it
+own sign-in. You can type at once: its question has the keyboard. KohakuTerrarium never sees the password. A creature cannot open the seat; when it
 is closed, it is told that only you can.
 
 Know this before you open it:

@@ -120,6 +120,8 @@ export default {
     "computer.stage.administrator": "Windows asks for an administrator now.",
     "computer.stage.password":
       "Opening the seat. If Windows asks for your password on this computer, type the password, not the PIN.",
+    "computer.stage.clickFirst":
+      "Click into the password field of Windows first, then type the password, not the PIN.",
     "computer.stage.refused": "the administrator did not agree",
     "computer.stage.notOpened": "the password question was closed, or the password was wrong",
     "computer.stage.noAnswer": "nobody typed the password",
@@ -309,6 +311,7 @@ export default {
     "computer.stage.administrator": "Windows 正在要求系統管理員同意。",
     "computer.stage.password":
       "正在開啟座位。如果 Windows 在這台電腦上問你的密碼，請輸入密碼，不是 PIN。",
+    "computer.stage.clickFirst": "請先點一下 Windows 的密碼欄位，再輸入密碼，不是 PIN。",
     "computer.stage.refused": "系統管理員沒有同意",
     "computer.stage.notOpened": "密碼視窗被關掉了，或密碼不對",
     "computer.stage.noAnswer": "沒有人輸入密碼",
@@ -497,6 +500,7 @@ export default {
     "computer.stage.administrator": "Windows 正在要求管理员同意。",
     "computer.stage.password":
       "正在打开座位。如果 Windows 在这台电脑上问你的密码，请输入密码，不是 PIN。",
+    "computer.stage.clickFirst": "请先点一下 Windows 的密码框，再输入密码，不是 PIN。",
     "computer.stage.refused": "管理员没有同意",
     "computer.stage.notOpened": "密码窗口被关掉了，或密码不对",
     "computer.stage.noAnswer": "没有人输入密码",
@@ -701,6 +705,8 @@ export default {
     "computer.stage.administrator": "Windows が管理者の許可を求めています。",
     "computer.stage.password":
       "席を開いています。このコンピューターで Windows がパスワードを尋ねたら、PIN ではなくパスワードを入力してください。",
+    "computer.stage.clickFirst":
+      "先に Windows のパスワード欄をクリックしてから、PIN ではなくパスワードを入力してください。",
     "computer.stage.refused": "管理者の許可が得られませんでした",
     "computer.stage.notOpened": "パスワードの画面が閉じられたか、パスワードが違います",
     "computer.stage.noAnswer": "パスワードが入力されませんでした",
@@ -906,6 +912,8 @@ export default {
     "computer.stage.administrator": "Windows가 관리자 승인을 요청하고 있습니다.",
     "computer.stage.password":
       "자리를 여는 중입니다. 이 컴퓨터에서 Windows가 암호를 물으면 PIN이 아니라 암호를 입력하세요.",
+    "computer.stage.clickFirst":
+      "먼저 Windows의 암호 입력란을 클릭한 다음, PIN이 아니라 암호를 입력하세요.",
     "computer.stage.refused": "관리자가 승인하지 않았습니다",
     "computer.stage.notOpened": "암호 창이 닫혔거나 암호가 틀렸습니다",
     "computer.stage.noAnswer": "아무도 암호를 입력하지 않았습니다",
@@ -1114,6 +1122,8 @@ export default {
     "computer.stage.administrator": "Windows fragt jetzt nach einem Administrator.",
     "computer.stage.password":
       "Der Platz wird geöffnet. Wenn Windows an diesem Computer nach deinem Passwort fragt, gib das Passwort ein, nicht die PIN.",
+    "computer.stage.clickFirst":
+      "Klicke zuerst in das Passwortfeld von Windows und gib dann das Passwort ein, nicht die PIN.",
     "computer.stage.refused": "der Administrator hat nicht zugestimmt",
     "computer.stage.notOpened": "die Passwortfrage wurde geschlossen, oder das Passwort war falsch",
     "computer.stage.noAnswer": "niemand hat das Passwort eingegeben",

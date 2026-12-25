@@ -2,6 +2,7 @@
 
 import asyncio
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
 
 from kohakuterrarium.computer.errors import PlaceUnavailableError
@@ -57,8 +58,11 @@ class Holder:
     def mute(self, on: bool) -> None:
         write_atomic(self._wish, b"muted" if on else b"heard")
 
-    async def connect(self) -> int:
-        """Have Windows sign the seat in, which may ask for the password; its session."""
+    async def connect(self, needs_click: Callable[[], None]) -> int:
+        """Have Windows sign the seat in, which may ask for the password; its session.
+
+        ``needs_click`` is called when Windows keeps the keyboard from its question.
+        """
         if seat := sessions.connected_seat():
             return seat
         self.end()
@@ -68,16 +72,24 @@ class Holder:
         began = sessions.began(process.pid)
         write_json(self._known, {"process": process.pid, "began": began})
         try:
-            return await asyncio.wait_for(self._connected(process), ANSWER_S)
+            return await asyncio.wait_for(
+                self._connected(process, needs_click), ANSWER_S
+            )
         except asyncio.TimeoutError:
             raise PlaceUnavailableError(NO_ANSWER) from None
         finally:
             if sessions.connected_seat() is None:
                 process.kill()
 
-    async def _connected(self, process: subprocess.Popen) -> int:
+    async def _connected(
+        self, process: subprocess.Popen, needs_click: Callable[[], None]
+    ) -> int:
+        told = False
         while True:
             said = self._said.read_text("utf-8")
+            if "without the keyboard" in said and not told:
+                told = True
+                needs_click()
             seat = sessions.connected_seat()
             if seat and "signed in" in said:
                 return seat

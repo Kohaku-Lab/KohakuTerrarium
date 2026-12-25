@@ -536,7 +536,7 @@ class Hand:
         with self._desk.acting_on(main):
             done, said = with_keys and await otherwise(), None
             if not done:
-                with self._pointer.clicking(spot):
+                async with self._pointer.clicking(spot):
                     said = await self._driver.act(
                         tool, window.process, window.id, **values
                     )
