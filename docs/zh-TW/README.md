@@ -30,7 +30,9 @@ KohakuTerrarium 是用來打造 agent 的框架：agent 會自己決定下一步
 
 ## 有哪些文件
 
-### Tutorials
+<a id="tutorials"></a>
+
+### 教學
 
 一步一步跟著做。
 
@@ -44,7 +46,9 @@ KohakuTerrarium 是用來打造 agent 的框架：agent 會自己決定下一步
 - [分享套件](tutorials/sharing-a-package.md)
 - [給你的主機加鎖](tutorials/locking-down-your-host.md)
 
-### Guides
+<a id="guides"></a>
+
+### 使用指南
 
 「我要怎麼做某件事」。這裡列出常用的，全部在[使用指南](guides/README.md)。
 
@@ -106,7 +110,9 @@ KohakuTerrarium 是用來打造 agent 的框架：agent 會自己決定下一步
 - [從 Python 使用驅力](guides/programmatic-drive.md)：建立和管理驅力，以及恢復之後會怎樣。
 - [範例](guides/examples.md)：附帶的生物、生態瓶和程式，先看哪個、為什麼。
 
-### Concepts
+<a id="concepts"></a>
+
+### 核心概念
 
 說明為什麼是這樣，想弄懂原理時再來看。
 
@@ -119,7 +125,9 @@ KohakuTerrarium 是用來打造 agent 的框架：agent 會自己決定下一步
 - [適用範圍](concepts/boundaries.md)：什麼時候不必照這套做法，什麼時候不適合用這個框架。
 - [實作筆記](concepts/impl-notes/README.md)：怎麼解析模型的輸出、怎麼組成提示詞，以及其他內部細節。
 
-### Reference
+<a id="reference"></a>
+
+### 參考
 
 需要確切的寫法時來查。
 
@@ -131,7 +139,9 @@ KohakuTerrarium 是用來打造 agent 的框架：agent 會自己決定下一步
 - [內建外掛](reference/builtin-plugins.md)：sandbox、budget、permgate、compact.auto 等外掛的選項。
 - [外掛 hook](reference/plugin-hooks.md)：每個 hook 什麼時候執行、收到什麼。
 
-### Development
+<a id="development"></a>
+
+### 開發
 
 給一起開發框架的人。
 
