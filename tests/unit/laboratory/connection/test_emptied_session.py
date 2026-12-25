@@ -11,7 +11,8 @@ from kohakuterrarium.api.deps import (
     get_service_factory,
     resolve_request_session_dir,
 )
-from kohakuterrarium.api.routes.persistence import open_sessions, saved
+from kohakuterrarium.api.routes.persistence import saved
+from kohakuterrarium.api.routes.persistence.lists import open_sessions
 from kohakuterrarium.api.routes.persistence.resume import resume
 from kohakuterrarium.api.routes.sessions_v2 import active
 from kohakuterrarium.studio.sessions import lifecycle

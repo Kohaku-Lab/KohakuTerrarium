@@ -119,6 +119,33 @@ async def test_changed_compares_with_the_screen_before_the_last_step(desktop):
     assert report.stopped
 
 
+@pytest.mark.parametrize(
+    ("keys", "row"),
+    [
+        ("n 7 shift+g", ["n", "7", "shift+g"]),
+        ("ctrl + a  delete", ["ctrl+a", "delete"]),
+        ("ctrl++ + -", ["ctrl++", "+", "-"]),
+        ("+ a +", ["+", "a", "+"]),
+        ("ctrl + +", ["ctrl++"]),
+        (" ", [" "]),
+    ],
+)
+def test_a_row_of_keys_falls_into_its_combinations(keys, row):
+    assert run.combinations(keys) == row
+
+
+async def test_a_row_of_keys_is_pressed_in_order_until_a_window_opens(desktop):
+    row = {"do": "key", "keys": "ctrl+a delete", "count": 2, "ms": 5}
+    report = await go(desktop, row)
+    assert [step["keys"] for step in desktop.steps] == ["ctrl+a", "delete"] * 2
+    assert (report.done, {step["ms"] for step in desktop.steps}) == (1, {5})
+    desktop.steps.clear()
+    desktop.on["key"] = lambda desk, step: desk.open_window("Sure?")
+    report = await go(desktop, row)
+    assert desktop.kinds() == ["key"]
+    assert report.stopped == "after key 1 of 4, a new window opened: Sure?"
+
+
 async def test_keys_are_held_around_the_inner_steps_only(desktop):
     hold = {"do": "hold", "keys": "shift", "steps": [CLICK, CLICK]}
     report = await go(desktop, hold, KEY)

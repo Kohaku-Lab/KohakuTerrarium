@@ -10,7 +10,8 @@ from kohakuterrarium.builtins.tool_catalog import register_builtin
 from kohakuterrarium.core.agent.missing_folder import missing_folder
 from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.errors import EndedMeanwhileError
-from kohakuterrarium.modules.tool.base import ToolResult
+from kohakuterrarium.modules.tool.base import ToolContext, ToolResult
+from kohakuterrarium.packages.resolve import is_package_ref
 from kohakuterrarium.terrarium.child_model import (
     caller_model,
     model_payload,
@@ -96,6 +97,12 @@ class GroupAddNodeTool(GroupTool):
             "properties": properties,
             "required": ["config_path"],
         }
+
+    def touches(
+        self, args: dict[str, Any], context: ToolContext | None = None
+    ) -> list[tuple[str, Any]]:
+        ref = str(args.get("config_path") or args.get("config_ref") or "").strip()
+        return [("read", ref)] if ref and not is_package_ref(ref) else []
 
     async def _run(self, gctx: GroupContext, args: dict[str, Any]) -> ToolResult:
         try:

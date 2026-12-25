@@ -33,6 +33,10 @@ from kohakuterrarium.llm.profiles.types import LLMBackend
 from kohakuterrarium.llm.profiles.variations import parse_variation_selector
 from kohakuterrarium.session.history.raw import UserMessageSelector
 from kohakuterrarium.session.readonly.models import config_models
+from kohakuterrarium.studio.identity.session_summary import (
+    SummarySettings,
+    parse_settings,
+)
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.creature.changes import (
     agent_workspace_changes,
@@ -319,6 +323,15 @@ class TerrariumRuntimeAdapter:
         if model:
             await self.prepare_model(model)
         return model
+
+    async def host_summary_settings(self) -> SummarySettings:
+        """How the host has sessions summarized, with what building its model needs."""
+        if self._identity_cache is None:
+            return SummarySettings()
+        settings = parse_settings(await self._identity_cache.get_session_summary())
+        if settings.model:
+            await self.prepare_model(settings.model)
+        return settings
 
     async def _use_host_default(self) -> None:
         """Know the host's default model, with what building it needs."""
@@ -874,7 +887,10 @@ class TerrariumRuntimeAdapter:
                 cid = msg.body["creature_id"]
                 self._require_hosted(cid)
                 return await service.toggle_plugin(
-                    cid, msg.body["plugin_name"], bool(msg.body.get("enabled", True))
+                    cid,
+                    msg.body["plugin_name"],
+                    bool(msg.body.get("enabled", True)),
+                    by_hand=bool(msg.body.get("by_hand", True)),
                 )
 
             case "list_output_wiring":

@@ -1,7 +1,7 @@
 <template>
   <div ref="edge" class="edge-figure" :style="{ height: `${size * TALLEST}px` }" aria-hidden="true" data-test="edge-figure" :data-up="up">
     <span class="edge-figure__seat" :class="{ 'is-down': !up }" :style="{ right: `${right}px`, width: `${size}px`, height: `${size}px` }">
-      <ActingFigure ref="figure" :look="look" :situation="situation" :rests="!up" :size="size" @greeted="$emit('greeted')" />
+      <ActingFigure ref="figure" :look="look" :situation="situation" :stopped="stopped" :holds="holds" :rests="!up" :size="size" :free="MARGIN" @greeted="$emit('greeted')" />
     </span>
     <HelperAnimals v-if="up" class="edge-figure__helpers" :style="{ right: `${right + size + BESIDE}px` }" :subagents="helpers.subagents" :commands="helpers.commands" :height="animals" />
     <GraphContextMenu v-if="menu" :x="menu.x" :y="menu.y" :items="[{ id: 'look', label: t('looks.change'), icon: 'i-carbon-color-palette' }]" @pick="pick" @close="menu = null" />
@@ -29,6 +29,8 @@ import { useI18n } from "@/platform/i18n/i18n"
 const props = defineProps({
   look: { type: Object, required: true },
   situation: { type: String, required: true },
+  stopped: { type: Boolean, default: false },
+  holds: { type: String, default: "" },
   helpers: { type: Object, required: true },
   size: { type: Number, required: true },
   // The scrolling element of the transcript.

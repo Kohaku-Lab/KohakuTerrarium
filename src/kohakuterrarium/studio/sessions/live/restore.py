@@ -19,6 +19,7 @@ import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.errors import EndedMeanwhileError, SessionNotResumableError
 from kohakuterrarium.session.files import session_key
 from kohakuterrarium.session.readonly.metadata import read_session_meta
+from kohakuterrarium.session.resume.kept import bring_up_to_date
 from kohakuterrarium.session.resume.target import (
     SUCCESSOR_KEY,
     current_file,
@@ -119,14 +120,15 @@ async def restore_row(
             refusal = await asyncio.to_thread(refusal_for, session_dir, target)
             if refusal:
                 raise SessionNotResumableError(refusal)
+        await asyncio.to_thread(bring_up_to_date, target)
         classes = await asyncio.to_thread(read_run_classes, target)
         jobs = await asyncio.to_thread(read_killed_jobs, target)
         inputs = await asyncio.to_thread(read_waiting_inputs, target)
         session = await resume_session(service, target, restore_runs=False)
-    except EndedMeanwhileError:
-        registry.remove(path)
-        return {"path": path, "status": "dismissed"}
     except Exception as exc:  # noqa: BLE001 - recorded for the Lab's Retry
+        if isinstance(exc, EndedMeanwhileError) and exc.how != "deleted":
+            registry.remove(path)
+            return {"path": path, "status": "dismissed"}
         logger.warning("session restore failed", path=str(target), error=str(exc))
         registry.update(path, failed=str(exc), coming=None)
         return {"path": path, "status": "failed", "error": str(exc)}

@@ -23,8 +23,12 @@ _GET_MODE, _SET_MODE, _GET_OPEN, _SET_OPEN = 0x1, 0x2, 0x5, 0x6
 # The own letters of a language, and letters of full width.
 _NOT_PLAIN = 0x1 | 0x8
 _IF_NOT_HUNG, _ANSWER_MS = 0x2, 500
-# A program takes keys from its queue later than it hears of the input method.
-_KEYS_TAKEN_S = 0.15
+# Languages whose keyboards belong to an input method: Chinese, Japanese, Korean.
+_COMPOSED = {0x04, 0x11, 0x12}
+_CHANGE_LAYOUT = 0x50
+_CHANGED_S, _ASK_EVERY_S = 0.5, 0.005
+# A program takes keys from its queue later than it hears of the change back.
+_KEYS_TAKEN_S = 0.3
 
 
 class Stroke(NamedTuple):
@@ -46,7 +50,12 @@ class _Focus(ctypes.Structure):
 
 class Letters:
     """Which characters go as keys. While it is entered, the input method of the window
-    in front can be told to leave keys alone."""
+    in front can be taken out of their way.
+
+    ``in_the_way`` when it composes and cannot make way: it would take the keys of a
+    text. ``is_slow`` when it leaves them alone but looks at each one, so that a program
+    that reads the keys by itself sees Shift too late.
+    """
 
     def __init__(self, fields: Fields | None = None) -> None:
         self._fields = fields or Fields()
@@ -64,34 +73,46 @@ class Letters:
             *(wintypes.UINT, wintypes.UINT, ctypes.c_char_p, wintypes.LPWSTR),
             *(ctypes.c_int, wintypes.UINT, wintypes.HKL),
         ]
+        user.PostMessageW.argtypes = [
+            *(wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)
+        ]
         user.SendMessageTimeoutW.argtypes = [
             *(wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM),
             *(wintypes.UINT, wintypes.UINT, ctypes.c_void_p),
         ]
         self._front, self._by_key = 0, True
-        self._before: dict[int, list[tuple[int, int]]] = {}
+        self._layouts: dict[int, int] = {}
+        self._modes: dict[int, list[tuple[int, int]]] = {}
+        self.is_slow = self.in_the_way = False
 
     def __enter__(self) -> "Letters":
-        self._front, self._before = 0, {}
+        self._front, self._layouts, self._modes = 0, {}, {}
+        self.is_slow = self.in_the_way = False
         return self
 
     def __exit__(self, *_exc) -> None:
-        if self._before:
+        if self._layouts or self._modes:
             time.sleep(_KEYS_TAKEN_S)
-        for method, settings in self._before.items():
+        for window, layout in self._layouts.items():
+            self._change(window, layout)
+        for method, settings in self._modes.items():
             for setting in settings:
                 self._ask(method, *setting)
 
     def stroke(self, char: str) -> Stroke | None:
-        """The key for ``char``; ``None`` when there is no single one, or in a field for
-        text."""
+        """The key for ``char``; ``None`` when there is no single one, in a field for
+        text, or with an input method ``in_the_way``."""
         front = self._user.GetForegroundWindow() or 0
         if front != self._front:
             self._front = front
-            self._by_key = not self._fields.takes_text() and self.make_plain()
-        if not self._by_key or ord(char) > 0xFFFF:
+            self._by_key = not self._fields.takes_text()
+            window = self._focus(front)
+            slow = self._by_key and not self._has_plain_layout(window)
+            self.is_slow = self.is_slow or slow
+            self.in_the_way = slow and self._composes(window)
+        if not self._by_key or self.in_the_way or ord(char) > 0xFFFF:
             return None
-        layout = self._user.GetKeyboardLayout(self._thread(self._focus(front)))
+        layout = self._layout(self._focus(front))
         return self._found(char, layout)
 
     def stroke_in(self, window: int, char: str) -> Stroke | None:
@@ -131,26 +152,62 @@ class Letters:
         )
         return out[0] if count == 1 else ""
 
-    def make_plain(self) -> bool:
-        """Set the input method of the window in front to plain letters, until the end.
+    def make_plain(self) -> None:
+        """Take the input method of the window in front out of the way of single keys."""
+        window = self._focus(self._user.GetForegroundWindow() or 0)
+        if not self._has_plain_layout(window):
+            self._to_letters(window)
 
-        ``False`` when it does not do so, or does not say.
-        """
-        front = self._user.GetForegroundWindow() or 0
-        method = self._method.ImmGetDefaultIMEWnd(self._focus(front)) if front else 0
-        if not method:
+    def _has_plain_layout(self, window: int) -> bool:
+        """Whether no input method belongs to its keyboard, now or until the end."""
+        layout = self._layout(window)
+        if layout & 0xFF not in _COMPOSED:
             return True
+        if window not in self._layouts and (plain := self._plain_layout()):
+            self._layouts[window] = layout
+            if self._change(window, plain):
+                return True
+        return False
+
+    def _plain_layout(self) -> int:
+        """A keyboard of this account without an input method, 0 when it has none."""
+        there = (wintypes.HKL * self._user.GetKeyboardLayoutList(0, None))()
+        self._user.GetKeyboardLayoutList(len(there), there)
+        own = (one for one in there if one and one & 0xFF not in _COMPOSED)
+        return next(own, 0)
+
+    def _change(self, window: int, layout: int) -> bool:
+        """Ask the program for another layout, which it takes when it comes to it."""
+        self._user.PostMessageW(window, _CHANGE_LAYOUT, 0, layout)
+        until = time.monotonic() + _CHANGED_S
+        while self._layout(window) != layout:
+            if time.monotonic() > until:
+                return False
+            time.sleep(_ASK_EVERY_S)
+        return True
+
+    def _composes(self, window: int) -> bool:
+        """Whether its input method makes something else of letters, or does not tell."""
+        method = self._method.ImmGetDefaultIMEWnd(window)
+        if not method:
+            return False
+        opened, mode = self._ask(method, _GET_OPEN), self._ask(method, _GET_MODE)
+        return opened is None or mode is None or bool(opened and mode & _NOT_PLAIN)
+
+    def _to_letters(self, window: int) -> None:
+        method = self._method.ImmGetDefaultIMEWnd(window)
+        if not method or not self._composes(window):
+            return
         opened, mode = self._ask(method, _GET_OPEN), self._ask(method, _GET_MODE)
         if opened is None or mode is None:
-            return False
-        if not opened or not mode & _NOT_PLAIN:
-            return True
-        self._before.setdefault(method, [(_SET_OPEN, opened), (_SET_MODE, mode)])
+            return
+        self._modes.setdefault(method, [(_SET_OPEN, opened), (_SET_MODE, mode)])
         self._ask(method, _SET_MODE, mode & ~_NOT_PLAIN)
         if (self._ask(method, _GET_MODE) or 0) & _NOT_PLAIN:
             self._ask(method, _SET_OPEN, 0)
-            return self._ask(method, _GET_OPEN) == 0
-        return True
+
+    def _layout(self, window: int) -> int:
+        return self._user.GetKeyboardLayout(self._thread(window)) or 0
 
     def _ask(self, method: int, what: int, value: int = 0) -> int | None:
         answer = ctypes.c_size_t()

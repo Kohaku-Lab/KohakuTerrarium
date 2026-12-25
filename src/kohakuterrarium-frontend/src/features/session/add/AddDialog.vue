@@ -3,7 +3,7 @@
     <section ref="panelEl" class="kt-tap kt-v2-float kt-v2-edge w-[min(900px,100%)] h-[min(680px,100%)] max-sm:h-full rounded-2xl max-sm:rounded-none border shadow-2xl grid grid-cols-[210px_minmax(0,1fr)] max-sm:grid-cols-1 max-sm:grid-rows-[auto_minmax(0,1fr)] overflow-hidden" role="dialog" aria-modal="true" :aria-label="t('add.title')">
       <nav ref="kindsEl" :aria-label="t('add.title')" class="kt-v2-panel kt-v2-edge border-r max-sm:border-r-0 max-sm:border-b flex flex-col max-sm:flex-row max-sm:overflow-x-auto scrollbar-none gap-1 p-3 max-sm:p-2" @wheel="wheelAlong">
         <h2 class="px-2 pb-2 kt-text-body font-semibold text-warm-800 dark:text-warm-100 max-sm:hidden">{{ t("add.title") }}</h2>
-        <button v-for="k in ADD_KINDS" :key="k.id" type="button" class="text-left px-2.5 py-2 max-sm:min-h-11 max-sm:shrink-0 rounded-lg flex items-start max-sm:items-center gap-2.5 disabled:cursor-not-allowed" :class="form.kind === k.id ? 'bg-iolite/12 text-iolite dark:text-iolite-light' : 'text-warm-700 dark:text-warm-200 hover:bg-warm-200/60 dark:hover:bg-warm-800'" :disabled="busy || !!resume" :data-test="`add-kind-${k.id}`" @click="setKind(k.id)">
+        <button v-for="k in ADD_KINDS" :key="k.id" type="button" class="text-left px-2.5 py-2 max-sm:min-h-11 max-sm:shrink-0 rounded-lg flex items-start max-sm:items-center gap-2.5 disabled:cursor-not-allowed" :class="form.kind === k.id ? 'bg-iolite/12 text-iolite dark:text-iolite-light' : 'text-warm-700 dark:text-warm-200 hover:bg-warm-200/60 dark:hover:bg-warm-800'" :aria-pressed="form.kind === k.id" :disabled="busy || !!resume" :data-test="`add-kind-${k.id}`" @click="setKind(k.id)">
           <span :class="k.icon" class="mt-0.5 shrink-0" />
           <span class="min-w-0">
             <span class="block kt-text-body font-medium">{{ t(`add.kind.${k.id}`) }}</span>
@@ -43,7 +43,7 @@
                 <button type="button" :class="BUTTON" data-test="add-import" @click="fileInput?.click()"><span class="i-carbon-document-import" />{{ t("add.importFile") }}</button>
                 <input ref="fileInput" type="file" accept=".yaml,.yml,.json,.txt" class="hidden" data-test="add-import-input" @change="importFile" />
               </div>
-              <textarea v-model="form.configYaml" rows="9" spellcheck="false" :class="INPUT" class="py-2 font-mono kt-text-code leading-relaxed" :placeholder="YAML_SAMPLE" data-test="add-yaml" />
+              <textarea v-model="form.configYaml" :aria-label="t('add.yaml')" rows="9" spellcheck="false" :class="INPUT" class="py-2 font-mono kt-text-code leading-relaxed" :placeholder="YAML_SAMPLE" data-test="add-yaml" />
               <span class="kt-text-caption text-warm-500">{{ importedFrom ? t("add.importedFrom", { file: importedFrom }) : t("add.yamlHint") }}</span>
               <span v-if="importError" class="kt-text-caption text-coral">{{ importError }}</span>
               <span v-if="shown.config" class="kt-text-caption text-coral">{{ t(errors.config) }}</span>
@@ -74,9 +74,9 @@
             </label>
             <div class="grid grid-cols-[150px_minmax(0,1fr)] max-sm:grid-cols-1 gap-x-3 gap-y-3 max-sm:gap-y-1.5 items-start kt-text-body">
               <span class="pt-1.5 text-warm-500">{{ t("add.listeners") }}</span>
-              <ChipToggles v-model="form.listeners" :options="creatures" :empty="t('add.noCreatures')" />
+              <ChipToggles v-model="form.listeners" :label="t('add.listeners')" :options="creatures" :empty="t('add.noCreatures')" />
               <span class="pt-1.5 text-warm-500">{{ t("add.senders") }}</span>
-              <ChipToggles v-model="form.senders" :options="creatures" :empty="t('add.noCreatures')" />
+              <ChipToggles v-model="form.senders" :label="t('add.senders')" :options="creatures" :empty="t('add.noCreatures')" />
             </div>
             <span v-if="shown.members" class="kt-text-caption text-coral">{{ t(errors.members) }}</span>
           </template>

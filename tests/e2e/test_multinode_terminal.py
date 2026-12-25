@@ -86,6 +86,14 @@ def test_a_session_of_a_worker_in_a_terminal_of_the_host(tmp_path, monkeypatch):
         await screen.shows(TITLE, "on desk")
         screen.enter(TITLE)
 
+    async def found_by_what_was_said(screen: Screen) -> None:
+        await screen.shows("message solo")
+        await screen.type("/resume")
+        await screen.shows(TITLE, "on desk")
+        screen.app.inject({"text": "moor"})
+        await screen.shows("Where do we moor?")
+        screen.app.inject({"key": "enter"})
+
     async def asks(screen: Screen) -> None:
         await screen.shows("message bay", "Where do we moor?")
         await screen.type("And at night?")
@@ -182,8 +190,13 @@ def test_a_session_of_a_worker_in_a_terminal_of_the_host(tmp_path, monkeypatch):
             with at_the_terminal(reads):
                 assert attach_cli(TITLE) == 0
             [solo_file] = (host.home / "sessions").glob("solo*.kohakutr")
-            with at_the_terminal(from_another_session, reads):
+            # From a computer of its own, which has none of the sessions.
+            for name in ("KT_CONFIG_DIR", "KT_SESSION_DIR"):
+                monkeypatch.setenv(name, str(tmp_path / "laptop" / name))
+            with at_the_terminal(found_by_what_was_said, reads):
                 assert attach_cli(solo_file.stem) == 0
+            for name in ("KT_CONFIG_DIR", "KT_SESSION_DIR"):
+                monkeypatch.setenv(name, host.env[name])
             stop(server, bay)
             with at_the_terminal(reads):
                 assert resume_cli(TITLE, None, "INFO") == 0
@@ -218,13 +231,13 @@ def test_a_session_of_a_worker_in_a_terminal_of_the_host(tmp_path, monkeypatch):
         wait_until_sync(lambda: not machines(server), what="desk to be away")
         away = host.run("resume", "Pier plan")
         assert away.returncode == 1
-        assert '"Pier plan" is on desk, which is ' in away.stdout
-        assert "once desk is back" in away.stdout
-        assert 'kt resume "Pier plan" --here' in away.stdout
+        assert '"Pier plan" is on desk, which is ' in away.stderr
+        assert "once desk is back" in away.stderr
+        assert 'kt resume "Pier plan" --here' in away.stderr
         assert homes(server) == {}
 
     off = host.run("resume", "Pier plan")
-    assert off.returncode == 1 and "only a running KT reaches desk" in off.stdout
+    assert off.returncode == 1 and "only a running KT reaches desk" in off.stderr
     here = host.run("resume", "Pier plan", "--here", "--pwd", ".", lines="Hello\n")
     assert here.returncode == 0 and "Noted here." in here.stdout, here.stderr
     [row] = [

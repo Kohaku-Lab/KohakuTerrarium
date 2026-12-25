@@ -21,7 +21,7 @@ from kohakuterrarium.laboratory.adapters._worker_copies import settle_copy
 from kohakuterrarium.laboratory.adapters._worker_runs import fill_runs, send_left_runs
 from kohakuterrarium.laboratory.delivery.shelf import MessageShelf
 from kohakuterrarium.laboratory.protocols import LabNode
-from kohakuterrarium.session.parts import (
+from kohakuterrarium.session.machines.parts import (
     PART_KEY,
     is_part,
     is_runs_part,

@@ -1,7 +1,7 @@
 <template>
   <div class="relative" data-project-drop-block :data-test="`project-${project.id}`" @dragover="emit('drag-over', $event, 'block')" @dragleave="emit('drag-leave', $event, 'block')" @drop="emit('drop-on', $event, 'block')">
     <span v-if="dropTarget?.zone === 'project'" :class="lineClass" :data-placement="lineTarget.placement" data-test="project-insertion-line" aria-hidden="true" />
-    <div class="group relative flex items-center gap-1.5 px-3 py-1 cursor-pointer hover:bg-warm-300/50 dark:hover:bg-warm-700/50" :title="tooltip" data-test="project-row" :draggable="!editingName" @dragstart="emit('drag-project', $event)" @dragover.stop="emit('drag-over', $event, 'header')" @dragleave.stop="emit('drag-leave', $event, 'header')" @drop.stop="emit('drop-on', $event, 'header')" @click="projects.toggleExpanded(project.id)" @contextmenu.prevent="openMenu(contextMenuAnchor($event))">
+    <div class="group relative flex items-center gap-1.5 px-3 py-1 cursor-pointer hover:bg-warm-300/50 dark:hover:bg-warm-700/50" role="group" :aria-label="projectLabel(project)" :title="tooltip" data-test="project-row" :draggable="!editingName" @dragstart="emit('drag-project', $event)" @dragover.stop="emit('drag-over', $event, 'header')" @dragleave.stop="emit('drag-leave', $event, 'header')" @drop.stop="emit('drop-on', $event, 'header')" @click="projects.toggleExpanded(project.id)" @contextmenu.prevent="openMenu(contextMenuAnchor($event))">
       <span v-if="dropTarget?.zone !== 'project' && lineTarget && !lineTarget.key" :class="lineClass" :data-placement="lineTarget.placement" data-test="project-insertion-line" aria-hidden="true" />
       <span class="shrink-0" :class="[icon, project.exists === false ? 'text-coral' : 'text-warm-600 dark:text-warm-400']" />
       <InlineName defer-click class="min-w-0 truncate kt-text-body" :class="[projectAbove && !editingName ? '' : 'flex-1', project.hidden ? 'text-warm-500 italic' : 'text-warm-800 dark:text-warm-200']" role="button" tabindex="0" :aria-expanded="expanded" data-test="project-name" @keydown.enter.space.self.prevent="projects.toggleExpanded(project.id)" :value="project.name" :rename="(name) => projects.rename(project.id, name)" @activate="projects.toggleExpanded(project.id)" @editing="editingName = $event" />
@@ -26,7 +26,7 @@
       <div v-for="row in sessionRows" :key="row.key" class="relative" @dragover.stop="emit('drag-over', $event, 'session', row)" @dragleave.stop="emit('drag-leave', $event, 'session', row)" @drop.stop="emit('drop-on', $event, 'session', row)">
         <span v-if="lineTarget?.key === row.key" :class="lineClass" :data-placement="lineTarget.placement" data-test="project-insertion-line" aria-hidden="true" />
         <RailItem v-if="row.live" :instance="row.open" :label="row.label" :data-test="`project-session-${sessionSavedName(row) || row.open.id}`" @dragstart="emit('drag-session', $event, row)" />
-        <RailProjectSession v-else :session="row.session" :conversation="row.open" :deletable="!isRemoteProject(project)" @deleted="removeSession" @dragstart="emit('drag-session', $event, row)" />
+        <RailProjectSession v-else :session="row.session" :conversation="row.open" deletable @deleted="removeSession" @dragstart="emit('drag-session', $event, row)" />
       </div>
     </div>
 

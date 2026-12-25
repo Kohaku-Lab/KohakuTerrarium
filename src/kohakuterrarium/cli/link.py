@@ -166,7 +166,7 @@ def _remove(url: str, args: argparse.Namespace) -> None:
         nobody = "There is no '{name}' here. Invited: {names}"
         raise _Failed(say(nobody, name=wanted, names=names))
     _request(url, "DELETE", found[0]["path"])
-    print(say("{name} is out.", name=found[0]["who"]["name"]))
+    print(say("{name} is removed.", name=found[0]["who"]["name"]))
 
 
 _RUN = {"invite": _invite, "list": _list, "remove": _remove}

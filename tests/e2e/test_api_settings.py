@@ -552,7 +552,7 @@ class TestApiSettingsJourney:
             resp = client.patch("/api/settings/mcp/sandbox", json={"transport": "sse"})
             assert resp.status_code == 200, resp.text
             probe = client.post("/api/settings/mcp/sandbox/test").json()
-            assert probe["ok"] is True, "the other way was not tried"
+            assert probe["ok"] is True, "the way it speaks is found out"
             servers = {
                 s["name"]: s for s in client.get("/api/settings/mcp").json()["servers"]
             }

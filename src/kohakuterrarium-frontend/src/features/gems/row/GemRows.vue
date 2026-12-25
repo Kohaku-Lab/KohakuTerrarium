@@ -52,6 +52,7 @@ const rows = computed(() => {
 function saying(gem) {
   if (gem.state === "elsewhere") return { says: t("gems.row.elsewhere"), tone: PLAIN }
   if (node.nextTry) return stopped.value
+  if (gem.questions?.length) return { says: t("touch.ask.waits"), tone: "text-amber-shadow dark:text-amber-light font-medium" }
   if (gem.state === "working") return { says: t("gems.row.working"), tone: "text-aquamarine-shadow dark:text-aquamarine-light" }
   if (gem.unopened_results) return { says: t("gems.row.results"), tone: "text-sage-ink" }
   const when = whenNext(gem.next_wake.at, t, locale.locale)

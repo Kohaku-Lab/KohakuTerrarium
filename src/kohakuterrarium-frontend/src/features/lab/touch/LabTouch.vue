@@ -39,7 +39,7 @@
 
       <AwayRows :rows="recent.rows.value" />
 
-      <LabProjects @open="openHistory($event.id)" @new="$emit('new', { pwd: $event.path })"><slot name="projects" /></LabProjects>
+      <LabProjects @open="openHistory($event.id)" @new="$emit('new', { pwd: $event.path, node: $event.node })"><slot name="projects" /></LabProjects>
 
       <LabCap v-if="!settled || saved.length || !recent.rows.value.length" :title="t('lab.recent')" />
       <p v-if="!settled || (!saved.length && !recent.rows.value.length)" class="m-0 px-4 pb-4 text-[13px] text-warm-500 tabular-nums [text-wrap:balance]">{{ recent.loading.value || !settled ? line : t(recent.error.value ? "sessions.failedTitle" : "sessions.noSaved") }}</p>
@@ -89,7 +89,7 @@ import LabRestoreBanner from "@/features/lab/LabRestoreBanner.vue"
 import { useUsedOrder } from "@/features/lab/composables/useUsedOrder"
 import { recentHeadline, recentTitle } from "@/features/lab/model/recentRow"
 import AwayRows from "@/features/lab/touch/AwayRows.vue"
-import LabCostLine from "@/features/lab/cost/LabCostLine.vue"
+import { LabCostLine } from "@/features/lab/cost/lazyCostLine"
 import LabCap from "@/features/lab/touch/LabCap.vue"
 import LabProjects from "@/features/lab/touch/LabProjects.vue"
 import SessionRow from "@/features/lab/touch/SessionRow.vue"
@@ -99,6 +99,7 @@ import ConnectLine from "@/features/setup/ConnectLine.vue"
 import LabStart from "@/features/setup/LabStart.vue"
 import BrandMark from "@/features/shell/macro/BrandMark.vue"
 import { machineText, whenLabel } from "@/features/history/list/historyRows"
+import { standingOf } from "@/features/history/list/touch/rowParts"
 import { useIndexReading } from "@/features/history/list/useIndexReading"
 import { useProjectsStore } from "@/features/shell/store/projects"
 import TouchHeader from "@/features/shell/touch/TouchHeader.vue"
@@ -183,7 +184,8 @@ const openHistory = (project) => go({ kind: "saved-sessions", id: "saved-session
 
 /** Under a saved session: its title, its machine when that is another one, where it stands or comes from, and when it was last active. */
 function savedLine(r) {
-  const state = r.status === "away" ? t("lab.history.status.away") : ""
+  const waits = r.notBack?.length || ["away", "coming"].includes(r.status)
+  const state = waits ? t(standingOf(r).text) : ""
   const origin = r.keptFrom ? t("machine.copy.chip", { machine: r.keptFrom }) : ""
   return [recentTitle(r), machineText(r, t), state, origin, whenLabel(r.lastActive, t)].filter(Boolean).join(" · ")
 }

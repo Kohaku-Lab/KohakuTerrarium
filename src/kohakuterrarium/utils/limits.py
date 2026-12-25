@@ -99,7 +99,7 @@ def is_open(path: str | Path) -> bool:
 def require_open(path: str | Path) -> None:
     """Raise :class:`ClosedPathError` unless :func:`is_open`."""
     if not is_open(path):
-        raise ClosedPathError(f"This file is not open to your account: {path}")
+        raise ClosedPathError(f"Your account cannot use this file: {path}")
 
 
 def runs_code(part: Any) -> bool:

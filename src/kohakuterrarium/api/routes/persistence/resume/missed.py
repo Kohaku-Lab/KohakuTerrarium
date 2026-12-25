@@ -47,13 +47,16 @@ def unwanted_keys(error: BaseException) -> frozenset[str]:
 
 
 def gave_way(error: BaseException) -> bool:
-    """Whether a resume ended because the user stopped or deleted a session of it."""
+    """Whether a resume ended because the user stopped or ended a session of it.
+
+    One that is being deleted may stay, for the deletion can fail.
+    """
     seen: BaseException | None = error
     while seen is not None and not isinstance(
         seen, (GaveWayError, EndedMeanwhileError)
     ):
         seen = seen.__cause__
-    return seen is not None
+    return seen is not None and seen.how != "deleted"
 
 
 def still_saved(

@@ -98,7 +98,7 @@ curl -H "Authorization: Bearer $TOKEN" http://你的局域网IP:8001/api/session
 
 ### 步骤 4：把令牌发给朋友
 
-用安全的方式把 `$TOKEN` 交给他们，例如 Signal 或 1Password 的分享，不要用微信。
+用安全的方式把 `$TOKEN` 交给他们，例如 Signal 或 1Password 的分享。
 拿到的人就能用网页或 `curl` 连进来。网页上把它叫做**服务器令牌**。
 
 ### 关掉 loopback 旁路（生产环境在反向代理后面）
@@ -393,7 +393,7 @@ services:
       - host_token
       - admin_token
     volumes:
-      - kt-config:/root/.kohakuterrarium
+      - kt-config:/home/kt/.kohakuterrarium
     ports:
       - "127.0.0.1:8001:8001"   # 前面放反向代理处理 TLS
 secrets:
@@ -407,26 +407,32 @@ volumes:
 
 ```bash
 mkdir -p secrets
-python -c "import secrets;print(secrets.token_hex(32))" > secrets/host_token
-python -c "import secrets;print(secrets.token_hex(32))" > secrets/admin_token
+openssl rand -hex 32 > secrets/host_token
+openssl rand -hex 32 > secrets/admin_token
 chmod 600 secrets/*
+sudo chown -R 1000 secrets     # KT 在容器里用这个用户运行
 docker compose up -d
 docker compose exec kohakuterrarium kt admin users add operator --role admin
 ```
+
+KT 必须读得到这些文件，否则令牌就当作没有设置，日志里会说明。
 
 完整的 Compose 示例在 [Docker 部署](../guides/deployment-docker.md)。
 
 ### systemd：通过 `LoadCredential=`
 
+先用 `sudo kt service install --host --home-dir /var/lib/kohakuterrarium/host` 装好服务，
+做法见 [systemd 部署](../guides/deployment-systemd.md)。下面的命令给它加上令牌。
+
 ```bash
 sudo mkdir -p /etc/systemd/system/kohakuterrarium-host.service.d
-sudo cp packaging/systemd/auth-secrets.example.conf \
-    /etc/systemd/system/kohakuterrarium-host.service.d/auth.conf
+sudo curl -fsSL -o /etc/systemd/system/kohakuterrarium-host.service.d/auth.conf \
+    https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/main/packaging/systemd/auth-secrets.example.conf
 
 sudo mkdir -p /etc/kohakuterrarium/credentials
-python -c "import secrets;print(secrets.token_hex(32))" | \
+openssl rand -hex 32 | \
     sudo install -m 0400 /dev/stdin /etc/kohakuterrarium/credentials/host_token
-python -c "import secrets;print(secrets.token_hex(32))" | \
+openssl rand -hex 32 | \
     sudo install -m 0400 /dev/stdin /etc/kohakuterrarium/credentials/admin_token
 
 sudo systemctl daemon-reload

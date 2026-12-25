@@ -16,7 +16,7 @@ from kohakuterrarium.laboratory.adapters.terrarium import broadcast
 from kohakuterrarium.laboratory.adapters.terrarium.session import (
     TerrariumSessionAdapter,
 )
-from kohakuterrarium.session.machines import given_to
+from kohakuterrarium.session.machines.holder import given_to
 from kohakuterrarium.session.sync import SessionMirrorWriter
 from kohakuterrarium.studio.sessions.rejoined import learn_sessions
 from kohakuterrarium.terrarium.multi_node.claims import claim_ids

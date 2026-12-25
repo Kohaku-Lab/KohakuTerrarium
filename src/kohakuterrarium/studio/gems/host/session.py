@@ -14,7 +14,7 @@ from kohakuterrarium.errors import (
     SessionNotResumableError,
 )
 from kohakuterrarium.session.files import lasting_path, same_session
-from kohakuterrarium.session.machines import is_of_worker
+from kohakuterrarium.session.machines.holder import is_of_worker
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.target import current_file
 from kohakuterrarium.session.vault.apart.program import is_corruption

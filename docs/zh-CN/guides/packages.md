@@ -151,7 +151,7 @@ creatures:
   - name: researcher
     description: Looks things up and names its sources
     description_i18n:
-      zh-CN: 查资料并附上来源
+      zh-TW: 查資料並附上來源
       de: Schlägt nach und nennt Quellen
 ```
 

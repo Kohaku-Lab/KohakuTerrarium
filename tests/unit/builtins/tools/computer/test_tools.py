@@ -30,7 +30,7 @@ class Access:
     def places(self):
         return (self.place.id,)
 
-    def session(self, place=""):
+    def session(self, place="", programs=None):
         if place not in ("", self.place.id):
             raise PlaceUnavailableError(f"there is no place {place!r} here")
         return self._session

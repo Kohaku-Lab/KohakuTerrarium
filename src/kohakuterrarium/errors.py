@@ -383,6 +383,12 @@ class SessionLockedError(SessionError, ConflictError, RuntimeError):
         self.holder_pid = holder_pid
 
 
+class PluginBlockError(Exception):
+    """Block a tool or sub-agent call and expose the reason as its result."""
+
+    refused = True
+
+
 class ProjectsFileError(KTError, RuntimeError):
     """The saved projects file cannot be read; it is left untouched."""
 

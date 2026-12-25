@@ -60,14 +60,14 @@ WORDS: dict[str, tuple[str, ...]] = {
     "Input should be a valid {wanted}": (
         "這裡應該是 {wanted}",
         "这里应该是 {wanted}",
-        "ここには {wanted}が必要です",
+        "ここには {wanted} が必要です",
         "여기에 필요한 값은 {wanted}",
         "Hier gehört {wanted} hin",
     ),
     "{said}; write for example {example}": (
         "{said}；例如寫成 {example}",
         "{said}；例如写成 {example}",
-        "{said}。例: {example}",
+        "{said}。例：{example}",
         "{said}. 예: {example}",
         "{said}; schreib zum Beispiel {example}",
     ),
