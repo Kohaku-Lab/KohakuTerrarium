@@ -583,6 +583,13 @@ def subagent_total_usage(events: list[dict]) -> dict[str, Any]:
     return total
 
 
+def own_usage(store: SessionStore, agent: str) -> dict[str, Any]:
+    """What a creature used itself, without its sub-agents."""
+    events = Usage.of(store, agent).events
+    own = [event for event in events if not _is_subagent_token_event(event)]
+    return creature_total_usage(own, store.list_turn_rollups(agent))
+
+
 def usage_totals(usage: dict[str, Any]) -> dict[str, Any]:
     """Tokens and cost in the shape of ``totals``."""
     return {

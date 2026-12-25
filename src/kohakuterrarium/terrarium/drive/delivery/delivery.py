@@ -266,11 +266,13 @@ class DriveDispatcher(DeliveryFailureMixin):
             for delivery in await txn.all_deliveries():
                 if delivery.state not in _QUEUED_STATES:
                     continue
+                assignee = delivery.assignee_creature_id
                 if delivery.available_at > now:
-                    self._rest.look_at(delivery.available_at)
+                    self._rest.look_at(delivery.available_at, assignee)
                     continue
+                self._rest.expect(assignee, now)
                 if (
-                    delivery.assignee_creature_id in self._inflight
+                    assignee in self._inflight
                     or len(self._inflight) >= self._config.dispatcher_concurrency
                 ):
                     continue
@@ -278,7 +280,7 @@ class DriveDispatcher(DeliveryFailureMixin):
                 if _held_by_another(assignment, self._owner, now):
                     self._rest.look_at(assignment.lease_expires_at)
                 else:
-                    self._rest.look_when_taken(delivery.assignee_creature_id)
+                    self._rest.look_when_taken(assignee)
 
     async def dispatch_once(self) -> None:
         """Claim due deliveries and dispatch them in deterministic order."""
