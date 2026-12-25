@@ -26,7 +26,7 @@
 import { computed, ref } from "vue"
 
 import { shownIcon, shownKind, shownName } from "@/features/questions/model"
-import { hasRemark } from "@/features/questions/remarks"
+import { isLeftOut } from "@/features/questions/remarks"
 import LeaveOut from "@/features/questions/shown/LeaveOut.vue"
 import { baseName } from "@/features/session/model/workspace/languageOf"
 import { pathEnd } from "@/features/shell/waiting/approval"
@@ -40,7 +40,7 @@ const { t } = useI18n()
 const broken = ref([])
 const pictured = (item) => shownKind(item) === "image" && item.url && !broken.value.includes(item.key)
 const pictures = computed(() => props.items.filter(pictured).length)
-const isOut = (item) => !!props.version && hasRemark(props.version, { place: shownName(item), text: t("question.leaveThisOut") })
+const isOut = (item) => !!props.version && isLeftOut(props.version, shownName(item))
 const folderOf = (path) => pathEnd(path.slice(0, -baseName(path).length).replace(/[\\/]$/, ""), 28)
 </script>
 
