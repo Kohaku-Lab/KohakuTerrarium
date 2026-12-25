@@ -454,11 +454,11 @@ def _saved_lines(
     index = saved_sessions(reach)
     view, locations = session_scope(index, project, user_id=reach.user_id)
     marks = marks_now(index, reach.user_id)
-    only, put_away = Only(since=since), 0
+    only, put_away = Only(since=since), []
     if not search and marks.hidden:
         rows = index.matching(locations=locations, only=only)
         away = out_of_sight(marks.hidden, rows, ())
-        put_away = sum(row["name"] in away for row in rows)
+        put_away = [row for row in rows if row["name"] in away]
         only = replace(only, without=away)
     page = index.list(
         search=search,
@@ -472,7 +472,7 @@ def _saved_lines(
         if row["name"] == own:
             passed = 1
             continue
-        title = cut(row.get("title") or row.get("preview"), 60)
+        title = _title(row)
         about = cut(row.get("summary") or row.get("last_user"))
         if damage := row.get("damage"):
             about = f"{ROWS[damage]}. {about}".rstrip()
@@ -486,10 +486,15 @@ def _saved_lines(
     if (more := page.total - passed - len(lines)) > 0:
         lines.append(f"({more} more; search for words to find them)")
     if put_away:
-        lines.append(
-            f"({put_away} more that the user put away; a search finds them, too)"
-        )
+        named = [f'{row["name"]} "{_title(row)}"' for row in put_away[:LISTED]]
+        rest = len(put_away) - len(named)
+        named += [f"{rest} more, which a search finds"] if rest else []
+        lines.append(f"Hidden from the lists of the user: {', '.join(named)}")
     return lines
+
+
+def _title(row: dict[str, Any]) -> str:
+    return cut(row.get("title") or row.get("preview"), 60)
 
 
 def _catalog() -> str:

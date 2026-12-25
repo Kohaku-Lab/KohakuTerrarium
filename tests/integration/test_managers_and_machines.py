@@ -320,7 +320,8 @@ async def _cleaned_up_here(shop, folder):
     said = await shop.gem("kt_change", action="hide", at=word)
     assert "is hidden" in said, said
     recent = await shop.gem("kt_look", at="recent")
-    assert word not in recent and "1 more that the user put away" in recent, recent
+    listed, _, hidden = recent.partition("Hidden from the lists of the user: ")
+    assert word not in listed and f'{word} "Nights"' in hidden, recent
     await shop.gem("kt_change", action="hide", at=word, args='{"on": false}')
     assert word in await shop.gem("kt_look", at="recent")
 

@@ -43,7 +43,10 @@ async def change(
     name, at = (str(args.get(key) or "").strip() for key in ("action", "at"))
     known = (*ACTIONS, *sorted(OF_THE_WHOLE))
     if name not in known:
-        raise InvalidRequestError(f"No action {name!r}. There are: {', '.join(known)}")
+        raise InvalidRequestError(
+            f"No action {name!r}. There are: {', '.join(known)}. A saved session runs "
+            "again with kt_start or kt_send"
+        )
     if not at:
         raise InvalidRequestError("'at' names the session or creature to change")
     more = args.get("args") or {}

@@ -166,7 +166,7 @@ _WHOLE_KT = """\
                                       the user. What it hands in the user decides, and
                                       your words are kept on its card
     kt-link spawn CONFIG "task"       start a session with a creature: its folder or
-                                      name; --name is the title, --project where it works,
+                                      name; --name is a short title, --project where it works,
                                       --machine the other machine it runs on
     kt-link listen SESSION            hear from it each time; mute ends that
     kt-link allow SESSION/CREATURE    let its waiting tool call run; deny refuses it
@@ -1585,7 +1585,12 @@ def _named_values(words: list[str], schema: dict[str, Any]) -> dict[str, Any]:
 def spawn_cmd(args: argparse.Namespace) -> None:
     task = _text(args, 'The task is missing: kt-link spawn CONFIG "task"')
     if my_place(args.as_name).load().get("whole_kt"):
-        title = args.name or " ".join(task.split())[:60]
+        title = (
+            args.name
+            or " ".join(re.split(r"[。，；！？]|[.,;:!?]\s", task.strip())[0].split())[
+                :60
+            ]
+        )
         values = {"with": args.config, "task": task, "title": title}
         for name in ("project", "machine"):
             if given := getattr(args, name):
