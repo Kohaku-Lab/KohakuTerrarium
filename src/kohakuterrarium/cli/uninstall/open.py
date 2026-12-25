@@ -41,7 +41,7 @@ def _lines() -> list[str]:
     """Each process of this computer: its id, that of its parent, its command line."""
     if sys.platform == "linux":
         return _from_proc()
-    command = ["ps", "-axww", "-o", "pid=,ppid=,args="]
+    command = ["/bin/ps", "-axww", "-o", "pid=,ppid=,args="]
     if sys.platform == "win32":
         system = os.environ.get("SYSTEMROOT", r"C:\Windows")
         program = rf"{system}\System32\WindowsPowerShell\v1.0\powershell.exe"
