@@ -56,8 +56,7 @@ class Item:
 @dataclass(frozen=True)
 class Read:
     """One reading of the list: what waits and which turns ended, and the ids of the
-    sessions. ``unclear`` ones may have questions that were not read, as on a machine that is
-    away; ``asked`` is when a
+    sessions. ``unclear`` ones may have questions that were not read; ``asked`` is when a
     person last asked each for something, and of a Gems its result that rang last."""
 
     items: dict[str, Item]
@@ -154,7 +153,7 @@ def read_items(rows: list[dict[str, Any]], asked: dict[str, str]) -> Read:
                 saved=str(row.get("saved_name") or ""),
             )
         if not row.get("is_live") or row.get("turn") is None:
-            if row.get("is_live") or row.get("is_away"):
+            if row.get("is_live"):
                 unclear.add(row_id)
             if row_id in asked:
                 now[row_id] = asked[row_id]
