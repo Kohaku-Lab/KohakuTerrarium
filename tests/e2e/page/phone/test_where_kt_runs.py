@@ -108,6 +108,7 @@ def test_the_app_leads_to_the_computer_and_back(tmp_path, browser):
         app.part("setup-place").wait_for()
         assert app.part("setup-sources").count() == 0
         app.part("setup-place-computer").tap()
+        # No camera here: the page goes on with the address.
         app.part("to-computer-address").fill(computer.removeprefix("http://"))
         app.part("to-computer-code").fill(code["text"].lower())
         app.part("to-computer-go").tap()
