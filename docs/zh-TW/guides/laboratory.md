@@ -309,7 +309,7 @@ asyncio.run(main())
 如果生物資料夾在主機上，worker 看不到它。有兩個辦法：
 
 1. **共用資料夾**：主機和 worker 掛載同一個網路磁碟，什麼都不用傳。
-2. **`studio.deploy`**：把生物資料夾傳過去：
+2. **`studio.deploy`**：透過 Lab 把生物資料夾傳過去。主機讀遍本機的資料夾、替每個檔案算雜湊，把內容傳到 worker 的 `config://recipe/` 範圍，回傳 worker 上的絕對路徑：
 
 <!-- kt-docs: not run: needs a connected worker -->
 ```python
@@ -323,6 +323,8 @@ target_path = await deploy_creature_to_node(
 )
 info = await service.add_creature(target_path, on_node="worker-gpu-1")
 ```
+
+生物依賴的東西會一起過去：`base_config` 指到的資料夾，以及設定檔提到的檔案，不管在這台電腦的哪裡。已安裝的套件（`@package/...`）不會傳，worker 要自己裝。超過 512 KB 的檔案傳不過去，錯誤訊息會說是哪一個。
 
 改了生物之後要再傳一次：傳過去的檔案放在獨立的資料夾，執行中的生物仍用自己那一份。請一律使用回傳的路徑。
 
