@@ -315,7 +315,7 @@ def test_the_keeper_builds_a_creature(studio):
     # What it changed can be compared, under the new name, and is taken back.
     path = f"/studio/raise/creatures/{studio.name}"
     was = studio.ask("GET", f"{path}/before")
-    assert was["id"] == studio.raising()["before"] != ""
+    assert studio.raising()["before"] == "", "it is the first there is"
     assert (was["config"]["name"], was["config"]["tools"]) == ("new-creature", [])
     assert was["files"] == {"tools/brew.py": {"before": None, "now": BREW}}
     made = studio.folder() / "tools" / "brew.py"

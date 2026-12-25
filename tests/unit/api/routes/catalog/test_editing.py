@@ -70,6 +70,16 @@ async def test_what_is_refused_says_why_and_changes_nothing(shelf, asked, status
     assert after == before
 
 
+async def test_a_config_nobody_can_read_says_where_without_the_folder(shelf):
+    shelf.ws.scaffold_creature("broken", None)
+    config = shelf.root / "creatures" / "broken" / "config.yaml"
+    config.write_text("name: [", encoding="utf-8")
+    answer = await shelf.ask("GET", "/creatures/broken", 400)
+    message = answer["detail"]["message"]
+    assert message.startswith("not valid YAML at line ")
+    assert "config.yaml" not in message and len(answer["said"]) == 5
+
+
 async def test_a_creature_from_its_starter_to_its_removal(shelf):
     ask = shelf.ask
     made = await ask(

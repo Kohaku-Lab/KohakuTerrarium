@@ -1008,7 +1008,8 @@ export default {
   "studio.creature.systemPrompt.modeReplace": "もとのクリーチャーのプロンプトを置き換えます",
 
   "studio.creature.modules.title": "使っているもの",
-  "studio.creature.modules.empty": "まだありません。左の項目をクリックすると追加できます。",
+  "studio.creature.modules.empty":
+    "まだありません。「{add}」の項目をクリックすると、ここに入ります。",
   "studio.creature.modules.remove": "削除",
   "studio.creature.modules.convertOverride": "このクリーチャー用に設定",
   "studio.creature.modules.inheritedFrom": "もとになったクリーチャーから受け継いだものです",

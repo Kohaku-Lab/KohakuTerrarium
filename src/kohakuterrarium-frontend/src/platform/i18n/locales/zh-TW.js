@@ -829,7 +829,7 @@ export default {
   "studio.creature.systemPrompt.modeReplace": "取代原本生物的提示詞",
 
   "studio.creature.modules.title": "它用的東西",
-  "studio.creature.modules.empty": "還沒有。點左邊的項目就能加入。",
+  "studio.creature.modules.empty": "還沒有。點「{add}」下面的項目，就會放到這裡。",
   "studio.creature.modules.remove": "移除",
   "studio.creature.modules.convertOverride": "為這隻生物單獨設定",
   "studio.creature.modules.inheritedFrom": "來自它所依據的生物",
