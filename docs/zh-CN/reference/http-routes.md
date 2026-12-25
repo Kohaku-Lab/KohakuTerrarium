@@ -251,6 +251,7 @@ tags:
 | `GET /api/gems` |  |  |
 | `POST /api/gems` |  | `{name, creature, model, look, purpose, looks_after, settings, page_zone}` |
 | `GET /api/gems/options` |  |  |
+| `GET /api/gems/options/month` | By rhythm, about what a month uses: tokens, and money where it is paid by use. | `?model, gem` |
 | `DELETE /api/gems/{gem_id}` |  |  |
 | `GET /api/gems/{gem_id}` |  |  |
 | `PATCH /api/gems/{gem_id}` |  | `{name, creature, model, look, purpose, looks_after, settings}` |
