@@ -25,8 +25,8 @@ normalize_session_stem = deferred(
     "kohakuterrarium.session.files:normalize_session_stem"
 )
 
-# what ktui uses of kohakutui: names, and parameters of ``App``
-REQUIRED = ("Matrix", "Frame", "Heatmap", "App.open_url", "App(report_keys)")
+# what ktui uses of kohakutui: names, and parameters
+REQUIRED = ("Area", "App.area", "Command(label)", "Hints(keep)", "Tree(label_min)")
 
 
 def _has(module: ModuleType, name: str) -> bool:

@@ -7,8 +7,7 @@ from kohakutui.ui import Button, Cell, Columns, Divider, Frame, Stack, Tabs, Tex
 from kohakuterrarium.builtins.kt_ui.expr import ExprError, evaluate
 from kohakuterrarium.builtins.kt_ui.salvage import LEFT_OUT
 from kohakuterrarium.terminal.ktui.ui.links import ICONS
-from kohakuterrarium.terminal.ktui.ui.mount import REPEATED, mount, mount_children
-from kohakuterrarium.terminal.ktui.ui.slot import Slot
+from kohakuterrarium.terminal.ktui.ui.mount import Box, REPEATED, mount, mount_children
 from kohakuterrarium.terminal.ktui.ui.values import (
     day,
     flag,
@@ -28,7 +27,7 @@ def _gap(node: dict) -> int:
     return 1 if node.get("gap", "md") in ("md", "lg") else 0
 
 
-def _stack(parent: Slot, node: dict, scope: dict) -> None:
+def _stack(parent: Box, node: dict, scope: dict) -> None:
     if node.get("direction") != "row":
         mount_children(parent, node, scope, _gap(node))
         return
@@ -37,14 +36,14 @@ def _stack(parent: Slot, node: dict, scope: dict) -> None:
         mount(row, child, scope)
 
 
-def _grid(parent: Slot, node: dict, scope: dict) -> None:
+def _grid(parent: Box, node: dict, scope: dict) -> None:
     count = number(node.get("columns", 2), scope)
     row = parent.add(Columns(count=int(count) if count and count >= 1 else 2, gap=3))
     for child in node.get("children") or []:
         mount(row, child, scope)
 
 
-def _card(parent: Slot, node: dict, scope: dict) -> None:
+def _card(parent: Box, node: dict, scope: dict) -> None:
     tone = tone_of(node)
     box = parent.add(Frame(bar=True, tone=tone) if tone else Stack(gap=0))
     title = [*rich(text(node.get("title"), scope), bold=True)]
@@ -58,7 +57,7 @@ def _card(parent: Slot, node: dict, scope: dict) -> None:
     mount_children(box, node, scope, 0)
 
 
-def _section(parent: Slot, node: dict, scope: dict) -> None:
+def _section(parent: Box, node: dict, scope: dict) -> None:
     box = parent.add(Stack(gap=0))
     title = text(node.get("title"), scope)
     if title:
@@ -66,7 +65,7 @@ def _section(parent: Slot, node: dict, scope: dict) -> None:
     mount_children(box, node, scope, 0)
 
 
-def _tabs(parent: Slot, node: dict, scope: dict) -> None:
+def _tabs(parent: Box, node: dict, scope: dict) -> None:
     tabs = [t for t in node.get("children") or [] if isinstance(t, dict)]
     ui = parent.ui
     if ui is None or ui.over:
@@ -81,12 +80,12 @@ def _tabs(parent: Slot, node: dict, scope: dict) -> None:
             active=ui.remembered(key, 0),
         )
     )
-    ui.on_change(drawn.node, lambda at: ui.remember(key, at), "tabs")
+    ui.on_change(drawn.spec, key, lambda at: ui.remember(key, at), "tabs")
     for tab in tabs:
         mount_children(drawn, tab, scope, 1)
 
 
-def _accordion(parent: Slot, node: dict, scope: dict) -> None:
+def _accordion(parent: Box, node: dict, scope: dict) -> None:
     ui = parent.ui
     title = text(node.get("title"), scope)
     if node.get("date"):
@@ -104,14 +103,14 @@ def _accordion(parent: Slot, node: dict, scope: dict) -> None:
         label = f"{'▾' if opened else '▸'} {title}"
         tone = "muted" if ui.line else "text"
         head = box.add(Button(segments=[label], separator=" ", tone=tone))
-        ui.on_select(head.node, lambda _: ui.remember(key, not opened, draw=True))
+        ui.on_select(head.spec, key, lambda _: ui.remember(key, not opened, draw=True))
         if not opened:
             return
     # a cell without a mark: its content is indented
     mount_children(box.add(Cell(role="system", icon=" ")), node, scope, 0)
 
 
-def _each(parent: Slot, node: dict, scope: dict) -> None:
+def _each(parent: Box, node: dict, scope: dict) -> None:
     try:
         entries: Any = evaluate(node.get("items", "[]"), scope)
     except ExprError:

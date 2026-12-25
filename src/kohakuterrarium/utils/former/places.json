@@ -277,9 +277,6 @@
       "MAX_EACH": "terminal.ktui.ui.layout",
       "mount": "terminal.ktui.ui.mount"
     },
-    "builtins.ktui.ui_slot": {
-      "Slot": "terminal.ktui.ui.slot"
-    },
     "builtins.tools.app.documents": {
       "digest": "session.state_sync.values"
     },

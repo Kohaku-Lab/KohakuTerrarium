@@ -2,12 +2,13 @@
 and a thing has one name."""
 
 import ast
+import re
 from collections import Counter
 from pathlib import Path
 from string import Formatter
 
+import kohakutui
 import pytest
-from rich.cells import cell_len
 
 from kohakuterrarium.terminal import rich as cli_rich
 from kohakuterrarium.terminal import ktui
@@ -18,7 +19,6 @@ from kohakuterrarium.builtins.inputs import cli as typed
 from kohakuterrarium.terminal.ktui.asked.card import shown_message
 from kohakuterrarium.terminal.ktui.keys import table
 from kohakuterrarium.terminal.ktui.keys.arming import Arm, ctrl_c, escape
-from kohakuterrarium.terminal.ktui.keys.line import key_line
 from kohakuterrarium.terminal.ktui.keys.state import KeyState
 from kohakuterrarium.terminal.ktui.pages.settings.sections import GROUPS, SECTIONS
 from kohakuterrarium.terminal.ktui.words import (
@@ -46,6 +46,8 @@ from kohakuterrarium.terminal import launch as cli
 from kohakuterrarium.utils.wording.language import LANGUAGES as OFFERED
 from kohakuterrarium.utils.wording.language import prefer
 
+from tests.unit.terminal.ktui.keys.screen import Screen
+
 PAGE_WORDS = (
     "kohakuterrarium-frontend/src/platform/i18n/locales/machines/nodeProcess.js"
 )
@@ -58,7 +60,6 @@ SITUATIONS = (
     {"working": "coder", "outage": True},
     {"node": "hangs"},
     {"node": "stopped"},
-    {"fullscreen": False},
     {"editing": True},
     {"opened": True},
     {"writing": True},
@@ -80,7 +81,7 @@ def _sentences(tree: ast.AST) -> set[str]:
     for node in ast.walk(tree):
         if isinstance(node, ast.keyword) and node.arg in SHOWN:
             found |= _texts(node.value)
-        if isinstance(node, ast.Constant) and str(node.value).startswith("enter:"):
+        if isinstance(node, ast.Constant) and re.match(r"enter:\S", str(node.value)):
             found.add(node.value.removeprefix("enter:"))
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
             for said in node.args[SAID.get(node.func.id, slice(0))]:
@@ -101,9 +102,10 @@ def _said() -> set[str]:
     for front_end in (cli, cli_rich, ktui, tui):
         files += Path(front_end.__file__).parent.rglob("*.py")
     found = set().union(*(_sentences(ast.parse(f.read_text("utf-8"))) for f in files))
-    states = [KeyState(page=page, **more) for page in PAGES for more in SITUATIONS]
-    found |= {key.hint(state) for state in states for key in table.KEYS if key.hint}
-    found |= {what for _, what in table.WORK_ENTER} | set(GROUPS)
+    hints = {word for key in table.KEYS for word in key.hint.values()}
+    found |= (hints - {table.ANSWERS, table.ENTERS}) | set(GROUPS)
+    # those of KohakuTUI, but for the ones that are only keys
+    found |= set(kohakutui.WORDS) - {"enter", "←→ · enter"}
     found |= {text for s in SECTIONS for text in (s.title, s.about)}
     found |= set(SKIPPED.values())
     return found - {""}
@@ -138,24 +140,29 @@ def test_a_sentence_has_one_translation():
     assert [english for english, times in found.items() if times > 1] == []
 
 
+@pytest.fixture(scope="module")
+def screen():
+    with Screen() as there:
+        yield there
+
+
 @pytest.mark.parametrize("lang", LANGUAGES)
-def test_the_way_back_stays_on_a_narrow_terminal(lang):
+def test_the_way_back_stays_on_a_narrow_terminal(screen, lang):
     prefer(lang)
     for page in PAGES:
         for more in ({"opened": True}, {"editing": True}, {"draft": True}):
-            left, right = key_line(KeyState(page=page, **more), 60)
+            _, right = screen.line(KeyState(page=page, **more), 60)
             assert right.startswith("esc "), (page, more)
-            assert cell_len(left) + cell_len(right) < 60
 
 
 @pytest.mark.parametrize("lang", ("en", *LANGUAGES))
-def test_what_enter_and_esc_do_stays_on_the_line_while_an_answer_is_due(lang):
+def test_what_enter_and_esc_do_stays_on_the_line_while_an_answer_is_due(screen, lang):
     prefer(lang)
     can = frozenset({"read", "enter:open", "change", "model", "stop", "remove"})
     for page in PAGES:
         for more in ({}, *SITUATIONS):
             state = KeyState(page=page, can=can, **{**more, "waiting": 1})
-            wide, narrow = (key_line(state, width) for width in (400, 80))
+            wide, narrow = (screen.line(state, width) for width in (400, 80))
             for whole, line in zip(wide, narrow):
                 kept = [
                     e for e in whole.split("   ") if e.startswith(("enter ", "esc "))

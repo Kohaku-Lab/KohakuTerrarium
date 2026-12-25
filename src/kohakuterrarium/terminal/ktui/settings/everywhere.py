@@ -17,7 +17,7 @@ from kohakuterrarium.studio.identity.ui_prefs import (
     set_everywhere,
     ui_prefs_path,
 )
-from kohakuterrarium.terminal.ktui.frame.ground import AUTO
+from kohakuterrarium.terminal.ktui.frame.look import AUTO
 from kohakuterrarium.terminal.ktui.frame.look import paint
 from kohakuterrarium.terminal.ktui.remote.errors import RemoteError
 from kohakuterrarium.utils.file.look import stat_of

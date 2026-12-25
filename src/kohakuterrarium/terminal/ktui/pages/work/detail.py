@@ -166,7 +166,7 @@ class Media(Detail):
     def __init__(self, shell: "KtuiShell", art: tuple[str, str, str], place: Any):
         super().__init__(shell)
         kind, url, name = art
-        width = shell.size[0] - shell.chrome.pages.beside(shell.size[0]) - 6
+        width = shell.chrome.columns() - 6
         self.doc.add(
             image_cell(url, name, width=max(20, min(width, 96)), place=place)
             if kind == "image"

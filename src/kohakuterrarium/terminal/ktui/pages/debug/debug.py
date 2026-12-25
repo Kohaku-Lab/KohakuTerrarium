@@ -18,7 +18,6 @@ from rich.cells import cell_len, set_cell_size
 
 from kohakuterrarium.terminal.ktui.format import one_line
 from kohakuterrarium.terminal.ktui.frame.look import FRAME
-from kohakuterrarium.terminal.ktui.frame.widths import record_columns
 from kohakuterrarium.terminal.ktui.keys.stack import DETAIL, MAIN, Place
 from kohakuterrarium.terminal.ktui.logs.logtail import LogTail
 from kohakuterrarium.terminal.ktui.pages.debug.records import (
@@ -66,7 +65,7 @@ class DebugPage:
         self.shell = shell
         self.logs = logs
         views = TabStrip(tabs=_tabs(), active=0, look="page", background=FRAME)
-        self.frame = ListDetail(shell, record_columns, views)
+        self.frame = ListDetail(shell, DEBUG, views)
         self.view = LOGS
         self.target = ""
         # the record each view is on; none: the newest, also when newer ones come

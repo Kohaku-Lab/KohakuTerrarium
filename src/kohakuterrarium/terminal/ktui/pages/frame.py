@@ -1,26 +1,20 @@
-"""A page's frame: a list on the left and what it is on on the right. In a narrow terminal one
-of them is shown at a time.
+"""A page's frame: a list, and beside it what it is on. A narrow terminal shows one of them at
+a time.
 """
 
-from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
-from kohakutui.ui import Cell, Component, Node, Pane, Text, Tree
+from kohakutui.ui import Component, Node, Text, Tree
 
+from kohakuterrarium.terminal.ktui.frame.areas import VIEWS, is_narrow
 from kohakuterrarium.terminal.ktui.frame.look import FRAME
-from kohakuterrarium.terminal.ktui.frame.widths import is_narrow, list_columns
-from kohakuterrarium.terminal.ktui.palette.entry import Entry, row
+from kohakuterrarium.terminal.ktui.palette.entry import MIN_NAME, Entry, row
 from kohakuterrarium.terminal.ktui.words import say
 
 if TYPE_CHECKING:
     from kohakuterrarium.terminal.ktui.shell.shell import KtuiShell
 
 HEAD = "head:"
-# the tab strip above and the key line below a list; in the conversation's place also the
-# blank line over the key line
-AROUND, AROUND_NARROW = 2, 3
-# a head and the blank line below it
-HEAD_ROWS = 2
 
 
 class ListDetail:
@@ -30,28 +24,27 @@ class ListDetail:
     def __init__(
         self,
         shell: "KtuiShell",
-        columns: Callable[[int], int] = list_columns,
+        page: str,
         head: Component | None = None,
+        least: int = MIN_NAME,
     ):
-        """``columns``: the list's, of the terminal's. ``head``: drawn above the list."""
+        """``head``: drawn above the list. ``least``: what of a name stays in a short row."""
         self.shell = shell
-        self._columns, self._head = columns, head
-        self._heads: list[Node] = []
+        self.page = page
+        self._head, self._least = head, least
         self._said_head: dict = {}
         self.shown = False
         # narrow: the detail is what is shown
         self.inside = False
-        self._pane: Node | None = None
-        self._in_pane: Node | None = None
-        self._list_doc: Node | None = None
-        self._in_doc: Node | None = None
+        self._tree: Node | None = None
+        self._above: Node | None = None
         self._detail: Node | None = None
         # under the detail: what it is about, always in sight
         self._facts: Node | None = None
         self._said = ""
         self._drawn: tuple = ()
-
-    # -- geometry -------------------------------------------------------
+        # which row of the list it is on
+        self._row = 0
 
     @property
     def narrow(self) -> bool:
@@ -62,89 +55,68 @@ class ListDetail:
         """The detail is on screen."""
         return self.shown and (self.inside or not self.narrow)
 
-    def width(self) -> int:
-        """The cells of a row."""
-        columns = self.shell.size[0]
-        return columns - 4 if self.narrow else self._columns(columns) - 2
-
     # -- showing --------------------------------------------------------
 
-    def beside(self, columns: int) -> int:
-        """The columns the list takes from everything else: its divider, and a column of air."""
-        return 0 if is_narrow(columns) else self._columns(columns) + 2
-
     def show(self, inside: bool) -> None:
-        self._build()
         self.shown, self.inside, self._drawn = True, inside, ()
-        self._pane.update(hidden=self.narrow, width=self._columns(self.shell.size[0]))
-        if not self.reading:
-            self.shell.app.show_document(self._list_doc)
+        self._build()
+        background = None if self.narrow else FRAME
+        for name in (self.page, *([VIEWS] if self._above is not None else [])):
+            self.shell.app.area(name).update(background=background)
+        self.shell.chrome.lay_out()
         self.focus()
 
     def hide(self) -> None:
         self.shown = False
         self.detail(None)
         self.facts("")
-        if self._pane is not None:
-            self._pane.update(hidden=True)
 
     def focus(self) -> None:
-        tree = self._in_doc if self.narrow else self._in_pane
-        if tree is not None:
-            tree.focus()
+        if self._tree is not None:
+            self._tree.focus()
 
     def _build(self) -> None:
-        if self._pane is not None:
+        if self._tree is not None:
             return
         app = self.shell.app
-        self._pane = app.panels.add(
-            Pane(side="left", min=30, width=40, background=FRAME)
-        )
-        self._list_doc = app.add_document()
+        self._tree = app.area(self.page).add(Tree(items=[], label_min=self._least))
         if self._head is not None:
-            self._heads = [n.add(self._head) for n in (self._pane, self._list_doc)]
-        self._in_pane = self._pane.add(Tree(items=[]))
-        self._in_doc = self._list_doc.add(Cell(role="output")).add(Tree(items=[]))
+            self._above = app.area(VIEWS).add(self._head)
         self._facts = app.live.add(Text("", tone="muted"))
         self._facts.update(hidden=True)
 
     def is_list(self, node_id: int) -> bool:
-        return any(
-            t is not None and t.id == node_id for t in (self._in_pane, self._in_doc)
-        )
+        return self._tree is not None and self._tree.id == node_id
 
     def is_head(self, node_id: int) -> bool:
-        return any(n.id == node_id for n in self._heads)
+        return self._above is not None and self._above.id == node_id
 
     # -- content --------------------------------------------------------
 
     def head(self, **props: Any) -> None:
         """Changes what is drawn above the list."""
-        if props != self._said_head:
+        if self._above is not None and props != self._said_head:
             self._said_head = props
-            for node in self._heads:
-                node.update(**props)
+            self._above.update(**props)
 
     def rows(self, groups: list[tuple[str, list[Entry]]], at: str) -> None:
         """Draws the list, on the entry whose action is ``at``."""
-        width = self.width()
         items: list[dict] = []
         for title, entries in groups:
             items.append({"label": say(title), "value": HEAD + title, "tone": "faint"})
             for e in entries:
-                item = row(e, e.action, width, chosen=e.action == at)
+                item = row(e, e.action, chosen=e.action == at)
                 if e.action == at:
                     # its background may have the tone's own colour
                     item["tone"] = None
                 items.append(item)
-        around = AROUND_NARROW if self.narrow else AROUND
-        around += HEAD_ROWS if self._head is not None else 0
-        height = max(3, self.shell.size[1] - around)
-        drawn = (items, at, height, self.narrow)
-        if drawn != self._drawn:
-            self._drawn = drawn
-            tree = self._in_doc if self.narrow else self._in_pane
-            tree.update(items=items, selected=at, height=height)
+        if (items, at) != self._drawn:
+            row_at = next((i for i, item in enumerate(items) if item["value"] == at), 0)
+            moved = not self._drawn or self._row != row_at
+            self._drawn, self._row = (items, at), row_at
+            self._tree.update(items=items, selected=at)
+            if moved:
+                self._tree.reveal()
 
     def detail(self, doc: Node | None, top: bool = True) -> None:
         """Shows ``doc`` in place of the last detail, which is given up."""

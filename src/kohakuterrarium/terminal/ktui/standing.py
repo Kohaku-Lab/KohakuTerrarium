@@ -1,6 +1,5 @@
 """What stands over the creatures of a session: guards that fail, parts left out."""
 
-import time
 from typing import TYPE_CHECKING, Any
 
 from kohakutui.ui import Confirm
@@ -19,7 +18,7 @@ from kohakuterrarium.builtins.command_words.standing import (
 from kohakuterrarium.core.agent.notes.standing import standing_of
 from kohakuterrarium.core.config.foreign.left_out import parts_to_allow
 from kohakuterrarium.session.own.parts import vouch
-from kohakuterrarium.terminal.ktui.notices import KEYED, UNTIL_REPLACED, tell_about
+from kohakuterrarium.terminal.ktui.notices import UNTIL_REPLACED, tell_about
 from kohakuterrarium.terminal.ktui.words import reason_of, say
 from kohakuterrarium.utils.limits import limits_of
 from kohakuterrarium.utils.logging import get_logger
@@ -33,8 +32,6 @@ COMMAND = "/parts"
 _PARTS = "left out"
 # How many parts the notice names.
 _NAMED = 3
-# How long a notice stays with an engine that cannot keep one.
-_STAYS = 10.0
 # How long the server may take to load a session again, in seconds.
 _LOADING = 600
 
@@ -44,8 +41,8 @@ class Standing:
 
     def __init__(self, shell: "KtuiShell") -> None:
         self._shell = shell
-        # what stands there: its text and since when
-        self._shown: dict[str, tuple[str, float]] = {}
+        # the text of what stands there
+        self._shown: dict[str, str] = {}
 
     def look(self) -> None:
         """Say what is new, and take away what is over."""
@@ -60,11 +57,9 @@ class Standing:
         if left_out := self._left_out():
             wanted[_PARTS] = left_out, "warning"
         self._take_away([about for about in self._shown if about not in wanted])
-        now = time.monotonic()
         for about, (text, level) in wanted.items():
-            said, since = self._shown.get(about, ("", now))
-            if text != said or not KEYED and now - since >= _STAYS:
-                self._shown[about] = text, now
+            if text != self._shown.get(about):
+                self._shown[about] = text
                 tell_about(self._shell.app, about, text, level, UNTIL_REPLACED)
 
     def _take_away(self, over: list[str]) -> None:
@@ -72,10 +67,8 @@ class Standing:
             del self._shown[about]
             if about.startswith("guard") and not about.endswith(", help"):
                 text, stays = say("Calls go through again."), 3.0
-            elif KEYED:
-                text, stays = " ", 0.1
             else:
-                continue
+                text, stays = " ", 0.1
             tell_about(self._shell.app, about, text, "info", stays)
 
     def _left_out(self) -> str:

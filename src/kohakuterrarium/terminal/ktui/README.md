@@ -35,9 +35,8 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `pages/sections.py` | `Sections`: titled lists of facts |
 | `pages/pages.py` | `Pages`: Graph, Work, Debug and Settings, each a document shown where the chat is |
 | `pages/frame.py` | `ListDetail`: a page's list beside what it is on; below 100 columns one of them at a time |
-| `frame/ground.py` | What the terminal is asked before the UI takes it: its background, which the theme `auto` follows, and whether it draws lines two columns wide |
+| `frame/areas.py` | Where everything stands in full screen: a layout for each page by the columns of the terminal; the only place that knows the limits |
 | `frame/look.py` | Where the theme's layers are used; violet behind something means it has the keys |
-| `frame/widths.py` | Which widths have room for what; the only place that knows the limits |
 | `pages/graph/` | The Graph page (`graph`): who is on which channel (`team`) as a matrix (`picture`) and in words (`facts`), its changes and their undo (`edits`), what is asked before a creature is added, its machine included (`adding`), how far a creature's team may grow (`growth`), letting a creature become two and taking the second one back (`budding`) |
 | `pages/work/` | The Work page (`work`): its list (`items`), what is shown of an entry (`detail`, `output`, `goals`, `memory`) |
 | `pages/debug/` | The Debug page (`debug`): logs (and an attached local server's log), events, prompt and trace as lists of records (`records`), the one the list is on in full beside it |
@@ -63,7 +62,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `shell/user_command.py` | `UserCommand`: a `!` command, here or where the session is: runs until it ends or is stopped, is a job of the creature meanwhile, keeps the newest part of its output |
 | `view/commands.py` | `CommandCells`: the cells of `!` commands; inline, one that still runs is closed when something follows it |
 | `plain.py` | `Plain`: terminal output without escape sequences |
-| `keys/` | `table.py` every key, `line.py` the last line, `stack.py` the way back, `arming.py` esc and ctrl+c, `driver.py` the shell's side of them |
+| `keys/` | `table.py` every key and what the last line says of it, as commands for KohakuTUI; `state.py` what is open, typed and waiting, `stack.py` the way back, `arming.py` esc and ctrl+c, `driver.py` the shell's side of them |
 | `shell/node_row.py` | `NodeRow`: what `OwnNode` says, over the input |
 | `shell/attention.py` | `Attention` (the terminal title with what waits, the bell of a question, a notification while the window is away) |
 | `view/calls/tool_bodies.py` | File edits as diffs, images in tool results, files a creature gave with a way to open each |
@@ -94,15 +93,14 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `logs/logtail.py` | `LogTail`: while ktui runs, `print`, stderr, Python warnings and log records (KT's from INFO, other packages' from WARNING) go to the Logs tab and `/logs` instead of over the UI |
 | `view/inbound.py` | `InboundCells`: messages of other creatures, those taken together as one cell that opens, and what still waits (live region) |
 | `view/notices.py` | `NoticeCells`: notices, errors, cards, the older-turns mark, pictures / videos / sounds, compaction and progress rows |
-| `notices.py` | `tell_about`: a notice above the input that takes the place of the last one about the same (the connection, an edit); below it with an engine that knows no keys |
+| `notices.py` | `tell_about`: a notice above the input that takes the place of the last one about the same (the connection, an edit) |
 | `view/transcript.py` | `Transcript`: a conversation's document; knows what scrollback lacks and keeps its recent part when it is shown inline |
 | `view/times.py` | `TimeLines`: the time before a message after a pause, and how long a turn took |
 | `view/subagents.py` | `SubagentCells`: foreground sub-agents as ◆ cells with their tool calls nested (mixed into the view) |
 | `ui/reply.py` | `ReplyStream`: a streamed reply cut into Markdown and `<ui>` blocks (`kt_ui.markup.split_message`); lines that may open a block are held back until decided |
 | `ui/block.py` | `BlockView`: one `<ui>` block or tool widget: state, `let` values, redraws, live → frozen, where state is saved (inline state or the widget service) |
-| `ui/slot.py` | `Slot`: redraws a block onto the nodes of the previous pass, so focus and scroll survive a state change; only props and data that changed are sent |
 | `ui/components.py` | The terminal form of every kt.ui component, put together from the modules below |
-| `ui/mount.py` | `mount` draws a spec node with its handler, `mount_children` a container's; inputs, badges and the like stand together without blank rows |
+| `ui/mount.py` | `Box`, what handlers add to; `mount` draws a spec node with its handler, `mount_children` a container's; inputs, badges and the like stand together without blank rows |
 | `ui/layout.py` | Stacks, grids, cards, sections, tabs, accordions, `each` |
 | `ui/content.py` | Text, figures, steps, lists, callouts, code, pictures, comparisons |
 | `ui/table.py` | Tables the reader sorts and filters, and trees |
