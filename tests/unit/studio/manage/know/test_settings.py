@@ -65,6 +65,7 @@ TOLD_ROWS = {
     "lesson.": "lessons",
     "looks.shown": "pictures",
     "people.": "people",
+    "phonePrograms.title": "version",
     "remote.agents.": "agents",
     "remote.ask.waits": "devices",
     "remote.pages.": "public-requests",
