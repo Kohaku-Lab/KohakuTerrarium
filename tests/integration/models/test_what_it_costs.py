@@ -308,6 +308,13 @@ async def test_a_team_shares_the_limit_of_the_one_that_spawned_it(
         assert len(bill.calls) == 4
         assert (await eva.agent.run("and now?")).ok
 
+        # Nor is a bud a way past it, though the user made it and it began at zero.
+        bud = await engine.bud(ann, name="bud")
+        assert paid_usd(await bud.agent.whole_cost()) == 0
+        await bud.agent.run("and now?")
+        assert len(bill.calls) == 5
+        await engine.remove_creature(bud.creature_id)
+
         # What is removed was paid all the same.
         await engine.remove_creature(cid.creature_id)
         team = {n: paid_usd(c) for n, c in await ann.agent.team_money.costs()}

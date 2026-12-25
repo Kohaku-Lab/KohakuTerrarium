@@ -36,7 +36,6 @@ concerns stay at the top level.
 | `output_wiring.py`    | Turn-end event delivery between creatures through configured wiring                                      |
 | `budget.py`           | Shared budget primitives for agent / sub-agent loops                                                     |
 | `token_ledger.py`     | Per-agent running token totals, context fill and window                                                  |
-| `money_limit.py`      | What a money limit says, and the protocol by which an agent asks for the money of its team               |
 | `jobs/child_costs.py`      | What the sub-agents and helpers of a creature cost, by job                                               |
 | `metrics_hook.py`     | Process-wide metrics observation hook                                                                    |
 | `constants.py`        | Framework magic numbers (truncation limits, status preview lengths)                                      |

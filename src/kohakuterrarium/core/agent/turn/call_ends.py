@@ -2,7 +2,7 @@
 
 from collections.abc import Iterable
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Protocol
 
 from kohakuterrarium.core.events import (
     EventType,
@@ -11,7 +11,6 @@ from kohakuterrarium.core.events import (
 )
 from kohakuterrarium.core.jobs.ending import Ending
 from kohakuterrarium.core.jobs.label import make_job_label
-from kohakuterrarium.core.money_limit import TeamMoney
 from kohakuterrarium.core.recovery.budget import tell_note
 from kohakuterrarium.core.recovery.outage import go_on_event
 from kohakuterrarium.core.tools.results import call_end
@@ -25,6 +24,25 @@ _MORE_TEXT = (
     "beyond it. Pick up where you left off, and answer what was said meanwhile.]"
 )
 _MORE_SHOWN = "You allowed more. The creature goes on."
+
+
+class TeamMoney(Protocol):
+    """The creatures below one creature and the limits above it; ``Agent.team_money``."""
+
+    async def costs(self) -> list[tuple[str, dict[str, float]]]:
+        """The name of each creature below it and what it cost, as in ``llm.cost``."""
+
+    async def stopped(self) -> StopTurn | None:
+        """The end of its turn when a limit above it is reached."""
+
+    def allow_above(self) -> bool:
+        """Raise the limit above that holds it; whether one does."""
+
+    def held_by(self) -> str:
+        """The name of the creature above whose limit ended its last turn, else empty."""
+
+    def release(self) -> bool:
+        """Have those below go on that its limit held; whether it held any."""
 
 
 class AgentCallEndsMixin:

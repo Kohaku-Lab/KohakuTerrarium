@@ -134,8 +134,9 @@ paid, one for each creature at work, so the amount can be a little above it. Cre
 the others spent every few seconds; while the machines do not reach each other, they count with what they last heard, and
 stop with the next request once they do again.
 
-A creature that you add yourself has a count of its own, and in a forked session every count begins at zero. A limit for everything is set at the provider, for example a
-monthly limit on the key.
+A creature that you add yourself has a count of its own, and in a forked session every count begins at zero. A
+[bud](become-two.md) begins at zero too, and what it costs also counts for the limit of its original while both are in
+the session. A limit for everything is set at the provider, for example a monthly limit on the key.
 
 ## See also
 

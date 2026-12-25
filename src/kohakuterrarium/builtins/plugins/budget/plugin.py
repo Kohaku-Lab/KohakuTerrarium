@@ -12,12 +12,14 @@ from typing import Any
 from kohakuterrarium.builtins.plugins.budget.command import MoreCommand
 from kohakuterrarium.builtins.plugins.budget.money import (
     default_uncounted,
+    next_step,
+    reached,
+    who_spent,
     without_price,
 )
-from kohakuterrarium.core.budget import AlarmState, BudgetAxis, BudgetSet
+from kohakuterrarium.core.budget import AlarmState, BudgetAxis, BudgetSet, dollars
 from kohakuterrarium.core.conversation.file_note import MONEY_NOT_COUNTED
 from kohakuterrarium.core.conversation.slips import beside_newest
-from kohakuterrarium.core.money_limit import dollars, next_step, reached, who_spent
 from kohakuterrarium.llm.cost import add_cost, no_cost, paid_usd
 from kohakuterrarium.modules.plugin.base import (
     BasePlugin,
