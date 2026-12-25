@@ -3,13 +3,13 @@
 import asyncio
 import errno
 import threading
-import time
 from pathlib import Path
 
 import pytest
 
 from kohakuterrarium.errors import WorkspaceFileError
 from kohakuterrarium.studio.attach.workspace import files as wf
+from kohakuterrarium.utils.file import atomic
 from tests.helpers.fake_drives import FakeDrives
 from tests.helpers.links import link_folder
 from tests.helpers.loop_witness import LoopWitness
@@ -113,7 +113,7 @@ async def test_what_cannot_be_done_has_a_reason_and_changes_nothing(folder, act,
     "step, act",
     [
         ("open", lambda at: wf.read_file(f"{at}/x.txt")),
-        ("write_bytes", lambda at: wf.write_file(f"{at}/x.txt", "new")),
+        ("open", lambda at: wf.write_file(f"{at}/x.txt", "new")),
         ("rename", lambda at: wf.rename_file(f"{at}/x.txt", f"{at}/y.txt")),
         ("unlink", lambda at: wf.delete_file(f"{at}/x.txt")),
         ("mkdir", lambda at: wf.make_directory(f"{at}/newd")),
@@ -124,7 +124,7 @@ async def test_what_the_system_refuses(folder, monkeypatch, step, act, error, co
         raise error
 
     monkeypatch.setattr(Path, step, refuse)
-    monkeypatch.setattr(time, "sleep", lambda _seconds: None)
+    monkeypatch.setattr(atomic, "PATIENCE_SECONDS", 0)
     assert await _refused(act(folder)) == code
 
 
