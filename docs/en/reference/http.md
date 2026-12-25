@@ -271,13 +271,15 @@ do it; with accounts it takes the admin role or the admin token. `lang` is `en`,
 | `POST /api/setup/code` | Hand over the code a sign-in page showed: `{attempt, code}`. |
 | `POST /api/setup/approvals` | Whether creatures ask before they change something: `{choice}` is `ask` or `free`. `free` also holds for running creatures. |
 | `POST /api/setup/start` | Prepare the first creature: `{choice}` is `ready` or `own`; without it, the creature that setup connected. Returns `{creature, folder, message}`. |
-| `GET /api/setup/offers` | `{offers}`: the packages KT recommends that are missing here, are of use on this host and were not put away by this user, each `{package, kind, state, title, detail, button, ...}`. `kind` is `starter` or `program`; `state` is `missing`, or `ready` when the package came with KT. |
+| `GET /api/setup/offers` | `{offers}`: the packages KT recommends that are missing here, are of use on this host and were not put away by this user, each `{package, program, kind, state, title, detail, button, ...}`. `kind` is `starter` or `program`, and `program` then its id in `/api/programs`; `state` is `missing`, or `ready` when the package came with KT. |
 | `POST /api/setup/offers/{package}` | Install one of them: `{offer, problem}`, one of the two null. |
 | `DELETE /api/setup/offers/{package}` | Do not mention it to this user again. |
 | `GET /api/setup/tutorial` | The practice session and the current lesson: `{available, session_id, creature_id, demo, lesson, after, texts}`. |
 | `POST /api/setup/tutorial` | One step of the tutorial: `{action, demo?, lesson?}`. `start` opens a practice session, `act` carries out the step of the lesson, `done` marks `lesson`, `next` goes on, `leave` ends it (its session is ended when the next one is started, `put_away` in the answer of that start, and does not come back after a restart; it stays in History), `remove` deletes the practice folder. Returns the same view; after `act`, `todo` is `{session_id, send, open, card}`: the message to send to the creature, or what to show, with `card` as `{title, lines}`. |
 | `POST /api/setup/answered` | The first question was answered. |
 | `POST /api/setup/dismiss`, `POST /api/setup/reopen` | Stop or start offering setup. |
+| `GET /api/programs` | Claude Code, Codex and Antigravity as creatures, each `{id, name, detail, about, usable, asks_sign_in, installs, package, page, command, terms, button}`: whether it is on the machine and signed in. Query: `lang`, `node` (a connected machine). |
+| `POST /api/programs/{program}/prepare` | Install the package when it is missing, check the program and return what a creature of it is started with: `{creature, models: [{id, name}], model}`; what the user has to do first comes as `{problem}`, as in setup. `program` is `claude-code`, `codex` or `agy`. No model is asked. Query: `lang`, `node`. |
 | `POST /api/setup/withdraw` | Stop using the login of another application: `{source}`. |
 | `GET /api/lessons` | What the user has seen of the short lessons on the pages: `{new, way, seen}`. `new`: they had no saved session when KT first asked. `way`: `creature`, `gem` or empty, what they wanted first. `seen`: ids. |
 | `POST /api/lessons/way` | What the user wants first: `{way}`. |
@@ -444,10 +446,11 @@ pictures, videos and other files are deleted too, unless another saved session
 may show them; by default they stay. The copies on every machine that ran the
 session are deleted as well, with their files under the same rule: at once, or when
 the machine is back. A session that is just coming back to its machine is deleted all
-the same: its return ends first.
+the same: its return ends first. The sessions that were joined into it go with it;
+`joined` has their names.
 
 Response: `{"status": "deleted", "name", "files", "artifacts", "node",
-"node_waits"}`. `artifacts` is `none` (there were none), `kept` or `deleted`;
+"node_waits", "joined"}`. `artifacts` is `none` (there were none), `kept` or `deleted`;
 `node` names the machines with a copy, separated by commas (empty without one).
 With `node_waits` it names those that still have to delete theirs.
 
@@ -458,7 +461,7 @@ deleted as by `DELETE /api/sessions/{session_name}?team=true`; one that cannot b
 deleted does not stop the others. Of pictures that several of them show, none is kept
 for a session that is deleted with it.
 
-Response: `{"deleted": [names], "failed": [{"name", "error"}], "artifacts",
+Response: `{"deleted": [names], "joined": [names], "failed": [{"name", "error"}], "artifacts",
 "desks_left", "node", "node_waits"}`. `POST /api/sessions/deletion` with
 `{"names": [...]}` answers the question before it: the sums of what
 `GET /api/sessions/{session_name}/deletion` gives, where `files` and `bytes` count
@@ -468,7 +471,8 @@ only what goes and `shown_elsewhere` says that there are more files, which stay.
 
 What deleting a session concerns, for the question before it: `files` and `bytes`
 (its pictures, videos and other files), `shown_elsewhere` (another saved session
-may show them, so they stay), `pearls`, `node` (the machines with a copy) and
+may show them, so they stay), `pearls`, `joined` (the titles of the sessions that
+were joined into it and go too), `node` (the machines with a copy) and
 `node_away` (then `node` names only those that are away).
 
 ### `GET /api/sessions/left-files`
@@ -988,7 +992,11 @@ Bodies and semantics:
   (record + assignment + derived `availability`/`durability` +
   actor-scoped `allowed_actions`). `pending_proposal_id` names the
   terminal proposal that waits for an approver, or is null. `goes_on_at` is
-  when a Drive goes on whose last turns got nothing done, or null. `status_change`
+  when a Drive goes on whose last turns got nothing done, or null. `waits_for`
+  lists the work its creature gave away and that it waits for, each
+  `{"kind", "name"}` with the kind `creature`, `subagent`, `tool`, `command`
+  (without a name) or `machine` (one that cannot be asked); empty while it waits
+  for nothing. `status_change`
   is `{"what", "by", "at"}`: what gave the Drive its status (`resumed`,
   `restarted`, `paused`, `interrupted`, `cancelled`, …), the actor and the time;
   null in records written before it was kept.
@@ -1321,7 +1329,8 @@ deleted (`400`).
 #### `POST /api/settings/profiles`
 
 - Body: `ProfileRequest`. `takes` is a list of `image`, `audio` and `video`, what the model gets
-  beside text; `null`: KT finds out. Left out, it stays as it is.
+  beside text; `null`: KT finds out. `price` is what the user pays, `{input, output, cached?, cache_write?}` in
+  US dollars per million tokens; `null`: the price KT knows. Left out, each stays as it is.
 - Response: `{"status": "saved", "name"}`.
 
 #### `DELETE /api/settings/profiles/{provider}/{name}`
@@ -1364,9 +1373,9 @@ Same as `GET /api/catalog/models`.
 #### `GET /api/settings/prices`
 
 - Query: `model`, a selector (`provider/preset@variation`) or a model id.
-- Response: `{model, provider, subscription, price, long, long_above, source, read_on}`.
+- Response: `{model, provider, subscription, price, own, long, long_above, source, read_on}`.
   `price` is `{input, cached, cache_write, output}` in US dollars per million
-  tokens, or `null` when the price is not known. `long` holds the rates of a
+  tokens, or `null` when the price is not known. `own` says that the user gave it. `long` holds the rates of a
   request with more input than `long_above` tokens. `subscription` says that a
   flat plan pays. `source` is the price page and `read_on` the day it was read.
 
@@ -1736,6 +1745,7 @@ Pydantic models used in request and response bodies.
 | `name` | str | yes | |
 | `config_path` | str \| None | no | |
 | `config_yaml` | str \| None | no | The config itself. |
+| `llm` | str | no | `""`. Another model than that of the config, `provider/name`. |
 | `listen_channels` | list[str] | no | `[]` |
 | `send_channels` | list[str] | no | `[]` |
 | `watched` | bool | no | `false`. A person sees the session and can be asked. |

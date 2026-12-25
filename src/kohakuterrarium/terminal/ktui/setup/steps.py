@@ -71,7 +71,7 @@ class Steps:
                 self._shell.app.notify(source["how"], "info", ttl=20)
                 return None
             case "program" if not source["usable"]:
-                return await self._what_first(source)
+                return await self.what_first(source)
             case "grok":
                 self._shell.app.notify(source["detail"]["text"], "info")
                 return None
@@ -104,7 +104,7 @@ class Steps:
             key = str(typed).strip()
         return request_for(source, value=address, key=key, api=api)
 
-    async def _what_first(self, source: dict[str, Any]) -> None:
+    async def what_first(self, source: dict[str, Any]) -> None:
         """What has to be done outside KT before the program can be used."""
         copy = {"id": "copy", "label": text("action.copy_command", self._lang)}
         back = {"id": "back", "label": text("ktui.back", self._lang)}

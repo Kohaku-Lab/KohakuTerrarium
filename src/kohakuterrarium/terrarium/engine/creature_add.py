@@ -166,6 +166,7 @@ async def add_creature(
             _topo.link_parent(engine._topology, other.creature_id, creature.creature_id)
     engine._creatures[creature.creature_id] = creature
     engine._runtime_prompt.follow(creature)
+    engine.money.follow(creature)
     creature.on_turn = partial(_tell_turn, engine)
     _share_attendance(engine, creature)
     _share_answerers(engine, creature)

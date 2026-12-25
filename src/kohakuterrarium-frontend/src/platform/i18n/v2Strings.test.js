@@ -38,7 +38,7 @@ const LITERALS = new Set(
 // Literal-key calls of whatever name each file binds to useV2T().
 const CALLED = SOURCES.flatMap(({ path, text }) =>
   [...text.matchAll(/const (\w+) = useV2T\(\)/g)].flatMap(([, name]) =>
-    [...text.matchAll(new RegExp(`\\b${name}\\(\\s*["']([\\w.-]+)["']`, "g"))].map((m) => ({
+    [...text.matchAll(new RegExp(`(?<![\\w.])${name}\\(\\s*["']([\\w.-]+)["']`, "g"))].map((m) => ({
       path,
       key: m[1],
     })),

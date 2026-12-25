@@ -1,453 +1,161 @@
-"""Unit tests for :mod:`kohakuterrarium.terrarium.tools.spawn.spawn`.
+"""``group_add_node`` on a live engine: what the new creature gets from its creator.
 
-The caller's context is a ready-made fake: these tests look at what the tool
-asks the engine for (model, working directory, plugin policies, task). The
-limits on spawning are tested on a live engine in ``test_group_engine``.
+The limits on spawning and the channels are tested in ``test_group_engine``.
 """
 
-import json
-from pathlib import Path
-from types import SimpleNamespace
-from unittest.mock import AsyncMock, Mock
+from contextlib import asynccontextmanager
 
 import pytest
 
-import kohakuterrarium.terrarium.child_model as child_model_mod
-import kohakuterrarium.terrarium.tools.base as base_mod
-import kohakuterrarium.terrarium.tools.spawn.spawn as spawn_mod
-from kohakuterrarium.core.config.types import AgentConfig, SpawnConfig
-from kohakuterrarium.terrarium.engine.arrivals import Arrivals
-from kohakuterrarium.terrarium.spawn.budget import Room
+from kohakuterrarium.builtins.plugins.sandbox import roots
+from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.llm.presets.catalog import get_all_presets
+from kohakuterrarium.terrarium.engine.engine import Terrarium
+from kohakuterrarium.terrarium.tools.spawn.spawn import GroupAddNodeTool
+from tests.helpers.waiting import wait_until
+from tests.unit.terrarium.tools.team import call
 
-# ── helpers ───────────────────────────────────────────────────
-
-
-class _FakeCreature:
-    def __init__(
-        self,
-        cid="cid-target",
-        name="alice",
-        graph_id="g1",
-        is_privileged=False,
-        is_running=False,
-        parent_creature_id=None,
-    ):
-        self.creature_id = cid
-        self.name = name
-        self.graph_id = graph_id
-        self.is_privileged = is_privileged
-        self.is_running = is_running
-        self.parent_creature_id = parent_creature_id
-        self.agent = SimpleNamespace(executor=None, config=AgentConfig(name=name))
-        self.generation = 1
-        self.spawn = SpawnConfig()
+PACKED = "@biome/creatures/kid"
+MISSING = "missing/model"
+MINE, OTHER, THIRD = [f"{preset[0]}/{preset[1]}" for preset in get_all_presets()][:3]
 
 
-class _FakeEngine:
-    def __init__(self):
-        self.add_creature = AsyncMock()
-        self.remove_creature = AsyncMock()
-        self.settle = AsyncMock()
-        self.start = AsyncMock()
-        self.stop = AsyncMock()
-        self.connect = AsyncMock()
-        self.add_channel = AsyncMock()
-        self.checkpoint_graph = AsyncMock()
-        self.emitted = []
-        self.arrivals = Arrivals()
-
-    def __contains__(self, creature_id):
-        return True
-
-    def _emit(self, event):
-        self.emitted.append(event)
+def _write_kid(folder, llm=""):
+    folder.mkdir(parents=True, exist_ok=True)
+    named = f"llm: {llm}\n" if llm else ""
+    (folder / "config.yaml").write_text(f"name: kid\nsystem_prompt: hi\n{named}")
+    return str(folder)
 
 
-def _gctx(caller=None, engine=None):
-    return SimpleNamespace(
-        engine=engine or _FakeEngine(),
-        caller=caller or _FakeCreature(cid="caller", name="root", is_privileged=True),
-        graph=SimpleNamespace(graph_id="g1", creature_ids={"caller"}),
+@asynccontextmanager
+async def _lead(folder, llm=MINE, **config):
+    """An engine with one creature that works in ``folder``."""
+    engine = Terrarium()
+    try:
+        lead = AgentConfig(name="lead", llm_profile=llm, **config)
+        yield engine, await engine.add_creature(lead, pwd=str(folder), start=False)
+    finally:
+        await engine.shutdown()
+
+
+async def test_a_child_runs_below_its_creator_and_gets_the_task(tmp_path):
+    kid = _write_kid(tmp_path / "kid")
+    async with _lead(tmp_path) as (engine, lead):
+        channels = set(engine.get_graph(lead.graph_id).channels)
+        # A call that names the config as before does the same.
+        for named in ("config_path", "config_ref"):
+            args = {named: kid, "name": named, "task": "do the thing"}
+            made, error = await call(engine, lead, GroupAddNodeTool, **args)
+            assert error is None and made["task_delivered"] is True
+            child = engine.get_creature(made["creature_id"])
+            assert child.graph_id == lead.graph_id
+            assert child.parent_creature_id == lead.creature_id
+            assert child.is_running and not child.is_privileged
+
+            def heard():
+                messages = child.agent.controller.conversation.get_messages()
+                return any("do the thing" in str(one.content) for one in messages)
+
+            await wait_until(heard, timeout=10)
+        assert set(engine.get_graph(lead.graph_id).channels) == channels
+
+
+# What the creator runs on, its table for children, what the config names and what the
+# call asks for; then what the child runs on, who chose it, and what could not be used.
+@pytest.mark.parametrize(
+    ("table", "configured", "asked", "runs_on", "source", "instead_of"),
+    [
+        ({}, "", "", MINE, "caller", None),
+        ({}, "parent", "", MINE, "caller", None),
+        ({}, OTHER, "", OTHER, "config", None),
+        ({"default": THIRD}, OTHER, MINE, MINE, "explicit", None),
+        ({"default": OTHER}, "", "", OTHER, "child_default", None),
+        ({"default": OTHER}, "parent", "", OTHER, "child_default", None),
+        ({"default": OTHER}, "inherit", "", OTHER, "child_default", None),
+        ({"default": OTHER}, "default", "", OTHER, "child_default", None),
+        # A default for all does not replace the model of a config, its own entry does.
+        ({"default": OTHER}, THIRD, "", THIRD, "config", None),
+        ({PACKED: OTHER}, THIRD, "", OTHER, "child_models", None),
+        ({PACKED: OTHER, "default": THIRD}, "", "", OTHER, "child_models", None),
+        (
+            {PACKED: OTHER, "default": THIRD},
+            "child-default",
+            "",
+            OTHER,
+            "child_models",
+            None,
+        ),
+        ({"default": MISSING}, "", "", MINE, "caller", MISSING),
+        ({"default": MISSING}, "child_default", "", MINE, "caller", MISSING),
+    ],
+)
+async def test_the_model_of_a_child(
+    tmp_path, monkeypatch, table, configured, asked, runs_on, source, instead_of
+):
+    monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "kt"))
+    package = tmp_path / "kt" / "packages" / "biome"
+    _write_kid(package / "creatures" / "kid", configured)
+    (package / "kohaku.yaml").write_text(
+        "name: biome\nversion: '1'\ncreatures: [{name: kid, path: creatures/kid}]\n"
     )
-
-
-def _patch_resolve(monkeypatch, gctx_value, err_value=None):
-    monkeypatch.setattr(
-        base_mod, "resolve_or_error", lambda ctx, **_: (gctx_value, err_value)
-    )
-    monkeypatch.setattr(spawn_mod, "spawn_refusal", lambda *_: "")
-    monkeypatch.setattr(spawn_mod, "room_below", lambda *_: Room(1, 20, 19))
-
-
-def _parse(result):
-    return json.loads(result.output)
-
-
-def _patch_loaded_config(monkeypatch, config=None):
-    """Bypass filesystem loading while exercising spawn decisions."""
-    monkeypatch.setattr(
-        spawn_mod,
-        "load_agent_config",
-        lambda _ref: config or AgentConfig(name="kid"),
-    )
-
-
-# ── the first task ─────────────────────────────────────────
-
-
-class TestInitialTask:
-    def _child(self, **kw):
-        child = _FakeCreature(**kw)
-        child.agent = SimpleNamespace(executor=None, post_event=Mock())
-        return child
-
-    async def test_calls_that_name_the_config_as_before_still_work(self, monkeypatch):
-        gctx = _gctx()
-        gctx.engine.add_creature.return_value = self._child(name="worker")
-        _patch_resolve(monkeypatch, gctx)
-        _patch_loaded_config(monkeypatch)
-        monkeypatch.setattr(spawn_mod.group_hooks, "attach_session_store", AsyncMock())
-        r = await spawn_mod.GroupAddNodeTool()._execute({"config_ref": "./c"})
-        assert not r.error, r.error
-        assert gctx.engine.add_creature.call_args.args[0].name == "kid"
-
-    async def test_spawn_links_child_without_a_channel_and_delivers_task(
-        self, monkeypatch
-    ):
-        gctx = _gctx()
-        child = self._child(cid="cid-child", name="worker", parent_creature_id="caller")
-        gctx.engine.add_creature.return_value = child
-        _patch_resolve(monkeypatch, gctx)
-        _patch_loaded_config(monkeypatch)
-        monkeypatch.setattr(spawn_mod.group_hooks, "attach_session_store", AsyncMock())
-        tool = spawn_mod.GroupAddNodeTool()
-        r = await tool._execute(
-            {"config_path": "@pkg/creatures/worker", "task": "do the thing"}
+    async with _lead(tmp_path, child_models=table) as (engine, lead):
+        args = {"config_path": PACKED, **({"llm": asked} if asked else {})}
+        made, error = await call(engine, lead, GroupAddNodeTool, **args)
+        assert error is None
+        child = engine.get_creature(made["creature_id"])
+        assert child.agent.llm_identifier() == runs_on
+        assert (made["llm_source"], made.get("llm_fallback_from")) == (
+            source,
+            instead_of,
         )
-        body = _parse(r)
-        assert body["creature_id"] == "cid-child"
-        assert "channel" not in body
-        add_kwargs = gctx.engine.add_creature.call_args.kwargs
-        assert add_kwargs["io"] != "config"
-        assert add_kwargs["parent_creature_id"] == gctx.caller.creature_id
-        assert body["task_delivered"] is True
-        gctx.engine.connect.assert_not_awaited()
-        gctx.engine.add_channel.assert_not_awaited()
-        # The task reached the child.
-        child.agent.post_event.assert_called_once()
 
 
-# ── spawned model: explicit, else config, else caller ─────────
+@pytest.mark.parametrize("table", [{}, {"default": MISSING}])
+async def test_a_model_without_a_name_is_shared_with_the_child(tmp_path, table):
+    kid = _write_kid(tmp_path / "kid", "child-default")
+    async with _lead(tmp_path, llm="", child_models=table) as (engine, lead):
+        made, error = await call(engine, lead, GroupAddNodeTool, config_path=kid)
+        assert error is None and made["llm_source"] == "caller"
+        child = engine.get_creature(made["creature_id"])
+        assert child.agent.llm is lead.agent.llm
 
 
-def _preset_selector() -> str:
-    provider, name = next(iter(get_all_presets()))
-    return f"{provider}/{name}"
-
-
-def _model_of(kwargs) -> str:
-    """The model of a child whose config names none."""
-    return kwargs["llm"] or kwargs["fallback_llm"]
-
-
-def _caller_on(identifier):
-    caller = _FakeCreature(cid="caller", name="root", is_privileged=True)
-    caller.agent.llm_identifier = lambda: identifier
-    return caller
-
-
-class TestSpawnedModel:
-    async def _spawn(self, monkeypatch, caller, config=None, **args):
-        gctx = _gctx(caller=caller)
-        child = _FakeCreature(cid="cid-child", name="worker")
-        child.agent = SimpleNamespace(executor=None, post_event=Mock())
-        gctx.engine.add_creature.return_value = child
-        _patch_resolve(monkeypatch, gctx)
-        monkeypatch.setattr(
-            spawn_mod,
-            "load_agent_config",
-            lambda _ref: config or AgentConfig(name="kid"),
+async def test_a_child_works_where_the_sandbox_of_its_creator_lets_it(
+    tmp_path, monkeypatch
+):
+    # The folder of the test is among the temporary ones, which a sandbox lets through.
+    monkeypatch.setattr(roots, "temp_roots", lambda: [])
+    here = tmp_path.resolve()
+    kid, home = _write_kid(here / "kid"), here / "lead"
+    (home / "part").mkdir(parents=True)
+    (here / "other").mkdir()
+    sandbox = [{"name": "sandbox"}]
+    async with _lead(home, plugins=sandbox) as (engine, lead):
+        # A sandbox knows the folder of its creature once that runs.
+        await lead.start()
+        _, error = await call(
+            engine, lead, GroupAddNodeTool, config_path=kid, pwd="../other/./"
         )
-        if not getattr(monkeypatch, "_child_models_set", False):
-            monkeypatch.setattr(child_model_mod, "get_child_models", lambda: {})
-        monkeypatch.setattr(spawn_mod.group_hooks, "attach_session_store", AsyncMock())
-        r = await spawn_mod.GroupAddNodeTool()._execute({"config_path": "./c", **args})
-        assert r.error is None
-        return gctx.engine.add_creature.call_args.kwargs
-
-    async def test_caller_child_table(self, monkeypatch):
-        caller = _caller_on("")
-        selector = _preset_selector()
-        caller.agent.config.child_models = {"default": selector}
-        kwargs = await self._spawn(monkeypatch, caller)
-        assert _model_of(kwargs) == selector
-
-    async def test_explicit_llm_is_passed_as_the_override(self, monkeypatch):
-        selector = _preset_selector()
-        kwargs = await self._spawn(
-            monkeypatch,
-            _caller_on(selector),
-            llm="openai/explicit",
+        assert repr(str(here / "other")) in error and "sandbox: " in error
+        assert engine.list_creatures() == [lead]
+        made, error = await call(
+            engine, lead, GroupAddNodeTool, config_path=kid, pwd="../lead/./part"
         )
-        assert kwargs["llm"] == "openai/explicit"
-        assert kwargs["fallback_llm"] == selector
-
-    @pytest.mark.parametrize("identifier", ["", "no-such-provider/no-such-model"])
-    async def test_caller_without_a_resolvable_profile_gives_no_fallback(
-        self, monkeypatch, identifier
-    ):
-        kwargs = await self._spawn(monkeypatch, _caller_on(identifier))
-        assert kwargs["fallback_llm"] is None
-
-    async def test_named_entry_replaces_a_configured_model(self, monkeypatch):
-        selector = _preset_selector()
-        config = AgentConfig(
-            name="kid",
-            llm_profile="openai/from-config",
-            package_config_refs=["@biome/creatures/kid"],
-        )
-        monkeypatch._child_models_set = True
-        monkeypatch.setattr(
-            child_model_mod,
-            "get_child_models",
-            lambda: {"@biome/creatures/kid": selector},
-        )
-        kwargs = await self._spawn(monkeypatch, _caller_on(selector), config=config)
-        assert kwargs["llm"] == selector
-
-    async def test_global_default_does_not_replace_a_configured_model(
-        self, monkeypatch
-    ):
-        selector = _preset_selector()
-        config = AgentConfig(name="kid", llm_profile="openai/from-config")
-        monkeypatch._child_models_set = True
-        monkeypatch.setattr(
-            child_model_mod, "get_child_models", lambda: {"default": selector}
-        )
-        kwargs = await self._spawn(
-            monkeypatch,
-            _caller_on(selector),
-            config=config,
-        )
-        assert kwargs["llm"] is None
-
-    @pytest.mark.parametrize("sentinel", ["parent", "inherit", "default"])
-    async def test_inherit_sentinels_still_use_the_table(self, monkeypatch, sentinel):
-        selector = _preset_selector()
-        monkeypatch._child_models_set = True
-        monkeypatch.setattr(
-            child_model_mod,
-            "get_child_models",
-            lambda: {"default": selector},
-        )
-        config = AgentConfig(name="kid", llm_profile=sentinel)
-        kwargs = await self._spawn(
-            monkeypatch,
-            _caller_on(selector),
-            config=config,
-        )
-        assert _model_of(kwargs) == selector
-
-    @pytest.mark.parametrize("configured", ["", "child-default", "child_default"])
-    async def test_child_sentinels_use_the_nearest_package_ref(
-        self, monkeypatch, configured
-    ):
-        parent_selector = _preset_selector()
-        config = AgentConfig(
-            name="kid",
-            llm_profile=configured,
-            package_config_refs=[
-                "@biome/creatures/swe",
-                "@biome/creatures/general",
-            ],
-        )
-        monkeypatch._child_models_set = True
-        monkeypatch.setattr(
-            child_model_mod,
-            "get_child_models",
-            lambda: {
-                "@biome/creatures/general": parent_selector,
-                "default": "openai/global-child",
-            },
-        )
-        monkeypatch.setattr(child_model_mod, "selector_resolves", lambda selector: True)
-        kwargs = await self._spawn(
-            monkeypatch,
-            _caller_on(_preset_selector()),
-            config=config,
-        )
-        assert kwargs["llm"] == parent_selector
-
-    async def test_global_child_default_is_used_without_a_package_hit(
-        self, monkeypatch
-    ):
-        global_selector = _preset_selector()
-        monkeypatch._child_models_set = True
-        monkeypatch.setattr(
-            child_model_mod,
-            "get_child_models",
-            lambda: {"default": global_selector},
-        )
-        monkeypatch.setattr(child_model_mod, "selector_resolves", lambda _s: True)
-        kwargs = await self._spawn(
-            monkeypatch,
-            _caller_on(_preset_selector()),
-        )
-        assert _model_of(kwargs) == global_selector
-
-    async def test_unresolvable_table_selector_falls_back_to_the_caller(
-        self, monkeypatch
-    ):
-        selector = _preset_selector()
-        monkeypatch._child_models_set = True
-        monkeypatch.setattr(
-            child_model_mod,
-            "get_child_models",
-            lambda: {"default": "missing/model"},
-        )
-        gctx = _gctx(caller=_caller_on(selector))
-        child = _FakeCreature(cid="cid-child", name="worker")
-        child.agent = SimpleNamespace(executor=None, post_event=Mock())
-        gctx.engine.add_creature.return_value = child
-        _patch_resolve(monkeypatch, gctx)
-        monkeypatch.setattr(
-            spawn_mod,
-            "load_agent_config",
-            lambda _ref: AgentConfig(name="kid"),
-        )
-        monkeypatch.setattr(spawn_mod.group_hooks, "attach_session_store", AsyncMock())
-        result = await spawn_mod.GroupAddNodeTool()._execute({"config_path": "./c"})
-        body = _parse(result)
-        assert body["llm"] == selector
-        assert body["llm_source"] == "caller"
-        assert body["llm_fallback_from"] == "missing/model"
-
-    async def test_unavailable_table_and_caller_use_the_global_default(
-        self, monkeypatch
-    ):
-        monkeypatch._child_models_set = True
-        monkeypatch.setattr(
-            child_model_mod,
-            "get_child_models",
-            lambda: {"default": "missing/model"},
-        )
-        kwargs = await self._spawn(monkeypatch, None)
-        assert kwargs["llm"] is None
-        assert kwargs["fallback_llm"] is None
-
-    async def test_child_sentinel_does_not_fail_when_table_and_caller_are_unavailable(
-        self, monkeypatch
-    ):
-        seen = []
-
-        async def add_creature(*_args, **kwargs):
-            seen.append(kwargs)
-            child = _FakeCreature(cid="cid-child", name="worker")
-            child.config = AgentConfig(name="kid", llm_profile="")
-            child.agent = SimpleNamespace(executor=None, post_event=Mock())
-            return child
-
-        gctx = _gctx(caller=None)
-        gctx.engine.add_creature.side_effect = add_creature
-        _patch_resolve(monkeypatch, gctx)
-        loaded = AgentConfig(name="kid", llm_profile="child-default")
-        _patch_loaded_config(monkeypatch, loaded)
-        monkeypatch._child_models_set = True
-        monkeypatch.setattr(
-            child_model_mod,
-            "get_child_models",
-            lambda: {"default": "missing/model"},
-        )
-        monkeypatch.setattr(child_model_mod, "selector_resolves", lambda _s: False)
-        monkeypatch.setattr(spawn_mod.group_hooks, "attach_session_store", AsyncMock())
-        result = await spawn_mod.GroupAddNodeTool()._execute({"config_path": "./c"})
-        assert result.error is None
-        assert seen[0]["llm"] is None
-        assert seen[0]["fallback_llm"] is None
-        assert loaded.llm_profile == ""
-        assert loaded.model == ""
-
-    async def test_spawn_result_records_model_provenance(self, monkeypatch):
-        selector = _preset_selector()
-        gctx = _gctx(caller=_caller_on(selector))
-        child = _FakeCreature(cid="cid-child", name="worker")
-        child.agent = SimpleNamespace(executor=None, post_event=Mock())
-        gctx.engine.add_creature.return_value = child
-        _patch_resolve(monkeypatch, gctx)
-        monkeypatch.setattr(
-            spawn_mod,
-            "load_agent_config",
-            lambda _ref: AgentConfig(name="kid"),
-        )
-        monkeypatch.setattr(child_model_mod, "get_child_models", lambda: {})
-        monkeypatch.setattr(spawn_mod.group_hooks, "attach_session_store", AsyncMock())
-        result = await spawn_mod.GroupAddNodeTool()._execute({"config_path": "./c"})
-        body = _parse(result)
-        assert body["llm"] == selector
-        assert body["llm_source"] == "caller"
-        assert "llm_fallback_from" not in body
+        assert error is None
+        child = engine.get_creature(made["creature_id"])
+        assert child.build_pwd == str(home / "part")
 
 
-# ── _caller_pwd ──────────────────────────────────────────────
+async def test_a_child_that_cannot_take_the_policies_is_removed(tmp_path, monkeypatch):
+    kid = _write_kid(tmp_path / "kid")
 
+    async def fails(_child):
+        raise KeyError("no 'sandbox' plugin")
 
-class TestSpawnInheritsPluginPolicies:
-    def _spawned(self, monkeypatch, gctx):
-        child = _FakeCreature(cid="cid-child", name="worker")
-        child.agent = SimpleNamespace(executor=None, post_event=Mock())
-        gctx.engine.add_creature.return_value = child
-        _patch_resolve(monkeypatch, gctx)
-        _patch_loaded_config(monkeypatch)
-        monkeypatch.setattr(spawn_mod.group_hooks, "attach_session_store", AsyncMock())
-        return child
-
-    async def test_a_refused_workspace_spawns_nothing(self, monkeypatch):
-        gctx = _gctx()
-        self._spawned(monkeypatch, gctx)
-        monkeypatch.setattr(
-            spawn_mod,
-            "child_workspace_refusal",
-            lambda agent, pwd: f"sandbox: {pwd} is outside",
+    async with _lead(tmp_path) as (engine, lead):
+        monkeypatch.setattr(engine, "settle", fails)
+        _, error = await call(
+            engine, lead, GroupAddNodeTool, config_path=kid, task="go"
         )
-        r = await spawn_mod.GroupAddNodeTool()._execute(
-            {"config_path": "./c", "pwd": "/elsewhere"}
-        )
-        where = str(Path("/elsewhere").resolve())
-        assert r.error == (
-            f"cannot spawn a creature in {where!r}: sandbox: {where} is outside"
-        )
-        gctx.engine.add_creature.assert_not_awaited()
-
-    async def test_a_child_that_cannot_take_them_is_removed(self, monkeypatch):
-        gctx = _gctx()
-        child = self._spawned(monkeypatch, gctx)
-        gctx.engine.settle.side_effect = KeyError("no 'sandbox' plugin")
-        r = await spawn_mod.GroupAddNodeTool()._execute(
-            {"config_path": "./c", "task": "go"}
-        )
-        assert "could not take its parent's plugin policies and was removed" in r.error
-        gctx.engine.remove_creature.assert_awaited_once_with(child, split=False)
-        gctx.engine.start.assert_not_awaited()
-        child.agent.post_event.assert_not_called()
-        assert gctx.engine.emitted == []
-
-    async def test_the_working_directory_is_resolved_once_for_check_and_spawn(
-        self, monkeypatch, tmp_path
-    ):
-        gctx = _gctx()
-        self._spawned(monkeypatch, gctx)
-        gctx.caller.agent.executor = SimpleNamespace(_working_dir=tmp_path / "lead")
-        judged = []
-        monkeypatch.setattr(
-            spawn_mod,
-            "child_workspace_refusal",
-            lambda agent, pwd: judged.append(pwd),
-        )
-        r = await spawn_mod.GroupAddNodeTool()._execute(
-            {"config_path": "./c", "pwd": "../other/./x"}
-        )
-        assert not r.error, r.error
-        expected = str((tmp_path / "other" / "x").resolve())
-        assert judged == [expected]
-        assert gctx.engine.add_creature.call_args.kwargs["pwd"] == expected
+        assert "no 'sandbox' plugin" in error
+        assert engine.list_creatures() == [lead]

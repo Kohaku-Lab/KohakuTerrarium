@@ -4,8 +4,9 @@ The deletion of a copy on another machine is a note in the session folder until
 that machine has done it, so it also happens after a restart of this computer.
 """
 
-from collections.abc import Collection
+from collections.abc import Collection, Iterable, Sequence
 from dataclasses import asdict, dataclass
+from functools import cache
 from pathlib import Path
 from typing import Any
 
@@ -32,6 +33,7 @@ from kohakuterrarium.studio.persistence.deleted import note_deleted
 from kohakuterrarium.studio.persistence.session_index import (
     get_session_index_default,
 )
+from kohakuterrarium.studio.persistence.session_index.current import CurrentEntries
 from kohakuterrarium.studio.persistence.store import (
     default_session_dir,
     delete_session_files,
@@ -91,11 +93,64 @@ def describe_deletion(
         "files": files,
         "bytes": size,
         "shown_elsewhere": shared,
-        "pearls": len(set().union(*map(_pearl_ids, targets))),
+        "pearls": len(pearls := set().union(*map(_pearl_ids, targets))),
+        "pearl_ids": sorted(pearls),
         "node": ", ".join(nodes),
         "nodes": nodes,
         "session_ids": list(copies[0].session_ids) if copies else [],
     }
+
+
+def joined_into(
+    names: Collection[str], session_dir: Path | None = None
+) -> dict[str, str]:
+    """The sessions that go on in one of ``names`` since they were joined, with what a
+    list calls each. They are deleted with it, else they would be sessions of their own.
+    """
+    return joined_into_each([(names, session_dir or default_session_dir())])[0]
+
+
+def joined_into_each(
+    rows: Iterable[tuple[Collection[str], Path]],
+) -> list[dict[str, str]]:
+    """:func:`joined_into` of several rows of the list, each its names and folder."""
+    known = cache(CurrentEntries)
+    return [known(folder).joined_into(names) for names, folder in rows]
+
+
+def describe_row(
+    names: Sequence[str], session_dir: Path | None = None
+) -> dict[str, Any] | None:
+    """:func:`describe_deletion` of a row of the list: the sessions ``names``, one team, and
+    those joined into them, whose titles are in ``joined``. ``names`` has all that go.
+    """
+    session_dir = session_dir or default_session_dir()
+    joined = joined_into(names, session_dir)
+    going = [*names, *joined]
+    shared = _shared(going, session_dir)
+    about = [describe_deletion(one, session_dir, shared=shared) for one in going]
+    if not (found := [one for one in about if one is not None]):
+        return None
+    pearls = {pearl for one in found for pearl in one["pearl_ids"]}
+    nodes = list(dict.fromkeys(node for one in found for node in one["nodes"]))
+    return found[0] | {
+        "files": sum(one["files"] for one in found),
+        "bytes": sum(one["bytes"] for one in found),
+        "pearls": len(pearls),
+        "pearl_ids": sorted(pearls),
+        "node": ", ".join(nodes),
+        "nodes": nodes,
+        "joined": list(joined.values()),
+        "names": going,
+    }
+
+
+def _shared(names: Sequence[str], session_dir: Path) -> bool | None:
+    """Whether a session that is none of these may show their files; None for a single
+    one, which is looked at by itself."""
+    if len(names) == 1:
+        return None
+    return is_shared([p for one in names for p in session_targets_of(one, session_dir)])
 
 
 def session_ids(targets: Collection[Path]) -> set[str]:
@@ -214,6 +269,19 @@ def delete_saved(
     )
 
 
+def delete_row(
+    names: Sequence[str], session_dir: Path | None = None, *, artifacts: bool = False
+) -> list[Deletion]:
+    """:func:`delete_saved` of all that :func:`describe_row` names, the first one last."""
+    session_dir = session_dir or default_session_dir()
+    going = [*names, *joined_into(names, session_dir)]
+    shared = _shared(going, session_dir)
+    return [
+        delete_saved(one, session_dir, artifacts=artifacts, shared=shared)
+        for one in reversed(going)
+    ]
+
+
 def _noted(copy: WorkerCopy, session_dir: Path) -> WorkerCopy:
     note = asdict(copy)
     del note["number"]
@@ -247,8 +315,12 @@ __all__ = [
     "Deletion",
     "WorkerCopy",
     "copy_deleted",
+    "delete_row",
     "delete_saved",
     "describe_deletion",
+    "describe_row",
+    "joined_into",
+    "joined_into_each",
     "session_ids",
     "waiting_copies",
     "worker_copies",

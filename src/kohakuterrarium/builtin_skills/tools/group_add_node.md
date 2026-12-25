@@ -14,47 +14,44 @@ Adds a creature to your graph as your child: it and what it spawns are your team
 | Arg | Type | Req | Description |
 | --- | --- | --- | --- |
 | config_path | string | this or `bud_of` | Creature folder or `@pkg/creatures/<name>` |
-| bud_of | string | this or `config_path` | A creature of your team, or you: the new one begins as its copy |
+| bud_of | string | this or `config_path` | Begin as a copy of this one of your team, or of you |
 | name | string | no | Runtime name; defaults to the config's |
 | task | string | no | First message, sent once it is on its channels |
-| channels | array | no | Existing channels to put it on, with those whose work touches its own |
-| spawn_limit | integer | no | Creatures it may have below it; 0 for none. Only lowers its own |
-| llm | string | no | Model selector; defaults to the config's model, else yours |
+| channels | array | no | Existing channels it shares with those whose work touches its own |
+| spawn_limit | integer | no | Creatures it may have below it, 0 for none |
+| llm | string | no | Model; defaults to the config's, else yours |
 | pwd | string | no | Working directory; defaults to yours |
 | machine | string | no | Run it on this one; `group_status` lists them |
 
 ## Behavior
 
-- It works while you go on or end your turn. Its prompt tells it to `group_send`
-  you its result, which starts your next turn. Its plain text does not reach you.
+- It works while you go on or end your turn. It is told to `group_send` you its
+  result, which starts your next turn; its plain text does not reach you.
 - You are told when it fails, ends silently or is cut by a restart.
-- It takes your approval, sandbox and other plugin policies, and is never
-  privileged.
-- Refused when you, one above you or the group has as many creatures as may be.
-  Remove a finished member, or ask your creator or the user for more.
-- With `bud_of` it begins with the model, tools, settings, notes and whole
-  conversation of that creature, so `task` needs to say only what is new. Running
-  jobs, timers and Drives stay with the first one.
-- The result says how many live below you (`team_size`) and how many may live
-  below the new one (`spawn_limit`).
+- It takes your plugin policies, such as approval, and is never privileged.
+- Refused when a team or the group is full: remove a finished member, or ask your
+  creator or the user for more.
+- With `bud_of` it knows the whole conversation, so `task` says only what is new.
 
 ## Reference
 
-A limit counts every living creature below one: children and theirs. A privileged
-creature has none. The creatures it spawns may have 16 each, theirs 8, then 4,
-2, 1 and 0: `first` (16) times `ratio` (0.5) once for each further generation.
-`spawn:` in the config of the topmost creature sets `first`, a number or
+The result says how many live below you (`team_size`) and how many may live below
+the new one (`spawn_limit`). A limit counts every living creature below one: children
+and theirs. A privileged creature has none. The creatures it spawns may have 16 each,
+theirs 8, then 4, 2, 1 and 0: `first` (16) times `ratio` (0.5) once for each further
+generation. `spawn:` in the config of the topmost creature sets `first`, a number or
 `unlimited`, and `ratio`, from 0 to 1, for its whole line; the user sets them for
 every line in Settings. `limit` there is the number for one creature. The config
 of a spawned creature and `spawn_limit` only lower it; the user can raise it.
 
-A creature made with `bud_of` works in a copy of the Git project on a branch of its
-own; the result has its `pwd` and `branch`, and `git merge` brings its commits to
-you. Outside a Git project, or when `pwd` is the folder of the first one, both work
-in the same folder. It listens and sends on the same channels and has none of the
-output wires. `llm` does not go with it, and `machine` only when it is the one that
-creature runs on. A creature run by another program, such as Claude Code, cannot be
-copied.
+A creature made with `bud_of` has the model, tools, settings, notes and conversation
+of the first one; running jobs, timers and Drives stay with that. It works in a copy
+of the Git project on a branch of its own; the result has its `pwd` and `branch`, and
+`git merge` brings its commits to you. Outside a Git project, or when `pwd` is the
+folder of the first one, both work in the same folder. It listens and sends on the
+same channels and has none of the output wires. `llm` does not go with it, and
+`machine` only when it is the one that creature runs on. A creature run by another
+program, such as Claude Code, cannot be copied.
 
 `machine` exists only where KohakuTerrarium connects several. There:
 

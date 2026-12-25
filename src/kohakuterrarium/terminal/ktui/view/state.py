@@ -10,6 +10,9 @@ from kohakutui.ui import Node
 from kohakuterrarium.builtins.command_words.silence import silence_line
 from kohakuterrarium.terminal.ktui.words import say
 
+# what ``CreatureView.more`` is when the limit ended only a side conversation
+MORE_BESIDE = "beside"
+
 # keys on a message in full-screen navigation (ctrl+↑ or a click): copy, edit, retry, versions
 USER_ACTIONS = [
     {"key": "c", "label": "copy", "value": "msg:copy"},

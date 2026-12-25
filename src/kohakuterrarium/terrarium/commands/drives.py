@@ -25,7 +25,7 @@ from kohakuterrarium.terrarium.drive.errors import (
     DriveRegistrationNotFoundError,
 )
 from kohakuterrarium.terrarium.drive.models import ActorRef
-from kohakuterrarium.terrarium.drive.standing import standing_word, stop_text
+from kohakuterrarium.terrarium.drive.standing import standing_text, stop_text
 from kohakuterrarium.terrarium.drive.service import calls as drives
 from kohakuterrarium.terrarium.drive.words import last_change
 
@@ -117,7 +117,7 @@ class DrivesCommand(BaseUserCommand):
             return UserCommandResult(output=ctx.say("No drives in this graph."))
         items = [
             {
-                "label": f"{r['title']} [{standing_word(r)}]",
+                "label": f"{r['title']} [{standing_text(r, ctx.say)}]",
                 "description": (
                     f"id={r['drive_id']} {ctx.say('owner')}={r['owner']} "
                     f"{ctx.say('assignee')}={r.get('assignee_creature_id') or '-'}"
@@ -342,7 +342,7 @@ def _panel(say: Say, title: str, record: dict[str, Any]) -> UserCommandResult:
     fields = [
         {"key": "id", "value": record.get("drive_id", "")},
         {"key": say("title"), "value": record.get("title", "")},
-        {"key": say("status"), "value": say(standing_word(record))},
+        {"key": say("status"), "value": standing_text(record, say)},
         *_stopped(say, record.get("stopped")),
         {"key": say("last change"), "value": changed},
         {"key": say("revision"), "value": str(record.get("revision", ""))},
@@ -358,7 +358,7 @@ def _panel(say: Say, title: str, record: dict[str, Any]) -> UserCommandResult:
     ]
     text = (
         f"{title}: {record.get('drive_id', '')} "
-        f"[{record.get('status', '')}] rev {record.get('revision', '')} — "
+        f"[{standing_text(record, say)}] rev {record.get('revision', '')} — "
         f"{record.get('title', '')}"
     )
     return UserCommandResult(output=text, data=ui_info_panel(title, fields))
@@ -378,7 +378,7 @@ def _rows_text(say: Say, rows: list[dict[str, Any]]) -> str:
     lines = [f"{say('Drives')}:"]
     for r in rows:
         lines.append(
-            f"  {r['drive_id']}  [{standing_word(r)}]  rev {r['revision']}  {r['title']}"
+            f"  {r['drive_id']}  [{standing_text(r, say)}]  rev {r['revision']}  {r['title']}"
         )
     return "\n".join(lines)
 

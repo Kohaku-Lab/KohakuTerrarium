@@ -34,6 +34,9 @@ SHORT_ID_CHARS = 6
 """How much of a message id a creature is shown."""
 
 QUOTE_CHARS = 120
+
+# In ``ChannelMessage.attention``: whose messages its sender had still to read.
+UNREAD = "unread"
 """How much of an answered message goes along with its answer."""
 
 _UI_BLOCK = re.compile(r"<ui\b.*?(?:</ui>|\Z)", re.DOTALL | re.IGNORECASE)
@@ -109,7 +112,8 @@ class ChannelMessage:
     ``quote`` describes the message ``reply_to`` names (see ``quote_of``).
     ``attention`` says who reads it at once: ``named``, the ids of those it is for, and
     ``now``, further ones; ``"*"`` is everybody. Without it all do. ``open``: who receives
-    it on another machine is to see whom it names.
+    it on another machine is to see whom it names. ``unread``: the ids of those whose
+    messages in the channel its sender had still to read.
     """
 
     sender: str

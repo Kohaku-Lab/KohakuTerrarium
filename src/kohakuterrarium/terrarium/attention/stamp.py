@@ -2,7 +2,7 @@
 
 from typing import TYPE_CHECKING, Any
 
-from kohakuterrarium.core.channel import ChannelMessage, plain_text
+from kohakuterrarium.core.channel import UNREAD, ChannelMessage, plain_text
 from kohakuterrarium.core.config.attention import EVERYONE, NAMED
 from kohakuterrarium.terrarium.attention.hearers import Listener, listeners_of
 from kohakuterrarium.terrarium.attention.named import EVERYBODY, meant_by, names_in
@@ -28,9 +28,14 @@ def stamp(
     reads it at once.
     """
     sender = engine._creatures.get(message.sender_id or "")
+    unread = (message.attention or {}).get(UNREAD)
     if message.attention is None or message.attention.get(OPEN):
         message.attention = _attention(engine, graph_id, channel, message)
     desk = getattr(sender.agent, "reads_later", None) if sender is not None else None
+    if desk is not None:
+        unread = sorted(desk.unread_from(channel))
+    if unread:
+        message.attention[UNREAD] = unread
     if desk is not None:
         desk.wrote_in(channel)
         graph = engine._topology.graphs[graph_id]
@@ -72,7 +77,7 @@ def _who_waits(
 ) -> list[str]:
     """The creator of the sender while that one still owes it an answer."""
     sender = engine._creatures.get(message.sender_id)
-    if not getattr(sender, "owes_answer", False):
+    if sender is None or not sender.duty.owes:
         return []
     creator = creator_ids(engine, sender)
     return [one.id for one in listeners if one.id in creator]
@@ -159,7 +164,10 @@ def misnamed(engine: "Terrarium", graph_id: str, channel: str, content: Any) -> 
     if others and not any(one.is_unknown for one in listeners):
         names = ", ".join(sorted(one.name for one in listeners)) or "nobody"
         unknown = ", ".join(f"@{name}" for name in dict.fromkeys(others))
-        lines.append(f"Nobody here is called {unknown}. Listeners: {names}.")
+        lines.append(
+            f"Nobody here is called {unknown}. Listeners: {names}. "
+            "Who joins under that name reads it then."
+        )
     return " ".join(lines)
 
 

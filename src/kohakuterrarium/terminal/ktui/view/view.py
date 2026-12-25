@@ -56,6 +56,7 @@ from kohakuterrarium.terminal.ktui.view.inbound import InboundCells
 from kohakuterrarium.terminal.ktui.view.notices import NoticeCells
 from kohakuterrarium.terminal.ktui.view.subagents import SubagentCells
 from kohakuterrarium.terminal.ktui.view.state import (
+    MORE_BESIDE,
     REPLY_ACTIONS,
     USER_ACTIONS,
     VERSION_ACTIONS,
@@ -161,8 +162,9 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
         self._row = row or LiveRow(app)
         # the wait for its model's service, as the creature's ``outage`` tells it
         self.outage: dict[str, Any] | None = None
-        # a limit ended its last turn, and the user can let it go on
-        self.more = False
+        # a limit ended its last turn, or only a side conversation (MORE_BESIDE), and the
+        # user can allow more
+        self.more: bool | str = False
         # the requests a service has not begun to answer, as ``SilenceDesk`` tells them
         self.silence: list[dict[str, Any]] = []
         # a sentence that stands below the conversation, and its row while it is shown
@@ -211,6 +213,17 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
         new = answer_id not in self._answers
         self._answers.add(answer_id)
         return new
+
+    @property
+    def may_allow_more(self) -> bool:
+        """Whether a limit is what the creature or a side conversation last stopped at."""
+        return bool(self.more) and (self.more == MORE_BESIDE or not self.processing)
+
+    def went_on(self) -> None:
+        """The creature said or did something, so no limit holds its turns. A turn that a
+        limit let do nothing does not come here."""
+        if self.more is True:
+            self.more = False
 
     def job(self, job_id: str) -> Job | None:
         """Running or finished."""

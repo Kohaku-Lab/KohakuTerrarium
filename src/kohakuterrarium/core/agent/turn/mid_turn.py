@@ -12,6 +12,7 @@ from collections.abc import Callable
 from typing import Any
 
 from kohakuterrarium.core.agent.tools.told import record_told
+from kohakuterrarium.core.agent.turn.crossed import tell_crossed
 from kohakuterrarium.core.agent.turn.inbound import (
     INPUT_EVENT,
     inbound_metadata,
@@ -154,6 +155,7 @@ class AgentMidTurnMixin:
 
     def _join_claimed(self, claimed: list[EventEnvelope]) -> None:
         """Make claimed envelopes part of the running turn."""
+        tell_crossed(self, [envelope.event for envelope in claimed])
         active_run = getattr(self, "_active_event_run", None)
         if active_run is not None:
             active_run.extend(claimed)

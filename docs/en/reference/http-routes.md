@@ -38,7 +38,7 @@ server shows the types.
 | `GET /api/sessions/active/{session_id}` | Return one unified session by graph or creature identifier. |  |
 | `GET /api/sessions/active/{session_id}/away` | A session whose machine is away, as it was known last; `404` for another. |  |
 | `GET /api/sessions/active/{session_id}/creatures` | The creatures of a session, those of its team on other machines included. |  |
-| `POST /api/sessions/active/{session_id}/creatures` |  | `?wait, operation` `{name*, config_path, config_yaml, listen_channels, send_channels, watched}` |
+| `POST /api/sessions/active/{session_id}/creatures` |  | `?wait, operation` `{name*, config_path, config_yaml, llm, listen_channels, send_channels, watched}` |
 | `DELETE /api/sessions/active/{session_id}/creatures/{creature_id}` | Remove a creature, with `subtree` also everything spawned below it. | `?subtree, wait, operation` |
 | `POST /api/sessions/active/{session_id}/creatures/{creature_id}/look` | Show a creature with another picture: the id of a look of KT or of the account. | `{look*}` |
 | `POST /api/sessions/active/{session_id}/creatures/{creature_id}/rename` |  | `{name*}` |
@@ -541,6 +541,8 @@ server shows the types.
 
 | Route | Purpose | Takes |
 |---|---|---|
+| `GET /api/programs` | The programs with their state: whether each is there and signed in. | `?lang, node` |
+| `POST /api/programs/{program}/prepare` | What a creature of `program` is started with: `creature`, `models`, `model`. | `?lang, node, wait, operation` |
 | `GET /api/setup` | What the setup screen shows to this caller. | `?lang` |
 | `POST /api/setup/answered` | Remember that the first question was answered. |  |
 | `POST /api/setup/approvals` | Choose whether creatures ask before they change something; returns the choice. | `?lang` `{choice*}` |

@@ -228,13 +228,15 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `POST /api/setup/code` | 交出登录页面显示的代码：`{attempt, code}`。 |
 | `POST /api/setup/approvals` | 生物改东西之前是否先询问：`{choice}` 为 `ask` 或 `free`。`free` 对正在运行的生物也生效。 |
 | `POST /api/setup/start` | 准备第一只生物：`{choice}` 为 `ready` 或 `own`；不填就用设置时连接的那只。返回 `{creature, folder, message}`。 |
-| `GET /api/setup/offers` | `{offers}`：KT 推荐、这里还没装、在这台主机上用得到，而且这位用户没有收起的包，每个是 `{package, kind, state, title, detail, button, ...}`。`kind` 是 `starter` 或 `program`；`state` 是 `missing`，包随 KT 附上时是 `ready`。 |
+| `GET /api/setup/offers` | `{offers}`：KT 推荐、这里还没装、在这台主机上用得到，而且这位用户没有收起的包，每个是 `{package, program, kind, state, title, detail, button, ...}`。`kind` 是 `starter` 或 `program`，`program` 这时是它在 `/api/programs` 的 id；`state` 是 `missing`，包随 KT 附上时是 `ready`。 |
 | `POST /api/setup/offers/{package}` | 安装其中一个：`{offer, problem}`，其中一个是 null。 |
 | `DELETE /api/setup/offers/{package}` | 不再向这位用户提起它。 |
 | `GET /api/setup/tutorial` | 练习用的会话与当前这一课：`{available, session_id, creature_id, demo, lesson, after, texts}`。 |
 | `POST /api/setup/tutorial` | 教学的一步：`{action, demo?, lesson?}`。`start` 打开练习会话，`act` 做这一课的动作，`done` 标记 `lesson` 完成，`next` 到下一课，`leave` 结束（之后开始下一个会话时，练习会话会结束，那次回应里的 `put_away` 是它的 id；重启后也不会再回来，但留在历史里），`remove` 删除练习文件夹。返回同样的内容；`act` 之后 `todo` 是 `{session_id, send, open, card}`：要发给生物的消息，或要显示的东西，`card` 为 `{title, lines}`。 |
 | `POST /api/setup/answered` | 第一个问题已得到回答。 |
 | `POST /api/setup/dismiss`、`POST /api/setup/reopen` | 停止或重新提供设置。 |
+| `GET /api/programs` | 可以当生物的 Claude Code、Codex 和 Antigravity，每个是 `{id, name, detail, about, usable, asks_sign_in, installs, package, page, command, terms, button}`：在不在那台机器上、有没有登录。查询参数：`lang`、`node`（一台已连接的机器）。 |
+| `POST /api/programs/{program}/prepare` | 缺少包时安装，检查程序，并返回启动它的生物所需的 `{creature, models: [{id, name}], model}`；要用户先做的事以 `{problem}` 返回，和首次设置相同。`program` 是 `claude-code`、`codex` 或 `agy`。不会问任何模型。查询参数：`lang`、`node`。 |
 | `POST /api/setup/withdraw` | 不再使用另一个程序的登录：`{source}`。 |
 | `GET /api/lessons` | 用户看过哪些页面演示：`{new, way, seen}`。`new`：KT 第一次询问时，他还没有已保存的会话。`way`：他想先要什么，`creature`、`gem` 或空字符串。`seen`：演示的 id。 |
 | `POST /api/lessons/way` | 用户想先要什么：`{way}`。 |
@@ -355,19 +357,19 @@ Gems 自己住的会话是 `{"kind": "gem", "id"}`，其他是 `null`；`GET /ap
 
 ### `DELETE /api/sessions/{session_name}`
 
-删掉一个会话。接受 stem 或完整档名。加上 `?artifacts=true` 时，图片、视频和其他文件也会删除，除非另一个已保存的会话可能还要显示它们；默认保留。每台运行过该会话的机器上的副本也会删除，其文件遵循同一规则：立即删除，或在该机器回来后删除。正在恢复到其机器上的会话同样会删除：先结束恢复，再删除。
+删掉一个会话。接受 stem 或完整档名。加上 `?artifacts=true` 时，图片、视频和其他文件也会删除，除非另一个已保存的会话可能还要显示它们；默认保留。每台运行过该会话的机器上的副本也会删除，其文件遵循同一规则：立即删除，或在该机器回来后删除。正在恢复到其机器上的会话同样会删除：先结束恢复，再删除。并入它的会话会一起删除，`joined` 是它们的名称。
 
-Response：`{"status": "deleted", "name", "files", "artifacts", "node", "node_waits"}`。`artifacts` 是 `none`（没有这类文件）、`kept` 或 `deleted`；`node` 是有副本的机器名，多台以逗号分隔（没有则为空）；`node_waits` 为真时，只列出尚未删除副本的机器。
+Response：`{"status": "deleted", "name", "files", "artifacts", "node", "node_waits", "joined"}`。`artifacts` 是 `none`（没有这类文件）、`kept` 或 `deleted`；`node` 是有副本的机器名，多台以逗号分隔（没有则为空）；`node_waits` 为真时，只列出尚未删除副本的机器。
 
 ### `POST /api/sessions/delete`
 
 一次删除多个会话：`{"names": [...], "artifacts": false}`。每一个都按 `DELETE /api/sessions/{session_name}?team=true` 的方式删除；其中一个删不掉，不影响其他的。几个会话都显示的图片，不会为了同时被删除的会话而保留。
 
-Response：`{"deleted": [名称], "failed": [{"name", "error"}], "artifacts", "desks_left", "node", "node_waits"}`。`POST /api/sessions/deletion`（`{"names": [...]}`）回答删除前的确认：把 `GET /api/sessions/{session_name}/deletion` 的内容加总，其中 `files` 与 `bytes` 只计算会被删除的文件，`shown_elsewhere` 表示还有其他文件会保留。
+Response：`{"deleted": [名称], "joined": [名称], "failed": [{"name", "error"}], "artifacts", "desks_left", "node", "node_waits"}`。`POST /api/sessions/deletion`（`{"names": [...]}`）回答删除前的确认：把 `GET /api/sessions/{session_name}/deletion` 的内容加总，其中 `files` 与 `bytes` 只计算会被删除的文件，`shown_elsewhere` 表示还有其他文件会保留。
 
 ### `GET /api/sessions/{session_name}/deletion`
 
-删除会话会涉及什么，用于删除前的确认：`files` 与 `bytes`（图片、视频和其他文件）、`shown_elsewhere`（另一个已保存的会话可能还要显示它们，因此会保留）、`pearls`、`node`（有副本的机器）和 `node_away`（为真时 `node` 只列出不在线的机器）。
+删除会话会涉及什么，用于删除前的确认：`files` 与 `bytes`（图片、视频和其他文件）、`shown_elsewhere`（另一个已保存的会话可能还要显示它们，因此会保留）、`pearls`、`joined`（并入它、会一起删除的会话的标题）、`node`（有副本的机器）和 `node_away`（为真时 `node` 只列出不在线的机器）。
 
 ### `GET /api/sessions/left-files`
 
@@ -779,7 +781,9 @@ Body 与语义：
   + 派生的 `availability`/`durability` + 按 actor 限定的
   `allowed_actions`）。`pending_proposal_id` 是正在等待审批的终态
   提案，没有则为 null。`goes_on_at` 是最近几个回合没有进展的 Drive 何时继续，
-  没有则为 null。`status_change` 是 `{"what", "by", "at"}`：什么给了
+  没有则为 null。`waits_for` 列出它的生物交出去、它正在等的工作，每项是
+  `{"kind", "name"}`，kind 为 `creature`、`subagent`、`tool`、`command`（没有名称）
+  或 `machine`（现在问不到的机器）；没有在等时为空。`status_change` 是 `{"what", "by", "at"}`：什么给了
   Drive 目前的状态（`resumed`、`restarted`、`paused`、`interrupted`、
   `cancelled`……）、actor 与时间；较早写下的记录没有它，为 null。
 - `propose` 在策略立即接受时返回更新后的 detail，或在需要验证器/另一个
@@ -1053,7 +1057,7 @@ Response：`{"status": "removed", "provider"}`。
 
 #### `POST /api/settings/profiles`
 
-- Body：`ProfileRequest`。`takes` 是 `image`、`audio`、`video` 的列表，写模型除了文字还收什么；`null` 表示由 KT 判断，省略则维持原样。
+- Body：`ProfileRequest`。`takes` 是 `image`、`audio`、`video` 的列表，写模型除了文字还收什么；`null` 表示由 KT 判断。`price` 是用户付的价格 `{input, output, cached?, cache_write?}`，每百万 Token 的美元；`null` 表示用 KT 知道的价格。省略则各自维持原样。
 - Response：`{"status": "saved", "name"}`。
 
 #### `DELETE /api/settings/profiles/{provider}/{name}`
@@ -1095,8 +1099,8 @@ Response：`{"status": "deleted", "name"}`。
 #### `GET /api/settings/prices`
 
 - Query：`model`，选择器（`provider/preset@variation`）或模型 id。
-- Response：`{model, provider, subscription, price, long, long_above, source, read_on}`。`price`
-  是每百万 Token 的美元单价 `{input, cached, cache_write, output}`，不知道价格时为 `null`。
+- Response：`{model, provider, subscription, price, own, long, long_above, source, read_on}`。`price`
+  是每百万 Token 的美元单价 `{input, cached, cache_write, output}`，不知道价格时为 `null`。`own` 表示价格是用户填的。
   `long` 是输入超过 `long_above` 个 Token 的请求单价。`subscription` 表示由固定方案支付。
   `source` 是价目页，`read_on` 是读取日期。
 
@@ -1399,6 +1403,7 @@ Request / response 用到的 Pydantic 模型。
 | `name` | str | 是 | |
 | `config_path` | str \| None | 否 | |
 | `config_yaml` | str \| None | 否 | 设置本身。 |
+| `llm` | str | 否 | `""`。不用设置里的模型，改用 `provider/name`。 |
 | `listen_channels` | list[str] | 否 | `[]` |
 | `send_channels` | list[str] | 否 | `[]` |
 | `watched` | bool | 否 | `false`。有人看着这个会话，可以被询问。 |

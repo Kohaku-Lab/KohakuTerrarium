@@ -271,6 +271,11 @@ export const useTabsStore = defineStore("tabs", {
           this.byId[spec.id].machine = spec.machine || ""
           this.byId[spec.id].viewRequest = (this.byId[spec.id].viewRequest || 0) + 1
         }
+        if (spec.kind === "symbiont" && spec.start !== undefined) {
+          this.byId[spec.id].start = spec.start
+          this.byId[spec.id].program = spec.program || ""
+          this.byId[spec.id].startRequest = (this.byId[spec.id].startRequest || 0) + 1
+        }
         if (["attach", "inspector"].includes(spec.kind)) this.updateSurfaceMeta(spec.target, spec)
         const gid = this._groupOf(spec.id)
         if (gid) {
@@ -780,6 +785,7 @@ export const useTabsStore = defineStore("tabs", {
       pwd,
       name = null,
       nameSuggested = false,
+      llm = "",
       attachMode = "chat",
       alsoOpenInspector = false,
       onNode = "_host",
@@ -825,7 +831,7 @@ export const useTabsStore = defineStore("tabs", {
       } else {
         if (!configPath) throw new Error("createSession: configPath required")
         if (!pwd) throw new Error("createSession: pwd required")
-        id = await instances.create(kind, configPath, pwd, name, { onNode, nameSuggested })
+        id = await instances.create(kind, configPath, pwd, name, { onNode, nameSuggested, llm })
       }
       let inst = null
       try {

@@ -79,7 +79,8 @@ its jobs ended with KT, and what others wrote to it that it had not read. Anythi
 ## When you deleted a session
 
 A deleted session cannot be recovered or undeleted: KT keeps no copy, there is no trash to restore it from, and the copies
-on other machines go too. What is still there:
+on other machines go too. If it was joined from several sessions, those go with it: the question before it names them.
+What is still there:
 
 - **What it changed in your folders.** Deleting a session touches none of it.
 - **Its pictures, videos and other files**, unless you ticked the box that deletes them too:

@@ -41,6 +41,7 @@ def _view(**over) -> DriveView:
         durability="persistent",
         allowed_actions=("read", "update", "transition"),
         pending_proposal_id="p1",
+        waits_for=({"kind": "creature", "name": "scout"},),
     )
     base.update(over)
     return DriveView(**base)
@@ -51,6 +52,11 @@ class TestDriveView:
         view = _view()
         back = unpack_drive_view(pack_drive_view(view))
         assert back == view
+
+    def test_a_view_of_an_older_worker_waits_for_nothing(self):
+        payload = pack_drive_view(_view())
+        del payload["data"]["waits_for"]
+        assert unpack_drive_view(payload) == _view(waits_for=())
 
     def test_unknown_schema_version_rejected(self):
         payload = pack_drive_view(_view())

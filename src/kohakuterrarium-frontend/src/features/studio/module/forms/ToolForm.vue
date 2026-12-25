@@ -55,8 +55,8 @@
 <script setup>
 import KCheckbox from "@/features/studio/common/KCheckbox.vue"
 import KField from "@/features/studio/common/KField.vue"
-import KInput from "@/features/studio/common/KInput.vue"
-import KSelect from "@/features/studio/common/KSelect.vue"
+import KInput from "@/design/form/KInput.vue"
+import KSelect from "@/design/form/KSelect.vue"
 import FoldOut from "@/features/studio/module/forms/FoldOut.vue"
 import ExecuteBodyEditor from "@/features/studio/module/forms/ExecuteBodyEditor.vue"
 import ParamsTable from "@/features/studio/module/forms/ParamsTable.vue"

@@ -317,7 +317,9 @@ class Hand:
         else:
             await self._drag([pressed[:2], (x, y)], pressed[2], {})
 
-    async def _drag(self, path, button: str, step: dict[str, Any]) -> None:
+    async def _drag(
+        self, path: list[tuple[float, float]], button: str, step: dict[str, Any]
+    ) -> None:
         if len(path) != 2:
             raise HandError(
                 "in the background a drag goes straight from one point to one other; "

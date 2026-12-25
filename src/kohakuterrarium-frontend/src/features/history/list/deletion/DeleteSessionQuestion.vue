@@ -14,6 +14,13 @@
     </template>
     <p v-if="unsaved" class="m-0 break-words" data-test="delete-unsaved">{{ t("sessionDelete.unsaved", { titles: unsaved }) }}</p>
     <template v-if="about">
+      <div v-if="joined.length" class="flex flex-col gap-1" data-test="delete-joined">
+        <p class="m-0 break-words">{{ say("joined", { n: joined.length }) }}</p>
+        <ul v-if="!many" class="m-0 pl-4 kt-text-caption">
+          <li v-for="(title, index) in firstOf(joined)" :key="index" class="break-words">{{ title }}</li>
+          <li v-if="joined.length > firstOf(joined).length" class="list-none text-secondary">{{ t("sessionDelete.several.more", { n: joined.length - firstOf(joined).length }) }}</li>
+        </ul>
+      </div>
       <p v-if="about.shown_elsewhere && (many || about.files)" class="m-0 kt-text-caption text-secondary" data-test="delete-files-shared">{{ say("shared") }}</p>
       <div v-if="offers.length" class="flex flex-col gap-0.5">
         <label class="inline-flex items-start gap-2 cursor-pointer select-none" data-test="delete-files">
@@ -50,13 +57,16 @@ const NAMED = 5
 const about = ref(null)
 const many = props.sessions.length > 1
 // One name more takes no more room than the line that counts the rest.
-const named = props.sessions.length > NAMED + 1 ? props.sessions.slice(0, NAMED) : props.sessions
+const firstOf = (all) => (all.length > NAMED + 1 ? all.slice(0, NAMED) : all)
+const named = firstOf(props.sessions)
 const running = props.sessions.filter((one) => one.live).length
 const unsaved = props.sessions
   .map((one) => textTitles(one.name))
   .filter(Boolean)
   .join(", ")
 const say = (key, values) => t(`sessionDelete.${many ? "several." : ""}${key}`, values)
+/** What was joined into the sessions, by title: it goes with them. */
+const joined = computed(() => about.value?.joined || [])
 // Of several the answer counts only the files that go.
 const files = computed(() => (about.value?.shown_elsewhere && !many ? 0 : about.value?.files))
 /** What the box deletes: its files, the desktops of its creatures, what a machine that is away may have. */

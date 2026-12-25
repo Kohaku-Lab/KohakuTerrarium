@@ -679,8 +679,8 @@ async def resolve(spec: str) -> tuple[MarketplaceEntry, MarketplaceVersion]:
 
     - ``@name`` → newest non-yanked version whose author names the running
       framework, else the newest non-yanked one with a warning
-    - ``@name@v1.2.0`` → exact version (yanked + incompatible allowed
-      for reproducibility; incompatible pin logs a warning)
+    - ``@name@v1.2.0`` → exact version, with or without the ``v`` (yanked +
+      incompatible allowed for reproducibility; incompatible pin logs a warning)
     - ``@source/name`` → name restricted to a specific source alias
 
     Crucially, source-alias filtering happens BEFORE dedup so an
@@ -712,23 +712,22 @@ async def resolve(spec: str) -> tuple[MarketplaceEntry, MarketplaceVersion]:
     current = _current_framework_version()
 
     if version is not None:
-        for v in entry.versions:
-            if v.tag == version:
-                constraint = v.framework or entry.framework
-                if not fits(entry, v):
-                    logger.warning(
-                        "Installing marketplace version with incompatible "
-                        "framework constraint (explicit pin)",
-                        pkg=name,
-                        version=version,
-                        constraint=constraint,
-                        running=str(current) if current else "unknown",
-                    )
-                return entry, v
-        raise MarketplaceNotFoundError(
-            f"{name}: version {version!r} not listed; "
-            f"available: {', '.join(v.tag for v in entry.versions)}"
-        )
+        pinned = _listed(entry, version)
+        if pinned is None:
+            raise MarketplaceNotFoundError(
+                f"{name}: version {version!r} not listed; "
+                f"available: {', '.join(v.tag for v in entry.versions)}"
+            )
+        if not fits(entry, pinned):
+            logger.warning(
+                "Installing marketplace version with incompatible "
+                "framework constraint (explicit pin)",
+                pkg=name,
+                version=pinned.tag,
+                constraint=pinned.framework or entry.framework,
+                running=str(current) if current else "unknown",
+            )
+        return entry, pinned
 
     chosen = newest(entry)
     if chosen is None:
@@ -742,6 +741,17 @@ async def resolve(spec: str) -> tuple[MarketplaceEntry, MarketplaceVersion]:
             running=str(current),
         )
     return entry, chosen
+
+
+def plain(tag: str) -> str:
+    """A version as a manifest writes it: a tag may have a ``v`` before the number."""
+    return tag[1:] if tag[:1] == "v" and tag[1:2].isdigit() else tag
+
+
+def _listed(entry: MarketplaceEntry, version: str) -> MarketplaceVersion | None:
+    """The version whose tag is ``version``, else the one that differs only in the ``v``."""
+    same = [v for v in entry.versions if plain(v.tag) == plain(version)]
+    return next((v for v in same if v.tag == version), same[0] if same else None)
 
 
 def newest(entry: MarketplaceEntry) -> MarketplaceVersion | None:

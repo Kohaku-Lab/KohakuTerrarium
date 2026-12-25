@@ -69,6 +69,15 @@ def prepare_own() -> str:
     return OWN_CREATURE
 
 
+def prepare_ordinary(may_install: bool = True) -> str:
+    """A creature for any kind of work: that of kt-biome where it is or may come, else a plain one."""
+    if get_package_root(STARTER_PACKAGE) is not None:
+        return READY_CREATURE
+    if may_install and ready_made_available():
+        return prepare_ready_made()
+    return prepare_own()
+
+
 def ready_made_available() -> bool:
     """Whether kt-biome can be used without a download."""
     installed = get_package_root(STARTER_PACKAGE) is not None
@@ -99,6 +108,7 @@ __all__ = [
     "STARTER_PACKAGE",
     "creature",
     "practice_folder",
+    "prepare_ordinary",
     "prepare_own",
     "prepare_ready_made",
     "ready_made_available",

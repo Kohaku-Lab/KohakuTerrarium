@@ -4028,9 +4028,12 @@ terrarium:
                 assert seen and [r["turn_index"] for r in rows] == [
                     r["turn_index"] for r in seen
                 ]
-        # Its file was kept: without the one it went into it is listed again.
+        # Its file was kept: when that of the one it went into is lost, it is listed
+        # again.
         assert not went_in & {*listed()}
-        assert client.delete(f"/api/sessions/{team_file}").status_code == 200
+        kept_in = Path(os.environ["KT_SESSION_DIR"])
+        for lost in list(kept_in.glob(f"{team_file}.kohakutr*")):
+            lost.unlink()
         assert went_in <= {*listed()}
         assert in_terminal() == {*listed()}
         # It does not count as running or crashed, and goes on as a session of its

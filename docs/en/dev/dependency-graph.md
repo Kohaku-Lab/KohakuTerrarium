@@ -152,7 +152,7 @@ Run `python scripts/dep_graph.py --fail` and confirm the output includes:
 None found. The runtime import graph is acyclic.
 ```
 
-If it exits non-zero, fix parse errors, cycles, or lint violations before merging. CI runs the same guard in `tests/unit/test_dep_graph_lint.py` as a dedicated `test-dep-graph` job.
+If it exits non-zero, fix parse errors, cycles, or lint violations before merging. CI runs the same guard in `tests/unit/test_dep_graph_lint.py` in its `guards` job.
 
 ## Adding a new package
 

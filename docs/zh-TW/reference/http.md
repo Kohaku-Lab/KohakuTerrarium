@@ -231,13 +231,15 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `POST /api/setup/code` | 交出登入頁面顯示的代碼：`{attempt, code}`。 |
 | `POST /api/setup/approvals` | 生物改東西之前是否先詢問：`{choice}` 為 `ask` 或 `free`。`free` 對正在執行的生物也生效。 |
 | `POST /api/setup/start` | 準備第一隻生物：`{choice}` 為 `ready` 或 `own`；不填就用設定時連接的那隻。回傳 `{creature, folder, message}`。 |
-| `GET /api/setup/offers` | `{offers}`：KT 推薦、這裡還沒裝、在這台主機上用得到，而且這位使用者沒有收起的套件，每個是 `{package, kind, state, title, detail, button, ...}`。`kind` 是 `starter` 或 `program`；`state` 是 `missing`，套件隨 KT 附上時是 `ready`。 |
+| `GET /api/setup/offers` | `{offers}`：KT 推薦、這裡還沒裝、在這台主機上用得到，而且這位使用者沒有收起的套件，每個是 `{package, program, kind, state, title, detail, button, ...}`。`kind` 是 `starter` 或 `program`，`program` 這時是它在 `/api/programs` 的 id；`state` 是 `missing`，套件隨 KT 附上時是 `ready`。 |
 | `POST /api/setup/offers/{package}` | 安裝其中一個：`{offer, problem}`，其中一個是 null。 |
 | `DELETE /api/setup/offers/{package}` | 不再向這位使用者提起它。 |
 | `GET /api/setup/tutorial` | 練習用的工作階段與目前這一課：`{available, session_id, creature_id, demo, lesson, after, texts}`。 |
 | `POST /api/setup/tutorial` | 教學的一步：`{action, demo?, lesson?}`。`start` 開啟練習的工作階段，`act` 做這一課的動作，`done` 標記 `lesson` 完成，`next` 到下一課，`leave` 結束（之後開始下一個工作階段時，練習的工作階段會結束，那次回應裡的 `put_away` 是它的 id；重新啟動後也不會再回來，但留在歷史裡），`remove` 刪除練習資料夾。回傳同樣的內容；`act` 之後 `todo` 是 `{session_id, send, open, card}`：要送給生物的訊息，或要顯示的東西，`card` 為 `{title, lines}`。 |
 | `POST /api/setup/answered` | 第一個問題已得到回答。 |
 | `POST /api/setup/dismiss`、`POST /api/setup/reopen` | 停止或重新提供設定。 |
+| `GET /api/programs` | 可以當生物的 Claude Code、Codex 和 Antigravity，每個是 `{id, name, detail, about, usable, asks_sign_in, installs, package, page, command, terms, button}`：在不在那台機器上、有沒有登入。查詢參數：`lang`、`node`（一台已連接的機器）。 |
+| `POST /api/programs/{program}/prepare` | 缺少套件時安裝，檢查程式，並回傳啟動它的生物所需的 `{creature, models: [{id, name}], model}`；要使用者先做的事以 `{problem}` 回傳，和首次設定相同。`program` 是 `claude-code`、`codex` 或 `agy`。不會問任何模型。查詢參數：`lang`、`node`。 |
 | `POST /api/setup/withdraw` | 不再使用另一個程式的登入：`{source}`。 |
 | `GET /api/lessons` | 使用者看過哪些頁面示範：`{new, way, seen}`。`new`：KT 第一次詢問時，他還沒有已儲存的工作階段。`way`：他想先要什麼，`creature`、`gem` 或空字串。`seen`：示範的 id。 |
 | `POST /api/lessons/way` | 使用者想先要什麼：`{way}`。 |
@@ -358,19 +360,19 @@ Gems 自己住的工作階段是 `{"kind": "gem", "id"}`，其他是 `null`；`G
 
 ### `DELETE /api/sessions/{session_name}`
 
-刪掉一個工作階段。接受 stem 或完整檔名。加上 `?artifacts=true` 時，圖片、影片與其他檔案也會刪除，除非另一個已儲存的工作階段可能還要顯示它們；預設保留。每台執行過該工作階段的機器上的副本也會刪除，其檔案遵循同一規則：立即刪除，或在該機器回來後刪除。正在恢復到其機器上的工作階段同樣會刪除：先結束恢復，再刪除。
+刪掉一個工作階段。接受 stem 或完整檔名。加上 `?artifacts=true` 時，圖片、影片與其他檔案也會刪除，除非另一個已儲存的工作階段可能還要顯示它們；預設保留。每台執行過該工作階段的機器上的副本也會刪除，其檔案遵循同一規則：立即刪除，或在該機器回來後刪除。正在恢復到其機器上的工作階段同樣會刪除：先結束恢復，再刪除。併入它的工作階段會一起刪除，`joined` 是它們的名稱。
 
-Response：`{"status": "deleted", "name", "files", "artifacts", "node", "node_waits"}`。`artifacts` 是 `none`（沒有這類檔案）、`kept` 或 `deleted`；`node` 是有副本的機器名稱，多台以逗號分隔（沒有則為空）；`node_waits` 為真時，只列出尚未刪除副本的機器。
+Response：`{"status": "deleted", "name", "files", "artifacts", "node", "node_waits", "joined"}`。`artifacts` 是 `none`（沒有這類檔案）、`kept` 或 `deleted`；`node` 是有副本的機器名稱，多台以逗號分隔（沒有則為空）；`node_waits` 為真時，只列出尚未刪除副本的機器。
 
 ### `POST /api/sessions/delete`
 
 一次刪除多個工作階段：`{"names": [...], "artifacts": false}`。每一個都按 `DELETE /api/sessions/{session_name}?team=true` 的方式刪除；其中一個刪不掉，不影響其他的。幾個工作階段都顯示的圖片，不會為了同時被刪除的工作階段而保留。
 
-Response：`{"deleted": [名稱], "failed": [{"name", "error"}], "artifacts", "desks_left", "node", "node_waits"}`。`POST /api/sessions/deletion`（`{"names": [...]}`）回答刪除前的確認：把 `GET /api/sessions/{session_name}/deletion` 的內容加總，其中 `files` 與 `bytes` 只計算會被刪除的檔案，`shown_elsewhere` 表示還有其他檔案會保留。
+Response：`{"deleted": [名稱], "joined": [名稱], "failed": [{"name", "error"}], "artifacts", "desks_left", "node", "node_waits"}`。`POST /api/sessions/deletion`（`{"names": [...]}`）回答刪除前的確認：把 `GET /api/sessions/{session_name}/deletion` 的內容加總，其中 `files` 與 `bytes` 只計算會被刪除的檔案，`shown_elsewhere` 表示還有其他檔案會保留。
 
 ### `GET /api/sessions/{session_name}/deletion`
 
-刪除工作階段會涉及什麼，用於刪除前的確認：`files` 與 `bytes`（圖片、影片與其他檔案）、`shown_elsewhere`（另一個已儲存的工作階段可能還要顯示它們，因此會保留）、`pearls`、`node`（有副本的機器）與 `node_away`（為真時 `node` 只列出不在線的機器）。
+刪除工作階段會涉及什麼，用於刪除前的確認：`files` 與 `bytes`（圖片、影片與其他檔案）、`shown_elsewhere`（另一個已儲存的工作階段可能還要顯示它們，因此會保留）、`pearls`、`joined`（併入它、會一起刪除的工作階段的標題）、`node`（有副本的機器）與 `node_away`（為真時 `node` 只列出不在線的機器）。
 
 ### `GET /api/sessions/left-files`
 
@@ -782,7 +784,9 @@ Body 與語義：
   + 衍生的 `availability`/`durability` + 按 actor 限定的
   `allowed_actions`）。`pending_proposal_id` 是正在等待審批的終態
   提案，沒有則為 null。`goes_on_at` 是最近幾個回合沒有進展的 Drive 何時繼續，
-  沒有則為 null。`status_change` 是 `{"what", "by", "at"}`：什麼給了
+  沒有則為 null。`waits_for` 列出它的生物交出去、它正在等的工作，每項是
+  `{"kind", "name"}`，kind 為 `creature`、`subagent`、`tool`、`command`（沒有名稱）
+  或 `machine`（現在問不到的機器）；沒有在等時為空。`status_change` 是 `{"what", "by", "at"}`：什麼給了
   Drive 目前的狀態（`resumed`、`restarted`、`paused`、`interrupted`、
   `cancelled`……）、actor 與時間；較早寫下的記錄沒有它，為 null。
 - `propose` 在策略立即接受時回傳更新後的 detail，或在需要驗證器/另一個
@@ -1056,7 +1060,7 @@ Response：`{"status": "removed", "provider"}`。
 
 #### `POST /api/settings/profiles`
 
-- Body：`ProfileRequest`。`takes` 是 `image`、`audio`、`video` 的列表，寫模型除了文字還收什麼；`null` 表示由 KT 判斷，省略則維持原樣。
+- Body：`ProfileRequest`。`takes` 是 `image`、`audio`、`video` 的列表，寫模型除了文字還收什麼；`null` 表示由 KT 判斷。`price` 是使用者付的價格 `{input, output, cached?, cache_write?}`，每百萬 Token 的美元；`null` 表示用 KT 知道的價格。省略則各自維持原樣。
 - Response：`{"status": "saved", "name"}`。
 
 #### `DELETE /api/settings/profiles/{provider}/{name}`
@@ -1098,8 +1102,8 @@ Response：`{"status": "deleted", "name"}`。
 #### `GET /api/settings/prices`
 
 - Query：`model`，選擇器（`provider/preset@variation`）或模型 id。
-- Response：`{model, provider, subscription, price, long, long_above, source, read_on}`。`price`
-  是每百萬 Token 的美元單價 `{input, cached, cache_write, output}`，不知道價格時為 `null`。
+- Response：`{model, provider, subscription, price, own, long, long_above, source, read_on}`。`price`
+  是每百萬 Token 的美元單價 `{input, cached, cache_write, output}`，不知道價格時為 `null`。`own` 表示價格是使用者填的。
   `long` 是輸入超過 `long_above` 個 Token 的請求單價。`subscription` 表示由固定方案支付。
   `source` 是價目頁，`read_on` 是讀取日期。
 
@@ -1402,6 +1406,7 @@ Request / response 用到的 Pydantic 模型。
 | `name` | str | 是 | |
 | `config_path` | str \| None | 否 | |
 | `config_yaml` | str \| None | 否 | 設定本身。 |
+| `llm` | str | 否 | `""`。不用設定裡的模型，改用 `provider/name`。 |
 | `listen_channels` | list[str] | 否 | `[]` |
 | `send_channels` | list[str] | 否 | `[]` |
 | `watched` | bool | 否 | `false`。有人看著這個工作階段，可以被詢問。 |

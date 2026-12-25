@@ -1,8 +1,8 @@
-/** The times at which a creature wakes, in words. */
+/** When a timer or a schedule fires, told in words. */
 
+import { daysOf, timeOf } from "@/features/triggers/schedule"
+import "@/platform/i18n/studioTexts"
 import { daysText } from "@/platform/time/dayNames"
-
-import { daysOf, timeOf } from "./schedule"
 
 /** `seconds` as "every 5 minutes" in `t`'s language: the largest unit that fits evenly. */
 export function everyText(seconds, t) {

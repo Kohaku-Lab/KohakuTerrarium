@@ -13,7 +13,7 @@
 </template>
 
 <script setup>
-import { toggleIn } from "@/features/session/model/add/addPlan"
+import { toggleIn } from "@/state/sessions/adding/addPlan"
 
 /** Low toggle buttons over `options`; `modelValue` is the selected subset. `marked` ones get a `markLabel` tag and a remove button. */
 defineProps({

@@ -3,8 +3,8 @@
  * validation, and the ordered steps that apply it. A creature comes from a
  * config (catalog entry, local path or @pkg ref) or an inline YAML
  * document, then gets wired; a terrarium recipe merges into the session; a
- * channel gets members. The kind "guest" has no form and no steps: an outside
- * agent is invited and joins by itself. Steps name the creature being added as NEW so the
+ * channel gets members. The kind "guest" has a panel of its own: Claude Code, Codex, agy
+ * and others. Steps name the creature being added as NEW so the
  * runner can substitute its id once the server returns it.
  */
 
@@ -33,6 +33,8 @@ export function emptyAddForm(kind = "creature") {
     name: "",
     configPath: "",
     configYaml: "",
+    // Another model than that of the config.
+    llm: "",
     recipePath: "",
     description: "",
     listen: [],
@@ -128,6 +130,7 @@ export function buildAddPlan(form, creatures = []) {
     const body = { name }
     if (form.kind === "creature") body.config_path = form.configPath.trim()
     else body.config_yaml = form.configYaml
+    if (form.llm) body.llm = form.llm
     steps.push(
       form.machine
         ? { op: "startThere", body: { ...body, pwd: form.pwd.trim(), on_node: form.machine } }

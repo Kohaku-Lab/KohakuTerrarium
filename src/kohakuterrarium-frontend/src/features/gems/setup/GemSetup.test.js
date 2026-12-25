@@ -182,7 +182,11 @@ it("shows the way to an agent from outside, on the first step only", async () =>
   await open()
   const openTab = vi.spyOn(useTabsStore(), "openTab")
   await part("gem-invite-agent").trigger("click")
-  expect(openTab).toHaveBeenCalledWith({ kind: "symbiont", id: "symbiont" })
+  expect(openTab).toHaveBeenCalledWith({
+    kind: "symbiont",
+    id: "symbiont",
+    start: "manage",
+  })
   await step(2)
   expect(part("gem-invite-agent").exists()).toBe(false)
 })

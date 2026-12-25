@@ -26,7 +26,7 @@
           <ModelPart v-if="choices.standard" v-model:draft="draft" :models="choices.models" :standard="choices.standard" />
         </template>
         <TellPart v-else v-model:draft="draft" v-model:chat="wantsChat" v-model:with-computer="withComputer" asks-for-chat />
-        <button v-if="step === 0" type="button" class="kt-tap-around self-start text-left kt-text-body text-iolite dark:text-iolite-light hover:underline" data-test="gem-invite-agent" @click="useTabsStore().openTab({ kind: 'symbiont', id: 'symbiont' })">{{ t("symbionts.invite") }}</button>
+        <button v-if="step === 0" type="button" class="kt-tap-around self-start text-left kt-text-body text-iolite dark:text-iolite-light hover:underline" data-test="gem-invite-agent" @click="openConnect('manage')">{{ t("programs.title") }}</button>
         <p v-if="error" class="m-0 kt-text-body text-coral-shadow dark:text-coral-light break-words" role="alert">{{ error }}</p>
       </div>
     </div>
@@ -65,7 +65,7 @@ import { NEW_GEM, useGemsStore } from "@/state/gems/gems"
 import TellPart from "@/features/gems/tell/TellPart.vue"
 import { useServerStartStore } from "@/features/settings/startup/serverStart"
 import { useHostsStore } from "@/platform/hosts/hosts"
-import { useTabsStore } from "@/state/tabs/tabs"
+import { openConnect } from "@/state/connect/openConnect"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { setAutostart } from "@/platform/desktop/hostBridge"
 import { patchShellSetting } from "@/platform/desktop/useShellSettings"

@@ -18,6 +18,9 @@ from kohakuterrarium.mcp_server.patience import Patience
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.process.interpreter import python_command
 
+# A busy computer needs its time to start Python; only then ``wait`` begins to count.
+_COMING_UP_SECONDS = 60
+
 
 def is_running(store: EndpointStore) -> bool:
     return FileLock(store.instance_lock.path).is_taken()
@@ -139,8 +142,8 @@ def start(
 ) -> dict:
     """Start the saved setup, or, without one or if wanted, a temporary address.
 
-    Waits ``wait`` seconds for the public address; without it, only until a fixed
-    address has failed to answer a few times.
+    Waits ``wait`` seconds for the public address once the server is up; without it,
+    only until a fixed address has failed to answer a few times.
     """
     return _start(store, temporary=temporary, wait=wait)
 
@@ -249,10 +252,14 @@ def _start(
                 start_new_session=os.name != "nt",
                 close_fds=True,
             )
-        deadline = time.monotonic() + wait
+        is_up = False
+        deadline = time.monotonic() + max(wait, _COMING_UP_SECONDS)
         while time.monotonic() < deadline:
             snapshot = store.runtime()
-            if snapshot.get("run_id") == run_id and (
+            is_own = snapshot.get("run_id") == run_id
+            if is_own and not is_up and snapshot.get("ownership_acquired"):
+                is_up, deadline = True, time.monotonic() + wait
+            if is_own and (
                 snapshot.get("state") in {"ready", "failed"}
                 or (patience and patience.is_over(snapshot, time.monotonic()))
             ):

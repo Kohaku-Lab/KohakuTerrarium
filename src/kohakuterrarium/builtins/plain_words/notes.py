@@ -296,6 +296,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "플러그인 ‘{part}’이(가) 요청마다 같은 글을 모델에 다시 주어 비용이 매번 늘어납니다.",
         "Das Plugin „{part}“ gibt dem Modell bei jeder Anfrage noch einmal denselben Text, das kostet jedes Mal mehr.",
     ),
+    "The money limit of ${limit} that {name} and the creatures below it share is reached. This creature goes on once you allow {name} more.": (
+        "{name} 和它底下的生物共用的 ${limit} 金額上限已到。你讓 {name} 多用一些之後，這個生物就會繼續。",
+        "{name} 和它下面的生物共用的 ${limit} 金额上限已到。你让 {name} 多用一些之后，这个生物就会继续。",
+        "{name} とその下のクリーチャーが共有する金額の上限 ${limit} に達しました。{name} にもっと使うことを許すと、このクリーチャーは続けます。",
+        "{name}와(과) 그 아래 크리처가 함께 쓰는 금액 한도 ${limit}에 도달했습니다. {name}에게 더 허용하면 이 크리처도 계속합니다.",
+        "Die Geldgrenze von ${limit}, die {name} und die Kreaturen darunter teilen, ist erreicht. Diese Kreatur macht weiter, sobald du {name} mehr erlaubst.",
+    ),
     "KT does not know the price of {model}, so what it costs is not counted for the money limit.": (
         "KT 不知道 {model} 的價格，所以它花的錢不算進金額上限。",
         "KT 不知道 {model} 的价格，所以它花的钱不算进金额上限。",
@@ -309,6 +316,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "サブエージェントか圧縮が、KT が価格を知らないモデルを使いました。その費用は金額の上限に数えません。",
         "하위 에이전트나 압축이 KT가 가격을 모르는 모델을 사용했습니다. 그 비용은 금액 한도에 포함되지 않습니다.",
         "Ein Sub-Agent oder eine Verdichtung hat ein Modell benutzt, dessen Preis KT nicht kennt. Diese Kosten zählen nicht für die Geldgrenze.",
+    ),
+    "You can give it in Settings → Models, under Price; from then on it counts.": (
+        "你可以在 設定 → 模型 的「價格」裡填寫，之後就會算。",
+        "你可以在 设置 → 模型 的“价格”里填写，之后就会算。",
+        "設定 → モデル の「価格」で入れられます。それからは数えます。",
+        "설정 → 모델의 ‘가격’에서 적을 수 있으며, 그때부터 포함됩니다.",
+        "Du kannst ihn unter Einstellungen → Modelle bei „Preis“ angeben; ab dann zählt es.",
     ),
     "Your subscription pays for {model}, so nothing of it is counted for the money limit.": (
         "{model} 由你的訂閱支付，所以完全不算進金額上限。",

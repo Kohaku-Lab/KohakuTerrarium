@@ -10,6 +10,7 @@ from typing import Any
 
 from kohakuterrarium.core.recovery.missing_folder import tell_folder_gone
 from kohakuterrarium.core.agent.restore_hold import RestoreHold
+from kohakuterrarium.core.agent.turn.crossed import tell_crossed
 from kohakuterrarium.core.agent.turn.inbound import (
     inbound_metadata,
 )
@@ -438,6 +439,7 @@ class AgentEventLoopMixin:
         session / output / plugin bookkeeping, folded-event injected
         records, and ONE combined background-delivery banner."""
         primary = events[0]
+        tell_crossed(self, events)
         is_rerun = bool(primary.context.get("rerun")) if primary.context else False
         is_edited = bool(primary.context.get("edited")) if primary.context else False
         is_pure_rerun = is_rerun and not is_edited

@@ -23,7 +23,7 @@
 <script setup>
 import { computed, onMounted, ref } from "vue"
 
-import KInput from "@/features/studio/common/KInput.vue"
+import KInput from "@/design/form/KInput.vue"
 import PartHead from "@/features/studio/design/part/PartHead.vue"
 import { useDesign } from "@/features/studio/design/useDesign"
 import CompareAnswers from "@/features/studio/raise/compare/CompareAnswers.vue"

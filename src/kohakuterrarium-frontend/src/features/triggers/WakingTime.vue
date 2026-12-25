@@ -8,11 +8,12 @@
 <script setup>
 import { computed } from "vue"
 
-import KInput from "@/features/studio/common/KInput.vue"
-import KSelect from "@/features/studio/common/KSelect.vue"
-import { FIRST, KINDS, RANGE, SCHEDULE, daysOf, kindOf, timeOf } from "@/features/studio/raise/anatomy/schedule"
-import WakingDays from "@/features/studio/raise/anatomy/WakingDays.vue"
+import KInput from "@/design/form/KInput.vue"
+import KSelect from "@/design/form/KSelect.vue"
+import { FIRST, KINDS, RANGE, SCHEDULE, daysOf, kindOf, timeOf } from "@/features/triggers/schedule"
+import WakingDays from "@/features/triggers/WakingDays.vue"
 import { useI18n } from "@/platform/i18n/i18n"
+import "@/platform/i18n/studioTexts"
 
 /** The days and the time of one `type: schedule` trigger, as the fields of a row that wraps. */
 const props = defineProps({ trigger: { type: Object, required: true } })

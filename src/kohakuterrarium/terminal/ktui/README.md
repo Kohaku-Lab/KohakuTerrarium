@@ -46,7 +46,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `settings/forms.py` | `Forms`: several fields at once (a page in full screen, one prompt at a time inline); a value that is not taken stays, with the reason under it |
 | `settings/edit.py` | Providers (also what happens while one does not answer), models and MCP servers: add, edit, delete |
 | `view/signs.py` | The marks of a creature that waits for the user, is idle or stopped |
-| `guests.py` | `Guests`: `/invite`, agents outside KT (Symbionts), in any open session or managing the whole KT: who is here, where and what each did last, writing to one, taking one out, the line that lets one join; a session that runs in ktui itself goes on in the KT server for it |
+| `guests.py` | `Guests`: `/invite`, the one entry for Claude Code, Codex, agy and others: as a creature of the team (`setup/as_creature.py`), or coming in from their own window (Symbionts), into any open session or managing the whole KT: who is here, where and what each did last, writing to one, taking one out, the line that lets one join; a session that runs in ktui itself goes on in the KT server for it |
 | `given.py` | `/give`: a copy of the attached session for another account of the server, and the word that somebody gave the user one |
 | `asked/` | A question as ktui shows it (`card`: dialog, answers, remarks, the next version; `lines`: the lines a remark can be about) and `managers`: what every Gems and Symbiont asks the user, read from the server into the same queue as the questions of creatures; `elsewhere`: what waits in the other sessions of that server, those in which Studio makes a creature included, going on there and the way back; `from_here`: such a question answered without going there |
 | `settings/sign_in.py` | `/login`, provider keys and the Codex sign-in card (esc cancels it) |
@@ -285,7 +285,6 @@ The engine launcher is `terminal/launch/ktui.py`; `kt attach` is `terminal/launc
 | `esc esc` | stop what you see: the creature, the team of a channel, or your ! command that runs last |
 | `ctrl+k` | go to anything: a creature, channel, command, model, setting |
 | `ctrl+c` | clear the draft, else stop at once; twice when idle: leave |
-| `alt+l` | end the short lesson above the input |
 | `ctrl+d` | leave (in an empty input) |
 | `F1` | these keys (? in an empty input, /keys) |
 | `alt+n` | when all creatures of the server do not answer: restart them |
@@ -293,6 +292,7 @@ The engine launcher is `terminal/launch/ktui.py`; `kt attach` is `terminal/launc
 | `alt+x` | while the service of a model does not answer: stop trying |
 | `alt+m` | when a money limit ended the turn: go on with more |
 | `alt+g` | download what opens every kind of sound and video, where the creature runs |
+| `alt+l` | end the short lesson above the input |
 | **Writing** | |
 | `enter` | send; while a turn runs: queue |
 | `ctrl+s` | send now, ahead of the running turn (ctrl+enter); in an empty input the last queued message |
@@ -331,6 +331,8 @@ The engine launcher is `terminal/launch/ktui.py`; `kt attach` is `terminal/launc
 | `u` | undo the last change to a channel or to who sends or listens |
 | `i` | invite an agent outside KT; who was invited |
 | `p` | another picture for the creature |
+| `d` | let the creature become two, with the same past |
+| `g` | have the second one tell the first what it learned, and leave |
 | `↑ ↓ ← →` | over the creatures, the channels and where they cross |
 | **On the Work page** | |
 | `s` | stop the call or the sub-agent |

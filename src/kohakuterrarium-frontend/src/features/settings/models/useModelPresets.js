@@ -3,6 +3,7 @@ import { ElMessage, ElMessageBox } from "element-plus"
 
 import { cloneOf, freeName, markOf, presetKey } from "@/features/settings/models/presetModel"
 import { configAPI, settingsAPI } from "@/platform/api/api"
+import { clearModelPrices } from "@/platform/cost/modelPrice"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** State and actions of the Models section: the preset list, the open preset and its editor mode. */
@@ -34,6 +35,8 @@ export function useModelPresets() {
       const data = await configAPI.getModels()
       if (version !== loadVersion) return disposed ? undefined : latest
       if (!Array.isArray(data)) throw new Error(t("discovery.failed"))
+      // They come from what is saved of a model.
+      clearModelPrices()
       presets.value = data
       loaded.value = true
       const match =

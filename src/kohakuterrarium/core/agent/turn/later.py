@@ -104,6 +104,15 @@ class ReadsLater:
                 found.setdefault(_channel(env.event), []).append(env)
         return found
 
+    def unread_from(self, channel: str) -> set[str]:
+        """The ids of those whose messages in ``channel`` the agent has still to read."""
+        contexts = (env.event.context or {} for env in self._inbox.envelopes())
+        return {
+            context["sender_id"]
+            for context in contexts
+            if context.get("channel") == channel and context.get("sender_id")
+        }
+
     @property
     def will_read(self) -> bool:
         """Whether something waits that will open a turn by itself."""

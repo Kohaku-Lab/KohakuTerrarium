@@ -23,7 +23,7 @@ import { computed, ref } from "vue"
 
 import KCheckbox from "@/features/studio/common/KCheckbox.vue"
 import KField from "@/features/studio/common/KField.vue"
-import KInput from "@/features/studio/common/KInput.vue"
+import KInput from "@/design/form/KInput.vue"
 import { useDesign } from "@/features/studio/design/useDesign"
 import { raiseAPI } from "@/features/studio/store/api"
 import { useI18n } from "@/platform/i18n/i18n"

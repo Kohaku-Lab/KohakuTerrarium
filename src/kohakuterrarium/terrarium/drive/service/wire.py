@@ -45,6 +45,8 @@ class DriveView:
     goes_on_at: str | None = None
     # Why it does not go on by itself, as ``drive.standing.Stop``.
     stopped: dict[str, Any] | None = None
+    # The work it waits for that its creature gave away, each with ``kind`` and ``name``.
+    waits_for: tuple[dict[str, Any], ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         r = self.record
@@ -79,6 +81,7 @@ class DriveView:
             "pending_proposal_id": self.pending_proposal_id,
             "goes_on_at": self.goes_on_at,
             "stopped": self.stopped,
+            "waits_for": [dict(one) for one in self.waits_for],
         }
 
 
@@ -168,6 +171,7 @@ def pack_drive_view(view: DriveView) -> dict[str, Any]:
             "pending_proposal_id": view.pending_proposal_id,
             "goes_on_at": view.goes_on_at,
             "stopped": view.stopped,
+            "waits_for": [dict(one) for one in view.waits_for],
         },
     )
 
@@ -184,6 +188,7 @@ def unpack_drive_view(payload: object) -> DriveView:
         pending_proposal_id=d.get("pending_proposal_id"),
         goes_on_at=d.get("goes_on_at"),
         stopped=d.get("stopped"),
+        waits_for=tuple(d.get("waits_for") or ()),
     )
 
 

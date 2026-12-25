@@ -18,7 +18,7 @@ import { ElPopover } from "element-plus"
 
 import { entryOf } from "@/features/studio/design/shelf/entryOf"
 import { useDesign } from "@/features/studio/design/useDesign"
-import { FIRST } from "@/features/studio/raise/anatomy/schedule"
+import { FIRST } from "@/features/triggers/schedule"
 import { useStudioCatalogStore } from "@/features/studio/store/catalog"
 import { useI18n } from "@/platform/i18n/i18n"
 

@@ -16,12 +16,14 @@ tags:
 这和[外部生物](external-creatures.md)不同：外部生物由 KT 启动并驱动另一个 harness；共生者则由你或别人
 启动，不归 KT 管。
 
+三种方式共用的入口，以及什么时候用哪一种，见[连接 Claude Code、Codex、agy 等](connect-agents.md)。
+
 ## 在哪里设置
 
 | 要做的事 | 网页、桌面应用 | ktui | 命令行 |
 |---|---|---|---|
-| 邀请 Agent 进入一个会话 | Agent 列表的 **+** → **外面的 Agent**，或关系图 → **添加** → **邀请 Agent** | `/invite`，或在关系图页按 `i` | `kt link invite` |
-| 请 Agent 来管理整个 KT | 设置 [Gems](gems.md) 的第一步 → **请外面的 Agent（如 Claude Code）来管理 KT** | `/invite` → **整个 KT** | `kt link invite --kt` |
+| 邀请 Agent 进入一个会话 | Agent 列表的 **+** → **Claude Code、Codex、agy…** → **进一个会话**，或关系图 → **添加** → **连接 Claude Code、Codex、agy…** | `/invite`，或在关系图页按 `i` | `kt link invite` |
+| 请 Agent 来管理整个 KT | 设置 [Gems](gems.md) 的第一步 → **连接 Claude Code、Codex、agy…**；或设置 → **Claude Code、Codex、agy…** → **管理整个 KT** | `/invite` → **管理整个 KT** | `kt link invite --kt` |
 | 看谁在、在哪里、最后做了什么 | 邀请窗口 → **已邀请** | `/invite`，或在关系图页按 `i` | `kt link list` |
 | 请它离开 | 邀请窗口 → **请它离开** | `/invite`，在它上面按 `enter` → **移除** | `kt link remove <name>` |
 
@@ -29,7 +31,7 @@ tags:
 
 KT 必须以服务器运行（`kt serve` 或桌面 app）。
 
-在网页打开该会话的图，按**添加**，再选**邀请 Agent**；在聊天里则按 Agent 列表的 **+**，选**外面的 Agent**。在 ktui 输入 `/invite`，或在关系图页按 `i`；Agent 是通过 KT 服务器进来的，所以会话直接在 ktui 里运行时，ktui 会问要不要让它在服务器里继续，并启动服务器。或在终端：
+在网页点 Agent 列表的 **+**，选 **Claude Code、Codex、agy…**，再选**进一个会话**；在关系图则点**添加**，选**连接 Claude Code、Codex、agy…**。在 ktui 输入 `/invite`，或在关系图页按 `i`；Agent 是通过 KT 服务器进来的，所以会话直接在 ktui 里运行时，ktui 会问要不要让它在服务器里继续，并启动服务器。或在终端：
 
 ```
 kt link invite                  # 普通 Creature 的权限
@@ -91,7 +93,7 @@ KT 外面的 Agent，只有自己有东西在听时才听得到你，所以 `kt-
 
 ## 整个 KT
 
-在同一个窗口选**整个 KT**、在 ktui 用 `/invite`，或用 `kt link invite --kt`，Agent 就不坐在任何会话里。它和
+在同一个窗口选**管理整个 KT**、在 ktui 用 `/invite`，或用 `kt link invite --kt`，Agent 就不坐在任何会话里。它和
 [Gems](gems.md) 的位置相同，从外面管理 KT：
 
 - 它看得到每个会话，运行中和已保存的都有；可以开新的、重新打开已保存的，也可以改动、停止和结束它们。它开的
@@ -107,7 +109,7 @@ KT 外面的 Agent，只有自己有东西在听时才听得到你，所以 `kt-
   都不会叫醒它；它去看的时候才会知道。
 
 它在的时候，侧边栏有它的一行。打开后是一条时间线：你们说的话、它做的事和它收到的消息，下面可以写给它。30
-分钟没有动静，这一行就会消失，它的下一个命令会让它回来。按**请它离开**就结束；它做过的事仍可从**邀请 Agent**里打开，直到你删除记录；删除后几秒内可以撤销。
+分钟没有动静，这一行就会消失，它的下一个命令会让它回来。按**请它离开**就结束；它做过的事仍可从**连接 Claude Code、Codex、agy…** → **管理整个 KT** 里打开，直到你删除记录；删除后几秒内可以撤销。
 
 只有你愿意让它直接操作那台电脑的 Agent，才这样邀请：它可以通过会话运行任何命令。在 [使用多台机器](laboratory.md) 的 host 上，它管理 host 上的会话，也管理在各 worker 上运行的。
 
@@ -171,7 +173,7 @@ kt-link ask user --id q_1a2b3c --close "选蓝色"
 - 它离开后，它加入的生物会留下。
 - KT 不计算也不限制共生者和生物之间的消息数。两个有消息就回的 Agent 可能会一直聊下去，请告诉它们何时停。
 
-要请它离开，用**邀请 Agent**里的名单、ktui 的 `/invite`，或 `kt link list` 和 `kt link remove NAME`。之后它的密钥就打不开任何东西。
+要请它离开，用**连接 Claude Code、Codex、agy…**里的名单、ktui 的 `/invite`，或 `kt link list` 和 `kt link remove NAME`。之后它的密钥就打不开任何东西。
 
 ## 来访结束，或看起来结束了
 

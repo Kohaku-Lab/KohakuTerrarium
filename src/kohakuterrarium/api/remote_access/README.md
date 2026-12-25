@@ -41,7 +41,8 @@ agent  --> address --> entrance (own port) --> agents' door --> sign-in, or the 
   computer, so everybody looks local. KT sees a paired device as *not* local.
 - A paired device reaches every route. Allowing a new device is the one thing its route keeps
   for the computer.
-- Without a paired device every answer is 401 and the app is not called.
+- Without a paired device every answer is 401 and the app is not called. Only the one at
+  `/healthz`, which says nothing but that, can be read by a page of another address.
 - When an address closes, the open pages hear it before the tunnel ends: 1001 when it opens
   again by itself, 4410 when somebody has to open it. From then on the gate answers 503.
 - An address is shown as a QR code only after the outside check was refused by the gate.

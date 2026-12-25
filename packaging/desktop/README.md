@@ -207,6 +207,9 @@ which way a build went:
 | `APPLE_API_KEY_ID` | its Key ID |
 | `APPLE_API_ISSUER_ID` | its Issuer ID |
 
+`python packaging/desktop/macos/account.py` makes the certificate with the owner of the account and
+puts all five into the repository; `--renew` does it once a year for the certificate alone.
+
 `APPLE_ID`, `APPLE_APP_PASSWORD` (an app-specific password) and `APPLE_TEAM_ID` can stand in
 for the three `APPLE_API_*` ones. Developer ID certificates are valid for one year; builds
 warn during the last 30 days. Apps signed before the end stay valid.

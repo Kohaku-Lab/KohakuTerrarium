@@ -69,7 +69,7 @@
 import { computed } from "vue"
 
 import KField from "@/features/studio/common/KField.vue"
-import KInput from "@/features/studio/common/KInput.vue"
+import KInput from "@/design/form/KInput.vue"
 import ExecuteBodyEditor from "@/features/studio/module/forms/ExecuteBodyEditor.vue"
 import HookChecklist from "@/features/studio/module/forms/HookChecklist.vue"
 import OptionsSchemaEditor from "@/features/studio/module/forms/OptionsSchemaEditor.vue"

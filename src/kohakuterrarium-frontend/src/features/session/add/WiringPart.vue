@@ -41,7 +41,7 @@
 import { computed, nextTick, ref, watch } from "vue"
 
 import ChipToggles from "@/features/session/add/ChipToggles.vue"
-import { isValidName } from "@/features/session/model/add/addPlan"
+import { isValidName } from "@/state/sessions/adding/addPlan"
 import { useV2T } from "@/platform/i18n/sessionTexts"
 import { smoothScroll } from "@/platform/device/motion"
 

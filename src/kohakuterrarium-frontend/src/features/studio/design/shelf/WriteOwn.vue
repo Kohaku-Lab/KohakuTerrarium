@@ -16,7 +16,7 @@ import { ref, watch } from "vue"
 
 import KButton from "@/features/studio/common/KButton.vue"
 import KField from "@/features/studio/common/KField.vue"
-import KInput from "@/features/studio/common/KInput.vue"
+import KInput from "@/design/form/KInput.vue"
 import { blankPart, codeName } from "@/features/studio/design/shelf/blank"
 import { useDesign } from "@/features/studio/design/useDesign"
 import { creatureAPI } from "@/features/studio/store/api"

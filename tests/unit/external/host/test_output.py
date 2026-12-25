@@ -3,6 +3,7 @@
 import pytest
 
 from kohakuterrarium.core.events import EventType, TriggerEvent
+from kohakuterrarium.core.jobs.label import make_job_label
 from kohakuterrarium.errors import TurnError
 
 from tests.unit.external.conftest import Plain, build, events_of
@@ -68,6 +69,16 @@ async def test_builtin_tool_activity_is_recorded_like_a_kt_tool(store, played):
     assert call["name"] == "bash" and result["output"] == "a b"
 
 
+async def test_the_id_of_a_harness_is_no_part_of_the_tools_name(played):
+    call = {"id": "call_118", "name": "run_command"}
+    _, out = await played(
+        _activity("tool_start", **call), _activity("tool_done", **call)
+    )
+    [start], [done] = out.of("tool_start"), out.of("tool_done")
+    assert make_job_label(start["job_id"])[0] == "run_command"
+    assert done["job_id"] == start["job_id"]
+
+
 async def test_tool_error_update_and_compaction_are_shown(played):
     web = {"id": "1", "name": "web"}
     _, out = await played(
@@ -97,6 +108,21 @@ async def test_usage_updates_tokens_and_context_size(store, played):
     assert out.of("session_info")[-1]["max_context"] == 4000
     assert result.usage["prompt_tokens"] == 900
     assert len(events_of(store, "token_usage")) == 1
+
+
+async def test_a_turn_of_many_rounds_is_paid_whole_and_fills_the_context_once(
+    store, played
+):
+    usage = {
+        "prompt_tokens": 57_690,
+        "cached_tokens": 33_950,
+        "completion_tokens": 365,
+        "context_used": 19_514,
+    }
+    result, out = await played(("usage", usage))
+    [shown], [kept] = out.of("token_usage"), events_of(store, "token_usage")
+    assert shown["totals"]["prompt"] == result.usage["prompt_tokens"] == 57_690
+    assert shown["context_tokens"] == kept["context_tokens"] == 19_514
 
 
 async def test_an_image_reaches_the_session(store, played):

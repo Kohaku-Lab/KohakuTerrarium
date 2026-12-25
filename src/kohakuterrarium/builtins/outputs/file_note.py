@@ -21,6 +21,14 @@ ENTRIES = ("{n} entry of the history", "{n} entries of the history")
 OTHERS = ("{n} other record", "{n} other records")
 
 
+LIMIT_SHARED = (
+    "The money limit of ${limit} that {name} and the creatures below it share is reached. "
+    "This creature goes on once you allow {name} more."
+)
+
+GIVE_PRICE = (
+    "You can give it in Settings → Models, under Price; from then on it counts."
+)
 # By why it is not counted, and whether the model is named.
 MONEY = {
     ("price", True): (
@@ -302,9 +310,13 @@ def file_note_line(note: Mapping[str, Any]) -> str:
             said = [say(AS_TEXT, model=note["model"])]
         case "key_missing":
             said = [_without_key(note)]
+        case "limit_above":
+            said = [say(LIMIT_SHARED, name=note["name"], limit=note["limit"])]
         case "money_not_counted":
             line = MONEY[note["why"], bool(note.get("model"))]
             said = [say(line, model=note.get("model", ""))]
+            if note["why"] == "price":
+                said.append(say(GIVE_PRICE))
         case "plugin_failed":
             line = "The plugin “{plugin}” failed in {hook}, so it did nothing there."
             plugin = part_named(note, hook=False)

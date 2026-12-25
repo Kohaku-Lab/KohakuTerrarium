@@ -2,7 +2,7 @@
 
 import { onMounted, ref } from "vue"
 
-import { optionsFor } from "@/features/graph/model/data/spawn"
+import { optionsFor } from "@/design/form/optionsFor"
 import { settingsAPI } from "@/platform/api/api"
 import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 

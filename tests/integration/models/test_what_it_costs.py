@@ -15,15 +15,19 @@ import pytest
 import yaml
 from fastapi import FastAPI, Request
 
+import kohakuterrarium.terrarium.budding.bud as budding
 from kohakuterrarium.builtins.user_commands.btw import BtwCommand
 from kohakuterrarium.cli.usage import usage_cli
 from kohakuterrarium.core.output_wiring import OutputWiringEntry
 from kohakuterrarium.core.token_ledger import token_snapshot
 from kohakuterrarium.errors import KTError
 from kohakuterrarium.llm.cost import paid_usd
+from kohakuterrarium.llm.profiles.resolve import save_backend
+from kohakuterrarium.llm.profiles.types import LLMBackend
 from kohakuterrarium.modules.user_command.base import UserCommandContext
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.store.records.questions import stopped_drives_in
+from kohakuterrarium.studio.identity.llm.profiles import save_profile_record
 from kohakuterrarium.studio.identity.session_summary import save_settings
 from kohakuterrarium.studio.node.attach.event_stream import StreamOutput
 from kohakuterrarium.studio.persistence.session_index import close_session_index
@@ -33,6 +37,7 @@ from kohakuterrarium.studio.sessions.search.search import search_session_history
 from kohakuterrarium.studio.sessions.summary import tracking
 from kohakuterrarium.studio.usage.spent import spent, used_since
 from kohakuterrarium.terrarium import Terrarium
+from kohakuterrarium.terrarium.budding.asked import BudAsked
 from kohakuterrarium.terrarium.drive.goal import build_goal_spec
 from kohakuterrarium.terrarium.drive.models import ActorRef, DriveStatus
 from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest, DrivePatch
@@ -168,12 +173,12 @@ async def test_every_call_of_a_session_counts_once(bill, tmp_path, monkeypatch, 
         ann.agent.output_router.add_secondary(StreamOutput("ann", page))
         side = await _ask_beside(ann.agent, "What was that?")
         frames = [page.get_nowait() for _ in range(page.qsize())]
-        spent = [
+        costs = [
             one["cost_usd"]
             for one in frames
             if one.get("activity_type") == "subagent_token_update"
         ]
-        assert spent and spent[-1] > 0
+        assert costs and costs[-1] > 0
         await _ask_beside(ann.agent, f"--continue {side} And why?")
         assert token_snapshot(ann.agent)["context_tokens"] == filled
         await hook.idle()
@@ -258,6 +263,161 @@ async def test_a_session_stops_at_its_money_limit_until_the_user_allows_more(
         said = [str(row) for row in ann.controller.conversation.to_messages()]
         for words in ("what did you find?", "and now?"):
             assert any(words in row for row in said)
+        # Where the limit stops only such a question, more is allowed for the next one,
+        # and the creature, which has nothing left to do, is not woken.
+        told = {}
+        for _ in range(3):
+            side = await _ask_beside(ann, "And how much longer?")
+            _, told = ann.subagent_manager.side_conversation(side)
+            if told.get("stop_parts"):
+                break
+        assert told["stop_parts"]["more"]
+        before = len(bill.calls)
+        assert ann.allow_more()
+        side = await _ask_beside(ann, "And now?")
+        await wait_until(lambda: not ann.is_processing, timeout=20)
+        assert len(bill.calls) == before + 1
+
+
+async def test_a_price_of_the_users_counts_from_the_limit_to_the_report(
+    bill, tmp_path, monkeypatch, capsys
+):
+    """What was recorded before the price was given is worked out with it too."""
+    sessions = tmp_path / "sessions"
+    monkeypatch.setenv("KT_SESSION_DIR", str(sessions))
+    monkeypatch.setenv("KT_SESSION_SUMMARY_SOURCE", "off")
+    monkeypatch.setattr(Mind, "provider_name", "my-server")
+    monkeypatch.setattr(Mind, "model", "big-one-70b")
+    server = LLMBackend("my-server", "openai", base_url="http://127.0.0.1:1/v1")
+    save_backend(server)
+    model = ("big-one", "big-one-70b", "my-server")
+    save_profile_record(*model)
+    limit = {"cost_budget": {"soft": 1.5, "hard": 2.5}}
+    budget = [{"name": "budget", "options": limit}]
+    config = _creature(tmp_path, "ann", plugins=budget)
+    async with Terrarium(session_dir=str(sessions)) as engine:
+        ann = (await engine.add_creature(config, pwd=str(tmp_path))).agent
+
+        def gaps() -> list[str]:
+            [about] = [p for p in ann.plugins.list_plugins() if p["name"] == "budget"]
+            return [gap["what"] for gap in about.get("gaps") or ()]
+
+        for _ in range(3):
+            assert (await ann.run("hello")).ok
+        assert gaps() == ["cost_price"]
+        assert paid_usd(await ann.whole_cost()) == 0
+
+        # A thousand tokens and a little for a dollar.
+        price = {"input": 1000.0, "output": 0.0}
+        save_profile_record(*model, price=price)
+        assert gaps() == []
+        for _ in range(3):
+            ended = await ann.run("and now?")
+        assert ended.status == "stopped"
+        assert len(bill.calls) == 6
+
+    now = datetime.now().astimezone()
+    dollars = sum(sent for sent, _got in bill.calls) / 1000
+    assert spent([sessions], now).total().cost["cost_usd"] == pytest.approx(dollars)
+    asked = argparse.Namespace(days="")
+    assert await asyncio.to_thread(usage_cli, asked) == 0
+    assert re.search(
+        r"^- my-server/\S+ \(your price\): ", capsys.readouterr().out, re.M
+    )
+
+
+async def test_a_team_shares_the_limit_of_the_one_that_spawned_it(
+    bill, tmp_path, monkeypatch
+):
+    """Whoever is spawned must not be a way past the limit, and nobody is left behind."""
+    sessions = tmp_path / "sessions"
+    monkeypatch.setenv("KT_SESSION_DIR", str(sessions))
+    monkeypatch.setenv("KT_SESSION_SUMMARY_SOURCE", "off")
+    config = _creature(tmp_path, "ann", plugins=[{"name": "budget", "options": {}}])
+    async with Terrarium(session_dir=str(sessions)) as engine:
+        ann = await engine.add_creature(config, pwd=str(tmp_path))
+
+        async def spawn(name: str, parent, **more):
+            place = _creature(tmp_path, name)
+            graph, above = ann.graph_id, parent.creature_id
+            return await engine.add_creature(
+                place, pwd=str(tmp_path), graph=graph, parent_creature_id=above, **more
+            )
+
+        ben = await spawn("ben", ann)
+        cid = await spawn("cid", ben)
+        eva = await spawn("eva", ann, is_privileged=True)
+        assert (await ann.agent.run("hello")).ok
+        one = paid_usd(await ann.agent.whole_cost())
+        limit = {"cost_budget": {"hard": one * 2.5}}
+        ann.agent.plugin_options.set("budget", limit)
+
+        assert (await eva.agent.run("hello")).ok
+        assert (await ben.agent.run("hello")).ok
+        assert (await cid.agent.run("hello")).ok
+        assert len(bill.calls) == 4
+        # Three of them are above the limit, and that of the user's own is not in it.
+        for held in (ben, cid):
+            await held.agent.run("and now?")
+        assert len(bill.calls) == 4
+        assert (await eva.agent.run("and now?")).ok
+
+        # A bud of the user begins at zero with the same limit for itself; one that a
+        # creature made is its child.
+        bud = await engine.bud(ann, name="bud")
+        mine = await budding.bud(engine, ann, BudAsked(name="mine"), parent=ann)
+        await mine.agent.run("and now?")
+        assert len(bill.calls) == 5
+        assert (await bud.agent.run("and now?")).ok
+        guards = [one.agent.plugins.get_plugin("budget") for one in (ann, bud)]
+        (hers, about_her), (its, about_it) = [
+            (guard.ui_state(), [(gap["what"], gap["names"]) for gap in guard.gaps()])
+            for guard in guards
+        ]
+        assert (hers["bud_of"], hers["buds"]) == ("", ["bud"])
+        assert (its["bud_of"], its["buds"]) == ("ann", [])
+        assert its["axes"]["cost"]["hard"] == limit["cost_budget"]["hard"]
+        assert about_her == [("cost_buds", ["bud"])]
+        assert about_it == [("cost_bud_of", ["ann"])]
+        for one in (bud, mine):
+            await engine.remove_creature(one.creature_id)
+
+        # What is removed was paid all the same.
+        await engine.remove_creature(cid.creature_id)
+        team = {n: paid_usd(c) for n, c in await ann.agent.team_money.costs()}
+        assert team == {name: pytest.approx(one, rel=0.1) for name in ("ben", "cid")}
+        said = (await ann.agent.run("and now?")).error
+        assert re.search(r"it spawned \((ben|cid) \$[\d.]+, (ben|cid) \$", str(said))
+        [file] = [ann.agent.session_store.path]
+
+    before = len(bill.calls)
+    async with Terrarium(session_dir=str(sessions)) as engine:
+        await engine.adopt_session(file)
+        team = {one.name: one.agent for one in engine.list_creatures()}
+        assert (await team["ann"].run("and now?")).status == "stopped"
+        assert len(bill.calls) == before
+        assert team["ann"].allow_more()
+        await wait_until(lambda: len(bill.calls) == before + 2, timeout=20)
+        for name in ("ann", "ben"):
+            await wait_until(lambda: not team[name].is_processing, timeout=20)
+            said = str(team[name].controller.conversation.to_messages())
+            assert "beyond it" in said
+        # A fork has all of them too, and none of what they spent.
+        store, copy = team["ann"].session_store, str(tmp_path / "copy.kohakutr")
+        cut = {"at_event_id": store.global_max_event_id, "moment": float("inf")}
+        await store.run(lambda: store.fork(copy, **cut).close())
+
+    before = len(bill.calls)
+    async with Terrarium(session_dir=str(sessions)) as engine:
+        await engine.adopt_session(copy)
+        team = {one.name: one.agent for one in engine.list_creatures()}
+        assert paid_usd(await team["ann"].whole_cost()) == 0
+        assert not team["ann"].allow_more()
+        assert (await team["ann"].run("and here?")).ok
+        assert (await team["ben"].run("and here?")).ok
+        assert (await team["ben"].run("and there?")).ok
+        assert (await team["ann"].run("and then?")).status == "stopped"
+        assert len(bill.calls) == before + 3
 
 
 def _service() -> FastAPI:

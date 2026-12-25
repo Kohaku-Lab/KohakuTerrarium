@@ -1,7 +1,8 @@
 <template>
   <SectionShell :title="t('settings.section.remote')" :hint="t('settings.desc.remote')" :error="remote.error" bare>
-    <template #aside><LessonEntry id="outside" /></template>
+    <template #aside><LessonEntry :id="app ? 'to-computer' : 'outside'" /></template>
     <div class="flex flex-col gap-6">
+      <AppPlace v-if="app" />
       <SettingsGroup v-if="remote.self.device" data-place="this-device" data-test="remote-device">
         <SettingsRow :title="t('remote.self.title', { name: remote.self.device.name || t('remote.device.unknown') })" :hint="t('remote.self.hint')">
           <KButton size="sm" :disabled="leaving" data-action="leave" @click="leave">{{ t("remote.self.leave") }}</KButton>
@@ -40,6 +41,7 @@ import { computed, nextTick, onMounted, ref, watch } from "vue"
 import KButton from "@/design/ActionButton.vue"
 import LoadingLine from "@/design/LoadingLine.vue"
 import SectionShell from "@/design/settings/SectionShell.vue"
+import AppPlace from "@/features/settings/remote/AppPlace.vue"
 import AgentsPart from "@/features/settings/remote/agents/AgentsPart.vue"
 import DeviceRow from "@/features/settings/remote/DeviceRow.vue"
 import OwnPhone from "@/features/settings/remote/OwnPhone.vue"
@@ -52,6 +54,7 @@ import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
 import LessonEntry from "@/features/pointing/lessons/LessonEntry.vue"
 import { askedAnchor } from "@/state/settings/settingsNav"
+import { inPhoneApp } from "@/platform/device/phoneApp"
 import { bringsOwnPhone } from "@/state/remote/ownPhone"
 import { useRemoteAccessStore } from "@/state/remote/remoteAccess"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
@@ -64,6 +67,7 @@ const { t } = useI18n()
 const remote = useRemoteAccessStore()
 const leaving = ref(false)
 const pairing = ref(null)
+const app = inPhoneApp()
 const ownPhone = computed(bringsOwnPhone)
 /** An older server has no part for agents. */
 const parts = computed(() => (remote.status.agents ? ["devices", "agents"] : ["devices"]))

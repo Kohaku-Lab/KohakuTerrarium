@@ -1,6 +1,7 @@
 """How a request of an HTTP client goes out: by its proxy, trusting what the system does."""
 
 import asyncio
+from collections.abc import Callable
 from functools import lru_cache
 from types import ModuleType
 from typing import Any
@@ -57,7 +58,7 @@ class _Ways:
         return self._told(kind, why(error, str(request.url), proxy), request)
 
     @staticmethod
-    def _told(kind: type[Exception], way: Way, request: Any) -> Exception:
+    def _told(kind: Callable[..., Exception], way: Way, request: Any) -> Exception:
         told = kind(way.plain(), request=request)
         told.way = way
         return told

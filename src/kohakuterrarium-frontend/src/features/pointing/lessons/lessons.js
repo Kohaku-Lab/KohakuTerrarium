@@ -19,6 +19,7 @@ import { openPlace } from "@/features/places/places"
 import { useInstancesStore } from "@/state/sessions/instances"
 import { useTabsStore } from "@/state/tabs/tabs"
 import api from "@/platform/api/api"
+import { onThisPhone } from "@/platform/device/phoneApp"
 import { useShellKind } from "@/platform/device/useShellKind"
 import { accountKey } from "@/platform/hosts/accountKey"
 import { useAuthStore } from "@/platform/hosts/auth"
@@ -66,6 +67,7 @@ function stepsOf(id) {
 export function hasLesson(id) {
   const { phone, needs } = LESSONS[id]
   if (phone === false && onPhone()) return false
+  if (needs === "app") return onThisPhone()
   return needs !== "host" || useAuthStore().mayChangeHost
 }
 

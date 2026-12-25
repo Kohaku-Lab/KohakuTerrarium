@@ -241,6 +241,7 @@ refresh.
 | `on_call_end` | `async on_call_end(call: CallEnd) -> StopTurn \| None` | A tool or sub-agent call is over, refused ones included; before the next request to the model. | `None` changes nothing. `StopTurn(reason)` ends the turn: the model is not asked again, the user reads `Stopped: <reason>`, and the agent waits for the next input. |
 | `on_request` | `async on_request() -> StopTurn \| None` | Before each request to the model, those of sub-agents too, and before a turn of an outside agent. | `None` lets it go. `StopTurn(reason)` ends the turn instead, also when the user wrote something new. |
 | `allow_more` | `allow_more() -> bool` | The user lets the creature go on beyond a limit that ended its turn. Offered when the `StopTurn` had `more` among its `parts`. | `True` when this plugin had such a limit and raised it; the creature then goes on. |
+| `money_limit` | `money_limit() -> dict \| None` | Whenever a creature that this one spawned is about to ask its model, and for its system prompt. | `{"hard": dollars, "soft": dollars}`, as the user raised it: at `hard`, counted over the creature and those it spawned, the turns of these end too. `None` without a limit. |
 
 `CallEnd` and `StopTurn` come from `kohakuterrarium.modules.plugin`. A `CallEnd`
 has `kind` (`"tool"` or `"subagent"`), `name`, `args`, `ran` (false when the call

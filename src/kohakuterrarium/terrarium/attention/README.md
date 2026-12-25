@@ -13,6 +13,7 @@ The rule itself, its fields and what may stand in a config are in
 | `stamp.py` | writes `ChannelMessage.attention` when a message is sent |
 | `rule.py` | the rule of one creature in one channel, and whether it reads a message at once |
 | `watch.py` | puts the rule on the channel triggers of an engine and follows its changes |
+| `earlier.py` | what a new listener is given of the messages from before it came |
 | `settings.py` | the default of the whole KT (`attention.json`) |
 
 ## The mark on a message
@@ -30,11 +31,29 @@ the text names or answers somebody unknown here. The machine that receives it th
 again for its own listeners. Machines tell each other their listeners with the message
 `listeners` (`machines/answers/terrarium/listeners.py`).
 
+## Who comes later
+
+A creature that begins to listen gets the open messages of the channel: those of the last
+200 that nobody answered with `reply_to`, that are no answer themselves and name nobody
+else. One that names it, or answers it, is read at once; of the others the last 20 wait for
+its next turn. With a first task on the way all wait for that. It gets nothing from before
+its own last message there or before it left the channel. `will_join` notes what only the
+one that wires it knows; the host sends a machine the messages of the others with it
+(`multi_node/channels/earlier.py`).
+
 ## Who reads it too
 
 Under a message that names nobody, each creature that reads it at once finds the names of
 the others that do ("scout and writer read this now too"). One that reads alone, or later,
 finds nothing (`also_read_by` in `stamp.py`, `channel_text.py`).
+
+## Messages that crossed
+
+A creature reads between two steps, so what it writes may not know what was said just
+before. Under a message whose sender had not read the reader's last one in the channel
+stands "(scout had not read your last message here when writing this.)". `stamp` notes
+whose messages the sender had still to read (`unread`); what was written before the reader's
+own last message is seen when it is read (`core/agent/turn/crossed.py`).
 
 ## Somebody waits for it
 

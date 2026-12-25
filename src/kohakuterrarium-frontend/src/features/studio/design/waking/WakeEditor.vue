@@ -20,9 +20,9 @@
 import { computed } from "vue"
 
 import KButton from "@/features/studio/common/KButton.vue"
-import KInput from "@/features/studio/common/KInput.vue"
-import KSelect from "@/features/studio/common/KSelect.vue"
-import WakingTime from "@/features/studio/raise/anatomy/WakingTime.vue"
+import KInput from "@/design/form/KInput.vue"
+import KSelect from "@/design/form/KSelect.vue"
+import WakingTime from "@/features/triggers/WakingTime.vue"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** One timer or schedule of `triggers:`: when it is, and what the creature is told then. */

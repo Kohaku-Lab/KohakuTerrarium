@@ -64,6 +64,8 @@ export const useAuthStore = defineStore("auth", {
     statusByHost: {},
     /** What a host without an administrator says per host: ``"make"`` one here, or ``"ask"``. */
     firstAdminByHost: {},
+    /** What each host calls itself. */
+    nameByHost: {},
     /** Host → true once this page could use it. */
     openedByHost: {},
     /** Pending host-token prompt: { promise, resolve, reject, hostKey } while
@@ -75,6 +77,8 @@ export const useAuthStore = defineStore("auth", {
     /** Pending L4 login prompt: { resolve, reject } when an interceptor is
      *  awaiting login. */
     pendingLoginPrompt: null,
+    /** Whether the active host is being asked for the first time how it takes logins. */
+    learning: false,
     /** Settles once the active host has turned accounts on or off, while it does. */
     changing: null,
     /** True after the first check of a host — components can use this to
@@ -94,6 +98,11 @@ export const useAuthStore = defineStore("auth", {
     _activeKey() {
       const hosts = useHostsStore()
       return hosts.activeHostId || "_same_origin"
+    },
+
+    /** What the active host calls itself, ``""`` until it has said so. */
+    hostName() {
+      return this.nameByHost[this._activeKey] || ""
     },
 
     /** Capabilities for the active host — defaults if not yet
@@ -148,6 +157,12 @@ export const useAuthStore = defineStore("auth", {
       return this._activeKey === "_same_origin" ? "" : status
     },
 
+    /** Whether a login is asked for over the page, on a host that also works without one. While
+     *  it is not known whether this is one, no form comes: the gate would put its own in its place. */
+    asksOverPage() {
+      return !!this.pendingLoginPrompt && !this.gate && !this.learning
+    },
+
     /** The logged-in user for the active host, or ``null``.  Remote
      *  hosts persist this on the host record; same-origin (cookie)
      *  keeps it in ``sameOriginUser`` since there's no host record to
@@ -199,6 +214,7 @@ export const useAuthStore = defineStore("auth", {
         [key]: answer.capabilities || this.capabilitiesByHost[key] || _defaultCapabilities(),
       }
       this.firstAdminByHost = { ...this.firstAdminByHost, [key]: answer.firstAdmin || "" }
+      if (answer.name) this.nameByHost = { ...this.nameByHost, [key]: answer.name }
       if (answer.user !== undefined) this._keepUser(hosts.activeHost, answer.user)
       this._setStatus(key, answer.status)
       this.ready = true
@@ -451,11 +467,21 @@ export const useAuthStore = defineStore("auth", {
       reject(new Error("admin token prompt cancelled"))
     },
 
+    async _learnAccounts() {
+      if (this.learning) return
+      this.learning = true
+      try {
+        await this.check()
+      } finally {
+        this.learning = false
+      }
+    },
+
     /** Open the login prompt (used by AuthGate / 401 interceptor). */
     requestLogin() {
       if (this.changing) return this.changing
       // Accounts are new to this page, which then has to know how they are made.
-      if (!this.multiUserEnabled) this.check()
+      if (!this.multiUserEnabled) this._learnAccounts()
       // Without a login nothing of this host works, so the gate asks for it.
       if (this.multiUserMode === "required")
         this.statusByHost = { ...this.statusByHost, [this._activeKey]: "login" }

@@ -143,8 +143,11 @@ class AppOutputMixin:
         completion: int,
         max_ctx: int = 0,
         cached: int = 0,
+        context: int = 0,
     ) -> None:
-        self.live_region.update_footer_tokens(prompt, completion, max_ctx, cached)
+        self.live_region.update_footer_tokens(
+            prompt, completion, max_ctx, cached, context
+        )
         self._invalidate()
 
     def on_compact_start(self) -> None:

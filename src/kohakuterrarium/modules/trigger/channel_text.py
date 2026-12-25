@@ -11,11 +11,20 @@ _HEADING = re.compile(
 _STARTS = re.compile(rf"^{_HEADING.pattern}", re.MULTILINE)
 _SENDER = re.compile(r"^\[Channel '.*?' from (.+?)(?:, id [^\]\s,]+)?\]:", re.MULTILINE)
 _EARLIER = re.compile(
-    r"\s*\((?:Earlier messages in the channel: \d+|"
-    r"The channel may have earlier messages); read them with .*?(?:\.\)|$)",
+    r"\s*\((?:Said before you joined\.\)|(?:Said before you joined\. )?"
+    r"(?:Earlier messages in the channel: \d+|The channel may have earlier messages)"
+    r"; read them with .*?(?:\.\)|$))",
     re.MULTILINE,
 )
 _NOW_TOO = re.compile(r"\s*\([^\n()]+ reads? this now too\.\)")
+_NOT_READ = re.compile(
+    r"\s*\([^\n()]+ had not read your last message here when writing this\.\)"
+)
+
+
+def not_read_yet(sender: str) -> str:
+    """The line under a message whose sender did not know the reader's last one."""
+    return f"({sender} had not read your last message here when writing this.)"
 
 
 def read_now_too(names: list[str]) -> str:
@@ -35,10 +44,12 @@ def channel_senders(text: str) -> list[str]:
 
 def said_in_channel(text: str) -> str:
     """What was said in ``text``: without the heading of each channel message, the
-    line about the message it answers, who reads it too and the note on earlier ones.
+    line about the message it answers and the notes under it.
 
     The text may be shortened to one line. Any other text comes back unchanged.
     """
     if not _STARTS.search(text):
         return text
-    return _EARLIER.sub("", _NOW_TOO.sub("", _HEADING.sub("", text))).strip()
+    for pattern in (_HEADING, _NOW_TOO, _NOT_READ, _EARLIER):
+        text = pattern.sub("", text)
+    return text.strip()

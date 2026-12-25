@@ -12,7 +12,9 @@ from kohakuterrarium.studio.gems.host.traces import left_behind
 
 def _git(folder: Path, *args: str) -> None:
     who = ["-c", "user.name=u", "-c", "user.email=u@x"]
-    command = ["git", "-C", str(folder), *who, *args]
+    # Git would tidy up in the background, whose files come and go.
+    alone = ["-c", "maintenance.auto=false", "-c", "gc.auto=0"]
+    command = ["git", "-C", str(folder), *who, *alone, *args]
     subprocess.run(command, check=True, capture_output=True)
 
 

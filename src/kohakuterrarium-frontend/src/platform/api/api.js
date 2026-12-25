@@ -811,6 +811,7 @@ export const agentAPI = {
     if (pwd) body.pwd = pwd
     if (name) body.name = name
     if (name && opts.nameSuggested) body.name_suggested = true
+    if (opts.llm) body.llm = opts.llm
     if (opts.onNode && opts.onNode !== "_host") body.on_node = opts.onNode
     const { data } = await detached.post("/sessions/active/agents", body)
     return data

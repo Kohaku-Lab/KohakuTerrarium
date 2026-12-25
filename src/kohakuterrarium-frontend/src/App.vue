@@ -14,6 +14,7 @@
     <DesktopBackendBanner />
     <AddressClosedBar />
     <ServerSilentBar />
+    <LostComputer v-if="lostComputer" />
     <UpdateBar />
     <EditorBar v-if="framed" />
     <UpdateProgress />
@@ -27,13 +28,14 @@
     <WorkspaceResumeDialog />
     <ResumeImagesDialog />
     <AdminTokenModal v-if="auth.pendingAdminPrompt" />
-    <LoginPromptModal v-if="auth.pendingLoginPrompt && !auth.gate" />
+    <LoginPromptModal v-if="auth.asksOverPage" />
   </div>
 </template>
 
 <script setup>
 import { onBeforeUnmount, ref, watch } from "vue"
 
+import { choosePhone, lostComputer, useAppPlace } from "@/features/accounts/hosts/places/useAppPlace"
 import AuthGate from "@/features/accounts/auth/AuthGate.vue"
 import AddressClosedBar from "@/features/shell/macro/AddressClosedBar.vue"
 import ServerSilentBar from "@/features/shell/macro/ServerSilentBar.vue"
@@ -96,6 +98,7 @@ const BudDialog = lazyView(() => import("@/features/budding/BudDialog.vue"), { p
 const CreatureLook = lazyView(() => import("@/features/looks/choose/CreatureLook.vue"), { prefetch: false, beside: true, quiet: true })
 const DeviceRequest = lazyView(() => import("@/features/settings/remote/DeviceRequest.vue"), { prefetch: false, early: true, beside: true, quiet: true })
 const PagePointer = lazyView(() => import("@/features/pointing/PagePointer.vue"), { prefetch: false, early: true, beside: true, quiet: true })
+const LostComputer = lazyView(() => import("@/features/accounts/hosts/places/LostComputer.vue"), { prefetch: false })
 const HostsSheet = lazyView(() => import("@/features/accounts/hosts/HostsSheet.vue"))
 const AdminTokenModal = lazyView(() => import("@/features/accounts/auth/AdminTokenModal.vue"))
 const GiveDialog = lazyView(() => import("@/features/accounts/giving/GiveDialog.vue"), { prefetch: false })
@@ -103,7 +106,11 @@ const DesktopFirstRun = lazyView(() => import("@/features/shell/desktop/DesktopF
 const LoginPromptModal = lazyView(() => import("@/features/accounts/auth/LoginPromptModal.vue"))
 
 // The place of the app that its address named when it was opened.
-const props = defineProps({ place: { type: Array, default: null } })
+const props = defineProps({
+  place: { type: Array, default: null },
+  /** What the app of a phone wants first after it left a computer: `chosen`, or `list` and `add` of the places. */
+  show: { type: String, default: "" },
+})
 let firstPlace = props.place
 function goToFirstPlace() {
   if (firstPlace) openPlace(firstPlace)
@@ -172,8 +179,10 @@ useBuiltinCommands()
 // event so we don't have to thread a prop through every shell
 // component.  The chip dispatches ``kt-open-host-picker`` on click;
 // ``detail.page`` names the page it opens on.
-const hostPickerOpen = ref(false)
-const hostPage = ref("list")
+const hostPickerOpen = ref(["list", "add"].includes(props.show))
+const hostPage = ref(props.show === "add" ? "add" : "list")
+useAppPlace()
+if (props.show) choosePhone()
 const tabs = useTabsStore()
 
 function openHostPicker(event) {

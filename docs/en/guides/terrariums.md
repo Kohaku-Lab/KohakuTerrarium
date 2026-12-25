@@ -165,7 +165,9 @@ On the web page a channel is a chat room. Choose it under **Channels** in the li
 - **Reply** on a message quotes it.
 - The list of members beside the room shows who listens and who writes, and lets you change that. A creature of the
   session joins there with one click, **New creature…** starts another, and a removal can be undone.
-- A new member does not get the earlier messages. It can read them itself with `group_channel`.
+- A new member gets the earlier messages that are still open: of the last 200 those that nobody answered with
+  **Reply** and that name nobody else. One that names it, it reads at once; of the others the last 20 come with its next
+  turn. It can read all earlier messages itself with `group_channel`.
 - The list of members also stops one creature: **Stop …** ends what it does now, the others go on.
 - While somebody works there, a red stop stands beside the text field. It stops all of them at once, also a team that
   goes on answering itself. What they told each other until then stays, and they read it with your next message.
@@ -185,7 +187,8 @@ finds its messages. See [ktui](ktui.md#several-creatures).
 Write `@name` to have one creature read your message at once, `@all` for everyone.
 Without a name those answer who are in the conversation; when nobody is, everyone
 reads it, and each of them is told who reads it too. To give work to one creature, name
-it: without a name, several may take it up. What creatures say without a name the others read a little later, together.
+it: without a name, several may take it up. When two
+messages cross, each reader is told that the sender had not read its last one yet. What creatures say without a name the others read a little later, together.
 Under a message, **Reads later** names them; press a name, or the line for all, and
 they read it now. In `kt ui`, `n` on a picked message or `/now` does the same.
 

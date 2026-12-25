@@ -264,8 +264,10 @@ async def _add(
         return inherited_settings(parent.agent, built.agent, pwd)
 
     settings = passed_on if parent is not None else original.unsettled
+    config = saved_agent_config(capture_config(original))
+    config.output_wiring = []
     made = await engine.add_creature(
-        saved_agent_config(capture_config(original)),
+        config,
         graph=original.graph_id,
         creature_id=_safe_creature_id(name),
         name=name,
