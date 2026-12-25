@@ -1,7 +1,7 @@
 <template>
   <div class="ui-event-card" :class="['accent-' + (spec.accent || 'warning'), isResolved ? 'ui-event-done' : 'ui-event-open']" role="group" :aria-label="heard || null">
     <div class="ui-event-header">
-      <span class="i-carbon-warning-alt text-amber kt-text-body" />
+      <span class="kt-text-body" :class="ASKS_SIGN" />
       <span class="kt-text-body font-medium text-[var(--kg-ink-amber)]">{{ t("chat.widget.confirm") }}</span>
       <SiteChip v-if="widget.machine" :node-id="widget.machine" always-show data-test="confirm-machine" />
       <span v-if="isResolved" class="kt-text-micro text-warm-400 ml-auto">{{ resolvedLabel }}</span>
@@ -24,6 +24,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from "vue"
 import { ElButton } from "element-plus"
 
+import { ASKS_SIGN } from "@/design/signs"
 import { answerLine, confirmButtonType, useResolution } from "./legacyShared.js"
 import SiteChip from "@/features/cluster/SiteChip.vue"
 import { approvalOf, confirmWords } from "@/features/shell/waiting/approval"

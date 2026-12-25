@@ -1,17 +1,27 @@
-"""What the creatures used that are not in the session any more."""
+"""The creatures that are not in the session any more: what each used, and its conversation."""
 
 import asyncio
 from collections.abc import Mapping
+from functools import partial
 from typing import TYPE_CHECKING, Any
+from urllib.parse import quote
 
+from kohakutui.ui import Node, Scroll
+
+from kohakuterrarium.builtins.ktui.board import trace_height
+from kohakuterrarium.builtins.ktui.remote_history import RemoteHistory
+from kohakuterrarium.builtins.ktui.replay import draw
 from kohakuterrarium.builtins.ktui.spent import Usage
+from kohakuterrarium.builtins.ktui.transcript import Transcript
+from kohakuterrarium.builtins.ktui.turns import RESUME_TURNS, Part, part_of, read_part
+from kohakuterrarium.builtins.ktui.view import CreatureView
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.llm.cost import add_cost, cost_fields, no_cost
 from kohakuterrarium.studio.persistence.viewer.summary import build_subagent_usage
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
-    from kohakuterrarium.builtins.ktui.view import CreatureView
 
 logger = get_logger(__name__)
 
@@ -22,18 +32,28 @@ class Gone:
     def __init__(self, shell: "KtuiShell"):
         self.shell = shell
         self._used: dict[str, Usage] = {}
+        # what each is called in the record, where that is another name
+        self._recorded_as: dict[str, str] = {}
+
+    def names(self) -> list[str]:
+        """Those that left and whose names none of the creatures here has."""
+        here = {entry.view.name for entry in self.shell.entries.values()}
+        return [
+            name for name in {**self._recorded_as, **self._used} if name not in here
+        ]
 
     def not_here(self) -> dict[str, Usage]:
-        """Those that used something and whose names none of the creatures here has."""
-        here = {entry.view.name for entry in self.shell.entries.values()}
-        return {
-            name: used
-            for name, used in self._used.items()
-            if name not in here and (used.tokens_in or used.tokens_out)
-        }
+        """What each of them used, without those that used nothing."""
+        used = {name: self._used[name] for name in self.names() if name in self._used}
+        return {name: u for name, u in used.items() if u.tokens_in or u.tokens_out}
 
-    def left(self, view: "CreatureView") -> None:
+    def left(self, view: CreatureView, recorded_as: str) -> None:
         """Keep what a creature used whose view goes away now."""
+        self._recorded_as[view.name] = recorded_as
+        if not (view.usage.tokens_in or view.usage.tokens_out):
+            # it worked before ktui was there
+            self.shell.spawn(self.recall())
+            return
         self._used[view.name] = _together(
             view.usage.model,
             (view.usage.tokens_in, view.usage.tokens_out, view.usage.cached),
@@ -47,6 +67,60 @@ class Gone:
                 self._used.setdefault(one["name"], _of_record(one))
         except Exception as e:
             logger.debug("creatures that left could not be read", error=str(e))
+
+    async def read(self, name: str) -> None:
+        """Show the conversation of one that left over the input; esc closes it."""
+        shell = self.shell
+        problem = ""
+        try:
+            part = await self._part(self._recorded_as.get(name, name))
+        except Exception as e:
+            part = None
+            problem = say("history of {name} not read: {why}", name=name, why=e)
+        if part is None:
+            problem = problem or say(
+                "this session keeps no record of {name}", name=name
+            )
+            shell.app.notify(problem, "warning")
+            return
+        # there is nothing to open further back
+        part.older, part.unread = 0, False
+
+        def opened(node: Node) -> None:
+            view = CreatureView(
+                shell.app,
+                "",
+                name,
+                **shell.config.calls,
+                focused=False,
+                row=shell.chrome.live,
+                doc=Transcript(shell.app, node.id, node.kind),
+                columns=shell.chat_columns,
+            )
+            with shell.app.batch():
+                draw(view, part)
+
+        title = say("{name} left", name=name)
+        await shell.panel(Scroll(title=title, height=trace_height()), on_open=opened)
+
+    async def _part(self, name: str) -> Part | None:
+        """The last turns of the creature recorded as ``name``; None without a record."""
+        engine = self.shell.engine
+        if getattr(engine, "keeps_running", False):
+            session, held = engine.session, RemoteHistory()
+            path = f"/api/sessions/{session.session_id}/history/{quote(name, safe='')}"
+
+            async def ask(before: str | None) -> dict:
+                where = {"before": before} if before else {}
+                return await session.get(path, **where) or {}
+
+            await held.read(ask)
+            return part_of(held.events, held.branches, turns=RESUME_TURNS)
+        store = getattr(self.shell.focused.agent, "session_store", None)
+        if store is None:
+            return None
+        part = await store.run(partial(read_part, store, name, turns=RESUME_TURNS))
+        return part or part_of(store.get_events(name), turns=RESUME_TURNS)
 
     async def _recorded(self) -> list[dict[str, Any]]:
         engine = self.shell.engine

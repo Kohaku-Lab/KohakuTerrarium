@@ -420,8 +420,8 @@ describe("paged history consumers", () => {
       vi.mocked(terrariumAPI.getHistoryPage).mockResolvedValueOnce(page(prompts, { older: false }))
       await chat.initHistoryPage("root")
       await nextTick()
-      expect(wrapper.find('[title="Waiting for you"]').text()).toBe("!")
-      expect(decodeURIComponent(favicon.href)).toContain("#dc2626")
+      expect(wrapper.find('[title="Waiting for you"]').classes()).toContain("i-carbon-help")
+      expect(decodeURIComponent(favicon.href)).toContain("#d4920a")
 
       // It can be answered while the machine of the creature is away.
       chat.awayByTab = { root: "desk" }
@@ -446,7 +446,7 @@ describe("paged history consumers", () => {
         expect(chat.attentionSummary("root").pending).toBe(1 - index)
         await nextTick()
         expect(wrapper.find('[title="Waiting for you"]').exists()).toBe(index === 0)
-        if (index === 0) expect(decodeURIComponent(favicon.href)).toContain("#dc2626")
+        if (index === 0) expect(decodeURIComponent(favicon.href)).toContain("#d4920a")
       }
       expect(chat.messagesByTab.root[0].replied).toBe(true)
       expect(chat.messagesByTab.root[1].timedOut).toBe(true)

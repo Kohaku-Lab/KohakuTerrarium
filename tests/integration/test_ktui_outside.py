@@ -379,7 +379,7 @@ async def _asked_by_studio(url: str, folder: Path, monkeypatch) -> None:
             terminal = Terminal(app)
             await terminal.shows("message alice", "1 in another session")
             terminal.keys("alt+3")
-            await terminal.shows(wish, "the rest of the making is on the page")
+            await terminal.shows(wish, "/studio has the rest of the making")
             terminal.keys("alt+1")
             await terminal.says(str(folder))
             await terminal.hides("in another session")

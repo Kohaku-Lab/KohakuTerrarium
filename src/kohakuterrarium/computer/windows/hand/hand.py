@@ -69,6 +69,14 @@ OF_WINDOWS = (
     "reach the user; use an `open` step or a script"
 )
 REFUSED_ELSE = "this program does not take that in the background"
+NOT_CLICKED = (
+    "not clicked: this program does not hear a click on its buttons in the background; "
+    "reach the button with its keys (tab, then space), or ask the user to press it"
+)
+NOT_DRAGGED = (
+    "not dragged: this program does not hear a drag in the background; use its keys, or "
+    "ask the user to do it"
+)
 NOBODY_LISTENS = (
     "nothing in this window takes keys now, so nothing was typed; click where the text "
     "is to go first, or use the buttons in the window"
@@ -302,6 +310,8 @@ class Hand:
             return
         otherwise = None
         spot = self._desk.on_screen(window, x, y)
+        if self._desk.loses_clicks(window.id, spot):
+            raise HandError(NOT_CLICKED)
         if not held:
             in_qt = self._desk.is_drawn_by_qt(window.id, spot)
             click = self._mouse.click_in_qt if in_qt else self._mouse.click
@@ -352,8 +362,10 @@ class Hand:
         if await self._in_page(window, drag, *path):
             return
         otherwise = None
+        ends = [self._desk.on_screen(window, *point) for point in path]
+        if self._desk.loses_drags(window.id, ends[0]):
+            raise HandError(NOT_DRAGGED)
         if not held:
-            ends = [self._desk.on_screen(window, *point) for point in path]
             told = partial(
                 self._mouse.drag, window.id, *ends, button, ms, values["steps"]
             )

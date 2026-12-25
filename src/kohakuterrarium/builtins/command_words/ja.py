@@ -137,6 +137,9 @@ WORDS = {
     "Forked at event {event} → {path}\nResume with: kt resume {path}": (
         "イベント {event} で分岐しました → {path}\n再開：kt resume {path}"
     ),
+    "Not in the fork: {names}. It says why.": (
+        "分岐にいないもの：{names}。理由は分岐の中にあります。"
+    ),
     # /btw, /channels, /jobs
     "Use --continue, --open, or --stop with a side conversation job ID": (
         "--continue、--open、--stop の後にはサイド会話のジョブ ID を付けてください"
@@ -554,6 +557,12 @@ WORDS = {
     "Retired by {who}": "{who}が保管",
     "Paused: the user interrupted its turn": "一時停止：ユーザーがターンを中断しました",
     "the user": "ユーザー",
+    # /more, and the line of a turn that a money limit ended
+    "Go on beyond the money limit that ended the turn": "ターンを終わらせた金額の上限を超えて続行",
+    "The creature goes on.": "クリーチャーは作業を続けます。",
+    "The money limit is not reached, so nothing was changed.": "金額の上限には達していないため、何も変更していません。",
+    "{command} goes on.": "{command} で続行します。",
+    "Stopped": "停止しました",
     # /persistent and /computer
     "Persistent mode is off.": "継続モードはオフです。",
     "Persistent mode is on (for {time}).": "継続モードはオンです（{time} 経過）。",

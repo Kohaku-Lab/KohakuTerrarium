@@ -135,6 +135,9 @@ WORDS = {
     "Forked at event {event} → {path}\nResume with: kt resume {path}": (
         "이벤트 {event}에서 분기 → {path}\n이어서 하기: kt resume {path}"
     ),
+    "Not in the fork: {names}. It says why.": (
+        "분기에 없음: {names}. 이유는 분기 안에 적혀 있습니다."
+    ),
     # /btw, /channels, /jobs
     "Use --continue, --open, or --stop with a side conversation job ID": (
         "--continue, --open, --stop 뒤에는 곁가지 대화의 작업 ID를 붙이세요"
@@ -548,6 +551,12 @@ WORDS = {
     "Retired by {who}": "{who}이(가) 보관",
     "Paused: the user interrupted its turn": "일시 중지됨: 사용자가 턴을 중단했습니다",
     "the user": "사용자",
+    # /more, and the line of a turn that a money limit ended
+    "Go on beyond the money limit that ended the turn": "턴을 끝낸 금액 한도를 넘어 계속하기",
+    "The creature goes on.": "크리처가 계속합니다.",
+    "The money limit is not reached, so nothing was changed.": "금액 한도에 도달하지 않아 아무것도 바꾸지 않았습니다.",
+    "{command} goes on.": "{command}: 계속합니다.",
+    "Stopped": "중지됨",
     # /persistent and /computer
     "Persistent mode is off.": "지속 모드가 꺼져 있습니다.",
     "Persistent mode is on (for {time}).": "지속 모드가 켜져 있습니다({time} 경과).",

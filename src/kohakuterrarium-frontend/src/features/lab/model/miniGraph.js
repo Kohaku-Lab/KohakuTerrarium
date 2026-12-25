@@ -8,6 +8,8 @@
  * dots. Fits a `width`×`height` box. Pure.
  */
 
+import { asksUser } from "@/features/session/model/creatureStatus"
+
 const PAD = 10
 const NODE_H = 22
 const CHANNEL_H = 18
@@ -90,11 +92,14 @@ function elbow(from, to) {
   return `M${x1},${y1} V${mid} H${x2} V${y2}`
 }
 
+/** The status its bar or dot shows: that it waits for the user goes first. */
+const signOf = (c) => (asksUser(c) ? "asks" : c.status)
+
 function nodeOut(b) {
   return {
     id: b.item.id,
     name: b.item.name,
-    status: b.item.status,
+    status: signOf(b.item),
     privileged: !!b.item.privileged,
     x: b.x,
     y: b.y,
@@ -137,7 +142,7 @@ function groupOut(id, members, x, y, w, maxH) {
     dots: shown.map((c, i) => ({
       id: c.id,
       name: c.name,
-      status: c.status,
+      status: signOf(c),
       x: x + GROUP_PAD + (i % cols) * DOT_STEP + DOT_D / 2,
       y: y + GROUP_HEAD + Math.floor(i / cols) * DOT_STEP + DOT_D / 2,
     })),

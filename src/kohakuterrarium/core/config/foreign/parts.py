@@ -27,6 +27,9 @@ TRIGGER = "trigger"
 OPTIONS = "options"
 SEARCH = "search"
 FILE = "file"
+GUARD_OFF = "guard_off"
+GUARD_OPTIONS = "guard_options"
+ALLOWED = "allowed"
 
 _LISTS = {
     "tools": "tool",
@@ -186,6 +189,26 @@ def folder_part(folder: str) -> Part:
     return Part(FOLDER, "", folder, form_of(FOLDER, named))
 
 
+def off_part(plugin: str, agent: str) -> Part:
+    """That ``agent`` has a plugin off which checks calls."""
+    return Part(GUARD_OFF, plugin, "", form_of(GUARD_OFF, plugin, agent))
+
+
+def wider_part(plugin: str, values: Any, shown: str = "") -> Part:
+    """That the options ``values`` have such a plugin let more through."""
+    return Part(GUARD_OPTIONS, plugin, shown, form_of(GUARD_OPTIONS, plugin, values))
+
+
+def allowed_part(tool: str) -> Part:
+    """That the user is never asked about ``tool`` in the session."""
+    return Part(ALLOWED, tool, "", form_of(ALLOWED, tool))
+
+
+def granted_part(agent: str, calls: Any) -> Part:
+    """That ``calls`` of ``agent`` were allowed, each one once."""
+    return Part("granted", agent, "", form_of("granted", agent, calls))
+
+
 def _entry(
     kind: str, name: str, entry: Mapping[str, Any], folder: str, place: At
 ) -> Iterator[Part]:
@@ -253,9 +276,16 @@ def _shares(config: Mapping[str, Any]) -> Iterator[Part]:
             yield Part(FILE, key, ", ".join(shared), form_of(FILE, value), (key,))
 
 
+# That the session began here, or that all of it was allowed.
+HERE = Part("here", "", "", form_of("here"))
+
 __all__ = [
+    "ALLOWED",
     "FOLDER",
     "FROM_A_FILE",
+    "GUARD_OFF",
+    "GUARD_OPTIONS",
+    "HERE",
     "MCP",
     "MODEL",
     "MODEL_KEYS",
@@ -263,12 +293,16 @@ __all__ = [
     "Part",
     "SEARCH",
     "TRIGGER",
+    "allowed_part",
     "folder_part",
     "form_of",
+    "granted_part",
+    "off_part",
     "option_parts",
     "parts_of",
     "search_part",
     "server_part",
     "trigger_parts",
+    "wider_part",
     "without_secrets",
 ]

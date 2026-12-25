@@ -665,6 +665,7 @@ class TerrariumSessionAdapter:
                     closed_members=body.get("closed_members") or (),
                     use_all_parts=bool(body.get("use_all_parts")),
                     known_parts=body.get("known_parts") or (),
+                    guard_defaults=body.get("guard_defaults"),
                     io="hosted",
                 )
         except MissingResumeImagesError as exc:

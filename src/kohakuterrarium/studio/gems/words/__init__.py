@@ -1,14 +1,15 @@
-"""What ``kt gems`` says, in the language of the user."""
+"""What ``kt gems`` and ktui say about Gems, in the language of the user."""
 
 from typing import Any
 
-from kohakuterrarium.cli.gem.words import connect, lines, refusals
-from kohakuterrarium.cli.words import speaker, told as said_of
+from kohakuterrarium.studio.gems.words import connect, lines, refusals
+from kohakuterrarium.core.config.words import told as said_of
 from kohakuterrarium.laboratory.node.apart import words as node_words
 from kohakuterrarium.studio.gems.talk import kinds
 from kohakuterrarium.studio.gems.talk.kinds import LINKED, TROUBLE
 from kohakuterrarium.terrarium.service.node import words as unanswered_words
 from kohakuterrarium.utils.language import system_language
+from kohakuterrarium.utils.sentences import speaker
 
 REFUSALS = refusals.WORDS | node_words.WORDS | unanswered_words.WORDS
 WORDS = connect.WORDS | kinds.WORDS | lines.WORDS | REFUSALS

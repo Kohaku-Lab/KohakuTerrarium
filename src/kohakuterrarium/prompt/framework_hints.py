@@ -169,19 +169,20 @@ the user removes, stops or pauses another privileged creature.
 """
 
 _TEAM_OWN = """
-The creatures you spawn, and the ones they spawn, are your team.
-Other creatures are not yours to change.
+The creatures you spawn, and the ones they spawn, are your team; the others are
+not yours to change.
 """
 
 _TEAM_CHANNELS = """
-You may join any open channel, alone or with your team. You can change or delete
-one that your team created or that only your team uses.
+You may join any open channel, alone or with your team, and change or delete one
+that your team made or that only it uses.
 """
 
 _TEAM_SPAWN = """
-Use a sub-agent for one-shot work. Members reach each other only on a channel.
-To wait, end your turn: an answer starts the next, or a member's failure or silent
-end. Remove members that are done.
+Use a sub-agent for one-shot work. Members reach each other only on a channel: put
+those whose parts touch on one.
+To wait, end your turn: an answer, a failure or a silent end starts the next.
+Remove finished members.
 """
 
 
@@ -210,7 +211,7 @@ def team_block(
     if may_spawn and child_limit == 0:
         lines.append("Your children cannot spawn creatures themselves.")
     elif may_spawn and child_limit is not None:
-        lines.append(f"Each child of yours may have up to {child_limit} below it.")
+        lines.append(f"Each child may have up to {child_limit} below it.")
     if not privileged:
         lines += _TEAM_CHANNELS.strip().splitlines()
     if creator:

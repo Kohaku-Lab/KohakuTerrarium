@@ -11,12 +11,13 @@ from kohakuterrarium.builtins.ktui.format import reason_line
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
 from kohakuterrarium.builtins.ktui.servers import client_of, refusal
 from kohakuterrarium.builtins.ktui.words import said_by_server, say
-from kohakuterrarium.cli.gem.words import refused
+from kohakuterrarium.studio.gems.words import refused
 from kohakuterrarium.session.files import normalize_session_stem
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.utils.deferred import deferred, deferred_module
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.page_links import page_address
+from kohakuterrarium.utils.server_on_demand import ensure_server
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
@@ -24,7 +25,6 @@ if TYPE_CHECKING:
 httpx = deferred_module("httpx")
 sign_in = deferred("kohakuterrarium.builtins.ktui.server_login:sign_in")
 load_operations = deferred("kohakuterrarium.studio.node.operations:load")
-ensure_server = deferred("kohakuterrarium.cli.serve_on_demand:ensure_server")
 
 logger = get_logger(__name__)
 
