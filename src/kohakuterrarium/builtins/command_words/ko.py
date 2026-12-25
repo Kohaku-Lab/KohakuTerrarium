@@ -545,6 +545,12 @@ WORDS = {
     "Retired by {who}": "{who}이(가) 보관",
     "Paused: the user interrupted its turn": "일시 중지됨: 사용자가 턴을 중단했습니다",
     "the user": "사용자",
+    # /more, and the line of a turn that a money limit ended
+    "Go on beyond the money limit that ended the turn": "턴을 끝낸 금액 한도를 넘어 계속하기",
+    "The creature goes on.": "크리처가 계속합니다.",
+    "The money limit is not reached, so nothing was changed.": "금액 한도에 도달하지 않아 아무것도 바꾸지 않았습니다.",
+    "{command} goes on.": "{command}: 계속합니다.",
+    "Stopped": "중지됨",
     # /persistent and /computer
     "Persistent mode is off.": "지속 모드가 꺼져 있습니다.",
     "Persistent mode is on (for {time}).": "지속 모드가 켜져 있습니다({time} 경과).",

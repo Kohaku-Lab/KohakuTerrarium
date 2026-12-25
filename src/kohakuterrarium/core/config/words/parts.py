@@ -307,6 +307,27 @@ WORDS: dict[str, tuple[str, ...]] = {
         "플러그인 '{name}'이(가) 요청마다 같은 글을 모델에 다시 주어 비용이 매번 늘어납니다.",
         "Das Plugin '{name}' gibt dem Modell bei jeder Anfrage noch einmal denselben Text, das kostet jedes Mal mehr.",
     ),
+    "the money limit of ${limit} is reached: ${used} used, sub-agents included": (
+        "已達 ${limit} 的金額上限：連同子代理已用了 ${used}",
+        "已达 ${limit} 的金额上限：连同子代理已用了 ${used}",
+        "金額の上限 ${limit} に達しました：サブエージェントを含めて ${used} を使いました",
+        "금액 한도 ${limit}에 도달했습니다: 하위 에이전트를 포함해 ${used}를 사용했습니다",
+        "Die Geldgrenze von ${limit} ist erreicht: ${used} verbraucht, mit Subagenten",
+    ),
+    "What {name} costs is not counted for the money limit: KT does not know its price.": (
+        "{name} 花的錢不算進金額上限：KT 不知道它的價格。",
+        "{name} 花的钱不算进金额上限：KT 不知道它的价格。",
+        "{name} の費用は金額の上限に数えません：KT は価格を知りません。",
+        "{name}의 비용은 금액 한도에 포함되지 않습니다: KT가 가격을 모릅니다.",
+        "Was {name} kostet, zählt nicht für die Geldgrenze: KT kennt den Preis nicht.",
+    ),
+    "What {name} costs is not counted for the money limit: a subscription pays for it.": (
+        "{name} 花的錢不算進金額上限：由訂閱支付。",
+        "{name} 花的钱不算进金额上限：由订阅支付。",
+        "{name} の費用は金額の上限に数えません：サブスクリプションに含まれます。",
+        "{name}의 비용은 금액 한도에 포함되지 않습니다: 구독으로 지불됩니다.",
+        "Was {name} kostet, zählt nicht für die Geldgrenze: Ein Abo bezahlt es.",
+    ),
     "The plugin '{name}' has a method {method}, which is not a hook of KT": (
         "外掛「{name}」有個方法 {method}，但 KT 沒有這個掛鉤，所以不會呼叫它",
         "插件“{name}”有个方法 {method}，但 KT 没有这个钩子，所以不会调用它",

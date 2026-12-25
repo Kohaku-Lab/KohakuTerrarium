@@ -344,7 +344,10 @@ class _Replay:
                     "/setup",
                     data.get("returns_at"),
                     data.get("refusal"),
+                    stop_parts=data.get("stop_parts"),
+                    onward="alt+m",
                 )
+                view.more = bool((data.get("stop_parts") or {}).get("more"))
                 view.render("error", headed(*said))
             case "compact_complete":
                 round_num = int(data.get("round", 0) or 0)
@@ -379,6 +382,7 @@ class _Replay:
             self.last = max(at, self.last or at)
         elif kind == "processing_start":
             self.began = at
+            self.view.more = False
 
     def _is_of_this_turn(self, call_id: str) -> bool:
         """Whether the call was made since the last turn began."""

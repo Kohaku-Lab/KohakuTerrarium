@@ -31,11 +31,18 @@ from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.core.spoken import SpokenText
 from kohakuterrarium.core.tools.gate import router_renderers
 from kohakuterrarium.llm.base import LLMProvider, fork_llm
-from kohakuterrarium.llm.cost import add_cost, call_cost, identity, no_cost
+from kohakuterrarium.llm.cost import (
+    add_cost,
+    call_cost,
+    cost_fields,
+    identity,
+    no_cost,
+)
 from kohakuterrarium.llm.recovery.context_repair import ContextRepair
 from kohakuterrarium.llm.recovery.outage import passing_fault
 from kohakuterrarium.llm.usage import take_lost_usage
 from kohakuterrarium.modules.plugin.base import PluginContext
+from kohakuterrarium.modules.plugin.calls import StopTurn
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 from kohakuterrarium.modules.subagent.calls import ChildCalls
 from kohakuterrarium.modules.subagent.config import SubAgentConfig
@@ -427,6 +434,8 @@ class SubAgent:
                 await self._hear()
                 if (spent := self._budget_is_spent()) is not None:
                     return spent
+                if (stop := await self._stopped_before_request()) is not None:
+                    return self._stopped(stop)
                 self._turns += 1
                 await self._ask_model()
                 self._checkpoint()
@@ -435,10 +444,7 @@ class SubAgent:
                     self._checkpoint()
                     stop = await self.calls.stopped_by_plugin()
                     if stop is not None and not self.controller.has_pending_events():
-                        return self.build_result(
-                            f"Stopped: {stop.reason}; work may be incomplete.",
-                            limit_reached="stopped",
-                        )
+                        return self._stopped(stop)
                 if to_read := self._command_answers.take():
                     self.conversation.append("user", to_read)
                 elif not worked and not self.controller.has_pending_events():
@@ -451,6 +457,18 @@ class SubAgent:
         finally:
             # Nothing is awaited since the queue was last found empty.
             self._listens = False
+
+    async def _stopped_before_request(self) -> StopTurn | None:
+        """Ask its plugins and those of its creature whether the model may be asked."""
+        of_creature = getattr(self._host_agent, "plugins", None)
+        for plugins in (self.plugins, of_creature):
+            if plugins is not None and (stop := await plugins.before_request()):
+                return stop
+        return None
+
+    def _stopped(self, stop: StopTurn) -> SubAgentResult:
+        said = f"Stopped: {stop.reason}; work may be incomplete."
+        return self.build_result(said, limit_reached="stopped")
 
     async def _hear(self) -> None:
         """Put everything that waits for the model into the conversation."""
@@ -597,6 +615,10 @@ class SubAgent:
     ) -> None:
         if self.on_tool_activity is not None:
             self.on_tool_activity(kind, tool, detail, extra)
+
+    async def whole_cost(self) -> dict[str, float]:
+        """What this run has cost so far, in the shape of ``llm.cost``."""
+        return cost_fields(self._spent)
 
     def _count(self, used: dict[str, Any]) -> None:
         """Add what a request used, with its price, to what this run spent."""

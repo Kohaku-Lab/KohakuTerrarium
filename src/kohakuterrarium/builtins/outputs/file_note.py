@@ -20,6 +20,25 @@ ENTRIES = ("{n} entry of the history", "{n} entries of the history")
 OTHERS = ("{n} other record", "{n} other records")
 
 
+# By why it is not counted, and whether the model is named.
+MONEY = {
+    ("price", True): (
+        "KT does not know the price of {model}, so what it costs is not counted for the "
+        "money limit."
+    ),
+    ("price", False): (
+        "A sub-agent used a model whose price KT does not know. What that costs is not "
+        "counted for the money limit."
+    ),
+    ("subscription", True): (
+        "Your subscription pays for {model}, so nothing of it is counted for the money "
+        "limit."
+    ),
+    ("subscription", False): (
+        "A sub-agent used a model that your subscription pays for. Nothing of that is "
+        "counted for the money limit."
+    ),
+}
 LEFT_OUT = (
     "{service} refused {n} picture, so the creature goes on without it.",
     "{service} refused {n} pictures, so the creature goes on without them.",
@@ -234,6 +253,9 @@ def file_note_line(note: Mapping[str, Any]) -> str:
             said = [say(AS_TEXT, model=note["model"])]
         case "key_missing":
             said = [_without_key(note)]
+        case "money_not_counted":
+            line = MONEY[note["why"], bool(note.get("model"))]
+            said = [say(line, model=note.get("model", ""))]
         case "plugin_failed":
             line = "The plugin “{plugin}” failed in {hook}, so it did nothing there."
             plugin = part_named(note, hook=False)

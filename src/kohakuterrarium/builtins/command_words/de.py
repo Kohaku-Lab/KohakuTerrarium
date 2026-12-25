@@ -615,6 +615,12 @@ WORDS = {
         "Pausiert: Der Nutzer hat die Runde unterbrochen"
     ),
     "the user": "dem Nutzer",
+    # /more, and the line of a turn that a money limit ended
+    "Go on beyond the money limit that ended the turn": "Weitermachen über die Geldgrenze hinaus, die die Runde beendet hat",
+    "The creature goes on.": "Die Kreatur macht weiter.",
+    "The money limit is not reached, so nothing was changed.": "Die Geldgrenze ist nicht erreicht, es wurde nichts geändert.",
+    "{command} goes on.": "{command} macht weiter.",
+    "Stopped": "Angehalten",
     # /persistent and /computer
     "Persistent mode is off.": "Der Dauermodus ist aus.",
     "Persistent mode is on (for {time}).": "Der Dauermodus ist an (seit {time}).",

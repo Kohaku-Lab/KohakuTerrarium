@@ -537,6 +537,12 @@ WORDS = {
     "Retired by {who}": "由{who}归档",
     "Paused: the user interrupted its turn": "已暂停：用户中断了这一轮",
     "the user": "用户",
+    # /more, and the line of a turn that a money limit ended
+    "Go on beyond the money limit that ended the turn": "超过让这一轮结束的金额上限，继续做下去",
+    "The creature goes on.": "生物继续做下去。",
+    "The money limit is not reached, so nothing was changed.": "还没到金额上限，所以什么都没有改。",
+    "{command} goes on.": "{command} 可以继续。",
+    "Stopped": "已停止",
     # /persistent and /computer
     "Persistent mode is off.": "持久模式已关闭。",
     "Persistent mode is on (for {time}).": "持久模式已开启（已 {time}）。",

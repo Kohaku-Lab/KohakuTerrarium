@@ -281,6 +281,7 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
 | `F1` | these keys (? in an empty input, /keys) |
 | `alt+t` | while the service of a model does not answer: ask it now |
 | `alt+x` | while the service of a model does not answer: stop trying |
+| `alt+m` | when a money limit ended the turn: go on with more |
 | `alt+g` | download what opens every kind of sound and video, where the creature runs |
 | **Writing** | |
 | `enter` | send; while a turn runs: queue |

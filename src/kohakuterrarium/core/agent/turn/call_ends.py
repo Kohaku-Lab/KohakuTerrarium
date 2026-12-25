@@ -11,11 +11,17 @@ from kohakuterrarium.core.events import (
 )
 from kohakuterrarium.core.jobs.ending import Ending
 from kohakuterrarium.core.jobs.label import make_job_label
+from kohakuterrarium.core.outage import go_on_event
 from kohakuterrarium.core.tools.results import call_end
 from kohakuterrarium.modules.plugin.calls import CallEnd, StopTurn
+from kohakuterrarium.session.history.inbound import MORE_ALLOWED
 
 # How much of a call's first text argument names its job.
 _ASKED_CHARS = 60
+_MORE_TEXT = (
+    "[Your last turn was ended because a limit was reached. The user lets you go on "
+    "beyond it. Pick up where you left off, and answer what was said meanwhile.]"
+)
 
 
 class AgentCallEndsMixin:
@@ -86,17 +92,34 @@ class AgentCallEndsMixin:
         if any(map(is_asked_by_person, events)):
             self.person_asked_at = datetime.now(timezone.utc).isoformat()
 
+    def allow_more(self) -> bool:
+        """Raise the limit of a plugin that ended the last turn, and go on with it.
+
+        False when no limit is reached.
+        """
+        if self.plugins is None or not self.plugins.allow_more():
+            return False
+        self.post_event(
+            go_on_event(MORE_ALLOWED, _MORE_TEXT, "the user allows more than the limit")
+        )
+        return True
+
     async def _stopped_by_plugin(self) -> bool:
         """Report the ended calls and end the turn when a plugin asks for it.
 
-        A turn with new input from outside goes on, so the input is answered.
+        A turn with new input from outside goes on, so the input is answered, unless a
+        plugin lets no request be made.
         """
         ended, self._ended_calls = self._ended_calls, []
         stop: StopTurn | None = None
         for call in ended if self.plugins is not None else ():
             stop = await self.plugins.call_ended(call) or stop
         answers, self._outside_input = self._outside_input, False
-        if stop is None or answers:
+        if answers:
+            stop = None
+        if self.plugins is not None:
+            stop = await self.plugins.before_request() or stop
+        if stop is None:
             return False
         self._turn_stopped = stop.reason
         self.output_router.notify_activity(

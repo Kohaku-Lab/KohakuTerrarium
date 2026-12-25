@@ -30,7 +30,7 @@ from kohakuterrarium.core.conversation.pinned import (
 )
 from kohakuterrarium.core.known_files.record import load_known_files
 from kohakuterrarium.core.memory.slips import start_notes
-from kohakuterrarium.core.token_ledger import context_figures
+from kohakuterrarium.core.token_ledger import context_figures, whole_cost
 from kohakuterrarium.llm.recovery.recordings import when_refused
 from kohakuterrarium.modules.plugin.creature import CreatureInfo, MemoryNote
 from kohakuterrarium.session.attach.agent import attach_to_session as _attach_to_session
@@ -290,6 +290,10 @@ class AgentSessionMixin:
             await self._session_output.drain()
         view = live_branch_path(self)
         return await read_beside(store, read_conversation, self.config.name, view)
+
+    async def whole_cost(self) -> dict[str, float]:
+        """What this agent and its sub-agents cost in the session, see ``llm.cost``."""
+        return await whole_cost(self)
 
     async def memory_notes(self) -> list[MemoryNote]:
         """The notes of the session, the team and the kept ones, as they are now."""

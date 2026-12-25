@@ -587,9 +587,21 @@ class PluginManager(
 
     async def call_ended(self, call: CallEnd) -> StopTurn | None:
         """Tell every plugin about a finished call; the first stop counts."""
+        return await self._first_stop("on_call_end", call)
+
+    async def before_request(self) -> StopTurn | None:
+        """Ask every plugin whether the model may be asked; the first stop counts."""
+        return await self._first_stop("on_request")
+
+    def allow_more(self) -> bool:
+        """Have the plugins raise a limit that ended a turn; whether one did."""
+        plugins = [p for p in self._applicable_plugins() if self.ask(p, "allow_more")]
+        return bool(plugins)
+
+    async def _first_stop(self, hook: str, *args: Any) -> StopTurn | None:
         stop: StopTurn | None = None
-        for plugin in self.hooked("on_call_end"):
-            answer = await self.call(plugin, "on_call_end", call)
+        for plugin in self.hooked(hook):
+            answer = await self.call(plugin, hook, *args)
             if stop is None and isinstance(answer, StopTurn):
                 stop = answer
         return stop

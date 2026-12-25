@@ -627,6 +627,8 @@ class KtuiShell(ShellInput):
                 self.focused.agent.outage.try_now()
             case "outage_stop":
                 self.focused.agent.outage.stop_trying()
+            case "allow_more":
+                self.focused.agent.allow_more()
             case "get_converter":
                 self.spawn(self.converter.for_shown())
             case "unqueue":

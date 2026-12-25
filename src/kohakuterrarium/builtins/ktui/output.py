@@ -133,6 +133,7 @@ class KtuiOutput(BaseOutputModule):
         on_the_way = getattr(self.agent, "on_the_way", frozenset())
         self._take_held(self._held.keys() - self.view.waiting_ids - on_the_way)
         self.view.processing, self._wrote = True, False
+        self.view.more = False
         self.view.turn_began = time.monotonic()
         self.view.turn_starts()
         self.view.render("status_on")
@@ -590,7 +591,10 @@ class KtuiOutput(BaseOutputModule):
                     "/setup",
                     md.get("returns_at"),
                     md.get("refusal"),
+                    stop_parts=md.get("stop_parts"),
+                    onward="alt+m",
                 )
+                view.more = bool((md.get("stop_parts") or {}).get("more"))
                 view.render("error", headed(*said))
             case "interrupt":
                 view.traces.interrupted()

@@ -381,6 +381,10 @@ class RemoteAgent:
         self.session.spawn(self.session.post(self._path(f"promote/{job_id}")))
         return True
 
+    def allow_more(self) -> None:
+        """Have it go on beyond the limit that ended its turn."""
+        self.session.spawn(self.session.post(self._path("go-on"), {"more": True}))
+
     async def set_working_dir(self, path: str) -> None:
         body = await self.session.put(self._path("working-dir"), {"path": path})
         if body:
