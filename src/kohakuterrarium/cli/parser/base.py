@@ -9,7 +9,7 @@ from typing import Any, NoReturn
 from kohakuterrarium.cli.words import say
 from kohakuterrarium.cli.words.layout import cells, wrapped
 from kohakuterrarium.utils.deferred import load
-from kohakuterrarium.utils.template import values_of
+from kohakuterrarium.utils.wording.template import values_of
 
 # What argparse says of a mistake, and what KT says instead.
 _MISTAKES = (

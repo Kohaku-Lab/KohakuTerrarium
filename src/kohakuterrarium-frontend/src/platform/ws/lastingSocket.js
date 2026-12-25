@@ -6,7 +6,7 @@
 
 import { effectScope, ref } from "vue"
 
-import { lastingWatch } from "@/platform/reactivity/lastingWatch"
+import { lastingWatch } from "@/platform/ws/lastingWatch"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
 import { comeBack } from "@/platform/ws/comeBack"
 import { serverSilent } from "@/platform/ws/serverSilent"

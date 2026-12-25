@@ -10,7 +10,7 @@ from typing import Any
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.file.atomic import read_json_to_change, write_atomic
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
-from kohakuterrarium.utils.language import system_language
+from kohakuterrarium.utils.wording.language import system_language
 
 # Retain the legacy display constants; live reads and writes resolve through
 # :func:`ui_prefs_path` so configuration-directory changes remain visible.

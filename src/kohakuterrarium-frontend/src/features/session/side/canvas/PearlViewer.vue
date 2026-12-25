@@ -27,13 +27,13 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue"
 
-import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
+import MarkdownRenderer from "@/features/markdown/MarkdownRenderer.vue"
 import { pearlLanguage } from "@/features/canvas/cards/pearlText"
-import { linesPlace, readPlace } from "@/features/canvas/pointing/pointing"
-import AppFrame from "@/features/chat/widgets/app/AppFrame.vue"
-import { placePointer } from "@/features/chat/widgets/app/placePointer"
+import { linesPlace, readPlace } from "@/features/files/reference/pointing"
+import AppFrame from "@/features/pageFrame/AppFrame.vue"
+import { placePointer } from "@/features/pageFrame/placePointer"
 import { useSessionCanvas } from "@/features/session/model/canvas/sessionCanvas"
-import CodeFileView from "@/features/session/side/file/CodeFileView.vue"
+import CodeFileView from "@/features/files/CodeFileView.vue"
 import DiffView from "@/features/session/workspace/DiffView.vue"
 import { useDensity } from "@/platform/device/useDensity"
 import { useI18n } from "@/platform/i18n/i18n"

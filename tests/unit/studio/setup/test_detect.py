@@ -15,7 +15,7 @@ from kohakuterrarium.studio.setup import detect, programs
 from kohakuterrarium.studio.setup.detect import local_servers
 from kohakuterrarium.studio.setup.flow import SetupFlow
 from kohakuterrarium.studio.setup.texts import LANGUAGES
-from tests.helpers.fake_model_server import fake_model_server
+from tests.helpers.models.fake_model_server import fake_model_server
 
 SECRET = "sk-proj-do-not-read-me"
 

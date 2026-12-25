@@ -14,7 +14,7 @@ from kohakuterrarium.errors import KTError
 from kohakuterrarium.studio.setup.flow import SetupFlow
 from kohakuterrarium.studio.setup.start import practice_folder
 from kohakuterrarium.studio.setup.texts import system_language
-from kohakuterrarium.terrarium.engine.cli.ktui_support import ktui_unavailable
+from kohakuterrarium.terminal.launch.ktui_support import ktui_unavailable
 from kohakuterrarium.utils.deferred import deferred
 
 add_gem_subparser = deferred("kohakuterrarium.cli.parser.gem:add_gem_subparser")

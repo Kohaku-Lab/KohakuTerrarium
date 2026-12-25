@@ -4,7 +4,7 @@
 
 <script setup>
 import OfferRow from "@/features/setup/offers/OfferRow.vue"
-import { setup } from "@/features/setup/state"
+import { setup } from "@/state/setup/state"
 
 /** The ready-made creatures of kt-biome beside the ways to a model; `again`: only while they are not here yet. */
 const props = defineProps({

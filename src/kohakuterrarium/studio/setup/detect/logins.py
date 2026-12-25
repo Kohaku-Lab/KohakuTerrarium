@@ -9,7 +9,7 @@ from kohakuterrarium.studio.setup.programs import (
     signed_in,
 )
 from kohakuterrarium.studio.setup.detect.source import ELSEWHERE, Source
-from kohakuterrarium.utils.mobile_sandbox import is_mobile_profile
+from kohakuterrarium.utils.platform.mobile_sandbox import is_mobile_profile
 
 
 def find_logins() -> list[Source]:

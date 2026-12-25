@@ -29,8 +29,8 @@ function stand(who, at) {
 import { computed, inject, onBeforeUnmount, ref, shallowRef, watch, watchPostEffect } from "vue"
 import { useNode, useVueFlow } from "@vue-flow/core"
 
-import { shownStatus } from "@/features/session/model/creatureStatus"
-import { figureOfGem, gemOfCreature } from "@/features/gems/face/ofCreature"
+import { shownStatus } from "@/state/sessions/members/creatureStatus"
+import { figureOfGem, gemOfCreature } from "@/state/gems/ofCreature"
 import { situationOf } from "@/features/looks/play/situation"
 import { lookOf } from "@/features/looks/store/catalog"
 import { looksShown } from "@/features/looks/store/shown"

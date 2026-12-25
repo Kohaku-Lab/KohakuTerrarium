@@ -16,7 +16,7 @@ from kohakuterrarium.computer.session.session import ComputerSession
 from kohakuterrarium.computer.steps import run
 from kohakuterrarium.llm.message import ImagePart, TextPart
 from kohakuterrarium.modules.tool.base import ToolContext
-from tests.helpers.fake_computer import FakePlace
+from tests.helpers.computer.fake_computer import FakePlace
 
 CLICK = {"do": "click", "x": 5, "y": 5}
 

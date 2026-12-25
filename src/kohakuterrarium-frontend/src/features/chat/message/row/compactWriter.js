@@ -1,4 +1,4 @@
-import { refusedInShort } from "./refusal.js"
+import { refusedInShort } from "@/features/chat/message/refused/refusal.js"
 
 /** What the row says about its writer: a model by its name, without provider and variations. */
 export function writerWords(t, row) {

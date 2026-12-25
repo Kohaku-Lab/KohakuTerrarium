@@ -1,0 +1,368 @@
+"""Inline ``<ui>`` blocks in a streamed reply: split, held back, drawn, used and frozen, and
+every component has a form of its own."""
+
+import json
+import threading
+import time
+from pathlib import Path
+
+import pytest
+from kohakutui import App
+from kohakutui.ui import Cell, Composer, Text
+
+from kohakuterrarium.builtins.kt_ui.inline_state import block_ids
+from kohakuterrarium.builtins.plugins.ui_declarative.reference import EXAMPLES
+from kohakuterrarium.terminal.ktui.ui import content
+from kohakuterrarium.terminal.ktui.ui.reply import ReplyStream
+from kohakuterrarium.terminal.ktui.ui.block import UiContext, UiHost
+
+REPLY = """Here is the plan.
+
+<ui title="Plan cost">
+<state seats={8} plan="team"/>
+<let price={plan == "team" ? 29 : 49}/>
+<stat label="Monthly" hint="billed monthly">${fmt(seats * price)}</stat>
+<steps items={[{title:"Pick a plan", status:"done"}, {title:"Invite", status:"current"}, "Ship"]}/>
+<table columns={["plan", {key:"price", label:"Price", format:"currency"}]} rows={[["team", 29], ["business", 49]]}/>
+</ui>
+
+<callout tone="warning" title="Note">Prices exclude **tax**.</callout>
+
+That's all."""
+
+
+@pytest.fixture
+def app():
+    app = App(backend="test", size=(70, 40), interrupt="event").start()
+    yield app
+    app.stop()
+
+
+def _reply(app: App) -> ReplyStream:
+    cell = app.transcript.add(Cell(role="assistant", stream_flush=True))
+    return ReplyStream(app, cell)
+
+
+def _played(text: str, chunk: int) -> list[str]:
+    app = App(backend="test", size=(70, 40), interrupt="event").start()
+    try:
+        reply = _reply(app)
+        for i in range(0, len(text), chunk):
+            reply.feed(text[i : i + chunk])
+        reply.close()
+        reply.cell.seal()
+        app.sync()
+        return app.history()
+    finally:
+        app.stop()
+
+
+def _live(app: App) -> str:
+    app.sync()
+    return "\n".join(app.screen())
+
+
+class TestReplyStream:
+    def test_a_reply_draws_the_same_however_it_is_chunked(self):
+        whole = _played(REPLY, len(REPLY))
+        assert whole == _played(REPLY, 1) == _played(REPLY, 3)
+        rule = "─" * (70 - len("  ╭─ Plan cost "))
+        assert whole == [
+            "● Here is the plan.",
+            "",
+            f"  ╭─ Plan cost {rule}",
+            "  │  Monthly  $232",
+            "  │  billed monthly",
+            "  │",
+            "  │  ✓ Pick a plan",
+            "  │  ● Invite",
+            "  │  ○ Ship",
+            "  │",
+            "  │  plan        Price",
+            "  │  ─────────────────",
+            "  │  team       $29.00",
+            "  │  business   $49.00",
+            "  ╰─",
+            "",
+            # a component on its own stands in the text, without a frame
+            "  ▌ Note",
+            "  ▌ Prices exclude tax.",
+            "",
+            "  That's all.",
+        ], whole
+
+    def test_a_link_into_the_page_is_its_words(self):
+        text = "Set it in [Log files](/?open=settings/software/logs) now."
+        for chunk in (1, 7, len(text)):
+            assert _played(text, chunk) == ["● Set it in Log files now."]
+
+    def test_a_line_that_may_open_a_block_is_held_until_decided(self, app):
+        reply = _reply(app)
+        reply.feed("Intro line\n<cal")
+        screen = _live(app)
+        assert "Intro line" in screen and "<cal" not in screen, screen
+        # not a component after all: the held line is text
+        reply.feed("ifornia> is not a tag\n")
+        assert "<california> is not a tag" in _live(app)
+
+    def test_a_streaming_block_shows_what_arrived_and_an_empty_part_says_so_at_the_end(
+        self, app
+    ):
+        reply = _reply(app)
+        reply.feed(
+            '<ui>\n<tree/>\n<stat label="Users">42</stat>\n<kv fields={[{label: "a"'
+        )
+        screen = _live(app)
+        assert "Users  42" in screen and "building UI" in screen, screen
+        assert "left out" not in screen, "it may still be cut off"
+        reply.feed(", value: 1}]}/>\n</ui>")
+        reply.close()
+        screen = _live(app)
+        assert "▲ tree left out" in screen, screen
+        assert "Users  42" in screen and "building UI" not in screen, screen
+
+    def test_a_block_that_is_never_closed_does_not_take_the_rest_of_the_reply(self):
+        text = '<ui>\n<card title="Plan"><text>x\n<stat label="N" value=7>\n\nAfter **that**.\n\n## More\n'
+        whole = _played(text, len(text))
+        assert whole == _played(text, 1) == _played(text, 7)
+        assert whole[-3:] == ["  After that.", "", "  More"], whole
+        assert any("Plan" in line for line in whole), whole
+
+    def test_a_reply_that_is_cut_in_another_way_at_its_end_leaves_nothing_behind(self):
+        """The block opens like a control and turns out to be nothing but words."""
+        text = "<ui>\nJust words\n\nmore"
+        assert _played(text, 5) == _played(text, len(text))
+
+    def test_ui_markup_in_a_code_fence_stays_text(self, app):
+        reply = _reply(app)
+        reply.feed('```html\n<ui>\n<stat label="x">1</stat>\n</ui>\n```\n')
+        reply.close()
+        assert '<stat label="x">1</stat>' in _live(app)
+
+
+def test_a_computed_picture_source_outside_local_files_is_not_opened(app, monkeypatch):
+    opened = []
+
+    def cell(src, alt):
+        opened.append(src)
+        return Cell(children=[Text(f"<{src}>")])
+
+    monkeypatch.setattr(content, "image_cell", cell)
+    reply = _reply(app)
+    reply.feed(
+        '<ui><state share="//evil/s/x.png" web="https://evil.example/x.png" ok="out/a.png"/>'
+        '<image src={share} alt="share"/><image src={web} alt="web"/>'
+        "<gallery items={[{src: share}, {src: ok}]}/>"
+        '<table src="data/r.csv"/></ui>\n'
+    )
+    reply.close()
+    shown = _live(app)
+    assert opened == ["out/a.png"]
+    assert "[image: share]" in shown and "[image: web]" in shown
+    assert "data/r.csv" in shown
+
+
+FORM = """Pick a size.
+
+<ui title="Plan">
+<state seats={8}/>
+<let total={seats * 29}/>
+<slider label="Seats" bind="seats" min={1} max={50}/>
+<stat label="Monthly">${fmt(total)}</stat>
+<button send="Go with {seats} seats">Choose</button>
+</ui>"""
+
+
+class _States:
+    """InlineUiStates' get / submit, recording what was saved."""
+
+    def __init__(self, stored=None):
+        self.stored = stored or {}
+        self.saved = []
+
+    def get(self, turn, branch, block):
+        return self.stored.get((turn, branch, block))
+
+    def submit(self, turn, branch, block, state):
+        self.saved.append(((turn, branch, block), dict(state)))
+        return "accepted"
+
+
+def _until(predicate, what, budget=5.0):
+    deadline = time.monotonic() + budget
+    while not predicate():
+        assert time.monotonic() < deadline, what
+        time.sleep(0.02)
+
+
+QUIZ = """<ui>
+<quiz question="Capital of France?" options={["Lyon", "Paris", "Nice"]} answer="Paris"/>
+</ui>"""
+BAR = """<ui>
+<state n={10}/>
+<progress label="Load" value={n} max={100}/>
+<slider label="N" bind="n" min={0} max={100}/>
+</ui>"""
+
+
+def _used(app: App, source: str) -> ReplyStream:
+    """A finished inline reply whose controls get the app's events."""
+    host = UiHost()
+    ctx = UiContext(host, lambda text: None, lambda: True, lambda: (1, 1), _States())
+    threading.Thread(
+        target=lambda: [host.handle(ev) for ev in app.events()], daemon=True
+    ).start()
+    app.bottom.add(Composer()).focus()
+    reply = ReplyStream(app, app.transcript.add(Cell(role="assistant")), ctx)
+    reply.feed(source)
+    reply.close()
+    return reply
+
+
+class TestInteractiveBlocks:
+
+    def test_arrows_move_in_a_quiz_and_enter_answers(self, app):
+        reply = _used(app, QUIZ)
+        app.inject({"key": "tab"}, {"key": "right"}, {"key": "right"}, {"key": "left"})
+        time.sleep(0.2)
+        screen = _live(app)
+        assert "correct" not in screen and "the answer is" not in screen, screen
+        app.inject({"key": "enter"})
+        _until(lambda: "✓ correct" in _live(app), "enter answers with the one moved to")
+        assert "● Paris" in _live(app) and "○ Lyon" in _live(app)
+        # answered: nothing in it takes keys, and the frame says so
+        assert "answered" in _live(app) and "tab to use" not in _live(app)
+        reply.freeze()
+        assert "● Paris" in _live(app)
+
+    def test_inline_a_block_with_more_after_it_no_longer_offers_input(self, app):
+        ctx = UiContext(UiHost(), print, lambda: True, lambda: (1, 1), _States())
+        reply = ReplyStream(app, app.transcript.add(Cell(role="assistant")), ctx)
+        reply.feed(FORM)
+        reply.feed("\n\n")
+        assert reply.interactive and "tab to use" in _live(app)
+        reply.feed("That is the plan.\n")
+        assert not reply.interactive
+        assert "tab to use" not in _live(app) and "Seats" in _live(app)
+        reply.close()
+        assert not reply.interactive
+
+        # full screen keeps it usable
+        ctx = UiContext(UiHost(), print, lambda: False, lambda: (2, 1), _States())
+        reply = ReplyStream(app, app.transcript.add(Cell(role="assistant")), ctx)
+        reply.feed(FORM + "\n\nThat is the plan.\n")
+        reply.close()
+        assert reply.interactive and "tab or a click to use" in _live(app)
+
+    def test_a_progress_a_control_moves_has_no_speed(self, app):
+        _used(app, BAR)
+        app.inject({"key": "tab"})
+        for at in range(11, 15):
+            app.inject({"key": "right"})
+            _until(lambda: f" {at}%" in _live(app), f"the bar at {at}")
+            time.sleep(0.06)
+        screen = _live(app)
+        assert "/s" not in screen and "eta" not in screen, screen
+
+    def test_saved_state_is_restored_for_the_replys_own_turn(self, app):
+        ((block_id, _),) = block_ids(FORM)
+        states = _States({(2, 1, block_id): {"seats": 20, "unknown": 1}})
+        ctx = UiContext(
+            UiHost(), lambda text: None, lambda: True, lambda: (9, 9), states
+        )
+        reply = ReplyStream(
+            app, app.transcript.add(Cell(role="assistant")), ctx, (2, 1)
+        )
+        reply.feed(FORM)
+        reply.close()
+        assert "Monthly  $580" in _live(
+            app
+        ), "restored from turn 2, not the agent's turn 9"
+
+
+FIXTURES = (
+    Path(__file__).resolve().parents[5] / "tests" / "fixtures" / "kt_ui_markup.json"
+)
+# every component the reference examples do not cover, in one block each
+CATALOGUE = [
+    '<badge tone="success">live</badge>',
+    '<button send="go {n}">Go</button>',
+    '<callout tone="warning" title="Careful">Read **this**.</callout>',
+    '<card title="Card" subtitle="sub"><text>body</text></card>',
+    '<code lang="py">print(1)</code>',
+    "<diagram>graph LR\n  A --> B</diagram>",
+    "<divider/>",
+    '<each items="[1, 2]" as="x"><text>item {x}</text></each>',
+    '<form message="sent {n}"><number label="N" bind="n"/></form>',
+    "<grid columns={2}><text>a</text><text>b</text></grid>",
+    "<heading level={1}>Title</heading>",
+    '<kv fields={[{label: "a", value: 1}]}/>',
+    '<list items={["x", "y"]} ordered/>',
+    '<number label="N" bind="n" min={0} max={9}/>',
+    '<radio label="R" bind="pick" options={["a", "b"]}/>',
+    '<select label="S" bind="pick" options={[{label: "A", value: "a"}]}/>',
+    '<slider label="S" bind="n" min={0} max={10} step={0.5}/>',
+    '<stack direction="row"><badge>a</badge><badge>b</badge></stack>',
+    '<stat label="Users" hint="today" trend={[1, 3, 2]}>{n}</stat>',
+    '<steps items={["a", "b"]} current={1}/>',
+    '<tabs><tab label="One"><text>1</text></tab><tab label="Two"><text>2</text></tab></tabs>',
+    '<table columns={[{key: "p", label: "Price", format: "currency"}]} rows={[{p: 3}]}/>',
+    "<text>plain **text** {n}</text>",
+    '<text_input label="Name" bind="name" placeholder="you"/>',
+    '<toggle label="On" bind="on"/>',
+    '<checkbox label="Ok" bind="on"/>',
+] + [
+    f'<chart kind="{kind}" title="{kind}" labels={{["a", "b", "c"]}} '
+    f'series={{[{{name: "s", data: [1, 3, 2]}}, {{name: "t", data: [2, 1, 3]}}]}}/>'
+    for kind in (
+        "bar",
+        "stacked",
+        "line",
+        "area",
+        "pie",
+        "scatter",
+        "radar",
+        "heatmap",
+        "gauge",
+    )
+]
+STATE = '<state n={4} pick="a" name="" on={false}/>'
+
+
+def _sources() -> list[tuple[str, str]]:
+    fixtures = json.loads(FIXTURES.read_text(encoding="utf-8"))
+    cases = [
+        (f"catalogue {i}", f"<ui>\n{STATE}\n{body}\n</ui>")
+        for i, body in enumerate(CATALOGUE)
+    ]
+    cases += [
+        (f"example {name}", f"<ui>\n{STATE}\n{body}\n</ui>")
+        for name, body in EXAMPLES.items()
+    ]
+    cases += [(c["name"], c["source"]) for c in fixtures["convert"]]
+    cases += [(c["name"], c["text"]) for c in fixtures["split"]]
+    return cases
+
+
+def test_every_component_and_fixture_draws_live_streamed_and_whole():
+    app = App(backend="test", size=(70, 400), interrupt="event").start()
+    try:
+        ctx = UiContext(UiHost(), lambda text: None, lambda: True, lambda: (1, 1))
+        for name, source in _sources():
+            for chunk in (5, len(source)):
+                cell = app.transcript.add(Cell(role="assistant"))
+                reply = ReplyStream(app, cell, ctx)
+                for i in range(0, len(source), chunk):
+                    reply.feed(source[i : i + chunk])
+                reply.close()
+                app.sync()
+                screen = "\n".join(app.screen())
+                assert "Traceback" not in screen, f"{name}: {screen[-600:]}"
+                if name.startswith(("catalogue", "example")):
+                    assert (
+                        "</" not in screen and "/>" not in screen
+                    ), f"{name}: {screen}"
+                reply.freeze()
+                cell.remove()
+    finally:
+        app.stop()

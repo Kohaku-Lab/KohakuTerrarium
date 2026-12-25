@@ -9,7 +9,9 @@ from kohakuterrarium.core.config.check.limits import (
     compact_mistakes,
     model_mistakes,
 )
-from kohakuterrarium.core.config.check.wording import (
+from kohakuterrarium.core.output_wiring import parse_wiring_entry
+from kohakuterrarium.errors import ConfigError
+from kohakuterrarium.utils.wording.config_values import (
     A_LIST,
     A_MAPPING,
     A_NAME,
@@ -18,8 +20,6 @@ from kohakuterrarium.core.config.check.wording import (
     wrong_kind,
     wrong_list,
 )
-from kohakuterrarium.core.output_wiring import parse_wiring_entry
-from kohakuterrarium.errors import ConfigError
 
 _EXAMPLES = {
     "controller": "controller: {llm: my-model}",

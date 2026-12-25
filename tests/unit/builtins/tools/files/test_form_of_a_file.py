@@ -9,7 +9,7 @@ from kohakuterrarium.builtins.tools.files.read import ReadTool
 from kohakuterrarium.builtins.tools.files.write import WriteTool
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.utils.file.guard import FileReadState
-from kohakuterrarium.utils.file.text_form import CRLF, LF, read_form
+from kohakuterrarium.utils.file.text.form import CRLF, LF, read_form
 
 
 def _context(tmp_path):

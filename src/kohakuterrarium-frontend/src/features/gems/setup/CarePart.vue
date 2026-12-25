@@ -33,11 +33,11 @@
 import { computed, ref } from "vue"
 
 import PathText from "@/design/PathText.vue"
-import DirectoryPickerDialog from "@/design/folders/DirectoryPickerDialog.vue"
-import { FolderSheet } from "@/features/shell/newSession/laterFolderSheet"
+import DirectoryPickerDialog from "@/design/dialog/DirectoryPickerDialog.vue"
+import { FolderSheet } from "@/features/files/choosing/laterFolderSheet"
 import { useDensity } from "@/platform/device/useDensity"
 import { nameOf } from "@/features/gems/model/diary"
-import { HINT, LABEL } from "@/features/gems/setup/words"
+import { HINT, LABEL } from "@/design/settings/formText"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** What the Gem is for: its purpose, and folders to pay special attention to. */

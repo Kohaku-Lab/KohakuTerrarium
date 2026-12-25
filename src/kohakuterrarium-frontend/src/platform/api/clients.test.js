@@ -1,8 +1,8 @@
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
-import { appUpdateAPI } from "@/features/shell/update/appUpdateApi"
-import { metaAPI } from "@/features/studio/api/api"
+import { appUpdateAPI } from "@/features/update/appUpdateApi"
+import { metaAPI } from "@/features/studio/store/api"
 import api from "@/platform/api/api"
 
 beforeEach(() => setActivePinia(createPinia()))

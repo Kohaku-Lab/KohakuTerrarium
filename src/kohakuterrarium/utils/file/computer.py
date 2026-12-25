@@ -8,8 +8,8 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from kohakuterrarium.errors import ComputerRefusedError, KTError
-from kohakuterrarium.utils.file.room import is_full
 from kohakuterrarium.utils.file.share import can_lock, on_share
+from kohakuterrarium.utils.platform.disk_room import is_full
 
 FULL = "no_space"
 DENIED = "denied"

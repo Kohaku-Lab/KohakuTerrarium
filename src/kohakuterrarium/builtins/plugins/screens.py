@@ -8,7 +8,7 @@ from collections.abc import Callable
 from urllib.parse import urlsplit
 from uuid import uuid4
 
-from kohakuterrarium.core.outage import go_on_event
+from kohakuterrarium.core.recovery.outage import go_on_event
 from kohakuterrarium.core.tools.output import artifact_served_url
 from kohakuterrarium.modules.plugin.base import PluginContext
 from kohakuterrarium.screen.kept import SCREEN_KEPT, keep

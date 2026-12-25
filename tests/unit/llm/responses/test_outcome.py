@@ -14,7 +14,7 @@ from kohakuterrarium.llm.codex.provider import CodexOAuthProvider
 from kohakuterrarium.llm.openai.provider import OpenAIProvider
 from kohakuterrarium.llm.recovery.errors import RetryPolicy
 from kohakuterrarium.llm.responses.ws_recovery import ResponsesWSError
-from tests.helpers.chat_answers import attach_transport, sse
+from tests.helpers.models.chat_answers import attach_transport, sse
 
 pytestmark = pytest.mark.real_llm_provider
 

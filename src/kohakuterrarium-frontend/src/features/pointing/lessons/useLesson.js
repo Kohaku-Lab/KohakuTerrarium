@@ -1,7 +1,7 @@
 import { computed, onBeforeUnmount, toValue, watch } from "vue"
 
 import { beginByItself, isPending, loadKept, mayBegin } from "@/features/pointing/lessons/lessons"
-import { loadSetup, setup } from "@/features/setup/state"
+import { loadSetup, setup } from "@/state/setup/state"
 
 const LOOK_MS = 500
 // The page stands still for this many looks before anything opens over it.

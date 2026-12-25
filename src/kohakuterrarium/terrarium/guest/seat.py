@@ -13,10 +13,10 @@ from kohakuterrarium.modules.output.questions.model import (
     ANSWER_PREFIX,
     split_version_id,
 )
+from kohakuterrarium.session.creature_ids import next_free
 from kohakuterrarium.session.resume.async_flow import inject_saved_state_async
 from kohakuterrarium.session.store.records.guests import places_of
 from kohakuterrarium.terrarium.creature.host import Creature
-from kohakuterrarium.terrarium.creature.ids import next_free
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.creature.ops import wire_creature_on_engine
 from kohakuterrarium.terrarium.graph.identity import creature_name_aliases

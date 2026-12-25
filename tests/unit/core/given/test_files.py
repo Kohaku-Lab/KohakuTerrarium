@@ -3,7 +3,7 @@
 import pytest
 
 from kohakuterrarium.core.given.files import keep_waiting_given
-from kohakuterrarium.core.event_inbox import EventEnvelope, EventInbox
+from kohakuterrarium.core.incoming.inbox import EventEnvelope, EventInbox
 from kohakuterrarium.core.events import create_user_input_event
 from kohakuterrarium.llm.message import ImagePart
 

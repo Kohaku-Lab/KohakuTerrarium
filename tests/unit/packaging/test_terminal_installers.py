@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from kohakuterrarium.cli.shell_path import PATH_MARK, remove_from_path
+from kohakuterrarium.cli.install.shell_path import PATH_MARK, remove_from_path
 
 if sys.platform != "win32":
     import pty

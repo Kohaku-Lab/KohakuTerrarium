@@ -7,8 +7,8 @@ import { beforeEach, expect, it, vi } from "vitest"
 import { offer, ownerView } from "@/features/setup/testing"
 
 const api = vi.hoisted(() => ({ offers: vi.fn(), take: vi.fn(), putAway: vi.fn(async () => {}) }))
-vi.mock("@/features/setup/setupApi", () => ({ setupAPI: api }))
-vi.mock("@/features/settings/audit/audit", () => ({
+vi.mock("@/state/setup/setupApi", () => ({ setupAPI: api }))
+vi.mock("@/state/audit/audit", () => ({
   useAuditStore: () => ({ accept: async () => {} }),
 }))
 const changes = vi.hoisted(() => [])
@@ -17,7 +17,7 @@ vi.mock("@/platform/ws/serverChanges/useServerChanged", () => ({
 }))
 
 import LabOffers from "./LabOffers.vue"
-import { setup } from "@/features/setup/state"
+import { setup } from "@/state/setup/state"
 
 const names = (lab) =>
   lab

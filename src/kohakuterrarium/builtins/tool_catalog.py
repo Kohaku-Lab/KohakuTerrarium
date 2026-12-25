@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Callable, TypeVar
 
 from kohakuterrarium.builtins.tool_manifest import TOOL_MODULES
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.mobile_sandbox import is_mobile_profile
+from kohakuterrarium.utils.platform.mobile_sandbox import is_mobile_profile
 from kohakuterrarium.utils.tool_names import current_tool_name
 
 if TYPE_CHECKING:

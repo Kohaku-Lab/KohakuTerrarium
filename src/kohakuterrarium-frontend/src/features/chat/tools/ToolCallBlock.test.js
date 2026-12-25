@@ -16,9 +16,9 @@ vi.mock("@/platform/desktop/hostBridge", async (importOriginal) => ({
 
 import ToolCallBlock from "./ToolCallBlock.vue"
 import { _replayEvents, useChatStore } from "@/features/chat/store/chat"
-import { useClusterStore } from "@/features/cluster/store/cluster"
-import { fileNoteText } from "@/features/chat/message/row/fileNoteText.js"
-import { activeSection } from "@/features/settings/store/settingsNav"
+import { useClusterStore } from "@/state/machines/cluster"
+import { fileNoteText } from "@/features/chat/message/refused/fileNoteText.js"
+import { activeSection } from "@/state/settings/settingsNav"
 import { sessionAPI, terrariumAPI } from "@/platform/api/api"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useI18n } from "@/platform/i18n/i18n"

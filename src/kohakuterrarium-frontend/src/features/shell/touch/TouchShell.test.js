@@ -5,10 +5,10 @@ import { nextTick, ref } from "vue"
 
 import { _resetShellKindForTests } from "@/platform/device/useShellKind"
 import { _resetTouchHistoryForTests } from "@/platform/navigation/touchHistory"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useTabsStore } from "@/state/tabs/tabs"
 
 import TouchShell from "./TouchShell.vue"
-import { _resetWaitingForTests } from "@/features/shell/waiting/useWaiting"
+import { _resetWaitingForTests } from "@/features/waiting/useWaiting"
 
 const isOpen = ref(false)
 vi.mock("@/platform/device/useSoftKeyboard", () => ({ useSoftKeyboard: () => ({ isOpen }) }))

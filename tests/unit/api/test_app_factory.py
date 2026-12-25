@@ -11,7 +11,7 @@ from kohakuterrarium.api import deps
 from kohakuterrarium.api.machines.joining import parse_bind
 from kohakuterrarium.api.routes.catalog import terrariums_scan
 from kohakuterrarium.api.routes.catalog.creatures import scan as creatures_scan
-from kohakuterrarium.serving import loop_watchdog
+from kohakuterrarium.hosting import loop_watchdog
 
 
 @pytest.mark.parametrize(

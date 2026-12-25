@@ -18,7 +18,7 @@ const sessions = vi.hoisted(() => ({
   lessons: vi.fn(async () => {}),
 }))
 
-vi.mock("@/features/setup/setupApi", () => ({
+vi.mock("@/state/setup/setupApi", () => ({
   setupAPI: api,
   async *connectEvents(request, signal) {
     wire.requests.push(request)
@@ -28,7 +28,7 @@ vi.mock("@/features/setup/setupApi", () => ({
   },
 }))
 const accept = vi.hoisted(() => vi.fn(async () => {}))
-vi.mock("@/features/settings/audit/audit", () => ({ useAuditStore: () => ({ accept }) }))
+vi.mock("@/state/audit/audit", () => ({ useAuditStore: () => ({ accept }) }))
 vi.mock("@/features/setup/sessions", () => ({
   openFirstSession: sessions.first,
   openTutorial: sessions.lessons,
@@ -43,10 +43,10 @@ vi.mock("@/platform/api/api", () => ({ default: lessons }))
 
 import { kept } from "@/features/pointing/lessons/lessons"
 import SetupScreen from "./SetupScreen.vue"
-import FolderChoice from "@/features/shell/newSession/FolderChoice.vue"
+import FolderChoice from "@/features/files/choosing/FolderChoice.vue"
 import ConnectPart from "@/features/setup/settings/ConnectPart.vue"
-import { connectModel, connecting, ownFolder, setup } from "@/features/setup/state"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { connectModel, connecting, ownFolder, setup } from "@/state/setup/state"
+import { useTabsStore } from "@/state/tabs/tabs"
 import { useLocaleStore } from "@/platform/i18n/locale"
 
 const at = (screen, name) => screen.find(`[data-test="${name}"]`)

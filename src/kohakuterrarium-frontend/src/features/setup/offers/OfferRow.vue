@@ -25,12 +25,12 @@
 import { computed, ref } from "vue"
 
 import { ERROR, LINK, PRIMARY } from "@/features/accounts/hosts/fields/styles"
-import ProblemCard from "@/features/setup/screen/ProblemCard.vue"
+import ProblemCard from "@/features/setup/screen/attempt/ProblemCard.vue"
 import { errorOf } from "@/features/setup/sessions"
-import { setupAPI } from "@/features/setup/setupApi"
-import { connectModel, setup } from "@/features/setup/state"
-import { useAuditStore } from "@/features/settings/audit/audit"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { setupAPI } from "@/state/setup/setupApi"
+import { connectModel, setup } from "@/state/setup/state"
+import { useAuditStore } from "@/state/audit/audit"
+import { useTabsStore } from "@/state/tabs/tabs"
 import { useCopy } from "@/platform/clipboard/useCopy"
 import { useI18n } from "@/platform/i18n/i18n"
 

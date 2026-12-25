@@ -4,7 +4,7 @@ import { nextTick, provide, defineComponent, h } from "vue"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import OverlayLayer from "@/ext/overlay/OverlayLayer.vue"
-import { desktopContextConnected } from "@/ext/host/desktopContext"
+import { desktopContextConnected } from "@/ext/host/work/desktopContext"
 import OverlayWindowApp from "@/ext/overlay/OverlayWindowApp.vue"
 import { desktopCapabilities } from "@/platform/desktop/hostBridge"
 import { toggleHud } from "@/ext/hud"
@@ -39,8 +39,8 @@ import {
   unregisterAllContributions,
 } from "@/ext/host/registry"
 import { useOverlay, useExtension } from "@/ext/sdk"
-import { OVERLAY_INJECT_KEY, OVERLAY_MODE_INJECT_KEY } from "@/ext/sdk/keys"
-import { extState, runtime } from "@/ext/host/state"
+import { OVERLAY_INJECT_KEY, OVERLAY_MODE_INJECT_KEY } from "@/ext/kinds/keys"
+import { extState, runtime } from "@/ext/kinds/state"
 
 const providedLoader = async () => {}
 const Pet = { template: '<div class="pet kt-overlay-hit">pet</div>' }

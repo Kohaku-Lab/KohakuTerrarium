@@ -2,7 +2,7 @@ import { ElMessage } from "element-plus"
 import { defineStore } from "pinia"
 
 import { tellUpdated, tellUpdatedAll } from "@/features/catalog/newer/updateTold"
-import { saidOfUpdate } from "@/features/chat/message/row/refusedTool.js"
+import { saidOfUpdate } from "@/features/chat/message/refused/refusedTool.js"
 import { registryAPI } from "@/platform/api/api"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 

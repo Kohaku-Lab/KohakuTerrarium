@@ -75,7 +75,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from "vue"
 
-import { useLayer } from "@/design/layer/useLayer"
+import { useLayer } from "@/design/dom/useLayer"
 import { EDGE_COLOR } from "@/features/graph/graphTheme"
 import { EDGE_STYLES, GROUP_MODES, VIEW_LAYERS, useGraphViewStore } from "@/features/graph/store/view"
 import { SAMPLE_PRESETS } from "@/features/graph/model/data/sample"

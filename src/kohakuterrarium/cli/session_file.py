@@ -12,14 +12,14 @@ from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.math_threads import import_numpy
+from kohakuterrarium.utils.platform.math_threads import import_numpy
 
 if TYPE_CHECKING:
     from kohakuterrarium.studio.persistence.listed.rows import Row
 
 FILES = "kohakuterrarium.session.files"
 ROWS_OF = "kohakuterrarium.studio.persistence.listed.rows"
-current_file = deferred("kohakuterrarium.session.resume.target:current_file")
+current_file = deferred("kohakuterrarium.session.readonly.target:current_file")
 is_session_file_name = deferred(f"{FILES}:is_session_file_name")
 normalize_session_stem = deferred(f"{FILES}:normalize_session_stem")
 read_session_meta = deferred(
@@ -31,7 +31,7 @@ listed = deferred(f"{ROWS_OF}:listed")
 row_in = deferred(f"{ROWS_OF}:row_in")
 saved_files = deferred(f"{ROWS_OF}:saved_files")
 files_here = deferred(f"{ROWS_OF}:files_here")
-said_open_in = deferred("kohakuterrarium.session.open_elsewhere:said_open_in")
+said_open_in = deferred("kohakuterrarium.session.occupancy.open_elsewhere:said_open_in")
 read_entry_from_disk = deferred(
     "kohakuterrarium.studio.persistence.session_index:read_entry_from_disk"
 )

@@ -16,14 +16,14 @@ import {
   registerScopeDisposer,
 } from "@/platform/scope/useScope"
 import { useChatStore } from "@/features/chat/store/chat"
-import { useStatusStore } from "@/features/session/store/status"
-import { useEditorStore } from "@/features/editor/store/editor"
+import { useStatusStore } from "@/state/sessions/status"
+import { useEditorStore } from "@/features/editor/editor"
 import { useEventStreamStore } from "@/features/history/store/eventStream"
 import { useCanvasStore } from "@/features/canvas/store/canvas"
 import { useDrivesStore } from "@/features/drives/store/drives"
-import { useTurnRollupStore } from "@/features/chat/store/turnRollup"
+import { useTurnRollupStore } from "@/features/history/viewer/turnRollup"
 import { useTraceTimelineStore } from "@/features/history/store/traceTimeline"
-import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
+import { useSessionDetailStore } from "@/state/sessions/saved/sessionDetail"
 
 beforeEach(() => {
   const map = new Map()

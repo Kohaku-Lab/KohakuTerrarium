@@ -11,7 +11,7 @@ from kohakuterrarium.studio.setup.detect.source import (
     PROGRAM_READY,
     Source,
 )
-from kohakuterrarium.utils.mobile_sandbox import is_mobile_profile
+from kohakuterrarium.utils.platform.mobile_sandbox import is_mobile_profile
 
 
 @dataclass(frozen=True)

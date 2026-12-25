@@ -9,7 +9,7 @@ servers is `mcp/`.
 | `service.py`, `management.py` | start, stop and state of the server process |
 | `endpoint.py`, `origins.py` | the address it answers at, and which tools it offers |
 | `registry.py`, `workspaces.py` | the folders it may work in, each with a runtime of its own |
-| `config.py`, `setup.py`, `records.py` | the settings, a change of them reviewed before it holds, the files |
+| `config.py`, `setup.py`, `hosting/records.py` | the settings, a change of them reviewed before it holds, the files |
 | `runtime.py` | the tools, run through KT's own dispatch |
 | `delegation/`, `subagent_host.py` | tasks handed to creatures and sub-agents, and their history |
 | `tunnel.py`, `patience.py` | a public address, and how long to wait for it |

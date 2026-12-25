@@ -8,8 +8,8 @@ from urllib.parse import urlsplit
 from kohakuterrarium.api.remote_access.entrance.listener import Listener
 from kohakuterrarium.api.remote_access.ways.base import Line, WayError
 from kohakuterrarium.errors import error_text
-from kohakuterrarium.serving.tunnel.names import wait_for_name
-from kohakuterrarium.serving.tunnel.running import Reader, Tunnel, TunnelError
+from kohakuterrarium.hosting.tunnel.names import wait_for_name
+from kohakuterrarium.hosting.tunnel.running import Reader, Tunnel, TunnelError
 
 # A program that connects several times in a row makes KT look once.
 _SETTLE_SECONDS = 3

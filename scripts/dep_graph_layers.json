@@ -1,0 +1,186 @@
+{
+  "layers": [
+    {
+      "name": "ground",
+      "about": "Stand alone; other programs and the installers use them without the rest.",
+      "packages": [
+        "errors",
+        "link",
+        "launcher"
+      ]
+    },
+    {
+      "name": "utils",
+      "about": "Tools without a subject of their own.",
+      "packages": [
+        "utils"
+      ]
+    },
+    {
+      "name": "pieces",
+      "about": "One ability each, usable by itself.",
+      "packages": [
+        "looks",
+        "skill_docs",
+        "parsing",
+        "screen",
+        "builtin_skills",
+        "packages",
+        "browser",
+        "computer"
+      ]
+    },
+    {
+      "name": "llm",
+      "about": "Models and their providers.",
+      "packages": [
+        "llm"
+      ]
+    },
+    {
+      "name": "wire",
+      "about": "The line between machines.",
+      "packages": [
+        "laboratory"
+      ]
+    },
+    {
+      "name": "runtime",
+      "about": "What a creature runs on; these packages may import each other.",
+      "packages": [
+        "modules",
+        "prompt",
+        "skills",
+        "commands",
+        "core",
+        "session"
+      ]
+    },
+    {
+      "name": "builtins",
+      "about": "The tools, sub-agents, plugins and commands that come with KT.",
+      "packages": [
+        "builtins",
+        "stickers",
+        "mcp"
+      ]
+    },
+    {
+      "name": "assembly",
+      "about": "A creature put together from its parts.",
+      "packages": [
+        "bootstrap",
+        "external",
+        "core.agent",
+        "session.resume",
+        "plugins_context"
+      ]
+    },
+    {
+      "name": "hosting",
+      "about": "This computer as a home of KT: processes, installs, tunnels.",
+      "packages": [
+        "hosting",
+        "packaging"
+      ]
+    },
+    {
+      "name": "terrarium",
+      "about": "Creatures in graphs.",
+      "packages": [
+        "terrarium"
+      ]
+    },
+    {
+      "name": "studio",
+      "about": "Managing a whole KT, and the Python surface above the engine.",
+      "packages": [
+        "studio",
+        "package_check",
+        "compose",
+        "validate",
+        "testing"
+      ]
+    },
+    {
+      "name": "machines",
+      "about": "What answers on another machine, and for programs outside.",
+      "packages": [
+        "machines",
+        "mcp_server"
+      ]
+    },
+    {
+      "name": "faces",
+      "about": "What a person or a browser sees.",
+      "packages": [
+        "terminal",
+        "api"
+      ]
+    },
+    {
+      "name": "programs",
+      "about": "The servers and windows that run.",
+      "packages": [
+        "serving"
+      ]
+    },
+    {
+      "name": "cli",
+      "about": "The command kt.",
+      "packages": [
+        "cli"
+      ]
+    },
+    {
+      "name": "top",
+      "about": "Entry points.",
+      "packages": [
+        "__main__",
+        "__briefcase__",
+        "doors",
+        ""
+      ]
+    }
+  ],
+  "only": {
+    "browser": [
+      "screen",
+      "errors",
+      "utils"
+    ],
+    "computer": [
+      "screen",
+      "errors",
+      "utils"
+    ],
+    "screen": [
+      "errors",
+      "utils"
+    ],
+    "launcher": [],
+    "link": [],
+    "errors": []
+  },
+  "exceptions": [
+    {
+      "from": "llm.create",
+      "to": "testing.fake_llm_provider",
+      "reason": "The provider `fake_test` of the end-to-end tests is chosen by name in a profile like any other."
+    }
+  ],
+  "large_folders": {
+    "builtins/user_commands": {
+      "files": 27,
+      "reason": "One command per file; none imports another."
+    },
+    "launcher": {
+      "files": 24,
+      "reason": "Shells already installed start these modules by name."
+    },
+    "utils": {
+      "files": 31,
+      "reason": "Independent tools, each with callers of its own."
+    }
+  }
+}

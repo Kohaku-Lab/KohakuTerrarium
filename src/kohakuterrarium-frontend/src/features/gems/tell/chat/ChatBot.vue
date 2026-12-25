@@ -34,7 +34,7 @@
 <script setup>
 import { computed } from "vue"
 
-import { HINT } from "@/features/gems/setup/words"
+import { HINT } from "@/design/settings/formText"
 import ChatPlace from "@/features/gems/tell/chat/ChatPlace.vue"
 import MarkedText from "@/features/gems/tell/chat/MarkedText.vue"
 import { problemText } from "@/features/gems/tell/chat/problem"

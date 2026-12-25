@@ -5,8 +5,8 @@
  *
  *   export default { en: { "topic.key": "…" }, ja: { … }, … }
  *
- * Every file, or folder with an index.js, of a directory in `TOPICS` is a
- * topic: being there registers it. `<file>?texts=<language>` is the part of
+ * Every file, or folder with an index.js, of a directory in `TOPICS` and of
+ * the folders in it is a topic: being there registers it. `<file>?texts=<language>` is the part of
  * one language, and these modules put the parts together:
  *
  *   virtual:kt-texts/app/<language>      the main dictionary and the topics of the app
@@ -42,7 +42,7 @@ const source = (path) => posix(fileURLToPath(new URL(`../src/${path}`, import.me
 const LOCALES = source("platform/i18n/locales")
 const TOPICS = {
   app: LOCALES,
-  session: source("features/session/model/strings"),
+  session: source("platform/i18n/locales/session"),
   settings: `${LOCALES}/settings`,
   gems: `${LOCALES}/gems`,
   accounts: `${LOCALES}/accounts`,
@@ -69,21 +69,21 @@ const OTHERS = LANGUAGES.filter((language) => language !== "en")
 const NOT_TOPICS = new Set(["index", "all", ...LANGUAGES].map((name) => `${name}.js`))
 
 const elementFile = (language) => `element-plus/es/locale/lang/${language.toLowerCase()}.mjs`
-const mainFile = (language) => `${LOCALES}/${language}.js`
+const mainFile = (language) => `${LOCALES}/languages/${language}.js`
 
-/** The topic files of a directory. */
+/** The topic files of a directory and of its folders, but for those that are a group of their own. */
 export function topicFiles(dir) {
+  const groups = Object.values(TOPICS)
   return readdirSync(dir, { withFileTypes: true })
-    .filter((entry) =>
-      entry.isDirectory()
-        ? existsSync(`${dir}/${entry.name}/index.js`)
-        : entry.name.endsWith(".js") &&
-          !entry.name.endsWith(".test.js") &&
-          !NOT_TOPICS.has(entry.name),
-    )
-    .map((entry) =>
-      entry.isDirectory() ? `${dir}/${entry.name}/index.js` : `${dir}/${entry.name}`,
-    )
+    .flatMap((entry) => {
+      const path = `${dir}/${entry.name}`
+      if (entry.isDirectory()) {
+        if (existsSync(`${path}/index.js`)) return `${path}/index.js`
+        return groups.includes(path) ? [] : topicFiles(path)
+      }
+      const isTopic = /(?<!\.test)\.js$/.test(entry.name) && !NOT_TOPICS.has(entry.name)
+      return isTopic ? path : []
+    })
     .sort()
 }
 

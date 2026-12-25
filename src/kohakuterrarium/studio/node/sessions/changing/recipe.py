@@ -12,7 +12,6 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.core.config.check.wording import PlacedConfigError
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.studio.node.sessions.handles import has_session
 from kohakuterrarium.studio.sessions.module_defaults import asking_first
@@ -22,6 +21,7 @@ from kohakuterrarium.studio.sessions.store_attach import (
 )
 from kohakuterrarium.terrarium.config import load_terrarium_config
 from kohakuterrarium.terrarium.service.node.registry import node_op
+from kohakuterrarium.utils.wording.config_values import PlacedConfigError
 
 
 @node_op("sessions.apply_recipe")

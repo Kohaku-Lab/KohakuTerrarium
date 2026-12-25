@@ -10,10 +10,10 @@ from kohakuterrarium.api.remote_access.ways import tunneled
 from kohakuterrarium.api.remote_access.ways.base import WayError
 from kohakuterrarium.api.remote_access.ways.cloudflare.quick import CloudflareQuickWay
 from kohakuterrarium.api.remote_access.ways.download import ProgramDownload
-from kohakuterrarium.serving.tunnel.cloudflared.program import ProgramError
+from kohakuterrarium.hosting.tunnel.cloudflared.program import ProgramError
 
-from tests.helpers.fake_internet import FakeInternet
-from tests.helpers.fake_tunnel_programs import NAME, about, launcher
+from tests.helpers.network.fake_internet import FakeInternet
+from tests.helpers.network.fake_tunnel_programs import NAME, about, launcher
 
 ORIGIN = f"https://{NAME}.trycloudflare.com"
 TIMING = Timing(first_answer=2, retry=0.05, longest_retry=0.1)

@@ -2,9 +2,9 @@
 
 import { onMounted, reactive, ref } from "vue"
 
-import { gemsAPI } from "@/features/gems/api"
+import { gemsAPI } from "@/state/gems/api"
 import { nameOf } from "@/features/gems/model/diary"
-import { projectLabel } from "@/features/shell/store/projectName"
+import { projectLabel } from "@/state/sessions/projects/projectName"
 import { configAPI, projectsAPI, settingsAPI } from "@/platform/api/api"
 import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 

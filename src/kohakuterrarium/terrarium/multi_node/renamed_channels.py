@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from typing import Any
 
-from kohakuterrarium.terrarium.multi_node.notes import Notes
+from kohakuterrarium.terrarium.multi_node.away.notes import Notes
 
 
 @dataclass(frozen=True)

@@ -12,7 +12,7 @@ import pytest
 from kohakuterrarium.core.events import EventType
 from kohakuterrarium.modules.trigger.scheduler import SchedulerTrigger
 from kohakuterrarium.testing.clock import FakeClock
-from kohakuterrarium.utils.clock import follow_time_zone
+from kohakuterrarium.utils.timing.clock import follow_time_zone
 
 
 async def _settled():

@@ -13,7 +13,7 @@ import textwrap
 import pytest
 from jsonschema import Draft202012Validator
 
-from kohakuterrarium.api.mcp_tools import _tool_list
+from kohakuterrarium.api.mcp.tools import _tool_list
 from kohakuterrarium.llm.tools.schemas import _BUILTIN_SCHEMAS
 from kohakuterrarium.mcp_server.config import SUPPORTED_TOOLS, GlobalToolsConfig
 from kohakuterrarium.mcp_server.runtime import ToolCatalog

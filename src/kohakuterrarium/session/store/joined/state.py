@@ -7,11 +7,11 @@ from kohakuterrarium.session.store.events.digest_store import (
     is_digest_key,
 )
 from kohakuterrarium.session.store.joined.names import JoinedNames
-from kohakuterrarium.session.store.records.plugin_state import plugin_state_prefix
-from kohakuterrarium.session.store.records.snapshot import (
+from kohakuterrarium.session.store.records.conversation.snapshot import (
     CHECKPOINT_STATE,
     forget_checkpoints,
 )
+from kohakuterrarium.session.store.records.plugin_state import plugin_state_prefix
 from kohakuterrarium.session.vault.io import key_text, read_prefix, scan_keys
 
 _VIEW = "branch_view"

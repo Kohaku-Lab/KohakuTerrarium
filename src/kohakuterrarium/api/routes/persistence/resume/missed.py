@@ -5,13 +5,13 @@ from contextlib import contextmanager
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.errors import EndedMeanwhileError
-from kohakuterrarium.studio.persistence.one_resume import GaveWayError
+from kohakuterrarium.studio.persistence.resume.one_at_a_time import GaveWayError
+from kohakuterrarium.terrarium.multi_node.away.returns import Place
 from kohakuterrarium.terrarium.multi_node.record import (
     HOST_NODE,
     record_of,
     teams_changed,
 )
-from kohakuterrarium.terrarium.multi_node.returns import Place
 
 if TYPE_CHECKING:
     from kohakuterrarium.api.routes.persistence.resume.cluster import ClusterMember

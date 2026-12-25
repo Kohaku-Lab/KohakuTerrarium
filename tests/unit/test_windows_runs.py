@@ -1,4 +1,4 @@
-"""The test suite's own behaviour on Windows (``tests/helpers/windows_runs.py``)."""
+"""The test suite's own behaviour on Windows (``tests/helpers/system/windows_runs.py``)."""
 
 import asyncio
 import os
@@ -40,7 +40,7 @@ def _connections() -> set[tuple[str, str]]:
 
 def test_a_timed_out_test_is_reported_with_its_place(tmp_path):
     (tmp_path / "conftest.py").write_text(
-        "from tests.helpers import windows_runs\n\n\n"
+        "from tests.helpers.system import windows_runs\n\n\n"
         "def pytest_configure(config):\n    windows_runs.install(config)\n",
         encoding="utf-8",
     )

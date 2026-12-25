@@ -10,18 +10,18 @@
 
 import { GemTab } from "@/features/gems/lazy"
 import { drawConversationsWith } from "@/features/graph/canvas/opened/nodeConversation"
-import { openStudioWith } from "@/features/shell/rail/studioDoor"
+import { openStudioWith } from "@/state/tabs/studioDoor"
 import {
   StudioLink,
   openCreatureInStudio,
   openWorkspace,
   useLeaving,
-} from "@/features/shell/rail/useOpenStudio"
-import { alsoHandOver } from "@/features/shell/store/lastRun"
-import { registerTabKind } from "@/features/shell/tabs/store/tabKindRegistry"
+} from "@/features/studio/app/useOpenStudio"
+import { alsoHandOver } from "@/state/sessions/lastRun"
+import { registerTabKind } from "@/state/tabs/tabKindRegistry"
 import { lazyView } from "@/platform/pageVersion/lazyView"
 
-import HomeTab from "@/features/shell/tabs/kinds/HomeTab.vue"
+import HomeTab from "@/features/shell/tabs/kinds/home/HomeTab.vue"
 import { loadSessionShell } from "@/features/session/loadShell"
 import { SymbiontTab } from "@/features/symbionts/lazy"
 
@@ -29,21 +29,21 @@ const AttachTab = lazyView(
   async () => {
     // The tab always draws the session shell: ask for both at once.
     const [tab] = await Promise.all([
-      import("@/features/shell/tabs/kinds/AttachTab.vue"),
+      import("@/features/shell/tabs/kinds/session/AttachTab.vue"),
       loadSessionShell(),
     ])
     return tab
   },
   { next: true },
 )
-const GraphTab = lazyView(() => import("@/features/graph/GraphTab.vue"))
-const NodeChat = lazyView(() => import("@/features/graph/canvas/opened/NodeChat.vue"))
+const GraphTab = lazyView(() => import("@/features/shell/tabs/kinds/GraphTab.vue"))
+const NodeChat = lazyView(() => import("@/features/session/graph/NodeChat.vue"))
 const SavedSessionsTab = lazyView(() => import("@/features/shell/tabs/kinds/SavedSessionsTab.vue"))
 const PearlsTab = lazyView(() => import("@/features/shell/tabs/kinds/PearlsTab.vue"))
-const WaitingPage = lazyView(() => import("@/features/shell/waiting/WaitingPage.vue"))
-const LonePearl = lazyView(() => import("@/features/canvas/alone/LonePearl.vue"))
+const WaitingPage = lazyView(() => import("@/features/waiting/WaitingPage.vue"))
+const LonePearl = lazyView(() => import("@/features/shell/tabs/kinds/pearl/LonePearl.vue"))
 const AgentInspectorTab = lazyView(
-  () => import("@/features/shell/tabs/kinds/AgentInspectorTab.vue"),
+  () => import("@/features/shell/tabs/kinds/inspector/AgentInspectorTab.vue"),
 )
 const SessionViewerTab = lazyView(() => import("@/features/shell/tabs/kinds/SessionViewerTab.vue"))
 const SettingsTab = lazyView(() => import("@/features/shell/tabs/kinds/SettingsTab.vue"))
@@ -103,7 +103,7 @@ export function registerBuiltinTabKinds() {
     ...useLeaving(),
   })
   alsoHandOver(async (from, to) =>
-    (await import("@/features/session/chat/drafts")).moveDrafts(from, to),
+    (await import("@/features/chat/composer/drafts")).moveDrafts(from, to),
   )
   registerTabKind({ kind: "symbiont", component: SymbiontTab })
 }

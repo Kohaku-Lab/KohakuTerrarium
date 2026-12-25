@@ -32,12 +32,12 @@
 import { computed, ref, watch } from "vue"
 import { ElButton, ElInput } from "element-plus"
 
-import { keepTypedAnswer, typedAnswer } from "@/features/chat/widgets/legacy/typedAnswers"
+import { keepTypedAnswer, typedAnswer } from "@/features/questions/typedAnswers"
 import { allShown } from "@/features/questions/model"
 import ShownList from "@/features/questions/shown/ShownList.vue"
 import { remarksOf } from "@/features/questions/remarks"
-import FolderChoice from "@/features/shell/newSession/FolderChoice.vue"
-import { useSettledTap } from "@/features/shell/waiting/useSettledTap"
+import FolderChoice from "@/features/files/choosing/FolderChoice.vue"
+import { useSettledTap } from "@/state/waiting/useSettledTap"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**

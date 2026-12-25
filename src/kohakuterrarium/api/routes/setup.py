@@ -18,11 +18,11 @@ from pydantic import BaseModel, Field
 from starlette.requests import HTTPConnection
 
 from kohakuterrarium.api.auth import verify_admin_token
+from kohakuterrarium.api.auth.accounts.models import User
+from kohakuterrarium.api.auth.accounts.users import count_admins
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.db import connection
 from kohakuterrarium.api.auth.dependencies import get_auth_config, get_optional_user
-from kohakuterrarium.api.auth.models import User
-from kohakuterrarium.api.auth.users import count_admins
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.catalog.install_flight import install_flight
 from kohakuterrarium.api.routing import Router

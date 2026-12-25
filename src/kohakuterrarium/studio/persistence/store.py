@@ -29,9 +29,9 @@ from kohakuterrarium.session.store.lifecycle.lock import (
     release_writer_lock,
     unique_lock_authorities as _unique_lock_authorities,
 )
-from kohakuterrarium.session.store.records.artifacts import artifacts_folder
+from kohakuterrarium.llm.media.stored import artifacts_folder
 from kohakuterrarium.session.vault.aside import forget as forget_kept
-from kohakuterrarium.studio.persistence.artifact_use import (
+from kohakuterrarium.studio.persistence.artifacts.use import (
     remove_incoming,
     shown_elsewhere,
 )
@@ -53,7 +53,7 @@ from kohakuterrarium.studio.persistence.viewer.paths import (
 )
 from kohakuterrarium.studio.sessions import live as _live
 from kohakuterrarium.terrarium.guest.record import DIRECT_PREFIX
-from kohakuterrarium.utils import drive_migration_lock
+from kohakuterrarium.session.drives import migration_lock as drive_migration_lock
 from kohakuterrarium.utils.config_dir import saved_sessions_dir
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.file.path import coerce_fs_path

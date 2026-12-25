@@ -20,8 +20,8 @@ from kohakuterrarium.session.resume.async_flow import resume_agent
 from kohakuterrarium.session.resume.resume import inject_saved_state
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.testing.llm import ScriptedLLM
-from tests.helpers.queued_turns import CALL_GATE, queued_turns, user_contents
-from tests.helpers.session_formats import store_whole
+from tests.helpers.creatures.queued_turns import CALL_GATE, queued_turns, user_contents
+from tests.helpers.sessions.session_formats import store_whole
 
 
 def test_a_call_cut_off_by_the_end_is_shown_as_interrupted(store, bare_creature):

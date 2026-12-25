@@ -16,7 +16,7 @@
 import { computed, reactive } from "vue"
 
 import { controlOf } from "@/features/pointing/controls"
-import { openPlace } from "@/features/shell/places/places"
+import { openPlace } from "@/features/places/places"
 
 export const DONE = ["click", "filled", "gone", "next", "did"]
 const SETTING = "setting:"

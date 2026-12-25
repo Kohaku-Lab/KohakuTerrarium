@@ -5,7 +5,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { createPinia, setActivePinia } from "pinia"
 
-vi.mock("@/features/studio/api/api", () => ({
+vi.mock("@/features/studio/store/api", () => ({
   moduleAPI: {
     load: vi.fn(),
     save: vi.fn(),
@@ -13,7 +13,7 @@ vi.mock("@/features/studio/api/api", () => ({
   },
 }))
 
-import { moduleAPI } from "@/features/studio/api/api"
+import { moduleAPI } from "@/features/studio/store/api"
 import { useStudioWorkspaceStore } from "./workspace.js"
 import { useStudioModuleStore } from "./module.js"
 

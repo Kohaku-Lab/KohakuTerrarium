@@ -3,7 +3,7 @@
 import re
 
 from kohakuterrarium.utils.project_key import project_key
-from tests.helpers.git_tree import Tree
+from tests.helpers.packages.git_tree import Tree
 
 
 def test_subfolders_and_worktrees_share_the_key_of_the_main_checkout(tmp_path):

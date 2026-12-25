@@ -7,7 +7,7 @@
  * or "notStarted", `part` is the call in its conversation, when that is loaded.
  */
 
-import { callText } from "@/features/shell/waiting/approval"
+import { callText } from "@/state/waiting/approval"
 
 const MAX_FINISHED = 40
 /** A direct call that took this many seconds counts as a job of its own. */

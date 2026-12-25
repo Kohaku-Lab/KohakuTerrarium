@@ -2,8 +2,8 @@
 
 from dataclasses import dataclass, field
 
+from kohakuterrarium.browser.driver.protocol import PageDriver
 from kohakuterrarium.browser.errors import NoTabError
-from kohakuterrarium.browser.protocol import PageDriver
 
 NO_TAB_HINT = "open one with browser_tabs new or browser_navigate"
 

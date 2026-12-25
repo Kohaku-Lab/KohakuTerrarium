@@ -3,18 +3,18 @@
 import re
 from typing import Any
 
-from kohakuterrarium.core.agent.turn.budget_recovery import tell_note
-from kohakuterrarium.core.events import TriggerEvent
-from kohakuterrarium.core.given.waiting import converter_note
-from kohakuterrarium.core.outage import go_on_event
-from kohakuterrarium.llm.room import room_of
-from kohakuterrarium.llm.served import LLAMACPP, LMSTUDIO, NAMES, OLLAMA, VLLM, Served
-from kohakuterrarium.session.file_note import (
+from kohakuterrarium.core.conversation.file_note import (
     CALLS_AS_TEXT,
     LITTLE_ROOM,
     LONG_MESSAGE,
     REQUEST_CUT,
 )
+from kohakuterrarium.core.events import TriggerEvent
+from kohakuterrarium.core.given.waiting import converter_note
+from kohakuterrarium.core.recovery.budget import tell_note
+from kohakuterrarium.core.recovery.outage import go_on_event
+from kohakuterrarium.llm.room import room_of
+from kohakuterrarium.llm.served import LLAMACPP, LMSTUDIO, NAMES, OLLAMA, VLLM, Served
 from kohakuterrarium.session.history.inbound import NOW_LISTED
 
 # With fewer tokens of context a creature works, but much is left out.

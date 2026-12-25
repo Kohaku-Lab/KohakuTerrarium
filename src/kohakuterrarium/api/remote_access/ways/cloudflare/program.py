@@ -6,7 +6,7 @@ from pathlib import Path
 from kohakuterrarium.api.remote_access.ways.base import WayError
 from kohakuterrarium.api.remote_access.ways.download import ProgramDownload
 from kohakuterrarium.api.remote_access.ways.tunneled import TunneledWay, wait_for_name
-from kohakuterrarium.serving.tunnel.cloudflared.program import (
+from kohakuterrarium.hosting.tunnel.cloudflared.program import (
     CloudflaredProgram,
     ProgramError,
 )

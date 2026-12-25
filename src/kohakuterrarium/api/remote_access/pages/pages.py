@@ -7,8 +7,8 @@ from typing import Any
 from starlette.datastructures import Headers
 from starlette.types import Scope
 
-from kohakuterrarium.api.auth.public_requests import PublicRequests
-from kohakuterrarium.api.auth.socket_ticket import ticket_of
+from kohakuterrarium.api.auth.gates.public_requests import PublicRequests
+from kohakuterrarium.api.auth.gates.socket_ticket import ticket_of
 from kohakuterrarium.api.remote_access.entrance.connections import Connections
 from kohakuterrarium.api.remote_access.pages.desk import PageDesk
 from kohakuterrarium.api.remote_access.pages.link import (

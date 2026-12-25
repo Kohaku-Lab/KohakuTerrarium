@@ -5,7 +5,7 @@ import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
 import TabGroupContainer from "./TabGroupContainer.vue"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useTabsStore } from "@/state/tabs/tabs"
 import { _resetUIPrefsForTests } from "@/platform/prefs/uiPrefs"
 
 vi.mock("@/design/split/SplitTreeNode.vue", () => ({

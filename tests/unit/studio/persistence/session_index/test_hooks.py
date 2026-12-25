@@ -17,7 +17,7 @@ from kohakuterrarium.studio.persistence.session_index.reconcile import (
     read_entry_from_disk,
 )
 from kohakuterrarium.studio.persistence.session_index.store import SessionIndex
-from tests.helpers.event_keys import no_key_list
+from tests.helpers.sessions.event_keys import no_key_list
 
 
 @pytest.fixture

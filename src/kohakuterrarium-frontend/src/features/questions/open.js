@@ -1,6 +1,6 @@
 /** Which messages are questions that still wait, and which of them hold their creature up. */
 
-import { isOpenQuestion } from "@/features/chat/widgets/widgetModel"
+import { isOpenQuestion } from "@/state/message/widgetModel"
 import { goesOn } from "@/features/questions/model"
 
 const PROMPTS = new Set(["confirm", "ask_text", "selection", "card"])

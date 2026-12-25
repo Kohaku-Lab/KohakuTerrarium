@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.session.pearls.record import new_version, publish_version
-from tests.helpers.pearl_agents import PageOutput, RecordedAgent
+from tests.helpers.creatures.pearl_agents import PageOutput, RecordedAgent
 
 
 async def test_a_version_reaches_the_client_and_the_session_log(store):

@@ -12,9 +12,9 @@ from kohakuvault.errors import IoError
 
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.errors import SessionError, SessionLockedError
-from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
+from kohakuterrarium.llm.media.stored import artifacts_folder
+from kohakuterrarium.session.readonly.target import SUCCESSOR_KEY
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.records.artifacts import artifacts_folder
 from kohakuterrarium.studio.persistence.viewer.paths import all_session_files
 from kohakuterrarium.terrarium.drive.config import DriveRuntimeConfig
 from kohakuterrarium.terrarium.engine.engine import Terrarium

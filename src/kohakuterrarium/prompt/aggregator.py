@@ -19,7 +19,7 @@ from kohakuterrarium.core.tools.gate import (
     visible_subagent_names,
     visible_tool_names,
 )
-from kohakuterrarium.llm.tools.build import tool_parameters
+from kohakuterrarium.core.tools.schemas import tool_parameters
 from kohakuterrarium.llm.tools.description import fitting, names_in
 from kohakuterrarium.parsing.format import (
     BRACKET_FORMAT,

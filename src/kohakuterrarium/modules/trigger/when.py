@@ -4,9 +4,9 @@ import re
 from typing import Any
 
 from kohakuterrarium.core.config.check.creature import TRIGGERS_WITH_NEEDS
-from kohakuterrarium.core.config.check.wording import wrong_kind
 from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.utils.days import read_days
+from kohakuterrarium.utils.wording.config_values import wrong_kind
 
 # How a schedule says its time, with the lowest and the highest number.
 _TIMES = {"daily_at": None, "hourly_at": (0, 59), "every_minutes": (1, 24 * 60)}

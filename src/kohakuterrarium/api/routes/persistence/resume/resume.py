@@ -33,7 +33,7 @@ from kohakuterrarium.api.routes.persistence.resume.cluster_compensation import (
     rollback_cluster_resume,
     snapshot_controller_state,
 )
-from kohakuterrarium.api.routes.persistence.preflight_metadata import (
+from kohakuterrarium.api.routes.persistence.resume.preflight_metadata import (
     MetadataReader,
     local_metadata_reader,
     read_local_preflight,
@@ -101,9 +101,12 @@ from kohakuterrarium.api.routes.persistence.resume.response import (
     build_single_remote_response as _build_single_remote_response,
 )
 from kohakuterrarium.api.routing import Router
-from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
+from kohakuterrarium.api.caller.session_folders import (
+    SessionFolders,
+    get_session_folders,
+)
 from kohakuterrarium.api.start_errors import reasons_told
-from kohakuterrarium.api.work_folders import WorkFolders, get_work_folders
+from kohakuterrarium.api.caller.work_folders import WorkFolders, get_work_folders
 from kohakuterrarium.errors import error_text
 from kohakuterrarium.session.files import same_session, session_key
 from kohakuterrarium.session.readonly.ends import saved_event_ends
@@ -122,7 +125,7 @@ from kohakuterrarium.terrarium.multi_node.record import (
     resumed_on,
     teams_changed,
 )
-from kohakuterrarium.studio.persistence.one_resume import one_resume
+from kohakuterrarium.studio.persistence.resume.one_at_a_time import one_resume
 from kohakuterrarium.studio.persistence.store import resolve_session_path_in
 from kohakuterrarium.studio.persistence.viewer.paths import (
     listing_folder,
@@ -130,7 +133,7 @@ from kohakuterrarium.studio.persistence.viewer.paths import (
 )
 from kohakuterrarium.studio.sessions.cluster.fold import sid_to_primary
 from kohakuterrarium.studio.sessions.left_out import known_there
-from kohakuterrarium.terrarium.multi_node.returns import Place
+from kohakuterrarium.terrarium.multi_node.away.returns import Place
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
 router = Router()

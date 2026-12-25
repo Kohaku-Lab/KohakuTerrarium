@@ -17,7 +17,7 @@ from kohakuterrarium.studio.node.attach.event_stream import (
     StreamOutput,
     session_info_frame,
 )
-from tests.helpers.response_socket import MESSAGES, Ev, completed
+from tests.helpers.models.response_socket import MESSAGES, Ev, completed
 from tests.unit.llm.responses.test_ws_recovery import provider  # noqa: F401
 
 pytestmark = pytest.mark.real_llm_provider

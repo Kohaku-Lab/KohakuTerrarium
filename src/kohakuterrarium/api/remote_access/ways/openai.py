@@ -9,9 +9,9 @@ from kohakuterrarium.api.remote_access.agents.paths import MCP_PATH
 from kohakuterrarium.api.remote_access.entrance.listener import Listener
 from kohakuterrarium.api.remote_access.ways.base import Line, WayError
 from kohakuterrarium.api.remote_access.ways.setup.openai import OpenAISetup
-from kohakuterrarium.mcp_server.records import SECRET_HEADER
-from kohakuterrarium.serving.tunnel.installed import installed_program
-from kohakuterrarium.serving.tunnel.openai.client import (
+from kohakuterrarium.hosting.records import SECRET_HEADER
+from kohakuterrarium.hosting.tunnel.installed import installed_program
+from kohakuterrarium.hosting.tunnel.openai.client import (
     ANSWER_SECONDS,
     PROXIES,
     REFUSALS,
@@ -21,7 +21,7 @@ from kohakuterrarium.serving.tunnel.openai.client import (
     run_command,
     run_environment,
 )
-from kohakuterrarium.serving.tunnel.process import TunnelProcess
+from kohakuterrarium.hosting.tunnel.process import TunnelProcess
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)

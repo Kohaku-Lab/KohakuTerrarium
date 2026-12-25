@@ -9,8 +9,8 @@ import pytest
 from kohakuterrarium.api.remote_access.manager import RemoteAccess, Timing
 from kohakuterrarium.api.remote_access.ways.ngrok import NgrokWay
 
-from tests.helpers.fake_internet import FakeInternet, name_known
-from tests.helpers.fake_tunnel_programs import NGROK_NAME, about, launcher
+from tests.helpers.network.fake_internet import FakeInternet, name_known
+from tests.helpers.network.fake_tunnel_programs import NGROK_NAME, about, launcher
 
 KEY = "2abcDEF_" * 5
 WRONG = "wrong" + KEY

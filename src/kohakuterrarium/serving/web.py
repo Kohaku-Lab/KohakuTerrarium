@@ -21,22 +21,22 @@ from uvicorn.main import STARTUP_FAILURE
 
 import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.laboratory.host_token import host_token_path
-from kohakuterrarium.laboratory.node.apart.process import start_early
+from kohakuterrarium.machines.node.apart.process import start_early
 from kohakuterrarium.api.started import config_dirs as _resolve_config_dirs
 from kohakuterrarium.api.started import probe_url as _probe_url
 from kohakuterrarium.api.started import server_address_lines
-from kohakuterrarium.serving.ending import REQUESTS_SECONDS, end_process_soon
-from kohakuterrarium.serving.interpreter import (
+from kohakuterrarium.hosting.ending import REQUESTS_SECONDS, end_process_soon
+from kohakuterrarium.hosting.interpreter import (
     begin_loading,
     end_loading,
     tune_server_interpreter,
 )
-from kohakuterrarium.serving.page_socket import PageSocket
-from kohakuterrarium.serving.quiet_server import QuietServer
-from kohakuterrarium.serving.running_server import RunningServer, start_options
+from kohakuterrarium.hosting.page_socket import PageSocket
+from kohakuterrarium.hosting.quiet_server import QuietServer
+from kohakuterrarium.hosting.running_server import RunningServer, start_options
 from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.file.private import restrict_to_owner
-from kohakuterrarium.utils.lan_address import lan_address as _lan_address
+from kohakuterrarium.utils.network.lan_address import lan_address as _lan_address
 from kohakuterrarium.utils.logging import (
     configure_utf8_stdio,
     enable_stderr_logging,
@@ -44,15 +44,15 @@ from kohakuterrarium.utils.logging import (
     print_without_room,
     set_level,
 )
-from kohakuterrarium.utils.startup_trace import mark as mark_startup
+from kohakuterrarium.utils.process.startup_trace import mark as mark_startup
 from kohakuterrarium.utils.deferred import deferred
-from kohakuterrarium.utils.host_api import announce as announce_host_api
-from kohakuterrarium.utils.host_api import ports as host_api_ports
-from kohakuterrarium.utils.host_api import withdraw as withdraw_host_api
-from kohakuterrarium.utils.process_limits import lift_process_limits
+from kohakuterrarium.utils.network.host_api import announce as announce_host_api
+from kohakuterrarium.utils.network.host_api import ports as host_api_ports
+from kohakuterrarium.utils.network.host_api import withdraw as withdraw_host_api
+from kohakuterrarium.utils.process.limits import lift_process_limits
 
 if sys.platform == "win32":
-    from kohakuterrarium.utils.stop_event import StopEvent
+    from kohakuterrarium.utils.process.stop_event import StopEvent
 
 logger = get_logger(__name__)
 

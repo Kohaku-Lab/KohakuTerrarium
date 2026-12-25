@@ -95,7 +95,7 @@ before session windows reopen; a redirect alone does not count.
 
 ```sh
 pytest tests/unit/packaging/test_dev_desktop.py tests/unit/serving/desktop/test_server.py
-pytest tests/integration/test_serving.py
+pytest tests/integration/server/test_serving.py
 npm run test:desktop-dev --prefix src/kohakuterrarium-frontend
 cd packaging/desktop/src-tauri
 cargo test --features source-dev --locked

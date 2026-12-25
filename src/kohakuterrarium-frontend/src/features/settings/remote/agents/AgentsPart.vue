@@ -69,7 +69,7 @@ import SharedAddress from "@/features/settings/remote/SharedAddress.vue"
 import WaySetup from "@/features/settings/remote/WaySetup.vue"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
-import { useRemoteAccessStore } from "@/features/settings/remote/remoteAccess"
+import { useRemoteAccessStore } from "@/state/remote/remoteAccess"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** Agents such as ChatGPT that use this computer: folders, a way in, the address, and who was allowed. */

@@ -35,7 +35,7 @@
 <script setup>
 import { computed, ref } from "vue"
 
-import { useKtUiText } from "@/features/chat/widgets/ktui/text.js"
+import { useKtUiText } from "@/features/chat/widgets/ktui/elements/text.js"
 
 const props = defineProps({
   kind: { type: String, required: true },

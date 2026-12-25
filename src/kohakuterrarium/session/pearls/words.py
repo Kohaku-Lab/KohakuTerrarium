@@ -7,7 +7,7 @@ from itertools import islice
 from pathlib import Path
 
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
-from kohakuterrarium.session.store.records.artifacts import resolve_artifact_file
+from kohakuterrarium.llm.media.stored import resolve_artifact_file
 
 # What is longer is searched up to here only.
 MAX_CHARS = 200_000

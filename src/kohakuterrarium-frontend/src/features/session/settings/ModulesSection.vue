@@ -11,7 +11,7 @@ import { computed } from "vue"
 import ModuleSettings from "@/features/settings/modules/ModuleSettings.vue"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import CreaturePicker from "@/features/session/settings/CreaturePicker.vue"
-import SectionShell from "@/features/session/settings/SectionShell.vue"
+import SectionShell from "@/design/settings/SectionShell.vue"
 import { useSectionTarget } from "@/features/session/settings/useSectionTarget"
 import { useI18n } from "@/platform/i18n/i18n"
 

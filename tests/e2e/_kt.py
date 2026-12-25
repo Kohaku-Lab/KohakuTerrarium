@@ -12,8 +12,8 @@ import httpx
 import psutil
 
 import kohakuterrarium
-from tests.helpers.ports import free_port
-from tests.helpers.session_formats import store_whole
+from tests.helpers.network.ports import free_port
+from tests.helpers.sessions.session_formats import store_whole
 from tests.helpers.waiting import wait_until_sync
 
 START_LIMIT = 90.0

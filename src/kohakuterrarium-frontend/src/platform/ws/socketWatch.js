@@ -6,7 +6,7 @@
  */
 
 import { effectScope } from "vue"
-import { lastingWatch } from "@/platform/reactivity/lastingWatch"
+import { lastingWatch } from "@/platform/ws/lastingWatch"
 
 import {
   heardServer,

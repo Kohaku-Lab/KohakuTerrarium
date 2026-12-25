@@ -14,9 +14,9 @@ from starlette.requests import HTTPConnection
 from starlette.responses import FileResponse, JSONResponse
 from starlette.types import Receive, Scope, Send
 
-from kohakuterrarium.api.auth.asset_token import verify_asset_token
 from kohakuterrarium.api.auth.config import AuthConfig, load_auth_config
 from kohakuterrarium.api.auth.dependencies import get_optional_user
+from kohakuterrarium.api.auth.gates.asset_token import verify_asset_token
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.ext import EXT_PACKAGE_SCOPE_KEY
 from kohakuterrarium.api.ext.apps import PackageApps

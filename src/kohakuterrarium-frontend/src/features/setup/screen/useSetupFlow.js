@@ -6,11 +6,11 @@
 
 import { computed, onScopeDispose, ref, watch } from "vue"
 
-import { useGemsStore } from "@/features/gems/store/gems"
+import { useGemsStore } from "@/state/gems/gems"
 import { chooseWay, kept, loadKept } from "@/features/pointing/lessons/lessons"
 import { openFirstSession, openTutorial, errorOf } from "@/features/setup/sessions"
-import { changed, requestFor } from "@/features/setup/screen/requests"
-import { useAttempt } from "@/features/setup/screen/useAttempt"
+import { changed, requestFor } from "@/features/setup/screen/attempt/requests"
+import { useAttempt } from "@/features/setup/screen/attempt/useAttempt"
 import {
   backToAsker,
   backToBefore,
@@ -19,14 +19,14 @@ import {
   ownFolder,
   setup,
   unfinished,
-} from "@/features/setup/state"
-import { useAuditStore } from "@/features/settings/audit/audit"
+} from "@/state/setup/state"
+import { useAuditStore } from "@/state/audit/audit"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { useLocaleStore } from "@/platform/i18n/locale"
-import { openSettingsSection } from "@/features/settings/store/settingsNav"
+import { openSettingsSection } from "@/state/settings/settingsNav"
 import { asksWay } from "@/features/setup/way"
 import { besideServer } from "@/platform/hosts/sameComputer"
-import { setupAPI } from "@/features/setup/setupApi"
+import { setupAPI } from "@/state/setup/setupApi"
 
 /** `again` begins with the model although one is connected. */
 export function useSetupFlow({ again = false } = {}) {

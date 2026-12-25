@@ -29,7 +29,7 @@ from examples.packages.virtual_pet.kt_virtual_pet.store import (
     shared_library,
 )
 from examples.packages.virtual_pet.kt_virtual_pet.scope import user_root
-from tests.helpers.pet_archive import pet_archive
+from tests.helpers.packages.pet_archive import pet_archive
 
 USER = UICallContext(
     user_id=7,

@@ -2,7 +2,7 @@
 
 import { effectScope, watchEffect } from "vue"
 
-import { useStays } from "@/features/gems/stay/stays"
+import { useStays } from "@/state/gems/stays"
 import { setClosingQuestion } from "@/platform/desktop/hostBridge"
 import { useShellSettings } from "@/platform/desktop/useShellSettings"
 import { translate } from "@/platform/i18n/i18n"

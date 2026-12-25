@@ -14,7 +14,7 @@ from kohakuterrarium.studio.setup import approvals
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.llm import ScriptedLLM
-from tests.helpers.node_link import WAYS, node_under_test
+from tests.helpers.machines.node_link import WAYS, node_under_test
 
 
 async def _add(engine, name, *plugins, tools=("bash",)):

@@ -12,7 +12,7 @@ from kohakuterrarium.studio.setup import start
 from kohakuterrarium.studio.setup.known_programs import PROGRAMS, Program
 from kohakuterrarium.studio.setup.programs import install, not_installed
 from kohakuterrarium.studio.setup.texts import text
-from kohakuterrarium.utils.mobile_sandbox import is_mobile_profile
+from kohakuterrarium.utils.platform.mobile_sandbox import is_mobile_profile
 
 STARTER = start.STARTER_PACKAGE
 # The preference that says a package was put away, by its name.

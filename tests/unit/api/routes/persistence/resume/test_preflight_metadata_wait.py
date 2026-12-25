@@ -10,7 +10,7 @@ import pytest
 import kohakuterrarium.session.readonly.candidate as candidate
 import kohakuterrarium.session.readonly.metadata as readonly_mod
 from kohakuterrarium.api.app import create_app
-from kohakuterrarium.api.routes.persistence.preflight_metadata import (
+from kohakuterrarium.api.routes.persistence.resume.preflight_metadata import (
     local_metadata_reader,
 )
 from kohakuterrarium.session.occupancy.gate import GATE

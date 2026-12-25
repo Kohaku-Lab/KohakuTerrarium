@@ -8,13 +8,13 @@ from pathlib import Path
 import pytest
 
 from kohakuterrarium.laboratory._internal.client import RequestFailedError
-from kohakuterrarium.laboratory.adapters._worker_session import WorkerSessionAttacher
+from kohakuterrarium.machines.answers._worker_session import WorkerSessionAttacher
 from kohakuterrarium.session.artifact_sync.names import INCOMING_FOLDER
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.sync import NAMESPACE, SessionMirrorWriter
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.utils.file.atomic import open_to_read
-from tests.helpers.lab_sockets import Wire, join, laboratory
+from tests.helpers.machines.lab_sockets import Wire, join, laboratory
 from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(60)

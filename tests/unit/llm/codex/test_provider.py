@@ -16,8 +16,8 @@ from kohakuterrarium.llm.codex import provider as cp
 from kohakuterrarium.llm.codex.auth import CodexTokens
 from kohakuterrarium.llm.codex.provider import CODEX_BASE_URL, CodexOAuthProvider
 from kohakuterrarium.llm.recovery.errors import ErrorClass, classify_openai_error
-from tests.helpers.chat_answers import attach_transport, sse
-from tests.helpers.response_socket import (
+from tests.helpers.models.chat_answers import attach_transport, sse
+from tests.helpers.models.response_socket import (
     Ev,
     SocketClient,
     completed,

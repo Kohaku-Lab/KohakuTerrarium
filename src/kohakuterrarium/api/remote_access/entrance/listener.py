@@ -9,9 +9,9 @@ from contextlib import contextmanager
 import uvicorn
 from starlette.types import ASGIApp
 
-from kohakuterrarium.serving.page_socket import PageSocket
-from kohakuterrarium.serving.quiet_server import QuietServer
-from kohakuterrarium.utils.host_api import announce, withdraw
+from kohakuterrarium.hosting.page_socket import PageSocket
+from kohakuterrarium.hosting.quiet_server import QuietServer
+from kohakuterrarium.utils.network.host_api import announce, withdraw
 
 _START_SECONDS = 10
 _DRAIN_SECONDS = 2

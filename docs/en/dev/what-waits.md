@@ -33,7 +33,7 @@ A client reads the list when it is told, and only without the line on a beat of 
 
 ## The places
 
-On the page all of them read `useWaiting()` (`features/shell/waiting/useWaiting.js`): the server's list, with the
+On the page all of them read `useWaiting()` (`features/waiting/useWaiting.js`): the server's list, with the
 questions of the chats that this page follows in the place of their rows. An answer given here counts at once.
 
 Rail, pill, title and icon count what is **elsewhere**: a question that holds up the session on the screen is asked

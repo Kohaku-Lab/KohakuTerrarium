@@ -6,7 +6,7 @@
 import { ElMessage } from "element-plus"
 import { onBeforeUnmount, onMounted, ref } from "vue"
 
-import NewSession from "@/features/shell/newSession/NewSession.vue"
+import NewSession from "@/features/newSession/NewSession.vue"
 import { OPEN_WORKSPACE_EVENT, useDesktopOpen } from "@/features/shell/desktop/useDesktopOpen"
 import { useI18n } from "@/platform/i18n/i18n"
 

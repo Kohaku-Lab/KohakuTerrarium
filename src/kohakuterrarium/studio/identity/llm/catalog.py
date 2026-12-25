@@ -3,7 +3,7 @@
 import asyncio
 from typing import Any
 
-from kohakuterrarium.llm.catalog_cache import cached_discover_models
+from kohakuterrarium.llm.discovery.cache import cached_discover_models
 from kohakuterrarium.llm.presets.drafts import catalog_rows
 
 

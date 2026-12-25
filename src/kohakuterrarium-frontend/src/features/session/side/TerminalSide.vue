@@ -22,7 +22,7 @@ import { computed, ref, watch } from "vue"
 
 import SiteChip from "@/features/cluster/SiteChip.vue"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { useV2T } from "@/features/session/model/v2Strings"
+import { useV2T } from "@/platform/i18n/sessionTexts"
 import { focusedCreature } from "@/features/session/model/widgets/widgetData"
 import { useAccessStore } from "@/platform/hosts/access"
 import XtermHost from "@/features/session/side/terminal/XtermHost.vue"

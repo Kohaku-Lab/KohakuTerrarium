@@ -16,8 +16,8 @@ from kohakuterrarium.studio.attach.session_creature import find_spoken_to
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.service.node.unanswered import text_of
 from kohakuterrarium.terrarium.service.service import TerrariumService
-from kohakuterrarium.utils.language import DEFAULT
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.wording.language import DEFAULT
 
 logger = get_logger(__name__)
 

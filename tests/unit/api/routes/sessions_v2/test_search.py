@@ -7,7 +7,7 @@ import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
-from kohakuterrarium.api.errors import kt_error_handler
+from kohakuterrarium.api.answers.errors import kt_error_handler
 from kohakuterrarium.errors import KTError
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
 from kohakuterrarium.api.deps import get_service

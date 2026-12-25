@@ -9,7 +9,7 @@ vi.mock("@/platform/api/api", () => ({ default: api }))
 import { kept } from "./lessons"
 import { useLesson } from "./useLesson"
 import { end, step } from "@/features/pointing/pointing"
-import { setup } from "@/features/setup/state"
+import { setup } from "@/state/setup/state"
 
 const busy = ref(false)
 const Page = defineComponent(() => {

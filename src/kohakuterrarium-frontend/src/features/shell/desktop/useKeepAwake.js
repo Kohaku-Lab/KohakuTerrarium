@@ -1,7 +1,7 @@
 import { onBeforeUnmount, onMounted, ref, watch } from "vue"
 
 import { useShellSettings } from "@/platform/desktop/useShellSettings"
-import { attentionOverview, subscribeAttention } from "@/features/attention/store/attention"
+import { attentionOverview, subscribeAttention } from "@/state/attention/attention"
 import { hostKind, hostSupports, setKeepAwake } from "@/platform/desktop/hostBridge"
 
 /** How long the computer stays awake after the last turn ended. */

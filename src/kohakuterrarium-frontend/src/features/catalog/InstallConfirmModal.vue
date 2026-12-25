@@ -88,7 +88,7 @@ import { computed, ref, watch } from "vue"
 
 import InstallNotes from "@/features/catalog/InstallNotes.vue"
 import { useMarketplaceStore } from "@/features/catalog/store/marketplace"
-import { saidOfService } from "@/features/chat/message/row/refusedTool.js"
+import { saidOfService } from "@/features/chat/message/refused/refusedTool.js"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const props = defineProps({

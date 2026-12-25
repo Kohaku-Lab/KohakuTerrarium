@@ -24,7 +24,7 @@ from kohakuterrarium.computer.session.session import ComputerSession
 from kohakuterrarium.computer.steps import run
 from kohakuterrarium.screen import control as control_module
 from kohakuterrarium.utils.policies import FolderLimits
-from tests.helpers.fake_computer import FakePlace
+from tests.helpers.computer.fake_computer import FakePlace
 
 CLICK = [{"do": "click", "x": 50, "y": 50}]
 

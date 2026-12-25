@@ -10,14 +10,14 @@ from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 
 from kohakuterrarium.api.app import create_app
+from kohakuterrarium.api.auth.accounts.users import create_user
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.db import (
     _reset_migration_state_for_tests,
     connection,
     ensure_migrated,
 )
-from kohakuterrarium.api.auth.scopes import Scopes
-from kohakuterrarium.api.auth.users import create_user
+from kohakuterrarium.api.auth.nodes.scopes import Scopes
 from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.api.push.push import Push
 from kohakuterrarium.api.ws import changes as changes_mod

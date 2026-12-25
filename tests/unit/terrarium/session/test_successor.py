@@ -12,7 +12,7 @@ from kohakuterrarium.session.resume.resume import (
     _load_conversation_with_replay_fallback,
 )
 from kohakuterrarium.session.readonly.view import SessionReadView
-from kohakuterrarium.session.resume.target import resolve_resume_path
+from kohakuterrarium.session.readonly.target import resolve_resume_path
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM

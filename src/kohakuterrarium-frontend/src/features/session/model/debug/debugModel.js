@@ -7,7 +7,7 @@
 
 import { toRaw } from "vue"
 
-import { tabLabel } from "@/features/session/model/creatureKeys"
+import { tabLabel } from "@/state/sessions/members/creatureKeys"
 
 function toMs(ts) {
   if (typeof ts === "number") return ts

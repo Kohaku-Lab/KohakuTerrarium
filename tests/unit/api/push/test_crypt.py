@@ -12,7 +12,7 @@ from kohakuterrarium.api.push.crypt import (
     unb64,
 )
 
-from tests.helpers.push_service import Subscription, sender_of
+from tests.helpers.network.push_service import Subscription, sender_of
 
 # RFC 8291, section 5 and appendix A.
 TEXT = b"When I grow up, I want to be a watermelon"

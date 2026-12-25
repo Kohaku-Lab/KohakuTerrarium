@@ -7,6 +7,7 @@ from urllib.parse import urlsplit
 
 from kohakuterrarium.browser.dialogs import DialogManager
 from kohakuterrarium.browser.downloads import Downloads
+from kohakuterrarium.browser.driver.protocol import ChooserDriver
 from kohakuterrarium.browser.errors import (
     BrowserError,
     BrowserTimeoutError,
@@ -25,7 +26,6 @@ from kohakuterrarium.browser.live.inputs import checked
 from kohakuterrarium.browser.live.logins import FIELDS_JS, LoginSigns, signs_of
 from kohakuterrarium.browser.live.view import LiveView
 from kohakuterrarium.browser.options import BrowserOptions
-from kohakuterrarium.browser.protocol import ChooserDriver
 from kohakuterrarium.browser.secrets import SecretStore
 from kohakuterrarium.browser.session.types import (
     CLOSED,

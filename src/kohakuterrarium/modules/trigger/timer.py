@@ -5,8 +5,8 @@ from typing import Any
 
 from kohakuterrarium.core.events import EventType, TriggerEvent
 from kohakuterrarium.modules.trigger.base import BaseTrigger
-from kohakuterrarium.utils.clock import Clock
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.timing.clock import Clock
 
 logger = get_logger(__name__)
 

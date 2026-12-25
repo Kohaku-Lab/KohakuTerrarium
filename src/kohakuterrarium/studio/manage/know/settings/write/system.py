@@ -7,7 +7,6 @@ from typing import Any
 from kohakuterrarium.computer import settings as computer
 from kohakuterrarium.computer.places.known import known_places
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
-from kohakuterrarium.laboratory.node import settings as node
 from kohakuterrarium.launcher import settings as launcher
 from kohakuterrarium.launcher.migration import is_launcher_install
 from kohakuterrarium.launcher.package_install import package_install
@@ -15,6 +14,7 @@ from kohakuterrarium.launcher.urls import allowed_url
 from kohakuterrarium.studio.catalog.drive_registrations import (
     list_drive_registrations,
 )
+from kohakuterrarium.studio.identity import node_settings as node
 from kohakuterrarium.studio.identity.drive_settings import settings as drives
 from kohakuterrarium.studio.manage.know.settings.write.kinds import (
     Changed,

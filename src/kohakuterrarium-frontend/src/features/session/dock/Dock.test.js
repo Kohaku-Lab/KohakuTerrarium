@@ -17,7 +17,7 @@ vi.mock("@/features/session/model/status/useUsage", async () => {
 import Dock from "./Dock.vue"
 import { provideSessionCanvas } from "@/features/session/model/canvas/sessionCanvas"
 import { createSessionV2, provideSessionV2 } from "@/features/session/model/sessionContext"
-import { clearDockPanels, registerDockPanel } from "@/ext/kinds/dockPanels"
+import { clearDockPanels, registerDockPanel } from "@/ext/kinds/panels/dockPanels"
 
 function mountDock(instance = {}) {
   let ctx

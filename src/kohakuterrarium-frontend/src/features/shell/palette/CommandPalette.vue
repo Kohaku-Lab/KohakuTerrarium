@@ -6,8 +6,8 @@
 import { onMounted, onUnmounted, toRef } from "vue"
 
 import { useOnce } from "@/design/dom/useOnce"
-import { LAYOUT_EVENTS, onLayoutEvent } from "@/features/shell/palette/layoutEvents"
-import { usePaletteStore } from "@/features/shell/palette/palette"
+import { LAYOUT_EVENTS, onLayoutEvent } from "@/state/palette/layoutEvents"
+import { usePaletteStore } from "@/state/palette/palette"
 import { FindDialog } from "@/features/shell/palette/lazyDialog"
 
 /** Opens the search of the shell for Ctrl+K and whoever asks the store for it; its code loads after the first screen. */

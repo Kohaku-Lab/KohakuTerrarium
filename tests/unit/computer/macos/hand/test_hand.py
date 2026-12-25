@@ -15,7 +15,7 @@ from kohakuterrarium.computer.macos.hand.opening import find as finding
 from kohakuterrarium.computer.macos.hand.opening import opener as opening
 from kohakuterrarium.computer.macos.hand.sight import BACKGROUND, DIALOG, OTHER
 from kohakuterrarium.computer.sound.takes import Takes
-from tests.helpers.fake_mac import (
+from tests.helpers.computer.fake_mac import (
     LOST,
     REFUSED,
     USERS,
