@@ -25,8 +25,14 @@ from kohakuterrarium.session.search.embedding import (
     session_embedding,
 )
 from kohakuterrarium.session.search.index import HistoryIndex
+from kohakuterrarium.session.search.loaded_models import LoadedModels
 from kohakuterrarium.utils.file.scope import FolderScope
 from kohakuterrarium.utils.limits import Limits, under
+
+
+@pytest.fixture(autouse=True)
+def nothing_loaded(monkeypatch):
+    monkeypatch.setattr(emb_mod, "MODELS", LoadedModels())
 
 
 @pytest.fixture
@@ -48,7 +54,8 @@ def libraries(monkeypatch):
 class _StaticModel:
     dim = 4
 
-    def __init__(self, name):
+    def __init__(self, name, *, force_download):
+        assert not force_download
         self.name = name
 
     def encode(self, texts):

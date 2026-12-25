@@ -4,6 +4,7 @@ import os
 from abc import ABC, abstractmethod
 from collections.abc import Iterator
 from contextlib import contextmanager
+from functools import partial
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -16,10 +17,11 @@ from kohakuterrarium.errors import ClosedPathError, KTError
 from kohakuterrarium.llm.recovery.service import service_refusal
 from kohakuterrarium.session.own.parts import may_search_with
 from kohakuterrarium.session.search.index_files import model_of
+from kohakuterrarium.session.search.loaded_models import MODELS
 from kohakuterrarium.session.search.torch_openmp import load_torch_openmp
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.env_interp import without_env_vars
-from kohakuterrarium.utils.limits import current_limits
+from kohakuterrarium.utils.limits import current_limits, keeping_limits
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.outside.clients import client
 from kohakuterrarium.utils.refusal import Refusal
@@ -113,15 +115,26 @@ class Model2VecEmbedder(BaseEmbedder):
                 "Install: pip install model2vec"
             )
 
-        logger.info("Loading Model2Vec", model=model_name)
         self.model_name = model_name
-        with refusals_of(MODEL_HUB, model_name):
-            self._model = StaticModel.from_pretrained(model_name)
-        self.dimensions = self._model.dim
-        logger.info("Model2Vec loaded", model=model_name, dimensions=self.dimensions)
+        # The hub is asked only for a model that is not on this computer.
+        load = partial(StaticModel.from_pretrained, model_name, force_download=False)
+        self._model = partial(
+            MODELS.use, ("model2vec", model_name), partial(_loaded, load, model_name)
+        )
+        with self._model() as model:
+            self.dimensions = model.dim
 
     def encode(self, texts: list[str]) -> np.ndarray:
-        return self._model.encode(texts).astype(np.float32)
+        with self._model() as model:
+            return model.encode(texts).astype(np.float32)
+
+
+def _loaded(load: Any, model_name: str) -> Any:
+    logger.info("Loading a search model", model=model_name)
+    with refusals_of(MODEL_HUB, model_name):
+        model = load()
+    logger.info("Search model loaded", model=model_name)
+    return model
 
 
 def _load_for_retrieval(load: Any, model_name: str, device: str) -> Any:
@@ -163,25 +176,24 @@ class SentenceTransformerEmbedder(BaseEmbedder):
                 "Install: pip install sentence-transformers"
             )
 
-        logger.info("Loading SentenceTransformer", model=model_name)
         self.model_name = model_name
-        with refusals_of(MODEL_HUB, model_name):
-            self._model = _load_for_retrieval(SentenceTransformer, model_name, device)
-        self._truncate_dim = dimensions
-        # Probe models whose dimension accessor is unavailable.
-        auto_dim = self._model.get_sentence_embedding_dimension()
-        if auto_dim is None:
-            probe = self._model.encode(["test"])
-            auto_dim = probe.shape[1]
-        self.dimensions = dimensions or auto_dim
-        logger.info(
-            "SentenceTransformer loaded",
-            model=model_name,
-            dimensions=self.dimensions,
+        load = partial(_load_for_retrieval, SentenceTransformer, model_name, device)
+        # One that was loaded without limits is not for who has some.
+        key = ("sentence-transformer", model_name, device, current_limits() is None)
+        self._model = partial(
+            MODELS.use, key, keeping_limits(partial(_loaded, load, model_name))
         )
+        self._truncate_dim = dimensions
+        with self._model() as model:
+            # Probe models whose dimension accessor is unavailable.
+            auto_dim = model.get_sentence_embedding_dimension()
+            if auto_dim is None:
+                auto_dim = model.encode(["test"]).shape[1]
+        self.dimensions = dimensions or auto_dim
 
     def encode(self, texts: list[str]) -> np.ndarray:
-        vecs = self._model.encode(texts, normalize_embeddings=True)
+        with self._model() as model:
+            vecs = model.encode(texts, normalize_embeddings=True)
         if self._truncate_dim and vecs.shape[1] > self._truncate_dim:
             vecs = vecs[:, : self._truncate_dim]
             norms = np.linalg.norm(vecs, axis=1, keepdims=True)
