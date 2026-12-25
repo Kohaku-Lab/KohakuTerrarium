@@ -22,18 +22,19 @@ def tell_or_keep(agent: Any, note: dict[str, Any]) -> None:
 
 
 def _is_set(agent: Any, place: str) -> bool:
-    """Whether ``place`` (``plugin.option``) sets a limit and its plugin is on.
+    """Whether ``place`` (``plugin.option.step``) sets a limit and its plugin is on.
 
     Of a limit in two steps, ``soft`` and ``hard``, only the second one holds.
     """
     name, _, option = place.partition(".")
+    option, _, step = option.partition(".")
     plugin = agent.plugins.get_plugin(name) if agent.plugins else None
     if plugin is None or not agent.plugins.is_enabled(name):
         return False
     value = plugin.get_options().get(option)
     match value:
         case {}:
-            return bool(value.get("hard", value.get("limit")))
+            return bool(value.get(step or "hard", value.get("limit")))
         case [_, hard]:
             return bool(hard)
     return bool(value)

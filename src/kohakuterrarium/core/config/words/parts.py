@@ -44,6 +44,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "한도 `{key}: {value}`은(는) 더 이상 적용되지 않습니다: 패키지 '{package}'에 플러그인 '{name}'이(가) 이제 없습니다",
         "Die Grenze `{key}: {value}` gilt nicht mehr: Das Paket '{package}' hat das Plugin '{name}' jetzt nicht",
     ),
+    "The limit `{key}: {value}` does not hold any more: the package '{package}' has no plugin '{name}' now. Set it in the plugin '{other}': `{entry}`": (
+        "外掛設定的上限 `{key}: {value}` 已經無效：套件「{package}」現在沒有外掛「{name}」。請到外掛「{other}」設定：`{entry}`",
+        "插件设置的上限 `{key}: {value}` 已经无效：包“{package}”现在没有插件“{name}”。请到插件“{other}”设置：`{entry}`",
+        "上限 `{key}: {value}` はもう効きません：パッケージ「{package}」にプラグイン「{name}」は今はありません。プラグイン「{other}」で設定してください：`{entry}`",
+        "한도 `{key}: {value}`은(는) 더 이상 적용되지 않습니다: 패키지 '{package}'에 플러그인 '{name}'이(가) 이제 없습니다. 플러그인 '{other}'에서 설정하세요: `{entry}`",
+        "Die Grenze `{key}: {value}` gilt nicht mehr: Das Paket '{package}' hat das Plugin '{name}' jetzt nicht. Setze sie im Plugin '{other}': `{entry}`",
+    ),
     "The limit `{key}: {value}` does not hold any more: the package '{package}' has no plugin '{name}' now. {instead}": (
         "外掛設定的上限 `{key}: {value}` 已經無效：套件「{package}」現在沒有外掛「{name}」。{instead}",
         "插件设置的上限 `{key}: {value}` 已经无效：包“{package}”现在没有插件“{name}”。{instead}",

@@ -27,23 +27,34 @@ def gone_plugin(name: str, module: str = "") -> str:
     return f"{said}. {about}" if about else said
 
 
+def _set_now(place: str, value: Any) -> str:
+    """How a config sets ``value`` at ``place`` in the plugin that has the limit now."""
+    plugin, _, option = place.partition(".")
+    option, _, step = option.partition(".")
+    written = f"{{{step}: {value}}}" if step else value
+    return f"Set it in the plugin '{plugin}': `{option}: {written}`"
+
+
 def lost_limits(name: str, options: Any) -> dict[str, str]:
     """A sentence for each limit that ``options`` set at such a plugin, and where it is now.
 
-    Its entry names under ``limits`` the options that held a creature back, each with
-    the ``plugin.option`` that does so today, or nothing.
+    Its entry names under ``limits`` the options that held a creature back, each with the
+    ``plugin.option`` or ``plugin.option.step`` that does so today, or nothing.
     """
     package, entry = declared_by("plugins", name) or ("", {})
     if not is_gone(entry) or not isinstance(options, Mapping):
         return {}
-    about = _about(entry)
-    return {
-        f"The limit `{key}: {options[key]}` does not hold any more: the package "
-        f"'{package}' has no plugin '{name}' now{about and '. '}{about}": place
-        or ""
-        for key, place in (entry.get("limits") or {}).items()
-        if options.get(key)
-    }
+    lost = {}
+    for key, place in (entry.get("limits") or {}).items():
+        if not (value := options.get(key)):
+            continue
+        note = (
+            f"The limit `{key}: {value}` does not hold any more: the package "
+            f"'{package}' has no plugin '{name}' now"
+        )
+        what_now = _set_now(place, value) if place else _about(entry)
+        lost[f"{note}. {what_now}" if what_now else note] = place or ""
+    return lost
 
 
 def about_gone(text: str, language: str) -> str:
