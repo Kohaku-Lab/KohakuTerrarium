@@ -144,16 +144,16 @@ OpenAI 的 [Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/sec
 
 精靈中的**公開 HTTPS origin** 是入口的協定、網域及選用連接埠，例如 `https://your-domain.example`，不含 MCP 路徑。它不是稍後要填入 client 的完整連線 URL。
 
-### 透過本機代理檢查公開就緒
+### 透過本機 proxy 檢查公開就緒
 
-公開就緒檢查預設直接連線，並忽略代理環境變數。主機無法可靠地直接連到公開 origin 時，可以指定一個受信任的本機 HTTP 代理來做檢查：
+公開就緒檢查預設直接連線，並忽略 proxy 環境變數。主機無法可靠地直接連到公開 origin 時，可以指定一個受信任的本機 HTTP proxy 來做檢查：
 
 ```powershell
 kt mcp-serve setup --non-interactive --probe-proxy http://127.0.0.1:7897
 kt mcp-serve restart
 ```
 
-只接受回送位址 `127.0.0.1` 或 `[::1]` 上的 `http` 代理，連接埠不能為零，也不能帶憑證。代理會收到對公開主機名稱的 CONNECT 請求，TLS 仍然啟用；MCP 路徑含有密鑰，所以只使用受信任的代理與受信任的 TLS 根憑證。這只影響就緒檢查，不影響 client 流量或通道連線。`--clear-probe-proxy` 恢復直接檢查。重新啟動後變更才生效。檢查通過只證明從所設定的檢查路徑可以連到，不代表每個 client 網路都可以。較舊的 KT 版本讀不了已儲存的代理設定：降版之前先清除它，並用這個版本重新啟動。
+只接受回送位址 `127.0.0.1` 或 `[::1]` 上的 `http` proxy，連接埠不能為零，也不能帶憑證。proxy 會收到對公開主機名稱的 CONNECT 請求，TLS 仍然啟用；MCP 路徑含有密鑰，所以只使用受信任的 proxy 與受信任的 TLS 根憑證。這只影響就緒檢查，不影響 client 流量或通道連線。`--clear-probe-proxy` 恢復直接檢查。重新啟動後變更才生效。檢查通過只證明從所設定的檢查路徑可以連到，不代表每個 client 網路都可以。較舊的 KT 版本讀不了已儲存的 proxy 設定：降版之前先清除它，並用這個版本重新啟動。
 
 ### Cloudflare 本機管理的通道
 

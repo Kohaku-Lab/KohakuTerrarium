@@ -20,9 +20,9 @@ tags:
 
 ---
 
-## 1. 代理執行期
+## 1. agent 執行期
 
-### 1.1 代理生命週期 (單隻生物)
+### 1.1 agent 生命週期 (單隻生物)
 
 CLI 入口在 `cli/run/run.py:run_agent_cli()`。它會驗證設定檔路徑、挑一種 I/O 模式 (`cli` / TUI)，然後一切都走 Terrarium 引擎：`Terrarium(pwd=…)` 加 `engine.add_creature(…)` (配方則用 `engine.apply_recipe(…)`)，再把引擎交給 `run_engine_with_rich_cli()` / `run_engine_with_tui()`。程式化嵌入則直接用 `await Agent.build(…)` 建構 agent。
 

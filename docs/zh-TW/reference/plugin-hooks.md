@@ -13,7 +13,7 @@ tags:
 
 先了解[外掛的概念](../concepts/modules/plugin.md)會更容易懂。怎麼寫，見[外掛](../guides/plugins.md)和[自訂模組](../guides/custom-modules.md)。
 
-## 回傳值語意
+## 回傳值的意思
 
 - **轉換型 hooks**（`pre_*`、`post_*`）：回傳 `None` 代表保持原值不變；回傳新值則會取代傳入下一個外掛或框架的值。
 - **Callback hooks**（`on_*`）：只是通知，除了下面表格寫明的以外，回傳值會被忽略。
@@ -62,7 +62,7 @@ Hook 丟出例外，或回傳的型別和表格所列不同，就算失敗：結
 | `await drives()` | `list[DriveInfo]`：生物正在做的目標與其他 Drive，由舊到新，已結束的也在內。各有 `drive_id`、`kind`（目標為 `goal`）、`title`、`status`、`objective`（目標要達成什麼）、`stopped`（進行中或受阻的為什麼沒有下一輪，否則為空）、`created`、`changed`。 |
 | `data_dir()` | 外掛放檔案的資料夾，比對話活得久：`<帳號資料>/plugins/<外掛名>`，不存在就建立。沒有帳號時在設定目錄裡。UI owner 用 `context.data_dir` 拿到同一個資料夾。 |
 | `background_model(selector="")` | `BackgroundModel`：`llm`、`name`、`is_own`、`parallel`；生物沒有可用的模型時為 `None`。由呼叫者關閉 `llm`。 |
-| `await build_agent(config, role="child", ...)` | 外掛在生物旁邊跑的 `Agent`，還沒啟動。參數與 `Agent.build` 相同。對話會留下[它的紀錄](#生物旁邊的代理)。 |
+| `await build_agent(config, role="child", ...)` | 外掛在生物旁邊跑的 `Agent`，還沒啟動。參數與 `Agent.build` 相同。對話會留下[它的紀錄](#生物旁邊的 agent)。 |
 | `record_usage(role, usage, llm=None)` | 把一次請求的 `prompt_tokens`、`completion_tokens`、`cached_tokens`、`total_tokens` 以 `role` 的名義算進對話總量，不算作生物的 context。`llm` 是所問的模型：給了它，這些 token 才有費用。 |
 
 `ConversationRecord` 的欄位：
@@ -82,9 +82,9 @@ Hook 丟出例外，或回傳的型別和表格所列不同，就算失敗：結
 
 其他生物的訊息就是這隻生物讀到的原文。KT 3.0 之前記錄的對話只有縮短過的內容。
 
-### 生物旁邊的代理
+### 生物旁邊的 agent
 
-要分好幾步做的事，用 `build_agent()` 做一個外掛自己的代理：
+要分好幾步做的事，用 `build_agent()` 做一個外掛自己的 agent：
 
 ```python
 async def watch(context, llm):
@@ -100,7 +100,7 @@ async def watch(context, llm):
 ```
 
 - 從第一輪起，它看到、想到、呼叫和回答的一切都記在生物的對話裡。使用者在頁面的 Debug > 軌跡，或已儲存對話的軌跡分頁裡讀；在終端機則是 Debug 頁按 `w`。生物什麼都不會察覺，`conversation()` 裡也沒有。
-- 每做一個代理就有一份自己的紀錄，同一個 `role` 依序編號。屬於同一件事的工作請留用同一個代理。
+- 每做一個 agent 就有一份自己的紀錄，同一個 `role` 依序編號。屬於同一件事的工作請留用同一個 agent。
 - 它和它的 sub-agent 用掉的，以外掛的名字算進對話。不要再用 `record_usage()` 回報一次。
 - 恢復對話時不會再啟動它：請做一個新的。分叉會帶走到那裡為止的紀錄。送給別人或下載的對話裡沒有這些紀錄，搜尋也找不到。
 - 只有內容屬於這段對話的工作才放在這裡。其他的請用不留紀錄的 `Agent.build()`，並自己回報 token。
@@ -149,7 +149,7 @@ class Diary(BasePlugin):
 
 ## LLM hooks
 
-| Hook | 簽章 | 觸發時機 | 回傳語意 |
+| Hook | 簽章 | 觸發時機 | 回傳值代表 |
 |---|---|---|---|
 | `pre_llm_call` | `async pre_llm_call(messages: list[dict], **kwargs) -> list[dict] \| None` | 每次 LLM 請求前（控制器、sub-agent、compact 都會走）。 | `None` 保留原訊息；回傳新 list 則取代。可丟出 `PluginBlockError`。 |
 | `post_llm_call` | `async post_llm_call(messages: list[dict], response: str, usage: dict, **kwargs) -> str \| None` | 最後的 assistant 訊息組裝完成後。 | `None` 保留文字；回傳的字串會改寫它，再交給下一個外掛或最終輸出。 |
@@ -170,7 +170,7 @@ class Diary(BasePlugin):
 
 外掛可以在不動 registry 的前提下，縮小提供給模型的工具目錄。`PluginManager` 會依類別取各貢獻的交集，所以每個外掛只能讓目錄變小。
 
-| Hook | 簽章 | 觸發時機 | 回傳語意 |
+| Hook | 簽章 | 觸發時機 | 回傳值代表 |
 |---|---|---|---|
 | `get_tool_visibility` | `def get_tool_visibility(context: PluginContext) -> ToolVisibility \| None` | 每次建構原生請求的 tool schemas 與 provider-native tools 之前，以及組裝系統提示詞時。 | `None` 不限制。`ToolVisibility(allowed_tools=..., allowed_subagents=...)` 只保留指定名稱；空的 `frozenset` 隱藏整個類別。 |
 
@@ -184,7 +184,7 @@ class Diary(BasePlugin):
 
 ## 工具貢獻
 
-| Hook | 簽章 | 觸發時機 | 回傳語意 |
+| Hook | 簽章 | 觸發時機 | 回傳值代表 |
 |---|---|---|---|
 | `contribute_tools` | `def contribute_tools() -> list[BaseTool]` | 每個外掛實例一次：建構 agent 時，或外掛被加入、啟用或載入時。 | 外掛啟用期間工具保持註冊，停用或取消註冊時移除。名稱已被使用時丟出 `PluginToolConflictError`。 |
 | `contribute_subagents` | `def contribute_subagents(folders: list[Path]) -> list[SubAgentConfig]` | 建構 agent 時、工作資料夾改變時，以及每次問模型之前（這時在執行緒裡）。 | 只要有回傳而且外掛啟用，這些 sub-agent 就存在。`folders` 是專案的資料夾，repository 根目錄在最前、工作資料夾在最後；`project_subagents: false` 時是空的。名稱相同時，設定裡和 `.kt/subagents` 的 sub-agent 優先；agent 沒有的工具會略過。 |
@@ -193,13 +193,13 @@ class Diary(BasePlugin):
 
 ## 工具 hooks
 
-| Hook | 簽章 | 觸發時機 | 回傳語意 |
+| Hook | 簽章 | 觸發時機 | 回傳值代表 |
 |---|---|---|---|
 | `pre_tool_dispatch` | `async pre_tool_dispatch(call: ToolCallEvent, context: PluginContext) -> ToolCallEvent \| None` | 解析之後、交給 executor 之前。 | `None` 保留呼叫；回傳的事件會改寫工具名稱或參數。可丟出 `PluginBlockError`。 |
 | `pre_tool_execute` | `async pre_tool_execute(args: dict, **kwargs) -> dict \| None` | 即將執行工具時。 | `None` 保留 `args`；回傳新 dict 則取代。可丟出 `PluginBlockError`。`kwargs` 包含 `tool_name`、`job_id`。 |
 | `post_tool_execute` | `async post_tool_execute(result: ToolResult, **kwargs) -> ToolResult \| None` | 工具完成後（包含錯誤結果）。 | `None` 保留結果；回傳新 `ToolResult` 則取代。`kwargs` 包含 `tool_name`、`job_id`、`args`。 |
 | `on_call_end` | `async on_call_end(call: CallEnd) -> StopTurn \| None` | 工具或 sub-agent 呼叫結束後（包含被拒絕的呼叫），在下一次請求模型之前。 | `None` 不改變任何東西；`StopTurn(reason)` 結束該輪：不再請求模型，使用者會看到 `Stopped: <reason>`，agent 等待下一個輸入。 |
-| `on_request` | `async on_request() -> StopTurn \| None` | 每次請求模型之前，sub-agent 的也一樣；外部代理則在每一輪之前。生物的 Drive 等著下一輪時，兩輪之間也會問：在回傳 `None` 之前 Drive 都停著。 | `None` 放行；`StopTurn(reason)` 改為結束該輪，即使使用者寫了新的內容。 |
+| `on_request` | `async on_request() -> StopTurn \| None` | 每次請求模型之前，sub-agent 的也一樣；外部 agent 則在每一輪之前。生物的 Drive 等著下一輪時，兩輪之間也會問：在回傳 `None` 之前 Drive 都停著。 | `None` 放行；`StopTurn(reason)` 改為結束該輪，即使使用者寫了新的內容。 |
 | `allow_more` | `allow_more() -> bool` | 使用者讓生物超過結束該輪的上限繼續做。`StopTurn` 的 `parts` 裡有 `more` 時才會提供。 | 這個外掛有這樣的上限並且提高了，就回傳 `True`；生物接著做下去。 |
 | `money_limit` | `money_limit() -> dict \| None` | 每當這隻生物生出的生物要請求模型時，以及組成它的系統提示時。 | `{"hard": 美元, "soft": 美元}`，包含使用者提高的部分：這隻生物和它生出的合計到 `hard` 時，那些生物的這一輪也結束。沒有上限時回傳 `None`。 |
 
@@ -214,7 +214,7 @@ false）、`success` 與 `error`。被取消的呼叫不會通知。有外部新
 
 ## sub-agent hooks
 
-| Hook | 簽章 | 觸發時機 | 回傳語意 |
+| Hook | 簽章 | 觸發時機 | 回傳值代表 |
 |---|---|---|---|
 | `pre_subagent_run` | `async pre_subagent_run(task: str, **kwargs) -> str \| None` | sub-agent 被建立並啟動前。 | `None` 保留任務；回傳字串則取代。可丟出 `PluginBlockError`。`kwargs` 包含 `name`、`job_id`、`is_background`。 |
 | `post_subagent_run` | `async post_subagent_run(result: Any, **kwargs) -> Any \| None` | sub-agent 完成後（其結果即將送到父生物），或被取消後：使用者取消時 `result.cancelled` 為真，agent 停止時 `result.interrupted` 為真。 | `None` 保留結果；回傳值則取代，但已取消的結果不會被取代。`kwargs` 包含 `name`、`job_id`。 |

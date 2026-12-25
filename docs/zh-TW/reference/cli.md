@@ -629,7 +629,7 @@ kt config moved [<舊資料夾> <新資料夾>]
 
 ### `kt config drive`
 
-經 Studio 設定門面管理 [Drive 執行期設定](configuration.md#drive-設定-drive-settingsyaml)
+透過 Studio 的設定介面管理 [Drive 執行期設定](configuration.md#drive-設定-drive-settingsyaml)
 （`~/.kohakuterrarium/drive-settings.yaml`）。儲存與套用是分離的——純
 CLI 沒有執行中的引擎，所以 `apply` 報告有效性，而不是一次活替換。
 
@@ -752,7 +752,7 @@ kt drive --session <id> [--json] {list | show | create | assign | transition | d
 ```
 
 - `--session <id>`（必填）：對話名稱/前綴或 `.kohakutr` 路徑。
-- `--json`：輸出 service DTO 形狀而非表格。
+- `--json`：輸出 service 的 DTO 格式，而不是表格。
 
 | 子指令 | 形式 | 說明 |
 |---|---|---|

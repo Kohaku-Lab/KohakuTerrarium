@@ -163,7 +163,7 @@ llm = ScriptedLLM([
 如果只需要一個非串流的回應，呼叫
 `await llm.chat_complete(messages)`（回傳 `ChatResponse`）。
 
-### TestAgentBuilder：輕量的代理組裝
+### TestAgentBuilder：輕量的 agent 組裝
 
 `testing/agent.py`。建一組 `Controller` + `Executor` +
 `OutputRouter`，不需要載 YAML config、也不跑完整的
