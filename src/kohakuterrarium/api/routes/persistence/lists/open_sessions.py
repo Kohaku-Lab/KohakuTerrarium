@@ -3,6 +3,7 @@
 import asyncio
 import os
 from collections.abc import Collection
+from contextlib import suppress
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -30,11 +31,14 @@ from kohakuterrarium.api.routes.persistence.resume.coordinator import (
 from kohakuterrarium.api.routes.persistence.lists.worker_rows import judge_worker_rows
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
+from kohakuterrarium.laboratory.node.apart.keeper import NodeStoppedError
 from kohakuterrarium.session.files import lasting_path, session_key
 from kohakuterrarium.session.resume.staged import sent_name
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.node.sessions.letting_go import let_go
+from kohakuterrarium.studio.persistence.given_names import show_given
 from kohakuterrarium.studio.persistence.live import live_facts
-from kohakuterrarium.studio.persistence.one_resume import one_resume
+from kohakuterrarium.studio.persistence.one_resume import one_end
 from kohakuterrarium.studio.persistence.projects import (
     annotate_rows,
     build_view,
@@ -57,6 +61,7 @@ from kohakuterrarium.studio.persistence.viewer.paths import (
 )
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.cluster.fold import cluster_groups, home_member
+from kohakuterrarium.studio.sessions.live.registry import live_sessions
 from kohakuterrarium.studio.sessions.live.tracking import kept_by
 from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.service.service import TerrariumService
@@ -223,6 +228,7 @@ def _live_rows(
                 "started_by": starter_name(meta),
             }
         )
+    show_given(rows, "saved_name", "runtime_id")
     return rows, live_paths, live_conversation_ids
 
 
@@ -280,7 +286,10 @@ def _dormant_row(
 
 
 def _end_saved_conversation(path: Path, session_dir: Path) -> None:
-    """End every part of the session's team, rolling back partial marker writes."""
+    """End every part of the session's team, rolling back partial marker writes.
+
+    None of them comes back by itself any more.
+    """
     parts = parts_of(
         path, lambda name: resolve_session_path(name, session_dir, partial=False)
     )
@@ -307,6 +316,8 @@ def _end_saved_conversation(path: Path, session_dir: Path) -> None:
             finally:
                 store.close(update_status=False)
         raise
+    for member_path, _open, _status in updated:
+        live_sessions().remove(member_path)
 
 
 def build_open_session_rows(
@@ -329,6 +340,14 @@ def rows_that_run(
         rows, paths, _ids = _live_rows(service, facts)
         _look_again(Path(session_dir), paths)
     return rows
+
+
+def running_names(
+    service: TerrariumService, facts: dict[str, dict[str, Any]]
+) -> set[str]:
+    """The saved names of the sessions that run, on every machine."""
+    rows, _paths, _ids = _live_rows(service, facts)
+    return {str(row["saved_name"]) for row in rows if row["saved_name"]}
 
 
 def _open_rows(
@@ -381,6 +400,7 @@ def _open_rows(
         used_ids.add(str(row["id"]))
         dormant_rows.append(row)
 
+    show_given(dormant_rows, "saved_name")
     rows = live_rows + dormant_rows
     rows.sort(key=lambda row: str(row.get("last_active", "")), reverse=True)
     return rows
@@ -393,7 +413,10 @@ async def end_open_conversation(
     service: TerrariumService = Depends(get_service),
     session_dir: Path = Depends(resolve_request_session_dir),
 ) -> dict[str, Any]:
-    """End a live or dormant conversation without implicitly resuming it."""
+    """End a live or dormant conversation without implicitly resuming it.
+
+    One that is just starting, being resumed or coming back ends at once.
+    """
 
     async def find() -> dict[str, Any] | None:
         rows = await asyncio.to_thread(
@@ -428,13 +451,23 @@ async def end_open_conversation(
         )
     )
 
+    ended = {"status": "ended", "conversation_id": conversation_id, "waiting": []}
+
     async def _end() -> dict[str, Any]:
-        """End it once it is not being resumed any more, as it is then."""
-        async with one_resume(*(() if path is None else (path,))) as waited:
-            return await _end_now((await find() if waited else None) or row)
+        """End it as it runs, or as it is saved once nobody starts or resumes it."""
+        if row.get("runtime_id"):
+            with suppress(KeyError):  # it stopped, or never came to run
+                return await _end_now(row)
+        files = () if path is None else (path,)
+        async with one_end(*files, how="ended"):
+            with suppress(NodeStoppedError):  # nothing runs then
+                await let_go(service, files, how="ended")
+            left = await find()
+            if left is None and not (path and await asyncio.to_thread(path.is_file)):
+                return ended  # it had only begun to start
+            return await _end_now(left or {**row, "runtime_id": None})
 
     async def _end_now(row: dict[str, Any]) -> dict[str, Any]:
-        ended = {"status": "ended", "conversation_id": conversation_id, "waiting": []}
         if row.get("runtime_id"):
             waiting = await lifecycle.end_session(service, str(row["runtime_id"]))
             return {**ended, "waiting": waiting}
@@ -456,6 +489,7 @@ async def end_open_conversation(
             coordination_key,
             _end,
             intent=f"end:{conversation_id}",
+            ends=True,
         )
     except RuntimeError as exc:
         if "conflicting resume request" in str(exc):
@@ -555,8 +589,9 @@ async def _node_turns(
 
 async def _attach_turns(service: TerrariumService, rows: list[dict]) -> None:
     """Add each live row's ``turn``, the creatures ``waiting`` for a person, what
-    they ask (``asks``), all open ``questions`` of the tool ``ask`` and the
-    ``stopped_drives`` that need the user."""
+    they ask (``asks``), all open ``questions`` of the tool ``ask``, the
+    ``stopped_drives`` that need the user and when a person last asked one of the
+    creatures for something (``asked_at``)."""
     live = [row for row in rows if row["is_live"]]
     if not live:
         return
@@ -609,8 +644,10 @@ async def _attach_turns(service: TerrariumService, rows: list[dict]) -> None:
             for turn in turns
             for drive in (turn or {}).get("stopped_drives") or ()
         ]
+        asked = [turn["asked_at"] for turn in turns if turn and turn.get("asked_at")]
+        row["asked_at"] = max(asked, default=None)
         if row["turn"] is not None:
-            for key in ("ask", "questions", "stopped_drives"):
+            for key in ("ask", "questions", "stopped_drives", "asked_at"):
                 row["turn"].pop(key, None)
 
 
@@ -668,6 +705,7 @@ async def open_session_rows(
             if row["is_live"]:
                 row["turn"], row["waiting"], row["asks"] = None, [], []
                 row["questions"], row["stopped_drives"] = [], []
+                row["asked_at"] = None
     for row in rows:
         row["to_decide"] = _to_decide(row)
     return rows

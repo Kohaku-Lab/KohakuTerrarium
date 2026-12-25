@@ -35,7 +35,8 @@ from kohakuterrarium.session.history.prefix_window import (
 )
 from kohakuterrarium.session.history.raw import select_raw_history_prefix
 from kohakuterrarium.session.history.subagent_calls import as_function_calls
-from kohakuterrarium.session.history.told import JOB_TOLD, job_of
+from kohakuterrarium.session.history.told import JOB_TOLD
+from kohakuterrarium.session.store.events.digest import job_of
 
 
 def summary_tells_answer(

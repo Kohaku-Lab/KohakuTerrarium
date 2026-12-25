@@ -47,6 +47,10 @@ describe("the message that brings an answer", () => {
       '[answer to q_1a2b3c "Merge?"] yes. The calls you listed run without asking again.',
       "question.saidYes",
     ],
+    [
+      '[answer to q_1a2b3c "Merge?"] yes. Now run the commands you listed, just as they stand on the card.',
+      "question.saidYes",
+    ],
     ['[answer to q_1a2b3c "Merge?"] no, or not now\nlater', "question.saidNo · later"],
     ['[answer to q_1a2b3c "Merge?"] picked "Serif, bold"\nsmall', "Serif, bold · small"],
     ['[answer to q_1a2b3c "Merge?"] yesterday was better', "yesterday was better"],

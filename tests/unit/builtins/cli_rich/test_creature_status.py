@@ -45,7 +45,7 @@ async def test_the_status_follows_a_creature_through_its_turn(tmp_path):
         )
         asked = asyncio.create_task(router.emit_and_wait(question))
         await wait_until(lambda: status()[0] == "waiting", what="the status", timeout=8)
-        assert status()[1].startswith("needs: Shall I go on with the very")
+        assert status()[1].startswith("Shall I go on with the very")
         assert len(status()[1]) <= 50 and status()[1].endswith("…")
         router.submit_reply(UIReply(event_id="q1", action_id="yes"))
         await asked

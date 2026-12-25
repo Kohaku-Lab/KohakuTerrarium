@@ -34,7 +34,7 @@ def leave_open_turns(path: str | Path) -> Collection[str]:
         rows = map(key_text, scan_keys(store.state, RUN_PREFIX))
         turns = [key for key in rows if is_open(store.state.get(key))]
         for key in turns:
-            store.state.delete(key)
+            store.state[key] = {"paused": bool(store.state[key].get("paused"))}
     finally:
         store.close(update_status=False)
     return [key.removeprefix(RUN_PREFIX) for key in turns]

@@ -214,8 +214,8 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 每个通用触发器类别都会通过
 `modules/trigger/callable.py:CallableTriggerTool` 包装成各自的工具。生物可以在 `tools:`
 下面列出触发器的 `setup_tool_name`，并指定
-`type: trigger` 来选择启用。工具描述会带上 `**Trigger**: ` 前缀，
-让 LLM 知道调用它会安装一个长期存在的副作用。这三个工具都会立即返回已安装的 trigger ID；触发器本身则在后台执行。
+`type: trigger` 来选择启用。这三个工具都会立即返回已安装的 trigger ID；触发器本身则在后台执行。
+计时器和排程每次触发时，生物会收到 `[Trigger <id> fired]` 这一行和下面的 prompt；用这个 id 调用 `delete_trigger` 就会结束。
 
  **`add_timer`**（包装 `TimerTrigger`）：安装周期性计时器。
 
@@ -242,7 +242,7 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 
 - **`send_channel`**：把消息广播到调用者已接线为 send 的频道。特权生物能在组的每一条
   频道上发送，包括只有其他机器上的生物在用的频道。
-  参数：`channel`（必填）、`message`（必填）、`reply_to`、`metadata`。
+  参数：`channel`（必填）、`message`（必填）、`reply_to`、`decision`、`metadata`。
 - **`group_send`**：绕过频道，直接送消息给一只生物：调用者的创建者、自己的团队
   或特权节点，在其他机器上也可以。那台机器离线时消息会等待（`held_for`）。
   参数：`to`（必填）、`message`（必填）。

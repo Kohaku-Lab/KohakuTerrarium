@@ -114,6 +114,21 @@ def merged_under(name: str, every: Iterable[Row]) -> list[Row]:
     return sorted(found, key=lambda row: row.get("last_active") or "", reverse=True)
 
 
+def merged_homes(
+    names: Iterable[str], every: Iterable[Row]
+) -> dict[str, tuple[str, ...]]:
+    """For each of ``names`` that was merged, the sessions of the row it is listed in."""
+    by_name = _named(every)
+    merged = [one for one in names if by_name.get(one, {}).get("merged_into")]
+    teams = _teams(by_name) if merged else {}
+    found = {}
+    for name in merged:
+        home = _listed_as(name, by_name, teams)
+        if name not in (parts := teams.get(home, (home,))):
+            found[name] = parts
+    return found
+
+
 def home_part(name: str, every: Iterable[Row]) -> Row | None:
     """The row whose folder and machine the listed row of ``name`` has."""
     by_name = _named(every)
@@ -249,6 +264,7 @@ __all__ = [
     "fold_words",
     "home_part",
     "judge",
+    "merged_homes",
     "merged_under",
     "nodes_of",
     "places_of",

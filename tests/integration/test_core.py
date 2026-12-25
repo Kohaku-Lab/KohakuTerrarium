@@ -140,6 +140,7 @@ from tests.helpers.two_job_protocol import (
 )
 from tests.helpers.response_stream import InterruptedResponseLLM
 from tests.helpers.memory_journey import exercise_memory
+from tests.helpers.shown_branch import show_branch
 from tests.helpers.stable_compact_history import exercise_compact_media_history
 
 # ---------------------------------------------------------------------------
@@ -157,7 +158,7 @@ def _said_by_user(rows):
         for row in rows
         if row[0] == "user"
         and "background-finished" not in row[1]
-        and not row[1].startswith("[Tool ")
+        and not row[1].startswith(("[Tool ", "[Sub-agent "))
     ]
 
 
@@ -1769,7 +1770,7 @@ class TestCoreIntegration:
                     ScriptEntry("processed media", match="caption-for-the-snapshot"),
                     # Turn 7b: the model calls a tool that is turned off.
                     ScriptEntry("[/fail][fail/]", match="fail while off"),
-                    ScriptEntry("fail is off", match="is turned off for this agent"),
+                    ScriptEntry("fail is off", match="The user turned 'fail' off"),
                     # Turn 8: framework commands — ##jobs## lists jobs,
                     # ##info## fetches a tool's docs, ##read_job## on a
                     # ghost id errors, ##info## on an unknown tool errors.
@@ -1944,7 +1945,7 @@ class TestCoreIntegration:
             # call is refused with a tool error, and toggling turns it on.
             service = LocalTerrariumService(engine)
             off = await service.execute_command("solo", "module", "disable fail")
-            assert off["output"] == "Tool 'fail' turned off."
+            assert "'fail' turned off" in off["output"]
             assert agent.disabled_tools == frozenset({"fail"})
             schema_names = {s.name for s in agent.controller._get_native_tool_schemas()}
             assert "fail" not in schema_names and "echo" in schema_names
@@ -1960,7 +1961,7 @@ class TestCoreIntegration:
                 m.get_text_content()
                 for m in agent.controller.conversation.get_messages()
             )
-            assert "Tool 'fail' is turned off for this agent" in convo7b
+            assert "The user turned 'fail' off" in convo7b
             assert convo7b.count("deliberate failure") == failures_before
             on = await service.toggle_module("solo", "tool", "fail")
             assert on == {"name": "fail", "enabled": True, "warning": ""}
@@ -2425,7 +2426,7 @@ class TestCoreIntegration:
                 await _drain_chat(creature, f"turn {word}")
             sent = agent.controller.llm.call_log[-1]
             assert sent[1]["content"] == "PINNED-PERSONA"
-            agent._reload_conversation_under_branch_view({1: 1})
+            show_branch(agent, {1: 1})
             conversation = agent.controller.conversation
             before_drop = conversation.snapshot_messages()
             assert any(msg.get("metadata", {}).get("turn_index") for msg in before_drop)
@@ -3735,7 +3736,7 @@ class TestCoreIntegration:
             told = [
                 m
                 for m in agent.controller.conversation.to_messages()
-                if m["role"] == "user" and "## Running Jobs" in str(m["content"])
+                if m["role"] == "user" and "Still running in" in str(m["content"])
             ]
             assert len(told) <= 1
             asked = agent.llm.call_count

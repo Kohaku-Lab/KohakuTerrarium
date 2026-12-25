@@ -41,6 +41,7 @@ from kohakuterrarium.studio.sessions.live.run_classes import (
     apply_run_classes,
     read_killed_jobs,
     read_run_classes,
+    read_unread_mail,
     read_waiting_inputs,
 )
 from kohakuterrarium.terrarium.drive.store.migration import drive_sidecar_family
@@ -107,6 +108,7 @@ def _last_run(
         found = {
             "classes": read_run_classes(copy),
             "inputs": read_waiting_inputs(copy),
+            "mail": read_unread_mail(copy),
         }
         if ran_in is not None and ended_with(copy, ran_in):
             found["jobs"] = read_killed_jobs(copy)
@@ -300,6 +302,11 @@ class TerrariumSessionAdapter:
         graph_id = str(body.get("graph_id") or "")
         if not graph_id:
             raise ValueError("unload requires graph_id")
+        ended = await self._engine.arrivals.end_in(graph_id)
+        if ended and graph_id not in self._engine._topology.graphs:
+            # It had only begun to start or to resume.
+            self._forget_graph_tokens(graph_id)
+            return {"ok": True, "removed": []}
         store = self._engine._session_stores.get(graph_id)
         path = body.get("session_path")
         if store is None and graph_id not in self._engine._topology.graphs:

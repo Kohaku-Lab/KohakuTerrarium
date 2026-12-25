@@ -38,7 +38,7 @@ tags:
 - 选用：覆盖 `get_full_documentation()`（由 `info` 框架命令加载）
 - 如果调用只读取、与用户或队伍对话、或只记 Agent 自己的笔记，设 `changes_nothing = True`；审批（开了 `skip_unchanging` 的 `permgate`）便不会询问它。工具只有一部分调用如此时，覆盖 `only_reads(args)`，对那些调用返回 `True`
 - 选用：参数只有模型看得懂时，覆盖 `explained(args, context)`，调用前的询问会显示它的返回值（`browser_act` 会在 ref 后面加上控件的名称）。工作与工作文件夹无关时，设 `runs_in_folder = False`
-- 选用：几个工具属于同一组时，为它们设置 `allowed_as = "myfamily_*"`；用户对其中一个选了“Always allow”，就等于允许符合这个样式的每个工具（浏览器工具都是 `browser_*`）
+- 选用：几个工具属于同一组时，为它们设置 `allowed_as = "myfamily_*"`；用户对其中一个选了“这个会话都允许”，就等于允许符合这个样式的每个工具（浏览器工具都是 `browser_*`）
 - 设 `shows_draft = True` 并实现 `draft(arguments)`，客户端便能在模型还在写调用时显示已写出的内容（例如 `canvas`）
 
 最小工具：
@@ -484,7 +484,8 @@ class MyChat(ChatApp):
   消息时抛出 `MessageRefused(message)`；应用暂时不收消息时抛出 `NotNow(again_in=...)`，不给
   时间的话，那个地点下次有消息时 KT 再试。其他错误都表示消息可能已经送达：KT 会先用
   `history()` 查找，再决定是否重发。同一条消息的 `key` 不变。
-- `history()` 可以不写。这样的话，不确定是否送达的消息会再发一次。
+- `history()` 可以不写。这样的话，不确定是否送达的消息会再发一次；如果也没有 `confirms`，用户会看到
+  KT 关着时写的话会丢失。
 - `confirms = True` 用于机器人确认之前会一直保留消息的应用：KT 存好上一个事件之后，才向
   `receive()` 要下一个，所以请在 `yield` 之后继续执行时确认。
 - 应用不告诉机器人属于谁时，`owner_id` 留空。第一个把 KT 显示的代码发给机器人的人就是

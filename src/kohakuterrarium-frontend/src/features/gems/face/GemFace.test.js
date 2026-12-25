@@ -18,7 +18,10 @@ beforeEach(() => setActivePinia(createPinia()))
 /** What the figure of a Gems with these values in its row is to act. */
 async function acted(values) {
   const gem = gemRow({ look: "onyx", ...values })
-  const wrapper = mount(GemFace, { props: { look: "onyx", state: gem.state, gem, figure: 72 } })
+  const wrapper = mount(GemFace, {
+    props: { look: "onyx", state: gem.state, gem, figure: 72 },
+    global: { stubs: { ActingFigure: true } },
+  })
   await flushPromises()
   const { situation, holds } = wrapper.findComponent(ActingFigure).props()
   wrapper.unmount()

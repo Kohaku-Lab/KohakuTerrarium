@@ -43,12 +43,12 @@ async function save(change) {
   if (await actions.onSave(change)) editing.value = false
 }
 
-// The store's selection drives which record the actions act on; a fresh load clears it, so select after loading.
+// The store's selection drives which record the actions act on; a fresh load clears it, also one after a new start of KT, so select after loading.
 watch(
-  driveId,
-  async (id) => {
+  [driveId, () => store.loaded && !store.selectedId],
+  async ([id]) => {
     await ensureLoaded()
-    if (id && store.selectedId !== id) store.select(id)
+    if (id && store.loaded && store.selectedId !== id) store.select(id)
   },
   { immediate: true },
 )

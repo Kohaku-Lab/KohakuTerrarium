@@ -10,9 +10,11 @@ export default {
   "settings.modules.empty": "沒有符合的工具或外掛。",
   "settings.modules.native": "供應商原生",
   "settings.modules.nativeTools": "供應商原生工具",
+  "settings.modules.subagents": "子代理",
+  "settings.modules.subagent": "子代理",
   "settings.modules.groupByOrigin": "依來源分組",
   "settings.modules.originHint":
-    "標為 builtin 的工具在這台機器上執行。有別的來源取代同名工具時，清單顯示正在用的那個。",
+    "標為 builtin 的工具在這台機器上執行。有別的來源取代同名工具時，清單顯示正在用的那個。關掉的工具，子代理也不能用。",
   "settings.modules.standing.browser.shared": "使用共用的瀏覽器，有設定裡的登入。",
   "settings.modules.standing.browser.limited":
     "使用自己的空白瀏覽器，因為它的網路受到限制。設定裡的登入對它無效。",
@@ -30,7 +32,8 @@ export default {
   "settings.modules.toggleMissing": "這隻生物已經沒有 {name}。清單已重新整理。",
   "settings.modules.originKind.builtin": "隨 KohakuTerrarium 提供，在這台機器上執行。",
   "settings.modules.originKind.package": "由已安裝的套件提供。",
-  "settings.modules.originKind.custom": "這隻生物自己的工具檔案。",
+  "settings.modules.originKind.custom": "這隻生物自己定義的。",
+  "settings.modules.originKind.project": "來自這隻生物工作的資料夾。",
   "settings.modules.originKind.plugin": "由外掛加入。",
   "settings.modules.originKind.mcp": "由 MCP 伺服器提供。",
   "settings.modules.originKind.runtime": "在生物執行時加入。",

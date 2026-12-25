@@ -72,6 +72,7 @@ order: `config.yaml` → `config.yml` → `config.json` → `config.toml`.
 | `tools` | list | `[]` | no | Tool entries. See [Tools](#tools). |
 | `subagents` | list | `[]` | no | Explicit sub-agent entries; an entry named `fork` overrides the implicit preset. See [Sub-agents](#sub-agents). |
 | `fork_enabled` | bool | `true` | no | Register the builtin context `fork` by default. `false` disables it and rejects `/btw`; does not change the `/fork` session-copy command. |
+| `project_subagents` | bool | `true` | no | Take in the [sub-agents of the project](../guides/sub-agents.md#sub-agents-of-a-project) the creature works in (`.kt/subagents/*.md`). |
 | `triggers` | list | `[]` | no | Trigger entries. See [Triggers](#triggers). |
 | `compact` | dict | `null` | no | Compaction config. See [Compact](#compact). |
 | `startup_trigger` | dict \| str | `null` | no | One-shot trigger fired on start. `{prompt: "..."}`, or the text alone. |
@@ -1403,7 +1404,7 @@ recipes, or direct Python API calls. An explicit `llm` argument wins. A named
 `@pkg/...` entry overrides a concrete config model, while table `default` does not;
 it applies only to an absent model or `parent`, `inherit`, or `default`. The result
 reports `requested_llm`, `llm`, `llm_source`, `matched_key`, `llm_fallback_from`,
-and `fallback_reason`. The table matches normalized
+and `fallback_reason`, without those that are empty. The table matches normalized
 `@pkg/...` refs from the creature through its `base_config` ancestors, nearest
 first. It does not match `config.name`, the spawn `name`, or a local filesystem
 path. The table key `default` is the global child fallback. An unavailable table

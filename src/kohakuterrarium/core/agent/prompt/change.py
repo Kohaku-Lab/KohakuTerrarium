@@ -84,7 +84,10 @@ class PromptChange:
         again = self.was_off - self.off
         if back := _labels({one.key: one.label for one in self.back}, again):
             lines.append(f"[Again as in your system prompt: {back}.]")
-        if gone := _labels(self.gone, self.off):
+        gone = dict(self.gone)
+        if again:
+            gone.pop(TURNED_OFF, None)
+        if gone := _labels(gone, self.off):
             lines.append(f"[No longer part of your system prompt: {gone}.]")
         if self.tools:
             names = _names(tool["name"] for tool in self.tools)

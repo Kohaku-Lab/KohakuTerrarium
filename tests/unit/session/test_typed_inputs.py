@@ -43,20 +43,25 @@ def test_one_that_is_sent_again_is_known_to_the_next_process(store, monkeypatch)
     assert ti.take(store, "a", None, sent_as="s2")
     assert not ti.take(store, "a", None, sent_as="s2")
     rs.set_lifecycle(store, live=True)
+    rs.settle_owed(store)
     assert _waiting(store) == []
 
 
 def test_only_what_the_last_process_left_is_put_back(store, monkeypatch):
-    clock = [1000.0]
+    clock = [ti.time.time()]
     monkeypatch.setattr(ti.time, "time", lambda: clock[0])
     ti.take(store, "a", _typed("old"))
     clock[0] += ti.SURELY_LOGGED + 1
     # Neither queued nor recent: a turn has had it.
     ti.take(store, "a", _typed("p1"))
     assert _waiting(store) == [("p1", "hello")]
-    # The next process opens the session, and the old ones are of no more use.
-    monkeypatch.setattr(rs, "BOOT_ID", "next")
-    rs.set_lifecycle(store, live=True)
+    # The next processes open the session. The old ones are of no more use once one of
+    # them has put them back.
+    for boot in ("next", "after"):
+        monkeypatch.setattr(rs, "BOOT_ID", boot)
+        rs.set_lifecycle(store, live=True)
+        assert _waiting(store) == [("p1", "hello")]
+    rs.settle_owed(store)
     assert _waiting(store) == []
 
 

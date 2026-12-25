@@ -141,6 +141,8 @@ export default {
     "sessionViewer.find.search": "Search",
     "sessionViewer.find.allAgents": "All creatures",
     "sessionViewer.find.empty": "No matches.",
+    "sessionViewer.find.trace": "Show the turn in Trace",
+    "sessionViewer.find.notShown": "This place is not shown in the conversation.",
     "sessionViewer.find.readingFound":
       "{percent}% of this long session searched so far. More may follow.",
     "sessionViewer.find.readingNone":
@@ -319,6 +321,8 @@ export default {
     "sessionViewer.find.search": "搜尋",
     "sessionViewer.find.allAgents": "所有生物",
     "sessionViewer.find.empty": "沒有符合的結果。",
+    "sessionViewer.find.trace": "在軌跡中查看這一輪",
+    "sessionViewer.find.notShown": "對話中沒有顯示這個地方。",
     "sessionViewer.find.readingFound":
       "這個工作階段很長，目前搜尋了 {percent}%，可能還有更多結果。",
     "sessionViewer.find.readingNone":
@@ -495,6 +499,8 @@ export default {
     "sessionViewer.find.search": "搜索",
     "sessionViewer.find.allAgents": "所有生物",
     "sessionViewer.find.empty": "没有匹配的结果。",
+    "sessionViewer.find.trace": "在轨迹中查看这一轮",
+    "sessionViewer.find.notShown": "对话中没有显示这个地方。",
     "sessionViewer.find.readingFound": "这个会话很长，目前搜索了 {percent}%，可能还有更多结果。",
     "sessionViewer.find.readingNone":
       "目前还没找到。这个会话很长，已搜索 {percent}%，其余仍在读取。",
@@ -673,6 +679,8 @@ export default {
     "sessionViewer.find.search": "検索",
     "sessionViewer.find.allAgents": "すべてのクリーチャー",
     "sessionViewer.find.empty": "一致するものはありません。",
+    "sessionViewer.find.trace": "このターンをトレースで見る",
+    "sessionViewer.find.notShown": "この箇所は会話に表示されていません。",
     "sessionViewer.find.readingFound":
       "長いセッションのため、検索できたのは {percent}% です。結果が増えることがあります。",
     "sessionViewer.find.readingNone":
@@ -854,6 +862,8 @@ export default {
     "sessionViewer.find.search": "검색",
     "sessionViewer.find.allAgents": "모든 크리처",
     "sessionViewer.find.empty": "일치하는 결과가 없습니다.",
+    "sessionViewer.find.trace": "이 턴을 추적에서 보기",
+    "sessionViewer.find.notShown": "이 부분은 대화에 표시되지 않습니다.",
     "sessionViewer.find.readingFound":
       "긴 세션이라 지금까지 {percent}%를 검색했습니다. 결과가 더 나올 수 있습니다.",
     "sessionViewer.find.readingNone":
@@ -1038,6 +1048,8 @@ export default {
     "sessionViewer.find.search": "Suchen",
     "sessionViewer.find.allAgents": "Alle Kreaturen",
     "sessionViewer.find.empty": "Keine Treffer.",
+    "sessionViewer.find.trace": "Diese Runde im Ablauf zeigen",
+    "sessionViewer.find.notShown": "Diese Stelle wird im Gespräch nicht gezeigt.",
     "sessionViewer.find.readingFound":
       "Von dieser langen Sitzung sind bisher {percent} % durchsucht. Es können noch Treffer dazukommen.",
     "sessionViewer.find.readingNone":

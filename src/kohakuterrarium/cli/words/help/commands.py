@@ -306,13 +306,6 @@ WORDS: dict[str, tuple[str, ...]] = {
         "컴퓨터를 다시 켜도 KT 호스트나 워커가 계속 실행되게 하기",
         "Host oder Maschine von KT auch nach einem Neustart laufen lassen",
     ),
-    "Operator administration — auth secrets, users, invitations, migrations": (
-        "給管理員：登入保護、使用者、邀請、資料遷移",
-        "给管理员：登录保护、用户、邀请、数据迁移",
-        "管理者向け：ログイン保護、ユーザー、招待、データ移行",
-        "관리자용: 로그인 보호, 사용자, 초대, 데이터 이전",
-        "Für Administratoren: Zugangsschutz, Nutzer, Einladungen, Migrationen",
-    ),
     "Update KohakuTerrarium via the launcher's release feed": (
         "更新 KohakuTerrarium",
         "更新 KohakuTerrarium",

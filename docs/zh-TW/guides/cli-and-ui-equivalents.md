@@ -47,7 +47,7 @@ KohakuTerrarium 的 `kt` CLI 和 網頁介面是同一個引擎的兩種介面�
 | `kt` 指令 | UI 入口 | 狀態 |
 |---|---|---|
 | `kt resume`（清單） | **歷史** | ✅ |
-| `kt resume <session>` | 歷史 → 列 → **恢復** | ✅ |
+| `kt resume <session>` | 歷史 → 列 → **繼續** | ✅ |
 | `kt search <session> <query> --mode --agent -k` | 工作階段檢視 → **搜尋** 分頁 | ✅ |
 | `kt embedding <session> --provider --model --dimensions` | 歷史 → 列的選單 → **建立向量索引**（或搜尋分頁裡的提示） | ✅ |
 | `kt history search/index` | 和 `kt search`、`kt embedding` 相同 | ✅ |

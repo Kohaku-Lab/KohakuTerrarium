@@ -3,8 +3,8 @@
 The host and the worker are real ``kt`` processes with homes of their own. ktui runs in
 this process on emulated screens, everything it shows comes from the server. The person sees
 the session with its machine, goes on with it there from ktui, from ``kt resume`` and with
-``kt attach``, and renames it. In the launcher a
-saved session is deleted and one that runs is stopped. While the machine is away, or no KT runs, one sentence says so,
+``kt attach``, and renames it. In the launcher a saved session is pinned, one is put away and
+deleted, and one that runs is stopped. While the machine is away, or no KT runs, one sentence says so,
 and the session can go on on the host instead. Where a folder is gone, another one is asked
 for, and only who worked there moves. In a team on both machines one is added on the worker,
 and the person goes on while that is away, comes back, is started again, or has lost a folder.
@@ -109,8 +109,6 @@ def test_a_session_of_a_worker_in_a_terminal_of_the_host(tmp_path, monkeypatch):
 
     async def saved(screen: Screen, wanted: str, other: str) -> None:
         """Open the menu of the saved session whose row has ``wanted``."""
-        # From the section of what runs to that of what is saved.
-        screen.app.inject({"key": "left"}, {"key": "down"}, {"key": "right"})
         await screen.shows("nothing said yet")
         rows = "\n".join(screen.app.screen())
         if rows.index(other) < rows.index(wanted):
@@ -121,21 +119,36 @@ def test_a_session_of_a_worker_in_a_terminal_of_the_host(tmp_path, monkeypatch):
     async def goes_on(app: App) -> None:
         screen = Screen(app)
         await screen.shows("recent", "on desk", "running    2")
+        app.inject({"key": "left"}, {"key": "down"}, {"key": "right"})
+        await saved(screen, TITLE, "nothing said yet")
+        app.inject(*[{"key": "down"}] * 2, {"key": "enter"})
+        await screen.shows("pinned ·")
         # What was asked in the middle is in no name, and is found in the saved ones.
         app.inject({"text": "moor night"})
-        await screen.shows("Where do we moor?", "recent     1", "running    0")
+        found = "pinned · Where do we moor?"
+        await screen.shows(found, "recent     1", "running    0")
         app.inject({"key": "enter"})
 
     async def renames_and_deletes(app: App) -> None:
         screen = Screen(app)
         await screen.shows("recent", "on desk")
+        # From the section of what runs to that of what is saved.
+        app.inject({"key": "left"}, {"key": "down"}, {"key": "right"})
         await saved(screen, TITLE, "nothing said yet")
         app.inject({"key": "down"}, {"key": "enter"})
         await screen.shows("New title")
         await screen.type("Pier plan")
         await screen.shows("renamed: Pier plan", "type to search")
+        # The list is where it was left.
         await saved(screen, "nothing said yet", "Pier plan")
-        app.inject({"key": "down"}, {"key": "down"}, {"key": "enter"})
+        app.inject(*[{"key": "down"}] * 3, {"key": "enter"})
+        # The list stays among the recent ones; those put away are the section below.
+        await screen.shows("hidden sessions    1", "recent             1")
+        app.inject({"key": "left"}, {"key": "down"}, {"key": "right"})
+        await screen.shows("hidden ·")
+        app.inject({"key": "right"})
+        await screen.shows("unhide", "‹ back")
+        app.inject(*[{"key": "down"}] * 4, {"key": "enter"})
         await screen.shows("This cannot be undone.")
         app.inject({"key": "left"}, {"key": "enter"})
         await screen.shows("deleted ", "running    1", "recent     1")

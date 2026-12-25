@@ -4,9 +4,9 @@
  */
 
 import { computed, ref } from "vue"
-import { ElMessage } from "element-plus"
 
 import { useClusterStore } from "@/features/cluster/store/cluster"
+import { tellNotResumed } from "@/features/shell/resume/notResumed"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useInstancesStore } from "@/features/shell/store/instances"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
@@ -46,8 +46,7 @@ export function useTakeover(getSession, getMachine) {
         useConversationsStore().fetchAll({ force: true }),
       ])
     } catch (err) {
-      const message = err?.response?.data?.detail || err?.message || String(err)
-      ElMessage.error(t("sessions.resumeFailed", { message }))
+      tellNotResumed(t, err)
     } finally {
       busy.value = false
     }

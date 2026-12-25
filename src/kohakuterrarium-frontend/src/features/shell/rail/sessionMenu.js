@@ -1,10 +1,14 @@
-/**
- * Rows of a saved session's context menu, as the native menu draws them.
- */
+import { markEntries } from "@/features/history/list/markEntries"
 
 /**
- * Menu items for one saved session row: Delete only.
+ * The entries of a saved session's context menu, as the native menu draws them too: pin it, put
+ * it away, by its marks, and delete it when it is `deletable`.
  */
-export function sessionMenuItems(t) {
-  return [{ id: "delete", label: t("common.delete") }]
+export function sessionMenuItems({ pinned, hidden, deletable, t }) {
+  const items = markEntries({ pinned, hidden }).map(({ text, ...entry }) => ({
+    ...entry,
+    label: t(text),
+  }))
+  const remove = { id: "delete", icon: "i-carbon-trash-can", label: t("common.delete"), red: true }
+  return deletable ? [...items, remove] : items
 }

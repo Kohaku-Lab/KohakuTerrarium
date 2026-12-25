@@ -1,0 +1,56 @@
+import { ElMessage } from "element-plus"
+import { nextTick, onActivated, onDeactivated, onMounted, ref, watch } from "vue"
+
+import { placeInRow, showPlace } from "@/features/history/viewer/placeInRow"
+import { callOf, reaches, saidAt } from "@/features/room/model/rows"
+import { useI18n } from "@/platform/i18n/i18n"
+
+/**
+ * Go to the place in a saved conversation that `chat.landing` names, `{ tab, said }` with
+ * `said` as Find sets it, once the history of the shown `tabKey` is there. `openAt(find, until)`
+ * brings the row that `find()` returns into the view `viewportEl`, reading back for it; `hasOlder` tells
+ * whether there is more to read. Returns whether it is on its way there.
+ */
+export function useLanding({ chat, tabKey, openAt, viewportEl, hasOlder }) {
+  const { t } = useI18n()
+  const settled = ref(false)
+  const seeking = ref(false)
+  let shown = false
+  // The view goes to where the reader was before, then to the landing.
+  async function settle() {
+    shown = true
+    await nextTick()
+    await nextTick()
+    settled.value = shown
+  }
+  onMounted(settle)
+  onActivated(settle)
+  onDeactivated(() => (shown = settled.value = false))
+
+  watch(
+    () => {
+      const landing = settled.value && chat.landing
+      const here = landing?.tab === tabKey.value && chat.historyPageByTab?.[landing.tab]
+      return here?.initialized && landing.said ? landing : null
+    },
+    async (landing) => {
+      if (!landing) return
+      chat.landing = null
+      const { tab, said } = landing
+      const find = () => saidAt(chat.messagesByTab[tab] || [], said, hasOlder.value)
+      seeking.value = true
+      const row = await openAt(find, reaches(said)).catch(() => null)
+      seeking.value = false
+      if (tabKey.value !== tab) return
+      if (!row) return void ElMessage.info(t("sessionViewer.find.notShown"))
+      const view = viewportEl.value
+      const drawn = view?.querySelector(`[data-message-key="${CSS.escape(String(row.id))}"]`)
+      if (!drawn) return
+      const callId = said.tool ? callOf(row, said).call?.id : ""
+      const place = placeInRow(drawn, { ...said, callId })
+      if (place) showPlace(view, place)
+    },
+    { flush: "post", immediate: true },
+  )
+  return seeking
+}

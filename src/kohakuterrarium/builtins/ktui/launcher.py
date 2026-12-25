@@ -3,9 +3,10 @@
 * **running**: sessions in the KT servers of this machine, or in the named one; enter
   attaches, → offers to stop it;
 * **recent**: saved sessions, found by their title and by what was said in them; enter
-  resumes, → offers to rename or delete it. Those of a named server are the ones it lists,
-  and it does all of that;
-* what can be started: creatures and terrariums.
+  resumes, → offers to rename, pin, hide or delete it. Those of a named server are the ones
+  it lists, and it does all of that;
+* what can be started: creatures and terrariums;
+* **hidden sessions**: the saved ones that the user put away.
 
 ctrl+c leaves, as esc does.
 
@@ -43,6 +44,7 @@ from kohakuterrarium.builtins.ktui.said_search import (
 from kohakuterrarium.builtins.ktui.server_login import WHY_SECONDS, sign_in
 from kohakuterrarium.builtins.ktui.servers import (
     delete_session,
+    mark_session,
     rename_session,
     running_everywhere,
     someone_works,
@@ -57,7 +59,8 @@ from kohakuterrarium.builtins.ktui.sessions import (
     why_not_here,
 )
 from kohakuterrarium.builtins.ktui.starting import runnables
-from kohakuterrarium.builtins.ktui.words import many, reason_of, say, tell
+from kohakuterrarium.builtins.ktui.words import many, reason_of, say
+from kohakuterrarium.builtins.ktui.words_of_the_engine import tell
 from kohakuterrarium.computer.desks import delete_desks_of
 from kohakuterrarium.errors import KTError
 from kohakuterrarium.session.files import normalize_session_stem
@@ -70,6 +73,11 @@ from kohakuterrarium.studio.persistence.deletion import (
     session_ids,
 )
 from kohakuterrarium.studio.persistence.listed.rows import row_in
+from kohakuterrarium.studio.persistence.projects import (
+    forget_marks,
+    mark_sessions,
+    session_marks,
+)
 from kohakuterrarium.studio.persistence.store import session_targets_of
 from kohakuterrarium.studio.sessions.deleting import count_desks
 from kohakuterrarium.studio.sessions.summary.edit import reindex, set_title
@@ -83,8 +91,11 @@ STARTER = "@kt-biome"
 
 
 def _running_items(sessions: list[dict]) -> list[dict]:
+    """A line for each session, but for those that Studio or a Gems keeps for itself."""
     items = []
     for s in sessions:
+        if s.get("kept"):
+            continue
         # the listing gives a count; a full session record gives the creatures
         creatures = s.get("creatures") or []
         if isinstance(creatures, int):
@@ -96,12 +107,16 @@ def _running_items(sessions: list[dict]) -> list[dict]:
         node = s.get("node_id") or HOST_NODE
         where = "" if node == HOST_NODE else say("on {machine}", machine=node)
         asks = count_to_decide(s.get("to_decide") or 0)
-        about = (asks, names or "—", where, s["session_id"])
+        given = str(s.get("name") or "")
+        called = one_line(s.get("shown") or given, 60)
+        kind = given if given not in (called, names) else ""
+        about = (asks, kind, names or "—", where)
         items.append(
             {
-                "label": str(s.get("name") or s["session_id"]),
+                "label": called or s["session_id"],
                 "detail": one_line(" · ".join(filter(None, about)), 60),
                 "value": f"attach:{s['url']}{SEP}{s['session_id']}",
+                "words": s["session_id"],
                 "group": say("running"),
             }
         )
@@ -128,11 +143,20 @@ def _recent_items(entries: list[Entry], where: str) -> list[dict]:
             "detail": " · ".join(p for p in (e.about, e.kind) if p),
             "value": f"{where}:{e.action}",
             "words": e.words,
-            "group": say("recent"),
-            "more": say("rename, delete"),
+            "group": say("hidden sessions" if e.apart else "recent"),
+            "more": say("rename, pin, hide, delete"),
         }
         for e in entries
     ]
+
+
+def _in_order(
+    running: list[dict], saved: list[Entry], where: str, runnables: list[dict]
+) -> list[dict]:
+    """The items of the list; the sessions put away stand at its end."""
+    seen, away = ([e for e in saved if e.apart is apart] for apart in (False, True))
+    recent, hidden = _recent_items(seen, where), _recent_items(away, where)
+    return [*running, *recent, *runnables, *hidden]
 
 
 async def _picker(
@@ -140,8 +164,13 @@ async def _picker(
     items: list[dict],
     title: str,
     on_open: Callable[[Node], Any] | None = None,
+    section: str = "",
 ) -> tuple[str, bool] | None:
-    """The value chosen, and whether by → for what else can be done with it."""
+    """The value chosen, and whether by → for what else can be done with it.
+
+    The list opens at the group ``section`` while it has items.
+    """
+    groups = {item["group"] for item in items}
     answer = await app.run_dialog_async(
         Picker(
             items=items,
@@ -149,6 +178,7 @@ async def _picker(
             placeholder=say("type to search"),
             sidebar=True,
             max_visible=14,
+            section=section if section in groups else None,
             report_filter=on_open is not None,
         ),
         on_open=on_open,
@@ -161,9 +191,9 @@ async def _picker(
 async def _saved(
     app: App, path: str, called: str, running: list[dict], more: bool
 ) -> tuple[str, str] | None:
-    """Resume, or with ``more`` rename / delete, for one saved session; None goes back to the
-    list. A damaged one shows what its file allows. The server that runs it, among
-    ``running``, goes on with it, renames and deletes it.
+    """Resume, or with ``more`` rename / pin / hide / delete, for one saved session;
+    None goes back to the list. A damaged one shows what its file allows. The server
+    that runs it, among ``running``, goes on with it, renames and deletes it.
     """
     name = normalize_session_stem(Path(path))
     row = await asyncio.to_thread(row_in, session_dir(), Path(path))
@@ -177,7 +207,10 @@ async def _saved(
     damage = await asyncio.to_thread(damage_in, path)
     if not (damage or more):
         return await _resumed(app, path, there)
-    items = _what_else()
+    marks = await asyncio.to_thread(session_marks, strict=False)
+    pinned = not marks.pinned.isdisjoint(names)
+    hidden = not marks.hidden.isdisjoint(names)
+    items = _what_else(pinned, hidden)
     title = say("Session {name}", name=called)
     if damage:
         title = damaged_line(path, damage)
@@ -191,15 +224,37 @@ async def _saved(
         case "rename":
             if title := await _new_title(app, called):
                 await _rename(app, path, name, title, url)
+        case "pinned" | "hidden":
+            on = not (pinned if choice == "pinned" else hidden)
+            await _mark(app, names, {choice: on})
         case "delete":
             await _delete(app, name, names, url)
     return None
 
 
-def _what_else() -> list[dict]:
+async def _mark(
+    app: App, names: tuple[str, ...], changes: dict[str, bool], url: str = ""
+) -> None:
+    """Pin the session ``names``, one team, or put it away: for every KT of this computer,
+    or for the user whom the server at ``url`` knows."""
+    why = None
+    try:
+        if url:
+            why = await mark_session(url, names, changes)
+        else:
+            await asyncio.to_thread(mark_sessions, names, changes)
+    except (OSError, KTError) as exc:
+        why = reason_of(exc)
+    if why:
+        app.notify(say("not saved: {why}", why=one_line(why, 90)), "error")
+
+
+def _what_else(pinned: bool, hidden: bool) -> list[dict]:
     return [
         {"label": say("resume"), "value": "resume"},
         {"label": say("rename"), "value": "rename"},
+        {"label": say("unpin" if pinned else "pin"), "value": "pinned"},
+        {"label": say("unhide" if hidden else "hide"), "value": "hidden"},
         {"label": say("delete"), "value": "delete", "tone": "error"},
         {"label": say("‹ back"), "value": "back"},
     ]
@@ -218,7 +273,8 @@ async def _saved_there(
     choice = "resume"
     if more:
         title = say("Session {name}", name=called)
-        choice = await app.run_dialog_async(Picker(items=_what_else(), title=title))
+        items = _what_else(row["pinned"], row["hidden"])
+        choice = await app.run_dialog_async(Picker(items=items, title=title))
     match choice:
         case "resume":
             app.notify(say("the server starts it…"), "info")
@@ -230,6 +286,8 @@ async def _saved_there(
         case "rename":
             if title := await _new_title(app, called):
                 await _rename(app, "", name, title, url)
+        case "pinned" | "hidden":
+            await _mark(app, saved_there.names_of(row), {choice: not row[choice]}, url)
         case "delete":
             about = await saved_there.deletion_of(url, name)
             desks = int((about or {}).get("desks") or 0)
@@ -375,6 +433,7 @@ async def _delete_now(
         except (OSError, KTError) as exc:
             return reason_of(exc), stay
         stay = stay or done.artifacts == "kept"
+    await asyncio.to_thread(forget_marks, names)
     return "", stay
 
 
@@ -470,14 +529,16 @@ async def _searched(
     runnables: list[dict],
     where: str,
     look: Look,
+    section: str,
 ) -> tuple[str, bool] | None:
     """The answer of :func:`_picker` over the three; what is typed is also looked for, by
-    ``look``, in what was said in the ``recent`` sessions, which are ``where``."""
+    ``look``, in what was said in the ``recent`` sessions, which are ``where``. The list opens
+    at its group ``section``."""
     title, loop = say("Go on, or start something new"), asyncio.get_running_loop()
     nodes: list[Node] = []
 
     def listed() -> list[dict]:
-        return [*running, *_recent_items(search.entries, where), *runnables]
+        return _in_order(running, search.entries, where, runnables)
 
     def changed() -> None:
         told = " · ".join(filter(None, (title, search.still)))
@@ -493,7 +554,7 @@ async def _searched(
     search = SaidSearch(look, changed)
     search.rows = recent
     try:
-        return await _picker(app, listed(), title, opened)
+        return await _picker(app, listed(), title, opened, section)
     finally:
         search.close()
 
@@ -502,6 +563,7 @@ async def _chosen(
     app: App, url: str | None, running: list[dict], runnables: list[dict]
 ) -> tuple[str, str] | None:
     """The list, until something of it is chosen; see :func:`launch`."""
+    section = ""
     lists = bool(url)
     while True:
         attachable = [{**i, "more": say("stop")} for i in _running_items(running)]
@@ -513,17 +575,20 @@ async def _chosen(
         else:
             where, look = "there", saved_there.said_at(url)
             recent = [saved_there.entry_of(row) for row in served]
-        items = [*attachable, *_recent_items(recent, where), *runnables]
+        items = _in_order(attachable, recent, where, runnables)
         if not items:
             return ("install", STARTER)
-        picked = await _searched(app, attachable, recent, runnables, where, look)
+        picked = await _searched(
+            app, attachable, recent, runnables, where, look, section
+        )
         if picked is None:
             return None
         chosen, more = picked
         verb, _, value = chosen.partition(":")
         if verb == "run" or (verb == "attach" and not more):
             return (verb, value)
-        called = next(i["label"] for i in items if i["value"] == chosen)
+        entry = next(i for i in items if i["value"] == chosen)
+        called, section = entry["label"], entry["group"]
         if verb == "attach":
             if await _running(app, value, called):
                 return (verb, value)

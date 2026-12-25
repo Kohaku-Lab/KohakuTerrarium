@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.session import run_state
+from kohakuterrarium.session.given import given_in
 from kohakuterrarium.session.machines.holder import workers_of
 from kohakuterrarium.session.repair.mark import SOURCE_KEY
 from kohakuterrarium.session.resume.target import merged_into
@@ -77,7 +78,7 @@ def _worker_of(meta: dict[str, Any]) -> str:
 # Version 19 has what the user said, for the lists of a terminal.
 # Version 20 has the words of a message with pictures, or their names, without marks.
 # Version 21 has the words of a session only in the table of what was said.
-SCHEMA_VERSION = 21
+SCHEMA_VERSION = 22
 
 
 def _present(meta: dict[str, Any]) -> list[str]:
@@ -190,6 +191,8 @@ class SessionIndexEntry:
     owners: list[str] = field(default_factory=list)
     # The name of the Gem or Symbiont that started it; an older row has none.
     started_by: str = ""
+    # Who gave this copy (``session.given``); an older row has none.
+    given: dict = field(default_factory=dict)
     # Name and mark of the older file this one was converted from.
     converted_from: dict = field(default_factory=dict)
     # What it asks the user, each with its creature; an older row has none.
@@ -298,6 +301,7 @@ class SessionIndexEntry:
             pwd_change_error=meta.get(FAILURE_KEY),
             owners=owners_of(meta),
             started_by=starter_name(meta),
+            given=given_in(meta),
             converted_from=_older_files_of(meta),
             questions=open_questions_in(meta),
             stopped_drives=stopped_drives_in(meta),
@@ -391,6 +395,7 @@ class SessionIndexEntry:
             "pwd_change_error",
             "owners",
             "started_by",
+            "given",
             "converted_from",
             "questions",
             "stopped_drives",

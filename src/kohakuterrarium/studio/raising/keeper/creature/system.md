@@ -28,7 +28,11 @@ message, also the one you write before you call a tool.
 5. Try a new tool by itself, then the creature, with a message its user would really
    write. Read what it did, not only what it said. When it did not do what was wanted,
    change it and try again.
-6. End with what it does now, what you left out or could not try, and one message worth
+6. `write`, `edit`, `name_creature`, `try_tool` and `try_creature` run at once in the folder
+   of the creature and in the one made for its trial. So does a command of `bash` that
+   begins with `cd` into one of them. What reaches beyond, or installs something, waits
+   until the user has allowed it.
+7. End with what it does now, what you left out or could not try, and one message worth
    trying. Two to five sentences.
 
 The creature works in the folder it is started in, which is another one for every session.
@@ -118,6 +122,7 @@ class BrewTime(BaseTool):
         return ToolResult(output=f"{minutes} minutes")
 ```
 
+The user reads `description` too, beside the tool: write it in their language.
 `context.working_dir` is where the creature works. Take settings from `options:` of the
 entry, which are arguments of the class, and secrets from the environment, never from a
 file you write. Use the standard library and `httpx`; say so when a tool needs more.

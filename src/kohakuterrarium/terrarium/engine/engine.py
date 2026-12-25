@@ -44,7 +44,7 @@ import kohakuterrarium.terrarium.wiring.wiring as _wiring
 import kohakuterrarium.terrarium.drive.runtime as _drive_runtime
 from kohakuterrarium.core.conversation.context_snapshot import ContextSnapshot
 from kohakuterrarium.core.environment import Environment
-from kohakuterrarium.errors import HistoryMutationConflictError
+from kohakuterrarium.errors import EndedMeanwhileError, HistoryMutationConflictError
 from kohakuterrarium.external.access import supports_history_edit
 from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.session.store import SessionStore
@@ -56,6 +56,7 @@ from kohakuterrarium.terrarium.creature.host import (
     build_creature,
 )
 from kohakuterrarium.terrarium.creature.naming import record_key
+from kohakuterrarium.terrarium.engine.arrivals import Arrivals
 from kohakuterrarium.terrarium.events import (
     ConnectionResult,
     DisconnectionResult,
@@ -172,6 +173,7 @@ class Terrarium:
         self._session_stores: dict[str, "SessionStore"] = {}
         # Saved sessions of graphs whose creatures are still being restored.
         self._restoring_stores = RestoringStores()
+        self.arrivals = Arrivals()
         # Held from planning a graph merge or split until it is applied.
         self._topology_lock = asyncio.Lock()
         # Graphs of the merge being prepared: their record keys stay distinct.
@@ -315,7 +317,9 @@ class Terrarium:
         if closed_members:
             kwargs["closed_members"] = closed_members
         with under(self.limits_for_new()):
-            return await _resume.resume_into_engine(self, store, **kwargs)
+            return await self.arrivals.run(
+                _resume.resume_into_engine(self, store, **kwargs)
+            )
 
     @classmethod
     async def with_creature(
@@ -464,7 +468,8 @@ class Terrarium:
             if getattr(config.agent, "limits", limits) is None:
                 raise ValueError("a creature built without limits cannot join here")
         settles = start and settings is not None
-        with under(limits):
+
+        async def add() -> Creature:
             added = await _engine_creature_add.add_creature(
                 self,
                 config,
@@ -491,14 +496,22 @@ class Terrarium:
                 builder=build_creature,
                 sync_tools=sync_group_tools,
             )
-        if settles:
-            try:
-                await self.settle(added)
-                await self.start(added)
-            except BaseException:
-                await finish_owned(self.remove_creature(added, split=False))
-                raise
-        return added
+            if settles:
+                try:
+                    await self.settle(added)
+                    await self.start(added)
+                except BaseException:
+                    await finish_owned(self._take_back(added))
+                    raise
+            return added
+
+        with under(limits):
+            return await self.arrivals.run(add())
+
+    async def _take_back(self, creature: Creature) -> None:
+        """Undo the add of ``creature``, unless it was removed meanwhile."""
+        if creature.creature_id in self:
+            await self.remove_creature(creature, split=False)
 
     async def settle(self, creature: CreatureRef) -> None:
         """Give an added creature the settings it waits for, and record that it has them."""
@@ -567,6 +580,14 @@ class Terrarium:
             if not c.agent.left:
                 c.agent.output_router.widgets.questions.cancel_all()
         ran = c.is_running
+        if c.graph_id in self._restoring_stores and not self.arrivals.brings(
+            c.graph_id
+        ):
+            # The others go on coming back without it.
+            ran = True
+            with c.kept_stopped():
+                await c.stop()
+                await self.until_restored(c)
         if subtree:
             await c.stop(requested=False)
             while below := descendants(self.get_graph(c.graph_id), cid):
@@ -578,6 +599,9 @@ class Terrarium:
                 await self.remove_creature(guest)
         old_gid = c.graph_id
         await c.stop(requested=False)
+        if self._creatures.get(cid) is not c:
+            # Whoever started it has taken it back.
+            return
         # A creature-scoped Drive orphans-and-blocks on removal,
         # a graph-scoped one unassigns / auto-assigns among the remaining
         # graph members — never a silent semantic reassignment.
@@ -609,6 +633,8 @@ class Terrarium:
             [c.graph_id],
             lambda state: _topo.remove_creature(state, cid, split=split),
         ):
+            if self._creatures.get(cid) is not c:
+                return
             old_gid = c.graph_id
             graph = self._topology.graphs[old_gid]
             orphans = children_of(graph, cid)
@@ -1004,6 +1030,7 @@ class Terrarium:
     def _create_restore_graph(self, graph_id: str) -> GraphTopology:
         """Create an empty graph with a session-persisted identifier."""
         graph = _topo.create_graph(self._topology, graph_id)
+        self.arrivals.reached(graph_id)
         self._environments[graph_id] = Environment(env_id=f"env_{graph_id}")
         return graph
 
@@ -1055,6 +1082,39 @@ class Terrarium:
         ``settings`` are for each creature, which :meth:`settle` gives it: with them
         the recipe does not start any.
         """
+        return await self.arrivals.run(
+            self._apply_recipe(
+                recipe,
+                graph=graph,
+                pwd=pwd,
+                llm=llm,
+                strict=strict,
+                start=start,
+                session=session,
+                creature_builder=creature_builder,
+                created_ids=created_ids,
+                io=io,
+                on_applied=on_applied,
+                settings=settings,
+            )
+        )
+
+    async def _apply_recipe(
+        self,
+        recipe: Any,
+        *,
+        graph: GraphRef | None,
+        pwd: str | None,
+        llm: Any,
+        strict: bool,
+        start: bool,
+        session: "bool | str | Path | SessionStore | None",
+        creature_builder: Any,
+        created_ids: list[str] | None,
+        io: str,
+        on_applied: Callable[[GraphTopology], Awaitable[None]] | None,
+        settings: "_engine_creature_add.CreatureSettings | None",
+    ) -> GraphTopology:
         kwargs = {
             "graph": graph,
             "pwd": pwd if pwd is not None else self._pwd,
@@ -1122,6 +1182,9 @@ class Terrarium:
         c = self._creature(creature)
         was_running = c.is_running
         await c.start()
+        if c.stop_requested and not c.is_running:
+            # It was stopped while it started.
+            return
         if not was_running:
             self._emit(
                 EngineEvent(
@@ -1133,6 +1196,23 @@ class Terrarium:
         # Re-arm Drive reconciliation behind the restoration barrier.
         if self._drive_runtime is not None:
             self._drive_runtime.schedule_reconcile(c)
+
+    async def start_all(self, creatures: Iterable[Creature]) -> None:
+        """Start creatures one after another; one that is removed meanwhile is left out.
+
+        Raises :class:`EndedMeanwhileError` when none of them is there any more.
+        """
+        wanted = list(creatures)
+        for creature in wanted:
+            if creature.creature_id not in self:
+                continue
+            try:
+                await self.start(creature)
+            except EndedMeanwhileError:
+                # Who stops it takes it away in this moment.
+                continue
+        if wanted and all(one.creature_id not in self for one in wanted):
+            raise EndedMeanwhileError("stopped")
 
     async def wake(self, creature: CreatureRef) -> bool:
         """Start ``creature`` unless it is running; True when it was started.
@@ -1146,6 +1226,8 @@ class Terrarium:
         if c.is_running or self._shutting_down:
             return False
         await self.start(c)
+        if c.stop_requested and not c.is_running:
+            raise EndedMeanwhileError("stopped", f"Creature {c.name!r}")
         return True
 
     async def until_restored(self, creature: CreatureRef) -> None:

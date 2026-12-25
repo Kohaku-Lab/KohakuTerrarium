@@ -32,6 +32,8 @@ def connect(server: httpx.Client, args: argparse.Namespace) -> dict[str, Any]:
     steps = app.get("steps_i18n", {}).get(system_language()) or app["steps"]
     for number, step in enumerate(steps, 1):
         _tell(f"{number}. {_plain(step)}")
+    if missed := _missed(app):
+        _tell(missed)
     token = _token(app.get("token_parts") or [])
     body = {"app": app["name"], "token": token, "language": system_language()}
     try:
@@ -72,6 +74,14 @@ def _pairing(name: str, pair: dict[str, str]) -> list[str]:
         start = "Or open this link, and press Start if it is there: {url}"
         lines.append(say(start, url=pair["url"]))
     return lines
+
+
+def _missed(app: dict[str, Any] | None) -> str:
+    """What to know of an app that loses what is written while KT is off."""
+    if app is None or app.get("catches_up", True):
+        return ""
+    lost = "{app} does not keep what you write while KT is off. Write it again once KT runs."
+    return say(lost, app=app["title"])
 
 
 def _token(parts: list[str]) -> str:
@@ -128,6 +138,8 @@ def say_chat(answer: dict[str, Any]) -> str:
         if code := link.get("place_code"):
             more = "For a group: add {name} to it and write there once: @{name} {code}"
             lines.append(f"  {say(more, name=link['name'], code=code)}")
+        if missed := _missed(app):
+            lines.append(f"  {missed}")
         for place in link["places"]:
             where = place["address"]
             if place["where"]:

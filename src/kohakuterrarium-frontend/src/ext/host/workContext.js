@@ -12,7 +12,7 @@ import {
 
 import { acquireScope, releaseScope } from "@/platform/scope/useScope"
 import { subscribeAttention, workForScope } from "@/features/attention/store/attention"
-import { useChatStore } from "@/features/chat/store/chat"
+import { chatStoreOf, loadChatStores } from "@/features/chat/store/chatStores"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { useInstancesStore } from "@/features/shell/store/instances"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
@@ -90,8 +90,8 @@ export function useWorkContext(options = {}, label = "") {
     if (!toValue(enabled)) return null
     if (explicit) return explicit.value?.chat || null
     if (tab.value?.kind !== "attach" || !tab.value.target) return null
-    const chat = useChatStore(tab.value.target)
-    return chat._instanceHostId === hosts.activeHostId &&
+    const chat = chatStoreOf(tab.value.target)
+    return chat?._instanceHostId === hosts.activeHostId &&
       chat._instanceRuntimeScope === getRuntimeScope()
       ? chat
       : null
@@ -162,6 +162,8 @@ function observeTarget(target, enabled) {
         try {
           const instance = await instances.fetchOne(sessionId)
           if (disposed || !instance) return
+          const useChatStore = await loadChatStores()
+          if (disposed) return
           const chat = useChatStore(sessionId)
           chat.initForInstance(instance)
           current.value = { chat, instance }

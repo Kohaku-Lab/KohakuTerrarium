@@ -13,6 +13,7 @@ from kohakuterrarium.session.attach.service import get_attach_state
 from kohakuterrarium.session.errors import NotAttachedError
 from kohakuterrarium.session.migrations import path_for_version
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.events.digest import job_of
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.utils.logging import get_logger
 
@@ -107,7 +108,7 @@ class Session:
             call_id = (
                 getattr(job, "call_id", None)
                 or getattr(job, "job_id", None)
-                or (isinstance(job, dict) and (job.get("call_id") or job.get("job_id")))
+                or (isinstance(job, dict) and job_of(job))
             )
             if call_id:
                 pending.add(str(call_id))
