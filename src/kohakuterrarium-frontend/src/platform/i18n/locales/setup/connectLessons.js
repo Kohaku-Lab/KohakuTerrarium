@@ -54,6 +54,11 @@ export default {
       "Leave it as it is, unless the provider names a kind. Some have one address for OpenAI and another for Anthropic.",
     "connect.own.key":
       "Paste the key from the provider's page. A server of your own often needs none: then press “{send}”.",
+    "connect.program.keep":
+      "KT gets {program} from its maker and installs it on this phone. This takes a few minutes.",
+    "connect.program.keepSignIn": "Now {program} asks for your login.",
+    "connect.program.keepPage":
+      "Open the page, sign in, copy the code from there, and paste it here. KT looks again by itself.",
   },
   "zh-TW": {
     "connect.show": "一步一步帶我做",
@@ -99,6 +104,9 @@ export default {
     "connect.own.api":
       "維持原樣就好，除非供應商有說明是哪一種。有些供應商的 OpenAI 和 Anthropic 網址不同。",
     "connect.own.key": "貼上供應商頁面上的金鑰。自己的伺服器通常不需要：直接按「{send}」。",
+    "connect.program.keep": "KT 會從原廠取得 {program}，裝在這支手機上。需要幾分鐘。",
+    "connect.program.keepSignIn": "接著 {program} 要你登入。",
+    "connect.program.keepPage": "打開頁面登入，複製那裡的代碼，貼回這裡。KT 會自己再找一次。",
   },
   "zh-CN": {
     "connect.show": "一步一步带我做",
@@ -143,6 +151,9 @@ export default {
     "connect.own.api":
       "保持原样就好，除非供应商有说明是哪一种。有些供应商的 OpenAI 和 Anthropic 网址不同。",
     "connect.own.key": "粘贴供应商页面上的密钥。自己的服务器通常不需要：直接按“{send}”。",
+    "connect.program.keep": "KT 会从原厂获取 {program}，装在这部手机上。需要几分钟。",
+    "connect.program.keepSignIn": "接着 {program} 要你登录。",
+    "connect.program.keepPage": "打开页面登录，复制那里的代码，贴回这里。KT 会自己再找一次。",
   },
   ja: {
     "connect.show": "手順を順番に見る",
@@ -199,6 +210,11 @@ export default {
       "プロバイダーが種類を指定していなければ、このままにします。OpenAI 用と Anthropic 用でアドレスが違うプロバイダーもあります。",
     "connect.own.key":
       "プロバイダーのページのキーを貼り付けます。自分のサーバーなら、たいていは不要です。そのまま「{send}」を押します。",
+    "connect.program.keep":
+      "KT が {program} を提供元から取得し、このスマホにインストールします。数分かかります。",
+    "connect.program.keepSignIn": "次に {program} へのサインインです。",
+    "connect.program.keepPage":
+      "ページを開いてサインインし、表示されたコードをコピーしてここに貼り付けてください。そのあと KT が自分で探し直します。",
   },
   ko: {
     "connect.show": "단계별로 보여 주기",
@@ -252,6 +268,11 @@ export default {
       "제공자가 종류를 밝히지 않았다면 그대로 두세요. OpenAI용과 Anthropic용 주소가 다른 곳도 있습니다.",
     "connect.own.key":
       "제공자 페이지의 키를 붙여넣으세요. 내 서버라면 대개 필요 없으니 바로 ‘{send}’ 버튼을 누르세요.",
+    "connect.program.keep":
+      "KT가 {program} 프로그램을 제공사에서 받아 이 휴대폰에 설치합니다. 몇 분 걸립니다.",
+    "connect.program.keepSignIn": "이제 {program} 로그인 차례입니다.",
+    "connect.program.keepPage":
+      "페이지를 열어 로그인하고, 거기 나온 코드를 복사해 여기에 붙여 넣으세요. 그다음 KT가 알아서 다시 찾습니다.",
   },
   de: {
     "connect.show": "Schritt für Schritt zeigen",
@@ -308,5 +329,10 @@ export default {
       "Lass es so, außer der Anbieter nennt eine Art. Manche haben eine Adresse für OpenAI und eine andere für Anthropic.",
     "connect.own.key":
       "Füge den Schlüssel von der Seite des Anbieters ein. Ein eigener Server braucht oft keinen: Drücke dann „{send}“.",
+    "connect.program.keep":
+      "KT holt {program} beim Hersteller und installiert es auf diesem Handy. Das dauert ein paar Minuten.",
+    "connect.program.keepSignIn": "Jetzt fragt {program} nach deiner Anmeldung.",
+    "connect.program.keepPage":
+      "Öffne die Seite, melde dich an, kopiere den Code von dort und füge ihn hier ein. KT sucht dann von selbst noch einmal.",
   },
 }

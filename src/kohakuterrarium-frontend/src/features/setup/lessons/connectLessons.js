@@ -40,11 +40,30 @@ function program(id, name) {
   ]
 }
 
-/** A phone has no such program: its way leads to the KT of a computer. */
+/** This device cannot have the program: its way leads to the KT of a computer. */
 const elsewhere = (id, name) => [
   step(`setup.way:program:${id}`, "program.way", "click", [], { program: name }),
   step("setup.elsewhere", "program.elsewhere", "click", [], { program: name }),
 ]
+
+/** On a phone KT installs the program itself and shows its sign-in. */
+const kept = (id, name) => {
+  const values = { program: name }
+  return [
+    step(`setup.way:program:${id}`, "program.way", "click", [], values),
+    step("setup.keep", "program.keep", "click", ["setup.keep.sign-in", ...STARTED], values),
+    step(
+      "setup.keep.sign-in",
+      "program.keepSignIn",
+      "click",
+      ["setup.sign-in", ...STARTED],
+      values,
+    ),
+    step("setup.sign-in", "program.keepPage", "click", STARTED, values),
+    step(`setup.use:program:${id}`, "program.again", "click", STARTED, values),
+    ...result("done.program", values),
+  ]
+}
 
 const LESSONS = {
   codex: [
@@ -75,11 +94,12 @@ export const LESSON_IDS = Object.keys(LESSONS)
 /** Lead the user through lesson `id`, in the words of `t`; `sources` are the ways on the page. */
 export function showLesson(id, t, sources = []) {
   const [provider] = PROGRAMS[id] || []
-  const away = provider && sources.some((one) => one.elsewhere && one.provider === provider)
+  const source = provider && sources.find((one) => one.provider === provider)
+  const steps = source?.elsewhere ? elsewhere : source?.kept ? kept : null
   const send = t("setup.value.send")
   const said = ({ text, values, ...rest }) => ({
     ...rest,
     text: t(`connect.${text}`, { send, ...values }),
   })
-  return point((away ? elsewhere(...PROGRAMS[id]) : LESSONS[id]).map(said))
+  return point((steps ? steps(...PROGRAMS[id]) : LESSONS[id]).map(said))
 }

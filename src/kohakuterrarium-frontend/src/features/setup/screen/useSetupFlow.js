@@ -142,6 +142,10 @@ export function useSetupFlow({ again = false } = {}) {
 
   function act(action, value) {
     if (action === "other_way") return attemptOver()
+    if (action === "sign_in_here") {
+      attemptOver()
+      return search()
+    }
     if (action === "demo") return tutorial({ demo: true })
     if (action === "open_settings_file") return openSettingsSection("storage")
     return attempt.run(changed(attempt.request.value, action, value))

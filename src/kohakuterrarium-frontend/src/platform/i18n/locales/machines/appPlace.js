@@ -8,7 +8,7 @@ export default {
       "KT runs on the computer, and this phone is its screen: with the files and programs there, Claude Code and Antigravity too.",
     "appPlace.phone": "Run on this phone",
     "appPlace.phone.detail":
-      "KT and the creatures run in this app, and their files lie on the phone. There is no Git here, no program of a computer, and no browser for creatures.",
+      "KT and the creatures run in this app, and their files lie on the phone. Claude Code and Antigravity can be installed here too. There are no other programs of a computer, and no browser for creatures.",
     "appPlace.here": "Runs on this phone",
     "appPlace.at": "Runs on {name}",
     "appPlace.thisPhone": "This phone",
@@ -51,7 +51,7 @@ export default {
       "KT 在電腦上執行，這支手機是它的畫面。用的是電腦的檔案和程式，包括 Claude Code 和 Antigravity。",
     "appPlace.phone": "在這支手機上執行",
     "appPlace.phone.detail":
-      "KT 和生物都在這個 App 裡執行，檔案放在手機上。這裡沒有 Git，也沒有電腦的程式，生物也沒有瀏覽器可以用。",
+      "KT 和生物都在這個 App 裡執行，檔案放在手機上。Claude Code 和 Antigravity 也能裝在這裡。沒有電腦上的其他程式，生物也沒有瀏覽器可以用。",
     "appPlace.here": "在這支手機上執行",
     "appPlace.at": "在 {name} 上執行",
     "appPlace.thisPhone": "這支手機",
@@ -91,7 +91,7 @@ export default {
       "KT 在电脑上运行，这部手机是它的屏幕。用的是电脑的文件和程序，包括 Claude Code 和 Antigravity。",
     "appPlace.phone": "在这部手机上运行",
     "appPlace.phone.detail":
-      "KT 和生物都在这个 App 里运行，文件放在手机上。这里没有 Git，也没有电脑的程序，生物也没有浏览器可用。",
+      "KT 和生物都在这个 App 里运行，文件放在手机上。Claude Code 和 Antigravity 也能装在这里。没有电脑上的其他程序，生物也没有浏览器可用。",
     "appPlace.here": "在这部手机上运行",
     "appPlace.at": "在 {name} 上运行",
     "appPlace.thisPhone": "这部手机",
@@ -131,7 +131,7 @@ export default {
       "KT はコンピューターで動き、このスマホはその画面になります。使うのはコンピューターのファイルとプログラムで、Claude Code や Antigravity も含みます。",
     "appPlace.phone": "このスマホで動かす",
     "appPlace.phone.detail":
-      "KT もクリーチャーもこのアプリの中で動き、ファイルはスマホに置かれます。ここには Git もコンピューターのプログラムもなく、クリーチャーが使うブラウザーもありません。",
+      "KT もクリーチャーもこのアプリの中で動き、ファイルはスマホに置かれます。Claude Code と Antigravity はここにもインストールできます。コンピューターのほかのプログラムや、クリーチャーが使うブラウザーはありません。",
     "appPlace.here": "このスマホで動作中",
     "appPlace.at": "{name} で動作中",
     "appPlace.thisPhone": "このスマホ",
@@ -175,7 +175,7 @@ export default {
       "KT는 컴퓨터에서 실행되고 이 휴대폰은 화면이 됩니다. 컴퓨터의 파일과 프로그램을 쓰며, Claude Code와 Antigravity도 포함됩니다.",
     "appPlace.phone": "이 휴대폰에서 실행",
     "appPlace.phone.detail":
-      "KT와 크리처가 이 앱 안에서 실행되고 파일은 휴대폰에 있습니다. 여기에는 Git도, 컴퓨터 프로그램도, 크리처가 쓸 브라우저도 없습니다.",
+      "KT와 크리처가 이 앱 안에서 실행되고 파일은 휴대폰에 있습니다. Claude Code와 Antigravity는 여기에도 설치할 수 있습니다. 컴퓨터의 다른 프로그램과 크리처가 쓸 브라우저는 없습니다.",
     "appPlace.here": "이 휴대폰에서 실행 중",
     "appPlace.at": "{name}에서 실행 중",
     "appPlace.thisPhone": "이 휴대폰",
@@ -218,7 +218,7 @@ export default {
       "KT läuft auf dem Computer, und dieses Handy ist sein Bildschirm: mit den Dateien und Programmen dort, auch Claude Code und Antigravity.",
     "appPlace.phone": "Auf diesem Handy ausführen",
     "appPlace.phone.detail":
-      "KT und die Kreaturen laufen in dieser App, ihre Dateien liegen auf dem Handy. Hier gibt es kein Git, keine Programme eines Computers und keinen Browser für Kreaturen.",
+      "KT und die Kreaturen laufen in dieser App, ihre Dateien liegen auf dem Handy. Claude Code und Antigravity lassen sich auch hier installieren. Andere Programme eines Computers und einen Browser für Kreaturen gibt es hier nicht.",
     "appPlace.here": "Läuft auf diesem Handy",
     "appPlace.at": "Läuft auf {name}",
     "appPlace.thisPhone": "Dieses Handy",
