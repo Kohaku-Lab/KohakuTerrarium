@@ -252,9 +252,8 @@ tools:
       backend: duckduckgo
   # Expose a universal trigger as a setup tool: the LLM can install it
   # at runtime by calling this tool name. The framework wraps the trigger
-  # class with `CallableTriggerTool`; the short description is prefixed
-  # with "**Trigger**: " so the LLM knows it's installing a long-lived
-  # side-effect rather than running an immediate action.
+  # class with `CallableTriggerTool`. Each time it fires the creature gets a
+  # message `[Trigger <id> fired]`, until it calls `delete_trigger` with that id.
   - { name: add_timer, type: trigger }
   - { name: watch_channel, type: trigger }
   - { name: add_schedule, type: trigger }
@@ -301,7 +300,7 @@ triggers:
 ```
 
 Built-in types: `timer`, `schedule` (by the clock, for example
-`daily_at: "09:00"`), `context`, `channel`, `custom`, `package`. A creature that shall
+`daily_at: "09:00"`, and `days: [mon, thu]` or `days: [5, last]` for certain days only), `context`, `channel`, `custom`, `package`. A creature that shall
 set its own times gets the `add_schedule` tool (see [Tools and sub-agents](#tools-and-sub-agents)). Module docs:
 [concepts/modules/trigger](../concepts/modules/trigger.md).
 

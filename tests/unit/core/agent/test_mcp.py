@@ -138,6 +138,9 @@ class _Registry:
     def list_tools(self):
         return list(self._names)
 
+    def list_subagents(self):
+        return []
+
     def get_tool(self, name):
         return None
 

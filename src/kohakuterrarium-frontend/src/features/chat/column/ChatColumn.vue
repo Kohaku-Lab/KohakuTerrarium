@@ -72,7 +72,7 @@ import TurnNotices from "@/features/session/chat/TurnNotices.vue"
 import { useConversation } from "@/features/chat/column/useConversation"
 import { AFTER_REFUSAL } from "@/features/chat/message/row/refusal"
 import ChatTranscript from "@/features/chat/column/ChatTranscript.vue"
-import { perMessage } from "@/features/chat/transcript/places"
+import { perMessage, placesIn } from "@/features/chat/transcript/places"
 import ConversationError from "@/features/chat/column/ConversationError.vue"
 import JumpToLatest from "@/features/chat/column/JumpToLatest.vue"
 import { addReference } from "@/features/canvas/pointing/fileReference"
@@ -87,6 +87,7 @@ import { composerFiles } from "@/features/session/model/composerFiles"
 import { useFileDropHint } from "@/features/session/chat/useFileDropHint"
 import { carriesFile, droppedFile, handedOverAs } from "@/features/session/model/files/reference/fileDrag"
 import { useSpokenChat } from "@/features/session/chat/useSpokenChat"
+import { useQuiet } from "@/features/chat/column/useQuiet"
 import { SenderFiles, fileScope, provideConversationFiles, withSenderFiles } from "@/features/session/model/files/conversationFiles"
 import { keptTurns } from "@/features/session/model/changes/changesOf"
 import { provideChanges } from "@/features/session/model/changes/provideChanges"
@@ -200,6 +201,10 @@ const outage = useOutage(
 // Nothing is known of the work while the server does not answer.
 const answerWaits = computed(() => Object.values(chat.answersOut || {}).some((answer) => !answer.ended && answer.tab === tabKey.value))
 const showProcessing = computed(() => !serverSilent.value && !answerWaits.value && (!!outage.line.value || !!room.workingLine.value || !!recovery.value || (!waitingBelow.value.length && (runningJobs.value > 0 || streaming.value))))
+const quiet = useQuiet(
+  () => streaming.value,
+  () => viewport.tailSignature.value,
+)
 const processingLabel = computed(() => {
   if (room.channel.value) return room.workingLine.value
   if (outage.line.value) return outage.line.value
@@ -209,6 +214,7 @@ const processingLabel = computed(() => {
   const writing = toolArgsProgressLabel(toolArgs.value, it)
   if (writing) return writing
   if (streaming.value && n) return it("chat.processingStreamingBg", { n })
+  if (streaming.value && quiet.value) return it("chat.processingStreamingFor", { n: quiet.value })
   if (streaming.value) return it("chat.processingStreaming")
   if (n) return it("chat.processingWaitingBg", { n })
   return it("chat.processing")
@@ -281,10 +287,11 @@ provide(
 )
 provide(AFTER_REFUSAL, { model: () => openModel(ctx, tabKey.value), compact: () => composer.compact() })
 
+const placeOf = placesIn(viewport.messages)
 const turnAt = keptTurns()
 const turnEndedBy = perMessage((message) => {
   const messages = viewport.messages.value
-  const at = viewport.placeOf(message)
+  const at = placeOf(message)
   return endsTurn(messages, at, viewport.processing.value) ? turnAt(messages, at) : null
 })
 

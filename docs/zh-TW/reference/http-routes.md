@@ -59,7 +59,7 @@ tags:
 | `DELETE /api/sessions/topology/{session_id}/channels/{channel}` | Remove a shared channel, unwiring every member; the graph may split. |  |
 | `GET /api/sessions/topology/{session_id}/channels/{channel}` | Return one shared channel or distinguish missing sessions and channels. |  |
 | `PATCH /api/sessions/topology/{session_id}/channels/{channel}` | Change a shared channel's description, or close or open it. | `{description, closed}` |
-| `POST /api/sessions/topology/{session_id}/channels/{channel}/rename` | Rename a shared channel in a local live session. | `{name*}` |
+| `POST /api/sessions/topology/{session_id}/channels/{channel}/rename` | Rename a shared channel of a running session, on every machine that has it. | `{name*}` |
 | `POST /api/sessions/topology/{session_id}/channels/{channel}/send` | Send a message to a channel of the session, wherever it runs. | `{content*, sender, reply_to, message_id}` |
 | `POST /api/sessions/topology/{session_id}/connect` | Connect two creatures through a channel, merging graphs when possible. | `{sender*, receiver*, channel, channel_type}` |
 | `DELETE /api/sessions/topology/{session_id}/creatures/{creature_id}/wire` | Remove a listen / send edge for a creature on an existing channel. | `{channel*, direction*, enabled}` |
@@ -207,6 +207,7 @@ tags:
 | `GET /api/sessions/{session_name}/export` | Stream a session transcript in `md`, `html`, or `jsonl`. | `?format, agent` |
 | `GET /api/sessions/{session_name}/file` | The session as one file, also while it runs; a damaged one as it is. | `?whole` |
 | `POST /api/sessions/{session_name}/fork` | Fork a session at `at_event_id`, or after `at_turn`, into a new store. | `{at_event_id, at_turn, agent, branch, mutate, name}` |
+| `POST /api/sessions/{session_name}/give` | Copy the session as it is now into the history of the person `to`. | `{to*}` |
 | `GET /api/sessions/{session_name}/history` | Return session metadata and available read-only history targets. |  |
 | `GET /api/sessions/{session_name}/history/{target}` | Return one bounded history page for an agent, root, or channel target. | `?paged, stream, limit, before, after, history_id, shared_paths, around` |
 | `GET /api/sessions/{session_name}/history/{target}/detail` | Retrieve the full value for a saved or live-store history preview. | `?stream*, ref*, history_id*` |
@@ -345,6 +346,7 @@ tags:
 | `GET /api/catalog/creatures` |  |  |
 | `POST /api/catalog/creatures` |  | `{name*, base_config, description, starter, purpose, model, fork_from}` |
 | `GET /api/catalog/creatures-scan` | Discover configurations for the selected execution node. | `?on_node` |
+| `GET /api/catalog/creatures-scan/before-start` | The description of a creature or recipe, and when it would first wake by itself. | `?path*` |
 | `DELETE /api/catalog/creatures/{name}` |  | `?confirm` |
 | `GET /api/catalog/creatures/{name}` |  |  |
 | `PUT /api/catalog/creatures/{name}` |  | `{config, prompts, removed}` |
@@ -538,15 +540,18 @@ tags:
 | `POST /api/auth/admin/rotate-host-token` | Rotate the host token and require it on every subsequent request. |  |
 | `GET /api/auth/admin/token-status` | Return enabled flags and short token tails without exposing full secrets. |  |
 | `GET /api/auth/capabilities` | Advertise non-secret authentication requirements before login. |  |
+| `PUT /api/auth/contact` | Set the line that the login page and refusals show; anybody can read it. | `{contact}` |
 | `POST /api/auth/first-admin` | Create the first administrator and start a session; 404 once there is one. | `{username*, password*, client_kind}` |
 | `GET /api/auth/host` | Name this host to a caller with its token, and tell what the logins sent are worth. |  |
 | `GET /api/auth/invitations` |  |  |
 | `POST /api/auth/invitations` |  | `{role, kind, folders, expires_in_hours}` |
 | `DELETE /api/auth/invitations/{invite_id}` |  |  |
 | `POST /api/auth/login` | Verify credentials and start a session. | `{username*, password*, client_kind}` |
-| `POST /api/auth/logout` | Delete the current session and clear the cookie idempotently. |  |
+| `GET /api/auth/logins` | Where the account is logged in, and its API tokens, the last used first. |  |
+| `DELETE /api/auth/logins/{login_id}` | End one of them, also what it has open. |  |
+| `POST /api/auth/logout` | End the login that asks, also what it has open, and clear the cookie. |  |
 | `GET /api/auth/me` | The signed-in user; a browser's cookie then lasts as long as its session. |  |
-| `POST /api/auth/me/password` |  | `{current_password*, new_password*}` |
+| `POST /api/auth/me/password` | Set a new password, which ends every other login with a browser. | `{current_password*, new_password*}` |
 | `POST /api/auth/register` | Create an account under registration policy and start its first session. | `{username*, password*, invitation_token, client_kind}` |
 | `POST /api/auth/socket-ticket` | A ticket that opens the WebSocket at `path` once, with the caller's rights. | `{path*}` |
 | `GET /api/auth/tokens` |  |  |
@@ -576,6 +581,10 @@ tags:
 | `POST /api/remote-access/close` | Close the tunnel and the entrance; every device is cut off. |  |
 | `POST /api/remote-access/code` | Show a code for one more device. |  |
 | `DELETE /api/remote-access/devices/{device_id}` | Forget a device and end what it has open. |  |
+| `GET /api/remote-access/mine` | The open address, the caller's code and waiting phone, and their phones. | `?page` |
+| `POST /api/remote-access/mine/code` | Show the caller a code for one phone of theirs; 409 while no address is open. | `{page}` |
+| `DELETE /api/remote-access/mine/devices/{device_id}` | Forget a phone of the caller and end what it has open. |  |
+| `POST /api/remote-access/mine/requests/{request_id}` | Allow or refuse the phone that brought the caller's code. | `{allow*}` |
 | `POST /api/remote-access/open` | Start opening one way; the status tells how it goes. | `{way*}` |
 | `POST /api/remote-access/pages/code` | Show a code that lets one page of another website in. | `{page, here}` |
 | `POST /api/remote-access/public` | Let requests from the internet in without a login of KT, or refuse them again. | `{allow*}` |
@@ -689,6 +698,7 @@ tags:
 |---|---|---|
 | `GET /api/configs/commands` | List builtin slash commands with aliases and access layers. |  |
 | `GET /api/configs/creatures` | Discover configurations for the selected execution node. | `?on_node` |
+| `GET /api/configs/creatures/before-start` | The description of a creature or recipe, and when it would first wake by itself. | `?path*` |
 | `GET /api/configs/models` | Load profile availability without blocking the event loop on config reads. |  |
 | `GET /api/configs/server-info` | Return server environment info (cwd, platform, etc.). | `?on_node` |
 | `GET /api/configs/server-info/diagnostics` | Return a paste-ready snapshot of runtime, paths, and daemon state. |  |
@@ -768,6 +778,7 @@ tags:
 | `POST /api/studio/modules/{kind}/{name}/unplug` | Remove the module from the named workspace creatures. | `{creatures*}` |
 | `POST /api/studio/modules/{kind}/{name}/view` | Unsaved edits as source and as form: what a save would write, not written. | `{mode, form, execute_body, raw_source}` |
 | `GET /api/studio/modules/{kind}/{name}/wiring` | How a creature config loads this module, and which creatures do. |  |
+| `GET /api/studio/raise/creatures` | Which creatures wait for the user (`asks`) or are at work (`busy`). |  |
 | `POST /api/studio/raise/creatures` | Make an empty creature under a name that is free, for the keeper to fill. |  |
 | `GET /api/studio/raise/creatures/{name}` | Both conversations of a creature; `moved_to` alone when it has another name. |  |
 | `GET /api/studio/raise/creatures/{name}/before` | The creature as it was when the user last asked the keeper for something. |  |
@@ -799,6 +810,7 @@ tags:
 | `GET /api/pearls` | The newest version of each pearl, those changed last first. | `?search, title_only, kind, project, limit, offset, refresh` |
 | `DELETE /api/pearls/{session_name}/{creature}/{pearl_id}` | Delete a pearl with every version, by the names its row in the list has. |  |
 | `GET /api/pearls/{session_name}/{creature}/{pearl_id}` | One pearl with its versions, by the names of its row; nothing is started for it. |  |
+| `POST /api/pearls/{session_name}/{creature}/{pearl_id}/give` | Copy the newest version, with what a page keeps, to the pearls of the person `to`. | `{to*}` |
 | `POST /api/pearls/{session_name}/{creature}/{pearl_id}/messages` | Send a page's message to its creature, which has to run; returns the `status`. | `{name*, data, origin}` |
 | `POST /api/pearls/{session_name}/{creature}/{pearl_id}/state` | Merge `state` into what a page keeps, whether the session runs or not. | `{state*}` |
 | `POST /api/pearls/{session_name}/{creature}/{pearl_id}/versions` | Append the user's own version, whether the session runs or not. | `{based_on*, content, title}` |

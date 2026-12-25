@@ -152,3 +152,16 @@ def test_the_whole_catalog(place):
     assert rows["shorty"].as_registry_dict()["tools"] == ["bash"]
     assert rows["other"].description == "From the file."
     assert rows["two"].as_registry_dict()["creatures"] == ["a", "b"]
+
+
+def test_a_creature_is_listed_with_what_its_base_gives_it(place):
+    _write(
+        place / "creatures" / "elder", "name: elder\nmodel: m\ntools: [{name: read}]\n"
+    )
+    _write(
+        place / "creatures" / "young",
+        "name: young\ndescription: Writes.\nbase_config: ../elder\ntools: [{name: write}]\n",
+    )
+    [young] = [one for one in scan.scan_catalog() if one.name == "young"]
+    assert (young.description, young.model) == ("Writes.", "m")
+    assert set(young.tools) == {"read", "write"}

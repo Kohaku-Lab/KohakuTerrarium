@@ -5,7 +5,13 @@ import json
 import pytest
 
 from kohakuterrarium.core.conversation.elide import TOOL_FEEDBACK_KIND
-from kohakuterrarium.core.jobs.job import JobState, JobStatus, JobStore, JobType
+from kohakuterrarium.core.jobs.job import (
+    JobState,
+    JobStatus,
+    JobStore,
+    JobType,
+    still_running,
+)
 from kohakuterrarium.studio.persistence.session_index.exchange import (
     EMPTY_EXCHANGE,
     flatten_text,
@@ -131,7 +137,7 @@ def test_a_prompt_is_shown_without_the_running_jobs_listed_before_it():
     jobs.register(
         JobStatus("bash_1", JobType.TOOL, "bash", state=JobState.RUNNING, preview="x")
     )
-    listed = jobs.format_context()
+    listed = still_running(jobs.under_way())
     messages = [_user(f"{listed}\n\nquestion two"), _assistant("Yes.")]
     assert latest_exchange(messages)["last_user"] == "question two"
     parts = [{"type": "text", "text": listed}, {"type": "text", "text": "and this"}]

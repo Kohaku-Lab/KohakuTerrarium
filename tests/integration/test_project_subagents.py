@@ -129,7 +129,7 @@ async def test_a_project_brings_its_sub_agents(tmp_path: Path):
             ScriptEntry("ok"),
         ]
         await keeper.agent.run("let it write")
-        assert "'writer' is turned off" in _last(llm)
+        assert "turned 'writer' off" in _last(llm)
         assert (await service.toggle_module("keeper", "subagent", "writer", True))[
             "enabled"
         ]

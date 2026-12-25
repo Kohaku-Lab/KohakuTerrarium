@@ -63,11 +63,7 @@ _VERIFIER_MODES = frozenset({"none", "actor", "extension", "two_party"})
 # Compatibility treats a missing marker differently from an explicit null value.
 _MISSING = object()
 
-_GENERIC_PROMPT = (
-    "Generic drives carry an opaque instruction spec. Pursue the instruction, "
-    "report material progress with evidence, and propose completion or failure "
-    "for verification rather than asserting a terminal outcome yourself."
-)
+_GENERIC_PROMPT = "Its spec is an instruction: do what it says."
 
 
 @dataclass(frozen=True)

@@ -29,6 +29,16 @@ in the list of what runs which node brings a session back (only in `required` mo
 row, longer each time up to a minute. It counts by name, whether the account exists or
 not, in memory; the 401 and the 429 of `POST /login` carry `wait_seconds`.
 
+`logins.py` knows where an account is logged in: browsers (rows of `sessions.py`), programs
+(a login of the kind `api`, which has a token and a cookie session of its own) and the API
+tokens the user made. A new password ends the other browsers with their sockets and leaves
+programs and tokens, which the answer lists; `login_routes.py` has the routes. `contact` in
+`config.py` is the one line that says whom to ask, public and written by an administrator
+(`contact_routes.py`). `host_paths.py` gives each account a Studio project of its own; the
+one of the first administrator is the project of the server. How a copy of a session or a
+Pearl goes to another person: `api/receiver.py` finds the folder of a user name, and
+`studio/persistence/giving.py` and `studio/sessions/pearls/giving.py` write the copy there.
+
 `public_requests.py` refuses requests from the internet while neither a host token nor
 required accounts are set (`refuse_public_without_login`). `entrance_mark.py` names the
 paired device of a request that came through the entrance of `api/remote_access`; such a

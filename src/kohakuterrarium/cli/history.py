@@ -8,10 +8,11 @@ module is strictly the rich-CLI presentation layer.
 
 import argparse
 import sys
+import time
 
 from kohakuterrarium.builtins.command_words.turn_error import said_service_error
 from kohakuterrarium.cli.session_file import resolve_session
-from kohakuterrarium.cli.words import say
+from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.session.search.beside import history_beside
 from kohakuterrarium.session.search.embedding import (
     BaseEmbedder,
@@ -31,10 +32,28 @@ from kohakuterrarium.session.store.lifecycle.version import (
 )
 from kohakuterrarium.studio.sessions.search.build import build_index
 from kohakuterrarium.utils.console import is_terminal
-from kohakuterrarium.utils.counted import counted
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+
+def _tell_unknown(query: str) -> None:
+    unknown = "No session fits '{query}'. All of them: {command}"
+    print(say(unknown, query=query, command="kt resume"))
+
+
+def _age(ts: float) -> str:
+    """How long ago ``ts`` was, or nothing when it is not known."""
+    if ts <= 0:
+        return ""
+    minutes = int((time.time() - ts) / 60)
+    if minutes < 1:
+        return say("just now")
+    if minutes < 60:
+        return say("{count} min ago", count=minutes)
+    if minutes < 48 * 60:
+        return say("{count} h ago", count=minutes // 60)
+    return say("{count} days ago", count=minutes // (24 * 60))
 
 
 def embedding_cli(
@@ -46,7 +65,7 @@ def embedding_cli(
     """Build embeddings for a session (offline)."""
     path = resolve_session(session_query)
     if path is None:
-        print(f"Session not found: {session_query}")
+        _tell_unknown(session_query)
         return 1
 
     try:
@@ -60,29 +79,25 @@ def embedding_cli(
         print(say("Error: {error}", error=said_service_error(str(e))))
         return 1
 
-    print(f"Session: {path.name}")
-    print(f"Creatures: {', '.join(result['agents'])}")
+    print(say("Session: {name}", name=path.name))
+    print(say("Creatures: {names}", names=", ".join(result["agents"])))
     # Report the resolved provider because automatic selection may change it.
-    print(
-        f"Embedding: {result.get('provider', provider)}"
-        + (f" ({model})" if model else "")
-    )
+    made_with = result.get("provider", provider) + (f" ({model})" if model else "")
+    print(say("Embeddings made with: {name}", name=made_with))
     print()
 
     for agent_name, info in result["indexed_per_agent"].items():
         if info["events"] == 0:
-            print(f"  {agent_name}: no events")
+            print(f"  {say('{name}: nothing to index', name=agent_name)}")
         else:
-            print(
-                f"  {agent_name}: {counted(info['blocks'], 'block')} indexed ({counted(info['events'], 'event')})"
-            )
+            passages = "{name}: passages in the index: {count}, from {events} events"
+            values = {"count": info["blocks"], "events": info["events"]}
+            print(f"  {say(passages, name=agent_name, **values)}")
 
     stats = result["stats"] or {}
-    print(
-        f"\nDone. FTS: {stats.get('fts_blocks', 0)} blocks, "
-        f"Vector: {stats.get('vec_blocks', 0)} blocks "
-        f"({stats.get('dimensions', 0)}d)"
-    )
+    done = "Done. Passages to find by words: {words}, by meaning: {meaning}"
+    words, meaning = stats.get("fts_blocks", 0), stats.get("vec_blocks", 0)
+    print(f"\n{say(done, words=words, meaning=meaning)}")
     return 0
 
 
@@ -102,55 +117,58 @@ def rebuild_index_cli(
     """
     path = resolve_session(session_query)
     if path is None:
-        print(f"Session not found: {session_query}")
+        _tell_unknown(session_query)
         return 1
     try:
         current = inspect_index(path)
-        print(f"Session: {path.name}")
-        print(f"Existing FTS: {current.fts_rows} indexed blocks")
-        if current.vector_rows:
-            print(
-                "Existing vectors: "
-                + ", ".join(
-                    f"{count} blocks ({dims}d)" for dims, count in current.vector_rows
-                )
-            )
-        else:
-            print("Existing vectors: none")
+        print(say("Session: {name}", name=path.name))
+        now = "In the index now, to find by words: {count}"
+        print(say(now, count=current.fts_rows))
+        counts = ", ".join(
+            say("{count} ({dimensions} dimensions)", count=count, dimensions=dims)
+            for dims, count in current.vector_rows
+        )
+        print(say("To find by meaning: {counts}", counts=counts or say("none")))
         print(
-            "Plan: build the Search index of all creatures again, beside the "
-            "Session, and compact the file."
+            say(
+                "The search index of all creatures is built again, beside the session, "
+                "and the file is made smaller."
+            )
         )
         if detect_format_version(path) < FORMAT_VERSION:
             print(
-                "This file is of an older format: it stays as it is, and the "
-                "Session goes on in a new file beside it."
+                say(
+                    "This file is of an older format: it stays as it is, and the "
+                    "session goes on in a new file beside it."
+                )
             )
-        print("Source history will remain unchanged; the database is backed up.")
+        print(say("The conversation does not change, and the file is backed up."))
+        choose = (
+            "It can also be searched by meaning. Say what becomes of that: --vectors "
+            "rebuild makes it anew (a paid model may cost something), --vectors drop "
+            "leaves it out."
+        )
         if dry_run:
             if current.vectors_present and vectors == "auto":
-                print("Action required: choose --vectors rebuild or --vectors drop.")
+                print(say(choose))
             return 0
 
         if vectors == "auto" and current.vectors_present:
             if not is_terminal(sys.stdin):
-                print(
-                    "Existing semantic index requires a choice: "
-                    "--vectors rebuild (may incur model/API cost), or "
-                    "--vectors drop (disables old semantic index)."
-                )
+                print(say(choose))
                 return 1
-            print(
-                "Existing vectors need re-embedding for the current index "
-                "format; old vectors will not be reused without proof."
+            choice = input(
+                say(
+                    "Search by meaning: build it again [r], leave it out [d], stop "
+                    "[Enter]? "
+                )
             )
-            choice = input("Rebuild vectors [r], drop old vectors [d], abort [Enter]? ")
             if choice.strip().lower() in ("r", "rebuild"):
                 vectors = "rebuild"
             elif choice.strip().lower() in ("d", "drop"):
                 vectors = "drop"
             else:
-                print("Cancelled without modifying the Session.")
+                print(say("Cancelled. The session was not changed."))
                 return 1
 
         result = rebuild_history_index(
@@ -160,27 +178,40 @@ def rebuild_index_cli(
             model=model,
             dimensions=dimensions,
         )
+        built = (
+            "Built from {events} events across {creatures} creatures. To find by words: "
+            "{words}, by meaning: {meaning}"
+        )
         print(
-            f"Rebuilt {result.fts_rows} FTS and {result.vector_rows} vector blocks "
-            f"from {counted(result.events, 'event')} across {counted(len(result.agents), 'creature')}."
+            say(
+                built,
+                events=result.events,
+                creatures=len(result.agents),
+                words=result.fts_rows,
+                meaning=result.vector_rows,
+            )
         )
         if result.vector_policy == "drop":
-            print("Old vector index explicitly disabled; re-embed later to restore it.")
+            again = "It cannot be searched by meaning now. To have that back: {command}"
+            print(say(again, command=f"kt history index {result.path.stem}"))
         if result.converted_from:
-            print(
-                f"The Session goes on in {result.path}. The older file "
-                f"{result.converted_from.name} beside it was not changed; "
-                "2.x can still open it."
+            goes_on = (
+                "The session goes on in {path}. The older file {name} beside it was not "
+                "changed; KT 2 can still open it."
             )
-        print(f"Database backup: {result.backup}")
-        print("Done. Search and Anchor metadata now use the current index format.")
+            older = result.converted_from.name
+            print(say(goes_on, path=result.path, name=older))
+        print(say("Backup: {path}", path=result.backup))
         return 0
     except Exception as exc:
         # Report provider and index maintenance failures with retry guidance.
-        print(f"Rebuild refused or incomplete: {said_service_error(str(exc))}")
+        why = said_service_error(str(exc))
+        print(say("The index was not built: {reason}", reason=why))
         print(
-            "Check that the Session is closed and the embedding provider is "
-            "available, then retry. Any existing backup is left intact."
+            say(
+                "Close the session wherever it is open, see that the embedding model "
+                "can be reached, then try again. A backup that was made stays."
+            )
         )
         return 1
 
@@ -209,7 +240,7 @@ def search_cli(
     """Search a session's history."""
     path = resolve_session(session_query)
     if path is None:
-        print(f"Session not found: {session_query}")
+        _tell_unknown(session_query)
         return 1
 
     # Read-only: searching does not change when the session was last active.
@@ -221,10 +252,12 @@ def search_cli(
         history = history_beside(path, store)
         if mode != "fts" and not history.has_vectors:
             if mode != "auto":
-                print(
-                    "No vector index found. Run 'kt embedding' first, "
-                    "or use --mode fts"
+                missing = (
+                    "It cannot be searched by meaning yet. Prepare that with {command}, "
+                    "or search by words with {words}"
                 )
+                command = f"kt embedding {path.stem}"
+                print(say(missing, command=command, words="--mode fts"))
             if mode == "semantic":
                 return 1
             mode = "fts"
@@ -236,19 +269,21 @@ def search_cli(
 
         results = history.search(query, mode=mode, k=k, wanted=wanted)
         if results.warning:
-            print(f"Warning: {results.warning}")
+            print(say("Warning: {text}", text=results.warning))
 
         if not results:
-            print("No results found.")
+            print(say("Nothing was found."))
             return 0
 
-        print(f"Found {len(results)} result(s) for: {query}")
-        print(f"Mode: {mode}")
+        found = say('Found for "{query}": {count}', query=query, count=len(results))
+        how = {"fts": "(by words)", "semantic": "(by meaning)"}
+        print(found, say(how.get(mode, "(by words and by meaning)")))
         print()
 
         for i, r in enumerate(results, 1):
-            age = r.age_str
-            header = f"#{i}  [round {r.round_num}]  {r.block_type}"
+            age = _age(r.ts)
+            number = say("round {number}", number=r.round_num)
+            header = f"#{i}  [{number}]  {r.block_type}"
             if r.tool_name:
                 header += f":{r.tool_name}"
             if r.agent:
@@ -265,7 +300,7 @@ def search_cli(
 
         return 0
     except Exception as e:
-        print(f"Error: {e}")
+        print(say("Error: {error}", error=reason(e)))
         return 1
     finally:
         if history is not None:

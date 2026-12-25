@@ -30,9 +30,9 @@ FULL_PAGE_PART = (
     "is a version."
 )
 WITH_INLINE_LINE = (
-    "When inline UI is not enough, use `canvas`: a full page, an app you "
-    "will change later, or results the user sends back. A small custom visual "
-    "stays inline as `html`."
+    "When inline UI is not enough, make a page too: an app you will change later, "
+    "or one that sends you what the user did. A small custom visual stays inline "
+    "as `html`."
 )
 
 # The tools whose result may be a drawing that only a file shows.

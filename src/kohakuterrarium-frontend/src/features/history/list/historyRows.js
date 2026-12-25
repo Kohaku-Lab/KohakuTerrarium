@@ -179,6 +179,8 @@ export function historyRow(session) {
     // The machine whose own part this is, when the session went on on another one.
     keptFrom: session?.kept_from || "",
     startedBy: session?.started_by || "",
+    // Who gave this copy, on a server with accounts.
+    givenBy: session?.given?.by || "",
     forkedFrom: session?.parent_session_id || "",
     forks: session?.forked_children?.length || 0,
     migratedFrom: session?.migrated_from_version || 0,
