@@ -135,7 +135,7 @@ Needs a computer with KT in the same Wi-Fi.
 
 | Do | You must see |
 |---|---|
-| On the first page, tap the line "Runs on this phone" and choose **Connect to my computer**; scan the code of the computer in the app | Android asks once for the camera; the page of the computer with a number, and after the computer allowed it "Runs on" with its name |
+| On the first page, tap the line "Runs on this phone" and choose **Connect to my computer**; the camera opens by itself: hold the code of the computer in its frame | Android asks once for the camera; the page of the computer with a number, and after the computer allowed it "Runs on" with its name |
 | Swipe KT away and open it again | The page of the computer, without a code; no notification of a host on the phone |
 | End KT on the computer, open the app again | The name of the computer "does not answer", with a way to the phone; once KT runs on the computer again, its page comes by itself |
 | Tap the line, choose **This phone**, and go back the same way | Each time the sessions of that place |
