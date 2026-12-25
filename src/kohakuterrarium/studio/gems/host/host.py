@@ -17,7 +17,7 @@ from kohakuterrarium.studio.gems.host.gem import LivingGem
 from kohakuterrarium.studio.gems.record.folder import (
     GemFolder,
 )
-from kohakuterrarium.studio.gems.record.model import Gem, GemState
+from kohakuterrarium.studio.gems.record.model import Gem, GemState, keeper_of
 from kohakuterrarium.studio.gems.record.refusals import (
     ELSEWHERE,
     NEEDS_NAME,
@@ -30,6 +30,7 @@ from kohakuterrarium.studio.gems.saved import gems_folder, saved_gems
 from kohakuterrarium.studio.manage import letters
 from kohakuterrarium.studio.manage.caller import Reach
 from kohakuterrarium.studio.manage.catalog import projects
+from kohakuterrarium.studio.sessions.live.tracking import keep, release
 from kohakuterrarium.utils.clock import Clock
 from kohakuterrarium.utils.file.lock import FileLockBusy
 from kohakuterrarium.utils.gitview.process import GitViewError
@@ -80,7 +81,11 @@ class GemHost:
     async def tend(self) -> None:
         """Let every saved Gem live that does not live yet."""
         async with self._lock:
-            for path in await asyncio.to_thread(self._saved):
+            saved = await asyncio.to_thread(self._saved)
+            for gem in self._elsewhere.values():
+                release(gem.state.session_path)
+            self._elsewhere = {}
+            for path in saved:
                 if path not in {gem.folder.path for gem in self._living.values()}:
                     self._wake_up(path)
 
@@ -107,8 +112,15 @@ class GemHost:
             folder.lock.acquire()
         except FileLockBusy:
             self._elsewhere[gem.id] = gem
+            if gem.state.session_path:
+                keep(gem.state.session_path, keeper_of(gem))
             return None
         self._elsewhere.pop(gem.id, None)
+        # The one that held the lock may have written until it let go.
+        gem = folder.load()
+        if gem is None:
+            folder.lock.release()
+            return self._not_read(path)
         if not self._has_look(gem.look):
             gem.look = pick([], self._looks())
             folder.save(gem)
@@ -147,19 +159,29 @@ class GemHost:
         return list(self._elsewhere.values())
 
     def get(self, gem_id: str) -> LivingGem:
-        """A living Gem by its id or its name."""
-        for gem in self._living.values():
-            if gem_id == gem.gem.id or gem_id.casefold() == gem.name.casefold():
-                return gem
+        """A living Gem by its id, else by its name."""
+        if gem_id in self._living:
+            return self._living[gem_id]
         if gem_id in self._elsewhere:
             raise ConflictError(ELSEWHERE)
+        name = gem_id.casefold()
+        for gem in self._living.values():
+            if gem.name.casefold() == name:
+                return gem
+        if name in self._names_elsewhere():
+            raise ConflictError(ELSEWHERE)
         raise NotFoundError(NO_GEM.format(name=gem_id))
+
+    def _names_elsewhere(self) -> set[str]:
+        return {gem.name.casefold() for gem in self._elsewhere.values()}
 
     # Changing
 
     async def create(self, values: dict[str, Any]) -> LivingGem:
         """A new Gem; it wakes at once."""
         gem = Gem(id="", name="")
+        # Another KT may have made one of this name since.
+        await self.tend()
         async with self._lock:
             self._describe(gem, values)
             gem.id = self._free_id(gem.name)
@@ -225,6 +247,8 @@ class GemHost:
         for living in self._living.values():
             if living.gem is not gem and living.name.casefold() == name.casefold():
                 raise ConflictError(TAKEN.format(name=name))
+        if name.casefold() in self._names_elsewhere():
+            raise ConflictError(TAKEN.format(name=name))
         if name.casefold() != gem.name.casefold() and name.casefold() in {
             taken.casefold() for taken in letters.names(self.engine)
         }:

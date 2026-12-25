@@ -9,6 +9,7 @@ from kohakuterrarium.core.given.played.converter.here import CONVERTER
 from kohakuterrarium.core.given.played.converter.library import LibraryConverter
 from kohakuterrarium.core.given.played.converter.program import ProgramConverter
 from kohakuterrarium.core.given.played.heads.head import from_head
+from kohakuterrarium.core.given.played.pcm.wav import PlainWav, is_plain
 from kohakuterrarium.core.given.played.recording import NotPlayable
 from tests.helpers.recordings import film, sounding, tone
 
@@ -108,6 +109,10 @@ def test_the_library_measures_loudness_as_ffmpeg_does(tmp_path, made):
     )
     assert ours.lufs == pytest.approx(theirs.lufs, abs=0.15)
     assert ours.peak == pytest.approx(theirs.peak, abs=0.15)
+    if is_plain(path):
+        without = PlainWav().loudness(path, 0, 10)
+        assert without.lufs == pytest.approx(theirs.lufs, abs=0.15)
+        assert without.peak == pytest.approx(theirs.peak, abs=0.15)
 
 
 @pytest.mark.parametrize("version, is_used", [("12.3.0", False), ("14.2.0", True)])

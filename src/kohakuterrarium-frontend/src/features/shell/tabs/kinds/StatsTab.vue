@@ -161,6 +161,7 @@
           <h2 class="kt-text-micro uppercase tracking-wider text-warm-500">{{ t("shell.stats.liveThroughput") }}</h2>
           <span class="kt-text-micro text-warm-400">{{ t("shell.stats.liveThroughputCaveat") }}</span>
         </div>
+        <p v-if="metrics.not_counted?.length" class="m-0 mb-3 kt-text-caption text-warm-500" data-test="stats-not-counted">{{ t("shell.stats.notCounted", { machines: nameList(metrics.not_counted.map((node) => machineName(node, t))) }) }}</p>
         <div class="grid grid-cols-4 narrow:grid-cols-2 gap-3">
           <ThroughputRow :label="t('shell.stats.llmCalls')" :rate="rateFor('llm')" :series="metrics.rates?.llm" />
           <ThroughputRow :label="t('shell.stats.toolCalls')" :rate="rateFor('tool')" :series="metrics.rates?.tool" />
@@ -258,6 +259,7 @@ import { computed, h, onMounted, onUnmounted, ref } from "vue"
 import Metric from "@/design/Metric.vue"
 import PathText from "@/design/PathText.vue"
 import Sparkline from "@/design/Sparkline.vue"
+import { machineName } from "@/features/cluster/machineName"
 import { useInstancesStore } from "@/features/shell/store/instances"
 import { configAPI, settingsAPI, statsAPI } from "@/platform/api/api"
 import { costIn, sumCosts } from "@/platform/cost/cost"
@@ -265,6 +267,7 @@ import CostAmount from "@/platform/cost/CostAmount.vue"
 import CostShort from "@/platform/cost/CostShort.vue"
 import { useDensity } from "@/platform/device/useDensity"
 import { useI18n } from "@/platform/i18n/i18n"
+import { nameList } from "@/platform/i18n/nameList"
 import { useNow } from "@/platform/time/useNow"
 import { createChangePoller } from "@/platform/ws/serverChanges/poller"
 

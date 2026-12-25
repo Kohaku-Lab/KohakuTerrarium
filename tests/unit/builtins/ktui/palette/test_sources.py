@@ -2,7 +2,10 @@
 
 from types import SimpleNamespace
 
+import pytest
+
 import kohakuterrarium.builtins.ktui.palette.sources as sources
+from kohakuterrarium.builtins.ktui.config import KtuiConfig
 from kohakuterrarium.builtins.ktui.kept import Kept
 from kohakuterrarium.builtins.ktui.settings import Settings
 from kohakuterrarium.builtins.ktui.view_state import Job
@@ -52,6 +55,7 @@ def _shell(mode="fullscreen"):
     listed = SimpleNamespace(presets=PRESETS, lists={})
     shell = SimpleNamespace(
         mode=mode,
+        config=KtuiConfig(),
         models=SimpleNamespace(listed=lambda entry: listed, called=str),
         engine=SimpleNamespace(get_graph=lambda gid: graph),
         entries=entries,
@@ -130,9 +134,18 @@ def test_inline_has_no_pages():
     assert "settings:providers" in actions and "settings:behaviour" in actions
 
 
-def test_a_setting_is_gone_to_by_its_own_name():
-    [found] = [e for e in sources.entries(_shell()) if e.name == "Log files"]
-    assert found.action == "settings:KT itself/logs:"
+@pytest.mark.parametrize(
+    ("mode", "name", "action"),
+    [
+        ("fullscreen", "Log files", "settings:KT itself/logs:"),
+        ("fullscreen", "Language", "settings:look/language"),
+        ("fullscreen", "Layout", "settings:look/pick:renderer"),
+        ("inline", "Language", "settings:display/set:language"),
+    ],
+)
+def test_a_setting_is_gone_to_by_its_own_name(mode, name, action):
+    [found] = [e for e in sources.entries(_shell(mode=mode)) if e.name == name]
+    assert found.action == action
 
 
 def test_a_source_that_fails_leaves_the_others():

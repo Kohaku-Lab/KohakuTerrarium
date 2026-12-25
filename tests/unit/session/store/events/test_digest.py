@@ -213,7 +213,7 @@ def _fill(store, turns=40):
     for kind in CHILD_KINDS:
         store.append_event("a", kind, {"job_id": "s1"}, turn_index=turns, branch_id=1)
     for kind, data in PEARL_EVENTS:
-        store.append_event("a", kind, data, turn_index=turns, branch_id=1)
+        store.append_event("a", kind, dict(data), turn_index=turns, branch_id=1)
 
 
 CHILD_KINDS = ["subagent_call", "subagent_token_usage", "subagent_result"]

@@ -13,9 +13,10 @@ from functools import partial
 
 import httpx
 import pytest
+from websockets.sync.client import connect
 
 from kohakuterrarium.session.store import SessionStore
-from tests.e2e._kt import Kt, free_port
+from tests.e2e._kt import Kt, Server, free_port
 from tests.helpers.market import market
 from tests.helpers.waiting import wait_until_sync
 
@@ -28,14 +29,24 @@ SCRIPT = [
     {"match": "Which day", "response": "Friday, as I said."},
     {"match": "Are you asleep", "response": "", "breaks": True},
     {"match": "Are you asleep", "response": "Only dozing."},
+    # One process says each of these once, and a server is asked more often.
+    *[{"match": "Which day", "response": "Friday, as I said."}] * 3,
+    {"match": "What is new", "response": "The meeting moved to Friday."},
+    {
+        "match": "Book the room",
+        "response": "",
+        "calls": [["ask", {"title": "Which room?", "wait": True}]],
+    },
+    {"match": "The small one", "response": "The small room is booked."},
 ]
-
+ASKED = "What is new?\nWhich day?\n"
+ANSWERS = "The meeting moved to Friday.\nFriday, as I said.\n"
 
 HELPERS = {
     "kohaku.yaml": "name: helpers\ncreatures:\n  - name: helper\n  - name: plain\n",
     "creatures/plain/config.yaml": "name: plain\nsystem_prompt: You help.\n",
     "creatures/helper/config.yaml": (
-        "name: helper\nsystem_prompt: You help.\n"
+        "name: helper\nsystem_prompt: You help.\ntools: [ask]\n"
         "controller: {outage: {first_wait: 0}}\n"
     ),
     "creatures/helper/prompts/skills/ask.md": "Which $0, please? Which $ARGUMENTS?\n",
@@ -98,10 +109,25 @@ def saved(installed, said, kt):
     return saved
 
 
+def _answer(server: Server, session: str, text: str) -> None:
+    """Answer the one open question of a session as the page does."""
+    [row] = server.get("/api/sessions/open", running=True)
+    [asked] = row["questions"]
+    [creature] = server.get(f"/api/sessions/active/{session}/creatures")
+    chat = f"/ws/sessions/{session}/creatures/{creature['creature_id']}/chat"
+    with connect(server.url.replace("http", "ws") + chat) as page:
+        reply = {"type": "ui_reply", "event_id": asked["id"], "action_id": "submit"}
+        page.send(json.dumps({**reply, "values": {"text": text}}))
+        while json.loads(page.recv(20)).get("type") != "ui_reply_ack":
+            pass
+
+
 def test_a_package_is_found_used_and_removed(helpers, said, kt):
     assert "All checks passed" in said("doctor")
     missing = kt.run("run", HELPER)
     assert missing.returncode == 1 and "kt install @helpers" in missing.stderr
+    slip = kt.run("resume", "--last", "--task", "Hi", "--nonsense")
+    assert slip.returncode == 2 and "usage: kt resume" in slip.stderr
 
     # From the marketplace to an answer.
     assert "helps with meetings" in said("marketplace", "search", "meetings")
@@ -156,9 +182,7 @@ def test_the_terminal_holds_what_a_person_needs(installed, said, kt):
 def test_a_script_talks_to_a_creature(saved, said):
     # A script talks to the creature: lines in, answers out, and the end of the
     # lines ends the command.
-    asked = "What is new?\nWhich day?\n"
-    answers = "The meeting moved to Friday.\nFriday, as I said.\n"
-    assert said("run", HELPER, "--no-session", lines=asked) == answers
+    assert said("run", HELPER, "--no-session", lines=ASKED) == ANSWERS
     assert said("run", HELPER, "--no-session") == ""
     assert said("resume", saved.stem, lines="Which day?\n") == "Friday, as I said.\n"
     # Stopped there, it answers no more.
@@ -188,6 +212,13 @@ def test_a_server_in_the_background_goes_on_with_a_session(saved, said, kt):
             assert replied.json() == {"response": "Friday, as I said."}
             history = http.get(f"{at}/history", params={"stream": "snapshot"}).json()
             assert "The meeting moved to Friday." in json.dumps(history)
+            # A script goes on with it there, by a task or by its lines.
+            again = ("resume", saved.stem)
+            assert said(*again, "--task", "Which day?") == "Friday, as I said.\n"
+            assert said(*again, lines=ASKED) == ANSWERS
+            told = json.loads(said(*again, "--task", "What is new?", "--json"))
+            assert told["answer"] == "The meeting moved to Friday."
+            assert told["status"] == "ok" and told["session"] == str(saved)
             before = answers_saved()
             # Another program has the file while something is said and KT is stopped.
             with closing(sqlite3.connect(saved, isolation_level=None)) as other:
@@ -210,7 +241,7 @@ def test_a_server_in_the_background_goes_on_with_a_session(saved, said, kt):
         httpx.get(f"http://127.0.0.1:{port}/healthz")
 
 
-def test_a_server_in_a_terminal_is_found_by_the_same_commands(said, kt):
+def test_a_server_in_a_terminal_is_found_by_the_same_commands(saved, said, kt):
     # One in a terminal is found by the same commands; a second one leaves it be.
     page = kt.home / "kt" / "packages" / "holds"
     (page / "ui").mkdir(parents=True)
@@ -219,12 +250,30 @@ def test_a_server_in_a_terminal_is_found_by_the_same_commands(said, kt):
     kt.env["KT_NODE_PROCESS"] = "separate"
     with kt.serve() as server:
         assert server.url in said("serve", "status")
+        # Beside the creatures, in a process of their own, it is the same.
+        there = server.post(f"/api/sessions/{saved.stem}/resume", {})["instance_id"]
+        given = ("resume", saved.stem, "--task")
+        assert said(*given, "/ask day") == "Friday, as I said.\n"
+        assert "ask" in said(*given, "/skill list")
+        refused = kt.run(*given, "Which day?", "--llm", "no-such")
+        assert (refused.returncode, refused.stdout) == (1, "")
+        assert server.url in refused.stderr and "no-such" in refused.stderr
+        # What it asks waits for the person at the page; the command goes on with that.
+        with kt.start(*given, "Book the room") as booking:
+            wait_until_sync(
+                lambda: "Which room?" in booking.said(), what="the question", timeout=60
+            )
+            _answer(server, there, "The small one")
+            assert booking.process.wait(60) == 0, booking.said()
+            assert "The small room is booked." in booking.said()
+        [talks] = server.get(f"/api/sessions/active/{there}/creatures")
+        assert talks["running"]
         with kt.serve() as beside:
             shown = said("serve", "status")
             assert server.url in shown and beside.url not in shown
         # On a port that is taken it runs on the next one, and says why.
         with kt.start("serve", "start", "-f", "--port", str(server.port)) as moved:
-            told = f"Port {server.port} is used"
+            told = f"Port {server.port} is used by another KT, at {server.url}"
             wait_until_sync(lambda: told in moved.said(), what=told, timeout=90)
         # A thread that still waits for something does not hold up the end.
         assert server.get("/api/ext/holds/hold") == ["held", "held"]

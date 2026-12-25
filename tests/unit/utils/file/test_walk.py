@@ -124,6 +124,25 @@ def test_a_pattern_follows_the_rules_of_ignore(tmp_path, pattern):
     assert any(name.endswith("drop.log") for name in _names(tmp_path, everything))
 
 
+@pytest.mark.parametrize(
+    "pattern, found",
+    [
+        ("**/*.{md,txt}", {"a.md", "n/b.txt", "n/{c}.md"}),
+        ("*.{md,txt}", {"a.md"}),
+        ("{n,o}/**/*.{txt,py}", {"n/b.txt", "o/d.py"}),
+        ("{a,*}.md", {"a.md"}),
+        ("n/{b,x{y,z}}.txt", {"n/b.txt"}),
+        ("**/{c}.md", {"n/{c}.md"}),
+    ],
+)
+def test_braces_stand_for_each_of_their_parts(tmp_path, pattern, found):
+    files = {"a.md": "", "n": {"b.txt": "", "{c}.md": ""}, "o": {"d.py": ""}}
+    _build(tmp_path, files)
+    paths = list(iter_matching_files(tmp_path, pattern))
+    assert _names(tmp_path, paths) == found
+    assert len(paths) == len(found), "each file is found once"
+
+
 @pytest.mark.parametrize("pattern", ["blocked/**/*.py", "blocked/*.py"])
 def test_a_pattern_cannot_start_below_an_ignored_folder(tmp_path, pattern):
     blocked = {".gitignore": "!keep.py\n", "keep.py": ""}

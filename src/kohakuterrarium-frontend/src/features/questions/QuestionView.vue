@@ -42,8 +42,8 @@
           <button type="button" class="kt-tap-around shrink-0 border-0 bg-transparent p-0 text-warm-500 hover:text-coral cursor-pointer" :aria-label="t('common.delete')" @click="dropRemark(i)"><span class="i-carbon-close" /></button>
         </li>
       </ol>
-      <p v-if="open && away" class="m-0 kt-text-body text-warm-500" data-test="question-away">{{ t("interaction.whenBack", { machine: away }) }}</p>
-      <QuestionAnswer v-else-if="open" :id="message.eventId" :key="message.eventId" :spec="spec" @answer="(action, values) => $emit('answer', action, values)" />
+      <p v-if="open && away" class="m-0 kt-text-caption text-warm-500" data-test="question-later">{{ t("interaction.getsLater", { machine: away }) }}</p>
+      <QuestionAnswer v-if="open" :id="message.eventId" :key="message.eventId" :spec="spec" @answer="(action, values) => $emit('answer', action, values)" />
       <AnswerGiven v-else :spec="spec" :resolution="resolution" />
       <button v-if="!open && next" type="button" class="kt-question-tab self-start !max-w-full -ml-2.5" data-test="question-next" @click="$emit('next')">
         <span class="shrink-0 i-carbon-arrow-right" /><span class="truncate">{{ t("question.next", { title: next }) }}</span>
@@ -70,7 +70,7 @@ import { useI18n } from "@/platform/i18n/i18n"
 /**
  * All of one question: its text and each file it shows, with remarks on places of them,
  * and the answers below. `versions` are its other versions, `show` the key of the thing
- * to begin with, `away` the machine without which it cannot be answered now, `next` the
+ * to begin with, `away` the machine that gets the answer once it is back, `next` the
  * title of another one that waits. Emits `answer(action, values)`, `pearl(item)` and `next`.
  */
 const props = defineProps({

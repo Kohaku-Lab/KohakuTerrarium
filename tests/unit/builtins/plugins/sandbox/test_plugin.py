@@ -170,6 +170,8 @@ GLOBS = [
     (READS, {"pattern": "../outside/*.txt"}, OUTSIDE),
     (READS, {"pattern": "*/../../*.txt"}, "traversal"),
     (READS, {"pattern": "**/../*.txt"}, "traversal"),
+    (READS, {"pattern": "{nested,../outside}/*.txt"}, OUTSIDE),
+    (READS, {"pattern": "{nested,/tmp}/*.txt"}, "relative"),
     (READS, {"pattern": "/tmp/*.txt"}, OUTSIDE),
     (READS, {"pattern": "C:/outside/*.txt"}, OUTSIDE),
     (READS, {"pattern": "C:*.txt"}, "relative"),

@@ -5,6 +5,7 @@ import time
 
 import pytest
 
+from kohakuterrarium.laboratory._internal.client import RequestRefusedError
 from kohakuterrarium.llm.profiles.resolve import LLMPreset, save_profile
 from kohakuterrarium.llm.presets.store import set_remote_preset, clear_remote_presets
 from kohakuterrarium.laboratory.identity_cache import (
@@ -206,3 +207,18 @@ class TestCodexTokens:
         await c.get_codex_token()
         c.invalidate(kind="all")
         assert c.sync_codex_tokens() is None
+
+
+async def test_a_host_that_refuses_the_summary_settings_is_not_asked_every_turn():
+    asked = []
+
+    class OldHost:
+        async def request(self, **message):
+            asked.append(message["type"])
+            raise RequestRefusedError("not for workers")
+
+    cache = IdentityCache(OldHost())
+    for _turn in range(3):
+        with pytest.raises(RequestRefusedError):
+            await cache.get_session_summary()
+    assert asked == ["get_session_summary"]

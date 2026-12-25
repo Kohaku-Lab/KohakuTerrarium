@@ -22,11 +22,13 @@ from kohakuterrarium.computer.windows.seat.hand.pipe import wait_for_kt
 
 SERVER = """
 import sys, threading
+from kohakuterrarium.computer.sound.takes import Takes
 from kohakuterrarium.computer.windows.seat.hand.__main__ import Server
 
 class Hand:
     def __init__(self, stop):
         self.stop, self.hurried, self.folder = stop, threading.Event(), None
+        self.takes = Takes(None)
     def answer(self, request):
         match request["op"]:
             case "folder":
