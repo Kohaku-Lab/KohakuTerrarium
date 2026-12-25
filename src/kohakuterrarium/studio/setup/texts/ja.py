@@ -328,5 +328,6 @@ TEXTS: dict[str, str] = {
     "cli.model": "モデル: ",
     "cli.or_choose": "選んでください: ",
     "chat.restarted": "サーバーが再起動しました。クリーチャーは続きから作業します。",
+    "chat.crashed": "クリーチャーのプロセスが終了しました。クリーチャーは続きから作業します。",
     "chat.unsent": "未送信 · {said}  （ctrl+x で入力欄に戻す）",
 }

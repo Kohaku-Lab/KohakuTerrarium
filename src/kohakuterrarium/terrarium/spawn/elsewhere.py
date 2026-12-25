@@ -27,18 +27,38 @@ async def at_work_below(engine: Any, creature: Any) -> list[bool]:
 
     One on a machine that is away or does not answer is left out.
     """
-    if not kin_elsewhere(engine, creature.creature_id).get("has_team"):
+    return [
+        _works(one) or (one["status"] == "idle" and one["owes_answer"])
+        for one in await team_elsewhere(engine, creature) or ()
+    ]
+
+
+async def team_elsewhere(engine: Any, creature: Any) -> list[dict[str, Any]] | None:
+    """Each creature below this one that runs on another machine, as told by the host.
+
+    None when there are some and the host cannot be asked. The status of one whose
+    machine is away is ``unknown``.
+    """
+    graph = engine._topology.graphs.get(creature.graph_id)
+    here = descendants(graph, creature.creature_id) if graph is not None else []
+    family = (creature.creature_id, *here)
+    if not any(kin_elsewhere(engine, cid).get("has_team") for cid in family):
         return []
-    known = await _members(engine, creature)
+    link = getattr(engine, "_group_link", None)
+    parts = await link.parts(creature.creature_id) if link is not None else None
+    if parts is None:
+        return None
+    known = {one["creature_id"]: one for part in parts for one in part["creatures"]}
+    links = {cid: one["parent_id"] for cid, one in known.items()}
+    if graph is not None:
+        links |= graph.parent_links
     team = GraphTopology(
         creature.graph_id,
-        creature_ids=set(known),
-        parent_links={cid: one["parent_id"] for cid, one in known.items()},
+        creature_ids={*known, *(graph.creature_ids if graph is not None else ())},
+        parent_links=links,
     )
-    below = (known[cid] for cid in descendants(team, creature.creature_id))
-    return [
-        _works(one) or (one["status"] == "idle" and one["owes_answer"]) for one in below
-    ]
+    below = descendants(team, creature.creature_id)
+    return [known[cid] for cid in below if cid in known and cid not in here]
 
 
 async def may_write(engine: Any, creature: Any, hears: set[str]) -> bool | None:
@@ -71,15 +91,6 @@ async def may_write(engine: Any, creature: Any, hears: set[str]) -> bool | None:
         silent = "away_since" in part or part.get("silent")
         unsure = unsure or bool(silent and writers)
     return None if unsure else False
-
-
-async def _members(engine: Any, creature: Any) -> dict[str, dict[str, Any]]:
-    """The creatures of the graph on all machines, by id."""
-    link = getattr(engine, "_group_link", None)
-    parts = await link.parts(creature.creature_id) if link is not None else None
-    return {
-        one["creature_id"]: one for part in parts or () for one in part["creatures"]
-    }
 
 
 def _works(member: dict[str, Any]) -> bool:
@@ -119,4 +130,4 @@ def _is_held(engine: Any) -> bool:
     )
 
 
-__all__ = ["ask_again", "at_work_below", "may_write", "stop_asking"]
+__all__ = ["ask_again", "at_work_below", "may_write", "stop_asking", "team_elsewhere"]

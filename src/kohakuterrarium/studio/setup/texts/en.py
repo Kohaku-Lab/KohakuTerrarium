@@ -331,5 +331,6 @@ TEXTS: dict[str, str] = {
     "cli.model": "Model: ",
     "cli.or_choose": "Your choice: ",
     "chat.restarted": "The server restarted. The creature goes on from there.",
+    "chat.crashed": "The creatures' process ended. The creature goes on from there.",
     "chat.unsent": "not sent · {said}  (ctrl+x puts it in the input)",
 }

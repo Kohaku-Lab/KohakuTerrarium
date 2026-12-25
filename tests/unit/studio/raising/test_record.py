@@ -10,7 +10,8 @@ def test_a_record_comes_back_as_it_was(tmp_path):
     one.trial, one.heard, one.works_in = "a.kohakutr", 3, str(tmp_path)
     kept.save()
     back = Records.at(tmp_path / "sessions").of(tmp_path / "creatures" / "bird")
-    assert back == Raised(one.folder, "a.kohakutr", heard=3, works_in=str(tmp_path))
+    again = Raised(one.folder, trial="a.kohakutr", heard=3, works_in=str(tmp_path))
+    assert back == again
 
 
 def test_what_another_process_wrote_is_not_written_over(tmp_path):

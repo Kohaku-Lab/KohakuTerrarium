@@ -15,7 +15,6 @@ from kohakuterrarium.api.auth.db import ensure_migrated as ensure_auth_migrated
 from kohakuterrarium.api.at_work import sessions_at_work
 from kohakuterrarium.api.restore.boot import restore_on_boot
 from kohakuterrarium.api.deps import _session_dir, stop_shared
-from kohakuterrarium.api.restore.setting import auto_resume_enabled
 from kohakuterrarium.packages.libraries.state import is_wanting
 from kohakuterrarium.hosting.loop_watchdog import LoopWatchdog
 from kohakuterrarium.hosting.process_metrics import get_aggregator
@@ -27,6 +26,7 @@ from kohakuterrarium.studio.persistence.session_index import (
     get_session_index_default,
 )
 from kohakuterrarium.studio.persistence.session_index.said.reader import SaidReader
+from kohakuterrarium.studio.sessions.live.auto_resume import auto_resume_enabled
 from kohakuterrarium.utils.config_dir import speaks_from
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.log_files import keep_log_folder_small

@@ -697,6 +697,20 @@ WORDS = {
     ),
     "drag": ("拖曳", "拖动", "ドラッグ", "드래그", "Ziehen"),
     "space": ("空白鍵", "空格", "スペース", "스페이스", "Leertaste"),
+    "restart the creatures": (
+        "重新啟動生物",
+        "重新启动生物",
+        "クリーチャーを再起動",
+        "크리처 다시 시작",
+        "Kreaturen neu starten",
+    ),
+    "when all creatures of the server do not answer: restart them": (
+        "伺服器的生物都沒有回應時：重新啟動它們",
+        "服务器的生物都没有回应时：重新启动它们",
+        "サーバーのクリーチャーがすべて応答しないとき：再起動する",
+        "서버의 모든 크리처가 응답하지 않을 때: 다시 시작",
+        "wenn keine Kreatur des Servers antwortet: neu starten",
+    ),
     "try now": ("現在就試", "现在就试", "今すぐ試す", "지금 시도", "jetzt versuchen"),
     "stop trying": (
         "不再嘗試",

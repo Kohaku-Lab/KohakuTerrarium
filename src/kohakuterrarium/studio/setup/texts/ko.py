@@ -328,5 +328,6 @@ TEXTS: dict[str, str] = {
     "cli.model": "모델: ",
     "cli.or_choose": "선택: ",
     "chat.restarted": "서버가 다시 시작되었습니다. 크리처가 이어서 작업합니다.",
+    "chat.crashed": "크리처 프로세스가 종료되었습니다. 크리처가 이어서 작업합니다.",
     "chat.unsent": "전송되지 않음 · {said}  (ctrl+x로 입력창에 넣기)",
 }

@@ -248,7 +248,9 @@ Cut the conversation off at a message without answering. Returns
 | `GET \| PUT {creature}/working-dir` | The working directory: `{path, with_unused}`. `with_unused` takes along the creatures beside it in the same folder that have not worked yet. |
 | `GET {creature}/plugins`, `POST {creature}/plugins/{plugin_name}/toggle` | The plugins, and turning one on or off: `{enabled}`. [Modules](#live-creature-modules) cover plugins and tools together. |
 | `GET \| PUT {creature}/native-tool-options` | Options of the tools the provider runs: `{tool, values}`. |
-| `GET {creature}/triggers` | The active triggers: `trigger_id`, `trigger_type`, `running`, `created_at`. |
+| `GET {creature}/triggers` | The active triggers: `trigger_id`, `trigger_type`, `running`, `created_at`, `prompt`, `next_at` (seconds) and `time`: when it fires, as a config writes it, or `null` for one without a clock. |
+| `POST {creature}/triggers` | A [timed check](../guides/creatures.md#timed-checks): `{prompt, every_minutes \| hourly_at \| daily_at, days}`. Answers `{id, when, at, prompt}`. |
+| `PUT \| DELETE {creature}/triggers/{trigger_id}` | Another time or text for one of its times (same body), or none any more. |
 | `GET {creature}/system-prompt` | The system prompt as the model gets it: `{"text"}`. |
 | `GET {creature}/env` | `{"pwd", "env"}` of its machine, without values that look like credentials. Not for limited accounts. |
 | `GET \| PATCH {creature}/scratchpad` | The [memory](#get--put-apisessionssession_idcreaturescreature_idmemory) as `{key: value}`; `null` deletes a key. |
@@ -340,8 +342,9 @@ Side effects: the index is rebuilt on first request or after 30 seconds.
 Each row also has `"project": {"id", "name", "above"}` (the session's project, see
 [Projects](#projects)) or `null`, and `"kept_by": {"kind": "gem", "id"}` for
 the session a [Gems](../guides/gems.md) lives in, else `null`. A session in which Studio raises a
-creature has `"studio": {"creature", "folder", "part", "now"}`: `part` is `trial`,
-`keeper` or `compared`, and `now` says that Studio goes on with it; other rows have `null`. Under multi-user auth
+creature or a team has `"studio": {"creature", "folder", "part", "now", "team"}`: `part` is
+`trial`, `keeper` or `compared`, `now` says that Studio goes on with it, and `team` that
+`creature` is the name of a team; other rows have `null`. Under multi-user auth
 the list reads the calling user's session folder only.
 
 The answer to a `search` has `unread`: in how many sessions what was said is not read yet;
@@ -872,7 +875,8 @@ Have a creature go on with the turn that was cut off (its turn status has
 ### `POST /api/sessions/{session_id}/go-on`
 
 Have every creature of the session go on that one restart of KT cut off. Body `{"id"}`: that of
-an entry of `cut_off` (`{id, creatures, at}`) in `GET /api/sessions/open`. Response:
+an entry of `cut_off` (`{id, creatures, at, crashed}`, `crashed` when only the process of the
+creatures ended) in `GET /api/sessions/open`. Response:
 `{"going": [names]}`, empty when nothing of it waits any more.
 
 ### `POST /api/sessions/{session_id}/creatures/{creature_id}/outage`

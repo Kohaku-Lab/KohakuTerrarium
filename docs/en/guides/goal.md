@@ -239,6 +239,15 @@ when it goes on. It goes on at once when the creature gets any other turn, such
 as your message or a timer, when you change or wake the Drive, and after the next turn
 that does something the pause is over.
 
+## A Drive waits for the work its creature gave away
+
+When the creature ends its turn while creatures it spawned, or its own background
+jobs, still work, the Drive gives it no further turn. It goes on when one of them
+writes to it, ends or fails, and at the latest when none of them works any more.
+This holds for creatures on other machines too; one whose machine is away counts
+as working. A server that runs in the background and only waits for connections is
+not waited for. You can always give the Drive a turn yourself.
+
 ## Budgets pause, they never complete
 
 A Drive's `budgets` bound how far `continue_when_ready` autonomy runs

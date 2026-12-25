@@ -10,8 +10,9 @@ tags:
 # From 2.2 to 3.0
 
 For authors of something written for 2.2. Every import that the 2.2.7 documentation shows
-still works, and the methods of `BaseTool` and `BasePlugin` are still there. Most packages
-need one line in `kohaku.yaml`.
+still works. Where a module has moved, the log names its new place once
+([Module layout in 3.0](../reference/module-layout-3.0.md)). The methods of `BaseTool` and
+`BasePlugin` are still there too. Most packages need one line in `kohaku.yaml`.
 
 Coming from a version before 2.2, read [Module layout in 2.2](../reference/module-layout-2.2.md) first.
 

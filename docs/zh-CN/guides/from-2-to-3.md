@@ -9,7 +9,7 @@ tags:
 
 # 从 2.2 到 3.0
 
-给为 2.2 写过东西的作者。2.2.7 的文档教过的每个导入都还能用，`BaseTool` 和 `BasePlugin` 的方法也都还在。大多数包只要改 `kohaku.yaml` 的一行。
+给为 2.2 写过东西的作者。2.2.7 的文档教过的每个导入都还能用；模块换了位置的，日志会写一次新位置（见 [3.0 的模块位置](../reference/module-layout-3.0.md)）。`BaseTool` 和 `BasePlugin` 的方法也都还在。大多数包只要改 `kohaku.yaml` 的一行。
 
 从 2.2 以前的版本来的话，请先读 [2.2 的模块位置](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/docs/en/reference/module-layout-2.2.md)（英文）。
 

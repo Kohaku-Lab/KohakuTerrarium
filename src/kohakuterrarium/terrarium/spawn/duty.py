@@ -22,6 +22,8 @@ class Duty:
     heard: bool = False
     # Its creator heard it on a channel in the turn that runs.
     speaks: bool = False
+    # Whether its creator had a word of it, or about it, since it last wrote to it.
+    word: bool = False
     # A turn that ended without an answer while others may still write to it: {content,
     # source_event_type, turn_index}.
     held: dict[str, Any] | None = None

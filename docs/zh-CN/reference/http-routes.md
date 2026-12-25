@@ -139,6 +139,9 @@ tags:
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/system-prompt` |  |  |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/tasks/{job_id}/stop` |  |  |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/triggers` |  |  |
+| `POST /api/sessions/{session_id}/creatures/{creature_id}/triggers` | Give a running creature a timed check of the user's own. | `{prompt*, every_minutes, hourly_at, daily_at, days}` |
+| `DELETE /api/sessions/{session_id}/creatures/{creature_id}/triggers/{trigger_id}` | Take one of its times from a creature, also one it or its config set. |  |
+| `PUT /api/sessions/{session_id}/creatures/{creature_id}/triggers/{trigger_id}` | Give one of its times another time or text; it keeps its name. | `{prompt*, every_minutes, hourly_at, daily_at, days}` |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/undo` | Put back the lines a creature changed, where its own lines still stand. | `{changes*, again, texts}` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/undone` | The places of the creature's changes that are taken back now. |  |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/working-dir` |  |  |
@@ -811,30 +814,34 @@ tags:
 | `POST /api/studio/modules/{kind}/{name}/unplug` | Remove the module from the named workspace creatures. | `{creatures*}` |
 | `POST /api/studio/modules/{kind}/{name}/view` | Unsaved edits as source and as form: what a save would write, not written. | `{mode, form, execute_body, raw_source}` |
 | `GET /api/studio/modules/{kind}/{name}/wiring` | How a creature config loads this module, and which creatures do. |  |
-| `GET /api/studio/raise/creatures` | Which creatures wait for the user (`asks`) or are at work (`busy`). |  |
 | `POST /api/studio/raise/creatures` | Make an empty creature under a name that is free, for the keeper to fill. | `{wish}` |
-| `GET /api/studio/raise/creatures/{name}` | Both conversations of a creature; `moved_to` alone when it has another name. |  |
-| `GET /api/studio/raise/creatures/{name}/before` | The creature as it was when the user last asked the keeper for something. |  |
-| `DELETE /api/studio/raise/creatures/{name}/compare` | Leave the comparison; the creature stays as it is. |  |
-| `POST /api/studio/raise/creatures/{name}/compare` | Load two generations beside each other; an empty one is the present state. | `{left, right}` |
-| `POST /api/studio/raise/creatures/{name}/compare/say` | Give both the same messages, one after the other. | `{messages*}` |
-| `GET /api/studio/raise/creatures/{name}/generations` | The generations of a creature, the newest first, and what it was tried with. |  |
-| `POST /api/studio/raise/creatures/{name}/generations/{generation}` | Make the creature what it was in a generation, and end the comparison. |  |
-| `GET /api/studio/raise/creatures/{name}/generations/{generation}/changes` | What is different in a generation from another one, or from the one before it. | `?since` |
-| `POST /api/studio/raise/creatures/{name}/name` | Give the creature another name; its conversations go along. | `{name*, description}` |
-| `POST /api/studio/raise/creatures/{name}/open` |  | `{kind*}` |
-| `POST /api/studio/raise/creatures/{name}/restore` | Make files of the creature what they were then. | `{files*}` |
-| `GET /api/studio/raise/creatures/{name}/sizes` | Tokens of each part that the loaded trial reads with every request. |  |
-| `GET /api/studio/raise/creatures/{name}/skills` | The skills of a creature with their text. |  |
-| `POST /api/studio/raise/creatures/{name}/start-over` |  | `{kind*}` |
-| `POST /api/studio/raise/creatures/{name}/tools/{tool}/try` | Call a tool once as the creature on trial; `{ok, output, error, line, seconds}`. | `{args}` |
-| `GET /api/studio/raise/creatures/{name}/trials` | Every trial of a creature with its last exchanges, and what they all cost. | `?count, said` |
-| `POST /api/studio/raise/creatures/{name}/values` | Keep values for the `${VAR}` of its config in the key store of KT. | `{values*}` |
-| `POST /api/studio/raise/creatures/{name}/wake` | Send the trial now what one of its timers or schedules sends when it is due. | `{trigger*}` |
-| `POST /api/studio/raise/creatures/{name}/works-in` | Have the trial work in another folder. | `{folder*}` |
 | `GET /api/studio/raise/sessions/{session_id}` | The name its team would be saved under, and whether that is taken. |  |
 | `POST /api/studio/raise/sessions/{session_id}/creature` | Make a creature of one in the session, with a file of what was said. | `{creature_id*}` |
 | `POST /api/studio/raise/sessions/{session_id}/team` | Save the team as a recipe; 409 for a name that has one, without `replace`. | `{name*, replace}` |
+| `GET /api/studio/raise/{of}` | Which creatures wait for the user (`asks`) or are at work (`busy`). |  |
+| `GET /api/studio/raise/{of}/{name}` | Both conversations of a creature; `moved_to` alone when it has another name, and `became` alone for a team that is that one creature again. |  |
+| `POST /api/studio/raise/{of}/{name}/back-to-one` | Raise only the creature again that the team grew from; its trial goes on, and the files of the others stay in the workspace. | `{as_before}` |
+| `GET /api/studio/raise/{of}/{name}/before` | The creature as it was when the user last asked the keeper for something. |  |
+| `DELETE /api/studio/raise/{of}/{name}/compare` | Leave the comparison; the creature stays as it is. |  |
+| `POST /api/studio/raise/{of}/{name}/compare` | Load two generations beside each other; an empty one is the present state. | `{left, right}` |
+| `POST /api/studio/raise/{of}/{name}/compare/say` | Give both the same messages, one after the other. | `{messages*}` |
+| `GET /api/studio/raise/{of}/{name}/generations` | The generations of a creature, the newest first, and what it was tried with. |  |
+| `POST /api/studio/raise/{of}/{name}/generations/{generation}` | Make the creature what it was in a generation, and end the comparison. | `?member` |
+| `GET /api/studio/raise/{of}/{name}/generations/{generation}/changes` | What is different in a generation from another one, or from the one before it. | `?since` |
+| `POST /api/studio/raise/{of}/{name}/members` | Raise one creature more; a single one becomes a team with it, and its trial goes on there. | `{name*, description, uses, channels}` |
+| `DELETE /api/studio/raise/{of}/{name}/members/{member}` | Take a creature out of the team; its files stay. |  |
+| `POST /api/studio/raise/{of}/{name}/members/{member}/name` | Give a creature of the team another name, and its folder in the workspace too. | `{name*, description}` |
+| `POST /api/studio/raise/{of}/{name}/name` | Give the creature another name; its conversations go along. | `{name*, description}` |
+| `POST /api/studio/raise/{of}/{name}/open` |  | `{kind*, grows}` |
+| `POST /api/studio/raise/{of}/{name}/restore` | Make files of the creature what they were then. | `{files*}` |
+| `GET /api/studio/raise/{of}/{name}/sizes` | Tokens of each part that the loaded trial reads with every request. | `?creature` |
+| `GET /api/studio/raise/{of}/{name}/skills` | The skills of a creature with their text. | `?creature` |
+| `POST /api/studio/raise/{of}/{name}/start-over` |  | `{kind*}` |
+| `POST /api/studio/raise/{of}/{name}/tools/{tool}/try` | Call a tool once as the creature on trial; `{ok, output, error, line, seconds}`. | `{args, creature}` |
+| `GET /api/studio/raise/{of}/{name}/trials` | Every trial of a creature with its last exchanges, and what they all cost. | `?count, said` |
+| `POST /api/studio/raise/{of}/{name}/values` | Keep values for the `${VAR}` of its config in the key store of KT. | `{values*}` |
+| `POST /api/studio/raise/{of}/{name}/wake` | Send the trial now what one of its timers or schedules sends when it is due. | `{trigger*, creature}` |
+| `POST /api/studio/raise/{of}/{name}/works-in` | Have the trial work in another folder. | `{folder*}` |
 | `GET /api/studio/skills` | List skills discoverable from the workspace context with persisted state. |  |
 | `POST /api/studio/skills/{name}/toggle` | Flip and persist the enabled state of a discoverable skill. |  |
 | `GET /api/studio/templates` |  |  |

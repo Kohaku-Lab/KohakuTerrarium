@@ -11,7 +11,7 @@
       </div>
       <p v-if="!graph.columns.length" :class="NOTE">{{ live.error || t("touch.session.loading") }}</p>
       <GraphWords v-else-if="view === 'list'" class="flex-1 min-h-0" :graph="graph" @open="openLinks" />
-      <GraphMap v-else class="flex-1 min-h-0" :graph="graph" :selected="selected" :waiting="waiters" @select="selected = $event" />
+      <GraphMap v-else class="flex-1 min-h-0" :graph="graph" :selected="selected" :waiting="waiters" :asked="asked" @select="selected = $event" />
       <footer v-if="view === 'map' && picked" :class="FOOT" class="gap-1 min-h-14" data-test="graph-picked">
         <span class="flex-1 min-w-0 pl-2">
           <span class="block truncate text-[15px] leading-5 font-semibold text-warm-800 dark:text-warm-100">{{ picked.kind === "channel" ? `# ${picked.name}` : picked.name }}</span>
@@ -74,7 +74,7 @@ const { columns } = useShellKind()
 const { t } = useI18n()
 const { absentLine } = useMachineTexts()
 const live = useGraphLiveStore()
-const { asks } = useSessionWaits(ctx)
+const { asks, left } = useSessionWaits(ctx)
 
 const view = ref("map")
 const selected = ref(null)
@@ -88,13 +88,14 @@ const graph = computed(() => phoneGraph(live.model, live.model.memberToSession?.
 const channels = computed(() => graph.value.rows.filter((row) => row.kind === "channel"))
 const counts = computed(() => (graph.value.columns.length ? `${t("touch.session.creatures")} ${graph.value.columns.length} · ${t("touch.session.channels")} ${channels.value.length}` : ""))
 const waiters = computed(() => waitersOf(asks.value))
+const asked = computed(() => waitersOf(left.value))
 const both = computed(() => channels.value.some((row) => row.cells.some((cell) => cell.send && cell.listen)))
 const legend = computed(() => [{ id: "sends", tone: AQUA }, { id: "listens", tone: AQUA }, ...(both.value ? [{ id: "both", tone: AQUA }] : []), ...["direct", "wire"].filter((kind) => graph.value.rows.some((row) => row.kind === kind)).map((id) => ({ id, arrow: true, tone: id === "wire" ? "text-sapphire dark:text-sapphire-light" : "text-sage" }))].filter((item) => item.arrow || channels.value.length))
 
 const picked = computed(() => {
   const creature = graph.value.columns.find((column) => column.id === selected.value)?.creature
   if (creature) {
-    const state = waiters.value.includes(creature.name) ? "touch.ask.waits" : creature.outage ? "outage.state" : STATES[creature.status] || "touch.session.idle"
+    const state = waiters.value.includes(creature.name) ? "touch.ask.waits" : creature.outage ? "outage.state" : STATES[creature.status] || (asked.value.includes(creature.name) ? "question.list" : "touch.session.idle")
     const line = creature.status === "away" ? absentLine(creature) : [t(state), creature.model].filter(Boolean).join(" · ")
     return { kind: "creature", name: creature.name, line }
   }

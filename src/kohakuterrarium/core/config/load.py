@@ -119,9 +119,12 @@ def expanded(data: dict[str, Any], folder: Path) -> dict[str, Any]:
     return _interpolate_env_vars(data, value_of)
 
 
-def variables_of(folder: Path) -> list[str]:
-    """The ``${VAR}`` without a default that the config in ``folder`` names and gets."""
-    path = find_config_file(folder)
+def variables_of(folder: Path, path: Path | None = None) -> list[str]:
+    """The ``${VAR}`` without a default that the config in ``folder`` names and gets.
+
+    ``path`` is the file, for a folder with another one than the config of a creature.
+    """
+    path = path or find_config_file(folder)
     if path is None or not _sees_variables(folder):
         return []
     return named_env_vars(load_config_file(path))

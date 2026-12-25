@@ -58,6 +58,7 @@ def note_answer(engine: Any, creature: Any, reached: str) -> bool:
         return False
     owed = bool(creature.duty.owes)
     _hold(creature, None)
+    creature.duty.word = True
     note_answered(creature)
     return owed
 
@@ -70,7 +71,7 @@ def note_said(
     What its creator reads only later is no word to it.
     """
     if _is_creator(engine, creature, at_once):
-        creature.duty.speaks = True
+        creature.duty.speaks = creature.duty.word = True
     for one in map(engine._creatures.get, listeners):
         if getattr(one, "parent_creature_id", None) == creature.creature_id:
             _is_written_to(one)
@@ -80,6 +81,7 @@ def _is_written_to(creature: Any) -> None:
     """Its creator wrote to ``creature``: what it does from here on is not told yet."""
     duty = creature.duty
     heard, duty.speaks = duty.heard or duty.speaks, False
+    duty.word = False
     _change(creature, heard=heard)
 
 
@@ -149,6 +151,7 @@ async def is_told_now(
             due = False
             _hold(creature, turn, elsewhere)
     if due:
+        duty.word = True
         note_answered(creature)
     return due
 
@@ -173,6 +176,7 @@ async def settled(
             continue
         _hold(creature, None)
         if silent:
+            duty.word = True
             note_answered(creature)
             yield creature, turn
 
@@ -240,8 +244,12 @@ def _has_more_to_do(creature: Any) -> bool:
 def _will_have_a_turn(creature: Any) -> bool:
     """Like :func:`_has_more_to_do`, without the channel messages it reads later."""
     agent = creature.agent
-    asks = agent.output_router.widgets.questions.listed
-    return bool(agent.has_pending_mid_turn_inputs or asks)
+    return bool(agent.has_pending_mid_turn_inputs) or waits_for_user(creature)
+
+
+def waits_for_user(creature: Any) -> bool:
+    """Whether the user has a question of the creature to answer."""
+    return bool(creature.agent.output_router.widgets.questions.listed)
 
 
 def _team_works(engine: Any, creature: Any) -> bool:
@@ -249,7 +257,7 @@ def _team_works(engine: Any, creature: Any) -> bool:
     graph = engine._topology.graphs.get(creature.graph_id)
     below = descendants(graph, creature.creature_id) if graph is not None else ()
     others = (engine._creatures.get(cid) for cid in below)
-    return any(one is not None and _is_at_work(engine, one) for one in others)
+    return any(one is not None and is_at_work(engine, one) for one in others)
 
 
 def _hears(engine: Any, creature: Any) -> set[str]:
@@ -305,7 +313,7 @@ def is_working(creature: Any) -> bool:
     )
 
 
-def _is_at_work(engine: Any, creature: Any) -> bool:
+def is_at_work(engine: Any, creature: Any) -> bool:
     """Whether a creature works, or its creator still has to hear of its work."""
     if creature.status == "busy" or is_working(creature):
         return True
@@ -332,6 +340,7 @@ __all__ = [
     "UNANSWERED",
     "UNANSWERED_SILENT",
     "creator_ids",
+    "is_at_work",
     "is_expected",
     "is_told_now",
     "is_working",
@@ -343,4 +352,5 @@ __all__ = [
     "note_told",
     "settled",
     "stands_still",
+    "waits_for_user",
 ]

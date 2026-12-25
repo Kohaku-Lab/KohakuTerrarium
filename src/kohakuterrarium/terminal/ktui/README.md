@@ -41,7 +41,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `pages/graph/` | The Graph page (`graph`): who is on which channel (`team`) as a matrix (`picture`) and in words (`facts`), its changes and their undo (`edits`), what is asked before a creature is added, its machine included (`adding`), how far a creature's team may grow (`growth`), letting a creature become two and taking the second one back (`budding`) |
 | `pages/work/` | The Work page (`work`): its list (`items`), what is shown of an entry (`detail`, `output`, `goals`, `memory`) |
 | `pages/debug/` | The Debug page (`debug`): logs (and an attached local server's log), events, prompt and trace as lists of records (`records`), the one the list is on in full beside it |
-| `pages/settings/` | The Settings page (`settings`): its sections (`sections`, `facts`), their rows (`rows`), plugins and tools with their options (`modules`, `options`; local or in a server), described by `builtins/module_words/` |
+| `pages/settings/` | The Settings page (`settings`): its sections (`sections`, `facts`), their rows (`rows`), plugins and tools with their options (`modules`, `options`; local or in a server) and its timed checks (`times`), described by `builtins/module_words/` |
 | `words/` | What ktui says in the six languages of the web page: `say(sentence)` with the English sentence as key, `many` for one or several, one table of sentences per part of the screen (`engine` holds kohakutui's own, given to it by `words_of_the_engine.py`; `older/` those of `cli_rich` and `tui`); a sentence also in `command_words` is taken from there |
 | `settings/forms.py` | `Forms`: several fields at once (a page in full screen, one prompt at a time inline); a value that is not taken stays, with the reason under it |
 | `settings/edit.py` | Providers (also what happens while one does not answer), models and MCP servers: add, edit, delete |
@@ -64,6 +64,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `view/commands.py` | `CommandCells`: the cells of `!` commands; inline, one that still runs is closed when something follows it |
 | `plain.py` | `Plain`: terminal output without escape sequences |
 | `keys/` | `table.py` every key, `line.py` the last line, `stack.py` the way back, `arming.py` esc and ctrl+c, `driver.py` the shell's side of them |
+| `shell/node_row.py` | `NodeRow`: what `OwnNode` says, over the input |
 | `shell/attention.py` | `Attention` (the terminal title with what waits, the bell of a question, a notification while the window is away) |
 | `view/calls/tool_bodies.py` | File edits as diffs, images in tool results, files a creature gave with a way to open each |
 | `splits.py` | `Splits`: one notice for creatures that go on in a session of their own; `@name` leads there from an attached session |
@@ -74,6 +75,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `remote/frames.py` | `FrameDispatch`: the chat socket's frames as output calls |
 | `remote/line.py` | `Line`: whether the server answers, and the row above the input that says what ktui waits for |
 | `remote/news.py` | The server's change feed: the members of a session in a server are read again as soon as they change |
+| `remote/own_node.py` | `OwnNode`: that the process in which the server runs its creatures hangs, starts again or is stopped, and starting it again |
 | `remote/history.py` | The history of a creature in a server as it is held here: its last turns, what came since, and further back when older turns are asked for |
 | `remote/outbox.py` | `Outbox`: frames in their order, and what the user said kept until the server has it |
 | `remote/shell.py` | `RemoteShellLine`: a `!` command that runs on the machine of a creature in a server |
@@ -286,6 +288,7 @@ The engine launcher is `terminal/launch/ktui.py`; `kt attach` is `terminal/launc
 | `alt+l` | end the short lesson above the input |
 | `ctrl+d` | leave (in an empty input) |
 | `F1` | these keys (? in an empty input, /keys) |
+| `alt+n` | when all creatures of the server do not answer: restart them |
 | `alt+t` | while the service of a model does not answer: ask it now |
 | `alt+x` | while the service of a model does not answer: stop trying |
 | `alt+m` | when a money limit ended the turn: go on with more |

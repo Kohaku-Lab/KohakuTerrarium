@@ -110,7 +110,7 @@ store 为准，其他 store 里的旧副本只补空缺。`handoff.hand_off_agen
 移动运行中的 Agent：未结束的轮次、压缩、子代理运行与附加的 Agent
 都以新 id 在新 store 继续。
 
-新种类的记录不需要在这里登记：`state` 的每个键、`lifecycle/tables.TABLE_NAMES`
+新种类的记录不需要在这里登记：`state` 的每个键、`session/store/lifecycle/tables.TABLE_NAMES`
 中其他数据表的每一行，以及 artifact 文件夹中的每个文件都会复制。键的某个 `:` 分段
 是记录键时，它属于该生物；其他键或文件路径只补上空缺，因此必须在各会话
 之间唯一。只有描述会话本身的 `meta` 是按名称复制的。
