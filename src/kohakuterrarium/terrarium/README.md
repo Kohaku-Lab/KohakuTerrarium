@@ -78,7 +78,8 @@ terrarium/
 │   ├── lost_manifest.py   a manifest for a hand-built team saved without one
 │   └── not_restored.py    warns of objects that a file cannot hold
 ├── recipe/                apply a TerrariumConfig recipe
-│   └── loader.py  apply.py  transaction.py  identity.py  discard.py  remote.py
+│   ├── loader.py  apply.py  transaction.py  identity.py  discard.py  remote.py
+│   └── carried.py         a recipe or creature with all it names, for another machine
 ├── tools/                 the group_* tool surface
 │   ├── group.py           registration; every creature has them all
 │   └── lifecycle.py  channel.py  send.py  status.py  wire.py  common.py  hooks.py  context.py

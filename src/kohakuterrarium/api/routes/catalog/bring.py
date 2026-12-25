@@ -1,7 +1,7 @@
 """Bring creatures and packages of this computer to another machine of the caller."""
 
 import asyncio
-from collections.abc import Collection
+from collections.abc import Callable, Collection
 from pathlib import Path
 from typing import Any
 
@@ -18,7 +18,7 @@ from kohakuterrarium.api.routes.catalog.install_flight import (
     install_flight,
     install_identity,
 )
-from kohakuterrarium.errors import InvalidRequestError
+from kohakuterrarium.errors import InvalidRequestError, KTError
 from kohakuterrarium.laboratory.bundle import (
     DeployError,
     name_of_files,
@@ -29,7 +29,11 @@ from kohakuterrarium.laboratory.bundle import (
 from kohakuterrarium.packages.locations import get_package_root
 from kohakuterrarium.studio.catalog.packages.packages import installs_again
 from kohakuterrarium.studio.manage.afar.brought import Brought, brought_to
-from kohakuterrarium.terrarium.config import load_terrarium_config
+from kohakuterrarium.terrarium.recipe.carried import (
+    Carried,
+    carried_creature,
+    carried_recipe,
+)
 
 
 def package_of(ref: str) -> str:
@@ -127,6 +131,8 @@ async def bring_creature(
         return Brought(ref)
     if ref in {row["path"] for row in await creatures_there(service, node)}:
         return Brought(ref)
+    names = await run_in_io_executor(_packages_in, carried_creature, ref)
+    await _bring_missing(service, node, names, may_install)
     try:
         return await brought_to(service, node, ref)
     except DeployError as exc:
@@ -139,19 +145,18 @@ async def bring_team_packages(
     """Install on ``node`` the packages a recipe of this computer is made of."""
     if node == HOST_NODE or getattr(service, "host", None) is None:
         return
-    names = await run_in_io_executor(_packages_of_recipe, ref)
+    names = await run_in_io_executor(_packages_in, carried_recipe, ref)
     await _bring_missing(service, node, names, may_install)
 
 
-def _packages_of_recipe(ref: str) -> set[str]:
-    """The packages that a recipe and its members name (requires blocking)."""
+def _packages_in(carried: Callable[[str], Carried], ref: str) -> set[str]:
+    """The packages that a creature or recipe names, or is in (requires blocking)."""
+    own = {package_of(ref)} - {""}
     try:
-        members = load_terrarium_config(ref).creatures
-    except (ValueError, OSError):
+        return own | carried(ref).packages
+    except (DeployError, KTError, ValueError, OSError):
         # The start says what is wrong with it.
-        return set()
-    bases = [str(one.config_data.get("base_config") or "") for one in members]
-    return {package for one in (ref, *bases) if (package := package_of(one))}
+        return own
 
 
 async def _bring_missing(
@@ -176,9 +181,8 @@ async def bring_for_manager(
     Returns the packages that were installed. What goes wrong is an error of the
     framework.
     """
-    names = {package_of(ref)} - {""}
-    if is_team:
-        names = await run_in_io_executor(_packages_of_recipe, ref)
+    carried = carried_recipe if is_team else carried_creature
+    names = await run_in_io_executor(_packages_in, carried, ref)
     try:
         return await _bring_missing(service, node, names, True)
     except HTTPException as exc:

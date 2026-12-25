@@ -491,6 +491,11 @@ target_path = await deploy_creature_to_node(
 info = await service.add_creature(target_path, on_node="worker-gpu-1")
 ```
 
+What the creature builds on goes along: the folders that `base_config` leads to, and
+the files its configs name, wherever they are on this computer. Installed packages
+(`@package/...`) do not: the worker needs them itself. A file over 512 KB cannot be
+sent; the error names it.
+
 Send the folder again after a change: the files then go into a folder of their
 own, so creatures that run keep theirs. Always use the path you get back.
 
@@ -517,7 +522,8 @@ A *terrarium* (multi-creature graph) can span workers via cross-node
 channels. Recipe files don't (yet) include per-creature node
 targeting. Studio's **Run on** selector (or `apply_recipe(...,
 on_node="worker-1")`) deploys the complete recipe to one connected
-worker, which also owns its session persistence. The same recipe can run
+worker, which also owns its session persistence. Its creatures and the files it names
+go along, also those beside its folder (`base_config: ../moss`). The same recipe can run
 on several workers: a creature id is in use on one worker at a time, so the
 second team gets numbered ids (`coder_2`). To split one
 terrarium across multiple workers, build the topology imperatively:
