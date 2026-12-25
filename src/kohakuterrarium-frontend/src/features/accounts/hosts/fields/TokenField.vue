@@ -2,7 +2,7 @@
   <form class="flex flex-col gap-2" @submit.prevent="submit">
     <label>
       <span v-if="label" :class="LABEL">{{ label }}</span>
-      <input ref="input" v-model="text" type="password" autocomplete="off" spellcheck="false" :class="[INPUT, error ? 'border-coral!' : '']" :aria-invalid="!!error" :data-test="testId" @input="error = ''" />
+      <SecretInput ref="input" v-model="text" :class="[INPUT, error ? 'border-coral!' : '']" :aria-invalid="!!error" :data-test="testId" @update:model-value="error = ''" />
     </label>
     <p v-if="error" :class="ERROR" role="alert" :data-test="`${testId}-error`">{{ error }}</p>
     <p v-if="hint" :class="HINT">{{ hint }}</p>
@@ -17,6 +17,7 @@
 <script setup>
 import { onMounted, ref } from "vue"
 
+import SecretInput from "@/design/text/SecretInput.vue"
 import CommandLine from "@/features/accounts/hosts/fields/CommandLine.vue"
 import { ERROR, HINT, INPUT, LABEL, PRIMARY } from "@/features/accounts/hosts/fields/styles"
 

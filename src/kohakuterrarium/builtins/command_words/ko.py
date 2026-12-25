@@ -525,6 +525,9 @@ WORDS = {
     "autonomy=manual: one turn now; /goal resume wakes the next": (
         "autonomy=manual: 지금 한 턴 진행합니다. 다음 턴은 /goal resume으로 깨웁니다"
     ),
+    "goes on by itself until it is reached; /goal pause holds it": (
+        "이룰 때까지 스스로 계속합니다. /goal pause로 멈춥니다"
+    ),
     "(+{n} more)": "(외 {n}개)",
     "{n} other live drive stays assigned here: {drives}; pause or cancel it with /goal pause|cancel <id>": "여기에 진행 중인 다른 드라이브가 {n}개 있습니다: {drives}. /goal pause|cancel <id>로 일시 중지하거나 취소하세요",
     "{n} other live drives stay assigned here: {drives}; pause or cancel them with /goal pause|cancel <id>": "여기에 진행 중인 다른 드라이브가 {n}개 있습니다: {drives}. /goal pause|cancel <id>로 일시 중지하거나 취소하세요",

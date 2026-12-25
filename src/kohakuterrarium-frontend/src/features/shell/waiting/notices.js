@@ -46,6 +46,17 @@ export function useWaitingNotices() {
     return tool || text ? waitLine(item, item.who, t) : ""
   }
 
+  /** The words for what a restart cut off, however many sessions it was; {} for a question. */
+  function wordsOf({ cutOff, asked, ...item }) {
+    if (!cutOff) return { summary: summaryOf({ asked, ...item }) }
+    const n = waiting.all.value.filter((one) => askedId(one) === asked.id).length
+    const target = waiting.whereAsked({ cutOff, ...item })
+    return {
+      summary: t("node.cutOff.line"),
+      body: n > 1 ? t("node.cutOff.toldMany", { n }) : t("node.cutOff.told", { target }),
+    }
+  }
+
   function notice() {
     if (!conversations.asked) return
     const host = conversations._hostScope
@@ -67,7 +78,7 @@ export function useWaitingNotices() {
         tab: item.scope ? item.tab : item.who,
         target: waiting.whereAsked(item),
         eventId: id,
-        summary: summaryOf(item),
+        ...wordsOf(item),
         open: () => waiting.openQuestion(id, item.sessionId),
       })
     }

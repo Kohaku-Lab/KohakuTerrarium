@@ -838,6 +838,12 @@ like `GET /api/node`, and `409` when the creatures run in the server.
 Have a creature go on with the turn that was cut off (its turn status has
 `"cut_off": true`). Response: `{"going": bool}`, `false` when there is none.
 
+### `POST /api/sessions/{session_id}/go-on`
+
+Have every creature of the session go on that one restart of KT cut off. Body `{"id"}`: that of
+an entry of `cut_off` (`{id, creatures, at}`) in `GET /api/sessions/open`. Response:
+`{"going": [names]}`, empty when nothing of it waits any more.
+
 ### `POST /api/sessions/{session_id}/creatures/{creature_id}/outage`
 
 End the wait of a creature whose model's service does not answer. Body `{"stop": bool}`:

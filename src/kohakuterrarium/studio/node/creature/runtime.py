@@ -6,6 +6,7 @@ from kohakuterrarium.core.jobs.job import running_jobs
 from kohakuterrarium.modules.user_command.base import UserCommandResult
 from kohakuterrarium.session.command_answers import keep_answer
 from kohakuterrarium.terrarium.service.node.registry import node_op
+from kohakuterrarium.terrarium.spawn.cut_off import take_back
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -24,7 +25,13 @@ async def require_input(service: Any, *, creature_id: str) -> None:
 @node_op("creatures.go_on")
 async def go_on(service: Any, *, creature_id: str) -> bool:
     """Have a creature go on with a turn that a restart or its service cut off."""
-    return service.engine.get_creature(creature_id).go_on()
+    engine = service.engine
+    creature = engine.get_creature(creature_id)
+    stood = creature.cut_off is not None
+    goes = creature.go_on()
+    if goes and stood:
+        await take_back(engine, creature)
+    return goes
 
 
 @node_op("creatures.outage")

@@ -14,6 +14,7 @@ import { runtimeGraphAPI } from "@/platform/api/api"
 import { buildGraphModel, channelNodeId } from "@/features/graph/model/data/model"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { waiterKey } from "@/features/shell/waiting/model"
+import { creaturesOf } from "@/features/shell/waiting/shownWho"
 import { useWaiting } from "@/features/shell/waiting/useWaiting"
 import { lastingSocket } from "@/platform/ws/lastingSocket"
 import { TOGETHER_MS, createChangePoller } from "@/platform/ws/serverChanges/poller"
@@ -58,7 +59,11 @@ export const useGraphLiveStore = defineStore("graphLive", () => {
   const waiting = useWaiting()
   const conversations = useConversationsStore()
   const waiters = computed(() =>
-    JSON.stringify(waiting.items.value.map((item) => waiterKey(item.sessionId, item.who)).sort()),
+    JSON.stringify(
+      waiting.items.value
+        .flatMap((item) => creaturesOf(item).map((who) => waiterKey(item.sessionId, who)))
+        .sort(),
+    ),
   )
   const model = computed(() => {
     const keys = new Set(JSON.parse(waiters.value))
