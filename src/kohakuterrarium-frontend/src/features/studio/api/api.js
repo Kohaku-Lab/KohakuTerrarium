@@ -111,12 +111,14 @@ export const raiseAPI = {
   begin: () => run(http.post("/raise/creatures")),
   /** Which creatures wait for the user or are at work: `{name: "asks" | "busy"}`. */
   marks: () => run(http.get("/raise/creatures")),
-  /** `{files, trial, keeper, earlier, compared}`, or `{moved_to}` after it got another name. */
+  /** `{files, needs, trial, keeper, earlier, compared}`, or `{moved_to}` after it got another name. */
   look: (name) => run(http.get(raised(name))),
   open: (name, kind) =>
     run(http.post(raised(name, "/open"), { kind }, { timeout: SLOW_READ_TIMEOUT_MS })),
   /** Have the trial work in another folder; its conversation goes on. */
   workIn: (name, folder) => run(http.post(raised(name, "/works-in"), { folder })),
+  /** Keep what it needs from the user, `{[variable]: value}`; "" forgets one. */
+  give: (name, values) => run(http.post(raised(name, "/values"), { values })),
   startOver: (name, kind) => run(http.post(raised(name, "/start-over"), { kind })),
   rename: (name, to, description = "") =>
     run(http.post(raised(name, "/name"), { name: to, description })),

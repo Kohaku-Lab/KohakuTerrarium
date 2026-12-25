@@ -251,6 +251,7 @@ tags:
 | `GET /api/gems` |  |  |
 | `POST /api/gems` |  | `{name, creature, model, look, purpose, looks_after, settings, page_zone}` |
 | `GET /api/gems/options` |  |  |
+| `GET /api/gems/options/month` | By rhythm, about what a month uses: tokens, and money where it is paid by use. | `?model, gem` |
 | `DELETE /api/gems/{gem_id}` |  |  |
 | `GET /api/gems/{gem_id}` |  |  |
 | `PATCH /api/gems/{gem_id}` |  | `{name, creature, model, look, purpose, looks_after, settings}` |
@@ -798,6 +799,7 @@ tags:
 | `POST /api/studio/raise/creatures/{name}/open` |  | `{kind*}` |
 | `POST /api/studio/raise/creatures/{name}/restore` | Make files of the creature what they were then. | `{files*}` |
 | `POST /api/studio/raise/creatures/{name}/start-over` |  | `{kind*}` |
+| `POST /api/studio/raise/creatures/{name}/values` | Keep values for the `${VAR}` of its config in the key store of KT. | `{values*}` |
 | `POST /api/studio/raise/creatures/{name}/works-in` | Have the trial work in another folder. | `{folder*}` |
 | `GET /api/studio/raise/sessions/{session_id}` | The name its team would be saved under, and whether that is taken. |  |
 | `POST /api/studio/raise/sessions/{session_id}/creature` | Make a creature of one in the session, with a file of what was said. | `{creature_id*}` |

@@ -10,7 +10,8 @@
 import { computed } from "vue"
 
 import { waitLine } from "@/features/shell/waiting/approval"
-import { isPatient, openCount } from "@/features/shell/waiting/model"
+import { isPatient } from "@/features/questions/model"
+import { openCount } from "@/features/shell/waiting/model"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**

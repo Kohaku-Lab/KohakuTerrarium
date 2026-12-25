@@ -86,10 +86,13 @@ const plain = (text) =>
     .replace(/\r\n/g, "\n")
     .trim()
 
-function who({ config, prompt, effective, t }) {
-  const description = (config.description || "").trim()
+const nameIn = (prompt, name) =>
+  String(prompt || "").replace(/\{\{-?\s*agent_name\s*-?\}\}/g, () => name || "")
+
+function who({ config, prompt, effective, described, t }) {
+  const description = (config.description || described || "").trim()
   const unwritten = plain(prompt) === plain(effective.unwritten_prompt)
-  const said = unwritten ? "" : excerpt(prompt)
+  const said = unwritten ? "" : excerpt(nameIn(prompt, config.name))
   const fromFile = !config.system_prompt
   const line = { text: said, ...(fromFile ? { fromFile } : { whole: plain(prompt) }) }
   return {
@@ -211,7 +214,8 @@ const TELL = { who, thinks, does, wakes, remembers, habits, team }
 /**
  * Every part in words. `facts`: the `path` of the creature, its `config` and `prompt`,
  * what it comes to (`effective`, see `withDraft`), the `models` and `teams` there
- * are, its folder's `own` tools, `pluginOf(name)` and `t`.
+ * are, its folder's `own` tools, `pluginOf(name)`, `t`, and `described`, what the package
+ * says of it when its config says nothing.
  */
 export function describe(facts) {
   const known = { teams: [], own: [], models: [], pluginOf: () => null, ...facts }

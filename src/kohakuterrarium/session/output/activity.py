@@ -21,9 +21,8 @@ from kohakuterrarium.modules.output.router.turn import (
 )
 from kohakuterrarium.session.file_note import (
     FILE_NOTE,
-    NEEDS_CONVERTER,
-    PICTURE_LEFT_OUT,
     SAVED_AGAIN,
+    is_of_a_turn,
 )
 from kohakuterrarium.utils.logging import get_logger
 
@@ -95,8 +94,7 @@ class SessionActivityMixin:
     def _handle_file_note(self, name: str, detail: str, metadata: dict) -> None:
         if not metadata.get("recorded"):
             note = metadata["note"]
-            in_turn = note.get("kind") in (PICTURE_LEFT_OUT, NEEDS_CONVERTER)
-            self._record(FILE_NOTE, note, in_turn=in_turn)
+            self._record(FILE_NOTE, note, in_turn=is_of_a_turn(FILE_NOTE, note))
 
     def _skip_activity(self, name: str, detail: str, metadata: dict) -> None:
         """An activity that is only for whoever watches now."""
