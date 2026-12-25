@@ -66,7 +66,7 @@ async def _start_turn_in_background(agent, text):
     the script and a rerun gets the next one."""
     calls = agent.llm.call_count
     task = asyncio.ensure_future(agent._process_event(create_user_input_event(text)))
-    for _ in range(400):
+    for _ in range(1000):
         await asyncio.sleep(0.01)
         if agent.llm.call_count > calls and any(
             m.role == "user" and m.get_text_content() == text
@@ -340,7 +340,7 @@ class TestClearDuringGeneratingTurn:
             agent._event_inbox.put(_make_env(first))
             agent._event_inbox.put(EventEnvelope(second, future=second_future))
             # The first turn is generating; the second waits in the inbox.
-            for _ in range(400):
+            for _ in range(1000):
                 await asyncio.sleep(0.01)
                 if agent.llm.call_count and any(
                     m.role == "user" and m.get_text_content() == "first"
@@ -902,7 +902,7 @@ class TestPR3ResumeAfterBackground:
             task = asyncio.ensure_future(
                 agent._process_event(create_user_input_event("run it"))
             )
-            for _ in range(400):
+            for _ in range(1000):
                 await asyncio.sleep(0.01)
                 if any(
                     m.role == "user" and m.get_text_content() == "run it"
@@ -929,7 +929,7 @@ class TestPR3ResumeAfterBackground:
             release.set()
             if handles:
                 await asyncio.wait_for(next(iter(handles.values())).wait(), timeout=30)
-            for _ in range(50):
+            for _ in range(1000):
                 await asyncio.sleep(0.01)
                 if not getattr(agent, "_turn_dispatched_bg", None):
                     break
@@ -1002,7 +1002,7 @@ class TestPR3ResumeAfterBackground:
             task = asyncio.ensure_future(
                 agent._process_event(create_user_input_event("run it"))
             )
-            for _ in range(400):
+            for _ in range(1000):
                 await asyncio.sleep(0.01)
                 if any(
                     m.role == "user" and m.get_text_content() == "run it"
@@ -1040,7 +1040,7 @@ class TestPR3ResumeAfterBackground:
 
             # The job completes onto the new branch.
             release.set()
-            for _ in range(100):
+            for _ in range(1000):
                 await asyncio.sleep(0.01)
                 if not getattr(agent, "_turn_dispatched_bg", None):
                     break

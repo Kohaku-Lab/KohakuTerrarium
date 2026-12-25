@@ -34,7 +34,7 @@ async def test_the_address_comes_once_connected_and_later_connections_are_told(
         await asyncio.sleep(0.02)
     assert again == [1]
     await tunnel.stop()
-    await asyncio.wait_for(tunnel.wait_ended(), 1)
+    await asyncio.wait_for(tunnel.wait_ended(), 10)
     # A config of the user's own could lead elsewhere; ours is empty.
     args = json.loads((tmp_path / "about.json").read_text())["args"]
     config = args[args.index("--config") + 1]

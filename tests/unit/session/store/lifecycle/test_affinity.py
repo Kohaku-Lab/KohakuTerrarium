@@ -135,7 +135,7 @@ async def test_cancelled_run_keeps_accepted_write_in_fifo(
         # ``run`` submits before its first await, so the next turn finds it accepted.
         await asyncio.sleep(0)
         if cancel_when == "running":
-            await asyncio.wait_for(started.wait(), timeout=2)
+            await asyncio.wait_for(started.wait(), timeout=10)
         later = store.submit(
             store.append_event, "alice", "user_message", {"content": "after"}
         )

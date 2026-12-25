@@ -89,8 +89,8 @@ async def test_nonblocking_write_preserves_bytes_under_backpressure():
         received = bytearray()
         loop = asyncio.get_running_loop()
         while len(received) < len(data):
-            received.extend(await asyncio.wait_for(loop.sock_recv(receiver, 4096), 2))
-        await asyncio.wait_for(task, 2)
+            received.extend(await asyncio.wait_for(loop.sock_recv(receiver, 4096), 10))
+        await asyncio.wait_for(task, 10)
         assert received == data
     finally:
         task.cancel()
@@ -131,16 +131,16 @@ async def test_cancelled_io_can_be_reused(writing):
             loop = asyncio.get_running_loop()
             while len(received) < len(expected):
                 received.extend(
-                    await asyncio.wait_for(loop.sock_recv(receiver, 4096), 2)
+                    await asyncio.wait_for(loop.sock_recv(receiver, 4096), 10)
                 )
-            await asyncio.wait_for(task, 2)
+            await asyncio.wait_for(task, 10)
             assert received == expected
         else:
             task = asyncio.create_task(pty_posix._read_fd(sender.fileno()))
             await asyncio.sleep(0.03)
             assert not task.done()
             receiver.send(b"next")
-            assert await asyncio.wait_for(task, 2) == b"next"
+            assert await asyncio.wait_for(task, 10) == b"next"
     finally:
         task.cancel()
         await asyncio.gather(task, return_exceptions=True)

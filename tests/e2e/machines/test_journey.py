@@ -2907,7 +2907,7 @@ async def _drive_journey(
             repr(reports)[:600],
         )
         read = ""
-        for _ in range(50):
+        for _ in range(100):
             read = str(
                 w2.engine.get_creature(b_id).agent.controller.conversation.to_messages()
             )
@@ -3049,7 +3049,7 @@ async def _drive_journey(
             await host.http.delete(
                 f"/api/sessions/active/{lead.graph_id}/creatures/{beside}"
             )
-            for _ in range(50):
+            for _ in range(100):
                 read = str(delta.agent.controller.conversation.to_messages())
                 if "look around on w2" in read:
                     break

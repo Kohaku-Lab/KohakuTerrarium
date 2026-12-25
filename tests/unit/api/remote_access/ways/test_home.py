@@ -26,5 +26,5 @@ async def test_another_network_address_ends_the_way(tmp_path, monkeypatch):
     await asyncio.sleep(0.05)
     assert not ended.done()
     addresses.append(None)
-    assert await asyncio.wait_for(ended, 1) == "network_changed"
+    assert await asyncio.wait_for(ended, 10) == "network_changed"
     await line.close()

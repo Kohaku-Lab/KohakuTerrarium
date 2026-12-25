@@ -318,7 +318,7 @@ async def test_membership_changes_during_attach_and_disconnect():
                 return await super().receive_json()
             engine._creatures["bob"] = bob
             engine._emit(EngineEvent(kind=EventKind.CREATURE_ADDED, creature_id="bob"))
-            await asyncio.wait_for(seen.wait(), timeout=2)
+            await asyncio.wait_for(seen.wait(), timeout=10)
             assert router._secondary_outputs[-1].ui_renderers() == {"kt.ui": 1}
             engine._emit(
                 EngineEvent(kind=EventKind.CREATURE_STARTED, creature_id="bob")

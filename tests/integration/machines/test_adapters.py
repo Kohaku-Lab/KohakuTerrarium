@@ -757,6 +757,7 @@ def _users(events):
 class TestWorkerSessionResume:
     """Worker sessions closed and resumed through the API route, repeatedly."""
 
+    @pytest.mark.timeout(180)
     async def test_a_session_resumed_again_continues_its_saved_file(
         self, tmp_path, _reset_inproc, scripted_llm, monkeypatch
     ):

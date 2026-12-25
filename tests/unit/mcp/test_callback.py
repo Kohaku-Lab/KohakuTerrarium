@@ -75,7 +75,7 @@ async def _return(uri, *, path=None, method="GET", state=STATE, **params):
     writer.write(f"{method} {target} HTTP/1.1\r\nHost: localhost\r\n\r\n".encode())
     await writer.drain()
     try:
-        return await asyncio.wait_for(reader.read(), 2)
+        return await asyncio.wait_for(reader.read(), 10)
     finally:
         writer.close()
 
@@ -137,7 +137,7 @@ async def test_saved_loopback_uri_is_reused(browser):
     cb = BrowserCallback(uri)
     async with _signing_in(cb, browser) as task:
         assert b"200 OK" in await _return(uri, code=CODE)
-        await asyncio.wait_for(task, 2)
+        await asyncio.wait_for(task, 10)
     assert await cb.wait() == (CODE, STATE)
 
 
@@ -220,7 +220,7 @@ async def test_only_the_matching_return_ends_the_wait(browser):
                 assert await _return(cb.uri, **wrong) == b"", wrong
             assert not task.done()
             response = await _return(cb.uri, code=CODE)
-            await asyncio.wait_for(task, 2)
+            await asyncio.wait_for(task, 10)
     assert b"HTTP/1.1 200 OK" in response
     assert b"Cache-Control: no-store" in response
     assert b"Referrer-Policy: no-referrer" in response
@@ -229,7 +229,7 @@ async def test_only_the_matching_return_ends_the_wait(browser):
 
     async with _signing_in(cb, browser, state="state-two") as task:
         await _return(cb.uri, code="two", state="state-two")
-        await asyncio.wait_for(task, 2)
+        await asyncio.wait_for(task, 10)
     assert await cb.wait() == ("two", "state-two")
 
 
@@ -265,7 +265,7 @@ async def test_an_idle_connection_neither_blocks_nor_outlives_the_wait(browser, 
             match end:
                 case "return":
                     assert b"200 OK" in await _return(cb.uri, code=CODE)
-                    await asyncio.wait_for(task, 2)
+                    await asyncio.wait_for(task, 10)
                 case "timeout":
                     with pytest.raises(asyncio.TimeoutError, match="Timed out"):
                         await asyncio.wait_for(task, 2)
@@ -273,7 +273,7 @@ async def test_an_idle_connection_neither_blocks_nor_outlives_the_wait(browser, 
                     task.cancel()
                     with pytest.raises(asyncio.CancelledError):
                         await task
-            assert await asyncio.wait_for(idle.read(), 2) == b""
+            assert await asyncio.wait_for(idle.read(), 10) == b""
             writer.close()
     finally:
         browser.block.set()

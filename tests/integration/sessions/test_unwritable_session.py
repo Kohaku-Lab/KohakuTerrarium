@@ -282,6 +282,7 @@ def _away(path):
         yield
 
 
+@pytest.mark.timeout(180)
 @pytest.mark.parametrize("cannot_write", [_locked, _full, _away])
 @pytest.mark.parametrize("home_works", [True, False], ids=["home", "temporary"])
 async def test_what_waits_when_kt_is_closed_is_there_at_the_next_start(

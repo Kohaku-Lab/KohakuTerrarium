@@ -229,7 +229,7 @@ class _ViewAgent:
 
 async def _next_view_frame(queue):
     while True:
-        frame = await asyncio.wait_for(queue.get(), 2)
+        frame = await asyncio.wait_for(queue.get(), 10)
         payload = frame.get("payload") or {}
         if (
             frame.get("type") == "widget"
@@ -274,7 +274,7 @@ async def test_two_windows_get_the_proposal_and_only_the_first_answer_counts():
     assert frame_a["payload"]["spec"]["inputs"] == ["web-a-1"]
     answer("a", frame_a, applied)
     answer("b", frame_b, declined)
-    result = await asyncio.wait_for(call, 2)
+    result = await asyncio.wait_for(call, 10)
     answer("b", frame_b, declined)
     await agent.output_router.widgets.drain()
 

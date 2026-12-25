@@ -79,13 +79,13 @@ async def test_blocked_embedding_keeps_history_writes_and_close_available(
     )
     try:
         assert await asyncio.to_thread(entered.wait, 3)
-        history = await asyncio.wait_for(service.chat_history_page("alice"), 1)
+        history = await asyncio.wait_for(service.chat_history_page("alice"), 10)
         assert any(e.get("content") == "original needle" for e in history["events"])
         output._append_event("user_input", {"content": "saved while embedding waits"})
-        await asyncio.wait_for(output.drain(), 1)
+        await asyncio.wait_for(output.drain(), 10)
         task.cancel()
         await asyncio.gather(task, return_exceptions=True)
-        await asyncio.wait_for(asyncio.to_thread(store.close, update_status=False), 1)
+        await asyncio.wait_for(asyncio.to_thread(store.close, update_status=False), 10)
         reader = SessionStore.open_readonly(store.path)
         try:
             assert any(

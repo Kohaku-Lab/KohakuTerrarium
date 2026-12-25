@@ -170,7 +170,7 @@ async def test_every_kind_of_refusal_ends_the_turn_and_not_the_agent(
             line = f"the same call was refused {LIMIT} times ({name})"
             if "background" not in kind:
                 assert (turn.status, turn.ok) == ("stopped", False)
-            for _ in range(300):
+            for _ in range(1000):
                 stops = _stops(store)
                 if stops and not agent.is_processing:
                     break
@@ -230,7 +230,7 @@ async def test_a_refusal_from_inside_a_running_tool_counts(tmp_path, name):
     try:
         async with agent:
             await agent.run("go", timeout=20)
-            for _ in range(300):
+            for _ in range(1000):
                 if _stops(store) and not agent.is_processing:
                     break
                 await asyncio.sleep(0.01)

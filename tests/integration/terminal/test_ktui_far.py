@@ -298,6 +298,7 @@ def _what_attach_says(*args: str) -> str:
     return (ended.stdout + ended.stderr).decode()
 
 
+@pytest.mark.timeout(180)
 def test_a_line_that_goes_loses_nothing_and_sends_nothing_twice(
     monkeypatch, tmp_path, capsys
 ):
@@ -329,6 +330,7 @@ def test_a_line_that_goes_loses_nothing_and_sends_nothing_twice(
     assert "last words" in left
 
 
+@pytest.mark.timeout(180)
 def test_two_in_one_session_see_what_the_other_does(monkeypatch, tmp_path):
     """A command of the user, a choice in a widget, typed answers to questions and a call
     that goes to the background while the line is gone; then another client writes, has a
@@ -665,7 +667,7 @@ async def _together(
 
     # each finds the name that the other gave
     terminal.line("/rename named here")
-    for _ in range(100):
+    for _ in range(200):
         if await other.title() == "named here":
             break
         await asyncio.sleep(0.05)

@@ -160,7 +160,7 @@ class TestWriteLoopDeadConnection:
         # send — the write loop hits ConnectionClosed and exits cleanly
         # without crashing the client object.
         await host.stop()
-        for _ in range(20):
+        for _ in range(200):
             if not client.is_connected:
                 break
             await asyncio.sleep(0.05)

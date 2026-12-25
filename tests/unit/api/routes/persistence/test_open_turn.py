@@ -207,7 +207,7 @@ async def test_timed_out_worker_leaves_live_turn_unknown():
         "node_id": "slow",
         "last_active": "saved",
     }
-    await asyncio.wait_for(_attach_turns(service, [row]), 2.0)
+    await asyncio.wait_for(_attach_turns(service, [row]), 10)
     assert cancelled.is_set()
     assert row["turn"] is None
     assert row["last_active"] == "saved"

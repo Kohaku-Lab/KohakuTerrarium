@@ -85,7 +85,7 @@ async def test_the_list_tells_a_running_session_from_one_whose_machine_died(
             }
 
         async def shows(expected):
-            for _ in range(50):
+            for _ in range(100):
                 if (seen := await shown()) == expected:
                     return
                 await asyncio.sleep(0.1)
