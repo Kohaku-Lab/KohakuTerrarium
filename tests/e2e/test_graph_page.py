@@ -167,7 +167,7 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
             {"response": "Blue it is."},
         ],
     )
-    errors, chats = [], []
+    errors, chats, late = [], [], []
     beats = {"heard": True}
 
     def changes(ws):
@@ -177,8 +177,16 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         def pass_on(frame):
             if beats["heard"] or json.loads(frame)["type"] != "changed":
                 ws.send(frame)
+            else:
+                late.append(lambda: ws.send(frame))
 
         up.on_message(pass_on)
+
+    def hear():
+        """The page gets the changes that were kept from it, and those that come."""
+        beats["heard"] = True
+        while late:
+            late.pop(0)()
 
     def graph():
         (only,) = server.get("/api/runtime/graph")["graphs"]
@@ -457,16 +465,18 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         beats["heard"] = False
         say("Otto", "Which colour?")
         head.get_by_text("waits for you").wait_for(timeout=SHOWN)
-        # Closed again, it is found by the count of those that wait.
+        # Closed again, it is found by the count of those that wait, which the server tells.
+        hear()
         node("Otto").locator("[data-test=graph-opened-close]").click()
         page.locator("[data-test=graph-asks-next]").click()
+        beats["heard"] = False
         reply = node("Otto").locator("[data-test=question-words]")
         reply.fill("Blue")
         reply.press("Enter")
         node("Otto").get_by_text("Blue it is.").wait_for(timeout=SHOWN)
         head.get_by_text("idle").wait_for(timeout=SHOWN)
         page.locator("[data-test=graph-asks-next]").wait_for(state="hidden")
-        beats["heard"] = True
+        hear()
         shows(now, "answered a question")
 
         drag(
