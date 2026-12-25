@@ -2,6 +2,7 @@
 
 import asyncio
 import dataclasses
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -337,6 +338,36 @@ async def test_a_second_server_waits_for_the_address_of_the_first(remote_of):
     assert status["reason"] == "open_elsewhere" and not second.is_open
     await first.shut_down()
     await _until(second, "open")
+
+
+async def test_who_saw_the_other_program_hears_of_its_end(remote_of, monkeypatch):
+    """It starts, is shown and ends, all between two looks of the switch."""
+    runs, looked = [], asyncio.Event()
+
+    def runs_at(home, place):
+        looked.set()
+        return bool(runs)
+
+    monkeypatch.setattr(manager, "runs_at", runs_at)
+    way = _fixed()
+    way.setup = SimpleNamespace(address=lambda: "https://a.test", status=dict)
+    remote = remote_of(way, dataclasses.replace(QUICK, look=0.3))
+
+    def other():
+        return remote.status()["ways"][0]["stop_other"]
+
+    await remote.open("fake")
+    await asyncio.wait_for(looked.wait(), 5)
+    await _until(remote, "open")
+    assert other() is None
+    runs.append("kt mcp-serve")
+    assert other() is not None
+    runs.clear()
+    seen = remote.version
+    async with asyncio.timeout(5):
+        while remote.version == seen:
+            await asyncio.sleep(0.01)
+    assert other() is None
 
 
 async def test_a_reopened_way_says_what_is_missing(remote_of):

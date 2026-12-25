@@ -164,14 +164,17 @@ class RemoteAccess:
 
     def _other_program(self, way: Way) -> str | None:
         """The command that stops the other program at the address of a way in use."""
-        in_use = any(
-            opening.way is way
-            and (opening.state != "closed" or opening.reason == "ngrok_refused")
-            for audience in self._audiences
-            if (opening := audience.opening)
+        openings = (audience.opening for audience in self._audiences)
+        in_use = (
+            one
+            for one in openings
+            if one is not None
+            and one.way is way
+            and (one.state != "closed" or one.reason == "ngrok_refused")
         )
-        stop = with_home("kt mcp-serve stop")
-        return stop if in_use and self._is_shared(way) else None
+        opening = next(in_use, None)
+        shared = opening is not None and opening.is_shared()
+        return with_home("kt mcp-serve stop") if shared else None
 
     def _entrance(self, opening: Opening) -> Entrance:
         gate = EntranceGate(self._app, self.desks, self.devices, self.connections)
