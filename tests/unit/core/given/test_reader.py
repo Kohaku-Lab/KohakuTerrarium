@@ -9,7 +9,7 @@ from kohakuterrarium.builtins.tools.files.write import WriteTool
 from kohakuterrarium.core.given.part import given_rules, not_given
 from kohakuterrarium.core.given.played.facts import recording_of
 from kohakuterrarium.llm.media.played import PLAYED, as_taken
-from kohakuterrarium.llm.message import FilePart
+from kohakuterrarium.llm.message import FilePart, ImagePart, Message, TextPart
 from kohakuterrarium.testing.agent import TestAgentBuilder
 from kohakuterrarium.utils.file.guard import FileReadState, PathBoundaryGuard
 from tests.helpers.converter import nothing_opens
@@ -230,3 +230,38 @@ async def test_a_given_file_may_be_changed_and_others_stay_guarded(tmp_path):
     assert str(unrelated) in refused and "from elsewhere" not in refused
     given.cleanup()
     assert guard.check(str(path))
+
+
+def _small(takes: tuple[str, ...]):
+    env = _env()
+    env.llm.takes, env.llm.told_window = takes, 8_192
+    return env, env.controller.given
+
+
+async def test_a_model_that_sees_nothing_is_not_told_of_missing_room(tmp_path):
+    """It would call ``read`` for a picture that it cannot get."""
+    path = tmp_path / "notes.txt"
+    path.write_text("all of it")
+    pictures = [ImagePart(url="data:image/png;base64,AA==") for _ in range(9)]
+    content = [TextPart("Look."), FilePart(name=path.name, path=str(path)), *pictures]
+    for takes, seen in (("image",), 1), ((), 9):
+        env, given = _small(takes)
+        message = Message("user", content)
+        await given.settle([message])
+        left = [one for one in message.as_sent().content if isinstance(one, ImagePart)]
+        assert len(left) == seen
+
+
+async def test_what_was_played_stays_when_its_file_is_gone(tmp_path):
+    """A model with more room asks for more of it, which nobody has any more."""
+    path = tmp_path / "talk.wav"
+    path.write_bytes(tone(300))
+    env, given = _small(("audio",))
+    message = Message("user", [FilePart(name=path.name, path=str(path))])
+    await given.settle([message])
+    path.unlink()
+    env.llm.told_window = 0
+    before = message.content[0].shown["parts"]
+    await given.settle([message])
+    [sound] = [one for one in message.content[0].shown["parts"] if "input_audio" in one]
+    assert sound["input_audio"]["url"] and sound in before

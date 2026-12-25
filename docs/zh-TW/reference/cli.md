@@ -195,7 +195,7 @@ kt ui attach [session] [flags]
 |---|---|---|
 | `--llm`、`--log-level`、`--log-stderr` | 啟動、`resume` | 同 `kt run`。 |
 | `--session`、`--no-session`、`--add`、`--channel` | 啟動 | 同 `kt run`。 |
-| `--daemon` | 啟動 | 在這台電腦背景的 KT server 裡執行工作階段。`/exit` 只會離開，工作階段繼續；用 `kt ui attach` 回來。必須給生物或 recipe，不接受 `--add` 與 `--channel`，並忽略 `--session`、`--no-session` 與 `--url`。為此啟動的 server 在沒有人使用兩分鐘後會自己停止。 |
+| `--daemon` | 啟動 | 在這台電腦背景的 KT server 裡執行工作階段。`/exit` 只會離開，工作階段繼續；用 `kt ui attach` 回來。必須給生物或 recipe，不接受 `--add` 與 `--channel`，並忽略 `--session` 與 `--no-session`。加上 `--url` 時，工作階段在那個 server 裡執行；server 要求登入時會先問你。為此啟動的 server 在沒有人使用兩分鐘後會自己停止。 |
 | `--url` | 啟動、`attach` | 啟動器也會列出它的工作階段、或 `attach` 要連線的 KT server。預設是 `KT_SERVER_URL`，沒有則是這台電腦上的 server。 |
 | `--pwd`、`--last`、`--here`、`--missing-images` | `resume` | 同 `kt resume`。 |
 | `--creature` | `attach` | 先聚焦的生物（沒有指定時：root，否則特權生物，否則第一隻）。 |
@@ -825,6 +825,8 @@ kt serve start [flags]
 | `--lab-token` | str | 自動產生並存在 `<config dir>/host-token` | `lab-host`：worker 必須出示的共享權杖。 |
 | `--home-dir` | path | `~/.kohakuterrarium` | 設定目錄；會設定 `KT_CONFIG_DIR`。 |
 
+磁碟滿了也能啟動，用來看已有的內容。如果連伺服器的記錄都存不下，指令會說明，並給出結束它的指令，因為 `status` 和 `stop` 找不到它。
+
 #### `kt serve stop`
 
 伺服器儲存工作階段後結束；有生物在工作時，指令會寫出它們的名字。超過 `--timeout` 秒，伺服器不管在做什麼都會被結束。
@@ -988,6 +990,7 @@ Web server 的存取權杖、使用者帳號與邀請。見[登入與權杖](../
 | `kt admin users grant <username>` / `kt admin users demote <username>` | 把使用者升為管理員，或把管理員降為使用者。 |
 | `kt admin users trust <username>` | 這個帳號什麼都能用。 |
 | `kt admin users limit <username> [--folder PATH]` | 限制為自己的工作資料夾和每個 `--folder`，不能執行指令。正在執行的生物會停止。 |
+| `kt admin users give <username> <session>` | 把這台電腦上[一個工作階段的副本](../guides/give-a-copy.md)送給帳號：檔案、名稱或標題都可以。 |
 | `kt admin users reset-password <username>` | 詢問兩次新密碼，並讓該使用者登出。工作階段都保留。 |
 | `kt admin users disable <username>` / `kt admin users enable <username>` | 停用時也會撤銷該使用者的登入。 |
 | `kt admin users delete <username> [--yes]` | 一併刪除該使用者的登入階段與 API 權杖。`--yes` 略過確認。 |

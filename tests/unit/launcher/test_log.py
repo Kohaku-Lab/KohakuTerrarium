@@ -85,3 +85,12 @@ def test_fresh_module_reuses_the_logger_another_copy_configured(
 
     release_logger.warning("adopted-marker")
     assert _logged(tmp_path, release_logger, "adopted-marker") == 1
+
+
+def test_a_process_that_only_reads_the_settings_has_no_steps_on_stderr(
+    launcher_logger, tmp_path, capsys
+):
+    log.get_logger().info("step-marker")
+
+    assert _logged(tmp_path, launcher_logger, "step-marker") == 1
+    assert "step-marker" not in capsys.readouterr().err

@@ -381,6 +381,7 @@ WORDS = {
     "Turn a tool off / on: {commands}": "Werkzeug aus- / einschalten: {commands}",
     "{n} opt": "{n} Opt.",
     "(priority {n})": "(Priorität {n})",
+    "part of {name}": "Teil von {name}",
     "from {origin}": "aus {origin}",
     "No options that can be changed while running.": "Keine zur Laufzeit änderbaren Optionen.",
     "{name} has no options that can be changed while running.": (

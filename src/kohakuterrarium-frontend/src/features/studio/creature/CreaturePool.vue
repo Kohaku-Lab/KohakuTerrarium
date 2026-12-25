@@ -11,8 +11,11 @@
         <PoolItem :described="described" v-for="m in ownModules" :key="`${m.kind}/${m.name}`" :label="m.name" :description="m.description || t(`studioApp.kind.${m.kind}.noun`)" :wired="(m.users || []).includes(creature.name)" :icon="kindMeta(m.kind).icon" source="workspace" :data-test="`pool-own-${m.kind}-${m.name}`" @click="toggleOwn(m)" />
         <button type="button" class="w-full px-5 py-1.5 flex items-center gap-2 text-left kt-text-body text-iolite dark:text-iolite-light hover:bg-iolite/5" data-test="pool-make-own" @click="makeOwn"><span class="i-carbon-add" />{{ t("studioApp.pool.own") }}</button>
       </PoolGroup>
-      <PoolGroup v-for="g in groups" :key="g.key" :title="g.label" :count="g.items.length" :empty-hint="g.emptyHint" :expanded="expanded[g.key]" @toggle="expanded[g.key] = !expanded[g.key]">
-        <PoolItem :described="described" v-for="item in g.items" :key="item.name" :label="item.name" :description="describe(item)" :wired="g.wired.has(item.name)" :icon="g.itemIcon" :source="item.source" @click="onClick(g.key, item)" />
+      <PoolGroup v-for="g in groups" :key="g.key" :title="g.label" :count="moduleEntries(g.items).length" :empty-hint="g.emptyHint" :expanded="expanded[g.key]" @toggle="expanded[g.key] = !expanded[g.key]">
+        <template v-for="entry in moduleEntries(g.items)" :key="entry.key">
+          <ModuleGroupHead v-if="entry.group" :entry="entry" class="px-3 pt-2 pb-1" />
+          <PoolItem :described="described" v-for="item in entry.modules" :key="item.name" :class="entry.group && 'pl-7'" :label="partName(item, t)" :plain="!!entry.group" :description="describe(item)" :wired="g.wired.has(item.name)" :icon="g.itemIcon" :source="item.source" @click="onClick(g.key, item)" />
+        </template>
       </PoolGroup>
     </div>
   </ItemPool>
@@ -22,6 +25,8 @@
 import { computed, onMounted, reactive, ref } from "vue"
 import { ElMessage } from "element-plus"
 
+import ModuleGroupHead from "@/features/settings/modules/ModuleGroupHead.vue"
+import { groupAbout, groupName, moduleEntries, partName } from "@/features/settings/modules/moduleEntries"
 import { kindMeta, workspaceModules } from "@/features/studio/app/studioKinds"
 import { goStudio } from "@/features/studio/app/useStudioRoute"
 import ItemPool from "@/features/studio/frame/ItemPool.vue"
@@ -31,7 +36,7 @@ import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
 import { moduleAPI } from "@/features/studio/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 
-import { habitText } from "@/features/studio/creature/habits"
+import { habitNow } from "@/features/studio/creature/habits"
 import PoolGroup from "./PoolGroup.vue"
 import PoolItem from "./PoolItem.vue"
 
@@ -97,7 +102,8 @@ const wiredPlugins = computed(() => new Set((creature.plugins || []).map((p) => 
 function filter(list) {
   const q = search.value.trim().toLowerCase()
   if (!q) return list
-  return list.filter((x) => `${x.name} ${describe(x)}`.toLowerCase().includes(q))
+  const said = (x) => [x.name, describe(x), ...(x.group ? [groupName(x.group, t), groupAbout(x.group, t), partName(x, t)] : [])]
+  return list.filter((x) => said(x).join(" ").toLowerCase().includes(q))
 }
 
 const groups = computed(() => all.value.filter((group) => !props.kinds || props.kinds.includes(group.key)))
@@ -129,7 +135,7 @@ const all = computed(() => [
   {
     key: "plugins",
     label: t("studio.module.kinds.plugins"),
-    items: filter(catalog.plugins.map((one) => ({ ...one, description: habitText({ ...one, description: describe(one) }, null, t), description_i18n: null }))),
+    items: filter(catalog.plugins.map((one) => ({ ...one, description: habitNow({ ...one, description: describe(one) }, null, t), description_i18n: null }))),
     wired: wiredPlugins.value,
     emptyHint: t("studio.creature.pool.noPlugins"),
     itemIcon: "i-carbon-plug",

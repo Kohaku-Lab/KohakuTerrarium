@@ -23,6 +23,7 @@ from kohakuterrarium.terrarium.creature.host_resources import (
 )
 from kohakuterrarium.terrarium.creature.host_settings import settings_of_host
 from kohakuterrarium.utils.config_dir import config_path
+from kohakuterrarium.utils.file.atomic import replace_file
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -82,7 +83,7 @@ def save(file: Path, choice: str) -> None:
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as stream:
             json.dump({"choice": choice}, stream)
-        os.replace(staging, file)
+        replace_file(staging, file)
     finally:
         Path(staging).unlink(missing_ok=True)
 

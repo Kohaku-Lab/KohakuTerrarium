@@ -1,6 +1,7 @@
 import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { ref } from "vue"
 
 const api = vi.hoisted(() => ({ listOpen: vi.fn(async () => []) }))
 vi.mock("@/platform/api/api", () => ({ sessionAPI: api }))
@@ -15,6 +16,7 @@ import {
 } from "@/features/attention/store/attention"
 import { reduceAttention } from "@/features/attention/store/attention"
 import { useChatStore } from "@/features/chat/store/chat"
+import { setAppMode } from "@/features/shell/rail/useAppMode"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import TabItem from "@/features/shell/tabs/strip/TabItem.vue"
@@ -35,6 +37,7 @@ import { isOpenPrompt } from "../../questions/open"
 import PromptTitle from "./PromptTitle.vue"
 import WaitingPill from "./WaitingPill.vue"
 import WaitingRow from "./WaitingRow.vue"
+import { useShowsSession } from "./shownBeside"
 import { _resetWaitingForTests, useWaiting } from "./useWaiting"
 
 const OPTIONS = [{ id: "allow_once" }, { id: "allow_session" }, { id: "deny" }]
@@ -389,6 +392,39 @@ describe("the shared list", () => {
     window.dispatchEvent(new Event("focus"))
     tabs.openTab({ kind: "inspector", id: "inspect:g1", target: "g1" })
     expect(beside()).toContain("coder")
+  })
+
+  it("counts what the server still lists of a session that this window no longer follows", async () => {
+    follow()
+    const asks = [{ creature: "coder", id: "e1", tool: "bash", text: "ls" }]
+    useConversationsStore().rows = [
+      { runtime_id: "g1", is_live: true, waiting: ["coder"], asks, _receivedAt: Date.now() },
+    ]
+    expect(useWaiting().items.value.map((item) => item.message?.eventId)).toEqual(["e1"])
+    // Its chat was closed; nobody answered.
+    clearAttentionRegistry()
+    await flushPromises()
+    expect(useWaiting().items.value.map((item) => item.asked?.text)).toEqual(["ls"])
+  })
+
+  it("leaves out what a page beside the tabs shows, as long as it shows it", async () => {
+    useConversationsStore().rows = [
+      { runtime_id: "g1", is_live: true, waiting: ["keeper"], _receivedAt: 5 },
+    ]
+    vi.spyOn(document, "hasFocus").mockReturnValue(true)
+    window.dispatchEvent(new Event("focus"))
+    const seen = ref(true)
+    setAppMode("studio")
+    const page = mount({ setup: () => useShowsSession("g1", seen), template: "<i />" })
+    expect(useWaiting().count.value).toBe(0)
+    seen.value = false
+    await flushPromises()
+    expect(useWaiting().count.value).toBe(1)
+    seen.value = true
+    await flushPromises()
+    page.unmount()
+    expect(useWaiting().count.value).toBe(1)
+    setAppMode("terrarium")
   })
 
   it("counts a drive that stopped until it is decided about, and leads to the list for it", async () => {

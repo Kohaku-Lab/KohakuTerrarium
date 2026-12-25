@@ -39,7 +39,7 @@ def test_writable_open_assigns_every_table_with_its_policy(tmp_path, monkeypatch
     monkeypatch.setattr(store_tables_mod, "KVault", recording)
     policy = resolve_table_policy({"jobs": TablePolicy(cache_kb=64)})
     store = SimpleNamespace(
-        tell_state=lambda keys: None, tell_conversation=lambda names: None
+        tell_state=lambda keys: None, tell_conversation=lambda keys: None
     )
     open_store_tables(store, path, read_only=False, policy=policy, writes=HeldWrites())
     try:
@@ -71,7 +71,7 @@ def test_read_only_open_never_creates_tables(tmp_path):
     meta.close()
     before = path.read_bytes()
     store = SimpleNamespace(
-        tell_state=lambda keys: None, tell_conversation=lambda names: None
+        tell_state=lambda keys: None, tell_conversation=lambda keys: None
     )
     open_store_tables(
         store,
@@ -102,7 +102,7 @@ def test_failed_open_leaves_earlier_tables_assigned(tmp_path, monkeypatch):
 
     monkeypatch.setattr(store_tables_mod, "KVault", failing)
     store = SimpleNamespace(
-        tell_state=lambda keys: None, tell_conversation=lambda names: None
+        tell_state=lambda keys: None, tell_conversation=lambda keys: None
     )
     with pytest.raises(OSError, match="events open failed"):
         open_store_tables(

@@ -133,7 +133,7 @@ def test_what_the_server_says_reaches_the_user(kt):
     code, said = kt("invite")
     assert code == 1 and "asks for a login" in said
     kt.answers[("GET", "sessions/active")] = httpx.Response(500, text="oops")
-    assert kt("invite") == (1, "status 500\n")
+    assert kt("invite") == (1, "the server answered 500\n")
     kt.running["alive"] = False
     code, said = kt("invite")
     assert code == 1 and "kt serve" in said

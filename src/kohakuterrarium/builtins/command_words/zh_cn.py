@@ -325,6 +325,7 @@ WORDS = {
     "Turn a tool off / on: {commands}": "停用 / 启用工具：{commands}",
     "{n} opt": "{n} 个选项",
     "(priority {n})": "（优先级 {n}）",
+    "part of {name}": "属于「{name}」",
     "from {origin}": "来自 {origin}",
     "No options that can be changed while running.": "没有运行时可改的选项。",
     "{name} has no options that can be changed while running.": "{name} 没有运行时可改的选项。",

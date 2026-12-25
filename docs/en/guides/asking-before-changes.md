@@ -40,9 +40,12 @@ you choose.
 | Answer | Holds for |
 |---|---|
 | **Allow once** | This call. |
-| **Always allow … in this session** | This tool in this session, for every creature and sub-agent in it, on every machine they run on, after a resume too. What they ask about it already goes on as well. One yes covers all browser tools, or all computer tools. |
+| **Always allow … in this session** | This tool in this session, for every creature and sub-agent in it, on every machine they run on, after a resume too. What they ask about it already goes on as well. One yes covers all browser tools, or all computer tools. A copy that you give to somebody or export, and a session that you import, begins without it. |
 | **Deny** | This call. The creature is told and goes on. |
 | **Allow everything, never ask again** | The whole KT, see below. |
+
+A question of a creature may list calls that run without asking after your yes. Each runs once, also when KT was
+started again in between.
 
 A creature that is spawned by one that asks, asks too. A session that a [Gems](gems.md) or an
 [agent outside KT](symbionts.md) starts never asks: nobody sits in front of it.

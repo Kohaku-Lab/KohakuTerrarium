@@ -23,7 +23,7 @@ BESIDE = {
         "reader.py",
         "signs.py",
     ),
-    "computer/sound": ("takes.py",),
+    "computer/sound": ("live.py", "takes.py"),
     "screen": ("effect.py",),
 }
 

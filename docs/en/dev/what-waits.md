@@ -36,6 +36,11 @@ A client reads the list when it is told, and only without the line on a beat of 
 On the page all of them read `useWaiting()` (`features/shell/waiting/useWaiting.js`): the server's list, with the
 questions of the chats that this page follows in the place of their rows. An answer given here counts at once.
 
+Rail, pill, title and icon count what is **elsewhere**: a question that holds up the session on the screen is asked
+there, so they leave it out while the user is at the window. A session is on the screen in its tab, or in a
+page that shows its conversation and says so with `useShowsSession` (`waiting/shownBeside.js`), as Studio does with the
+keeper, the trial and the two sides of a comparison. A row of such a session leads to the creature's page in Studio.
+
 | Place | Reads | Appears | Goes |
 |---|---|---|---|
 | Card in the chat | the chat socket: `widget`, `widget_close` | when it is asked; after a reload from the recorded events | stays, and says how it ended |
@@ -64,6 +69,8 @@ questions of the chats that this page follows in the place of their rows. An ans
   taken back. What is to be stopped, or goes on on another machine, asks nothing.
 - **A stopped session** keeps its open question, and the answer brings the session back. A creature that is removed takes
   its question with it.
+- **An account whose node process sleeps or starts** (`OwnDirectory.is_current` is false) is listed by what the files of
+  its sessions say (`lists/without_process.py`), so one declined meanwhile is not listed again.
 - **After a restart of KT** an open question of `ask` is there again from the session. A permission belongs to the
   call that was cut off, and goes with it.
 - **"Never ask again"** given in one process is taken up by the node process within a second

@@ -15,8 +15,7 @@ async def say_what_is_asked_away(
 
     ``silent`` are the graphs of ``rows`` whose machine is connected and did not answer,
     each with it. What such a machine told in the row of a session that does not run is
-    replaced; a stopped Drive is decided about only when the machine is there. What a part
-    of a running team asks is in the row of the team alone.
+    replaced; a stopped Drive is decided about only when the machine is there.
     """
     graphs = graphs_away(service)
     if not graphs and not silent:
@@ -32,9 +31,6 @@ async def say_what_is_asked_away(
             team = record.team_of(service, row["runtime_id"])
             more = [one for graph in sorted(team) for one in asked.get(graph, ())]
             row["questions"] += [one for one in more if one["id"] not in known]
-            continue
-        if row["part_of"]:
-            row["questions"] = []
             continue
         names = [row["saved_name"], *(part["name"] for part in row["parts"])]
         parts = {saved[name] for name in names if name in saved}

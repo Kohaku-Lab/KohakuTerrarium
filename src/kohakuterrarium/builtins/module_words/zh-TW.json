@@ -266,5 +266,17 @@
   "settings.moduleValue.webp": "WebP",
   "settings.moduleValue.workspace": "僅工作區",
   "settings.moduleField.gif.label": "會動的圖片",
-  "settings.moduleField.gif.doc": "生物可以要求產生 GIF。服務必須支援。"
+  "settings.moduleField.gif.doc": "生物可以要求產生 GIF。服務必須支援。",
+  "settings.moduleGroup.screens.label": "電腦和瀏覽器",
+  "settings.moduleGroup.screens.doc": "讓生物在自己的螢幕上操作程式，也會自己用網站。",
+  "settings.moduleInfo.plugin.computer.part": "自己的電腦",
+  "settings.moduleInfo.plugin.browser.part": "瀏覽器",
+  "settings.moduleInfo.plugin.computer.standing.open": "可以在選好的電腦上工作。",
+  "settings.moduleInfo.plugin.browser.standing.shared": "使用共用的瀏覽器，有設定裡的登入。",
+  "settings.moduleInfo.plugin.browser.standing.limited": "使用自己的空白瀏覽器，因為它的網路受到限制。設定裡的登入對它無效。",
+  "settings.moduleInfo.plugin.browser.standing.own": "依照自己的選項，使用自己的瀏覽器。設定裡的登入對它無效。",
+  "settings.moduleInfo.plugin.browser.standing.apart": "使用自己的空白瀏覽器，因為它的帳號不能使用這台電腦的程式。",
+  "settings.moduleInfo.plugin.browser.standing.closed": "瀏覽器沒有開啟。",
+  "settings.moduleInfo.plugin.browser.standing.missing": "瀏覽器已經開啟，但這裡還沒有瀏覽器程式。",
+  "settings.moduleInfo.plugin.computer.standing.closed": "還沒有開啟任何可供它使用的電腦。"
 }

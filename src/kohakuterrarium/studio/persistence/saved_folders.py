@@ -24,4 +24,15 @@ def saved_folders(path: Path) -> dict[str, str]:
     }
 
 
-__all__ = ["LEGACY", "saved_folders"]
+def saved_folder_of(path: Path, creature: str) -> str:
+    """The folder the saved creature worked in, by its name or id; empty if unknown."""
+    meta = read_session_meta(path, keys=(MANIFEST_KEY, "pwd", "agents"))
+    if raw := meta.get(MANIFEST_KEY):
+        for one in parse_manifest(raw).creatures:
+            if creature in (one.name, one.creature_id):
+                return str(one.pwd or "")
+        return ""
+    return str(meta.get("pwd") or "") if creature in (meta.get("agents") or ()) else ""
+
+
+__all__ = ["LEGACY", "saved_folder_of", "saved_folders"]

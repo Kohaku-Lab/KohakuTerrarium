@@ -23,6 +23,8 @@
  *     whenever the running sessions change.
  *   - ``returning`` lists connected ones whose sessions are still being
  *     started again there.
+ *   - ``goingOn`` has the ids of teams that run on while the machine of
+ *     their first part, which has the same id, is away or brings it back.
  *   - ``newer`` names the ones that cannot join until this server is updated.
  *   - ``silent`` names the ones that are connected and do not answer.
  *   - ``clocks`` has by how many seconds the clock of a connected one is ahead of the
@@ -94,6 +96,8 @@ export const useClusterStore = defineStore("cluster", () => {
   /** Connected machines with sessions that are still being started there again.
    *  @type {import('vue').Ref<Array<{nodeId: string, sessions: string[]}>>} */
   const returning = ref([])
+  /** @type {import('vue').Ref<string[]>} */
+  const goingOn = ref([])
   /** Ids of the connected machines as the lab status says, or null before the first answer. */
   const connected = ref(null)
   const newer = ref([])
@@ -122,6 +126,7 @@ export const useClusterStore = defineStore("cluster", () => {
         ...Object.entries({ ...creatures, ...stopping }).flat(),
       ]),
       ...returning.value.map(({ nodeId, sessions }) => ["returning", nodeId, ...sessions]),
+      ["goingOn", ...goingOn.value],
     ]
       .map((words) => words.join(" "))
       .join("|"),
@@ -129,12 +134,13 @@ export const useClusterStore = defineStore("cluster", () => {
 
   /**
    * The machine a session waits for: `{nodeId, since}`, or null when it is
-   * there. `home` is the machine the session is known to live on; it counts
-   * as away when it is not connected, `since` null when the lab has no record.
+   * there or its team goes on without it. `home` is the machine the session is
+   * known to live on; it counts as away when it is not connected, `since` null
+   * when the lab has no record.
    * `returning` is true when it is there and starts the session again.
    */
   function awayOf(sessionId, home = "") {
-    if (!isCluster.value) return null
+    if (!isCluster.value || goingOn.value.includes(sessionId)) return null
     const listed = away.value.find((machine) => machine.sessions.includes(sessionId))
     if (listed) return listed
     if (isRemoved(sessionId)) return null
@@ -163,6 +169,7 @@ export const useClusterStore = defineStore("cluster", () => {
 
   /** Whether every creature of the session was removed while its machine is away. */
   function isRemoved(sessionId) {
+    if (goingOn.value.includes(sessionId)) return false
     return away.value.some((machine) => machine.removed?.includes(sessionId))
   }
 
@@ -214,6 +221,7 @@ export const useClusterStore = defineStore("cluster", () => {
       nodeId: machine.node_id,
       sessions: machine.sessions || [],
     }))
+    goingOn.value = status?.going_on || []
     return status
   }
 
@@ -224,6 +232,7 @@ export const useClusterStore = defineStore("cluster", () => {
     statusRequest += 1
     away.value = []
     returning.value = []
+    goingOn.value = []
     connected.value = null
     newer.value = []
     silent.value = []
@@ -364,6 +373,7 @@ export const useClusterStore = defineStore("cluster", () => {
     lastHydratedAt,
     away,
     returning,
+    goingOn,
     connected,
     newer,
     silent,
