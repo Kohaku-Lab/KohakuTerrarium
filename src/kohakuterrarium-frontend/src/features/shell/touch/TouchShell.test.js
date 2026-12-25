@@ -30,7 +30,6 @@ function start(width, height) {
   wrapper = mount(TouchShell, { global: { stubs }, attachTo: document.body })
 }
 /** The screen is one for a finger. */
-const byFinger = () => vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener() {} }))
 const header = () => wrapper.find("[data-test=touch-header]")
 
 beforeEach(() => {

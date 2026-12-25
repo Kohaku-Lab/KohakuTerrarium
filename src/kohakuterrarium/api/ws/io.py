@@ -44,7 +44,11 @@ class _Door:
         async with self._opening:
             if self._is_open:
                 return False
-            await accept_with_auth_echo(self._websocket)
+            try:
+                await accept_with_auth_echo(self._websocket)
+            except OSError as exc:
+                # The client left before it was attached.
+                raise WebSocketDisconnect(1006) from exc
             self._is_open = True
             return True
 

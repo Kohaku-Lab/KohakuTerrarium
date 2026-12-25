@@ -109,3 +109,18 @@ async def test_a_server_without_a_log_file_says_so(monkeypatch):
     socket = _Socket(False)
     await logs.tail_logs(socket)
     assert "no log file" in socket.frames[0]["text"] and socket.closed
+
+
+async def test_a_client_that_left_before_it_was_attached_is_no_fault(monkeypatch):
+    socket = _Socket(True)
+
+    async def accept(**_):
+        raise OSError("client gone")
+
+    async def attach(*_a, attached, **_k):
+        await attached()
+
+    socket.accept = accept
+    monkeypatch.setattr(io, "attach_io", attach)
+    await io.session_creature_chat(socket, "g", "ghost", service=object())
+    assert not socket.closed, "nothing is told to a client that is not there"
