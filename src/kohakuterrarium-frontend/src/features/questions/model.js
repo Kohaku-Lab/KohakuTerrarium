@@ -21,6 +21,10 @@ export const hasParts = (spec) =>
 /** Whether its creature goes on and does not stand still for the answer. */
 export const goesOn = (message) => isAsked(message) && message.payload.wait === false
 
+/** Whether the creature of `item`, something that waits, goes on without its answer. */
+export const isPatient = (item) =>
+  item.message ? goesOn(item.message) : item.asked?.wait === false
+
 /** The question a typed text answers: the one, and only thing, that a creature stands still for. */
 export function answeredByTyping(messages) {
   const waiting = (messages || []).filter((m) => isOpenQuestion(m) && !goesOn(m))

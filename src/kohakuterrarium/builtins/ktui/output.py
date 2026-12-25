@@ -19,7 +19,7 @@ from kohakuterrarium.builtins.ktui.absence import absence_of
 from kohakuterrarium.builtins.ktui.asked.card import REPLACED
 from kohakuterrarium.builtins.ktui.call_ends import plain_end
 from kohakuterrarium.builtins.ktui.drawn import JOB_ENDS, Call, Recorded
-from kohakuterrarium.builtins.ktui.file_note import file_note_line, note_tone
+from kohakuterrarium.builtins.outputs.file_note import file_note_line, note_tone
 from kohakuterrarium.builtins.ktui.format import (
     args_preview,
     cleared_line,

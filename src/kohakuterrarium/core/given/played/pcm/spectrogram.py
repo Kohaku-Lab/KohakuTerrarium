@@ -5,12 +5,13 @@ import math
 from collections.abc import Iterable
 from typing import Any
 
-from PIL import Image, ImageDraw, ImageFont
-
 from kohakuterrarium.llm.media.played import clock
 from kohakuterrarium.utils.deferred import deferred_module
 
 np = deferred_module("numpy")
+Image = deferred_module("PIL.Image")
+ImageDraw = deferred_module("PIL.ImageDraw")
+ImageFont = deferred_module("PIL.ImageFont")
 
 WIDTH, HEIGHT = 960, 480
 _LEFT, _TOP, _RIGHT, _BOTTOM = 46, 24, 18, 22
