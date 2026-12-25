@@ -170,7 +170,7 @@ describe("deleting a session", () => {
       expect(question.text()).toContain('Delete the session "bright-comet"?')
       question.unmount()
     })
-    await deleteSession(useI18n().t, "assistant_e907267a", "bright-comet")
+    await deleteSession(useI18n().t, { name: "assistant_e907267a", label: "bright-comet" })
     expect(api.describeDeletion).toHaveBeenLastCalledWith("assistant_e907267a")
     expect(api.delete).toHaveBeenLastCalledWith("assistant_e907267a", { artifacts: false })
   })

@@ -91,7 +91,7 @@ def test_a_conversation_is_the_same_while_written_and_when_read_again(
         page.get_by_text("Paragraph 1.").first.wait_for(timeout=SHOWN)
         view = page.locator(".kt-transcript-viewport:visible").last
         call = view.locator("[data-calls]", has_text="jars.txt").first
-        call.get_by_role("button").first.click()
+        call.get_by_text("read", exact=True).first.click()
         call.get_by_text("three jars").first.wait_for(timeout=SHOWN)
         call.evaluate("one => { one.dataset.seen = 'yes' }")
         page.locator("[data-test=jump-to-latest]").click(timeout=SHOWN)
