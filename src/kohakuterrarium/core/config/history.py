@@ -26,7 +26,9 @@ def move_former_embedding(data: Any) -> None:
     history = data.get("history")
     if not isinstance(history, MutableMapping):
         if former is not None:
-            _insert(data, place, "history", type(memory)(embedding=former))
+            history = type(memory)()
+            history["embedding"] = former
+            _insert(data, place, "history", history)
     elif history.get("embedding") is None:
         history["embedding"] = former
     if not memory:

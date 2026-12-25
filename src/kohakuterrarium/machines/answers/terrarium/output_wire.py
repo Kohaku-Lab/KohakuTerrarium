@@ -244,7 +244,7 @@ class TerrariumOutputWireAdapter:
     async def _request(
         self, peer: str, msg_type: str, body: dict[str, Any]
     ) -> dict[str, Any]:
-        request = self._messenger.request
+        request: Callable[..., Any] = self._messenger.request
         if self._engine is None and peer == "_host":
             # The host serves this namespace too: the event is for its node process.
             request = partial(request, past_host=True)

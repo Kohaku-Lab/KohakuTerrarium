@@ -127,7 +127,7 @@ class ReplyStream:
                 if i == len(self.views):
                     self.views.append(None)
                     self.nodes.append([])
-                view = self.views[i]
+                view: Any = self.views[i]
                 if kind is _MarkdownView:
                     shown = segment["text"] if done else _safe_prefix(segment["text"])
                     if view is None and not shown.strip():
