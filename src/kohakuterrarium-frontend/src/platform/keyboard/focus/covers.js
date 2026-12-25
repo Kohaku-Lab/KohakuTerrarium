@@ -96,13 +96,22 @@ function onFocusin({ target, relatedTarget }) {
   if (!el || foreign.has(el)) return
   foreign.add(el)
   const from = openedFrom(relatedTarget)
+  // Its first picture does not wait for the whole page behind it.
+  requestAnimationFrame(() => setTimeout(() => coverWithForeign(el, from)))
+}
+
+function coverWithForeign(el, from) {
+  const gone = () => {
+    foreign.delete(el)
+    const at = document.activeElement
+    const lost = (at === document.body || el.contains(at)) && from?.isConnected
+    if (lost && !isTextField(from)) giveBack(from)
+  }
+  if (!isShown(el)) return gone()
   const end = openCover(el, {
     onHidden() {
       end()
-      foreign.delete(el)
-      const at = document.activeElement
-      const lost = (at === document.body || el.contains(at)) && from?.isConnected
-      if (lost && !isTextField(from)) giveBack(from)
+      gone()
     },
   })
 }
