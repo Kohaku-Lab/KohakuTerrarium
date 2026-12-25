@@ -402,6 +402,8 @@ the call or of the question, at most 200 characters; `args` (`{name, value}` eac
 the file, creature or channel of a call where there is one. It is the oldest open
 question of that creature; `count` is how many it has. A question of a creature whose machine is
 away has that machine in `away_at`; its answer waits here until the machine is back.
+`parts_away` names the machines that are away with a part of a running team; `turn` tells
+only of the other parts.
 
 With `?since=<mark>` the answer is `{"mark", "whole", "rows", "gone"}`: the rows that
 changed since the answer with that `mark`, and the `id` of each that is gone. For an empty

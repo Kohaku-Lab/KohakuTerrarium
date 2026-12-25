@@ -236,6 +236,7 @@ def _live_rows(
                 "pwd_change_pending": bool(movement and movement["pending"]),
                 "pwd_change_error": movement["error"] if movement else None,
                 "node_id": listing.node_id,
+                "parts_away": _parts_away(service, listing.session_id),
                 "creatures": list(session.creatures),
                 "last_active": str(meta.get("last_active") or session.created_at or ""),
                 # Whoever keeps the session for itself: it is no conversation of the user.
@@ -249,6 +250,15 @@ def _live_rows(
         )
     show_given(rows, "saved_name", "runtime_id")
     return rows, live_paths, live_conversation_ids
+
+
+def _parts_away(service: TerrariumService, session_id: str) -> list[str]:
+    """The machines that are away with a part of a running team."""
+    record = record_of(service)
+    if not (away := set(record.away.values())):
+        return []
+    team = record.team_of(service, session_id)
+    return sorted({node for node, graph in away if graph in team})
 
 
 def _names_of_parts(service: TerrariumService, session_id: str) -> set[str]:

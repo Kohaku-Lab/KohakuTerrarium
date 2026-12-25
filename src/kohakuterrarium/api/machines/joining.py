@@ -164,7 +164,7 @@ class Joining:
             "port": self._choice.port,
             "own_address": self._choice.address,
             "home_address": self._find_address(),
-            "former_address": self._former.told(),
+            "former_addresses": self._former.told(),
             "machines": machines,
             "creatures": creatures,
         }

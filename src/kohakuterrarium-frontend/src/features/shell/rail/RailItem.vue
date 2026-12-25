@@ -10,9 +10,9 @@
         <span v-if="resuming" class="block truncate kt-text-micro text-warm-500" data-test="rail-resuming">{{ resumeLabel(t, instance.saved_name) }}</span>
         <!-- One line: the time wraps out of it when the state needs the room. -->
         <span v-if="turnState && !asks.length" class="flex flex-wrap gap-x-2 h-[1lh] overflow-hidden kt-text-micro" :class="statusColor" data-test="rail-turn">
-          <span class="max-w-full truncate" :title="turnState === 'outage' ? t('outage.state') : undefined">{{ turnState === "idle" && rested ? rested : t(statusKey) }}</span>
+          <span class="max-w-full truncate" :title="turnState === 'outage' ? t('outage.state') : undefined">{{ partAway || (turnState === "idle" && rested ? rested : t(statusKey)) }}</span>
           <span v-if="elapsed" class="shrink-0 tabular-nums" data-test="rail-turn-elapsed">{{ elapsed }}</span>
-          <span v-else-if="rested && turnState !== 'idle'" class="shrink-0 text-warm-500" data-test="rail-turn-ended">{{ rested }}</span>
+          <span v-else-if="rested && (partAway || turnState !== 'idle')" class="shrink-0 text-warm-500" data-test="rail-turn-ended">{{ rested }}</span>
         </span>
         <span v-if="away" class="block truncate kt-text-micro text-warm-500" :title="awaySentence(away)" data-test="rail-away">{{ sessionLine(useClusterStore().stoppingOf(instance.saved_name), away) }}</span>
       </button>
@@ -105,17 +105,23 @@ const statusDot = computed(() => {
     }[props.instance.status] ?? "bg-warm-400"
   )
 })
+/** Of a team that rests here while a part of it is away: which machines, as nobody knows whether that part rests. */
+const partAway = computed(() => {
+  const machines = props.instance.parts_away || []
+  return machines.length && ["idle", "completed"].includes(turnState.value) ? t("lab.history.status.awayOn", { machine: machines.join(", ") }) : ""
+})
 const statusKey = computed(() => (turnState.value === "outage" ? "outage.waiting" : `lab.rail.turn.${turnState.value}`))
 const statusColor = computed(
   () =>
-    ({
+    (!partAway.value &&
+    {
       running: "text-sapphire-shadow dark:text-sapphire-light",
       waiting: "text-amber-shadow dark:text-amber",
       outage: "text-amber-shadow dark:text-amber",
       completed: "text-sage-ink",
       stopped: "text-amber-shadow dark:text-amber",
       failed: "text-coral-shadow dark:text-coral",
-    })[turnState.value] || "text-warm-500",
+    }[turnState.value]) || "text-warm-500",
 )
 
 function mark(id) {

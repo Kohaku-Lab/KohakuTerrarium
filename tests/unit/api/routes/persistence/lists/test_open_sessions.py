@@ -27,6 +27,7 @@ from kohakuterrarium.studio.persistence.session_index import (
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.engine.engine import Terrarium
+from kohakuterrarium.terrarium.multi_node.record import HostRecord
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
 
@@ -325,7 +326,7 @@ class TestOpenSessions:
     def test_a_team_was_active_when_a_part_on_another_machine_was(
         self, tmp_path, monkeypatch
     ):
-        """The list would put a team at the hour when its part at home last spoke."""
+        """The list would tell a team by its part at home alone: its hour, and nobody away."""
         far = tmp_path / "mirror" / "far.kohakutr"
         far.parent.mkdir()
         _saved_store(far, session_id="far", conversation_open=True)
@@ -333,6 +334,7 @@ class TestOpenSessions:
             _cluster_links={frozenset({("_host", "home"), ("quarry", "far")})},
             mirror=SimpleNamespace(path_of=lambda sid: far.with_stem(sid)),
             connected_nodes=set,
+            _record=HostRecord(away={"digger": ("quarry", "far")}),
         )
         long_ago = "2020-01-01T00:00:00+00:00"
         monkeypatch.setattr(
@@ -348,8 +350,9 @@ class TestOpenSessions:
         rows = open_sessions.build_open_session_rows(
             service, tmp_path, {"home": {"meta": {"last_active": long_ago}}}
         )
-        running = [row["last_active"] for row in rows if row["is_live"]]
-        assert running == [_last_active(far)]
+        (running,) = [row for row in rows if row["is_live"]]
+        assert running["last_active"] == _last_active(far)
+        assert running["parts_away"] == ["quarry"]
 
     async def test_live_store_wins_over_its_saved_index_row(self, tmp_path):
         engine = await (

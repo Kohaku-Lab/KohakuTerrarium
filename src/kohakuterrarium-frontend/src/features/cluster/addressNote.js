@@ -5,9 +5,12 @@ const NOTICED_WITHIN_MS = 120_000
 
 /**
  * The line for a machine that is away `since` a time in ms, "" where the address is not
- * why. `former` is `{address, until}` as the server tells it, `until` in seconds.
+ * why. `joining` is what the server tells: the `address` of now and the `former_addresses`,
+ * `{address, until}` with `until` in seconds, oldest first.
  */
-export function addressNote(since, former, t) {
-  if (!former || !since || since > former.until * 1000 + NOTICED_WITHIN_MS) return ""
-  return t("machine.oldAddress", { address: former.address })
+export function addressNote(since, joining, t) {
+  const former = joining?.former_addresses || []
+  const known = since && former.find(({ until }) => since <= until * 1000 + NOTICED_WITHIN_MS)
+  if (!known || known.address === joining.address) return ""
+  return t("machine.oldAddress", { address: known.address })
 }

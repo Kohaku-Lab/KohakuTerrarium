@@ -117,7 +117,7 @@ const absent = computed(() => {
   const away = cluster.away.map((machine) => machine.nodeId)
   const others = new Set([...blocked.value, ...cluster.newer].filter((nodeId) => !away.includes(nodeId)))
   const machines = [...cluster.away, ...[...others].map((nodeId) => ({ nodeId, since: null, sessions: [] }))]
-  return machines.map((machine) => ({ ...machine, newer: cluster.newer.includes(machine.nodeId), addressNote: blocked.value.includes(machine.nodeId) ? "" : addressNote(machine.since, joining.status?.former_address, t) }))
+  return machines.map((machine) => ({ ...machine, newer: cluster.newer.includes(machine.nodeId), addressNote: blocked.value.includes(machine.nodeId) ? "" : addressNote(machine.since, joining.status, t) }))
 })
 
 const hasMachines = computed(() => cluster.workerSites.length > 0 || absent.value.length > 0)
