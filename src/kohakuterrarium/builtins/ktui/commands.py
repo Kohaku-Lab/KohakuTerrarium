@@ -27,6 +27,7 @@ from kohakuterrarium.builtins.ktui.servers import (
 from kohakuterrarium.builtins.ktui.stickers import send_sticker
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.modules.user_command.base import parse_slash_command
+from kohakuterrarium.session.command_answers import keep_answer
 from kohakuterrarium.terrarium.engine.cli.commands import _engine_command_context
 
 # the ones most used, which a bare ``/`` lists first
@@ -349,8 +350,12 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
             entry.agent, shell.engine, entry.creature.creature_id, registry
         )
         result = await cmd.execute(args or "", ctx)
+    elif remote and echo:
+        result = await entry.agent.type_command(text)
     else:
         result = await entry.agent._try_slash_command_text(text)
+    if result is not None and echo and not remote:
+        keep_answer(entry.agent, text, result)
 
     data = getattr(result, "data", None) if result is not None else None
     if isinstance(data, dict) and await _command_data(shell, data):
