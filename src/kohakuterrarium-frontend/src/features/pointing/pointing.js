@@ -32,10 +32,10 @@ export const guide = reactive({ id: "", lesson: "", ended: "" })
 export const step = computed(() => state.steps[state.at] || null)
 export const progress = computed(() => ({ at: state.at, of: state.steps.length }))
 
-/** Every named control that can be seen now, as `[name, element]`. */
+/** Every named control that can be seen and used now, as `[name, element]`. */
 export function controlsInView() {
   const seen = [...document.querySelectorAll("[data-control]")].filter(
-    (one) => one.getBoundingClientRect().width > 0,
+    (one) => one.getBoundingClientRect().width > 0 && !one.closest("[inert]"),
   )
   return seen.flatMap((one) =>
     [one.dataset.control, one.dataset.controlAs].filter(Boolean).map((name) => [name, one]),

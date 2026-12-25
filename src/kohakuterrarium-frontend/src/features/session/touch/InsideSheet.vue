@@ -51,7 +51,7 @@
 
     <h3 class="m-0" :class="HEAD">{{ t("touch.session.tools") }}</h3>
     <div class="grid grid-cols-2 gap-2 px-3.5">
-      <button v-for="tool in tools" :key="tool.id" type="button" class="kt-v2-canvas kt-v2-line min-w-0 min-h-12 px-3 border rounded-xl flex items-center gap-2.5 text-left text-[15px] text-warm-800 dark:text-warm-100 active:bg-warm-200/60 dark:active:bg-warm-800" :data-test="`inside-tool-${tool.id}`" :data-control="tool.id === 'graph' && !graph ? 'session.graph' : null" @click="openTool(tool)">
+      <button v-for="tool in tools" :key="tool.id" type="button" class="kt-v2-canvas kt-v2-line min-w-0 min-h-12 px-3 border rounded-xl flex items-center gap-2.5 text-left text-[15px] text-warm-800 dark:text-warm-100 active:bg-warm-200/60 dark:active:bg-warm-800" :data-test="`inside-tool-${tool.id}`" :data-control="{ graph: graph ? null : 'session.graph', canvas: 'session.canvas' }[tool.id]" @click="openTool(tool)">
         <span :class="tool.icon" class="text-[17px] text-warm-500 shrink-0" /><span class="flex-1 min-w-0 truncate">{{ tool.label }}</span
         ><span v-if="tool.count" class="shrink-0 font-mono text-[13px] text-warm-500">{{ tool.count }}</span>
       </button>
