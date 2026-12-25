@@ -6,6 +6,7 @@ from dataclasses import replace
 from typing import Any, Callable
 
 import kohakuterrarium.session.run_state as run_state
+from kohakuterrarium.session.unread_mail import until_kept
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.gems.host.desk import Desk
 from kohakuterrarium.studio.gems.host.session import GemSession, is_lost
@@ -185,7 +186,7 @@ class LivingGem:
         if self._wake_task is not None and self._wake_task.done():
             self._close_wake(self._wake_task)
         if self.is_busy():
-            self._hand_letters()
+            await self._hand_letters()
             self.places.at_work()
             if self._wake_task is not None:
                 times.append(self._make_room(now))
@@ -361,7 +362,7 @@ class LivingGem:
         handed = self.gem.state.news_handed
         return [e for e in self.folder.news.after(seq) if e["seq"] not in handed]
 
-    def _hand_letters(self) -> None:
+    async def _hand_letters(self) -> None:
         """Queue what creatures wrote for the turn it is in, like every message.
 
         Other managers are no part of its work: it reads them at its next wake.
@@ -389,6 +390,7 @@ class LivingGem:
         if letters:
             if state.open_wake is not None:
                 state.open_wake["reasons"].append(WROTE)
+            await until_kept(creature.agent)
             self.save()
 
     def _saw(self, session: SessionView, creatures: list[str]) -> None:
