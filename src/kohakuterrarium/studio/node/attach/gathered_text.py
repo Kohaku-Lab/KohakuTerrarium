@@ -21,21 +21,22 @@ class GatheredText:
 
     def __init__(self, port: FrameSink) -> None:
         self._port = port
-        self._waiting: list[dict[str, Any]] = []
+        # By the ``id`` of the frame, in their order.
+        self._waiting: dict[int, dict[str, Any]] = {}
         self._timer: asyncio.TimerHandle | None = None
         # The loop's time from which on a text goes at once.
         self._rested = 0.0
 
     def waits(self, frame: dict[str, Any]) -> bool:
         """Whether ``frame`` is still here."""
-        return any(frame is one for one in self._waiting)
+        return id(frame) in self._waiting
 
     def put_nowait(self, frame: dict[str, Any]) -> None:
         if frame.get("type") != "text":
             self.flush()
             self._port.put_nowait(frame)
             return
-        self._waiting.append(frame)
+        self._waiting[id(frame)] = frame
         if self._timer is not None:
             return
         loop = asyncio.get_running_loop()
@@ -51,8 +52,8 @@ class GatheredText:
             self._timer = None
         if not self._waiting:
             return
-        waiting, self._waiting = self._waiting, []
-        for frame in waiting:
+        waiting, self._waiting = self._waiting, {}
+        for frame in waiting.values():
             self._port.put_nowait(frame)
         self._rested = asyncio.get_running_loop().time() + GATHER_SECONDS
 

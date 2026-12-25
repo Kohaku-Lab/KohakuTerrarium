@@ -5,7 +5,13 @@ from typing import Any
 
 from kohakuterrarium.modules.output.base import OutputModule
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.loop_steps import Part, Tell, in_steps, part, run_step
+from kohakuterrarium.utils.loop_steps import (
+    Part,
+    Tell,
+    in_steps,
+    is_own,
+    run_step,
+)
 
 logger = get_logger(__name__)
 
@@ -25,12 +31,12 @@ class OutputDeliveryMixin:
         known = self._parts.get(id(output))
         if known is not None and known.about is output:
             return known
+        if is_own(output):
+            return None
         names = [name for name, one in self.named_outputs.items() if one is output]
         name = names[0] if names else type(output).__name__
-        known = part(name, output, tell=self.tell_note)
-        if known is not None:
-            self._parts[id(output)] = known
-            self._told.discard(id(output))
+        known = self._parts[id(output)] = Part(name, output, tell=self.tell_note)
+        self._told.discard(id(output))
         return known
 
     def output_failed(self, output: OutputModule, hook: str, error: Exception) -> None:
