@@ -108,8 +108,8 @@ ordinary events. A creature is fully valid with zero Drives.
 
 - [Terrarium](terrarium.md): the runtime engine for horizontal
   multi-creature graphs.
-- [Privileged node](privileged-node.md): the per-graph creature
-  that carries the group tools; the `root:` recipe keyword promotes
+- [Privileged node](privileged-node.md): a creature whose
+  group tools act on the whole graph; the `root:` recipe keyword promotes
   one to privileged.
 - [Dynamic graph](dynamic-graph.md): auto-merge / auto-split, the
   in-graph "graph editor", and what a resume rebuilds.

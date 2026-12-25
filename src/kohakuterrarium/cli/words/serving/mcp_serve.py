@@ -633,7 +633,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Workspace is busy; finish jobs and close sessions, or use --force": (
         "工作區正在使用：請先等工作做完、關掉對話，或用 --force",
-        "工作区正在使用：请先完成工作并关闭会话，或用 --force",
+        "工作区正在使用：请先完成工作并关闭对话，或用 --force",
         "ワークスペースは使用中です。作業を終えてセッションを閉じるか、--force を使ってください",
         "작업 공간이 사용 중입니다. 작업을 끝내고 세션을 닫거나 --force를 쓰세요",
         "Der Arbeitsbereich ist in Gebrauch: Beende Arbeiten und Sitzungen, oder nimm --force",

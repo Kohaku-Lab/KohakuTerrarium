@@ -414,8 +414,8 @@ the account a request comes from; its engine is there for what needs the runtime
 graph of this computer. Session chat/control routes use
 Studio session modules and engine-backed `Creature.chat()` semantics.
 
-`serving/` holds launch helpers (`web.py`, `desktop/`, `tunnel/`) and the
-process-wide metrics aggregator (`process_metrics.py`).
+`serving/` holds launch helpers (`web.py`, `desktop/`); `hosting/` holds the
+tunnels (`tunnel/`) and the process-wide metrics aggregator (`process_metrics.py`).
 
 ### 3.5 Compose algebra internals
 
