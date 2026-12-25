@@ -113,6 +113,28 @@ WORDS: dict[str, tuple[str, ...]] = {
         "토큰이 저장된 곳: {path}",
         "das Token liegt in {path}",
     ),
+    # kt web in a terminal
+    "KT is open at {url}": (
+        "KT 開好了：{url}",
+        "KT 开好了：{url}",
+        "KT を開きました: {url}",
+        "KT를 열었습니다: {url}",
+        "KT ist geöffnet: {url}",
+    ),
+    "Ctrl+C ends it.": (
+        "按 Ctrl+C 結束。",
+        "按 Ctrl+C 结束。",
+        "終了するには Ctrl+C。",
+        "끝내려면 Ctrl+C.",
+        "Strg+C beendet es.",
+    ),
+    "KT saves the sessions and ends…": (
+        "KT 正在儲存工作階段，然後結束…",
+        "KT 正在保存会话，然后结束…",
+        "KT はセッションを保存して終了します…",
+        "KT가 세션을 저장하고 끝냅니다…",
+        "KT speichert die Sitzungen und endet…",
+    ),
     # Stop
     "The KT server is not running.": (
         "KT 伺服器沒有在執行。",

@@ -187,8 +187,7 @@ def add_web(subparsers: Any) -> None:
     parser.add_argument(
         "--log-level",
         choices=["DEBUG", "INFO", "WARNING", "ERROR"],
-        default="INFO",
-        help="How much goes into the log",
+        help="How much goes into the log, which is shown in the terminal then",
     )
 
 
@@ -207,8 +206,7 @@ def add_app(subparsers: Any) -> None:
     parser.add_argument(
         "--log-level",
         choices=["DEBUG", "INFO", "WARNING", "ERROR"],
-        default="INFO",
-        help="How much goes into the log",
+        help="How much goes into the log, which is shown in the terminal then",
     )
 
 

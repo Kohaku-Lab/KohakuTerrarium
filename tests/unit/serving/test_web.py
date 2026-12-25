@@ -4,6 +4,7 @@ import asyncio
 import json
 import os
 import socket
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -108,6 +109,28 @@ def test_a_server_that_cannot_start_exits_with_an_error(monkeypatch, tmp_path):
         web_mod.run_web_server(port=8001, dev=True, state_path=str(state))
     assert stopped.value.code == 3
     assert state.read_text(encoding="utf-8") == "{}"
+
+
+def test_who_starts_a_server_in_a_terminal_hears_its_address_once_it_answers(
+    monkeypatch, capsys
+):
+    app = _app()
+    for name in ("configure_utf8_stdio", "set_level", "enable_stderr_logging"):
+        monkeypatch.setattr(web_mod, name, lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(web_mod, "_resolve_config_dirs", lambda: ([], []))
+    monkeypatch.setattr(web_mod, "create_app", lambda **_kwargs: app)
+    monkeypatch.setattr(web_mod, "find_free_port", lambda **_kwargs: 8123)
+    monkeypatch.setattr(web_mod, "WEB_DIST_DIR", Path(__file__).parent)
+    heard = []
+    person = SimpleNamespace(
+        listening=lambda url, notes: heard.append((url, notes)),
+        ending=lambda: None,
+    )
+    _serve_nothing(monkeypatch)
+    web_mod.run_web_server(host="0.0.0.0", terminal=person)
+    [(url, notes)] = heard
+    assert url == "http://127.0.0.1:8123" and "no login" in notes[-1]
+    assert capsys.readouterr().out == ""
 
 
 @pytest.mark.xdist_group("ports")
