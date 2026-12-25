@@ -49,11 +49,14 @@
       <Custom Action="KtRemovePrograms" After="RemoveFiles"><![CDATA[Installed AND REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE]]></Custom>
     </InstallExecuteSequence>
 
-    <!-- An uninstaller that runs in its folder leaves itself behind, one of 2.x also the folder it wrote down. -->
+    <!-- An uninstaller that runs in its folder leaves itself behind, one of 2.x also the folder it wrote down and an
+         empty type of the session files. -->
     <DirectoryRef Id="INSTALLDIR">
       <Component Id="KtSetupRemains" Guid="6f0b8d0e-3c5d-4b9a-9a57-2f1c7e64d1a3">
         <RegistryValue Root="HKMU" Key="Software\kohaku\KohakuTerrarium" Name="Installer" Type="string" Value="msi" KeyPath="yes" />
         <RemoveRegistryValue Id="KtSetupPlace" Root="HKCU" Key="Software\kohaku\KohakuTerrarium" />
+        <RemoveRegistryValue Id="KtSetupType" Root="HKCU" Key="Software\Classes\.kohakutr" />
+        <RemoveRegistryValue Id="KtSetupTypeBefore" Root="HKCU" Key="Software\Classes\.kohakutr" Name="KohakuTerrarium session_backup" />
         <RemoveFile Id="KtSetupUninstaller" Property="KTSETUPDIR" Name="uninstall.exe" On="install" />
         <RemoveFolder Id="KtSetupFolder" Property="KTSETUPDIR" On="install" />
       </Component>
