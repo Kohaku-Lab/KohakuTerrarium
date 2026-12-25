@@ -184,6 +184,11 @@ jobs:
         run: |
           npm ci
           npm run build
+      - name: Stand in for the page, which no test of several machines opens
+        if: ${{ !matrix.page }}
+        run: |
+          mkdir -p src/kohakuterrarium/web_dist
+          echo '<!doctype html><title>KT</title>' > src/kohakuterrarium/web_dist/index.html
       - name: Install kt-biome (the catalog journey lists its modules)
         if: matrix.page
         run: |
