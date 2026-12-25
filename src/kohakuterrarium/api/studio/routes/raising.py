@@ -66,7 +66,11 @@ class ValuesBody(BaseModel):
 
 
 class FilesBody(BaseModel):
-    files: list[str]
+    files: list[str] = []
+    # Of a team, the one whose files they are.
+    member: str = ""
+    # Whether the members of a team shall also talk with each other as they did then.
+    talk: bool = False
 
 
 class PairBody(BaseModel):
@@ -327,10 +331,13 @@ async def give(
 
 @router.get("/{of}/{name}/before")
 async def before(
-    at: dict[str, str] = Depends(raised_creature), service: Any = Depends(get_service)
+    member: str = "",
+    at: dict[str, str] = Depends(raised_creature),
+    service: Any = Depends(get_service),
 ) -> dict:
-    """The creature as it was when the user last asked the keeper for something."""
-    return await ask_here(service, "raising.before", at=at)
+    """The creature as it was when the user last asked the keeper for something; with
+    ``member`` that one of a team, and without it also which ``members`` changed."""
+    return await ask_here(service, "raising.before", at=at, member=member)
 
 
 @router.post("/{of}/{name}/restore")
@@ -340,7 +347,14 @@ async def restore(
     service: Any = Depends(get_service),
 ) -> dict:
     """Make files of the creature what they were then."""
-    return await ask_here(service, "raising.restore", at=at, files=body.files)
+    return await ask_here(
+        service,
+        "raising.restore",
+        at=at,
+        files=body.files,
+        member=body.member,
+        talk=body.talk,
+    )
 
 
 @router.get("/{of}/{name}/generations")

@@ -170,6 +170,8 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
             "raising.changed",
             "raising.sizes",
             "raising.skills",
+            "raising.team",
+            "raising.tool",
             "raising.use_tool",
         ),
         (),

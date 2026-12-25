@@ -87,14 +87,23 @@ async def give(service: Any, *, at: dict[str, str], values: dict[str, str]) -> d
 
 
 @node_op("raising.before")
-async def before(service: Any, *, at: dict[str, str]) -> dict[str, Any]:
-    return await Raising(service, **at).compared_before()
+async def before(
+    service: Any, *, at: dict[str, str], member: str = ""
+) -> dict[str, Any]:
+    return await Raising(service, **at).compared_before(member)
 
 
 @node_op("raising.restore")
-async def restore(service: Any, *, at: dict[str, str], files: list[str]) -> dict:
+async def restore(
+    service: Any,
+    *,
+    at: dict[str, str],
+    files: list[str],
+    member: str = "",
+    talk: bool = False,
+) -> dict:
     raising = Raising(service, **at)
-    await raising.restore(files)
+    await raising.restore(files, member, talk)
     return await raising.look()
 
 

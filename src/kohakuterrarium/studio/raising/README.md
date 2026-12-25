@@ -20,7 +20,8 @@ raising/
 ├── ops.py           the node operations the API calls
 ├── facts/           what can be told of it: every trial with its cost (trials), what the
 │                    loaded one reads each time, what a tool of it takes and one call of it
-│                    (trial), its skills
+│                    (trial), its skills, and what a team is for, who is in it and how
+│                    they talk (team)
 └── keeper/          desk (what its tools do), tools, offers (what a creature can be given),
                      ordered and within (what runs without a question),
                      creature/ (config and prompt of the keeper)
@@ -79,6 +80,8 @@ raising/
   among them; without the other one, between a generation and the one before it.
 - A generation of a team holds the recipe and the files of every member in the workspace.
   Going back takes all of them, or one member alone; who joined later leaves, with files.
+  `TeamGenerations.of_member` tells and takes back what changed in one member as if it were
+  raised by itself. `fresh` of `look` says that nothing changed since a team grew.
 - A renamed creature keeps its place in every recipe of the workspace (`team/recipe.follow`).
 - The size of a part is counted on the loaded trial, a plugin only there. What a tool,
   sub-agent or trigger of the shelf would add is in `studio/catalog/sizes.py`; the hooks of
