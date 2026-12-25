@@ -183,5 +183,9 @@ def test_a_session_elsewhere_does_what_one_here_does(tmp_path):
                 return row["is_live"]
 
             wait_until_sync(runs, what="the session to run again", timeout=60)
-            row = far.row() or waiting()
-            assert [one["text"] for one in row["questions"]] == ["Which pier?"]
+
+            def asks() -> bool:
+                row = far.row() or waiting()
+                return [one["text"] for one in row["questions"]] == ["Which pier?"]
+
+            wait_until_sync(asks, what="the question of before")
