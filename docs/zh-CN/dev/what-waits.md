@@ -17,7 +17,8 @@ tags:
    问题，包括生物自己继续往下做的那些。问题也在这里结束：在任何地方回答、被收回或换成新版本、时间到了、
    “永不再问”放行，或者生物没了。
 2. **引擎会说出来。** `Creature._turn_changed` 比较所有未回答的 id，每次变化都是一个 `CREATURE_TURN` 事件。
-   `SessionNews`（`studio/node/sessions/news.py`）从服务器自己的进程、节点进程和每一台工作机器听到它。
+   `SessionNews`（`studio/node/sessions/news.py`）从服务器自己的进程、节点进程和每一台工作机器听到它，
+   机器离开或回来时也会听到。
 3. **服务器有一份列表。** `GET /api/sessions/open` 为每个会话给出 `waiting`、`asks`、`questions`、`stopped_drives`，
    以及总数 `to_decide`。KT 外面的 Agent 不在任何会话里问的，在 `GET /api/symbionts`。一个问题在各处的 id 都一样。
 4. **`/ws/changes` 说它变了**（`open_sessions`、`symbionts`），一秒最多两次。没有引擎事件的（共生体的问题、在睡着的
@@ -52,6 +53,7 @@ tags:
   （`serverChanges/feed.js` 的 `hearHidden`）。服务器有消息时为它读，没有时每 32 秒读一次。手机会让藏起来的页面睡着，
   由网页推送代替。
 - **不在的机器**没法回答。它的生物问的，各处都不列出，机器回来时一起回来。已经发出的通知在这期间留着。
+- **停止的会话**保留它还没回答的问题，回答会把会话带回来。被移除的生物会把它的问题一起带走。
 - **KT 重启之后**，`ask` 的未回答问题会从会话里回来。许可属于被中断的那次调用，跟着它一起没了。
 - **“永不再问”**在一个进程里选了，节点进程一秒内会跟上（`studio/node/process.py`）。
 

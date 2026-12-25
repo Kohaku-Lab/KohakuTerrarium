@@ -6,7 +6,9 @@ from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.laboratory.adapters import TerrariumBroadcastAdapter
 from kohakuterrarium.terrarium.multi_node.bridges import Bridge, hear_again
 from kohakuterrarium.terrarium.multi_node.record import record_of
-from tests.helpers.two_workers import two_workers
+from tests.helpers.two_workers import read_by, two_workers
+from tests.helpers.waiting import wait_until
+from tests.unit.laboratory.connection.test_group_changes_across import say
 
 pytestmark = pytest.mark.timeout(60)
 
@@ -50,6 +52,41 @@ async def test_the_other_way_goes_on_after_a_disconnect():
         team = {tom.graph_id, lea.graph_id}
         assert record_of(service).team_of(service, tom.graph_id) == team
         assert await _told(service) == team
+
+
+@pytest.mark.parametrize(
+    "parted, stays, away",
+    [
+        ("w1", "w2", False),
+        ("w2", "w1", False),
+        ("w2", "w2", False),
+        ("w1", "w1", False),
+        ("w2", "w1", True),
+    ],
+)
+async def test_the_other_listeners_go_on_hearing_the_channel(parted, stays, away):
+    """tom loses one of his two listeners, also while the other's machine is away."""
+    async with two_workers() as (service, engines, _w1, _w2):
+        at = "w2" if away else "w1"
+        made = {}
+        for name, node in (("tom", at), ("lea", parted), ("out", stays)):
+            info = await service.add_creature(AgentConfig(name=name), on_node=node)
+            made[name] = engines[node].get_creature(info.creature_id)
+        tom, lea, out = made.values()
+        for one in (lea, out):
+            await service.connect(tom.creature_id, one.creature_id, channel="plan")
+        if away:
+            await service.leave()
+        await service.disconnect(tom.creature_id, lea.creature_id, channel="plan")
+        await say(tom, "plan", "after it")
+        if away:
+            await service.come_back()
+        await wait_until(lambda: "after it" in read_by(out), timeout=10)
+        assert "after it" not in read_by(lea)
+
+        await service.disconnect(tom.creature_id, out.creature_id, channel="plan")
+        info = await service.get_creature_info(tom.creature_id)
+        assert info.send_channels == ()
 
 
 @pytest.mark.parametrize("while_it", ["is heard again", "another is heard again"])

@@ -17,7 +17,8 @@ tags:
    問題，包括生物自己繼續往下做的那些。問題也在這裡結束：在任何地方回答、被收回或換成新版本、時間到了、
    「永不再問」放行，或者生物沒了。
 2. **引擎會說出來。** `Creature._turn_changed` 比較所有未回答的 id，每次變化都是一個 `CREATURE_TURN` 事件。
-   `SessionNews`（`studio/node/sessions/news.py`）從伺服器自己的行程、節點行程和每一台工作機器聽到它。
+   `SessionNews`（`studio/node/sessions/news.py`）從伺服器自己的行程、節點行程和每一台工作機器聽到它，
+   機器離開或回來時也會聽到。
 3. **伺服器有一份清單。** `GET /api/sessions/open` 為每個工作階段給出 `waiting`、`asks`、`questions`、
    `stopped_drives`，以及總數 `to_decide`。KT 外面的 agent 不在任何工作階段裡問的，在 `GET /api/symbionts`。一個問題在各處的
    id 都一樣。
@@ -53,6 +54,7 @@ tags:
   （`serverChanges/feed.js` 的 `hearHidden`）。伺服器有消息時為它讀，沒有時每 32 秒讀一次。手機會讓藏起來的頁面睡著，
   由網頁推播代替。
 - **不在的機器**沒辦法回答。它的生物問的，各處都不列出，機器回來時一起回來。已經送出的通知在這期間留著。
+- **停止的工作階段**保留它還沒回答的問題，回答會把工作階段帶回來。被移除的生物會把它的問題一起帶走。
 - **KT 重新啟動之後**，`ask` 的未回答問題會從工作階段裡回來。許可屬於被中斷的那次呼叫，跟著它一起沒了。
 - **「永不再問」**在一個行程裡選了，節點行程一秒內會跟上（`studio/node/process.py`）。
 

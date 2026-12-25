@@ -295,4 +295,18 @@ WORDS: dict[str, tuple[str, ...]] = {
         "설정하지 않은 것으로 봅니다. 뒤에 있는 것이 쓸 수 있는 값입니다. KohakuTerrarium을 시작하는 곳이나 config.toml에서 고친 뒤 다시 시작하세요.",
         "Sie gelten als nicht gesetzt. Dahinter steht, was möglich ist: Berichtige sie dort, wo KohakuTerrarium gestartet wird, oder in config.toml, und starte es neu.",
     ),
+    "The disk is full: {count} logins are not saved": (
+        "磁碟滿了：{count} 個登入沒有存下來",
+        "磁盘满了：{count} 个登录没有保存",
+        "ディスクがいっぱいです：{count} 件のログインを保存できていません",
+        "디스크가 가득 찼습니다: 로그인 {count}건이 저장되지 않았습니다",
+        "Der Datenträger ist voll: Anmeldungen, die nicht gespeichert sind: {count}",
+    ),
+    "They work until KohakuTerrarium stops; after that these people log in again. Free some space, then they are saved by themselves.": (
+        "它們在 KohakuTerrarium 停止前都有效，之後這些人要重新登入。清出一些空間，它們就會自動存下來。",
+        "它们在 KohakuTerrarium 停止前都有效，之后这些人要重新登录。清出一些空间，它们就会自动保存。",
+        "KohakuTerrarium を止めるまでは有効ですが、その後は再ログインが必要です。空き容量を作ると、自動で保存されます。",
+        "KohakuTerrarium이 멈출 때까지는 유효하지만, 그 뒤에는 다시 로그인해야 합니다. 공간을 비우면 자동으로 저장됩니다.",
+        "Sie gelten, bis KohakuTerrarium beendet wird; danach melden sich diese Personen neu an. Schaffe Platz, dann werden sie von selbst gespeichert.",
+    ),
 }

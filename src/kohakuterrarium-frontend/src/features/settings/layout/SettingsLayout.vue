@@ -122,8 +122,9 @@ function pick(id) {
   showList.value = false
 }
 
+// Another section may also stand in for one that is not loaded yet, which nobody asked for.
 watch(
-  () => [props.modelValue, props.revealRequest],
+  () => props.revealRequest,
   () => {
     showList.value = false
   },

@@ -96,7 +96,7 @@ def _of_creature(engine: Any, creature: Any) -> Iterator[str]:
         return
     if agent.is_processing or agent_live_job_ids(agent):
         yield "work"
-    if agent._event_inbox:
+    if agent._event_inbox.envelopes():
         yield "a message that waits"
     if (compact := agent.compact_manager) is not None and compact.is_compacting:
         yield "compaction"

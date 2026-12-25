@@ -1,5 +1,5 @@
 <template>
-  <div ref="dialogEl" class="kt-v2 fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" data-test="make-package" @pointerdown.self="close">
+  <div ref="dialogEl" class="kt-tap kt-v2 fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" data-test="make-package" @pointerdown.self="close">
     <section class="kt-v2-float kt-v2-edge w-[min(560px,100%)] max-h-full rounded-2xl border shadow-2xl flex flex-col overflow-hidden" role="dialog" aria-modal="true" :aria-label="t('studioApp.away.dialog')">
       <h2 class="px-5 pt-4 kt-text-body font-semibold text-warm-800 dark:text-warm-100">{{ made ? t("studioApp.away.done", { name: made.name }) : t("studioApp.away.dialog") }}</h2>
 

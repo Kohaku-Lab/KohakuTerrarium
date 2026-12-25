@@ -36,11 +36,14 @@ gems/
   page shows it in History only: elsewhere the row of the Gems stands for it.
 - `view.py` lists under `questions` what the creature of a Gems asks and nobody answered yet; `user_answers` answers one.
   The result that rings for it has its id as `question` and counts as opened once it is over (`Desk.note_answers`).
+- A card of `ask` rings like a result (`Desk.ask`) with its title and text. While nobody has
+  answered it, a new version changes that result and does not ring (`Results.renew`).
 - Two managers write to each other by letters (`studio/manage/letters.py:write`), never into
   the session of the other one: a letter waits for the end of a rest or of a wake, and `LivingGem` holds
   each further one of an exchange back twice as long (`GemState.letters_from`, `letters_to`).
 - `host/traces.py` tells whether the commands of a wake left a commit, a branch or a changed
-  file; without that, and without a deed, the diary calls the wake `nothing`.
+  file; without that, and without a deed, the diary calls the wake `nothing`. A new note or
+  time of an entry of the list is no deed; the look back at the week is never `nothing`.
 - A wake after an hour's pause begins with `Agent.shorten_old_results`: no provider has the
   conversation in its cache any more, and the tool results of earlier wakes are most of it.
   Results of `NOTES` stay whole, what was shortened stays as it is, and the wake says so.

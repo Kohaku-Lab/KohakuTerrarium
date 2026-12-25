@@ -23,8 +23,8 @@ single-user open-host behaviour.
 | Set or replace the host token | **Admin** → **Security** | `kt admin set-host-token`, `kt admin rotate-host-token` |
 | Set or replace the admin token | **Admin** → **Security** | `kt admin set-admin-token` |
 | Switch accounts on or off | **Settings** → **Account** | `multi_user` in `config.toml`, `KT_AUTH_MULTI_USER` |
-| Add an account, choose what it may do | **Admin** → **Users** | `kt admin users add`, `trust`, `limit` |
-| Set a new password for somebody who forgot theirs | **Admin** → **Users** → **New password** | `kt admin users reset-password` |
+| Add an account, choose what it may do | **Admin** → **Accounts** | `kt admin users add`, `trust`, `limit` |
+| Set a new password for somebody who forgot theirs | **Admin** → **Accounts** → **New password** | `kt admin users reset-password` |
 | Let people make their own account | **Admin** → **Invitations** | `kt admin invitations create` |
 | Connect the app to another server | The server name in the sidebar → **Add a server** | |
 
@@ -435,7 +435,7 @@ again.
 **Settings** → **Account** → **Several people use this KT** asks for a name and a password and makes the
 first administrator. From then on everybody who opens KT logs in (`multi_user = "required"`). What runs
 stops for a moment and goes on by itself, connected machines join again, and no restart is needed. The
-administrator then makes the other accounts under **Admin** → **Users**, or invites people, and chooses there
+administrator then makes the other accounts under **Admin** → **Accounts**, or invites people, and chooses there
 what each account may do. For the machine of another account, Settings → **Machines** gives an administrator
 the command with the pass code of that account.
 
@@ -496,7 +496,7 @@ A server without an administrator prints the complete command in its console.
 
 ## When somebody forgets the password or leaves
 
-An administrator gives a **New password** under **Admin** → **Users**. The browsers of that person
+An administrator gives a **New password** under **Admin** → **Accounts**. The browsers of that person
 have to log in again; their creatures go on, and API tokens stay. They change it under **Settings** →
 **Account**.
 
@@ -525,10 +525,11 @@ the disk, with the folders of deleted accounts; delete such a folder yourself wh
 ## Migrating an existing single-user host to multi-user
 
 When accounts are required, the first administrator has what was there before: sessions, Gems,
-symbionts and workers. The files stay where they are, and when you switch accounts off again,
-everybody has them again.
+symbionts, workers, projects, pinned and hidden sessions, the settings of the page, and the creatures in
+Studio with their conversations. The files of sessions stay where they are. When you switch accounts off
+again, everybody has all of it again, as the administrator left it.
 
-To give the sessions, projects and preferences of the page to another account, move them:
+To give the sessions, projects, preferences of the page and conversations in Studio to another account, move them:
 
 ```bash
 kt admin migrate --from-shared-state --to-user NAME --dry-run   # says what it would move

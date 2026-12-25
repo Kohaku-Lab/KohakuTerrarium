@@ -7,7 +7,7 @@ answered after KT was started again. The window that nobody sees counts in its t
 Needs the built page, Playwright and a Chromium, as ``test_page.py``.
 """
 
-import re
+from uuid import uuid4
 
 import httpx
 import pytest
@@ -28,11 +28,13 @@ tools: [{{name: ask, type: builtin}}, {{name: bash, type: builtin}}]
 plugins: [{{name: permgate, options: {{gated_tools: [bash]}}}}]
 """
 COLOUR = "[/ask]\n@@question=Which colour?\n@@wait=true\n[ask/]"
+SWEEP = "[/bash]\n@@command=echo swept\n[bash/]"
+# A creature uses each entry once.
 SCRIPT = [
-    {"match": "Paint", "response": COLOUR},
-    {"match": "Sweep", "response": "[/bash]\n@@command=echo swept\n[bash/]"},
+    *({"match": "Paint", "response": COLOUR} for _ in range(2)),
+    *({"match": "Sweep", "response": SWEEP} for _ in range(2)),
     {"match": "Plant", "response": "[/ask]\n@@question=Which seed?\n[ask/]"},
-    {"response": "Done."},
+    *({"response": "Done."} for _ in range(9)),
 ]
 BEHIND = """
   let hidden = false
@@ -44,13 +46,13 @@ BEHIND = """
   }
 """
 # How much waits, as each window shows it.
+HOME = """() => {
+  const rows = document.querySelectorAll("[data-test^=waiting-row]")
+  return [...rows].filter((row) => row.offsetParent).length
+}"""
 RAIL = """() => {
   const shown = document.querySelector("[data-test=rail-waiting-count]")
   return shown ? Number(shown.textContent) : 0
-}"""
-PILL = """() => {
-  const shown = document.querySelector("[data-test=waiting-pill]")
-  return shown ? Number(shown.textContent.match(/\\d+/)[0]) : 0
 }"""
 TITLE = "() => Number(document.title.match(/[!?](\\d+)/)?.[1] || 0)"
 CARDS = """() => document.querySelectorAll("[data-test=graph-asks]").length"""
@@ -59,7 +61,7 @@ CARDS = """() => document.querySelectorAll("[data-test=graph-asks]").length"""
 def test_what_ends_in_one_place_ends_in_all(tmp_path, browser):
     kt = Kt(tmp_path / "home", SCRIPT)
     errors, made = [], {}
-    for name in ("fern", "moss"):
+    for name in ("fern", "moss", "reed"):
         folder = tmp_path / name
         folder.mkdir()
         (folder / "config.yaml").write_text(CREATURE.format(name=name))
@@ -72,7 +74,14 @@ def test_what_ends_in_one_place_ends_in_all(tmp_path, browser):
         made[name] = session["session_id"], f"{path}/{creature['creature_id']}"
 
     def say(server, name: str, words: str) -> None:
-        said = {"content": words, "event_id": f"{name} {words}"}
+        """Say it once the turn before is over."""
+
+        def rests() -> bool:
+            row = server.get(f"/api/sessions/active/{made[name][0]}")
+            return not any(one["is_processing"] for one in row["creatures"])
+
+        wait_until_sync(rests, what=f"the end of the turn of {name}", timeout=30)
+        said = {"content": words, "event_id": uuid4().hex}
         server.post(f"{made[name][1]}/input", said)
 
     def window(url: str, place: str, width=1440, height=900, **options):
@@ -92,17 +101,18 @@ def test_what_ends_in_one_place_ends_in_all(tmp_path, browser):
         return page.locator(f'[data-test="{name}"]:visible').first
 
     def press(button) -> None:
-        """Press until it is gone; a button does nothing for a moment after it came."""
+        """Press once it has stood long enough to be meant; it goes then."""
         button.wait_for(timeout=SHOWN)
-        while button.is_visible():
-            button.click()
-            button.page.wait_for_timeout(100)
+        button.page.wait_for_timeout(700)
+        button.click()
+        button.wait_for(state="hidden", timeout=KNOWN)
 
     with kt.serve() as server:
         server.post("/api/setup/approvals", {"choice": "ask"})
         for name in ("fern", "moss"):
             start(server, name)
-        graph = window(server.url, "graph")
+        graph = window(server.url, "lab")
+        part(graph, "lab-graph-all").click()
         chat = window(server.url, f"session/{made['moss'][0]}")
         phone = window(server.url, "lab", 390, 844, has_touch=True, is_mobile=True)
         behind = window(server.url, "lab")
@@ -110,11 +120,12 @@ def test_what_ends_in_one_place_ends_in_all(tmp_path, browser):
         for page in (graph, chat, behind):
             part(page, "rail-settings").wait_for(timeout=SHOWN)
         behind.evaluate("goBehind()")
-        places = ((graph, RAIL), (chat, RAIL), (phone, PILL), (behind, TITLE))
+        # The side bar of a chat leaves out what holds up the session on the screen.
+        places = ((graph, RAIL), (phone, HOME), (behind, TITLE))
 
         def option(name):
             """A choice of the permission in the chat."""
-            return chat.get_by_role("button", name=name).last
+            return chat.get_by_role("button", name=name, exact=True).last
 
         def all_show(count: int, *, asking: int, within: int = KNOWN) -> None:
             for page, read in places:
@@ -141,14 +152,24 @@ def test_what_ends_in_one_place_ends_in_all(tmp_path, browser):
         for name in ("fern", "moss"):
             say(server, name, "Sweep")
         all_show(2, asking=2, within=SHOWN)
-        press(option(re.compile("never ask again")))
+        press(option("Allow everything, never ask again"))
         all_show(0, asking=0)
 
-        # The creature goes while it waits.
-        say(server, "fern", "Paint")
+        # A creature joins a session, and is removed while it asks.
+        creatures = f"/api/sessions/active/{made['fern'][0]}/creatures"
+        config = {"name": "reed", "config_path": str(tmp_path / "reed")}
+        server.post(creatures, config)
+        [reed] = [
+            one["creature_id"]
+            for one in server.get(f"/api/sessions/active/{made['fern'][0]}")[
+                "creatures"
+            ]
+            if one["name"] == "reed"
+        ]
+        made["reed"] = made["fern"][0], f"{made['fern'][1].rsplit('/', 1)[0]}/{reed}"
+        say(server, "reed", "Paint")
         all_show(1, asking=1, within=SHOWN)
-        ended = server.http.delete(f"/api/sessions/active/{made['fern'][0]}")
-        ended.raise_for_status()
+        server.http.delete(f"{creatures}/{reed}").raise_for_status()
         all_show(0, asking=0)
 
         # Nobody stands still for this one, and it outlives the server.

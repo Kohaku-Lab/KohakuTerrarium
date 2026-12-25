@@ -3,7 +3,7 @@
 import pytest
 from PIL import Image, ImageDraw
 
-from kohakuterrarium.computer.shared.effect import seen, written
+from kohakuterrarium.screen.effect import seen, written
 
 
 @pytest.mark.parametrize(

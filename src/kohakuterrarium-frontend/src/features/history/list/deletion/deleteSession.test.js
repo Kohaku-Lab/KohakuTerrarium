@@ -33,7 +33,7 @@ const nothing = {
 const part = (question, name) => question.find(`[data-test="delete-${name}"]`)
 
 /** Delete `s1`, whose question is answered by `answer` once it shows what the server says. */
-async function ask(about, answer = () => {}) {
+async function ask(about, answer = () => {}, live = false) {
   if (about) api.describeDeletion.mockResolvedValueOnce({ ...nothing, ...about })
   else api.describeDeletion.mockRejectedValueOnce(new Error("404"))
   messages.confirm.mockImplementationOnce(async (message) => {
@@ -43,7 +43,7 @@ async function ask(about, answer = () => {}) {
     await answer(question)
     question.unmount()
   })
-  return deleteSession(useI18n().t, "s1")
+  return deleteSession(useI18n().t, { name: "s1", live })
 }
 
 beforeEach(() => {
@@ -126,6 +126,10 @@ describe("deleting a session", () => {
     expect(messages.success).toHaveBeenCalledWith("Session deleted; its files stay on the disk")
     // Other lists of this window drop it.
     expect(useSessionDeleteStore().completed).toEqual({ names: ["s1"] })
+  })
+
+  it.each([true, false])("says that it runs only when it does: %s", async (live) => {
+    await ask({}, (question) => expect(part(question, "running").exists()).toBe(live), live)
   })
 
   it("deletes them when it is, and starts without the tick the next time", async () => {
