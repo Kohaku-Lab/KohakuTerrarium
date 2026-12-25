@@ -43,6 +43,7 @@ from kohakuterrarium.terminal.ktui.asked.card import (
 from kohakuterrarium.terminal.ktui.asked.pending import Pending, clip_rows
 from kohakuterrarium.terminal.ktui.view.calls.change import drawn
 from kohakuterrarium.terminal.ktui.view.signs import ASKS
+from kohakuterrarium.terminal.ktui.keys.stack import CHAT
 from kohakuterrarium.terminal.ktui.words import many, say
 from kohakuterrarium.utils.logging import get_logger
 
@@ -475,11 +476,7 @@ class Interactions:
         beside the side panels, the question and the hints."""
         columns, lines = shutil.get_terminal_size((100, 30))
         if self.shell.mode == "fullscreen":
-            width, rows = (
-                columns - self.shell.chrome.beside_chat(columns),
-                lines // 3 - 4,
-            )
-            width -= 4
+            width, rows = self.shell.chrome.columns(CHAT) - 4, lines // 3 - 4
         else:
             width, rows = columns - 6, lines // 2 - 4
         rows = max(2, rows)

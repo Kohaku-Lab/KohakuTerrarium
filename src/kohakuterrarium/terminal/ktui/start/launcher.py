@@ -27,7 +27,6 @@ from kohakuterrarium.session.machines.holder import HOST_NODE
 from kohakuterrarium.terminal.ktui.format import (
     one_line,
 )
-from kohakuterrarium.terminal.ktui.frame import ground
 from kohakuterrarium.terminal.ktui.frame.look import paint
 from kohakuterrarium.terminal.ktui.palette.entry import Entry
 from kohakuterrarium.terminal.ktui.remote import saved as saved_there
@@ -205,7 +204,6 @@ async def _running(app: App, value: str, name: str) -> str | None:
 
 async def _opened(app: App | None) -> App:
     """The terminal, or ``app``, started in the theme ktui has."""
-    await asyncio.to_thread(ground.ask)
     app = app or App(mode="inline", interrupt="event")
     app.start()
     tell(app)

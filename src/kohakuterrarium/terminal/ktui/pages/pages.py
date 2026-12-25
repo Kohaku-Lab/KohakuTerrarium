@@ -77,13 +77,11 @@ class Pages:
         if self._page is not None:
             self._page.focus()
 
-    def beside(self, columns: int) -> int:
-        """The columns of ``columns`` that what is beside the shown document takes."""
+    @property
+    def inside(self) -> bool:
+        """The user is in what the list of the shown page is on, not in the list."""
         page = self._page
-        if page is None:
-            return 0
-        beside = page.beside if isinstance(page, GraphPage) else page.frame.beside
-        return beside(columns)
+        return not isinstance(page, GraphPage | None) and page.frame.inside
 
     @property
     def writing(self) -> bool:

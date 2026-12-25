@@ -245,12 +245,12 @@ thing has the same name as on the web page.
 ## Colours and the terminal
 
 With the theme `auto`, which ktui starts with, it is dark in a dark terminal and light in a light one.
-On Windows it is dark. `/theme` chooses one that stays.
+`/theme` chooses one that stays.
 
 - **ssh and tmux** need no setting. Text you select goes to the clipboard of the computer you sit at, if
   its terminal takes it (OSC 52); in tmux it is also in the tmux buffer.
-- **GNU screen** with a Chinese, Japanese or Korean language counts lines and dots as two columns. Put
-  `cjkwidth off` into `~/.screenrc`. ktui says so when it starts there.
+- **A terminal that draws lines and dots two columns wide** (GNU screen with a Chinese, Japanese or
+  Korean language) gets plainer signs in their place, so everything stays where it belongs.
 
 ## Where it is kept
 

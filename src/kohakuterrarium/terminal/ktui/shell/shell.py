@@ -10,9 +10,8 @@ context for ``needs_engine`` commands.
 """
 
 import asyncio
-import os
 import shutil
-from collections.abc import AsyncIterator, Callable, Coroutine, Mapping
+from collections.abc import AsyncIterator, Callable, Coroutine
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import Any
@@ -32,7 +31,7 @@ from kohakuterrarium.terminal.ktui.asks import Asks
 from kohakuterrarium.terminal.ktui.shell.attach import ComposerHelper
 from kohakuterrarium.terminal.ktui.board import Board
 import kohakuterrarium.terminal.ktui.frame.data as data
-from kohakuterrarium.terminal.ktui.frame import ground
+from kohakuterrarium.terminal.ktui.frame.areas import is_narrow
 from kohakuterrarium.terminal.ktui.frame.chrome import Chrome
 from kohakuterrarium.terminal.ktui.channels import follow_names
 from kohakuterrarium.terminal.ktui.shell.commands import run_command
@@ -43,7 +42,6 @@ from kohakuterrarium.terminal.ktui.settings.converter import ConverterOffer
 from kohakuterrarium.terminal.ktui.settings.everywhere import Everywhere
 from kohakuterrarium.terminal.ktui.settings.forms import Forms
 from kohakuterrarium.terminal.ktui.frame.look import paint
-from kohakuterrarium.terminal.ktui.frame.widths import is_narrow
 from kohakuterrarium.terminal.ktui.guests import Guests, guest_of, unheard_words
 from kohakuterrarium.terminal.ktui.asked.interactions import Interactions
 from kohakuterrarium.terminal.ktui.settings.kept import Kept
@@ -102,17 +100,6 @@ class Entry:
     @property
     def agent(self) -> Any:
         return self.creature.agent
-
-
-def wide_lines(env: Mapping[str, str]) -> str:
-    """What to do about a terminal that draws lines two columns wide."""
-    if env.get("STY") and not env.get("TMUX"):
-        return say(
-            "GNU screen counts lines and dots as two columns, so everything is out of place. Put `cjkwidth off` into ~/.screenrc and start screen again."
-        )
-    return say(
-        "This terminal draws lines and dots two columns wide, so everything is out of place. Set its characters of ambiguous width to narrow."
-    )
 
 
 def _modes() -> list[dict]:
@@ -266,10 +253,8 @@ class KtuiShell(ShellInput):
 
     def chat_columns(self) -> int:
         """How wide the conversation is drawn."""
-        columns = self.size[0]
-        if self.mode != "fullscreen":
-            return columns
-        return columns - self.chrome.beside_chat(columns)
+        full = self.mode == "fullscreen"
+        return self.chrome.columns(CHAT) if full else self.size[0]
 
     def _ui_context(self, creature: Any) -> UiContext:
         cid, agent = creature.creature_id, creature.agent
@@ -450,7 +435,6 @@ class KtuiShell(ShellInput):
     ) -> None:
         """Takes the terminal, replays ``resume_events`` or draws the ``saved`` turns into
         the focus view, serves events."""
-        typed = await asyncio.to_thread(ground.ask)
         self.app.start()
         tell(self.app)
         paint(self.app, self.config.theme)
@@ -458,8 +442,6 @@ class KtuiShell(ShellInput):
             # nothing may print over the UI from here on: it goes to the Logs tab
             self.chrome.capture()
             self._mount()
-            if typed:
-                self.composer.update(value=typed)
             self.mounted.set()
             if self.opening_note:
                 self.app.notify(self.opening_note, "error", ttl=10)
@@ -471,9 +453,6 @@ class KtuiShell(ShellInput):
                 for entry in self.entries.values():
                     entry.output.show_open()
                     self.tell_config_notes(entry)
-            if ground.draws_lines_wide():
-                note = wide_lines(os.environ)
-                self.focused.view.render("notice", f"! {note}", "attention", None)
             self.spawn(update_notice(self.app))
             self.spawn(self.gone.recall())
             self.spawn(watch_packages(self.app))
@@ -619,7 +598,7 @@ class KtuiShell(ShellInput):
                 # the chrome is kept up to date only while drawn
                 self.refresh()
             case "keys":
-                self.ui_host.keys_at(ev.id)
+                self.ui_host.keys_at(ev.data.get("key"))
                 self.refresh()
             case "focus":
                 self.attention.focus(bool(ev.data.get("gained", True)))

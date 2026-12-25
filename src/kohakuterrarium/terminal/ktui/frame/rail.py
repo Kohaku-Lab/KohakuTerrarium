@@ -4,11 +4,11 @@ column beside the chat; in a narrow terminal a row of tabs above the input.
 
 from typing import TYPE_CHECKING
 
-from kohakutui.ui import Node, Pane, TabStrip, Tree
+from kohakutui.ui import Node, TabStrip, Tree
 
 from kohakuterrarium.terminal.ktui.channels import ChannelView
+from kohakuterrarium.terminal.ktui.frame.areas import RAIL
 from kohakuterrarium.terminal.ktui.frame.look import FRAME, colourless
-from kohakuterrarium.terminal.ktui.frame.widths import MIN_WIDTH, RAIL, clamped
 from kohakuterrarium.terminal.ktui.pages.graph.picture import state
 from kohakuterrarium.terminal.ktui.pages.work.items import running
 from kohakuterrarium.terminal.ktui.palette.entry import Entry, row
@@ -27,7 +27,6 @@ LEAST = 10
 class Rail:
     def __init__(self, shell: "KtuiShell"):
         self.shell = shell
-        self.pane: Node | None = None
         self.tree: Node | None = None
         self.strip: Node | None = None
         self._drawn: tuple = ()
@@ -35,26 +34,15 @@ class Rail:
 
     def build(self) -> None:
         app = self.shell.app
-        spec = Pane(side="left", min=MIN_WIDTH[RAIL], title=say("Chats"), hidden=True)
-        spec.background = FRAME
-        self.pane = app.panels.add(spec)
-        self.tree = self.pane.add(Tree(items=[]))
+        column = app.area(RAIL).update(background=FRAME)
+        self.tree = column.add(Tree(items=[], label_min=LEAST))
         strip = TabStrip(tabs=[], look="page", background=FRAME)
         self.strip = app.bottom.add(strip, index=0)
         self.strip.update(hidden=True)
 
-    def lay_out(self, column: dict | None, tabs: bool) -> None:
-        """``column``: the panel's width and whether it is folded, none while it is not shown;
-        ``tabs``: the row above the input."""
-        if column is not None:
-            self.pane.update(hidden=False, **column)
-        else:
-            self.pane.update(hidden=True)
-        self.strip.update(hidden=not tabs)
-
-    def relabel(self) -> None:
-        """The language of the user changed."""
-        self.pane.update(title=say("Chats"))
+    def show_tabs(self, shown: bool) -> None:
+        """The row above the input."""
+        self.strip.update(hidden=not shown)
 
     def owns(self, node_id: int) -> bool:
         return any(n is not None and n.id == node_id for n in (self.tree, self.strip))
@@ -93,13 +81,11 @@ class Rail:
 
     # -- drawing --------------------------------------------------------
 
-    def refresh(self, columns: int, width: int, beside: bool) -> None:
-        """Draws what changed. ``width``: the panel's, of a terminal of ``columns``;
-        ``beside``: the right column lists all that runs, and here stands only what the
-        creature on screen does now."""
+    def refresh(self, beside: bool) -> None:
+        """Draws what changed. ``beside``: the right column lists all that runs, and here
+        stands only what the creature on screen does now."""
         creatures, channels = self.creatures(), self.channels()
         at = self.current()
-        cells = clamped(RAIL, width, columns) - 2
         shell = self.shell
         work = running(shell, shell.focus_id)[-1:] if beside else running(shell)
         items: list[dict] = []
@@ -113,7 +99,7 @@ class Rail:
                     {"label": say(title), "value": HEAD + title, "tone": "faint"}
                 )
             for e in entries:
-                item = row(e, e.action, cells, e.action == at, LEAST)
+                item = row(e, e.action, e.action == at)
                 if title == "creatures":
                     # the mark says how it is; its name is a name
                     item["icon_tone"] = item.pop("tone")
@@ -130,6 +116,7 @@ class Rail:
             # the list's own cursor is left where it is while the conversation stays
             self._at = at
             self.tree.update(selected=at)
+            self.tree.reveal()
         values = [tab["value"] for tab in tabs]
         active = values.index(at) if at in values else 0
         self.strip.update(tabs=tabs, active=active)

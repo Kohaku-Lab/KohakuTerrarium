@@ -1,9 +1,15 @@
 """Every key ktui knows: what it is written as, what it does, what it is bound to, and when the
-key line shows it. Binding, the key line, the key help and the README's table all read this.
+key line shows it. The commands KohakuTUI gets, and with them the key line, are made of it
+(``commands``), and so are the key help and the README's table.
+
+A condition is over what ``KeyState.holds`` names and KohakuTUI's own ``dialog`` and
+``fullscreen``.
 """
 
-from collections.abc import Callable
-from dataclasses import dataclass
+import re
+from dataclasses import dataclass, field
+
+from kohakutui import Command
 
 from kohakuterrarium.terminal.ktui.keys.state import KeyState
 from kohakuterrarium.terminal.ktui.words import many, say
@@ -20,14 +26,6 @@ GROUPS = (EVERYWHERE, WRITING, WAITING, FULL_SCREEN, GRAPH, WORK, DEBUG, SETTING
 
 ESC_STEP = "esc"
 ESC_STOP = "esc esc"
-
-# what enter does on the Work page's list
-WORK_ENTER = (
-    ("read", "read"),
-    ("answer", "answer"),
-    ("go_on", "continue"),
-    ("menu", "actions"),
-)
 
 # groups of what works in full screen only
 ON_PAGES = (FULL_SCREEN, GRAPH, WORK, DEBUG, SETTINGS)
@@ -51,8 +49,6 @@ BLOCK = {
     "tree": {"↑↓": "pick", "←→": "open, close"},
 }
 
-Hint = Callable[[KeyState], str]
-
 # bound only while the palette is open: they would take these keys from the input box
 PICKING = {
     "up": "pick_up",
@@ -62,135 +58,71 @@ PICKING = {
     "tab": "pick_tab",
     "enter": "pick_enter",
 }
+# also before an open dialog takes the key
+ALWAYS = "dialog or not dialog"
+# hints whose word depends on more than a condition (``_word``)
+ANSWERS, ENTERS = "<answers>", "<enters>"
+
+
+def _in_block(key: str) -> dict[str, str]:
+    return {f"in_{kind}": keys[key] for kind, keys in BLOCK.items() if key in keys}
+
+
+ENTER = {
+    **_in_block("enter"),
+    "picking and covered": "open",
+    "picking": "run",
+    "can_read": "read",
+    "can_answer": "answer",
+    "can_go_on": "continue",
+    "can_menu": "actions",
+    "can_enter": ENTERS,
+    "on_graph": "open",
+    "naming": "create",
+    "completing": "fill in",
+    "typing and editing": "send again from here",
+    "typing and draft and works": "queue",
+    "typing and draft": "send",
+}
+STEP_BACK = {
+    "dialog": "close",
+    "form": "cancel",
+    "picking or completing": "close",
+    "naming": "cancel",
+    "inside": "leave",
+    "opened": "back",
+    "editing": "cancel the edit",
+    "answering": "do not answer it",
+    "draft": "clear",
+}
 
 
 @dataclass(frozen=True)
 class Key:
     """One row of the table. ``binds`` are (chord, action) pairs ktui binds; without them the
-    key is KohakuTUI's own or the shell's esc / ctrl+c. ``hint`` gives the key line's word for
-    it, empty while the key does nothing."""
+    key is KohakuTUI's own, a control's or the shell's esc / ctrl+c. ``hint`` gives the key
+    line's word for it by condition, the first that holds."""
 
     show: str
     does: str
     group: str
     binds: tuple[tuple[str, str], ...] = ()
-    hint: Hint | None = None
+    hint: dict[str, str] = field(default_factory=dict)
     # stays when the line has no room for every entry
     stays: bool = False
     # at the right end of the key line, where the way back keeps its place
     right: bool = False
     # bound only while this page has the keys
     page: str = ""
+    # when else it is bound only at times
+    when: str = ""
     # for something rare: at the end of its group in the list of keys
     rare: bool = False
 
-
-def _when(word: str, test: Callable[[KeyState], bool]) -> Hint:
-    return lambda s: word if test(s) else ""
-
-
-def _empty(s: KeyState) -> bool:
-    return s.empty
-
-
-def _drafting(s: KeyState) -> bool:
-    return s.typing and s.draft and not (s.picking or s.completing)
-
-
-def _free(s: KeyState) -> bool:
-    """Nothing is open that names its own keys."""
-    return s.typing or s.paging or s.inside
-
-
-def _answer(s: KeyState) -> str:
-    if not s.elsewhere:
-        return "answer" if (s.waiting or s.stopped) and _free(s) else ""
-    more = many(s.elsewhere, "{n} in another session", "{n} in other sessions")
-    return f"{say('answer')} · {more}" if _free(s) else ""
-
-
-def _in_block(key: str, s: KeyState, word: str = "") -> str:
-    return BLOCK[s.block].get(key, word) if s.inside else ""
-
-
-def _pick(s: KeyState) -> str:
-    lists = s.picking or s.paging or (s.completing and s.typing)
-    return _in_block("↑↓", s, "move") or ("pick" if lists else "")
-
-
-def _change(s: KeyState) -> str:
-    changes = s.form or (s.paging and "change" in s.can)
-    return _in_block("←→", s) or ("change" if changes else "")
-
-
-def _enter(s: KeyState) -> str:
-    if s.inside:
-        return _in_block("enter", s)
-    if s.picking:
-        return "open" if s.covered else "run"
-    if s.paging and s.page == "work":
-        return next((word for what, word in WORK_ENTER if what in s.can), "")
-    if s.paging and s.page in ("debug", "settings"):
-        words = (c.partition(":")[2] for c in s.can if c.startswith("enter:"))
-        return next(words, "")
-    if s.paging:
-        return "open"
-    if s.writing:
-        return "create"
-    if not s.typing:
-        return ""
-    if s.completing:
-        return "fill in"
-    if s.editing:
-        return "send again from here"
-    return ("queue" if s.working else "send") if s.draft else ""
-
-
-def _tab(s: KeyState) -> str:
-    if s.picking:
-        return "" if s.covered else "fill in"
-    if s.inside:
-        return "next"
-    return "next field" if s.form else ""
-
-
-def _can(what: str, word: str) -> Hint:
-    return _when(word, lambda s: s.paging and what in s.can)
-
-
-def _pause(s: KeyState) -> str:
-    words = {"pause": "pause", "resume": "resume", "restart": "start again"}
-    return next((words[w] for w in words if s.paging and w in s.can), "")
-
-
-def _step_back(s: KeyState) -> str:
-    if s.dialog:
-        return "close"
-    if s.form:
-        return "cancel"
-    if s.picking or (s.completing and s.typing):
-        return "close"
-    if s.writing:
-        return "cancel"
-    if s.inside:
-        return "leave"
-    if s.opened:
-        return "back"
-    if s.editing:
-        return "cancel the edit"
-    if s.answering:
-        return "do not answer it"
-    return "clear" if s.draft else ""
-
-
-def _node(s: KeyState) -> str:
-    words = {"hangs": "restart the creatures", "stopped": "start again"}
-    return words.get(s.node, "") if _free(s) else ""
-
-
-def _stop(s: KeyState) -> str:
-    base = s.typing and not (s.opened or s.editing or s.answering or s.draft)
-    return "stop" if base and s.stops else ""
+    @property
+    def bound(self) -> str:
+        """The condition under which its chords are taken."""
+        return self.when or (f"on_{self.page}" if self.page else ALWAYS)
 
 
 # in the order the key line fills up: what fits is shown from the first on
@@ -200,7 +132,7 @@ KEYS = (
         "when all creatures of the server do not answer: restart them",
         EVERYWHERE,
         (("alt+n", "restart_node"),),
-        _node,
+        {"hangs": "restart the creatures", "stopped": "start again"},
         rare=True,
     ),
     Key(
@@ -208,7 +140,7 @@ KEYS = (
         "while the service of a model does not answer: ask it now",
         EVERYWHERE,
         (("alt+t", "outage_now"),),
-        _when("try now", lambda s: s.outage and s.typing),
+        {"outage": "try now"},
         rare=True,
     ),
     Key(
@@ -216,7 +148,7 @@ KEYS = (
         "while the service of a model does not answer: stop trying",
         EVERYWHERE,
         (("alt+x", "outage_stop"),),
-        _when("stop trying", lambda s: s.outage and s.typing),
+        {"outage": "stop trying"},
         rare=True,
     ),
     Key(
@@ -224,7 +156,7 @@ KEYS = (
         "when a money limit ended the turn: go on with more",
         EVERYWHERE,
         (("alt+m", "allow_more"),),
-        _when("go on with more", lambda s: s.more and s.typing),
+        {"more": "go on with more"},
         rare=True,
     ),
     Key(
@@ -232,7 +164,7 @@ KEYS = (
         "download what opens every kind of sound and video, where the creature runs",
         EVERYWHERE,
         (("alt+g", "get_converter"),),
-        _when("open sounds and videos", lambda s: s.converter and s.typing),
+        {"converter": "open sounds and videos"},
         rare=True,
     ),
     Key(
@@ -240,27 +172,31 @@ KEYS = (
         "open what waits above the input",
         WAITING,
         (("f2", "answer"),),
-        _answer,
+        {"waits": ANSWERS},
     ),
     Key(
         "alt+j",
         "show the next one waiting",
         WAITING,
         (("alt+j", "next_approval"),),
-        _when("next one", lambda s: s.waiting > 1 and _free(s)),
+        {"several_wait": "next one"},
     ),
     Key(
         "tab",
         "next area, control or field; from the input: into the newest block",
         EVERYWHERE,
-        hint=_tab,
+        hint={
+            "picking and not covered": "fill in",
+            "inside": "next",
+            "form and not picking": "next field",
+        },
     ),
     Key(
         "s",
         "the creature sends to the channel, or no longer",
         GRAPH,
         (("s", "graph_send"),),
-        _can("send", "sends"),
+        {"can_send": "sends"},
         page="graph",
     ),
     Key(
@@ -268,7 +204,7 @@ KEYS = (
         "the creature listens to the channel, or no longer",
         GRAPH,
         (("l", "graph_listen"),),
-        _can("listen", "listens"),
+        {"can_listen": "listens"},
         page="graph",
     ),
     Key(
@@ -276,7 +212,7 @@ KEYS = (
         "the creature's model",
         GRAPH,
         (("m", "graph_model"),),
-        _can("model", "model"),
+        {"can_model": "model"},
         page="graph",
     ),
     Key(
@@ -284,7 +220,7 @@ KEYS = (
         "stop the creature, or start it again",
         GRAPH,
         (("t", "graph_switch"),),
-        lambda s: _can("stop", "stop")(s) or _can("start", "start")(s),
+        {"can_stop": "stop", "can_start": "start"},
         page="graph",
     ),
     Key(
@@ -292,7 +228,7 @@ KEYS = (
         "remove the creature or the channel whose name is selected",
         GRAPH,
         (("x", "graph_remove"),),
-        _can("remove", "remove"),
+        {"can_remove": "remove"},
         page="graph",
     ),
     Key(
@@ -300,7 +236,7 @@ KEYS = (
         "change the channel, when a creature reads it, or how many it may spawn",
         GRAPH,
         (("e", "graph_change"),),
-        lambda s: _can("edit", "edit")(s) or _can("limits", "limits")(s),
+        {"can_edit": "edit", "can_limits": "limits"},
         page="graph",
     ),
     Key(
@@ -308,7 +244,7 @@ KEYS = (
         "whether the creature asks before it changes something",
         GRAPH,
         (("b", "graph_before"),),
-        _can("before", "before changes"),
+        {"can_before": "before changes"},
         page="graph",
     ),
     Key(
@@ -316,7 +252,7 @@ KEYS = (
         "add a creature",
         GRAPH,
         (("a", "graph_add"),),
-        _can("add", "add creature"),
+        {"can_add": "add creature"},
         page="graph",
     ),
     Key(
@@ -324,7 +260,7 @@ KEYS = (
         "a new channel",
         GRAPH,
         (("n", "graph_name"),),
-        _can("name", "new channel"),
+        {"can_name": "new channel"},
         page="graph",
     ),
     Key(
@@ -332,7 +268,7 @@ KEYS = (
         "undo the last change to a channel or to who sends or listens",
         GRAPH,
         (("u", "graph_undo"),),
-        _can("undo", "undo"),
+        {"can_undo": "undo"},
         page="graph",
     ),
     Key(
@@ -340,7 +276,7 @@ KEYS = (
         "connect Claude Code, Codex, agy …; who is here",
         GRAPH,
         (("i", "graph_invite"),),
-        _can("invite", "connect agent"),
+        {"can_invite": "connect agent"},
         page="graph",
     ),
     Key(
@@ -348,7 +284,7 @@ KEYS = (
         "another picture for the creature",
         GRAPH,
         (("p", "graph_look"),),
-        _can("look", "picture"),
+        {"can_look": "picture"},
         page="graph",
     ),
     Key(
@@ -356,7 +292,7 @@ KEYS = (
         "let the creature become two, with the same past",
         GRAPH,
         (("d", "graph_two"),),
-        _can("two", "become two"),
+        {"can_two": "become two"},
         page="graph",
     ),
     Key(
@@ -364,7 +300,7 @@ KEYS = (
         "have the second one tell the first what it learned, and leave",
         GRAPH,
         (("g", "graph_back"),),
-        _can("back", "give back"),
+        {"can_back": "give back"},
         page="graph",
     ),
     Key(
@@ -383,29 +319,33 @@ KEYS = (
         "↑↓",
         "pick; in the input: what was sent before",
         EVERYWHERE,
-        hint=_pick,
+        hint={
+            **_in_block("↑↓"),
+            "inside": "move",
+            "picking or paging or completing": "pick",
+        },
     ),
     Key(
         "←→",
         "logs, events, the system prompt, tool calls",
         DEBUG,
         (("left", "debug_left"), ("right", "debug_right"), ("tab", "debug_right")),
-        _can("view", "view"),
+        {"can_view": "view"},
         page="debug",
     ),
     Key(
         "←→",
         "change a choice",
         EVERYWHERE,
-        hint=_change,
+        hint={**_in_block("←→"), "form or can_change": "change"},
     ),
-    Key("enter", "send; while a turn runs: queue", WRITING, hint=_enter, stays=True),
+    Key("enter", "send; while a turn runs: queue", WRITING, hint=ENTER, stays=True),
     Key(
         "s",
         "stop the call or the sub-agent",
         WORK,
         (("s", "work_stop"),),
-        _can("stop", "stop"),
+        {"can_stop": "stop"},
         page="work",
     ),
     Key(
@@ -413,7 +353,7 @@ KEYS = (
         "stop what the call waits for",
         WORK,
         (("w", "work_stop_holder"),),
-        _can("stop_holder", "stop what it waits for"),
+        {"can_stop_holder": "stop what it waits for"},
         page="work",
     ),
     Key(
@@ -421,7 +361,7 @@ KEYS = (
         "let the call run in the background",
         WORK,
         (("b", "work_background"),),
-        _can("background", "to background"),
+        {"can_background": "to background"},
         page="work",
     ),
     Key(
@@ -429,7 +369,7 @@ KEYS = (
         "pause or resume the drive",
         WORK,
         (("p", "work_pause"),),
-        _pause,
+        {"can_pause": "pause", "can_resume": "resume", "can_restart": "start again"},
         page="work",
     ),
     Key(
@@ -437,7 +377,7 @@ KEYS = (
         "edit the drive or the note",
         WORK,
         (("e", "work_edit"),),
-        _can("edit", "edit"),
+        {"can_edit": "edit"},
         page="work",
     ),
     Key(
@@ -445,7 +385,7 @@ KEYS = (
         "open the creature's conversation",
         WORK,
         (("o", "work_chat"),),
-        _can("chat", "its chat"),
+        {"can_chat": "its chat"},
         page="work",
     ),
     Key(
@@ -453,7 +393,7 @@ KEYS = (
         "a new drive",
         WORK,
         (("n", "work_new_goal"),),
-        _can("new_goal", "new drive"),
+        {"can_new_goal": "new drive"},
         page="work",
     ),
     Key(
@@ -468,7 +408,7 @@ KEYS = (
         "another creature's records",
         DEBUG,
         (("w", "debug_whose"),),
-        _can("whose", "whose"),
+        {"can_whose": "whose"},
         page="debug",
     ),
     Key(
@@ -476,7 +416,7 @@ KEYS = (
         "find in what is listed",
         DEBUG,
         (("/", "debug_find"),),
-        _can("find", "find"),
+        {"can_find": "find"},
         page="debug",
     ),
     Key(
@@ -491,7 +431,7 @@ KEYS = (
         "switch on, off",
         SETTINGS,
         (("space", "settings_switch"),),
-        _can("switch", "on / off"),
+        {"can_switch": "on / off"},
         page="settings",
     ),
     Key(
@@ -499,7 +439,7 @@ KEYS = (
         "another creature's settings",
         SETTINGS,
         (("w", "settings_whose"),),
-        _can("whose", "whose"),
+        {"can_whose": "whose"},
         page="settings",
     ),
     Key(
@@ -507,7 +447,7 @@ KEYS = (
         "find a setting",
         SETTINGS,
         (("/", "settings_find"),),
-        _can("find", "find"),
+        {"can_find": "find"},
         page="settings",
     ),
     Key(
@@ -535,16 +475,15 @@ KEYS = (
         "ctrl+s",
         "send now, ahead of the running turn (ctrl+enter); in an empty input the last queued message",
         WRITING,
-        hint=_when(
-            "send now",
-            lambda s: bool(s.working) and (_drafting(s) or (s.empty and s.queued > 0)),
-        ),
+        binds=(("ctrl+s", "send_queued"),),
+        when="works and resting and queued",
+        hint={"works and (drafting or resting and queued)": "send now"},
     ),
     Key(
         "shift+enter",
         "new line (alt+enter, or \\ then enter)",
         WRITING,
-        hint=_when("new line", _drafting),
+        hint={"drafting": "new line"},
     ),
     Key(
         "alt+↑↓",
@@ -556,21 +495,21 @@ KEYS = (
             ("ctrl+pageup", "prev_chat"),
             ("ctrl+pagedown", "next_chat"),
         ),
-        _when("switch chat", lambda s: _empty(s) and s.chats > 1),
+        {"resting and chats": "switch chat"},
     ),
     Key(
         "ctrl+x",
         "cancel the last queued message; one that was not sent goes back into the input",
         WRITING,
         (("ctrl+x", "unqueue"),),
-        _when("cancel the queued one", lambda s: s.typing and s.queued > 0),
+        {"typing and queued": "cancel the queued one"},
     ),
-    Key("/", "commands (in an empty input)", WRITING, hint=_when("commands", _empty)),
+    Key("/", "commands (in an empty input)", WRITING, hint={"resting": "commands"}),
     Key(
         "@",
         "name a file (the creature is told where it is) or a creature",
         WRITING,
-        hint=_when("files", _empty),
+        hint={"resting": "files"},
     ),
     Key("!", "run a shell command in the creature's folder", WRITING),
     Key("ctrl+r", "search what was sent before", WRITING),
@@ -585,7 +524,7 @@ KEYS = (
         "↓",
         "from the input: sub-agents, jobs, approvals (inline)",
         EVERYWHERE,
-        hint=_when("what is running", lambda s: _empty(s) and s.active > 0),
+        hint={"resting and active": "what is running"},
     ),
     Key(
         "ctrl+b",
@@ -598,14 +537,16 @@ KEYS = (
         "full screen on, off",
         EVERYWHERE,
         (("ctrl+t", "toggle_mode"),),
-        _when("full screen", lambda s: _empty(s) and not s.fullscreen),
+        {"resting and not fullscreen": "full screen"},
     ),
     Key("ctrl+o", "open every folded call", EVERYWHERE),
     Key(
         ESC_STEP,
         "one step back; it also clears the draft (↑ returns it)",
         EVERYWHERE,
-        hint=_step_back,
+        binds=(("esc", "escape"),),
+        when="goes_back",
+        hint=STEP_BACK,
         right=True,
         stays=True,
     ),
@@ -613,7 +554,9 @@ KEYS = (
         ESC_STOP,
         "stop what you see: the creature, the team of a channel, or your ! command that runs last",
         EVERYWHERE,
-        hint=_stop,
+        hint={
+            "typing and stops and not (opened or editing or answering or draft)": "stop"
+        },
         right=True,
         stays=True,
     ),
@@ -622,7 +565,7 @@ KEYS = (
         "go to anything: a creature, channel, command, model, setting",
         EVERYWHERE,
         (("ctrl+k", "palette"),),
-        _when("go to…", lambda s: _empty(s) or s.paging or s.inside),
+        {"resting or paging or inside": "go to…"},
         right=True,
     ),
     Key(
@@ -643,7 +586,7 @@ KEYS = (
         "these keys (? in an empty input, /keys)",
         EVERYWHERE,
         (("f1", "help"),),
-        _when("keys", lambda s: s.paging or _empty(s) or s.inside),
+        {"resting or paging or inside": "keys"},
         right=True,
     ),
     Key(
@@ -651,7 +594,7 @@ KEYS = (
         "Chat, Graph, Work, Debug, Settings",
         FULL_SCREEN,
         tuple((f"alt+{n}", f"page_{n}") for n in range(1, 6)),
-        _when("pages", lambda s: s.paging),
+        {"paging": "pages"},
     ),
     Key(
         "ctrl+↑",
@@ -663,7 +606,7 @@ KEYS = (
         "pgup pgdn",
         "scroll what is shown",
         FULL_SCREEN,
-        hint=_can("scroll", "scroll"),
+        hint={"can_scroll": "scroll"},
     ),
     Key("ctrl+home end", "top, bottom of the conversation", FULL_SCREEN),
     Key(
@@ -688,14 +631,62 @@ KEYS = (
 )
 
 
-def bindings() -> dict[str, str]:
-    """Chord → action, bound everywhere."""
-    return {c: action for key in KEYS if not key.page for c, action in key.binds}
+def _word(word: str, state: KeyState) -> str:
+    match word:
+        case "<enters>":
+            return say(state.enters)
+        case "<answers>" if state.elsewhere:
+            n = state.elsewhere
+            more = many(n, "{n} in another session", "{n} in other sessions")
+            return f"{say('answer')} · {more}"
+        case "<answers>":
+            return say("answer")
+    return say(word)
 
 
-def page_bindings(page: str) -> dict[str, str]:
-    """Chord → action, bound while ``page`` has the keys."""
-    return {c: action for key in KEYS if key.page == page for c, action in key.binds}
+def commands(state: KeyState) -> list[Command]:
+    """The table for KohakuTUI: one command for every action, and for every row with a hint one
+    that only says its key (``said_<n>``)."""
+    out = []
+    for n, key in enumerate(KEYS):
+        chords: dict[str, list[str]] = {}
+        for chord, action in key.binds:
+            chords.setdefault(action, []).append(chord)
+        out += [Command(a, keys=keys, when=key.bound) for a, keys in chords.items()]
+        if key.hint:
+            words = {when: _word(word, state) for when, word in key.hint.items()}
+            here = f"on_{key.page}" if key.page else ""
+            out.append(Command(f"said_{n}", label=key.show, when=here, hint=words))
+    out += [
+        Command(action, keys=chord, when="choosing")
+        for chord, action in PICKING.items()
+    ]
+    return out
+
+
+def _said(test: str) -> tuple[str, ...]:
+    return tuple(f"said_{n}" for n, key in enumerate(KEYS) if getattr(key, test))
+
+
+# the entries of the key line at its right end, and those that go last
+RIGHT, STAYS = _said("right"), _said("stays")
+
+
+def _names() -> frozenset[str]:
+    conditions = {"choosing", *(key.bound for key in KEYS)}
+    conditions |= {when for key in KEYS for when in key.hint}
+    words = set(re.findall(r"\w+", " ".join(conditions)))
+    return frozenset(words - {"and", "or", "not", "dialog", "fullscreen"})
+
+
+# all that conditions ask for, but what KohakuTUI knows itself
+NAMES = _names()
+
+
+def flags(state: KeyState) -> dict[str, bool]:
+    """What is so, for KohakuTUI's ``App.flags``."""
+    now = state.holds()
+    return {name: name in now for name in NAMES}
 
 
 def grouped(fullscreen: bool = True) -> list[tuple[str, list[Key]]]:
