@@ -312,7 +312,7 @@ classmethod that builds it from a resolved profile:
 
 ```python
 from kohakuterrarium.llm.base import BaseLLMProvider, LLMConfig
-from kohakuterrarium.llm.discovery.discovery import DiscoveredModel
+from kohakuterrarium.llm.discovery import DiscoveredModel
 
 
 class MyProvider(BaseLLMProvider):
