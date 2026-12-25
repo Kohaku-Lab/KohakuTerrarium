@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.builtins.ktui import saved_there
 from kohakuterrarium.builtins.ktui.asked.elsewhere import Next
-from kohakuterrarium.builtins.ktui.format import age, one_line, reason_line
+from kohakuterrarium.builtins.ktui.format import age, one_line, reason_line, who_is_in
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
 from kohakuterrarium.builtins.ktui.said_search import SaidSearch, SavedEntry, said_in
 from kohakuterrarium.builtins.ktui.starting import REASON_SECONDS
@@ -114,7 +114,9 @@ def _words(saved: SessionIndexEntry) -> str:
 
 def _entry(row: Row, seconds: float, known: CurrentEntries) -> SavedEntry:
     path, where = row.path, ", ".join(row.machines)
-    where = say("on {machine}", machine=where) if where else ""
+    partly = row.here is not None
+    on = "partly on {machine}" if partly else "on {machine}"
+    where = say(on, machine=where) if where else ""
     parts = [saved for part in row.parts if (saved := known.of(part))]
     if not parts:
         name = normalize_session_stem(path)
@@ -122,10 +124,12 @@ def _entry(row: Row, seconds: float, known: CurrentEntries) -> SavedEntry:
     saved = next((one for one in parts if one.shown), parts[0])
     about = saved.shown
     agents = [name for one in parts for name in one.creatures or one.agents]
-    who = saved.terrarium_name or ", ".join(agents[:3])
+    who = saved.terrarium_name or who_is_in(agents)
     turns = many(saved.turn_count, "{n} turn", "{n} turns")
     turns = turns if about else say("nothing said yet")
-    said = (to_decide(parts), _open_in(row), who, turns, where)
+    giver = saved.given.get("by")
+    given = say("from {name}", name=giver) if giver else ""
+    said = (to_decide(parts), _open_in(row), given, who, turns, where)
     if saved.damage:
         said = (say(ROWS[saved.damage]), who, where)
     return SavedEntry(

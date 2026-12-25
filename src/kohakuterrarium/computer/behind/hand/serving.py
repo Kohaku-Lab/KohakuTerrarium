@@ -8,7 +8,10 @@ import sys
 import threading
 from collections.abc import Awaitable, Callable
 from contextlib import AbstractContextManager
+from functools import partial
 from typing import Any, Protocol, TextIO
+
+from kohakuterrarium.computer.sound.live import Listeners
 
 Answer = Callable[[dict[str, Any]], Awaitable[dict[str, Any]]]
 
@@ -45,10 +48,12 @@ def _read(
     requests: asyncio.Queue,
     stop: threading.Event,
     look: Callable[[dict[str, Any]], None],
+    hear: Callable[[dict[str, Any]], None],
 ) -> None:
     """Queue the requests; ``cancel`` and the end of the input stop the running one.
 
-    A ``view`` goes to ``look``, as the picture has to go on while a step runs.
+    A ``view`` goes to ``look`` and a ``hear`` to ``hear``, as picture and sound have to
+    go on while a step runs.
     """
     for line in sys.stdin:
         request = json.loads(line)
@@ -56,6 +61,8 @@ def _read(
             stop.set()
         elif request["op"] == "view":
             loop.call_soon_threadsafe(look, request)
+        elif request["op"] == "hear":
+            hear(request)
         else:
             loop.call_soon_threadsafe(requests.put_nowait, request)
     stop.set()
@@ -82,15 +89,22 @@ async def serve(
     view: View,
     end: Callable[[], list[str]],
     stop: threading.Event,
+    listeners: Listeners,
 ) -> None:
     """Do one request after the other; ``end`` closes the programs (blocking) and says
     which windows stay. ``stop`` is set while the running request is to give up."""
     requests: asyncio.Queue = asyncio.Queue()
     looks: set[asyncio.Task] = set()
 
+    writing = threading.Lock()
+
+    def tell(answer: dict[str, Any]) -> None:
+        with writing:
+            answers.write(json.dumps(answer) + "\n")
+            answers.flush()
+
     def write(request: dict[str, Any], said: dict[str, Any]) -> None:
-        answers.write(json.dumps({"id": request["id"], **said}) + "\n")
-        answers.flush()
+        tell({"id": request["id"], **said})
 
     async def show(request: dict[str, Any]) -> None:
         write(request, await _answered(view.answer, request))
@@ -99,7 +113,8 @@ async def serve(
         looks.add(task := asyncio.create_task(show(request)))
         task.add_done_callback(looks.discard)
 
-    reader = (asyncio.get_running_loop(), requests, stop, look)
+    hear = partial(listeners.serve, write=tell)
+    reader = (asyncio.get_running_loop(), requests, stop, look, hear)
     threading.Thread(target=_read, args=reader, daemon=True).start()
     left = None
     while (request := await requests.get()) is not None:
@@ -112,5 +127,6 @@ async def serve(
             with view.beside(request):
                 said = await _answered(answer, request)
         write(request, said)
+    listeners.close()
     if left is None:
         end()

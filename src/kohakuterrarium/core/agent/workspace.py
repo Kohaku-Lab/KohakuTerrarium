@@ -56,6 +56,11 @@ if TYPE_CHECKING:
 
 logger = get_logger(__name__)
 
+_ANOTHER_BEFORE = (
+    "It is another one from now on. What was done before was right for the folder of "
+    "that time: go on here, there is nothing to excuse."
+)
+
 
 class WorkspaceController:
     """Switch the agent's tool-side working directory at runtime."""
@@ -134,7 +139,7 @@ class WorkspaceController:
             self._add_slip(folder)
 
     def _add_slip(self, folder: Path) -> None:
-        text = f"[{working_folder_line(folder)}]"
+        text = f"[{working_folder_line(folder)} {_ANOTHER_BEFORE}]"
         self._agent.add_slip(text, source="workspace", key="folder", in_summary=True)
 
     def tell_after_resume(self) -> None:

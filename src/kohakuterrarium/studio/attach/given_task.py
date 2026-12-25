@@ -10,6 +10,7 @@ from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.laboratory._internal.client import ServiceNotAvailableError
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.creature.kept_inputs import run_detached
+from kohakuterrarium.terrarium.multi_node.clocks import clock_ahead, goes_on_here
 from kohakuterrarium.terrarium.multi_node.record import HOST_NODE
 from kohakuterrarium.terrarium.multi_node.sending import Message, sends
 from kohakuterrarium.terrarium.service.limited import typing_as
@@ -103,7 +104,7 @@ class GivenTask:
                 yield {"news": way, "machine": self._machine}
             news = self._state["progress"].get("news", ())
             for one in news[told:]:
-                yield one
+                yield goes_on_here(one, clock_ahead(self._service, self._machine))
             told = len(news)
             if self._has_ended:
                 yield {"done": job_result(self._state)}

@@ -10,7 +10,10 @@
       {{ t("studio.creature.modules.empty", { add: t("raise.add") }) }}
     </div>
     <div v-else class="flex flex-col gap-0.5">
-      <ModuleSlotRow v-for="(slot, idx) in slots" :key="`${slot.kind}:${slot.name}:${idx}`" :kind="slot.kind" :name="slot.name" :type="slot.type" :inherited="slot.inherited" :entry="entryFor(slot) || {}" :description="descriptionOf(slot)" :own="!!ownOf(slot)" @open="goStudio({ view: 'module', kind: `${slot.kind}s`, name: slot.name })" @remove="$emit('remove', slot.kind, slot.name)" @override="$emit('override', slot.kind, slot.name)" @patch="(key, value) => $emit('patchEntry', slot.kind, slot.name, key, value)" />
+      <div v-for="entry in entries" :key="entry.key">
+        <ModuleGroupHead v-if="entry.group" :entry="entry" class="px-2 pt-2 pb-1" />
+        <ModuleSlotRow v-for="(slot, idx) in entry.modules" :key="`${slot.kind}:${slot.name}:${idx}`" :class="entry.group && 'ml-4'" :kind="slot.kind" :name="slot.name" :label="partName(slot, t)" :type="slot.type" :inherited="slot.inherited" :entry="entryFor(slot) || {}" :description="descriptionOf(slot)" :own="!!ownOf(slot)" @open="goStudio({ view: 'module', kind: `${slot.kind}s`, name: slot.name })" @remove="$emit('remove', slot.kind, slot.name)" @override="$emit('override', slot.kind, slot.name)" @patch="(key, value) => $emit('patchEntry', slot.kind, slot.name, key, value)" />
+      </div>
     </div>
   </SectionCard>
 </template>
@@ -18,6 +21,8 @@
 <script setup>
 import { computed } from "vue"
 
+import ModuleGroupHead from "@/features/settings/modules/ModuleGroupHead.vue"
+import { moduleEntries, partName } from "@/features/settings/modules/moduleEntries"
 import { workspaceModules } from "@/features/studio/app/studioKinds"
 import { goStudio } from "@/features/studio/app/useStudioRoute"
 import { useStudioCatalogStore } from "@/features/studio/store/catalog"
@@ -25,7 +30,7 @@ import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
 import { useI18n } from "@/platform/i18n/i18n"
 
 import ModuleSlotRow from "./ModuleSlotRow.vue"
-import { habitText } from "@/features/studio/creature/habits"
+import { habitNow } from "@/features/studio/creature/habits"
 import SectionCard from "./SectionCard.vue"
 
 const { t, describe } = useI18n()
@@ -111,7 +116,17 @@ const slots = computed(() => {
   return props.kinds ? out.filter((slot) => props.kinds.includes(slot.kind)) : out
 })
 
-const totalCount = computed(() => slots.value.length)
+/** The slots with what their plugins say of the entry they are part of. */
+const entries = computed(() =>
+  moduleEntries(
+    slots.value.map((slot) => {
+      const { group, group_order, settings_at } = (slot.kind === "plugin" && !ownOf(slot) && catalog.pluginByName(slot.name)) || {}
+      return { ...slot, group, group_order, settings_at }
+    }),
+  ),
+)
+
+const totalCount = computed(() => entries.value.length)
 
 /** Resolve a slot back to the reactive entry in the draft config. */
 function entryFor(slot) {
@@ -138,7 +153,7 @@ function ownOf(slot) {
 
 function descriptionOf(slot) {
   const plugin = slot.kind === "plugin" && !ownOf(slot) && catalog.pluginByName(slot.name)
-  if (plugin) return habitText({ ...plugin, description: describe(plugin) }, (entryFor(slot) || {}).options || props.effective?.plugin_options?.[slot.name], t)
+  if (plugin) return habitNow({ ...plugin, description: describe(plugin) }, (entryFor(slot) || {}).options || props.effective?.plugin_options?.[slot.name], t)
   const known = { tool: catalog.toolByName, subagent: catalog.subagentByName, trigger: catalog.triggerByName, plugin: catalog.pluginByName }[slot.kind]
   return ownOf(slot)?.description || (props.effective?.own_tools || []).find((one) => one.name === slot.name)?.description || describe(known?.(slot.name))
 }

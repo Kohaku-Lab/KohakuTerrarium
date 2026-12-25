@@ -285,6 +285,15 @@ class TestHelpers:
         ]
         assert reasons == [None, "crash", "shutdown", "user"]
 
+    @pytest.mark.parametrize("stopped_at, shown", [(1.0, "crash"), (3.0, "user")])
+    def test_a_team_stopped_after_its_first_part_was_cut_off(self, stopped_at, shown):
+        """Fault: a team its user stopped was listed as cut off."""
+        cut = {"live": False, "stop_reason": "crash", "updated_at": 2.0}
+        rest = {"live": False, "stop_reason": "user", "updated_at": stopped_at}
+        parts = [{"lifecycle": cut, "node_id": "desk"}, {"lifecycle": rest}]
+        row = _strip_internal({"lifecycle": rest, "parts": parts})
+        assert row["stop_reason"] == shown
+
 
 class TestConcurrentUpdates:
     def test_parallel_upserts_keep_one_search_row_and_delete_removes_it(

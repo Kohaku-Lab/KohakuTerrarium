@@ -57,6 +57,7 @@ from kohakuterrarium.session.vault.io import copy_rows, key_text, scan_keys
 from kohakuterrarium.session.vault.library import KVault
 from kohakuterrarium.session.vault.read import wal_path
 from kohakuterrarium.session.vault.whole import require_whole
+from kohakuterrarium.utils.file.atomic import replace_file
 from kohakuterrarium.utils.file.lock import FileLock
 from kohakuterrarium.utils.file.names import names_starting
 from kohakuterrarium.utils.logging import get_logger
@@ -133,7 +134,7 @@ def _mend(path: Path) -> bool:
         if from_old:
             _lay_over(left, building)
         elif rows:
-            os.replace(left, building)
+            replace_file(left, building)
         else:
             return False
         aside = _aside_name(path)
@@ -150,7 +151,7 @@ def _undo_stopped(path: Path) -> None:
             continue
         wal, kept_wal = wal_path(path), wal_path(aside)
         if kept_wal.exists():
-            os.replace(kept_wal, wal)
+            replace_file(kept_wal, wal)
         aside.unlink()
 
 
@@ -283,7 +284,7 @@ def _swap(building: Path, path: Path, aside: Path) -> None:
         _replace(building, path)
     except BaseException:
         if kept_wal.exists():
-            os.replace(kept_wal, wal)
+            replace_file(kept_wal, wal)
         aside.unlink()
         raise
 

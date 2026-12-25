@@ -80,6 +80,7 @@ If you want a guided first walk-through, go to [Tutorials](../tutorials/README.m
 - [Frontend layout](frontend-layout.md): the pages of a session in the web dashboard.
 - [Two conversations at once](multi-chat.md): a second conversation beside the first.
 - [Give a creature files](giving-files.md): what the model gets of pictures, documents and other files.
+- [Give somebody a copy](give-a-copy.md): a session or a Pearl for another account of the same server.
 - [Splitting tabs](split-tabs.md): several tabs side by side.
 - [Slash commands in the web chat](web-chat-slash-commands.md)
 - [CLI and UI equivalents](cli-and-ui-equivalents.md): every `kt` command and its place in the web interface.

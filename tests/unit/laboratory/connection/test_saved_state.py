@@ -10,6 +10,7 @@ from fastapi import FastAPI
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.persistence.saved import router
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
+from kohakuterrarium.core.agent.history.settings import keep_setting, saved_settings
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.laboratory.adapters import _worker_session
 from kohakuterrarium.laboratory.adapters._worker_session import WorkerSessionAttacher
@@ -167,6 +168,63 @@ async def test_a_worker_that_ends_soon_after_a_crash_says_first_what_became_of_a
                 for graph_id in graphs
             ]
             assert [one["stop_reason"] for one in told] == ["crash", "crash"]
+        finally:
+            await worker.node.stop()
+            await worker.engine.shutdown()
+            mirror.close()
+
+
+async def test_what_a_worker_noted_before_a_crash_reaches_the_copy(
+    tmp_path, monkeypatch
+):
+    """What was changed in the copy while the worker was away stays as it is there."""
+    async with laboratory() as (host,):
+        service = MultiNodeTerrariumService(host=host)
+        mirror = SessionMirrorWriter(host, tmp_path / "mirror")
+        worker = await start_worker(host, tmp_path / "w1", monkeypatch, "first")
+        try:
+            service.add_remote("w1")
+            alice = await service.add_creature(AgentConfig(name="alice"), on_node="w1")
+            sid = alice.graph_id
+            store = worker.engine._session_stores[sid]
+            store.meta.update({"pinned": "no", "note": "old", "color": "red"})
+            keep_setting(store, "alice:llm_profile", "small")
+            keep_setting(store, "alice:tool_options", {"bash": {"wait": 1}})
+            await worker.engine.checkpoint_graph(sid)
+            await wait_until(
+                lambda: mirror.path_of(sid).exists()
+                and mirror.store_for(sid).meta.get("color") == "red"
+                and mirror.store_for(sid).state.get("alice:tool_options")
+            )
+            worker.sessions.close_all()
+            store.meta.update({"name": "Later", "pinned": "yes", "note": "of w1"})
+            keep_setting(store, "alice:disabled_tools", ["bash"])
+            keep_setting(store, "alice:tool_options", {"bash": {"wait": 2}})
+            keep_setting(store, "alice:llm_profile", "large")
+            mirror.store_for(sid).state["alice:llm_profile"] = "of the host"
+            mirror.store_for(sid).meta["note"] = "of the host"
+            mirror.store_for(sid).meta.delete("color")
+            await end(worker, orderly=False)
+
+            worker = await start_worker(host, tmp_path / "w1", monkeypatch, "second")
+            await asyncio.wait_for(worker.engine._records_sent(sid), 10)
+            copy = mirror.store_for(sid).meta
+            keys = ("name", "pinned", "note", "color")
+            assert [copy.get(key) for key in keys] == [
+                "Later",
+                "yes",
+                "of the host",
+                None,
+            ]
+            assert (
+                saved_settings(mirror.store_for(sid))["alice"].items()
+                >= {
+                    "disabled_tools": ["bash"],
+                    "tool_options": {"bash": {"wait": 2}},
+                    "llm_profile": "of the host",
+                }.items()
+            )
+            assert run_state.read_lifecycle(copy)["stop_reason"] == "crash"
         finally:
             await worker.node.stop()
             await worker.engine.shutdown()

@@ -99,6 +99,30 @@ async def test_a_row_comes_as_it_was_kept_and_only_its_last_value(tmp_path, at_h
         mirror.close()
 
 
+async def test_a_conversation_never_comes_without_how_far_it_goes(tmp_path):
+    """Its machine may end at any moment; a resume would read twice what is in both."""
+
+    def reaches(copy):
+        said = copy.load_conversation("alice") or []
+        return len(said), copy.state.get("alice:snapshot_event_id", 0)
+
+    async with laboratory("w1") as (host, worker):
+        mirror = SessionMirrorWriter(host, tmp_path / "mirror")
+        async with running(tmp_path, worker) as (store, _):
+            said = []
+            for number in range(1, 4):
+                said.append({"role": "user", "content": f"{number} " + "x" * 9000})
+                store.save_branch_snapshot("alice", said, branch=None, watermark=number)
+                seen = None
+                async with asyncio.timeout(20):
+                    while seen != (number, number):
+                        copy = mirror.store_for("s1")
+                        seen = await copy.run(reaches, copy)
+                        assert seen[0] == seen[1]
+                        await asyncio.sleep(0.005)
+        mirror.close()
+
+
 async def test_every_row_goes_but_those_that_belong_to_one_file(tmp_path, at_host):
     """However a row is written, and also one that no part of KT names yet."""
     async with laboratory("w1") as (host, worker):

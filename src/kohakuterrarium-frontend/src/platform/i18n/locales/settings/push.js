@@ -11,6 +11,8 @@ export default {
     "settings.push.told": "When a Gems has a result",
     "settings.push.toldHint":
       "Not in its quiet hours, and only if it may tell you by notification.",
+    "settings.push.given": "When somebody gives you a copy",
+    "settings.push.givenHint": "Another person of this server gave you a session or a Pearl.",
     "settings.push.try": "Try it",
     "settings.push.tryHint": "Sends this device a notification now.",
     "settings.push.tryNow": "Send",
@@ -48,6 +50,8 @@ export default {
     "settings.push.endedHint": "只通知你自己交代的事。",
     "settings.push.told": "Gems 有結果時",
     "settings.push.toldHint": "安靜時間不會通知；而且只有設定成用通知告訴你的 Gems 才會發。",
+    "settings.push.given": "有人送你副本時",
+    "settings.push.givenHint": "這台伺服器上的另一個人送了你一個工作階段或珍珠。",
     "settings.push.try": "試試看",
     "settings.push.tryHint": "現在就發一則通知到這台裝置。",
     "settings.push.tryNow": "發送",
@@ -83,6 +87,8 @@ export default {
     "settings.push.endedHint": "只通知你自己交代的事。",
     "settings.push.told": "Gems 有结果时",
     "settings.push.toldHint": "安静时间不会通知；而且只有设置成用通知告诉你的 Gems 才会发。",
+    "settings.push.given": "有人送你副本时",
+    "settings.push.givenHint": "这台服务器上的另一个人送了你一个会话或珍珠。",
     "settings.push.try": "试试看",
     "settings.push.tryHint": "现在就发一条通知到这台设备。",
     "settings.push.tryNow": "发送",
@@ -119,6 +125,9 @@ export default {
     "settings.push.told": "Gems から結果の報告があるとき",
     "settings.push.toldHint":
       "通知を控える時間には届きません。KT の通知で知らせる設定の Gems だけです。",
+    "settings.push.given": "だれかがコピーを渡してくれたとき",
+    "settings.push.givenHint":
+      "このサーバーのほかの人から、セッションかパールのコピーを受け取ったときです。",
     "settings.push.try": "試す",
     "settings.push.tryHint": "このデバイスに今すぐ通知を送ります。",
     "settings.push.tryNow": "送る",
@@ -157,6 +166,8 @@ export default {
     "settings.push.told": "Gems에 결과가 있을 때",
     "settings.push.toldHint":
       "방해 금지 시간에는 오지 않으며, 알림으로 알리도록 설정한 Gems만 보냅니다.",
+    "settings.push.given": "누가 사본을 주었을 때",
+    "settings.push.givenHint": "이 서버의 다른 사람이 세션이나 진주를 주었을 때입니다.",
     "settings.push.try": "시험해 보기",
     "settings.push.tryHint": "이 기기로 지금 알림을 보냅니다.",
     "settings.push.tryNow": "보내기",
@@ -195,6 +206,9 @@ export default {
     "settings.push.told": "Wenn ein Gems ein Ergebnis hat",
     "settings.push.toldHint":
       "Nicht in seiner Ruhezeit, und nur wenn es dir Benachrichtigungen schicken darf.",
+    "settings.push.given": "Wenn dir jemand eine Kopie gibt",
+    "settings.push.givenHint":
+      "Jemand anderes auf diesem Server hat dir eine Sitzung oder eine Perle gegeben.",
     "settings.push.try": "Ausprobieren",
     "settings.push.tryHint": "Schickt diesem Gerät jetzt eine Benachrichtigung.",
     "settings.push.tryNow": "Senden",

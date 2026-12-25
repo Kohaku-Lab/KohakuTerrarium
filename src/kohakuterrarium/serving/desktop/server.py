@@ -20,7 +20,6 @@ from kohakuterrarium.serving.web import (
     start_uvicorn_with_port_fallback,
 )
 from kohakuterrarium.utils.deferred import deferred
-from kohakuterrarium.utils.fd_limit import raise_fd_limit
 from kohakuterrarium.utils.logging import (
     configure_utf8_stdio,
     enable_file_logging,
@@ -28,6 +27,7 @@ from kohakuterrarium.utils.logging import (
     get_logger,
     set_level,
 )
+from kohakuterrarium.utils.process_limits import lift_process_limits
 from kohakuterrarium.utils.process_name import APP, set_process_name
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
 
@@ -89,7 +89,7 @@ class _BoundServer:
 def start_desktop_server(port: int, log_level: str, *, source: bool = False):
     """Start the desktop FastAPI server and return its server and bound port."""
     configure_utf8_stdio(log=True)
-    raise_fd_limit(log=True)
+    lift_process_limits(log=True)
     trust_as_the_system_does()
     os.environ["KT_STARTUP_SURFACE"] = "desktop"
     set_process_name(APP)

@@ -113,7 +113,7 @@ def test_options_that_make_no_sense_are_refused(line):
 def test_the_output_is_utf8_before_anything_is_said(monkeypatch):
     done = []
     monkeypatch.setattr(cli, "configure_utf8_stdio", lambda **_: done.append("utf8"))
-    monkeypatch.setattr(cli, "raise_fd_limit", lambda: done.append("files"))
+    monkeypatch.setattr(cli, "lift_process_limits", lambda: done.append("files"))
     monkeypatch.setattr(cli, "format_version_report", lambda **_: done.append("said"))
     monkeypatch.setattr("sys.argv", ["kt", "--version"])
     assert cli.main() == 0 and done == ["utf8", "files", "said"]

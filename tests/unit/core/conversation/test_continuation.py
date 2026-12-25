@@ -47,9 +47,14 @@ from tests.helpers.two_job_protocol import (
 )
 
 
+def _refused(code: str):
+    """That it was refused for ``code``."""
+    return lambda error: error.code == code
+
+
 def test_history_mutation_rejects_pending_interruption_settlement():
     agent = SimpleNamespace(_interrupt_finalizers={object()})
-    with pytest.raises(ConflictError, match="interruption settlement"):
+    with pytest.raises(ConflictError, check=_refused("interrupt_settling")):
         require_no_running_jobs(agent)
 
 
@@ -511,7 +516,7 @@ async def test_full_turn_interrupt_finalizer_fences_next_turn(tmp_path):
             switch = asyncio.create_task(switch_after_settlement())
             tasks.append(switch)
             tool.release.set()
-            with pytest.raises(ConflictError, match="while a turn is active"):
+            with pytest.raises(ConflictError, check=_refused("turn_active")):
                 await asyncio.wait_for(switch, 8)
             assert await asyncio.wait_for(asyncio.gather(*batched), 3) == [True, False]
             next_result = await next_turn
@@ -1444,14 +1449,14 @@ async def test_refused_switch_changes_nothing_and_frees_the_input_queue(
         before = _snapshot(agent, provider)
         with monkeypatch.context() as patched:
             patched.setattr(type(agent.compact_manager), "is_compacting", True)
-            with pytest.raises(ConflictError, match="compaction"):
+            with pytest.raises(ConflictError, check=_refused("compaction_running")):
                 await agent.select_branch(1, 1)
         assert _snapshot(agent, provider) == before
         assert agent._consumer_hold is None
 
         turn = asyncio.create_task(creature.run("U2", timeout=8))
         await asyncio.wait_for(provider.entered.wait(), 5)
-        with pytest.raises(ConflictError, match="turn is active"):
+        with pytest.raises(ConflictError, check=_refused("turn_active")):
             await agent.select_branch(1, 1)
         provider.release.set()
         await turn

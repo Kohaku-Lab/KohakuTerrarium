@@ -405,7 +405,8 @@ describe("a session while its machine is away", () => {
     }
     const historyHas = (message) =>
       vi.spyOn(chat, "_resyncHistory").mockImplementation(async () => {
-        chat.messagesByTab.alice = [message]
+        // Read again, it is laid over the row on the screen.
+        chat._setMessages("alice", [message])
         return true
       })
     beforeEach(async () => {
@@ -445,6 +446,7 @@ describe("a session while its machine is away", () => {
       if (out?.ended) expect(chat.answersOut.ev_1).toMatchObject(out)
       else expect(chat.answersOut).toEqual({})
       expect(!!shown().replied).toBe(!!out)
+      expect(!!shown().answerWaits).toBe(false)
     })
 
     it("is open again when the answer is taken back", async () => {

@@ -43,6 +43,11 @@ export function eventKind(m) {
   return m?.role || m?.type || "?"
 }
 
+/** Whether it is the opening of an answer into which nothing was ever written. */
+function saysNothing(m) {
+  return m?.role === "assistant" && !m.content && !m.summary && !m.parts?.length
+}
+
 const _eventRowCache = new WeakMap()
 
 /**
@@ -76,6 +81,7 @@ export function eventRows(messagesByTab = {}, rootName = null) {
         })
         return
       }
+      if (saysNothing(m)) return
       let row = _eventRowCache.get(m)
       if (!row || row.key !== key || row.seq !== order || row.tab !== tab) {
         row = {

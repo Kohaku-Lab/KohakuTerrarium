@@ -22,7 +22,7 @@ check_device = deferred("kohakuterrarium.api.push.crypt:check_device")
 router = Router()
 
 
-_WANTS = ("waiting", "ended", "told", "preview")
+_WANTS = ("waiting", "ended", "told", "given", "preview")
 
 
 class SubscriptionKeys(BaseModel):
@@ -42,6 +42,7 @@ class DeviceBody(BaseModel):
     waiting: bool = True
     ended: bool = True
     told: bool = True
+    given: bool = True
     preview: bool = False
     was: str = Field(default="", max_length=64)
 

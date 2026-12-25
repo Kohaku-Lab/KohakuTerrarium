@@ -6,6 +6,7 @@ unsupported, and three-digit prefixes keep file order unambiguous.
 """
 
 import re
+import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -49,6 +50,14 @@ def _current_version(conn) -> int:
     cur = conn.execute("SELECT MAX(version) FROM schema_version")
     row = cur.fetchone()
     return int(row[0]) if row and row[0] is not None else 0
+
+
+def is_current(conn) -> bool:
+    """Whether nothing is pending for this database; it is only read."""
+    try:
+        return _current_version(conn) >= _list_migrations()[-1][0]
+    except sqlite3.OperationalError:  # not one table yet
+        return False
 
 
 def run_migrations(conn) -> int:
@@ -95,4 +104,4 @@ def run_migrations(conn) -> int:
     return final
 
 
-__all__ = ["run_migrations"]
+__all__ = ["is_current", "run_migrations"]

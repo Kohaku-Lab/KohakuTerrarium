@@ -14,7 +14,7 @@ from PIL import Image
 from kohakuterrarium.computer.android.hand.control import Control
 from kohakuterrarium.computer.android.hand.fingers import LONG_MS, TAP_MS, Fingers
 from kohakuterrarium.computer.android.hand.keys import split
-from kohakuterrarium.computer.android.hand.sound import PhoneRecording
+from kohakuterrarium.computer.android.hand.sound import PhoneHearing, PhoneRecording
 from kohakuterrarium.computer.android.live.call import CallError
 from kohakuterrarium.computer.android.live.effect import PhoneEffect
 from kohakuterrarium.computer.android.live.view import PhoneView
@@ -303,6 +303,10 @@ class PhoneScreen:
     async def listen(self, seconds: float) -> PhoneRecording:
         await self._standing()
         return await PhoneRecording.begin(self._phone, seconds)
+
+    async def hear(self) -> PhoneHearing:
+        await self._standing()
+        return await PhoneHearing.begin(self._phone)
 
     async def let_go(self) -> None:
         # what a lost connection held is let go by the phone itself

@@ -164,6 +164,28 @@ class ToolGuard(BasePlugin):
 - A wrong value in a config is an error when the creature is built: `'most' must be an
   integer`.
 
+### Several plugins that are one thing to the user
+
+Plugins with the same `group` are one entry wherever plugins are listed or switched, with a
+switch for each of them inside. KT's own `computer` and `browser` are one entry this way.
+
+```python
+class Forecast(BasePlugin):
+    name = "forecast"
+    group = "Weather"
+    group_order = 1
+    settings_at = "ext:my-weather/stations"
+```
+
+- `group` is also the name of the entry. `group_order` sorts the switches, the lowest first.
+- `settings_at` names the section of the settings page that has what the plugin needs, KT's
+  or one a package adds, also as `section/card`; the entry gets a button that opens it.
+- Configs, `/plugin <name>` and the API go on naming each plugin by itself.
+- Studio lists a plugin of a package from its entry in `kohaku.yaml`: write the same three
+  keys there.
+- `standing()` returns one word for what the plugin does for its creature now. KT shows a text
+  for it where it has one.
+
 ### Persistent plugin state
 
 `context.get_session_state(key)` / `set_session_state(key, value)` keep state that all creatures

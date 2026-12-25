@@ -9,7 +9,7 @@ from typing import Any
 
 import yaml
 
-from kohakuterrarium.packages.walk import list_packages
+from kohakuterrarium.packages.walk import is_gone, list_packages
 from kohakuterrarium.utils.language import other_languages
 
 # Inputs and outputs share the manifest's ``io`` slot and are separated by
@@ -22,6 +22,9 @@ MANIFEST_KEYS: dict[str, str] = {
     "inputs": "io",
     "outputs": "io",
 }
+
+# What tells of a plugin that is one entry with others; one that stands alone has none.
+OF_AN_ENTRY = ("group", "group_order", "settings_at")
 
 
 def load_workspace_manifest(ws: Any) -> dict:
@@ -51,6 +54,7 @@ def manifest_entry(raw: dict, *, source: str, entry_type: str) -> dict:
         "type": entry_type,
         "module": raw.get("module"),
         "class_name": raw.get("class") or raw.get("class_name"),
+        **{key: raw[key] for key in OF_AN_ENTRY if key in raw},
     }
 
 
@@ -100,7 +104,7 @@ def package_entries(kind: str) -> list[dict]:
         items = pkg.get(key) or []
         pkg_name = pkg.get("name", "?")
         for item in items:
-            if not isinstance(item, dict) or item.get("replaced_by"):
+            if not isinstance(item, dict) or is_gone(item):
                 continue
             if kind in ("inputs", "outputs"):
                 want = "input" if kind == "inputs" else "output"
