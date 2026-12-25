@@ -23,7 +23,10 @@ from kohakuterrarium.laboratory._internal.protocol import (
     LAB_PROTOCOL_VERSION,
     host_can_serve,
 )
+from kohakuterrarium.laboratory.adapters.terrarium import events as events_adapter
 from kohakuterrarium.laboratory.delivery import held
+from kohakuterrarium.terrarium.events import EventFilter, EventKind
+from kohakuterrarium.terrarium.service.wire import unpack_event_filter
 from kohakuterrarium.studio.sessions.module_defaults import initialize_modules
 from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
 from tests.helpers.lab_sockets import join, laboratory, make_older
@@ -107,6 +110,37 @@ async def test_a_worker_with_an_older_kohakuterrarium_does_what_it_can(monkeypat
         await service.come_back()
         await wait_until(lambda: "tea?" in read_by(a), timeout=20)
         assert read_by(a).count("tea?") == 1
+
+
+async def test_a_worker_that_lacks_one_kind_of_event_tells_the_others(monkeypatch):
+    taken = []
+
+    def as_before(packed):
+        if "creature_look" in (packed["kinds"] or ()):
+            raise ValueError("'creature_look' is not a valid EventKind")
+        taken.append(packed)
+        return unpack_event_filter(packed)
+
+    monkeypatch.setattr(events_adapter, "unpack_event_filter", as_before)
+    async with two_workers() as (service, engines, w1, _w2):
+        a, _b = await team_of_two(service, engines)
+        events_adapter.TerrariumEventsAdapter(engines["w1"], w1)
+        wanted = {EventKind.CREATURE_LOOK, EventKind.CREATURE_STARTED}
+        heard = []
+
+        async def listen():
+            async for event in service.subscribe(EventFilter(kinds=wanted)):
+                heard.append((event.kind, event.creature_id))
+
+        listening = asyncio.create_task(listen())
+        try:
+            await wait_until(lambda: taken, timeout=10)
+            await service.stop_creature(a.creature_id)
+            await service.start_creature(a.creature_id)
+            await wait_until(lambda: heard, timeout=10)
+        finally:
+            listening.cancel()
+        assert heard == [(EventKind.CREATURE_STARTED, a.creature_id)]
 
 
 async def test_only_a_worker_with_a_newer_laboratory_is_refused(monkeypatch, caplog):

@@ -27,8 +27,8 @@ engine over the wire is a destructive operation that belongs in
 explicit admin tooling, not the standard service surface.
 """
 
-from collections.abc import AsyncIterator
-from dataclasses import asdict
+from collections.abc import AsyncIterator, Awaitable
+from dataclasses import asdict, replace
 from typing import Any
 
 from kohakuterrarium.core.conversation.continuation import encode_branch_view
@@ -53,7 +53,11 @@ from kohakuterrarium.laboratory._internal.client import (
     RequestEndedError,
     RequestTimeoutError,
 )
-from kohakuterrarium.laboratory.streams import RemoteStream, StreamDemux
+from kohakuterrarium.laboratory.streams import (
+    RemoteStream,
+    RemoteStreamError,
+    StreamDemux,
+)
 from kohakuterrarium.session.history.raw import UserMessageSelector
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.drive.multi_node.remote_ops import (
@@ -1122,19 +1126,34 @@ class RemoteTerrariumService(
         self,
         filter: EventFilter | None,
     ) -> AsyncIterator[EngineEvent]:
-        async with await RemoteStream.open(
-            demux=self._demux,
-            sender=self._sender,
-            target_node=self._target_node,
-            start_namespace="terrarium.events",
-            start_type="start_subscribe",
-            body={"filter": pack_event_filter(filter)},
-            timeout=self._timeout,
-        ) as rs:
+        async with await self._open_events(filter) as rs:
             async for frame in rs:
-                ev = frame.get("event")
-                if ev is not None:
-                    yield unpack_engine_event(ev)
+                if (packed := frame.get("event")) is None:
+                    continue
+                event = unpack_engine_event(packed)
+                if event is not None and (filter is None or filter.matches(event)):
+                    yield event
+
+    async def _open_events(self, filter: EventFilter | None) -> RemoteStream:
+        """The events of the worker; all of them when it does not know a kind asked for."""
+
+        def open_with(wanted: EventFilter | None) -> Awaitable[RemoteStream]:
+            return RemoteStream.open(
+                demux=self._demux,
+                sender=self._sender,
+                target_node=self._target_node,
+                start_namespace="terrarium.events",
+                start_type="start_subscribe",
+                body={"filter": pack_event_filter(wanted)},
+                timeout=self._timeout,
+            )
+
+        try:
+            return await open_with(filter)
+        except RemoteStreamError as exc:
+            if exc.kind != "invalid" or filter is None or filter.kinds is None:
+                raise
+            return await open_with(replace(filter, kinds=None))
 
     # ------------------------------------------------------------------
     # Internal

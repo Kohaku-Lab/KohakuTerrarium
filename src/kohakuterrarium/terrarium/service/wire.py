@@ -312,7 +312,13 @@ def pack_engine_event(e: EngineEvent) -> dict[str, Any]:
     }
 
 
-def unpack_engine_event(d: dict[str, Any]) -> EngineEvent:
+_KINDS = frozenset(kind.value for kind in EventKind)
+
+
+def unpack_engine_event(d: dict[str, Any]) -> EngineEvent | None:
+    """The event, None for a kind that only a newer KT knows."""
+    if d["kind"] not in _KINDS:
+        return None
     return EngineEvent(
         kind=EventKind(d["kind"]),
         creature_id=d.get("creature_id"),
@@ -335,6 +341,7 @@ def pack_event_filter(f: EventFilter | None) -> dict[str, Any] | None:
 
 
 def unpack_event_filter(d: dict[str, Any] | None) -> EventFilter | None:
+    """The filter without the kinds that only a newer KT knows."""
     if d is None:
         return None
     kinds = d.get("kinds")
@@ -342,7 +349,11 @@ def unpack_event_filter(d: dict[str, Any] | None) -> EventFilter | None:
     graph_ids = d.get("graph_ids")
     channels = d.get("channels")
     return EventFilter(
-        kinds={EventKind(v) for v in kinds} if kinds is not None else None,
+        kinds=(
+            {EventKind(v) for v in _KINDS.intersection(kinds)}
+            if kinds is not None
+            else None
+        ),
         creature_ids=set(creature_ids) if creature_ids is not None else None,
         graph_ids=set(graph_ids) if graph_ids is not None else None,
         channels=set(channels) if channels is not None else None,
