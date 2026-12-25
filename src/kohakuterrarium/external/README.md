@@ -25,7 +25,7 @@ external/
 └── host/         ExternalHost (self.host), assembled from:
     ├── output.py   emit_text / emit_thought / emit_activity / emit_usage / emit_image / end_turn
     ├── tools.py    tools / execute_tool / subagents / run_subagent
-    ├── policy.py   pre_tool_hook / request_approval
+    ├── policy.py   pre_tool_hook / request_approval (about a call: permgate's card)
     └── prompt.py   system_prompt
 ```
 

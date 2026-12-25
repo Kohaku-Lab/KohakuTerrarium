@@ -146,14 +146,24 @@ Always true for an external creature: KT compaction is off (`/compact` answers
 - **`subagents()`** / **`run_subagent(name, task, call_id)`** run a normal KT
   sub-agent. It needs a model of its own: one that would inherit the parent's
   model fails with a clear error, and context-fork sub-agents are not offered.
-- **`pre_tool_hook(name, args)`** runs the `pre_tool_execute` plugin chain for a
+- **`pre_tool_hook(name, args, *, call_id="", call_name="")`** runs the `pre_tool_execute` plugin chain for a
   harness built-in tool without executing anything and returns a
   `HookDecision` (`allow`, `modify` with new `args`, or `deny` with a
   `message`). Name built-ins after the KT tool they resemble (`bash`, `read`,
-  `write`, ...) so path- and command-aware plugins apply their rules.
-- **`request_approval(title, details, options, *, default=None, timeout_s=None)`**
-  shows the same confirm dialog permgate uses and returns the chosen option id
-  (the default when nobody answers).
+  `write`, ...) so path- and command-aware plugins apply their rules. `agreed` is
+  true when the user was asked about this very call and allowed it: let the harness
+  run it without a question of its own. `call_id` and `call_name` are the `id` and
+  `name` that the call has in `emit_activity`; its row then shows what the user said.
+- **`request_approval(title, details, options, *, default=None, timeout_s=None, tool="",
+  args=None, call_id="", call_name="")`** asks the user and returns the chosen option id (the default
+  when nobody answers). For a question about a tool call, give `tool` and `args` as for
+  `pre_tool_hook`, and options with the `kind` that ACP has for them: `allow_once` and
+  `reject_once`, one of each. The user then sees KT's own question before a tool call, in
+  their language, with "Always allow" and "Allow everything, never ask again". Nothing is
+  asked where they said one of these before, and the id of `allow_once` comes back. An
+  option of the kind `allow_always` is not shown, since "Always allow" of KT stands in
+  its place. `call_id` and `call_name` are as for `pre_tool_hook`. Without `tool` the
+  question has your `title`, `details` and labels as they are.
 - **Output sinks**: `emit_text`, `emit_thought`, `emit_activity(kind, payload)`
   (`tool_start` / `tool_update` / `tool_done` / `tool_error` with `id`, `name`,
   `args`, `output`, `error`), `emit_usage`, `emit_image`, and

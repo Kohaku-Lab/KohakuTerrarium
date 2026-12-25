@@ -32,6 +32,11 @@ _USAGE_KEYS = (
 )
 
 
+def job_of(name: str, call_id: Any) -> str:
+    """The job id of the call that the harness knows as ``name`` and ``call_id``."""
+    return f"{name}_{call_id or uuid.uuid4().hex[:8]}"
+
+
 class HostOutputMixin:
     """``emit_*`` sinks and the per-turn text / thought buffers."""
 
@@ -150,7 +155,7 @@ class HostOutputMixin:
         await self.creature._flush_output()
         self._turn_text.note(kind)
         name = str(payload.get("name") or "tool")
-        job_id = f"{name}_{payload.get('id') or uuid.uuid4().hex[:8]}"
+        job_id = job_of(name, payload.get("id"))
         _, label = make_job_label(job_id)
         router = self.creature.output_router
         match kind:
