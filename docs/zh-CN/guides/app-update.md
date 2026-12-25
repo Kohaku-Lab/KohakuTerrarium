@@ -196,7 +196,7 @@ kt self-update --rollback
 - PyPI：只查询配置的 feed（github_releases 或 custom）
 - 任何第三方 HTTP 客户端：只用 `urllib`
 
-唯一可选的第三方依赖是 `zstandard`（用于 `.tar.zst`）。`.tar.gz` 是
+可选的第三方依赖是 `zstandard`（用于 `.tar.zst`），以及用于系统证书与 SOCKS 代理的 `truststore`、`PySocks`（见[公司与学校网络](company-networks.md)）。`.tar.gz` 是
 fallback 路径；如果你的镜像供应 `.tar.gz` 工件，没有 `zstandard` 一切
 照常运作。
 

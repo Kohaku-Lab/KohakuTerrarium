@@ -210,7 +210,7 @@ COMPUTER = group(
     "Running creatures follow at their next answer. A place that is not ready yet is set "
     "up by the user on the page, which may ask to accept a licence; "
     "settings/computer-places of kt_look says which are ready. Only the user downloads "
-    "a browser, signs in to websites and forgets those logins, on the page.",
+    "a browser or what opens sounds and videos, signs in to websites and forgets those logins, on the page.",
 )
 
 _DRIVE_TAKES = {

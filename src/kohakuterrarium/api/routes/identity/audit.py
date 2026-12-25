@@ -15,6 +15,7 @@ from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.db import connection
 from kohakuterrarium.api.auth.dependencies import get_auth_config, verify_admin_token
 from kohakuterrarium.api.auth.models import User
+from kohakuterrarium.api.auth.unsaved_logins import unsaved_logins
 from kohakuterrarium.api.auth.users import list_users
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.machines.joining import Joining
@@ -76,6 +77,19 @@ def users_of(config: AuthConfig) -> list[User]:
         return []
     with connection() as conn:
         return list_users(conn)
+
+
+def unsaved_findings(config: AuthConfig) -> list[Finding]:
+    """How many logins could not be saved, once there was another try. Blocks."""
+    if not config.multi_user_enabled:
+        return []
+    with connection() as conn:
+        waiting = unsaved_logins(conn)
+        waiting.save(conn)
+        count = len(waiting)
+    if not count:
+        return []
+    return [Finding("accounts.unsaved_logins", OWNER, {"count": str(count)})]
 
 
 def account_findings(users: list[User]) -> list[Finding]:
@@ -155,6 +169,7 @@ async def read_audit(
     reach = [
         *login_findings(config, bound),
         *unread_findings(request.app.state.unread_settings),
+        *await asyncio.to_thread(unsaved_findings, config),
         *account_findings(await asyncio.to_thread(users_of, config)),
         *machine_findings(getattr(service, "host", None)),
         *joining_findings(request.app.state.joining),

@@ -49,6 +49,7 @@ from kohakuterrarium.terrarium.drive.registration.options import (
 )
 from kohakuterrarium.terrarium.drive.snapshot.snapshot import EnabledRegistrySnapshot
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.file.computer import disk_full
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -285,8 +286,8 @@ def load_settings() -> DriveSettings:
     """Load and validate Drive settings, initializing defaults when absent.
 
     Initialization is atomic and followed by a normal load so the result always
-    includes its content-hash revision; where this user may not write, the defaults
-    are returned without a file. Malformed files remain untouched and
+    includes its content-hash revision; where nothing can be written, also because the
+    disk is full, the defaults are returned without a file. Malformed files remain untouched and
     raise :class:`DriveValidationError`.
     """
     path = drive_settings_path()
@@ -299,7 +300,8 @@ def load_settings() -> DriveSettings:
             if not path.exists():
                 raise
         except OSError as exc:
-            if exc.errno not in (errno.EACCES, errno.EPERM, errno.EROFS):
+            refused = exc.errno in (errno.EACCES, errno.EPERM, errno.EROFS)
+            if not refused and disk_full(exc) is None:
                 raise
             return default_settings()
     data = path.read_bytes()

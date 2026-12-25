@@ -134,10 +134,10 @@ class Wire:
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
-        await leave(self._connection, self._take)
-        self._shelf.forget(self.app)
         for delivery in self.deliveries.values():
             await delivery.stop()
+        await leave(self._connection, self._take)
+        self._shelf.forget(self.app)
 
     async def _look(self) -> None:
         """Learn once per process what the bot looks like."""

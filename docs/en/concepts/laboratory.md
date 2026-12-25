@@ -540,7 +540,8 @@ session after every change, and a resume rebuilds from it. See
 | Cluster of 3+ workers | ⚠ untested (same mechanism, just more members) |
 | Cluster with multiple creatures per worker | ⚠ untested but should work; each worker's resume rebuilds its own graph independently |
 | Per-creature `on_node` inside a recipe file | ❌ not supported: recipe schema has no node field. Compose manually via individual `add_creature(on_node=…)` + `service.connect` |
-| Resume while a target worker is offline | ❌ returns 404 with the missing worker's name; reconnect it or name another worker |
+| Resume a team while a machine of it is away | ✅ the others resume, its creatures join once it is back |
+| Resume on a worker that is named in the request and is offline | ❌ returns 404 with the missing worker's name; reconnect it or name another worker |
 
 ## Identity: local-first
 

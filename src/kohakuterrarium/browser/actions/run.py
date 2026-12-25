@@ -6,6 +6,7 @@ from dataclasses import replace
 from typing import Any, Protocol
 
 from kohakuterrarium.browser.actions.cover import raise_covered
+from kohakuterrarium.browser.actions.effect import Watch
 from kohakuterrarium.browser.actions.find import (
     LOOK_AGAIN_S,
     Finder,
@@ -91,6 +92,10 @@ class ActionContext(Finder, Protocol):
 
     async def cover_of(self, ref: str) -> str:
         """What lies over the element where it would be clicked; empty for nothing."""
+        ...
+
+    async def watch(self, ref: str | None) -> Watch | None:
+        """Look at the page before keys go to ``ref`` or the focus; ``None`` if it cannot."""
         ...
 
     async def open(self, url: str) -> str:
@@ -349,8 +354,7 @@ async def _do(action: Action, ctx: ActionContext) -> str:
         case "check":
             return await tick(action.ref, action.checked, ctx)
         case "press":
-            await ctx.call(lambda: page.press(action.ref, action.key, t), t)
-            return ""
+            return await _press(action.ref, action.key, ctx)
         case "hover" if action.ref is None:
             await ctx.call(lambda: page.hover_at(action.x, action.y, t), t)
             return ""
@@ -404,9 +408,18 @@ async def _found(control: Control, ctx: ActionContext) -> str:
             return ref
 
 
+async def _press(ref: str | None, key: str, ctx: ActionContext) -> str:
+    """Press ``key``; what is to be said when nothing is seen of it."""
+    watch = await ctx.watch(ref)
+    await ctx.call(lambda: ctx.page.press(ref, key, ctx.timeout), ctx.timeout)
+    return await watch.pressed() if watch is not None else ""
+
+
 async def _type_text(action: Action, ctx: ActionContext) -> str:
     page, t = ctx.page, ctx.timeout
     value = action.text or ""
+    shows = bool(action.secret or value.strip())
+    watch = await ctx.watch(action.ref) if shows else None
     if action.secret:
         await ctx.type_secret(action.secret, action.ref)
     elif action.ref is None:
@@ -418,12 +431,16 @@ async def _type_text(action: Action, ctx: ActionContext) -> str:
         await ctx.call(lambda: page.type_text(action.ref, value, slow), slow)
     else:
         await ctx.call(lambda: page.fill(action.ref, value, t), t)
+    notes = []
+    if watch is not None:
+        notes.append(await watch.typed(None if action.secret else value))
     if action.submit:
-        await ctx.call(lambda: page.press(action.ref, "Enter", t), t)
+        notes.append(await _press(action.ref, "Enter", ctx))
     what = f"secret {action.secret}" if action.secret else f"{len(value)} characters"
     if action.ref is None:
         what += " where the focus was"
-    return f"typed {what}" + (" and pressed Enter" if action.submit else "")
+    said = f"typed {what}" + (" and pressed Enter" if action.submit else "")
+    return "; ".join([said, *filter(None, notes)])
 
 
 async def _upload(action: Action, ctx: ActionContext) -> str:

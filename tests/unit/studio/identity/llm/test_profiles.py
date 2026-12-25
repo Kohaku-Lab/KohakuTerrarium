@@ -131,6 +131,16 @@ class TestContextWindowOnSave:
         preset = load_presets()[("openai", "retrying")]
         assert (preset.max_context, preset.retry_policy) == (350000, {"attempts": 5})
 
+    def test_a_save_that_says_nothing_of_what_the_model_takes_keeps_it(self):
+        """A client that does not know the field may not take the model's ears."""
+        save_profile_record("ears", "m", "openai", takes=["video", "audio"])
+        save_profile_record("ears", "m", "openai", max_context=350000)
+        assert load_presets()[("openai", "ears")].takes == ["audio", "video"]
+        save_profile_record("ears", "m", "openai", takes=[])
+        assert load_presets()[("openai", "ears")].takes == []
+        save_profile_record("ears", "m", "openai", takes=None)
+        assert load_presets()[("openai", "ears")].takes is None
+
     def test_overriding_a_builtin_keeps_its_window(self):
         save_profile_record("gpt-6-astra", "gpt-6-astra", "codex", max_context=500000)
         preset = load_presets()[("codex", "gpt-6-astra")]

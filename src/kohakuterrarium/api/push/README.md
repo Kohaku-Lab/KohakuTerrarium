@@ -1,7 +1,7 @@
 # api/push/
 
-Notifications for a phone or browser on which no page of KT is open (Web Push). Nothing runs, and no
-push service hears of this KT, before somebody switched a device on.
+Notifications for a phone or browser on which no page of KT is open (Web Push). Before somebody switched a
+device on, no push service hears of this KT, and all that runs is a look at `devices.json` every 30 seconds.
 
 | Module | What it is |
 |---|---|
@@ -29,8 +29,29 @@ everywhere. It is read at news of a session and every 30 seconds, and with it th
   token ends it. So does a push service that no longer knows it (404, 410).
 - A browser that gets another subscription names its old id with the new one (`was`); the old one ends with that, and
   one that was switched off stays off.
+- While the node process of an account sleeps, only the files of its sessions are read, and only as long as something
+  that was told still stands. That does not wake it. While the process starts, nothing is read: what is known of its
+  sessions is then what the process before it said.
 - Pages say where the user is only once they are asked, so a page without this loads nothing for it.
 - An endpoint is asked only at an address of the internet (`api/internet_only.py`).
 
 `public/notices-sw.js` receives, and renews the subscription when the browser changes it (`pushsubscriptionchange`), with
 what the page left it in the cache `/kt-push-renewal`; `src/features/attention/push/` in the frontend subscribes.
+
+## Several servers of one KT
+
+They share the devices and the key: each looks after every device whose page would get in at that server, also one
+that another server switched on, and forgets only devices it let in itself.
+
+Each thing is looked after by one server, which tells it and takes it back: the one its session runs in; for a session
+that only lies in its file, the one that already looked after it. In `told/<account>-<session folder>/` each server
+writes one file and holds a lock beside it while it runs.
+
+- A server leaves alone what is in the file of another that runs. What nobody has and only a session file says, it
+  tells after 5 seconds, so that the server of that session comes first.
+- A session that begins to run here brings what the other one told of it, so that it is not told again.
+- The file of a server that ended goes to the first one that finds its lock free.
+- An ended turn that is read on a page of one server is over for the others too.
+- A tap opens the server that switched the device on (`PushDevice.server`). It knows a session of another one only by its
+  file: an ended turn opens in History, a question where it can be answered once the session runs in no other server.
+- Where the user is, a server knows only of its own pages.

@@ -16,6 +16,7 @@ from kohakuterrarium.api.routes.identity.audit import (
     login_findings,
     machine_findings,
     remote_findings,
+    unsaved_findings,
     users_of,
 )
 from kohakuterrarium.terrarium.multi_node.record import record_of
@@ -58,6 +59,7 @@ def server_facts(app: Any, user: User | None, service: Any) -> dict[str, Any]:
     findings = [
         *login_findings(config, bound or "127.0.0.1"),
         *joining_findings(joining),
+        *unsaved_findings(config),
         *account_findings(users),
         *machine_findings(getattr(service, "host", None)),
     ]

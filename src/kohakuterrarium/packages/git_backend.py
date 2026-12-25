@@ -23,6 +23,7 @@ the abstraction to handle backend selection — they don't need to know
 which one ran.
 """
 
+import io
 import os
 import re
 import shutil
@@ -34,10 +35,20 @@ from contextvars import ContextVar
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.launcher.trust import windows_context
+from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.launcher.outside.told import PROXY, UNREACHED, UNTRUSTED, why
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.outside.refused import refusal_by
 from kohakuterrarium.utils.refusal import Refusal
 from kohakuterrarium.utils.secrets import hide_logins
+
+program_environment = deferred(
+    "kohakuterrarium.launcher.outside.programs:program_environment"
+)
+known_proxy = deferred("kohakuterrarium.launcher.outside.proxies:known_proxy")
+named_file = deferred("kohakuterrarium.launcher.outside.trust:named_file")
+lead_dulwich = deferred("kohakuterrarium.utils.outside.dulwich_way:lead_dulwich")
+run_outside = deferred("kohakuterrarium.utils.outside.running:run_outside")
 
 logger = get_logger(__name__)
 
@@ -237,15 +248,17 @@ def _clone_native(url: str, target: Path, ref: str | None = None) -> None:
         # second-attempt plain clone + ``git checkout <ref>`` for
         # those.
         try:
-            _git("clone", "--depth", "1", "-b", ref, url, str(target))
+            _git("clone", "--depth", "1", "-b", ref, url, str(target), url=url)
             return
-        except subprocess.CalledProcessError:
+        except subprocess.CalledProcessError as exc:
             # Clean up the partial dir before falling back.
             if target.exists():
                 shutil.rmtree(target, ignore_errors=True)
+            if _names_no_way(exc):
+                raise _failed("Git clone failed", exc, url) from exc
     # Plain clone (no ref pin, or ref was rejected by ``-b``).
     try:
-        _git("clone", url, str(target))
+        _git("clone", url, str(target), url=url)
     except subprocess.CalledProcessError as exc:
         raise _failed("Git clone failed", exc, url) from exc
     if ref:
@@ -267,7 +280,7 @@ def _clone_native(url: str, target: Path, ref: str | None = None) -> None:
 
 def _pull_native(target: Path) -> None:
     try:
-        _git("-C", str(target), "pull", "--ff-only")
+        _git("-C", str(target), "pull", "--ff-only", url=_origin(target))
     except subprocess.CalledProcessError as exc:
         raise _failed("Git pull failed", exc, _origin(target)) from exc
 
@@ -305,7 +318,7 @@ def _upstream_native(target: Path) -> str:
     remote = _said(*here, "config", "--get", f"{follows}.remote") or "origin"
     ref = _said(*here, "config", "--get", f"{follows}.merge") or branch
     env = {
-        **os.environ,
+        **_environment(_origin(target)),
         "GIT_ASKPASS": "",
         "GIT_TERMINAL_PROMPT": "0",
         "GCM_INTERACTIVE": "never",
@@ -314,19 +327,65 @@ def _upstream_native(target: Path) -> str:
         *here, "config", "--get", "core.sshCommand"
     ):
         env["GIT_SSH_COMMAND"] = "ssh -o BatchMode=yes"
-    answer = _said(*here, "ls-remote", remote, ref, env=env)
+    asked = (*here, "ls-remote", remote, ref)
+    answer = _said(*_named_certificates(), *asked, env=env)
+    if answer is None and os.name == "nt" and not named_file():
+        answer = _said(*_BY_WINDOWS, *asked, env=env)
     return answer.split()[0] if answer else ""
 
 
-def _git(*args: str) -> None:
-    """Run git with English messages; it asks for a login only under :func:`asking`."""
-    env = {**os.environ, "LANGUAGE": "en"}
+def _environment(url: str) -> dict[str, str]:
+    """The environment for git on its way to ``url``; none goes out without one."""
+    if not url.startswith(("https://", "http://")):
+        return dict(os.environ)
+    return program_environment(url, hurried=True)
+
+
+def _git(*args: str, url: str = "") -> None:
+    """Run git with English messages; it asks for a login only under :func:`asking`.
+
+    ``url`` is the address it goes to, if any.
+    """
+    env = {**_environment(url), "LANGUAGE": "en"}
     quiet: dict[str, Any] = {}
     if not _MAY_ASK.get():
         env.setdefault("GIT_TERMINAL_PROMPT", "0")
         # Without the terminal of the server ssh has nowhere to ask either.
         quiet = {"stdin": subprocess.DEVNULL, "start_new_session": os.name != "nt"}
-    subprocess.run(["git", *args], check=True, capture_output=True, env=env, **quiet)
+    given = {"env": env, **quiet}
+    try:
+        _run(["git", *_named_certificates(), *args], url, given)
+    except subprocess.CalledProcessError as exc:
+        said = (exc.stderr or b"").decode(errors="replace")
+        if os.name != "nt" or named_file() or why(said, url).kind != UNTRUSTED:
+            raise
+        _run(["git", *_BY_WINDOWS, *args], url, given)
+
+
+# The certificates that came with git may lack what those of Windows know. Like the
+# library that git brings, it does not ask whether a certificate was withdrawn.
+_BY_WINDOWS = (
+    *("-c", "http.sslBackend=schannel"),
+    *("-c", "http.schannelCheckRevoke=false"),
+)
+
+
+def _named_certificates() -> tuple[str, ...]:
+    """The library of git on Windows that reads the file of ``SSL_CERT_FILE``."""
+    use = os.name == "nt" and named_file()
+    return ("-c", "http.sslBackend=openssl") if use else ()
+
+
+def _run(command: list[str], url: str, given: dict[str, Any]) -> None:
+    if url.startswith(("https://", "http://")):
+        run_outside(command, url, _goes_elsewhere, **given)
+    else:
+        subprocess.run(command, check=True, capture_output=True, **given)
+
+
+def _goes_elsewhere() -> bool:
+    """Whether the settings of git name a proxy, or another address for this one."""
+    return bool(_said("config", "--get-regexp", r"^(http\..*proxy|url\..*insteadof)$"))
 
 
 _MAY_ASK: ContextVar[bool] = ContextVar("git_may_ask", default=False)
@@ -376,7 +435,10 @@ _NOT_REACHED = (
     "connection reset",
     "network is unreachable",
     "operation timed out",
-    "ssl certificate problem",
+    "less than 1 bytes/sec",
+    "connection to",
+    "certificate problem",
+    "connect tunnel failed",
     "max retries exceeded",
     "getaddrinfo failed",
 )
@@ -384,18 +446,27 @@ _NOT_REACHED = (
 _HOST = re.compile(r"(?:[a-z+]+://(?:[^@/]+@)?|[^@/:]+@)(?P<host>[^/:]+)")
 
 
+def _names_no_way(exc: Exception) -> bool:
+    said = _why(exc).lower()
+    return any(mark in said for mark in _NOT_REACHED)
+
+
 def _failed(what: str, exc: Exception, url: str) -> RuntimeError:
     """The error of a clone or a pull, with what the server of ``url`` refused first."""
     told = _why(exc) or type(exc).__name__
     said = f"{type(exc).__name__} {told}".lower()
+    from_git = getattr(exc, "stderr", None)
+    way = why(told if from_git else exc, url, known_proxy(url) or "")
     host = _HOST.match(hide_logins(url))
     if not host:
         return RuntimeError(f"{what}: {told}")
     service = host["host"]
+    if way.kind not in (UNREACHED, PROXY):
+        return RuntimeError(refusal_by(way).plain())
     if _NOT_FOUND.search(said) or any(mark in said for mark in _NO_REPOSITORY):
         refusal = Refusal("repository", service)
     elif any(mark in said for mark in _NOT_REACHED):
-        refusal = Refusal("unreached", service, said=told.splitlines()[-1])
+        return RuntimeError(refusal_by(way, "" if way.proxy else service).plain())
     else:
         return RuntimeError(f"{what}: {told}")
     return RuntimeError(f"{refusal.plain()}\n{what}: {told}")
@@ -412,11 +483,8 @@ def _failed(what: str, exc: Exception, url: str) -> RuntimeError:
 def _import_dulwich():
     try:
         from dulwich import porcelain  # noqa: PLC0415  — lazy by design
-        from urllib3.util import ssl_ as urllib3_ssl  # noqa: PLC0415
 
-        # Dulwich connects through urllib3, which makes its contexts from this.
-        if (kind := windows_context()) is not None:
-            urllib3_ssl.SSLContext = kind
+        lead_dulwich()
         return porcelain
     except ImportError as exc:
         raise RuntimeError(
@@ -436,7 +504,9 @@ def _clone_dulwich(url: str, target: Path, ref: str | None = None) -> None:
             # ``os.replace`` on Windows.  Always close before we hand
             # control back — the caller may need to move the dir
             # (transactional install does ``os.replace`` shortly after).
-            _close_returned_repo(porcelain.clone(url, str(target), depth=1))
+            _close_returned_repo(
+                porcelain.clone(url, str(target), depth=1, errstream=io.BytesIO())
+            )
             return
         except Exception as exc:
             raise _failed("Git clone failed (dulwich)", exc, url) from exc
@@ -450,10 +520,14 @@ def _clone_dulwich(url: str, target: Path, ref: str | None = None) -> None:
             shutil.rmtree(target, ignore_errors=True)
         try:
             _close_returned_repo(
-                porcelain.clone(url, str(target), depth=1, branch=ref_path)
+                porcelain.clone(
+                    url, str(target), depth=1, branch=ref_path, errstream=io.BytesIO()
+                )
             )
             return
         except Exception as exc:
+            if _names_no_way(exc):
+                raise _failed("Git clone failed (dulwich)", exc, url) from exc
             last_exc = exc
             continue
 
@@ -462,7 +536,7 @@ def _clone_dulwich(url: str, target: Path, ref: str | None = None) -> None:
     if target.exists():
         shutil.rmtree(target, ignore_errors=True)
     try:
-        _close_returned_repo(porcelain.clone(url, str(target)))
+        _close_returned_repo(porcelain.clone(url, str(target), errstream=io.BytesIO()))
     except Exception as exc:
         if target.exists():
             shutil.rmtree(target, ignore_errors=True)
@@ -538,7 +612,7 @@ def _pull_dulwich(target: Path) -> None:
         raise RuntimeError(f"Not a git clone: {target}")
     before = _head_sha_dulwich(target)
     try:
-        porcelain.pull(str(target))
+        porcelain.pull(str(target), errstream=io.BytesIO())
     except Exception as exc:
         url = _origin_dulwich(target)
         raise _failed("Git pull failed (dulwich)", exc, url) from exc

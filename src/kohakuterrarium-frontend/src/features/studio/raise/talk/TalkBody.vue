@@ -7,7 +7,7 @@
     </div>
     <p v-if="error && here?.session_id" class="shrink-0 px-4 py-2 kt-text-caption text-coral [overflow-wrap:anywhere]" role="alert">{{ error }}</p>
     <div class="flex-1 min-h-0" @focusin="kind === 'trial' && raised.beforeTrying()">
-      <component :is="loadedChat" v-if="here?.session_id" :key="here.session_id" :session-id="here.session_id" :revision="here.revision || ''" />
+      <component :is="loadedChat" v-if="here?.session_id" :key="here.session_id" :session-id="here.session_id" :revision="here.revision || ''" :mendable="kind === 'trial'" @mend="(notes) => raised.askKeeper(t('raise.talk.mendNotes', { notes }))" />
       <RaiseStart v-else-if="here" :title="text('title')" :hint="(kind === 'trial' && creature.config.description) || text('hint')" :placeholder="text('placeholder')" :busy="busy" :earlier="here.exists" :error="error" @send="begin" />
     </div>
   </section>

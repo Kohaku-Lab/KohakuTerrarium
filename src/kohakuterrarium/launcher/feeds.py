@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from kohakuterrarium.launcher.log import get_logger
+from kohakuterrarium.launcher.outside.fetch import NotReachedError, opened
 from kohakuterrarium.launcher.package_install import SITE
 from kohakuterrarium.launcher.paths import manifest_cache_dir
 from kohakuterrarium.launcher.settings import AppSettings
@@ -160,7 +161,7 @@ def fetch_manifest(settings: AppSettings, *, force_refresh: bool = False) -> dic
         req.add_header("If-Modified-Since", meta["last_modified"])
 
     try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
+        with opened(req, timeout=20) as resp:
             landed = landed_url(resp, url)
             if not allowed_url(landed):
                 raise FeedError(f"manifest fetch redirected to {landed!r}; refused")
@@ -179,12 +180,14 @@ def fetch_manifest(settings: AppSettings, *, force_refresh: bool = False) -> dic
             )
             return cached
         raise FeedError(f"manifest fetch failed: HTTP {e.code} for {url}") from e
-    except (urllib.error.URLError, TimeoutError, OSError) as e:
+    except OSError as e:
         if cached is not None:
             log.warning(
                 "feeds: manifest fetch network error (%s); using stale cache", e
             )
             return cached
+        if isinstance(e, NotReachedError):
+            raise FeedError(str(e)) from e
         raise FeedError(f"manifest fetch network error: {e}") from e
 
     try:

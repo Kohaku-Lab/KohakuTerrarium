@@ -44,6 +44,16 @@ def test_each_kind_of_token_has_its_rate():
     )
 
 
+def test_what_a_model_hears_has_a_price_of_its_own():
+    flash = llm("openrouter", "google/gemini-3-flash")
+    text = {"prompt_tokens": 1_000_000, "completion_tokens": 0}
+    more = {**text, "audio_tokens": 400_000}
+    dollars = [call_cost(flash, one)["cost_usd"] for one in (text, more)]
+    assert dollars == pytest.approx([0.5, 0.6 * 0.5 + 0.4 * 1])
+    everywhere = call_cost(llm(), {**USAGE, "audio_tokens": 100_000})
+    assert everywhere["cost_usd"] == call_cost(llm(), USAGE)["cost_usd"]
+
+
 def test_a_cache_that_lasts_an_hour_costs_more_to_write():
     hour = llm(extra_body={"prompt_cache_ttl": "1h"})
     more = call_cost(hour, USAGE)["cost_usd"] - call_cost(llm(), USAGE)["cost_usd"]

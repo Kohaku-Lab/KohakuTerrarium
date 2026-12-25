@@ -17,6 +17,7 @@ from kohakuterrarium.llm.grok.auth import (
 )
 from kohakuterrarium.llm.profiles.companies import info
 from kohakuterrarium.llm.recovery.service import service_refusal, told_of
+from kohakuterrarium.utils.outside.clients import async_client
 from kohakuterrarium.utils.refusal import Refusal
 
 PROVIDER = "grok-subscription"
@@ -90,7 +91,7 @@ class GrokMediaClient:
     @asynccontextmanager
     async def request_session(self) -> AsyncIterator["GrokMediaClient"]:
         """Yield an isolated client reused for one generation workflow."""
-        async with httpx.AsyncClient(
+        async with async_client(
             timeout=self.timeout,
             transport=self.transport,
             follow_redirects=False,
@@ -164,7 +165,7 @@ class GrokMediaClient:
         try:
             if self._client is not None:
                 return await self._download_bytes(self._client, url, max_bytes)
-            async with httpx.AsyncClient(
+            async with async_client(
                 timeout=self.timeout,
                 transport=self.transport,
                 follow_redirects=False,
@@ -219,7 +220,7 @@ class GrokMediaClient:
         kwargs = {"json": payload} if payload is not None else {}
         if self._client is not None:
             return await self._client.request(method, url, headers=headers, **kwargs)
-        async with httpx.AsyncClient(
+        async with async_client(
             timeout=self.timeout,
             transport=self.transport,
             follow_redirects=False,

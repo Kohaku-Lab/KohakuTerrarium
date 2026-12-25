@@ -1,6 +1,13 @@
 <template>
-  <div class="h-full min-h-0" tabindex="-1" data-test="raise-chat" @focusin="focused = true" @focusout="focused = false">
-    <ChatColumn v-if="instance && tab" :strip="false" narrow />
+  <div class="h-full min-h-0 flex flex-col" tabindex="-1" data-test="raise-chat" @focusin="focused = true" @focusout="focused = false">
+    <ConfigNotes v-if="instance" v-slot="{ said }">
+      <button v-if="mendable" type="button" class="kt-tap-around shrink-0 border-none bg-transparent p-0 text-iolite dark:text-iolite-light hover:underline" data-test="raise-mend-notes" @click="$emit('mend', said)">{{ t("raise.talk.mend") }}</button>
+    </ConfigNotes>
+    <div v-if="instance && tab" class="flex-1 min-h-0">
+      <ChatColumn :strip="false" narrow :listening="listening"
+        ><template #silent><slot name="silent" /></template
+      ></ChatColumn>
+    </div>
     <p v-else class="h-full flex items-center justify-center kt-text-caption text-warm-500">{{ t("studio.common.loading") }}</p>
   </div>
 </template>
@@ -10,6 +17,7 @@ import { computed, onMounted, onUnmounted, ref, toRef, watch } from "vue"
 
 import { useChatStore } from "@/features/chat/store/chat"
 import ChatColumn from "@/features/chat/column/ChatColumn.vue"
+import ConfigNotes from "@/features/session/ConfigNotes.vue"
 import { tabKeyFor } from "@/features/session/model/creatureKeys"
 import { createSessionV2, provideSessionV2 } from "@/features/session/model/sessionContext"
 import { setAppMode } from "@/features/shell/rail/useAppMode"
@@ -26,7 +34,12 @@ const props = defineProps({
   sessionId: { type: String, required: true },
   /** Another one after the session was loaded again. */
   revision: { type: String, default: "" },
+  /** Offer to have mended what its config says and KT cannot use. */
+  mendable: { type: Boolean, default: false },
+  /** Without a box of its own; the slot `silent` stands there until something was said. */
+  listening: { type: Boolean, default: false },
 })
+defineEmits(["mend"])
 
 const { t } = useI18n()
 const instances = useInstancesStore()

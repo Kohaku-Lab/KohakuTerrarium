@@ -134,6 +134,7 @@ class Scratchpad:
             },
             "recorded": self.notes.recorded,
             "earlier": {c.name: c.text for c in self.notes.changes_by(EARLIER)},
+            "files": self.notes.saved_files(),
         }
 
     def restore_code(self, entries: dict[str, Any]) -> None:
