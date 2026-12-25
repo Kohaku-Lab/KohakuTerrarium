@@ -8,11 +8,10 @@ use tauri::window::{ProgressBarState, ProgressBarStatus};
 use tauri::{AppHandle, Manager};
 
 use crate::commands::Args;
-use crate::tray;
+use crate::tray::{self, Badge};
 
-const WAITING_COLOR: [u8; 3] = [0xdc, 0x26, 0x26];
-const FAILED_COLOR: [u8; 3] = [0xf5, 0x9e, 0x0b];
-const FINISHED_COLOR: [u8; 3] = [0x25, 0x63, 0xeb];
+const FAILED: Badge = Badge::Dot([0xdc, 0x26, 0x26]);
+const FINISHED: Badge = Badge::Dot([0x25, 0x63, 0xeb]);
 const MAX_COUNT: f64 = 9999.0;
 
 /// What the page counts: how much waits for the user, and the turns per state.
@@ -37,7 +36,7 @@ pub enum Progress {
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct Presentation {
-    pub dot: Option<[u8; 3]>,
+    pub badge: Option<Badge>,
     pub progress: Progress,
     pub tooltip: String,
     pub badge_total: u32,
@@ -45,12 +44,12 @@ pub struct Presentation {
 
 pub fn derive(counts: &Counts) -> Presentation {
     let held = counts.held && counts.waiting > 0;
-    let dot = if held {
-        Some(WAITING_COLOR)
+    let badge = if held {
+        Some(Badge::Question)
     } else if counts.failed > 0 {
-        Some(FAILED_COLOR)
+        Some(FAILED)
     } else if counts.waiting > 0 || counts.finished > 0 {
-        Some(FINISHED_COLOR)
+        Some(FINISHED)
     } else {
         None
     };
@@ -79,7 +78,7 @@ pub fn derive(counts: &Counts) -> Presentation {
         format!("KohakuTerrarium - {}", parts.join(", "))
     };
     Presentation {
-        dot,
+        badge,
         progress,
         tooltip,
         badge_total: match counts.waiting {
@@ -123,7 +122,7 @@ fn progress_bar(progress: Progress) -> ProgressBarState {
 
 pub fn apply(app: &AppHandle, counts: &Counts) -> bool {
     let shown = derive(counts);
-    let indicated = tray::set_indicator(app, shown.dot, &shown.tooltip);
+    let indicated = tray::set_indicator(app, shown.badge, &shown.tooltip);
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.set_progress_bar(progress_bar(shown.progress));
         #[cfg(target_os = "macos")]
@@ -133,12 +132,12 @@ pub fn apply(app: &AppHandle, counts: &Counts) -> bool {
         }
         #[cfg(windows)]
         {
-            let dot = shown.dot.map(|color| {
+            let overlay = shown.badge.map(|badge| {
                 let mut rgba = vec![0u8; 16 * 16 * 4];
-                tray::draw_badge(&mut rgba, 16, 16, color);
+                tray::draw_overlay(&mut rgba, 16, 16, badge);
                 Image::new_owned(rgba, 16, 16)
             });
-            let _ = window.set_overlay_icon(dot);
+            let _ = window.set_overlay_icon(overlay);
         }
         #[cfg(not(any(target_os = "macos", windows)))]
         let _ = window;
@@ -171,20 +170,20 @@ mod tests {
     }
 
     #[test]
-    fn nothing_to_show_means_no_dot_no_progress_and_a_plain_tooltip() {
+    fn nothing_to_show_means_no_badge_no_progress_and_a_plain_tooltip() {
         let shown = derive(&Counts::default());
-        assert_eq!(shown.dot, None);
+        assert_eq!(shown.badge, None);
         assert_eq!(shown.progress, Progress::Idle);
         assert_eq!(shown.tooltip, "KohakuTerrarium");
         assert_eq!(shown.badge_total, 0);
     }
 
     #[test]
-    fn waiting_outranks_failed_outranks_finished_for_the_dot() {
-        assert_eq!(derive(&counts(0, 0, 0, 3)).dot, Some(FINISHED_COLOR));
-        assert_eq!(derive(&counts(0, 1, 0, 3)).dot, Some(FAILED_COLOR));
-        assert_eq!(derive(&counts(1, 1, 0, 3)).dot, Some(WAITING_COLOR));
-        assert_eq!(derive(&counts(2, 0, 0, 0)).dot, Some(WAITING_COLOR));
+    fn waiting_outranks_failed_outranks_finished_for_the_badge() {
+        assert_eq!(derive(&counts(0, 0, 0, 3)).badge, Some(FINISHED));
+        assert_eq!(derive(&counts(0, 1, 0, 3)).badge, Some(FAILED));
+        assert_eq!(derive(&counts(1, 1, 0, 3)).badge, Some(Badge::Question));
+        assert_eq!(derive(&counts(2, 0, 0, 0)).badge, Some(Badge::Question));
     }
 
     #[test]
@@ -194,16 +193,16 @@ mod tests {
             ..counts(waiting, failed, 1, 0)
         };
         let shown = derive(&open(3, 0));
-        assert_eq!(shown.dot, Some(FINISHED_COLOR));
+        assert_eq!(shown.badge, Some(FINISHED));
         assert_eq!(shown.progress, Progress::Running);
         assert_eq!(shown.badge_total, 3);
-        assert_eq!(derive(&open(3, 1)).dot, Some(FAILED_COLOR));
+        assert_eq!(derive(&open(3, 1)).badge, Some(FAILED));
     }
 
     #[test]
-    fn running_work_alone_shows_progress_but_no_dot() {
+    fn running_work_alone_shows_progress_but_no_badge() {
         let shown = derive(&counts(0, 0, 2, 0));
-        assert_eq!(shown.dot, None);
+        assert_eq!(shown.badge, None);
         assert_eq!(shown.progress, Progress::Running);
         assert_eq!(shown.badge_total, 0);
     }

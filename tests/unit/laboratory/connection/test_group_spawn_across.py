@@ -194,7 +194,7 @@ async def test_a_creator_hears_of_a_silent_end_over_machines(scout, monkeypatch)
         go_on.set()
         await wait_until(lambda: "ALL DONE" in read_by(lead), timeout=15)
         assert "BELOW" in read_by(child)
-        assert read_by(lead).count("ended its first task") == 1
+        assert read_by(lead).count("ALL DONE") == 1
         assert "TOO EARLY" not in read_by(lead)
 
 

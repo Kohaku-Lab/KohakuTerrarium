@@ -557,6 +557,12 @@ WORDS = {
     "Retired by {who}": "{who}が保管",
     "Paused: the user interrupted its turn": "一時停止：ユーザーがターンを中断しました",
     "the user": "ユーザー",
+    # /more, and the line of a turn that a money limit ended
+    "Go on beyond the money limit that ended the turn": "ターンを終わらせた金額の上限を超えて続行",
+    "The creature goes on.": "クリーチャーは作業を続けます。",
+    "The money limit is not reached, so nothing was changed.": "金額の上限には達していないため、何も変更していません。",
+    "{command} goes on.": "{command} で続行します。",
+    "Stopped": "停止しました",
     # /persistent and /computer
     "Persistent mode is off.": "継続モードはオフです。",
     "Persistent mode is on (for {time}).": "継続モードはオンです（{time} 経過）。",

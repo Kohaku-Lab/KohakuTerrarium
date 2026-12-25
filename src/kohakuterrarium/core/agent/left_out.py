@@ -4,8 +4,10 @@ from collections.abc import Mapping
 from typing import Any
 
 from kohakuterrarium.core.agent.history.settings import keep_setting
+from kohakuterrarium.core.agent.held_guards import ROW, HeldGuards, guard_parts
 from kohakuterrarium.core.config.foreign.parts import (
     FOLDER,
+    HERE,
     MCP,
     OPTIONS,
     SEARCH,
@@ -25,6 +27,7 @@ from kohakuterrarium.core.config.foreign.sifting import (
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.limits import limits_of
 
+_vouch = deferred("kohakuterrarium.session.own.parts:vouch")
 _vouch_options = deferred("kohakuterrarium.session.own.parts:vouch_options")
 
 # The kinds of what stands over a creature: a guard that fails, parts left out.
@@ -61,10 +64,13 @@ class LeftOut:
         self._triggers: list[Any] = []
         # The folder the session names, and the one the creature works in instead.
         self._folder = self._instead = ""
+        self.guards = HeldGuards()
 
     def take(self, knows: Knows, config: list[Left]) -> None:
         """Go by ``knows`` from now on, and without ``config``."""
         self._knows, self._config = knows, list(config)
+        defaults = getattr(knows, "guard_defaults", None)
+        self.guards = HeldGuards(lambda part: knows(part, None, ""), defaults)
 
     def may_use(self, part: Part, entry: Any) -> bool:
         """Whether the creature has ``part``, made of ``entry``, when it is saved."""
@@ -86,7 +92,7 @@ class LeftOut:
             found += parts
         if self._folder and works_in == self._instead:
             found.append(folder_part(self._folder))
-        return found
+        return found + self.guards.parts
 
     def folder(self, works_in: str) -> str:
         """The folder to save for a creature that works in ``works_in``."""
@@ -161,13 +167,30 @@ def parts_left_out(agent: Any) -> list[Part]:
     return left.parts(folder_of(agent)) if left is not None else []
 
 
+def parts_to_allow(agent: Any) -> list[Part]:
+    """What the user allows who says yes to all that ``agent`` goes without."""
+    parts = parts_left_out(agent)
+    return [*parts, HERE] if parts else []
+
+
 def keep_options(agent: Any, store: Any, key: str, options: dict[str, Any]) -> None:
     """Keep the options that ``agent`` has now under ``key`` of its session."""
     left: LeftOut | None = getattr(agent, "left_out", None)
-    _vouch_options(store, key, options, limited=limits_of(agent) is not None)
+    limited, row = limits_of(agent) is not None, key.rpartition(":")[2]
+    _vouch_options(store, key, options, limited=limited)
+    if row == ROW:
+        _vouch(store, guard_parts(agent, options), limited=limited)
     if left is not None:
-        options = left.saved_options(key.rpartition(":")[2], options)
+        if row == ROW:
+            options = left.guards.saved_options(options)
+        options = left.saved_options(row, options)
     keep_setting(store, key, options)
 
 
-__all__ = ["LeftOut", "folder_of", "keep_options", "parts_left_out"]
+__all__ = [
+    "LeftOut",
+    "folder_of",
+    "keep_options",
+    "parts_left_out",
+    "parts_to_allow",
+]

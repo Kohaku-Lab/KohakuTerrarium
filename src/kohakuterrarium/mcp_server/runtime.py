@@ -42,6 +42,8 @@ _UNSUPPORTED_HOOKS = (
     "on_agent_start",
     "on_agent_stop",
     "on_call_end",
+    "on_request",
+    "allow_more",
     "on_event",
     "on_interrupt",
     "on_compact_start",

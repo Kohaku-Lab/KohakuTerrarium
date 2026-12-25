@@ -168,7 +168,7 @@ function submitter(module) {
     const patch = sessionId && kind === "native_tool" ? { ...module.options, ...values } : values
     const result = await (sessionId ? moduleAPI.setOptions(sessionId, creatureId, kind, name, patch) : moduleDefaultsAPI.patch(kind, name, { values }))
     module.options = { ...module.options, ...values, ...result?.options }
-    if (module.gaps?.length || module.standing) await renewSaid(module)
+    if (kind === "plugin") await renewSaid(module)
     return result
   }
 }

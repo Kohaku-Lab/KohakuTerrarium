@@ -240,13 +240,17 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
         parent = self._parent_plugins
         if parent is None:
             return self._default_plugin_specs
-        return [
-            spec
-            for spec in self._default_plugin_specs
-            if getattr(
-                parent.get_plugin(spec.get("name", "")), "copied_to_subagents", True
-            )
-        ]
+        specs = []
+        for spec in self._default_plugin_specs:
+            plugin = parent.get_plugin(spec.get("name", ""))
+            if not getattr(plugin, "copied_to_subagents", True):
+                continue
+            kept, options = getattr(plugin, "kept_by_creature", ()), spec.get("options")
+            if options and any(name in options for name in kept):
+                left = {k: v for k, v in options.items() if k not in kept}
+                spec = {**spec, "options": left}
+            specs.append(spec)
+        return specs
 
     async def spawn(
         self,

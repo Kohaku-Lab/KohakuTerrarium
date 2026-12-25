@@ -52,12 +52,15 @@ def said_error(
     returns_at: str | None = None,
     refusal: dict[str, Any] | None = None,
     script: bool = False,
+    stop_parts: dict[str, Any] | None = None,
+    onward: str = "/more",
 ) -> tuple[str, str]:
     """The heading and the text for a failed turn.
 
     Without a model it says what to do: ``setup`` is the command that connects one there.
     ``returns_at`` is when the model's service said that it answers again, ``refusal``
     what it said no to, and ``script`` whether nobody can go on with the conversation.
+    ``onward`` is what goes on there beyond a limit that ``stop_parts`` tell of.
     """
     told = Refusal.of(refusal or {})
     if told is not None and not error.startswith(NO_USABLE_MODEL):
@@ -70,6 +73,9 @@ def said_error(
         return say("The service of the model cannot be reached"), kind or error
     if not error.startswith(NO_USABLE_MODEL):
         said = said_reason(error)
+        if (stop_parts or {}).get("more"):
+            title = say("Stopped")
+            return title, f"{said}\n{say('{command} goes on.', command=onward)}"
         return kind, f"{said}\n{returns_line(returns_at)}" if returns_at else said
     text = say(
         "Connect one with {command}, then send the message again. The conversation is kept.",

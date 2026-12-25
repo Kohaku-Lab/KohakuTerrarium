@@ -58,6 +58,8 @@ class ExternalTurnMixin:
         self._steer_task: asyncio.Task | None = None
         # Placed with a turn that failed or ended before the harness took it.
         self._unread_slips: list[Slip] = []
+        # What a turn that a plugin stopped before it began was to say.
+        self._unasked: list[ExternalInput] = []
 
     def _external_input(self, event: TriggerEvent) -> ExternalInput | None:
         """Translate one KT event into harness input; ``None`` when it carries nothing."""
@@ -210,6 +212,8 @@ class ExternalTurnMixin:
         await self._save_harness_state()
         if stopped := self._note_stopped(primary, stopped):
             self._tell_interrupted()
+        if self._turn_stopped:
+            primary.context["turn_stopped"] = self._turn_stopped
         self._check_termination(self._last_turn_text)
         return TurnEnding(
             self.host.turn_text,
@@ -225,6 +229,10 @@ class ExternalTurnMixin:
         if not self._running:
             raise asyncio.CancelledError
         if not inputs or self._interrupt_requested:
+            return
+        inputs, self._unasked = [*self._unasked, *inputs], []
+        if await self._stopped_by_plugin():
+            self._unasked = inputs
             return
         self._tell_new_conversation()
         self._external_turn_active = True
