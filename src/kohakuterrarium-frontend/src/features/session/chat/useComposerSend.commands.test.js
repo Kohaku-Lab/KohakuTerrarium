@@ -62,7 +62,7 @@ describe("commands typed in the v2 composer", () => {
     command.mockResolvedValueOnce(question)
     ask.mockRejectedValueOnce("cancel")
     await type("/clear")
-    expect(command.mock.calls).toEqual([["graph", "root", "clear", ""]])
+    expect(command.mock.calls).toEqual([["graph", "root", "clear", "", "/clear"]])
     expect(boxes()).toEqual([])
     expect(chat._pendingCommandResultContextsByTab.root).toBeUndefined()
 

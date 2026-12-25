@@ -61,6 +61,7 @@ def _sent(client):
     """The options of a socket without the way of this computer to the service."""
     options = dict(client.connect_kwargs["websocket_connection_options"])
     assert options.pop("proxy") is None and options.pop("ssl").check_hostname
+    del options["create_connection"]
     return options
 
 

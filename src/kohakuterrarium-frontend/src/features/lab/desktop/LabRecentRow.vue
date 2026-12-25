@@ -46,8 +46,8 @@ import { statusText } from "@/features/history/list/statusText"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
- * One saved session in the Recent panel: what it was about (its summary,
- * else its label and what was asked first), a cut-off marker and the title the user gave it, and
+ * One saved session in the Recent panel: the name the user gave it, with its summary or what was
+ * asked first below (without a name the summary leads), a cut-off marker, and
  * when; hover offers Resume (Open when the session runs). Open, it shows the whole summary and quotes the
  * latest messages, with View history / Resume.
  */

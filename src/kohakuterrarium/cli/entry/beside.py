@@ -22,7 +22,7 @@ _ask = deferred("kohakuterrarium.builtins.ktui.servers:ask")
 logger = get_logger(__name__)
 
 _USUAL_PORT = 8001
-# A KT that is starting or ending does not answer for some seconds.
+# A KT that is starting or ending does not answer for some seconds at its port.
 _PATIENCE_SECONDS = 10.0
 # One that is just being started has announced no port for some seconds.
 _START_SECONDS = 60.0
@@ -37,6 +37,7 @@ def opened_running(args: argparse.Namespace) -> bool:
     if args.port is not None or args.host is not None or args.dev:
         return False
     pages: dict[int, str] = {}
+    seen: dict[int, float] = {}
     since = time.monotonic()
     while True:
         starting = not _is_first()
@@ -49,11 +50,12 @@ def opened_running(args: argparse.Namespace) -> bool:
                     _first.release()
                 _tell(port, page)
                 return True
-        waited = time.monotonic() - since
+        now = time.monotonic()
+        silent = [seen.setdefault(port, now) for port in running if port not in pages]
         if running:
-            over = pages.keys() >= set(running) or waited > _PATIENCE_SECONDS
+            over = all(now - first > _PATIENCE_SECONDS for first in silent)
         else:
-            over = not starting or waited > _START_SECONDS
+            over = not starting or now - since > _START_SECONDS
         if over:
             return False
         time.sleep(_LOOK_SECONDS)

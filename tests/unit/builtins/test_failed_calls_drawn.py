@@ -67,7 +67,7 @@ async def test_in_ktui():
             screens.append(_rows("\n".join(app.screen())))
         finally:
             app.stop()
-    assert REASON in "".join(screens[0])
+    assert "Ended with code 2" in "".join(screens[0])
     assert screens[0] == screens[1]
 
 

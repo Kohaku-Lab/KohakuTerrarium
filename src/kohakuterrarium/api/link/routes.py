@@ -2,18 +2,17 @@
 
 import asyncio
 from collections.abc import Coroutine
-from pathlib import Path
 from typing import Any, TypeVar
 from uuid import uuid4
 
 from fastapi import Header, HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import Response
 from pydantic import BaseModel, Field, ValidationError
 
-import kohakuterrarium.link as link
 from kohakuterrarium.api.link.door import GuestRefusedError, call, join
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.errors import error_text
+from kohakuterrarium.link.one_file import one_file
 from kohakuterrarium.utils.async_utils import end_tasks
 
 router = Router()
@@ -121,8 +120,7 @@ async def guest_call(
 
 
 @router.get("/kt-link.py")
-async def link_program() -> FileResponse:
+async def link_program() -> Response:
     """The ``kt-link`` program, for a machine that has no KT."""
-    return FileResponse(
-        Path(link.__file__).with_name("client.py"), media_type="text/x-python"
-    )
+    program = await asyncio.to_thread(one_file)
+    return Response(program, media_type="text/x-python")

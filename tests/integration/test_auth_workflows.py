@@ -76,6 +76,7 @@ from kohakuterrarium.api.remote_access.ways.home import HomeWay
 from kohakuterrarium.api.remote_access.ways.ngrok import NgrokWay
 from kohakuterrarium.api.routes.catalog import _deps as catalog_deps
 from kohakuterrarium.laboratory.adapters._worker_session import WorkerSessionAttacher
+from kohakuterrarium.laboratory.adapters.studio.deploy import StudioDeployAdapter
 from kohakuterrarium.laboratory.adapters.terrarium.broadcast import (
     TerrariumBroadcastAdapter,
 )
@@ -1042,9 +1043,10 @@ async def _run_creatures_on(worker, session_dir):
     attacher = WorkerSessionAttacher(engine, worker, session_dir=session_dir)
     TerrariumRuntimeAdapter(engine, worker, session_attacher=attacher)
     TerrariumNodeAdapter(engine, worker)
-    TerrariumFilesAdapter(engine, worker)
+    files = TerrariumFilesAdapter(engine, worker)
     TerrariumSessionAdapter(engine, worker)
     TerrariumBroadcastAdapter(engine, worker)
+    StudioDeployAdapter(engine, worker, files_adapter=files)
     return engine, attacher
 
 

@@ -3,7 +3,7 @@
 from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 
-from kohakuterrarium.core.agent.standing import GUARD, LEFT_OUT
+from kohakuterrarium.session.file_note import GUARD, LEFT_OUT
 
 UNLOCK = "KT_SANDBOX_ALLOW_UNLOCK=1"
 
@@ -51,7 +51,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "這個工作階段來自別處。只有它的檔案提到的東西，KT 都沒有使用：",
         "这个会话来自别处。只有它的文件提到的东西，KT 都没有使用：",
         "このセッションはほかの場所から来たものです。そのファイルだけが挙げているものを KT は使っていません：",
-        "이 세션은 다른 곳에서 왔습니다. 이 파일에만 적힌 것은 KT가 쓰지 않았습니다:",
+        "이 세션은 다른 곳에서 왔습니다. 그 파일에만 적힌 것은 KT가 쓰지 않았습니다:",
         "Diese Sitzung kommt von woanders. KT hat weggelassen, was nur ihre Datei nennt:",
     ),
     ALL: (
@@ -80,7 +80,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "工具 {name}",
         "ツール {name}",
         "도구 {name}",
-        "Tool {name}",
+        "Werkzeug {name}",
     ),
     "plugin {name}": (
         "外掛 {name}",
@@ -154,7 +154,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "switches the sandbox off": (
         "關掉沙盒",
-        "关掉沙箱",
+        "关掉沙盒",
         "サンドボックスをオフにする",
         "샌드박스를 끔",
         "schaltet die Sandbox aus",
@@ -175,7 +175,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "loosens the sandbox": (
         "放寬沙盒",
-        "放宽沙箱",
+        "放宽沙盒",
         "サンドボックスの制限をゆるめる",
         "샌드박스 제한을 완화함",
         "lockert die Sandbox",

@@ -82,8 +82,15 @@ describe("an error in the chat", () => {
   it("lets the user go on beyond a money limit from the last ended turn only", async () => {
     const parts = { code: "cost_reached", limit: "1.00", used: "1.20", more: "1.00" }
     const end = { type: "processing_error", error_type: "Stopped", error: "the money limit" }
-    const saved = [1, 2].map((event_id) => ({ ...end, event_id, stopped: true, stop_parts: parts }))
-    const { messages } = _replayEvents([], saved)
+    const [first, second] = [1, 3].map((event_id) => ({
+      ...end,
+      event_id,
+      stopped: true,
+      stop_parts: parts,
+    }))
+    const asked = { type: "user_message", event_id: 2, content: "and now?" }
+    const saved = _replayEvents([], [first, asked, second]).messages
+    const messages = saved.filter((row) => row.role === "error")
     const goOn = vi.spyOn(terrariumAPI, "goOn").mockResolvedValue({})
     const processing = ref(false)
     const creature = ref({ creature_id: "ann-1" })

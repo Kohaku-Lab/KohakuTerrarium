@@ -11,7 +11,7 @@ afterEach(() => {
   api.defaults.adapter = originalAdapter
 })
 
-it("asks for the answer to a command in the language of the page", async () => {
+it("asks for the answer to a command in the language of the page, with the line that was typed", async () => {
   const requests = []
   api.defaults.adapter = async (config) => {
     requests.push({ url: config.url, body: JSON.parse(config.data) })
@@ -19,14 +19,16 @@ it("asks for the answer to a command in the language of the page", async () => {
   }
   useLocaleStore().$patch({ locale: "zh-TW" })
 
-  await expect(terrariumAPI.executeCreatureCommand("s1", "ann", "status")).resolves.toEqual({
+  await expect(
+    terrariumAPI.executeCreatureCommand("s1", "ann", "clear", "--force", "/clear"),
+  ).resolves.toEqual({
     output: "ok",
   })
 
   expect(requests).toEqual([
     {
       url: "/api/sessions/s1/creatures/ann/command",
-      body: { command: "status", args: "", language: "zh-TW" },
+      body: { command: "clear", args: "--force", language: "zh-TW", typed: "/clear" },
     },
   ])
 })

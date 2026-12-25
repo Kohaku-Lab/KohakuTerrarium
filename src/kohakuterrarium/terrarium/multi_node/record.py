@@ -523,11 +523,11 @@ class SettingsKeeper(Protocol):
     async def follow(self, node: str) -> None:
         """Tell a worker every change from then on."""
 
+    async def bring_up_to_date(self, node: str) -> None:
+        """Tell a worker now what changed since it was told last."""
+
     def heed(self, node: str, answer: Mapping[str, Any]) -> None:
         """Look at an answer of the user to a creature of ``node``."""
-
-    def ask_again(self) -> None:
-        """Somebody had the creatures of a worker ask again."""
 
 
 def teams_changed(service: object) -> None:

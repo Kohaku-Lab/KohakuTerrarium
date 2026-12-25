@@ -6,11 +6,7 @@ from kohakuterrarium.core.agent.left_out import parts_left_out
 from kohakuterrarium.core.agent.part_notes import tell_or_keep
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.packages.installed.at_fault import package_of
-from kohakuterrarium.session.file_note import GUARD_FAILED
-
-# The kinds of what stands.
-GUARD = "guard"
-LEFT_OUT = "left_out"
+from kohakuterrarium.session.file_note import GUARD, GUARD_FAILED, LEFT_OUT
 
 _WORKS = "The plugin {plugin} works again."
 _OFF = "The plugin {plugin}, which had failed, was switched off."
@@ -45,4 +41,4 @@ def standing_of(agent: Any) -> list[dict[str, Any]]:
     return found
 
 
-__all__ = ["GUARD", "LEFT_OUT", "standing_of", "wire_guards"]
+__all__ = ["standing_of", "wire_guards"]

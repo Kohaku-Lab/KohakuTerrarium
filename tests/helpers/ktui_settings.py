@@ -3,6 +3,7 @@
 from types import SimpleNamespace
 
 import kohakuterrarium as kt
+from kohakuterrarium.builtins.ktui.asks import Asks
 from kohakuterrarium.builtins.ktui.gone import Gone
 from kohakuterrarium.builtins.ktui.config import KtuiConfig
 from kohakuterrarium.builtins.ktui.kept import Kept
@@ -156,6 +157,7 @@ class Shell:
         self.settings = Settings(self)
         self.entries = {}
         self.gone = Gone(self)
+        self.asks = Asks(self)
         self.focus_id = "alice"
         self.models = ModelBook(self, lambda: self.page.models_changed())
         self.page = SettingsPage(self)

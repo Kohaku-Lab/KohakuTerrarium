@@ -67,6 +67,7 @@ function mountSettingsPage(section = "", compact = false) {
         PackageProviderRow: false,
         ProviderKeyRow: false,
         ProviderRow: false,
+        SecretInput: false,
         ElButton: false,
         ElInput: false,
         ElTag: false,
