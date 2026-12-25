@@ -633,10 +633,10 @@ class Interactions:
 
     async def _leave_out(self, pending: Pending) -> None:
         """Choose a part that a yes shall not take, or take it in again."""
-        out = {"text": say("Leave this out")}
         rows = await asked.parts(pending.spec or {}, pending.view, self.shell)
+        out = {one["place"]: one for one in pending.remarks if one.get("out")}
         for row in rows:
-            if {"place": row["value"], **out} in pending.remarks:
+            if row["value"] in out:
                 row["label"] = f"✗ {row['label']}"
         self._dialog = None
         title, back = say("Which part to leave out?"), say("back")
@@ -645,11 +645,11 @@ class Interactions:
         )
         if not place:
             return
-        remark = {"place": place, **out}
-        if remark in pending.remarks:
-            pending.remarks.remove(remark)
+        if place in out:
+            pending.remarks.remove(out[place])
         else:
-            pending.remarks.append(remark)
+            text = say("Leave this out")
+            pending.remarks.append({"place": place, "text": text, "out": True})
         self.shell.refresh()
 
     def _answer_asked(self, pending: Pending, answer: str) -> None:
