@@ -42,6 +42,7 @@ from kohakuterrarium.terminal.ktui.settings.converter import ConverterOffer
 from kohakuterrarium.terminal.ktui.settings.everywhere import Everywhere
 from kohakuterrarium.terminal.ktui.settings.forms import Forms
 from kohakuterrarium.terminal.ktui.frame.look import paint
+from kohakuterrarium.terminal.ktui.format import one_line
 from kohakuterrarium.terminal.ktui.guests import Guests, guest_of, unheard_words
 from kohakuterrarium.terminal.ktui.asked.interactions import Interactions
 from kohakuterrarium.terminal.ktui.settings.kept import Kept
@@ -534,6 +535,16 @@ class KtuiShell(ShellInput):
         task.add_done_callback(self._task_done)
         return task
 
+    async def _allow_more(self, agent: Any) -> None:
+        """Have ``agent`` go on beyond its limit, or say why it does not."""
+        try:
+            if not await agent.allow_more():
+                nothing = "The money limit is not reached, so nothing was changed."
+                self.app.notify(say(nothing), "info")
+        except Exception as exc:
+            logger.warning("more not allowed", error=str(exc))
+            self.app.notify(one_line(reason_of(exc), 300), "error")
+
     def _task_done(self, task: asyncio.Task) -> None:
         self._tasks.discard(task)
         if not task.cancelled() and task.exception() is not None:
@@ -645,7 +656,7 @@ class KtuiShell(ShellInput):
             case "allow_more":
                 view = self.focused.view
                 if view.more is True:
-                    self.focused.agent.allow_more()
+                    self.spawn(self._allow_more(self.focused.agent))
                 elif view.more:
                     self.spawn(self.command(f"/btw --more {view.more}"))
             case "get_converter":

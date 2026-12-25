@@ -7,6 +7,10 @@ export default {
       "The process that runs the creatures ended while this session was starting. KohakuTerrarium starts that process again by itself. If the session did start, it appears in the list.",
     "machine.own.addCutOff":
       "The process that runs the creatures ended while this creature was being added. KohakuTerrarium starts that process again by itself. If the creature was added, it appears in the session.",
+    "machine.notThere":
+      "{machine} is not connected now, so nothing was changed. Try again when it is back.",
+    "machine.own.notThere":
+      "The host is not connected now, so nothing was changed. Try again when it is back.",
     "machine.own.lost":
       "The process that runs the creatures ended before it answered. KohakuTerrarium starts it again by itself. If nothing has changed then, try again.",
     "machine.own.slow":
@@ -103,6 +107,8 @@ export default {
       "工作階段啟動途中，執行生物的程序結束了。KohakuTerrarium 會自己重新啟動它。如果工作階段已經啟動，就會出現在清單裡。",
     "machine.own.addCutOff":
       "加入生物途中，執行生物的程序結束了。KohakuTerrarium 會自己重新啟動它。如果生物已經加入，就會出現在工作階段裡。",
+    "machine.notThere": "{machine} 現在沒有連線，所以什麼都沒有改。等它回來後再試一次。",
+    "machine.own.notThere": "主機現在沒有連線，所以什麼都沒有改。等它回來後再試一次。",
     "machine.own.lost":
       "執行生物的程序還沒回應就結束了。KohakuTerrarium 會自己重新啟動它。如果之後沒有任何改變，請再試一次。",
     "machine.own.slow": "執行生物的程序很久沒有回應。這件事可能還會完成；如果沒有，請晚點再試。",
@@ -194,6 +200,8 @@ export default {
       "会话启动途中，运行生物的进程结束了。KohakuTerrarium 会自己重新启动它。如果会话已经启动，就会出现在列表里。",
     "machine.own.addCutOff":
       "添加生物途中，运行生物的进程结束了。KohakuTerrarium 会自己重新启动它。如果生物已经添加，就会出现在会话里。",
+    "machine.notThere": "{machine} 现在没有连接，所以什么都没有改。等它回来后再试一次。",
+    "machine.own.notThere": "主机现在没有连接，所以什么都没有改。等它回来后再试一次。",
     "machine.own.lost":
       "运行生物的进程还没回应就结束了。KohakuTerrarium 会自己重新启动它。如果之后没有任何改变，请再试一次。",
     "machine.own.slow": "运行生物的进程很久没有回应。这件事可能还会完成；如果没有，请晚点再试。",
@@ -283,6 +291,10 @@ export default {
       "セッションの開始中に、クリーチャーを動かすプロセスが終了しました。KohakuTerrarium が自動で起動し直します。セッションが開始できていれば、一覧に表示されます。",
     "machine.own.addCutOff":
       "クリーチャーの追加中に、クリーチャーを動かすプロセスが終了しました。KohakuTerrarium が自動で起動し直します。追加できていれば、セッションに表示されます。",
+    "machine.notThere":
+      "{machine} は現在接続されていないため、何も変更していません。戻ったらもう一度試してください。",
+    "machine.own.notThere":
+      "ホストは現在接続されていないため、何も変更していません。戻ったらもう一度試してください。",
     "machine.own.lost":
       "クリーチャーを動かすプロセスが応答する前に終了しました。KohakuTerrarium が自動で起動し直します。そのあとも何も変わっていなければ、もう一度試してください。",
     "machine.own.slow":
@@ -383,6 +395,10 @@ export default {
       "세션을 시작하는 중에 크리처를 실행하는 프로세스가 종료되었습니다. KohakuTerrarium이 자동으로 다시 시작합니다. 세션이 시작되었다면 목록에 나타납니다.",
     "machine.own.addCutOff":
       "크리처를 추가하는 중에 크리처를 실행하는 프로세스가 종료되었습니다. KohakuTerrarium이 자동으로 다시 시작합니다. 크리처가 추가되었다면 세션에 나타납니다.",
+    "machine.notThere":
+      "{machine}이(가) 지금 연결되어 있지 않아 아무것도 바꾸지 않았습니다. 돌아오면 다시 시도하세요.",
+    "machine.own.notThere":
+      "호스트가 지금 연결되어 있지 않아 아무것도 바꾸지 않았습니다. 돌아오면 다시 시도하세요.",
     "machine.own.lost":
       "크리처를 실행하는 프로세스가 응답하기 전에 종료되었습니다. KohakuTerrarium이 자동으로 다시 시작합니다. 그 뒤에도 바뀐 것이 없으면 다시 시도하세요.",
     "machine.own.slow":
@@ -484,6 +500,10 @@ export default {
       "Der Prozess, in dem die Kreaturen laufen, endete, während diese Sitzung startete. KohakuTerrarium startet ihn von selbst neu. Falls die Sitzung gestartet ist, erscheint sie in der Liste.",
     "machine.own.addCutOff":
       "Der Prozess, in dem die Kreaturen laufen, endete, während diese Kreatur hinzugefügt wurde. KohakuTerrarium startet ihn von selbst neu. Falls die Kreatur hinzugefügt ist, erscheint sie in der Sitzung.",
+    "machine.notThere":
+      "{machine} ist gerade nicht verbunden, es wurde nichts geändert. Versuche es noch einmal, wenn die Maschine wieder da ist.",
+    "machine.own.notThere":
+      "Der Host ist gerade nicht verbunden, es wurde nichts geändert. Versuche es noch einmal, wenn er wieder da ist.",
     "machine.own.lost":
       "Der Prozess, in dem die Kreaturen laufen, endete, bevor er geantwortet hat. KohakuTerrarium startet ihn von selbst neu. Falls sich dann nichts geändert hat, versuche es noch einmal.",
     "machine.own.slow":

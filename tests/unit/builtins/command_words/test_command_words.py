@@ -34,6 +34,7 @@ SOURCES = [
     ROOT / "builtins/command_words/__init__.py",
     ROOT / "modules/subagent/side.py",
     ROOT / "terrarium/drive/words.py",
+    ROOT / "builtins/command_words/away.py",
     ROOT / "builtins/command_words/origins.py",
     ROOT / "builtins/command_words/outage.py",
     ROOT / "builtins/command_words/refused.py",

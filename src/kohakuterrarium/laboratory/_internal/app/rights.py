@@ -103,6 +103,7 @@ _TABLE: dict[str, dict[str, dict[str, Rule]]] = {
                 "release",
                 "files",
                 "spawn",
+                "allow_more",
                 "call_off",
                 "is_awaited",
                 "money",

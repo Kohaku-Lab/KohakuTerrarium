@@ -73,6 +73,7 @@ _UNANSWERED_STATUS = {
     unanswered.START_SLOW: 504,
     unanswered.ADD_SLOW: 504,
     unanswered.STARTING: 503,
+    unanswered.AWAY: 503,
 }
 
 _FILE_ERROR_STATUS = {

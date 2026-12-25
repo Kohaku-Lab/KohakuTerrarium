@@ -30,7 +30,8 @@ async def go_on_record(
 
     ``more`` is added to a budget that is used up: runs, tool calls or seconds. An end
     its creature proposed is turned down by it, and of a money limit that holds its
-    creature it allows as much again.
+    creature it allows as much again; an ``UnansweredError`` says that the machine with
+    that limit cannot be asked.
     """
     who = {"actor": actor, "is_privileged": is_privileged}
     view = await _view(service, drive_id, graph_id, who)

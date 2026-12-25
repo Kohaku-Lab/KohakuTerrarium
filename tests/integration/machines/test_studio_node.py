@@ -528,6 +528,7 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     spent = {"to": member, "word": "gone", "value": gone}
     assert await ask("group.money", **spent) is True
     assert await ask("group.money", **{**spent, "to": "nobody"}) is False
+    assert await ask("group.allow_more", to="nobody", held=member) is False
     near = {"machines": ["w2"], "creator": "lead", "has_team": False}
     await ask("group.kin", kin={member: near})
     assert kin_elsewhere(engine, member) == near
