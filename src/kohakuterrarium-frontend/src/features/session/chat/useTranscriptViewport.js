@@ -12,7 +12,8 @@
  * is the px of empty room under the last row while a window covers the end:
  * the end is that of the text, and a reader may scroll on into the room, which
  * following the tail then keeps. Above the end only the rows around the reader
- * are mounted (rowsAround); `atEnd` tells whether the last one is.
+ * are mounted (rowsAround); `atEnd` tells whether the last one is. `fewRows` is
+ * for one of many views on a page: it keeps few rows ready beyond what it shows.
  */
 
 import {
@@ -48,8 +49,15 @@ import {
   restorePrependAnchor,
   restoreReadingAnchor,
 } from "@/features/chat/transcript/readingAnchor"
+import {
+  keepPlace,
+  messageOf,
+  placeAt,
+  placeBefore,
+  placeReached,
+} from "@/features/session/chat/keptPlaces"
 import { createReaderGesture, isUpKey, isWriting } from "@/features/session/chat/readerGesture"
-import { createRowsAround, placeOf } from "@/features/session/chat/rowsAround"
+import { createRowsAround, idOf, placeOf } from "@/features/session/chat/rowsAround"
 import { smoothScroll } from "@/platform/device/motion"
 
 const NEAR_BOTTOM_PX = 80
@@ -58,6 +66,9 @@ const AT_END_PX = 2
 // Frames the end must hold still before the view counts as having reached it.
 const TAIL_STILL_FRAMES = 3
 const TAIL_MAX_FRAMES = 20
+// The same for a line that is put back after the page was loaded again.
+const PLACE_STILL_FRAMES = 10
+const PLACE_MAX_FRAMES = 120
 // Earlier messages load when this little is left above the view, in view heights and at least in px.
 const LOOKAHEAD_VIEWS = 2
 const LOOKAHEAD_MIN_PX = 800
@@ -69,10 +80,10 @@ const FIRST_ROWS = { unitBudget: 80, messageLimit: 12 }
 const SCROLL_ROWS = { unitBudget: 30, messageLimit: 4 }
 // Rows added at a time to a view at the end, while nothing else happens.
 const GROW_ROWS = 5
-// A computer that takes longer than this for them, twice, stops at `SLOW_ROWS`: the others are
-// mounted only when they are read.
+// A computer that takes longer than this for them, twice, stops at `FEW_ROWS`, as a view with
+// `fewRows` does: the others are mounted only when they are read.
 const GROW_MS = 25
-const SLOW_ROWS = { unitBudget: 250, messageLimit: 40 }
+const FEW_ROWS = { unitBudget: 250, messageLimit: 40 }
 const nextIdle = {
   run: (work) =>
     typeof requestIdleCallback === "function"
@@ -83,6 +94,8 @@ const nextIdle = {
 }
 // How often in a row an older page may be refused before a search for a message gives up.
 const READ_BACK_RETRIES = 3
+// So many messages may come while a page is loaded again without the reader losing their place.
+const MOST_NEW = 100
 
 export function useTranscriptViewport({
   chat,
@@ -90,6 +103,7 @@ export function useTranscriptViewport({
   instanceId,
   positions = new Map(),
   roomBelow = ref(0),
+  fewRows = false,
 }) {
   const viewportEl = ref(null)
   const isNearBottom = ref(true)
@@ -165,11 +179,11 @@ export function useTranscriptViewport({
     return !!el && shown && el.clientHeight > 0 && textEnd(el) < FILL_VIEWS * el.clientHeight
   }
 
-  const isSlow = () => kept.slowSteps > 1
+  const keepsFew = () => fewRows || kept.slowSteps > 1
   /** How many rows above a view at the end can be mounted ahead of the reader. */
   const canGrow = () => {
     const list = messages.value
-    const ahead = findRenderWindowStart(list, list.length, isSlow() ? SLOW_ROWS : {})
+    const ahead = findRenderWindowStart(list, list.length, keepsFew() ? FEW_ROWS : {})
     return Math.max(0, windowStart.value - ahead)
   }
 
@@ -248,7 +262,7 @@ export function useTranscriptViewport({
           state?.hasOlder &&
           !state.pending &&
           !state.hasNewer &&
-          !isSlow() &&
+          !keepsFew() &&
           (processing.value || chat._controllerForTab(tabKey.value)?.isCurrent()) &&
           !isTailRenderBudgetFull(messages.value)
         )
@@ -345,10 +359,14 @@ export function useTranscriptViewport({
     view: () => (shown && isHistoryMode.value ? viewportEl.value : null),
     end: textEnd,
     ahead: lookahead,
-    slow: isSlow,
+    slow: keepsFew,
     moved: remember,
     idle: nextIdle,
   })
+  watch(
+    () => messages.value.length,
+    (now, before) => now > before && around.arrived(),
+  )
 
   // The line at the top of the view while reading above the tail, kept for a width change to restore.
   let readingAnchor = null
@@ -478,6 +496,10 @@ export function useTranscriptViewport({
       if (shown && viewportEl.value === viewport) goToTail(viewport)
     })
   }
+  function cancelKeepEnd() {
+    if (resizeFrame !== null) cancelAnimationFrame(resizeFrame)
+    resizeFrame = null
+  }
   function observeSize(viewport) {
     sizeObserver?.disconnect()
     sizeObserver = null
@@ -517,8 +539,76 @@ export function useTranscriptViewport({
       : placeOf(el, readingAnchor) || placeOf(el, captureReadingAnchor(el))
     if (place) kept.places.set(key, place)
     else kept.places.delete(key)
+    const at = place ? around.indexOf(place.id) : -1
+    keepPlace(key, at < 0 ? null : placeAt(messages.value, at, place.offset, isWhole()))
     if (isNearBottom.value && !isHistoryMode.value) scrollPositions.delete(key)
     else scrollPositions.set(key, el.scrollTop)
+  }
+
+  const isWhole = () => !hasOlderHistory.value
+  async function returnOrFill() {
+    if (!(await returnToPlace())) historyExpander.startInitialFill()
+  }
+
+  // How often something other than the reload decided where the view goes.
+  let sent = 0
+  let returning = ""
+  /**
+   * Bring back the reader who was above the end when the page was loaded again,
+   * unless they or something else move the view first. False without such a place, or
+   * while the messages or the view are not there yet.
+   */
+  async function returnToPlace() {
+    const key = scrollKey()
+    const place = placeBefore(key)
+    const loaded = chat.historyPageByTab?.[tabKey.value]?.historyId
+    if (!place || !loaded || !viewportEl.value || !shown) return false
+    if (returning === key) return true
+    returning = key
+    const before = sent
+    // New messages may have come meanwhile; far more rows than that do not hold it either.
+    const enough = messages.value.length + 2 * place.behind + MOST_NEW
+    const row = await readBackTo(
+      () => messageOf(messages.value, place, isWhole()),
+      () => messages.value.length > enough,
+    )
+    const isMoved = () =>
+      disposed || scrollKey() !== key || !viewportEl.value || !shown || sent !== before
+    if (!row || isMoved() || !isNearBottom.value) {
+      if (returning === key) returning = ""
+      if (disposed || scrollKey() !== key) return true
+      placeReached(key)
+      if (!row && !isMoved() && isNearBottom.value) scrollToBottom()
+      return false
+    }
+    forceScrollOnNextUpdate.value = false
+    scrollScheduler.suppress()
+    cancelTailFrame()
+    cancelKeepEnd()
+    isNearBottom.value = false
+    around.stop()
+    const index = messages.value.indexOf(row)
+    around.showAround(index)
+    const here = { id: idOf(row), offset: place.offset }
+    const put = () => around.putBack(here)
+    await nextTick()
+    put()
+    await settleAt(here.id, put)
+    // Rows take their real height some frames after they are mounted.
+    for (let still = 0, at = null, frames = 0; still < PLACE_STILL_FRAMES; frames += 1) {
+      await new Promise((next) => requestAnimationFrame(next))
+      if (isMoved() || gesture.acting() || frames > PLACE_MAX_FRAMES) break
+      put()
+      const { scrollHeight } = viewportEl.value
+      still = scrollHeight === at ? still + 1 : 0
+      at = scrollHeight
+    }
+    if (returning === key) returning = ""
+    placeReached(key)
+    if (isMoved()) return true
+    updateNearBottom()
+    savePosition()
+    return true
   }
 
   /** Mount the rows a reader left this conversation at, or those of its end. */
@@ -609,6 +699,7 @@ export function useTranscriptViewport({
   const handlers = {
     onScroll() {
       const el = viewportEl.value
+      if (el && returning === scrollKey() && !isNearBottom.value && !gesture.acting()) return
       if (noticeUp(el) === "layout") {
         goToTail(el)
         return
@@ -674,6 +765,7 @@ export function useTranscriptViewport({
         if (viewportEl.value !== viewport) return
         forceScrollOnNextUpdate.value = !restorePosition()
         fillView()
+        returnToPlace()
       })
     },
   }
@@ -777,13 +869,14 @@ export function useTranscriptViewport({
     () => [scope.value, chat._instanceGeneration, chat.historyPageByTab?.[tabKey.value]?.historyId],
     () => {
       if (!chat.historyPageByTab?.[tabKey.value]?.historyId) historyExpander.cancelInitialFill()
-      else nextTick(() => historyExpander.startInitialFill())
+      else nextTick(returnOrFill)
     },
     { flush: "post" },
   )
 
   // After the user sends or asks for the latest: return to the tail and follow the reply.
   function followAfterSend() {
+    sent += 1
     isNearBottom.value = true
     leaveHistory()
     scrollScheduler.resume()
@@ -797,6 +890,7 @@ export function useTranscriptViewport({
   async function scrollToMessage(id, { block = "center", behavior = smoothScroll() } = {}) {
     const index = messages.value.findIndex((m) => m.id === id)
     if (index < 0) return
+    sent += 1
     scrollScheduler.suppress()
     cancelTailFrame()
     isNearBottom.value = false
@@ -815,14 +909,15 @@ export function useTranscriptViewport({
 
   /**
    * The row `find()` returns, reading older pages until there is one. Null when
-   * the conversation has none, or another one is shown meanwhile.
+   * the conversation has none, `enough()` of it was read, or another one is shown meanwhile.
    */
-  async function readBackTo(find) {
+  async function readBackTo(find, enough = () => false) {
     const context = scrollKey()
     let refused = 0
     for (;;) {
       const row = find()
-      if (row || !hasOlderHistory.value || refused > READ_BACK_RETRIES) return row || null
+      if (row || !hasOlderHistory.value || refused > READ_BACK_RETRIES || enough())
+        return row || null
       const tab = tabKey.value
       const page = await chat.prefetchOlderHistory(tab)
       if (disposed || scrollKey() !== context) return null
@@ -834,6 +929,7 @@ export function useTranscriptViewport({
 
   /** Show a conversation that was just opened at the row `find()` returns; null without one. */
   async function openAt(find) {
+    sent += 1
     // The column goes to where the reader was before.
     await nextTick()
     forceScrollOnNextUpdate.value = false
@@ -863,7 +959,7 @@ export function useTranscriptViewport({
       if (!viewportEl.value) return
       if (followingWhenHidden) scrollToBottom()
       else restorePosition()
-      historyExpander.startInitialFill()
+      returnOrFill()
     })
   })
   onBeforeUnmount(() => savePosition())
