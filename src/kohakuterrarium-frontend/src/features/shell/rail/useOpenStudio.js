@@ -43,12 +43,6 @@ export async function openWorkspace(target) {
   return useStudioWorkspace().openWorkspace(target)
 }
 
-/** The project folder and the name of a creature whose files are in `folder`; null for another place. */
-export function placeIn({ folder }) {
-  const [, workspace, name] = /^(.*?)[\\/]creatures[\\/]([^\\/]+)[\\/]?$/.exec(folder) || []
-  return workspace ? { workspace, name } : null
-}
-
 /** Show a creature in Studio; resolves to whether its `workspace` could be opened. */
 export async function openCreatureInStudio({ workspace, name }) {
   try {
