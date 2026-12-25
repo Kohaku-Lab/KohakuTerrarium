@@ -613,6 +613,9 @@ def _gives_a_copy_and_leaves(browser, server, mira: _Person, jo: _Person) -> Non
     The copy is ``jo``'s, who is told of it; the other browser of ``mira`` is asked for the password, and
     what she typed and did not send is not left in the first one.
     """
+    session = _running(mira)["pair"]["session_id"]
+    gamma = f"/api/sessions/{session}/creatures/gamma/chat"
+    mira.post(gamma, {"message": "say hello"})
     page, other = _page_of(browser, server, mira), _page_of(browser, server, mira)
     page.locator("[data-test=rail-nav-history]").click()
     row = page.locator(".history-row", has_text="pair")
@@ -637,11 +640,6 @@ def _gives_a_copy_and_leaves(browser, server, mira: _Person, jo: _Person) -> Non
     told.locator(".kt-conversation-user-bubble", has_text="mira").first.wait_for()
     told.context.close()
 
-    session = next(
-        row["session_id"]
-        for row in mira.get("/api/sessions/active")
-        if row["name"] == "pair"
-    )
     page.goto(f"{server.url}/?open=session/{session}")
     page.locator("textarea").first.fill("a secret plan")
     kept = "() => JSON.stringify(localStorage).includes('a secret plan')"
