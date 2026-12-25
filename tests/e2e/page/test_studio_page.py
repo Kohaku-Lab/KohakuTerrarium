@@ -43,7 +43,11 @@ TABLET = {
     "is_mobile": True,
 }
 # The buttons of Studio and its rail that a finger cannot hit 21 px from their middle.
-TOO_SMALL = """() => {
+# A stage comes in with a movement, which ends first.
+TOO_SMALL = """async () => {
+    const ends = (one) => one.effect.getComputedTiming().endTime !== Infinity
+    const moving = document.getAnimations().filter(ends)
+    await Promise.allSettled(moving.map((one) => one.finished))
     const own = "[data-test=studio-app] button, [data-test=studio-rail] button"
     const small = []
     for (const button of document.querySelectorAll(own)) {
@@ -70,12 +74,13 @@ def _read(file):
         return ""
 
 
-def _write_code(page, code: str) -> None:
-    """Replace what the code editor of the page holds."""
-    page.locator(".monaco-editor:visible").first.click(timeout=SHOWN)
-    page.keyboard.press("ControlOrMeta+A")
-    page.keyboard.press("Delete")
-    page.keyboard.insert_text(code)
+def _write_line(page, old: str, new: str) -> None:
+    """Write ``new`` in place of the line of the code editor that has ``old``."""
+    editor = page.locator(".monaco-editor:visible").first
+    editor.locator(".view-line", has_text=old).click(timeout=SHOWN)
+    page.keyboard.press("ControlOrMeta+L")
+    # The editor begins the line after it by itself.
+    page.keyboard.insert_text(f"{new}\n")
 
 
 def test_a_creature_of_a_package_is_changed_in_a_copy(tmp_path, browser):
@@ -245,13 +250,9 @@ def test_an_own_creature_goes_to_another_computer(tmp_path, browser):
         code = page.locator(".monaco-editor:visible").first
         code.get_by_text("ToolResult").first.wait_for(timeout=SHOWN)
         own = tmp_path / "home" / "kt" / "project" / "creatures" / "店員" / "tools"
-        written = _read(own / "reserve.py")
-        line = next(one for one in written.splitlines() if "return ToolResult(" in one)
 
         def answer_with(value: str) -> None:
-            _write_code(
-                page, written.replace(line.strip(), f"return ToolResult({value})")
-            )
+            _write_line(page, "ToolResult(", f"        return ToolResult({value})")
             click("design-code-save")
             wait_until_sync(
                 lambda: value in _read(own / "reserve.py"),

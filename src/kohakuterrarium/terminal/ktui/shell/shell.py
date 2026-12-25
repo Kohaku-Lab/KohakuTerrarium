@@ -19,7 +19,7 @@ from typing import Any
 from urllib.parse import quote
 
 from kohakutui import App, Event
-from kohakutui.ui import Button, Card, Component, Composer, Node
+from kohakutui.ui import Button, Card, Component, Composer, Node, Stack
 
 from kohakuterrarium.builtins.command_words.turn_error import ASK_AGAIN, said_reason
 from kohakuterrarium.terminal.ktui.remote.absence import absence_of
@@ -197,6 +197,7 @@ class KtuiShell(ShellInput):
         self.history: PromptHistory | None = None
         self.composer: Node | None = None
         self.active: Node | None = None
+        self._under_input: Node | None = None
         self._shown: tuple[str, ...] = ()
         self._active: list[str] = []
         self._tasks: set[asyncio.Task] = set()
@@ -542,6 +543,7 @@ class KtuiShell(ShellInput):
                 modes=_modes(),
             )
         )
+        self._under_input = app.bottom.add(Stack())
         self.keys.build()
         self.chrome.build()
         self.refresh()
@@ -850,8 +852,8 @@ class KtuiShell(ShellInput):
         self._active = active
         hint = say("  ←→ choose · enter opens · ↑ back to the input")
         if segments and self.active is None:
-            self.active = self.app.bottom.add(
-                Button(segments=segments, focused_hint=hint), index=2
+            self.active = self._under_input.add(
+                Button(segments=segments, focused_hint=hint)
             )
             hidden = self.chrome.page != "chat" or self.palette.is_open
             self.active.update(hidden=hidden)

@@ -54,8 +54,9 @@ export function withoutIts(before, its, now) {
     .forEach((line, at) => {
       // What stands in the place of a line of the keeper's goes with it.
       const instead = at > 0 && back.gone.has(at - 1) && since.gone.has(at - 1)
-      if (!instead) kept.push(...since.added(at))
+      // What comes back stands where it stood: next to the line before it.
       kept.push(...back.added(at))
+      if (!instead) kept.push(...since.added(at))
       if (line !== null && !back.gone.has(at) && !since.gone.has(at)) kept.push(line)
     })
   return kept.join("\n")

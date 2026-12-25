@@ -1,5 +1,6 @@
 """What the loaded trial of a creature says of its parts, and one call of a tool of it."""
 
+import asyncio
 import time
 from typing import Any
 
@@ -12,6 +13,8 @@ from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.llm.room import room_of
 from kohakuterrarium.studio.catalog.plugin_steps import steps_of
 from kohakuterrarium.studio.editors.tool_params import schema_to_rows
+from kohakuterrarium.studio.raising.facts.left_out import mistake_of
+from kohakuterrarium.studio.raising.part.reading import part_of
 from kohakuterrarium.studio.raising.sessions import TRIAL, Raising
 
 
@@ -90,6 +93,9 @@ async def use_tool(
     try:
         job = await executor.submit(name, args, is_direct=True, by_user=True)
     except ValueError as exc:
+        part = await asyncio.to_thread(part_of, raising, "tool", name, creature)
+        if (mistake := await asyncio.to_thread(mistake_of, part)) is not None:
+            return _answer(error=mistake.text, line=mistake.line)
         names = filter(executor.get_tool, visible_schema_tokens(trial.agent))
         known = ", ".join(sorted(names))
         raise InvalidRequestError(f"{exc} It has: {known or 'none'}") from exc

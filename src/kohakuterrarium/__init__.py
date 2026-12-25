@@ -65,7 +65,15 @@ class _FormerPlaces:
         return importlib.import_module(former).find_spec(name)
 
 
-sys.meta_path.insert(sys.meta_path.index(PathFinder), _FormerPlaces)
+def _place_of_paths() -> int:
+    """Where the finder of folders stands; an app may have put its own kind there."""
+    for place, finder in enumerate(sys.meta_path):
+        if isinstance(finder, type) and issubclass(finder, PathFinder):
+            return place
+    return len(sys.meta_path)
+
+
+sys.meta_path.insert(_place_of_paths(), _FormerPlaces)
 
 _EXPORTS = {
     "Activity": "kohakuterrarium.core.turn",

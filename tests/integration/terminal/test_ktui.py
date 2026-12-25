@@ -1235,6 +1235,8 @@ async def _invite_an_outside_agent(shell: KtuiShell, app: App, url: str) -> None
     """
     screen = lambda: "\n".join(app.screen())  # noqa: E731
     app.inject({"key": "i"})
+    await _until(lambda: "Come into this session" in screen(), "the ways to connect")
+    app.inject({"key": "down"}, {"key": "enter"})
     await _until(lambda: "Privileged" in screen(), "the two kinds")
     app.inject({"key": "down"}, {"key": "enter"})
     await _until(lambda: "kt-link join" in screen(), "the line to give away")
@@ -2619,7 +2621,9 @@ class TestKtuiWorkflow:
             await says("x remove   e edit", "# review")
             app.inject({"key": "e"})
             await says("Channel #review", "Members")
-            app.inject(*({"key": k} for k in ("tab", "right", "tab", "enter")))
+            # after the members: when a message is read, in five fields
+            to_save = ["tab"] * 6
+            app.inject(*({"key": k} for k in ("tab", "right", *to_save, "enter")))
             await says("#review is changed")
             assert graph.channels["review"].closed
             app.inject({"key": "u"})

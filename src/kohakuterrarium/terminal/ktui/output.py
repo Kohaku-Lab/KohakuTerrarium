@@ -338,6 +338,8 @@ class KtuiOutput(BaseOutputModule):
         for method, args in new:
             view.render(method, *args)
         view.usage = recorded.usage
+        if recorded.more or view.more != MORE_BESIDE:
+            view.more = recorded.more
         self._count_unshown()
         self._keep_children(before)
         self._ended_meanwhile(recorded.calls)

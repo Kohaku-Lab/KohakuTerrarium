@@ -20,8 +20,8 @@ raising/
 ├── ops.py           the node operations the API calls
 ├── facts/           what can be told of it: every trial with its cost (trials), what the
 │                    loaded one reads each time, what a tool of it takes and one call of it
-│                    (trial), its skills, and what a team is for, who is in it and how
-│                    they talk (team)
+│                    (trial), why a tool of it cannot be loaded (left_out), its skills, and
+│                    what a team is for, who is in it and how they talk (team)
 ├── part/            one tool, sub-agent, plugin or skill of it: where it is from, what it
 │                    says of itself and who has it (entry, reading), changing it (writing)
 └── keeper/          desk (what its tools do), tools, offers (what a creature can be given),
