@@ -497,7 +497,7 @@ and if that is none of the six, the language of the region; else it is English.
 | `/fork [event_id] [--name name]` | | Copy the session into a new `.kohakutr` file. The current one does not change. |
 | `/btw <question>` | | Ask a side question with the context of the conversation. Neither question nor answer enters it. |
 | `/btw --continue\|--open\|--stop <job_id>` | | Go on with a side question (`--continue <job_id> <question>`), show it again, or stop it. |
-| `/memory [name]` | `/scratchpad`, `/pad` | Show or change the memory: `set <name> <text>`, `share <name>`, `keep <name>`, `delete <name>`, `clear`, `from <project>` (the notes of a project whose folder was renamed). |
+| `/memory [name]` | `/scratchpad`, `/pad` | Show or change the memory: `set <name> <text>`, `share <name>`, `keep <name>`, `delete <name>`, `before <name>` (what it said before), `back <name> [number]` (save such a text, or a deleted note, again), `clear`, `from <project>` (the notes of a project whose folder was renamed). |
 | `/plugin [list\|enable\|disable\|toggle] [name]` | `/plugins` | List plugins or switch them. |
 | `/module [list\|enable\|disable\|set\|edit\|reset] [name]` | `/modules`, `/mod` | Plugins and tools with their options: list, switch, change. |
 | `/tool_options [tool] [option=value]` | `/tool-options`, `/tooloptions` | Show or change the options of tools the provider runs, for this session. `--reset` clears them. |

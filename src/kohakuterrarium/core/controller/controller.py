@@ -17,7 +17,11 @@ from kohakuterrarium.commands.read import (
     ReadCommand,
     WaitCommand,
 )
-from kohakuterrarium.core.compact.window import note_request, record_prompt_usage
+from kohakuterrarium.core.compact.window import (
+    note_request,
+    record_prompt_usage,
+    sent_tokens,
+)
 from kohakuterrarium.core.controller.metrics import time_llm_call
 from kohakuterrarium.core.controller.drafts import CallReports
 from kohakuterrarium.core.controller.recovery import chat_with_recovery
@@ -233,6 +237,8 @@ class Controller:
         self._sent_tools: list[ToolSchema] = []
         # Makes that request anew, for a model that refused a recording in it.
         self._remake: Callable[[], Awaitable[list[dict[str, Any]]]] | None = None
+        # The estimated size of the last request to a model whose server told its context.
+        self.sent_tokens = 0
         self._measured_prompt: Any = None
         # Capture the Message returned by append, not a later conversation tail.
         self._completed_assistant_message = None
@@ -750,6 +756,7 @@ class Controller:
         self._remake = partial(self._request, injected, tool_schemas)
         messages = await self._remake()
 
+        self.sent_tokens = sent_tokens(self.llm, messages, tool_schemas)
         logger.info("Generating response...")
         self._last_usage = {}
 

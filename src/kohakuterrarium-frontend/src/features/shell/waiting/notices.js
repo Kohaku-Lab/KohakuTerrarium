@@ -6,14 +6,14 @@ import { raiseAttention } from "@/features/attention/store/attention"
 import { useAttentionPrefs } from "@/features/attention/store/attentionPrefs"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { promptSummary } from "@/features/shell/waiting/approval"
+import { askedId } from "@/features/shell/waiting/model"
 import { useWaiting } from "@/features/shell/waiting/useWaiting"
 import { useSymbiontsStore } from "@/features/symbionts/store/symbionts"
 import { hasDesktopHost } from "@/platform/desktop/hostBridge"
 
-// While the page is hidden nobody else reads the list.
+// While the page is hidden nobody else reads the list, which its title, its icon, the tray
+// and the notifications go by.
 export const LOOK_MS = 30000
-
-const idOf = (item) => (item.message ? item.key : item.asked?.id)
 
 export function useWaitingNotices() {
   const conversations = useConversationsStore()
@@ -25,11 +25,6 @@ export function useWaitingNotices() {
   // The list of the agents outside comes by itself: the servers it has come from.
   const listed = new Set()
 
-  function targetOf({ sessionId, who }) {
-    const session = waiting.sessionName(sessionId)
-    return session && session !== who ? `${session} · ${who}` : who
-  }
-
   function notice() {
     if (!conversations.asked) return
     const host = conversations._hostScope
@@ -37,7 +32,7 @@ export function useWaitingNotices() {
     if (first) known.set(host, new Set())
     const seen = known.get(host)
     for (const item of waiting.all.value) {
-      const id = idOf(item)
+      const id = askedId(item)
       if (!id || seen.has(id)) continue
       seen.add(id)
       if ((item.symbiont ? !listed.has(host) : first) || item.scope) continue
@@ -45,10 +40,10 @@ export function useWaitingNotices() {
         kind: "waiting-input",
         scope: item.sessionId,
         tab: item.who,
-        target: targetOf(item),
+        target: waiting.whereAsked(item),
         eventId: id,
         summary: item.message ? promptSummary(item.message) : item.asked.text,
-        open: () => waiting.show(item),
+        open: () => waiting.openQuestion(id, item.sessionId),
       })
     }
     if (symbionts.loaded) listed.add(host)
@@ -59,8 +54,9 @@ export function useWaitingNotices() {
   })
 
   const timer = setInterval(() => {
-    const told = state.notifyWaiting && (state.systemNotifications || hasDesktopHost())
-    if (!document.hidden || !told) return
+    const told = state.notifyWaiting && state.systemNotifications
+    const shown = told || state.dynamicTitle || state.faviconBadge || hasDesktopHost()
+    if (!document.hidden || !shown) return
     void conversations.fetchAll()
     void symbionts.load()
   }, LOOK_MS)

@@ -25,7 +25,7 @@ from kohakuterrarium.llm.base import (
     added_schemas,
 )
 from kohakuterrarium.llm.client_slot import ClientSlot, SdkClientMixin
-from kohakuterrarium.llm.endpoint import is_near
+from kohakuterrarium.llm.endpoint import is_near, near_patience
 from kohakuterrarium.llm.media.artifacts import resolve_message_image_urls
 from kohakuterrarium.llm.media.played import PLAYED, SOUND, only_kinds
 from kohakuterrarium.llm.openai.helpers import (
@@ -59,7 +59,7 @@ from kohakuterrarium.llm.openai.thinking import (
     restore_thinking,
 )
 from kohakuterrarium.llm.openai.tool_calls import ToolCallAccumulator
-from kohakuterrarium.llm.served import Served, ask_server
+from kohakuterrarium.llm.served import Served
 from kohakuterrarium.llm.stream.replay import ReplayFilter
 from kohakuterrarium.llm.stream.tool_progress import ToolCallProgress
 from kohakuterrarium.llm.stream.segments import TurnSegmentsBuilder
@@ -94,10 +94,6 @@ logger = get_logger(__name__)
 # Canonical endpoints used by built-in profiles.
 OPENAI_BASE_URL = "https://api.openai.com/v1"
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
-
-# Seconds without a word from a server on this network, and to reach it.
-NEAR_PATIENCE_S = 3600.0
-NEAR_CONNECT_S = 30.0
 
 
 class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
@@ -228,7 +224,7 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
         """
         if self._websocket_mode or not is_near(self.base_url):
             return self._timeout
-        return Timeout(max(self._timeout, NEAR_PATIENCE_S), connect=NEAR_CONNECT_S)
+        return near_patience(Timeout, self._timeout)
 
     def prepare_client(self) -> None:
         """Also import the part of the SDK that the first request goes through."""
@@ -408,14 +404,11 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
         return {"prompt_cache_key": self.prompt_cache_key}
 
     async def learn_room(self) -> Served | None:
-        if self._websocket_mode or not is_near(self.base_url):
+        if self._websocket_mode:
             return None
-        model = self.config.model
-        served = await ask_server(self.base_url, model, self._api_key or "", load=True)
-        if served is not None:
-            self.told_window, self.told_takes = served.room, served.takes
-            if not served.calls_tools:
-                manners_of(self.base_url, model).traits.add(CALLS_IN_TEXT)
+        served = await self._ask_room(self.base_url, self._api_key or "")
+        if served is not None and not served.calls_tools:
+            manners_of(self.base_url, self.config.model).traits.add(CALLS_IN_TEXT)
         return served
 
     @property

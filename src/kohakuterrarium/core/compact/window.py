@@ -10,7 +10,8 @@ from kohakuterrarium.core.conversation.elide import (
 )
 from kohakuterrarium.core.conversation.locator import is_summary_message
 from kohakuterrarium.core.conversation.text_size import closer_tokens
-from kohakuterrarium.llm.media.played import played_tokens
+from kohakuterrarium.llm.base import ToolSchema
+from kohakuterrarium.llm.media.played import PLAYED, played_tokens
 from kohakuterrarium.llm.message import ImagePart
 from kohakuterrarium.llm.room import PICTURE_TOKENS, room_of
 from kohakuterrarium.llm.senses import Senses, senses_of
@@ -130,6 +131,29 @@ def mandatory_tokens(host: Any) -> int:
     if newest is not None:
         kept.append(messages[newest])
     return estimate_messages_tokens(kept) + _pinned_tokens(host)
+
+
+def sent_tokens(
+    llm: Any, messages: list[dict[str, Any]], tools: list[ToolSchema]
+) -> int:
+    """About how large the request with ``messages`` and ``tools`` is.
+
+    0 when the service of ``llm`` never told how much context the model has.
+    """
+    if not getattr(llm, "told_window", 0):
+        return 0
+    size = sum(closer_tokens(json.dumps(tool.to_api_format())) for tool in tools)
+    for message in messages:
+        content = message.get("content") or ""
+        for part in [content] if isinstance(content, str) else content:
+            words = part if isinstance(part, str) else part.get("text")
+            if words is None:
+                size += played_tokens([part], PLAYED) or PICTURE_TOKENS
+            else:
+                size += closer_tokens(words)
+        if calls := message.get("tool_calls"):
+            size += closer_tokens(json.dumps(calls, default=str))
+    return int(size)
 
 
 async def request_again(host: Any) -> list[dict[str, Any]]:
