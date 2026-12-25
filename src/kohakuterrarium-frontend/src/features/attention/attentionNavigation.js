@@ -68,5 +68,5 @@ export function whoAsks({ scope, tab }) {
   // shapes whose ``creatures`` normalizes to [] — a known creature can be
   // missing from the record at any moment. The edge's ``tab`` IS the
   // creature's WS source name, so it is a safe label fallback.
-  return creature?.name || tab || ""
+  return useSessionNames().creatureIn(scope, creature?.name || tab || "")
 }

@@ -149,7 +149,8 @@ class Creature:
     parent_creature_id: str | None = None
     # Whether its creator still waits for its first answer; None before a task of it.
     owes_answer: bool | None = None
-    # Its creator was told that its turns fail, and none has ended well since.
+    # Its creator was told that its turns fail or that a restart cut its first task off,
+    # and none has ended well since.
     failure_told: bool = False
     # How many creators were above it when it was made, a privileged one counting
     # as none, and its spawn limits; read both through ``spawn/budget.py``.
@@ -290,6 +291,16 @@ class Creature:
             self._turn_observer.recall_failure(began, ended, service_failed)
         if self.on_turn is not None:
             self.on_turn(self, False)
+
+    def recall_first_task(self, record: dict[str, Any]) -> None:
+        """Know from its run ``record`` whether it still owes its creator an answer."""
+        self.owes_answer = record.get("owes_answer")
+        self.failure_told = bool(record.get("failure_told"))
+
+    @property
+    def goes_on(self) -> bool:
+        """Whether it was told to go on with what a restart cut off."""
+        return self._going_on is not None
 
     def go_on(self, unless: Callable[[], Awaitable[bool]] | None = None) -> bool:
         """Have it go on with what was cut off; whether there was something.

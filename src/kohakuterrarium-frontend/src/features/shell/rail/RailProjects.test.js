@@ -165,6 +165,20 @@ describe("RailProjects: list", () => {
     w.unmount()
   })
 
+  it("says that it loads, and that it could not, with a way to try again", async () => {
+    api.projects.list.mockRejectedValueOnce(new Error("no answer"))
+    const w = mountRail()
+    expect(w.find('[data-test="loading-line"]').text()).toBe("common.loading")
+    await flushPromises()
+    expect(w.find('[data-test="loading-line"]').exists()).toBe(false)
+    expect(w.find('[data-test="projects-error"]').text()).toContain("no answer")
+    await w.find('[data-test="projects-error"] button').trigger("click")
+    await flushPromises()
+    expect(w.find('[data-test="projects-error"]').exists()).toBe(false)
+    expect(projectRow(w, "busy").exists()).toBe(true)
+    w.unmount()
+  })
+
   it("leaves out the No project row when no session is unassigned, and shows a hint with Add folder when empty", async () => {
     server = { projects: [], unassigned: { session_count: 0, running_count: 0, last_active: null } }
     const w = mountRail()

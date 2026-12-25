@@ -10,8 +10,6 @@ function renderer(message, context) {
     {
       class: "rendered-message",
       "data-id": message.id,
-      "data-index": context.index,
-      "data-absolute-index": context.absoluteIndex,
       "data-previous": context.previousMessage?.id || "",
       "data-first": String(context.isFirst),
       "data-last-assistant": String(context.isLastAssistant),
@@ -162,15 +160,11 @@ describe("ChatTranscriptSection", () => {
 
     expect(rendered.map((node) => node.text())).toEqual(["five", "six"])
     expect(rendered[0].attributes()).toMatchObject({
-      "data-index": "0",
-      "data-absolute-index": "5",
       "data-previous": "m4",
       "data-first": "false",
       "data-last-assistant": "false",
     })
     expect(rendered[1].attributes()).toMatchObject({
-      "data-index": "1",
-      "data-absolute-index": "6",
       "data-previous": "m5",
       "data-last-assistant": "true",
     })
