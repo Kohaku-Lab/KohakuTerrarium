@@ -92,7 +92,6 @@ class TestApply:
         agent = _make_agent(manager=mgr, store=store)
         opts = PluginOptions(agent)
         opts.apply()
-        # Entry silently dropped — no crash.
         assert opts.list() == {}
 
     def test_valueerror_during_apply_skipped(self):
@@ -142,3 +141,18 @@ def test_partial_runtime_overrides_preserve_constructor_options_across_resume():
         "hard": 400
     }
     assert restored.get("budget")["tool_call_budget"] == {"hard": 50}
+
+
+def test_options_of_a_plugin_that_is_not_there_wait_for_it():
+    """Opening a session while a package is not installed lost what was set for it."""
+    store = _FakeStore()
+    key = f"alice:{PLUGIN_OPTIONS_STATE_SUFFIX}"
+    store.state[key] = {"tide": {"height": 3}, "budget": {"max_turns": 5}}
+    without = PluginOptions(_make_agent(manager=_FakeManager(), store=store))
+    without.apply()
+    without.set("budget", {"max_turns": 6})
+    assert without.list() == {"budget": {"max_turns": 6}}
+    manager = _FakeManager({"tide", "budget"})
+    again = PluginOptions(_make_agent(manager=manager, store=store))
+    again.apply()
+    assert again.list() == {"tide": {"height": 3}, "budget": {"max_turns": 6}}

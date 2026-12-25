@@ -57,10 +57,13 @@ class TeamThen:
             meta["channel_renames"] = [one for one in renames if one["new"] in there]
 
 
-def team_then(source: Any, moment: float, who: str = "") -> TeamThen:
+def team_then(
+    source: Any, moment: float, who: str = "", at_event_id: int | None = None
+) -> TeamThen:
     """The team that the session ``source`` had at ``moment`` (blocking).
 
     Where it was several teams that became one later, it is that of ``who``.
+    ``at_event_id`` says which of the changes in that very moment came before it.
     """
     present = source.meta.get(MANIFEST_KEY)
     present = dict(present) if isinstance(present, Mapping) else None
@@ -80,7 +83,10 @@ def team_then(source: Any, moment: float, who: str = "") -> TeamThen:
     head = steps[0][1]["before"][0]["head"]
     undone = 0
     for _key, step in steps:
-        if step["ts"] <= moment:
+        if step["ts"] < moment or (
+            step["ts"] == moment
+            and (at_event_id is None or step.get("event", 0) < at_event_id)
+        ):
             break
         undone += 1
         if (after := graphs.pop(step["graph"], None)) is None:

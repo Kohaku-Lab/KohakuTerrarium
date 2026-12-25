@@ -194,9 +194,13 @@ def off_part(plugin: str, agent: str) -> Part:
     return Part(GUARD_OFF, plugin, "", form_of(GUARD_OFF, plugin, agent))
 
 
-def wider_part(plugin: str, values: Any, shown: str = "") -> Part:
-    """That the options ``values`` have such a plugin let more through."""
-    return Part(GUARD_OPTIONS, plugin, shown, form_of(GUARD_OPTIONS, plugin, values))
+def wider_part(plugin: str, agent: str, values: Any, shown: str = "") -> Part:
+    """That the options ``values`` have such a plugin of ``agent`` let more through.
+
+    Without an ``agent`` it is that of any, as an earlier KT sealed it.
+    """
+    form = form_of(GUARD_OPTIONS, plugin, *([agent] if agent else []), values)
+    return Part(GUARD_OPTIONS, plugin, shown, form)
 
 
 def allowed_part(tool: str) -> Part:

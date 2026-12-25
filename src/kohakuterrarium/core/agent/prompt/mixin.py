@@ -386,6 +386,17 @@ class AgentPromptMixin:
             return self._live_schemas()
         return self._sent_schemas[1]
 
+    def go_on_from(self, other: "AgentPromptMixin") -> None:
+        """Send what ``other`` sends while the conversation is a copy of its own.
+
+        The provider's cache of that conversation is as warm as it is for ``other``.
+        """
+        record = self._sent_prompt(self._system_message())
+        if record is None or other._sent_schemas[0] != record.id:
+            return
+        self._sent_schemas = other._sent_schemas
+        self._asked = other._asked
+
     def was_offered(self, name: str) -> bool:
         """Whether the model has a schema of the tool ``name``, callable or not."""
         record = self._sent_prompt(self._system_message())

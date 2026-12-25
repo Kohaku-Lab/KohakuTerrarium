@@ -25,6 +25,7 @@ from kohakuterrarium.llm.message import TextPart
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.typed_inputs import left_waiting
 from kohakuterrarium.terrarium.creature import kept_inputs
+from kohakuterrarium.studio.lessons.kept import choose_way
 from kohakuterrarium.studio.setup import state
 from kohakuterrarium.studio.setup.detect.source import Source
 from kohakuterrarium.studio.setup.flow import SetupFlow
@@ -110,7 +111,7 @@ def store(tmp_path):
 
 async def _on_disk(store):
     """The messages of the creature in its session file."""
-    await asyncio.gather(*kept_inputs._running)
+    await asyncio.gather(*(kept_inputs._running & asyncio.all_tasks()))
     return {one["id"]: one["content"] for one in left_waiting(store, "c")}
 
 
@@ -132,6 +133,7 @@ def view(monkeypatch):
         return shown
 
     monkeypatch.setattr(SetupFlow, "view", look)
+    choose_way("creature")
     return shown
 
 

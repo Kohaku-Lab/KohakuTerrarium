@@ -34,6 +34,14 @@ class BranchIndex:
             self._upper_turn.clear()
             self._unread.clear()
 
+    def forget(self, agent: str) -> None:
+        """Drop the maxima of one agent, whose rows are others now."""
+        with self._lock:
+            self._generation += 1
+            self._agents.pop(agent, None)
+            self._upper_turn.pop(agent, None)
+            self._unread.pop(agent, None)
+
     def upper_turn(self, agent: str) -> int | None:
         """Return the last occupied turn when a complete bound is available."""
         with self._lock:

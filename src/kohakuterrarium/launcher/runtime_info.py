@@ -12,7 +12,11 @@ from kohakuterrarium.launcher.tree_ops import (
     read_manifest,
     runs_here,
 )
-from kohakuterrarium.launcher.update_runner import bundled_version, package_release
+from kohakuterrarium.launcher.update_runner import (
+    bundled_version,
+    comes_unasked,
+    package_release,
+)
 from kohakuterrarium.launcher.versions import is_newer
 
 
@@ -81,8 +85,8 @@ def describe() -> dict[str, Any]:
         "bundled_newer": shipped is not None
         and (
             active is None
-            or is_newer(shipped, active.version)
             or not runs_here(version_dir(active.version))
+            or (is_newer(shipped, active.version) and comes_unasked(shipped))
         ),
         "runtime_dir": str(runtime_dir()),
         "package": None,

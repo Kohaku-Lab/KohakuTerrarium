@@ -5,6 +5,7 @@
 
 import { computed } from "vue"
 
+import { bendAround } from "@/features/graph/model/layout/route/floating"
 import { needsWay, shapeOf } from "@/features/graph/model/layout/route/lines"
 import {
   directionOf,
@@ -89,12 +90,15 @@ export function useLines({ view, drawing, closed, boxes, heldId, routes, chosen 
   /** Whether the text of `e` stands on its line; lines that run together share one. */
   const isLabelled = (e) => !ways.value.size || labels.value.has(e.id) || settled.labels.has(e.id)
 
+  const others = (e) =>
+    [...boxes.value].filter(([id]) => id !== e.source && id !== e.target).map(([, box]) => box)
+
   /** What a line `e` of `lines` is drawn with (see `edgeElement`). */
   function drawnBy(e) {
     const [source, target] = e.ends ? e.ends.map((end) => end.id) : [e.source, e.target]
-    const points =
-      ways.value.get(e.id) ||
-      (e.ends ? null : orthogonalRoute(boxes.value.get(source), boxes.value.get(target)))
+    const [a, b] = [boxes.value.get(source), boxes.value.get(target)]
+    if (e.bud) return { source, target, bend: bendAround(a, b, others(e)) }
+    const points = ways.value.get(e.id) || (e.ends ? null : orthogonalRoute(a, b))
     return {
       source,
       target,

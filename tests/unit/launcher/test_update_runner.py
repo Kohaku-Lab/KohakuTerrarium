@@ -137,6 +137,42 @@ def test_a_shell_replaces_only_an_older_active_release(ship, active, adopted):
         assert settings.load().runtime.active_version == shipped
 
 
+@pytest.mark.parametrize(
+    ("shipped", "pinned", "after"),
+    [
+        ("2.1.0", None, "2.0.0"),
+        ("2.1.1", None, "2.1.1"),
+        ("2.1.1", "2.0.0", "2.0.0"),
+        ("2.1.0", "2.1.0", "2.1.0"),
+    ],
+    ids=["left", "newer-than-left", "newer-than-pinned", "left-but-pinned"],
+)
+def test_going_back_lasts_until_something_newer_or_pinned_is_shipped(
+    ship, shipped, pinned, after
+):
+    _activate("2.0.0")
+    _activate("2.1.0")
+    assert update_runner.rollback().version == "2.0.0"
+    settings.save(settings.AppSettings(pinned_version=pinned))
+    ship(shipped)
+    for _ in range(2):
+        assert update_runner.adopt_newer_bundle().ok
+        assert _active() == after
+
+
+def test_the_release_one_left_comes_from_the_feed_only_when_asked_for(feed):
+    _activate("2.0.0")
+    _activate("2.1.0")
+    update_runner.rollback()
+    automatic = settings.UpdateConfig(mode="auto-on-launch")
+    settings.save(settings.AppSettings(update=automatic))
+    feed("2.1.0")
+    assert update_runner.maybe_update().ok
+    assert _active() == "2.0.0"
+    assert update_runner.run_update().ok
+    assert _active() == "2.1.0"
+
+
 def test_nothing_is_adopted_without_a_shipped_or_an_active_release(cfg_home, ship):
     assert update_runner.adopt_newer_bundle().skipped_reason == "nothing-to-adopt"
     ship("2.2.1")

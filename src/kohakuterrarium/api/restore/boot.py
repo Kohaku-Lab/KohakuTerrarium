@@ -8,8 +8,8 @@ A node process brings its sessions back itself; here it is only asked how that w
 """
 
 import asyncio
-from collections.abc import Callable, Collection, Iterator
-from contextlib import ExitStack, contextmanager
+from collections.abc import AsyncIterator, Callable, Collection, Iterator
+from contextlib import ExitStack, asynccontextmanager, contextmanager
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -36,6 +36,8 @@ from kohakuterrarium.api.auth.accounts.models import User
 from kohakuterrarium.api.auth.accounts.users import get_user_by_id
 from kohakuterrarium.api.restore.setting import auto_resume_enabled
 from kohakuterrarium.api.routes.persistence.resume.absent import bring_back
+from kohakuterrarium.session.machines.holder import TEAM_KEY
+from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.studio.identity.node_settings import runs_separate
 from kohakuterrarium.studio.node.sessions.here import ask_here
 from kohakuterrarium.studio.persistence.resume.folders import saved_folders
@@ -133,6 +135,38 @@ def _gathering(app: Any) -> Iterator[Callable[[str], Any]]:
         yield resolve
 
 
+@asynccontextmanager
+async def _shown_whole(
+    resolve: Callable[[str], Any], rows: list[dict] | None = None
+) -> AsyncIterator[None]:
+    """Until its team is known, list no session that is a part of one.
+
+    ``rows`` are those that come back, without them all.
+    """
+    with ExitStack() as held:
+        try:
+            for row in await asyncio.to_thread(_parts_of_teams, rows):
+                service = await asyncio.to_thread(resolve, row.get("session_dir") or "")
+                if service is not None:
+                    graphs = {str(row.get("session_id") or "")}
+                    held.enter_context(record_of(service).assembles(graphs))
+        except Exception:  # noqa: BLE001 - only the list shows more rows then
+            logger.exception("the teams that come back are not known")
+        yield
+
+
+def _parts_of_teams(rows: list[dict] | None) -> list[dict]:
+    parts = []
+    for row in live_sessions().rows() if rows is None else rows:
+        try:
+            meta = read_session_meta(row["path"])
+        except (OSError, ValueError):
+            continue  # Whoever restores it says why.
+        if len(meta.get(TEAM_KEY) or ()) > 1:
+            parts.append(row)
+    return parts
+
+
 def folder_refusal(app: Any, session_dir: str, target: Path) -> str:
     """Why the session of a limited account may not come back in its saved folders."""
     auth = getattr(app.state, "auth_config", None)
@@ -176,6 +210,7 @@ async def _rejoin_teams(resolve: Callable[[str], Any], restored: list[dict]) -> 
         service = await asyncio.to_thread(resolve, session_dir)
         if service is not None:
             await bring_back(service, path)
+            record_of(service).assembling.discard(str(row.get("session_id") or ""))
 
 
 def _user_of(session_dir: str | Path) -> User | None:
@@ -189,19 +224,20 @@ def _user_of(session_dir: str | Path) -> User | None:
 async def restore_on_boot(app: Any) -> list[dict]:
     """Restore every live-session row an earlier boot left; outcomes go on ``app.state``."""
     with _gathering(app) as resolve:
-        try:
-            if runs_separate():
-                outcomes = await _brought_back(resolve)
-            else:
-                outcomes = await restore_live_sessions(
-                    resolve, partial(folder_refusal, app)
-                )
-        except Exception:  # noqa: BLE001 - boot restore must never take the server down
-            logger.exception("boot session restore failed")
-            outcomes = []
-        app.state.restore_outcomes = outcomes
-        restored = [o for o in outcomes if o.get("status") == "restored"]
-        await _rejoin_teams(resolve, restored)
+        async with _shown_whole(resolve):
+            try:
+                if runs_separate():
+                    outcomes = await _brought_back(resolve)
+                else:
+                    outcomes = await restore_live_sessions(
+                        resolve, partial(folder_refusal, app)
+                    )
+            except Exception:  # noqa: BLE001 - the server starts all the same
+                logger.exception("boot session restore failed")
+                outcomes = []
+            app.state.restore_outcomes = outcomes
+            restored = [o for o in outcomes if o.get("status") == "restored"]
+            await _rejoin_teams(resolve, restored)
     failed = [o for o in outcomes if o.get("status") == "failed"]
     if outcomes:
         logger.info(
@@ -294,21 +330,22 @@ async def _bring_over(app: Any, moved: list[str], before: asyncio.Task | None) -
         await asyncio.wait([before])
     rows = [row for path in moved if (row := live_sessions().get(path)) is not None]
     with _gathering(app) as resolve:
-        if runs_separate():
-            outcomes = await _brought_later(resolve, rows)
-        else:
-            outcomes = await restore_live_sessions(
-                resolve, partial(folder_refusal, app), rows=rows
-            )
-        known = {path_key(outcome["path"]) for outcome in outcomes}
-        others = [
-            outcome
-            for outcome in app.state.restore_outcomes
-            if path_key(outcome["path"]) not in known
-        ]
-        app.state.restore_outcomes = [*others, *outcomes]
-        restored = [o for o in outcomes if o.get("status") == "restored"]
-        await _rejoin_teams(resolve, restored)
+        async with _shown_whole(resolve, rows):
+            if runs_separate():
+                outcomes = await _brought_later(resolve, rows)
+            else:
+                outcomes = await restore_live_sessions(
+                    resolve, partial(folder_refusal, app), rows=rows
+                )
+            known = {path_key(outcome["path"]) for outcome in outcomes}
+            others = [
+                outcome
+                for outcome in app.state.restore_outcomes
+                if path_key(outcome["path"]) not in known
+            ]
+            app.state.restore_outcomes = [*others, *outcomes]
+            restored = [o for o in outcomes if o.get("status") == "restored"]
+            await _rejoin_teams(resolve, restored)
     logger.info("Sessions came back to their account", restored=len(restored))
     _wait_for_drives(app)
 

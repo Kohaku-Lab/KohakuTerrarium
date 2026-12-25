@@ -258,6 +258,8 @@ Routing operations such as channel wiring, group messaging, and output wiring re
 
 The same mutations are available to the creatures inside the graph through the group tools: `group_add_node`, `group_remove_node`, `group_control_node`, `group_channel`, `group_wire`. A creature evolves its own team with them, a privileged node the whole graph. How far a team may grow is limited; see [privileged node](../concepts/multi-agent/privileged-node.md#how-far-a-team-may-grow).
 
+When the new member should know what a creature of the team already knows, let that creature [become two](become-two.md).
+
 Hot-plug is useful for provisioning ad-hoc specialists without restarting. Existing channels pick up the new listener; the new creature receives its channel topology in its system prompt.
 
 ## Observer for debugging

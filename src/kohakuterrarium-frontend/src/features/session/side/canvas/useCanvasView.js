@@ -18,6 +18,10 @@ import { copyImage, copyText, saveBlob } from "@/platform/clipboard/clipboardMed
 import { useI18n } from "@/platform/i18n/i18n"
 import { pearlFile } from "@/features/canvas/store/pearlFile"
 import { pearlsAPI } from "@/features/canvas/store/pearlsApi"
+import { askLesson } from "@/features/pointing/lessons/lessons"
+import { useLesson } from "@/features/pointing/lessons/useLesson"
+import { did } from "@/features/pointing/pointing"
+import { isSessionBusy } from "@/state/sessions/members/creatures"
 import { filesAPI } from "@/platform/api/api"
 
 export function useCanvasView() {
@@ -72,6 +76,7 @@ export function useCanvasView() {
       !(comparing.value && older.value) &&
       canvas.isLive.value,
   )
+  useLesson("canvas", { busy: () => !canPoint.value || isSessionBusy(ctx.chat) })
   const pointing = ref(false)
   const pointsAt = computed(() =>
     source.value || active.value?.pearl?.kind === "code" ? "lines" : active.value?.pearl?.kind,
@@ -127,6 +132,7 @@ export function useCanvasView() {
     const column = beside ? ctx.secondColumn : ctx.column
     const attachment = pointingAttachment(pearl, version.value, found, t)
     column.attachments.value = [...column.attachments.value, attachment]
+    did("canvas.page")
     await nextTick()
     if (!ctx.phone.value) column.actions.value?.focus()
   }
@@ -152,6 +158,7 @@ export function useCanvasView() {
         icon: "i-carbon-copy",
         label: t("pearl.copy"),
       },
+      !!entry.pearl && { id: "lesson", icon: "i-carbon-idea", label: t("lesson.show") },
       !!entry.pearl && canGive() && { id: "give", icon: "i-carbon-share", label: t("give.action") },
       !!entry.pearl &&
         (canvas.isLive.value || !!canvas.alone) && {
@@ -209,6 +216,7 @@ export function useCanvasView() {
     if (id === "alone") return canvas.openAlone(active.value.pearl)
     if (id === "session") return canvas.alone.openSession()
     if (id === "delete") return remove(active.value.pearl)
+    if (id === "lesson") return askLesson("canvas", t)
     if (id === "give") return give(active.value.pearl)
     try {
       await download()

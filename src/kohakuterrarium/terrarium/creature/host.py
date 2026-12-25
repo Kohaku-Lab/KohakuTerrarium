@@ -68,6 +68,7 @@ from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 
 in_all_languages = deferred("kohakuterrarium.core.config.words:in_all_languages")
+bud_of = deferred("kohakuterrarium.terrarium.budding.descent:bud_of")
 
 logger = get_logger(__name__)
 
@@ -175,6 +176,12 @@ class Creature:
     created_name: str = ""
     # Ids the creature had in earlier runs; they mean it only in its own graph.
     former_ids: tuple[str, ...] = ()
+    # Tools given to it as objects; no config or session holds them.
+    given_tools: tuple[Any, ...] = ()
+    # What it is a bud of (``terrarium.budding``); None for a creature that is none.
+    descent: Any = None
+    # Set while it writes what its original should know, after which it is removed.
+    giving_back: bool = False
     # The id of its picture (see ``kohakuterrarium.looks``); empty until it is in a graph.
     look: str = ""
     # Its Drives that stopped and need the user, as the Drive runtime last told.
@@ -982,6 +989,7 @@ class Creature:
             "send_channels": list(self.send_channels),
             "is_privileged": self.is_privileged,
             "parent_creature_id": self.parent_creature_id,
+            "bud_of": bud_of(self),
             "spawn": spawn_facts(self),
             "recipe_root_id": self.recipe_root_id,
             # what its config says and KT cannot use, in the languages of the page
@@ -1263,6 +1271,7 @@ def _build_creature_from_config(
         config=shown,
         listen_channels=list(member.listen_channels) if member else [],
         send_channels=list(member.send_channels) if member else [],
+        given_tools=tuple(tools or ()),
         **_build_provenance(
             agent,
             source_ref=source_ref,

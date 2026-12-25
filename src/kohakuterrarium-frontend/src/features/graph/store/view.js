@@ -227,6 +227,7 @@ function setupView(key) {
               ...layers.value,
               channels: true,
               lineage: false,
+              buds: false,
               privilegedListen: true,
               privilegedSend: true,
               direct: view.value === "flow" && layers.value.direct,

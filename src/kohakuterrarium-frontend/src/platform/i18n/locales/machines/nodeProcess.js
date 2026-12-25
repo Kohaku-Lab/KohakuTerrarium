@@ -10,6 +10,8 @@ export default {
       "The disk is full. You can read everything, but nothing new is saved until there is room.",
     "node.restarting": "The process of the creatures ended and is starting again.",
     "node.busy": "The creatures are busy with one long step; messages are read after it.",
+    "node.hangs":
+      "Your creatures have not answered since {time}: one step holds up all of them. It may still be at work. A restart ends it, and its turn then waits for you.",
     "node.leftOut": "Stays closed, because it was at work each time: {names}",
     "node.turnCutOff": "This turn was cut off before it was done.",
     "node.goOnAsk": "Continue where it broke off?",
@@ -40,6 +42,8 @@ export default {
     "node.diskFull": "磁碟滿了。原有的內容都能看，但清出空間之前無法儲存新的內容。",
     "node.restarting": "執行生物的程序結束了，正在重新啟動。",
     "node.busy": "生物正在做一個很長的步驟，做完才會讀訊息。",
+    "node.hangs":
+      "生物從 {time} 起就沒有回應：有一個步驟卡住了全部生物。它可能還在做。重新啟動會結束這個步驟，那一輪之後等你決定。",
     "node.leftOut": "每次結束時它都在工作，所以保持關閉：{names}",
     "node.turnCutOff": "這一輪還沒做完就中斷了。",
     "node.goOnAsk": "要從中斷的地方接著做嗎？",
@@ -68,6 +72,8 @@ export default {
     "node.diskFull": "磁盘满了。原有的内容都能看，但清出空间之前无法保存新的内容。",
     "node.restarting": "运行生物的进程结束了，正在重新启动。",
     "node.busy": "生物正在做一个很长的步骤，做完才会读消息。",
+    "node.hangs":
+      "生物从 {time} 起就没有回应：有一个步骤卡住了全部生物。它可能还在做。重新启动会结束这个步骤，那一轮之后等你决定。",
     "node.leftOut": "每次结束时它都在工作，所以保持关闭：{names}",
     "node.turnCutOff": "这一轮还没做完就中断了。",
     "node.goOnAsk": "要从中断的地方接着做吗？",
@@ -99,6 +105,8 @@ export default {
       "ディスクがいっぱいです。これまでの内容は見られますが、空きができるまで新しい内容は保存されません。",
     "node.restarting": "クリーチャーのプロセスが終了し、再起動しています。",
     "node.busy": "クリーチャーは長い処理の途中です。終わってからメッセージを読みます。",
+    "node.hangs":
+      "{time} からクリーチャーの応答がありません。ひとつの処理が全体を止めています。まだ作業中かもしれません。再起動するとその処理は終わり、そのターンはあなたを待ちます。",
     "node.leftOut": "終了のたびに作業中だったため、閉じたままです：{names}",
     "node.turnCutOff": "このターンは終わる前に途切れました。",
     "node.goOnAsk": "途切れたところから続けますか？",
@@ -131,6 +139,8 @@ export default {
       "디스크가 가득 찼습니다. 기존 내용은 볼 수 있지만, 공간이 생길 때까지 새 내용은 저장되지 않습니다.",
     "node.restarting": "크리처 프로세스가 종료되어 다시 시작하는 중입니다.",
     "node.busy": "크리처가 긴 작업을 하는 중입니다. 끝난 뒤에 메시지를 읽습니다.",
+    "node.hangs":
+      "{time}부터 크리처가 응답하지 않습니다. 한 작업이 모든 크리처를 막고 있습니다. 아직 작업 중일 수도 있습니다. 다시 시작하면 그 작업은 끝나고, 그 턴은 사용자가 정할 때까지 기다립니다.",
     "node.leftOut": "종료될 때마다 작업 중이어서 닫힌 채로 둡니다: {names}",
     "node.turnCutOff": "이 턴은 끝나기 전에 끊겼습니다.",
     "node.goOnAsk": "끊긴 곳부터 계속할까요?",
@@ -164,6 +174,8 @@ export default {
     "node.restarting": "Der Prozess der Kreaturen hat sich beendet und startet neu.",
     "node.busy":
       "Die Kreaturen sind mit einem langen Schritt beschäftigt; Nachrichten lesen sie danach.",
+    "node.hangs":
+      "Seit {time} antworten deine Kreaturen nicht: Ein Schritt hält alle auf. Vielleicht arbeitet er noch. Ein Neustart beendet ihn, und seine Runde wartet dann auf dich.",
     "node.leftOut": "Bleibt geschlossen, weil sie jedes Mal gerade arbeitete: {names}",
     "node.turnCutOff": "Diese Runde brach ab, bevor sie fertig war.",
     "node.goOnAsk": "Da weitermachen, wo es abbrach?",

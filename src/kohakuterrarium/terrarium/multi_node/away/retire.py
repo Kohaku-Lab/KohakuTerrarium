@@ -22,10 +22,8 @@ _AGAIN_SECONDS = 60.0
 def retire_taken(
     service: "MultiNodeTerrariumService", node_id: str, graph_id: str
 ) -> bool:
-    """Retire a copy whose session another machine took before this host started.
-
-    Returns whether that is so.
-    """
+    """Retire a copy whose session was taken without this host: before it started, or by
+    another process of this computer. Returns whether that is so."""
     record = record_of(service)
     owner = record.saved_owner(graph_id)
     if owner in ("", node_id) or record.saved_ends(graph_id, node_id) is None:

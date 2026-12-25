@@ -1,10 +1,10 @@
 <template>
   <form class="kt-v2-edge kt-v2-card rounded-xl border p-3 flex flex-col gap-2 focus-within:border-iolite transition-colors" data-test="studio-sentence" @submit.prevent="begin">
-    <textarea ref="area" :value="modelValue" rows="3" class="w-full px-1.5 pt-1 border-0 bg-transparent outline-none resize-none kt-text-emphasis leading-relaxed text-warm-800 dark:text-warm-100 placeholder:text-warm-400 dark:placeholder:text-warm-500 max-h-64" :placeholder="t('raise.start.example')" :aria-label="t('raise.start.title')" :disabled="busy" data-region-start data-test="studio-sentence-text" @input="onInput" @keydown="onKey" />
+    <textarea ref="area" :value="modelValue" rows="3" class="w-full px-1.5 pt-1 border-0 bg-transparent outline-none resize-none kt-text-emphasis leading-relaxed text-warm-800 dark:text-warm-100 placeholder:text-warm-400 dark:placeholder:text-warm-500 max-h-64" :placeholder="t('raise.start.example')" :aria-label="t('raise.start.title')" :disabled="busy" data-region-start data-test="studio-sentence-text" data-control="studio.sentence" @input="onInput" @keydown="onKey" />
     <div class="flex flex-wrap items-center gap-x-1 gap-y-2">
       <button type="button" :class="QUIET" :disabled="busy" data-test="studio-starter-blank" @click="$emit('empty')"><span class="i-carbon-document-blank" />{{ t("raise.start.empty") }}</button>
       <button type="button" :class="QUIET" :disabled="busy" data-test="studio-fork" @click="$emit('copy')"><span class="i-carbon-copy" />{{ t("raise.start.copy") }}</button>
-      <button type="submit" class="ml-auto h-9 px-4 rounded-lg kt-text-body font-medium bg-iolite text-white hover:bg-iolite-shadow disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap flex items-center gap-1.5" :disabled="busy || !modelValue.trim()" data-test="studio-raise"><span :class="busy ? 'i-carbon-circle-dash animate-spin' : 'i-carbon-return'" />{{ t("raise.start.begin") }}</button>
+      <button type="submit" class="ml-auto h-9 px-4 rounded-lg kt-text-body font-medium bg-iolite text-white hover:bg-iolite-shadow disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap flex items-center gap-1.5" :disabled="busy || !modelValue.trim()" data-test="studio-raise" data-control="studio.begin"><span :class="busy ? 'i-carbon-circle-dash animate-spin' : 'i-carbon-return'" />{{ t("raise.start.begin") }}</button>
     </div>
   </form>
 </template>

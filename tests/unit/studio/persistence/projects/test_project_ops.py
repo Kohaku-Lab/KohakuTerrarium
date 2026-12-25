@@ -10,6 +10,7 @@ from kohakuterrarium.studio.persistence.projects import paths as paths_mod
 from kohakuterrarium.studio.persistence.projects.ops import (
     add_project,
     annotate_rows,
+    annotate_teams,
     forget_project,
     last_folder,
     list_projects,
@@ -242,6 +243,19 @@ class TestSessionScope:
         assert locations is None
         view, locations = session_scope(index, "p_unknown")
         assert index.list(locations=locations).total == 0
+
+    def test_a_team_is_also_in_the_projects_of_its_parts_elsewhere(
+        self, config, index, repo
+    ):
+        """The project of another machine would say that nothing is done in it."""
+        _session(index, "a", str(repo))
+        there = [add_project(index, f"/srv/{name}", node="desk") for name in "xy"]
+        view, _ = session_scope(index, "")
+        row = {"node_id": "_host", "pwd": str(repo)}
+        parts = [("", str(repo)), ("desk", "/srv/x/deep"), ("desk", "/srv/x")]
+        parts += [("desk", "/nowhere"), ("other", "/srv/y")]
+        annotate_teams(view, [(row, parts)])
+        assert row["also_in"] == [there[0]["id"]]
 
 
 def test_strict_view_raises_on_corrupt_file_and_lenient_view_ignores_it(

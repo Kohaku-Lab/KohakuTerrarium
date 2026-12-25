@@ -43,6 +43,8 @@ export function lineWords(edge, { nameOf, itemOf, t }) {
     }
     case "via":
       return [t("graph.line.via", { ...ends, channels: nameList(edge.labels || []) })]
+    case "lineage":
+      return [t(edge.bud ? "graph.line.bud" : "graph.line.lineage", ends)]
     case "authority":
       return [t("graph.line.lineage", ends)]
     default:

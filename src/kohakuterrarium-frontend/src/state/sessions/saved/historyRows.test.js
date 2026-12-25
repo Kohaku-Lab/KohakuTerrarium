@@ -212,6 +212,13 @@ describe("history rows and projects", () => {
     expect(historyRow({ name: "a", given: { ...given, asked: "" } }).lastUserBy).toBe("")
   })
 
+  it("quotes a pressed yes or no in the words of the page, other words as they are", () => {
+    const quoted = (last_user) => historyRow({ name: "a", last_user }, (key) => key).lastUser
+    expect(quoted("no, or not now\nlater")).toBe("question.saidNo · later")
+    expect(quoted("yes")).toBe("question.saidYes")
+    expect(quoted("yesterday was better")).toBe("yesterday was better")
+  })
+
   it("names who started a session for the user", () => {
     expect(historyRow({ name: "a", started_by: "claude" }).startedBy).toBe("claude")
     expect(historyRow({ name: "a" }).startedBy).toBe("")

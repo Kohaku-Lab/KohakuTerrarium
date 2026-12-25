@@ -23,7 +23,13 @@ from kohakuterrarium.computer.macos.hand.keys import (
 from kohakuterrarium.computer.macos.hand.names import names_in
 from kohakuterrarium.computer.macos.hand.opening.opener import Opener, OpenError
 from kohakuterrarium.computer.macos.hand.owners import Owners, Step
-from kohakuterrarium.computer.macos.hand.sight import BACKGROUND, OTHER, DeskWindow
+from kohakuterrarium.computer.macos.hand.sheets import sheet_alone
+from kohakuterrarium.computer.macos.hand.sight import (
+    BACKGROUND,
+    OTHER,
+    SHEET,
+    DeskWindow,
+)
 from kohakuterrarium.computer.macos.hand.user import UserWatch
 from kohakuterrarium.computer.macos.hand.writing import Writer
 from kohakuterrarium.screen import effect
@@ -44,6 +50,8 @@ REFUSED = {
     "change the files of the program with a script",
     "scroll": "the mouse wheel does not reach this program in the background, or there "
     "is nothing more to scroll; use its scroll bar, or keys such as pagedown",
+    "right": "the menu of the right mouse button would come up in front of the user; use "
+    "a `menu` step, as the menu bar has most of the same commands, or a shortcut",
     "menu": "there is no such entry that can be chosen now; give the path as the menu "
     "bar has it, such as File > Save, or use the shortcut",
 }
@@ -51,6 +59,10 @@ REFUSED_ELSE = (
     "this program does not take that in the background; try keys, a `menu` step or a "
     "script"
 )
+NOTHING_CHOSEN = (
+    "the button of this panel cannot be pressed yet; choose a file or give a name first"
+)
+NOT_WRITTEN = "the text did not reach the field, which still says {said!r}"
 NO_KEY = "no key of this keyboard writes {key}; a `type` step does"
 DEAF_IN_BACKGROUND = (
     "Some programs hear no keys in the background; a `menu` step, a script or another "
@@ -198,11 +210,11 @@ class Hand:
         if not seconds:
             return await self._step(step)
         window, shape = self._active(), self._shape()
-        before = await self._driver.picture(window.process, window.id, aside=True)
+        before = await self._look(window, aside=True)
         await self._step(step)
         until = time.monotonic() + seconds
         while before is not None and self._shape() == shape:
-            now = await self._driver.picture(window.process, window.id, aside=True)
+            now = await self._look(window, aside=True)
             if now is None or effect.seen(step, before, now):
                 return None
             if time.monotonic() > until:
@@ -235,9 +247,15 @@ class Hand:
                 window = self._active()
                 text = step["text"].replace("\r\n", "\n")
                 self._begin_keys(window)
+                field = self._desk.field_in_panel(window) if "\n" not in text else None
                 with self._desk.acting_on(window):
-                    said = await self._writer.type(window, text, step.get("ms", 0))
+                    if field is None:
+                        said = await self._writer.type(window, text, step.get("ms", 0))
+                    else:
+                        said = await self._writer.fill(field, window, text)
                 self._fresh.clear()
+                if field is not None and not said.ok:
+                    raise HandError(NOT_WRITTEN.format(said=field.text))
                 if not said.ok:
                     raise HandError(_why("type", said) if said.refused else UNCLEAR)
             case "open":
@@ -273,8 +291,20 @@ class Hand:
         x, y = self._point(step)
         window = self._at(x, y)
         self._choose(window)
+        if button == "left" and await self._click_in_panel(window, x, y, count):
+            return
         values = {**await self._point_in(window, x, y), "button": button}
-        await self._act("click", "click", window, **values, count=count)
+        kind = "right" if button == "right" else "click"
+        await self._act(kind, "click", window, **values, count=count)
+
+    async def _click_in_panel(
+        self, window: DeskWindow, x: float, y: float, count: int
+    ) -> bool:
+        self._begin(window)
+        if not await asyncio.to_thread(self._desk.click_in_panel, window, x, y, count):
+            return False
+        self._fresh.clear()
+        return True
 
     async def _release(self, step: dict[str, Any]) -> None:
         """A press and a release of the user are one click or one drag here."""
@@ -336,7 +366,10 @@ class Hand:
             ):
                 raise HandError(OF_THE_USER.format(keys=keys))
             self._begin_keys(window)
-            if not held and self._desk.press_in_panel(window, key):
+            answered = None if held else self._desk.press_in_panel(window, key)
+            if answered is False:
+                raise HandError(NOTHING_CHOSEN)
+            if answered:
                 self._fresh.clear()
                 continue
             if not writes(held, key):
@@ -390,7 +423,7 @@ class Hand:
             if self._shape() != before:
                 return True
             if shown is not None:
-                now = await self._driver.picture(window.process, window.id, aside=True)
+                now = await self._look(window, aside=True)
                 if now is not None and now.tobytes() != shown.tobytes():
                     return True
             if time.monotonic() > until:
@@ -432,12 +465,24 @@ class Hand:
     async def _picture_of(self, window: DeskWindow) -> Image.Image | None:
         """The window now; a program busy with its dialog gives none, and then the last
         one is still right."""
-        picture = await self._driver.picture(window.process, window.id)
+        picture = await self._look(window)
         if picture is not None:
             self._pictures[window.id] = picture
-            self._density[window.id] = picture.width * window.scale / window.width
             self._fresh.add(window.id)
         return self._pictures.get(window.id)
+
+    async def _look(
+        self, window: DeskWindow, *, aside: bool = False
+    ) -> Image.Image | None:
+        """The window now. Points of an action count in what the driver took last."""
+        picture = await self._driver.picture(window.process, window.id, aside=aside)
+        if picture is not None and not aside:
+            self._density[window.id] = picture.width * window.scale / window.width
+        if picture is None or window.kind != SHEET:
+            return picture
+        main = next((w for w in self._desk.windows() if w.id == window.main), None)
+        alone = await asyncio.to_thread(self._desk.picture, window)
+        return sheet_alone(picture, alone, window, main)
 
     async def _point_in(
         self, window: DeskWindow, x: float, y: float, prefix: str = ""

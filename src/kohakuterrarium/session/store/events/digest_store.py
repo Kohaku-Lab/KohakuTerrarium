@@ -86,6 +86,14 @@ class EventDigestMixin:
             self._digest_pending.clear()
             self._digest_saved.clear()
 
+    def _forget_digest(self, agent: str) -> None:
+        """Forget what is derived of one agent, whose events are others now."""
+        self._seq_index.forget(agent)
+        with self._digest_lock:
+            self._digest_epoch += 1
+            self._digests.pop(agent, None)
+            self._digest_saved.pop(agent, None)
+
     def _digest_record(self, agent: str, key: str, seq: int, event: dict) -> None:
         """Fold one appended event into the loaded digest, or queue it for a loading one."""
         self._seq_index.record(agent, key, seq)

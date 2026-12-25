@@ -269,7 +269,12 @@ class Settings:
     def _kt_items(self) -> list[dict]:
         kept = self.shell.kept
         items = [
-            _item(say("Setup"), say("connect a model, take the tutorial"), "setup:")
+            _item(say("Setup"), say("connect a model, take the tutorial"), "setup:"),
+            _item(
+                say("Show me how it works"),
+                say("how the Work page, the Graph page or ctrl+k works, by doing it"),
+                "lesson:",
+            ),
         ]
         told = kept.now(PROCESS)
         if told.get("can_separate"):
@@ -399,6 +404,8 @@ class Settings:
                 await shell.converter.settle()
             case "setup":
                 await shell.setup.open()
+            case "lesson":
+                await shell.teaching.open(rest)
             case "around":
                 await shell.command(f"/{rest}")
             case "page":

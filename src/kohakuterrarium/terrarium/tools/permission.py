@@ -45,6 +45,11 @@ def lifecycle_refusal(gctx: GroupContext, target: "Creature", verb: str) -> str:
     return ""
 
 
+def bud_refusal(gctx: GroupContext, target: "Creature") -> str:
+    """Why the caller may not make a bud of ``target``."""
+    return "" if target.creature_id in own_ids(gctx) else _outside_team(target)
+
+
 def message_refusal(gctx: GroupContext, target: "Creature") -> str:
     """Why the caller may not write to ``target`` with ``group_send``."""
     caller = gctx.caller

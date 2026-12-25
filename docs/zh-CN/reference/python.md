@@ -177,7 +177,8 @@ except kt.errors.KTError as e:
 - `await agent.run(content, *, timeout=None, source="programmatic", raise_on_error=True, commands=False) -> TurnResult`：`commands=True` 会把 `/` 开头的文字当成斜线命令。不需要轮次的命令得到空的结果。
 - `agent.run_stream(content, *, timeout=None, source="programmatic", commands=False) -> AsyncIterator[TurnEvent]`
 - `await agent.run_until_settled(content, *, timeout=None, idle_timeout=None, on_wait=None, wait_notice_every=None, enough=None, source="programmatic", raise_on_error=True, commands=False) -> TurnResult`：
-  这一轮，以及它的后台工作之后带回来的每一轮。`await agent.wait_until_settled(...)` 只等待、不发送内容；
+  这一轮，以及它的后台工作之后带回来的每一轮。`text` 是最后一段回复；
+  有结果、消息或定时器加入这一轮时，前一段回复就结束。`await agent.wait_until_settled(...)` 只等待、不发送内容；
   `agent.settled` 表示是否没有剩下的事。只剩后台工作时，每隔几秒会调用一次 `enough`，返回 `True` 就不再等。
 - `await agent.run_event(event, *, timeout=None, raise_on_error=False) -> TurnResult`：由一个 `TriggerEvent` 开始的轮次。
 
@@ -380,6 +381,13 @@ async with await kt.Agent.build("@kt-biome/creatures/general", io="headless") as
 - `await engine.remove_creature(creature, *, split=True, subtree=False)`：停止 + 移除；可能触发
   图的自动分割 (`split=False` 让它保持一张图)。它的孩子与频道交给它的创建者；`subtree=True`
   会把它下面的全部一起移除。
+- `await engine.bud(creature, *, name="", turn=None, branch=None, folder="", task="", word="") -> Creature`：
+  在同一张图里分化出第二只生物，对话、设置和笔记都一样；原来那只不会被打断。需要有会话。
+  从 `turn` 之后开始，不给就是到现在为止的一切。`folder` 是 `"own"`（Git 项目的 worktree）、
+  `"same"`，或空字符串（能有副本就用副本）。`task` 对新的那只说，`word` 对原来那只说。见
+  [一只生物分化成两只](../guides/become-two.md)。
+- `await engine.give_back(bud) -> Creature`：它写下原来那只该知道的事，然后离开。返回原来那只，
+  不等那一轮结束。
 - `await engine.set_spawn_budget(creature, *, limit=..., first=..., ratio=...)`：变更它
   底下可以活着多少生物 (`limit`)，或整条线每一只的规则 (`first`、`ratio`)。
   `"unlimited"` 表示不限，`"default"` 清除设置。

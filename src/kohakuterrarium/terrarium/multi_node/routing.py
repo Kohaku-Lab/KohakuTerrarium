@@ -305,11 +305,15 @@ def _note_unanswered(
 async def ids_elsewhere(service: object, node_id: str) -> set[str]:
     """Creature ids in use on connected nodes other than ``node_id``.
 
-    A node that does not answer counts with what it reported last.
+    A node counts with what it reported last; one that joined and reported nothing yet
+    is asked.
     """
     if getattr(service, "_creature_name_cache", None) is None:
         return set()
-    await service.list_creatures()
+    if not hasattr(service, "_remotes"):
+        await service.list_creatures()
+    elif new := set(service.connected_nodes()) - record_of(service).listed:
+        await service.list_creatures(nodes=new)
     return cached_ids(service, without=node_id)
 
 
@@ -364,18 +368,67 @@ async def resolve_home(
     # refreshed below.
     if node_id in service.connected_nodes():
         return node_id
-    # Cache miss or stale — refresh via list_creatures fan-out.
-    await service.list_creatures()
+    if (holder := record_of(service).holder(creature_id)) is None:
+        await service.list_creatures()
+    elif holder in service.connected_nodes():
+        await service.list_creatures(nodes={holder})
     node_id = service._home.get(creature_id)
     return node_id if node_id in service.connected_nodes() else None
 
 
 async def creatures_in(service: Any, graph_ids: Collection[str]) -> list[CreatureInfo]:
-    """The creatures of these graphs; workers are asked only for graphs of theirs."""
-    here = all(is_here(service, graph_id=graph_id) for graph_id in graph_ids)
-    asked = service.service_for(service.node_id) if here else service
-    found = await asked.list_creatures()
-    return [creature for creature in found if creature.graph_id in graph_ids]
+    """The creatures of these graphs.
+
+    Only the machines that have them on record are asked. Every one is for a graph
+    that is on no record, or that its machine does not run any more.
+    """
+    if all(is_here(service, graph_id=graph_id) for graph_id in graph_ids):
+        found = await service.service_for(service.node_id).list_creatures()
+        return [one for one in found if one.graph_id in graph_ids]
+    if not hasattr(service, "_remotes"):
+        found = await service.list_creatures()
+        return [one for one in found if one.graph_id in graph_ids]
+    homes = machines_of(service, graph_ids)
+    asked = set(homes.values()) if len(homes) == len(set(graph_ids)) else None
+    found = await service.list_creatures(nodes=asked)
+    if asked is not None:
+        there = {one.graph_id for one in found}
+        answered = service._remotes.keys() - service._unanswered.keys()
+        if any(node in answered and g not in there for g, node in homes.items()):
+            others = service._remotes.keys() - asked
+            found = (*found, *await service.list_creatures(nodes=others))
+    return [one for one in found if one.graph_id in graph_ids]
+
+
+def machines_of(service: Any, graph_ids: Collection[str]) -> dict[str, str]:
+    """The machine that each of these graphs is on, also one that is away.
+
+    Without those that are on no record.
+    """
+    homes, record = graph_homes(service), record_of(service)
+    found = {
+        graph_id: (
+            service.node_id
+            if is_here(service, graph_id=graph_id)
+            else homes.get(graph_id) or record.worker_of(graph_id)
+        )
+        for graph_id in graph_ids
+    }
+    return {graph_id: node for graph_id, node in found.items() if node}
+
+
+async def creatures_called(service: Any, name: str) -> tuple[CreatureInfo, ...]:
+    """The creatures of the machines that have one with this id or name on record.
+
+    Those of every machine when there is none, or when it is not there any more.
+    """
+    names = getattr(service, "names", None)
+    if nodes := {node for _graph, node, _id in names.get(name)} if names else set():
+        found = await service.list_creatures(nodes=nodes)
+        called = {n for c in found for n in (c.creature_id, c.name, c.config_name)}
+        if name in called or nodes & service._unanswered.keys():
+            return found
+    return await service.list_creatures()
 
 
 class Unheard(NamedTuple):
@@ -550,18 +603,14 @@ async def resolve_cluster_target(
     """
     if not target or target == ROOT_TARGET:
         return None
-    creatures = await service.list_creatures()
-    graph_id = next(
-        (info.graph_id for info in creatures if info.creature_id == creature_id), None
-    )
+    graph_id = await creature_graph_id(service, creature_id)
     if graph_id is None:
         return None
     members = {sid for _, sid in cluster_members_for(service, graph_id)} | {graph_id}
     named = [
         info
-        for info in creatures
-        if info.graph_id in members
-        and target in (info.creature_id, info.name, getattr(info, "config_name", None))
+        for info in await creatures_in(service, members)
+        if target in (info.creature_id, info.name, getattr(info, "config_name", None))
     ]
     matches = [info for info in named if info.creature_id == target] or named
     if not matches or any(info.graph_id == graph_id for info in matches):
@@ -680,11 +729,13 @@ __all__ = [
     "Unheard",
     "bind_home",
     "creature_graph_id",
+    "creatures_called",
     "creatures_in",
     "graph_homes",
     "holder_of_graph",
     "is_here",
     "list_creatures_fanout",
+    "machines_of",
     "purge_node_caches",
     "resolve_cluster_target",
     "resolve_graph_home",

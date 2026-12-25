@@ -151,6 +151,12 @@ class Scratchpad:
         return f"Scratchpad(keys={self.list_keys()})"
 
 
+def entries_until(saved: dict[str, Any], moment: float) -> dict[str, Any]:
+    """What :meth:`Scratchpad.saved_entries` gave, without the work after ``moment``."""
+    files = [row for row in saved.get("files") or () if row[3] <= moment]
+    return {**saved, "files": files}
+
+
 def split_saved(entries: dict[str, Any]) -> tuple[list[NoteChange], dict[str, Any]]:
     """Notes and code entries of a scratchpad saved before notes existed."""
     changes, code = [], {}

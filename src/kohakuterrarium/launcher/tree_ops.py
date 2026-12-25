@@ -24,6 +24,7 @@ from kohakuterrarium.launcher.paths import (
 from kohakuterrarium.launcher.pointer import (
     ActivePointer,
     clear_active_pointer,
+    note_left,
     read_active_pointer,
     write_active_pointer,
 )
@@ -35,6 +36,10 @@ COMPILE_SECONDS = 300
 
 class TreeOpError(RuntimeError):
     """Report a release-tree lifecycle failure suitable for user display."""
+
+
+# The first format of accounts, as a release's manifest names it, with limits to folders.
+LIMITED_ACCOUNTS = 3
 
 
 def partial_dir_for(version: str) -> Path:
@@ -108,6 +113,19 @@ def read_manifest(version_root: Path) -> dict:
     except (OSError, ValueError):
         return {}
     return raw if isinstance(raw, dict) else {}
+
+
+def session_format(version: str) -> int:
+    """The newest format of session files that an installed release reads; 0 when it does
+    not say, as those before 3.0."""
+    said = read_manifest(version_dir(version)).get("session_format")
+    return said if isinstance(said, int) else 0
+
+
+def knows_limited_accounts(version: str) -> bool:
+    """Whether an installed release keeps an account to the folders open to it."""
+    said = read_manifest(version_dir(version)).get("account_format")
+    return isinstance(said, int) and said >= LIMITED_ACCOUNTS
 
 
 def runs_here(version_root: Path) -> bool:
@@ -220,6 +238,8 @@ def revert_active_pointer() -> ActivePointer:
         raise TreeOpError("no prior version available to roll back to")
     target = candidates[0]
     write_active_pointer(target.version, target.build_id)
+    if current is not None:
+        note_left(current)
     return target
 
 

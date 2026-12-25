@@ -39,7 +39,7 @@ const AttachTab = lazyView(
 const GraphTab = lazyView(() => import("@/features/shell/tabs/kinds/GraphTab.vue"))
 const NodeChat = lazyView(() => import("@/features/session/graph/NodeChat.vue"))
 const SavedSessionsTab = lazyView(() => import("@/features/shell/tabs/kinds/SavedSessionsTab.vue"))
-const PearlsPage = lazyView(() => import("@/features/canvas/everywhere/PearlsPage.vue"))
+const PearlsTab = lazyView(() => import("@/features/shell/tabs/kinds/PearlsTab.vue"))
 const WaitingPage = lazyView(() => import("@/features/waiting/WaitingPage.vue"))
 const LonePearl = lazyView(() => import("@/features/shell/tabs/kinds/pearl/LonePearl.vue"))
 const AgentInspectorTab = lazyView(
@@ -71,7 +71,7 @@ export function registerBuiltinTabKinds() {
   registerTabKind({ kind: "attach", component: AttachTab })
   registerTabKind({ kind: "session-viewer", component: SessionViewerTab })
   registerTabKind({ kind: "saved-sessions", component: SavedSessionsTab })
-  registerTabKind({ kind: "pearls", component: PearlsPage })
+  registerTabKind({ kind: "pearls", component: PearlsTab })
   registerTabKind({ kind: "pearl", component: LonePearl })
   registerTabKind({ kind: "waiting", component: WaitingPage })
   registerTabKind({ kind: "stats", component: StatsTab })

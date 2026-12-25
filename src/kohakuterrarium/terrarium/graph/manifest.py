@@ -492,7 +492,8 @@ def _as_dict(manifest: GraphManifest) -> dict[str, Any]:
     }
 
 
-def _capture_config(creature: Any) -> dict[str, Any]:
+def capture_config(creature: Any) -> dict[str, Any]:
+    """The config that builds ``creature`` as it is now."""
     snapshot = getattr(creature, "config_snapshot", None)
     if not isinstance(snapshot, dict):
         raise SessionNotResumableError(
@@ -565,7 +566,7 @@ def capture_manifest(
         parent_id = creature.parent_creature_id
         if parent_id not in residents:
             parent_id = None
-        snapshot = _capture_config(creature)
+        snapshot = capture_config(creature)
         left_out = getattr(getattr(creature, "agent", None), "left_out", None)
         creatures.append(
             {

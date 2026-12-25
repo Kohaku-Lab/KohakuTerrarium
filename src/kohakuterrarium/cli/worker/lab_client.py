@@ -270,6 +270,9 @@ async def running_worker(
         await engine.shutdown()
 
 
+_OTHER_ADDRESS = "If the computer of the host has another address now, copy the command there again under Settings > Machines, and run it here."
+
+
 def _tell(host: str, change: LinkChange, why: str, *, first: bool) -> None:
     """Say at the terminal what happened to the connection to ``host``."""
     match change:
@@ -280,6 +283,8 @@ def _tell(host: str, change: LinkChange, why: str, *, first: bool) -> None:
             said = f"{why[:1].upper()}{why[1:]}".rstrip(".。 ")
             again = "{reason}. KT tries again until it works; Ctrl+C stops."
             text = say(again, reason=said)
+            if why.startswith("could not connect"):
+                text = f"{text}\n{say(_OTHER_ADDRESS)}"
         case LinkChange.CONNECTED if not first:
             text = say("Connected to {host} again.", host=host)
         case _:

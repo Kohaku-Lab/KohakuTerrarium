@@ -18,6 +18,7 @@
       <section class="flex-1 min-w-0 min-h-0 flex flex-col gap-2.5 px-5 pt-3.5 pb-4 overflow-hidden" :class="{ 'kt-lab-under': covered }" data-test="lab-under">
         <LabRestoreBanner @restored="live.refresh()" />
         <NewerPackagesLine />
+        <LabOffers />
         <template v-if="sessions.length">
           <ConnectLine />
           <h2 class="shrink-0 flex items-center gap-1.5 kt-text-micro font-semibold uppercase tracking-wider text-warm-500">
@@ -65,6 +66,7 @@ import { useUsedOrder } from "@/features/lab/composables/useUsedOrder"
 import { TILE, graphHeights, tileColumns } from "@/features/lab/model/labSessions"
 import ConnectLine from "@/features/setup/ConnectLine.vue"
 import LabStart from "@/features/lab/shared/LabStart.vue"
+import LabOffers from "@/features/setup/offers/LabOffers.vue"
 import { railCollapsed } from "@/design/split/useRailWidth"
 import { useClusterStore } from "@/state/machines/cluster"
 import { useI18n } from "@/platform/i18n/i18n"

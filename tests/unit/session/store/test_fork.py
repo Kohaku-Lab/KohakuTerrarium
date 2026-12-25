@@ -243,6 +243,20 @@ def test_state_and_channels_come_along(source, fork):
     assert child.get_channel_messages("ch")[0]["content"] == "hello world"
 
 
+def test_a_fork_has_the_notes_without_the_work_after_its_cut(source, fork):
+    """Else a creature is told of steps still open for work its branch never saw."""
+    end = source.append_event("alice", "text", {"content": "a"})[1]
+    then = source.get_events("alice")[-1]["ts"]
+    source.save_conversation("alice", [{"role": "user", "content": "one"}])
+    files = [["a.py", 1, 1, then - 1.0], ["b.py", 2, 1, then + 1.0]]
+    saved = {"version": 1, "code": {"k": "v"}, "recorded": True, "files": files}
+    source.save_state("alice", notes=saved)
+    cut = fork(at_event_id=end).load_note_entries("alice")
+    assert cut == {**saved, "files": files[:1]}
+    now = fork("now", at_event_id=end, moment=float("inf"))
+    assert now.load_note_entries("alice") == saved
+
+
 def test_a_fork_has_the_numbers_and_the_channel_only_up_to_its_cut(source, fork):
     """With those of the parent it would be compacted at once, and know what came later."""
 
@@ -405,8 +419,11 @@ def _become(store, graph):
     store.meta["agents"] = [one["name"] for one in graph["creatures"]]
 
 
-def test_a_fork_has_the_team_of_its_moment(open_store, tmp_path):
+@pytest.mark.parametrize("clock", ["runs", "stands"])
+def test_a_fork_has_the_team_of_its_moment(open_store, tmp_path, monkeypatch, clock):
     """Who, and which channel, was taken out after the cut would be lost for good."""
+    if clock == "stands":
+        monkeypatch.setattr(time, "time", lambda: 1_700_000_000.0)
     source = open_store("team.kohakutr")
     news = {
         "name": "news",
