@@ -42,6 +42,7 @@ beforeEach(() => {
       ensureVisibleHistory: vi.fn(),
       runningJobCountForTab: () => 0,
     }),
+    sessionId: ref("session"),
     instance: ref({ id: "session" }),
     focused: ref(true),
     column: { actions: shallowRef(null), attachments: ref([]), scrollPositions: new Map() },
