@@ -9,11 +9,11 @@ from typing import Any
 from weakref import ReferenceType, ref
 
 from kohakuterrarium.bootstrap.llm import create_llm_from_profile_name, stated_knobs
-from kohakuterrarium.core.agent.history.message_history import (
+from kohakuterrarium.session.conversation.message_history import (
     replay_with_settled_tools,
     snapshot_needs_settled_tool_replay,
 )
-from kohakuterrarium.core.conversation.continuation import (
+from kohakuterrarium.session.conversation.continuation import (
     live_branch_path,
     load_persisted_branch_view,
 )
@@ -22,13 +22,13 @@ from kohakuterrarium.core.conversation.elide import (
     elide_after_compact,
     shorten_messages,
 )
-from kohakuterrarium.core.conversation.snapshot import (
+from kohakuterrarium.session.conversation.snapshot import (
     prepare_snapshot,
     replayed_compact_state,
 )
 from kohakuterrarium.core.known_files.record import keep_known_files
 from kohakuterrarium.llm.base import fork_llm
-from kohakuterrarium.session.store.records.snapshot import (
+from kohakuterrarium.session.store.records.conversation.snapshot import (
     load_branch_snapshot,
     records_checkpoints,
 )

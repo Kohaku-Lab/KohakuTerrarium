@@ -8,7 +8,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { createPinia, setActivePinia } from "pinia"
 
-vi.mock("@/features/studio/api/api", () => ({
+vi.mock("@/features/studio/store/api", () => ({
   workspaceAPI: {
     open: vi.fn(),
     get: vi.fn(),
@@ -16,7 +16,7 @@ vi.mock("@/features/studio/api/api", () => ({
   },
 }))
 
-import { workspaceAPI } from "@/features/studio/api/api"
+import { workspaceAPI } from "@/features/studio/store/api"
 import { useStudioWorkspaceStore } from "./workspace.js"
 
 beforeEach(() => {

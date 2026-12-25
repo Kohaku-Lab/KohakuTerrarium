@@ -4,11 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { defineComponent, h, reactive, ref } from "vue"
 
 const answer = vi.hoisted(() => vi.fn(() => true))
-vi.mock("@/features/shell/waiting/useWaiting", () => ({ useWaiting: () => ({ answer }) }))
+vi.mock("@/features/waiting/useWaiting", () => ({ useWaiting: () => ({ answer }) }))
 
 import ApprovalDock from "./ApprovalDock.vue"
 import { mountInSession } from "@/features/session/testing/phoneHost"
-import { SETTLE_MS } from "@/features/shell/waiting/useSettledTap"
+import { SETTLE_MS } from "@/state/waiting/useSettledTap"
 
 const ask = (key, who, extra = {}) => ({
   key,

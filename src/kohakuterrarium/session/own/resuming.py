@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.core.agent.left_out import LeftOut
+from kohakuterrarium.core.config.foreign.left_out import LeftOut
 from kohakuterrarium.core.config.foreign.parts import folder_part
 from kohakuterrarium.core.config.foreign.sifting import Left, sift
 from kohakuterrarium.core.config.secrets.fields import Place

@@ -17,13 +17,13 @@ import {
   registerSettingsSection,
   settingsSections,
   unregisterSettingsSection,
-} from "@/features/settings/store/settingsSectionRegistry"
+} from "@/state/settings/settingsSectionRegistry"
 import {
   provideContributionComponent,
   registerPackageContributions,
   unregisterAllContributions,
 } from "@/ext/host/registry"
-import { extState } from "@/ext/host/state"
+import { extState } from "@/ext/kinds/state"
 
 afterEach(() => {
   unregisterAllContributions()

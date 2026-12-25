@@ -7,20 +7,20 @@ agent resumes onto, or must be rebuilt from the event log.
 
 from typing import Any
 
-from kohakuterrarium.core.agent.history.message_history import (
+from kohakuterrarium.core.conversation.elide import TOOL_FEEDBACK_KIND
+from kohakuterrarium.core.conversation.locator import INBOUND_KIND
+from kohakuterrarium.session.conversation.continuation import load_persisted_branch_view
+from kohakuterrarium.session.conversation.message_history import (
     replay_with_settled_tools,
     snapshot_needs_settled_tool_replay as snapshot_needs_settled_tool_replay,
 )
-from kohakuterrarium.core.conversation.continuation import load_persisted_branch_view
-from kohakuterrarium.core.conversation.elide import TOOL_FEEDBACK_KIND
-from kohakuterrarium.core.conversation.locator import INBOUND_KIND
-from kohakuterrarium.core.conversation.snapshot import prepare_snapshot
+from kohakuterrarium.session.conversation.snapshot import prepare_snapshot
 from kohakuterrarium.session.history.replay import (
     index_parent_paths,
     resolve_selected_branches,
     select_live_event_ids,
 )
-from kohakuterrarium.session.store.records.snapshot import load_records
+from kohakuterrarium.session.store.records.conversation.snapshot import load_records
 
 # Kinds of ``role=user`` messages that no user wrote.
 _NOT_FROM_USER = (TOOL_FEEDBACK_KIND, INBOUND_KIND)

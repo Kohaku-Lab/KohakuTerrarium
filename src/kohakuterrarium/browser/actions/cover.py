@@ -5,7 +5,7 @@ from typing import Any, Protocol
 
 from kohakuterrarium.browser.actions.kinds import NAME_SHOWN
 from kohakuterrarium.browser.errors import ActionFailedError, DriverError
-from kohakuterrarium.browser.snapshot import (
+from kohakuterrarium.browser.page.snapshot import (
     Node,
     is_interactive,
     normalize,

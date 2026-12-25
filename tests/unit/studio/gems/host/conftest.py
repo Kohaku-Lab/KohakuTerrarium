@@ -4,7 +4,7 @@ import pytest
 
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 
-from tests.helpers.gem_life import HOUR, MONDAY, new_life
+from tests.helpers.managers.gem_life import HOUR, MONDAY, new_life
 
 
 @pytest.fixture

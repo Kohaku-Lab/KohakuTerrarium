@@ -9,7 +9,7 @@ import pytest
 
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
-from tests.helpers.node_link import WAYS, node_under_test
+from tests.helpers.machines.node_link import WAYS, node_under_test
 
 psutil = pytest.importorskip("psutil")
 

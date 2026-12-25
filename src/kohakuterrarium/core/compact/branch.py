@@ -13,7 +13,7 @@ from kohakuterrarium.core.conversation.locator import is_summary_message
 from kohakuterrarium.core.memory.compaction import NOTES_CHARS
 from kohakuterrarium.errors import ConversationSealedError
 from kohakuterrarium.session.store.events.digest import job_of
-from kohakuterrarium.session.store.records.snapshot import snapshot_tag
+from kohakuterrarium.session.store.records.conversation.snapshot import snapshot_tag
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)

@@ -5,10 +5,10 @@ Validate, apply, and persist session-scoped plugin option overrides.
 
 from typing import TYPE_CHECKING, Any
 
-from kohakuterrarium.core.agent.left_out import keep_options
-from kohakuterrarium.core.agent.missing_keys import saved_options
-from kohakuterrarium.core.agent.part_notes import check_lost_limits, tell_lost_limits
+from kohakuterrarium.core.agent.notes.missing_keys import saved_options
+from kohakuterrarium.core.agent.notes.parts import check_lost_limits, tell_lost_limits
 from kohakuterrarium.core.agent.tools.gate import prompt_is_stale
+from kohakuterrarium.core.config.foreign.left_out import keep_options
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:

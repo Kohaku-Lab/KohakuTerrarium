@@ -12,11 +12,6 @@ from pathlib import Path, PurePosixPath
 from typing import Any, TypeVar
 
 from kohakuterrarium import __version__
-from kohakuterrarium.core.config.check.wording import (
-    A_MAPPING,
-    did_you_mean,
-    wrong_kind,
-)
 from kohakuterrarium.core.moved import name_now
 from kohakuterrarium.packages.installed.at_fault import of_package, package_at_fault
 from kohakuterrarium.packages.locations import get_package_root
@@ -27,6 +22,11 @@ from kohakuterrarium.packages.resolve import (
 )
 from kohakuterrarium.utils.limits import current_limits, runs_code
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.wording.config_values import (
+    A_MAPPING,
+    did_you_mean,
+    wrong_kind,
+)
 
 logger = get_logger(__name__)
 

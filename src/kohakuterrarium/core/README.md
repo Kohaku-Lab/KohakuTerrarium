@@ -12,20 +12,20 @@ concerns stay at the top level.
 | --------------------- | -------------------------------------------------------------------------------------------------------- |
 | `agent/`              | `Agent`, assembled from per-concern mixins (`assembly.py`); `turn/`, `tools/`, `history/`; see `agent/README.md` |
 | `controller/`         | `controller` (`Controller`: LLM conversation loop + event queue), `context`, `messages`, `metrics`, `plugins`, `recovery` |
-| `conversation/`       | `conversation` (`Conversation`: message list, truncation, system prompt), `elide`, `old_pictures`, `sanitize`, `snapshot`, `branch`, `continuation`, `media`, `source`, `locator`, `settled_identity`, `settled_refresh`, `context_snapshot`, `pinned` |
+| `conversation/`       | `conversation` (`Conversation`: message list, truncation, system prompt), `elide`, `old_pictures`, `sanitize`, `branch`, `file_note`, `locator`, `settled_identity`, `context_snapshot`, `pinned` |
 | `compact/`            | `manager` (`CompactManager`: when a compaction begins, and the one that runs), `round` (one from start to end), `window`, `splice`, `writing`; see `compact/README.md` |
 | `config/`             | `load` (`load_agent_config` / `build_agent_config`), `types` (`AgentConfig`, …), `merge`, `serde`, `resolve`, `foreign/` (what of a saved config is installed on this computer) |
 | `jobs/`               | `executor` (background tool runner), `job` (`JobStore`, `JobState`), `ending` (how a call ended, for everybody who hears of it), `label`, `backgroundify` (`BackgroundifyHandle`: direct→background promotion) |
-| `tools/`              | `settle` (arguments as the tool takes them), `dispatch` (pre-dispatch policy), `results` (what the model and the plugins hear of ended calls), `output` (normalization), `gate`, `native_validation`, `provider_tools`, `execution_context`; see `tools/README.md` |
+| `tools/`              | `settle` (arguments as the tool takes them), `dispatch` (pre-dispatch policy), `results` (what the model and the plugins hear of ended calls), `output` (normalization), `gate`, `native_validation`, `schemas`, `switch`, `execution_context`; see `tools/README.md` |
 | `given/`              | `part` (what a model gets of a file), `long_text` (what it gets of a message too long for it), `share` (what files and pictures may take of a small context), `files` (pictures and files kept with the session), `reader` (`GivenFiles`: puts them into a request), `unseen` (pictures for a model that sees none), `own` (calls of a fork on its own copies), `carried` (what a waiting message has beside its words), `played/` (sounds and videos: `converter/` opens them, `pcm/` measures and draws a sound and reads a plain WAV without a converter) |
 | `known_files/`        | `record` (`KnownFiles`: files a conversation named, also after compaction), `reading` (paths in text), `handover` (the line about files below a task or message) |
-| `ways.py`             | By which way a message came, told to the creature when it changes                                        |
+| `incoming/ways.py`             | By which way a message came, told to the creature when it changes                                        |
 | `events.py`           | `TriggerEvent`, `EventType`, constructors (`create_tool_complete_event`, …)                              |
-| `event_inbox.py`      | Unbounded single-consumer ingress queue for agent events                                                 |
-| `pending_input.py`    | Stable identities and edit/cancel helpers for queued input                                               |
-| `outage.py`           | `OutageDesk`: the waits of a creature and its sub-agents while a model's service does not answer: told, ended, given up |
-| `silence.py`          | `SilenceDesk`: the requests of a creature and its sub-agents that a service has taken and not begun to answer |
-| `pointing.py`, `viewing.py` | What the user points at, and what they have open beside the chat, as the model reads it |
+| `incoming/inbox.py`      | Unbounded single-consumer ingress queue for agent events                                                 |
+| `incoming/pending.py`    | Stable identities and edit/cancel helpers for queued input                                               |
+| `recovery/outage.py`           | `OutageDesk`: the waits of a creature and its sub-agents while a model's service does not answer: told, ended, given up |
+| `recovery/silence.py`          | `SilenceDesk`: the requests of a creature and its sub-agents that a service has taken and not begun to answer |
+| `incoming/pointing.py`, `incoming/viewing.py` | What the user points at, and what they have open beside the chat, as the model reads it |
 | `turn.py`             | `TurnResult` / `TextChunk` / `Activity` / `TurnEnded`: typed turn events + capture                       |
 | `channel.py`          | `AgentChannel`, `ChannelMessage`, `ChannelRegistry`: named pub/sub channels                              |
 | `session.py`          | `Session`: keyed shared state registry (channels, scratchpad, TUI, extras)                               |
@@ -36,12 +36,12 @@ concerns stay at the top level.
 | `output_wiring.py`    | Turn-end event delivery between creatures through configured wiring                                      |
 | `budget.py`           | Shared budget primitives for agent / sub-agent loops                                                     |
 | `token_ledger.py`     | Per-agent running token totals, context fill and window                                                  |
-| `child_costs.py`      | What the sub-agents and helpers of a creature cost, by job                                               |
+| `jobs/child_costs.py`      | What the sub-agents and helpers of a creature cost, by job                                               |
 | `metrics_hook.py`     | Process-wide metrics observation hook                                                                    |
 | `constants.py`        | Framework magic numbers (truncation limits, status preview lengths)                                      |
 | `loader.py`           | `ModuleLoader`: dynamic import of custom tools / inputs / outputs / subagents                            |
 | `registry.py`         | `Registry`: generic module registry for tools and sub-agents                                             |
-| `mcp_registry.py`     | Global MCP server registry shared by config assembly and the identity surface                            |
+| `config/mcp_servers.py`     | Global MCP server registry shared by config assembly and the identity surface                            |
 
 ## Dependency direction
 

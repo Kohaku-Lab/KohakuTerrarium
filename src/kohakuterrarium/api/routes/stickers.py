@@ -7,7 +7,7 @@ from fastapi import Depends
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-from kohakuterrarium.api.content_headers import untrusted_content_headers
+from kohakuterrarium.api.answers.content_headers import untrusted_content_headers
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.errors import NotFoundError

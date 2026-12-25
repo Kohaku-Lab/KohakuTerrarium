@@ -20,7 +20,7 @@ import DrivesTab from "@/features/history/viewer/tabs/DrivesTab.vue"
 import FindTab from "@/features/history/viewer/tabs/FindTab.vue"
 import OverviewTab from "@/features/history/viewer/tabs/OverviewTab.vue"
 import TraceTab from "@/features/history/viewer/tabs/TraceTab.vue"
-import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
+import { useSessionDetailStore } from "@/state/sessions/saved/sessionDetail"
 
 const detail = useSessionDetailStore()
 </script>

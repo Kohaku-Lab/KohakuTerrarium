@@ -3,8 +3,14 @@
 import time
 from collections.abc import Callable
 
-from kohakuterrarium.computer.windows.hand.arrivals import CREATURES, USERS, Arrivals
-from kohakuterrarium.computer.windows.hand.leaving import with_what_they_started
+from kohakuterrarium.computer.windows.hand.desk.arrivals import (
+    CREATURES,
+    USERS,
+    Arrivals,
+)
+from kohakuterrarium.computer.windows.hand.programs.leaving import (
+    with_what_they_started,
+)
 
 
 class Playing:

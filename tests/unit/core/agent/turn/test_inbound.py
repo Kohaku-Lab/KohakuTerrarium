@@ -26,8 +26,8 @@ from kohakuterrarium.session.history.inbound import as_shown
 from kohakuterrarium.session.history.replay import replay_conversation
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.tools.deliver import deliver_direct
-from tests.helpers.shown import ShownInOrder
-from tests.helpers.queued_turns import (
+from tests.helpers.creatures.shown import ShownInOrder
+from tests.helpers.creatures.queued_turns import (
     CALL_GATE,
     queued_turns,
     typed_contents,

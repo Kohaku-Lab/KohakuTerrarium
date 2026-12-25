@@ -4,7 +4,7 @@ import pytest
 
 from kohakuterrarium.errors import UnusableResponseError
 from kohakuterrarium.llm.recovery.errors import RetryPolicy
-from tests.helpers.anthropic_stream import anthropic_provider
+from tests.helpers.models.anthropic_stream import anthropic_provider
 
 pytestmark = pytest.mark.real_llm_provider
 

@@ -7,9 +7,9 @@
 <script setup>
 import { computed, watch } from "vue"
 
-import { SETTINGS_GROUPS } from "@/features/session/model/settings/settingsModel"
+import { SETTINGS_GROUPS } from "@/features/session/settings/settingsModel"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { useV2T } from "@/features/session/model/v2Strings"
+import { useV2T } from "@/platform/i18n/sessionTexts"
 import CostSection from "@/features/session/settings/CostSection.vue"
 import EnvSection from "@/features/session/settings/EnvSection.vue"
 import ExtensionsSection from "@/features/session/settings/ExtensionsSection.vue"

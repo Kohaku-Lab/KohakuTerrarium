@@ -5,7 +5,7 @@ from typing import Any
 
 from kohakuterrarium.session import run_state
 from kohakuterrarium.session.resume.joined import home_of
-from kohakuterrarium.studio.persistence.teams import team_of
+from kohakuterrarium.studio.persistence.teams.teams import team_of
 
 Row = dict[str, Any]
 Place = tuple[str, str]

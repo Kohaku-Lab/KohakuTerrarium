@@ -18,7 +18,7 @@ from kohakuterrarium.session.pearls.read import (
 )
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.utils.file.guard import PathBoundaryGuard
-from tests.helpers.pearl_agents import RecordedAgent
+from tests.helpers.creatures.pearl_agents import RecordedAgent
 
 IMAGE = {"action": "make", "kind": "image"}
 

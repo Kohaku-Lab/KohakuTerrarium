@@ -12,7 +12,7 @@ from kohakuterrarium.studio.persistence.live import (
     ask_live,
     files_node,
 )
-from kohakuterrarium.studio.persistence.teams import Part, had_team
+from kohakuterrarium.studio.persistence.teams.teams import Part, had_team
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions.cluster.fork_team import fork_team
 from kohakuterrarium.utils.logging import get_logger

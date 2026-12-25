@@ -4,7 +4,7 @@ import pytest
 from starlette.datastructures import State
 
 from kohakuterrarium.api.auth.config import AuthConfig
-from kohakuterrarium.api.auth.public_requests import PublicRequests
+from kohakuterrarium.api.auth.gates.public_requests import PublicRequests
 from kohakuterrarium.api.remote_access.pages import desk as desk_module
 from kohakuterrarium.api.remote_access.pages import pages as pages_module
 from kohakuterrarium.api.remote_access.pages.pages import ForeignPages

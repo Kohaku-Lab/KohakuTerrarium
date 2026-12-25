@@ -34,12 +34,12 @@
 <script setup>
 import { computed, ref } from "vue"
 
-import { tabKeyFor } from "@/features/session/model/creatureKeys"
-import { errorText } from "@/features/session/model/settings/settingsModel"
+import { tabKeyFor } from "@/state/sessions/members/creatureKeys"
+import { errorText } from "@/features/session/settings/settingsModel"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { useV2T } from "@/features/session/model/v2Strings"
+import { useV2T } from "@/platform/i18n/sessionTexts"
 import CreaturePicker from "@/features/session/settings/CreaturePicker.vue"
-import SectionShell from "@/features/session/settings/SectionShell.vue"
+import SectionShell from "@/design/settings/SectionShell.vue"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
 import { useSectionTarget } from "@/features/session/settings/useSectionTarget"

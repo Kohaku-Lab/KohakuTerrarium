@@ -2,7 +2,7 @@ import { useAuthStore } from "@/platform/hosts/auth"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { fileDragOutSupported, startFileDrag } from "@/platform/desktop/hostBridge"
 
-import { safeArtifactUrl } from "@/features/chat/markdown/mediaRefs.js"
+import { safeArtifactUrl } from "@/features/markdown/media/mediaRefs.js"
 
 const ARTIFACT_ROUTE_RE = /^(\/api\/sessions\/[^/]+)\/artifacts\//
 const CANCEL_EVENTS = ["pointerup", "mouseup", "pointercancel", "blur", "mousedown"]

@@ -4,8 +4,8 @@ from collections.abc import Iterable, Mapping
 from dataclasses import replace
 from typing import Any
 
+from kohakuterrarium.session.creature_ids import _safe_creature_id
 from kohakuterrarium.session.store.team.latecomers import graph_without
-from kohakuterrarium.terrarium.creature.ids import _safe_creature_id
 from kohakuterrarium.terrarium.creature.naming import saved_first_name
 from kohakuterrarium.terrarium.graph.manifest import (
     GraphManifest,

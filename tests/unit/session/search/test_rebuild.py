@@ -36,9 +36,9 @@ from kohakuterrarium.session.store.lifecycle.lock import (
 )
 from kohakuterrarium.session.store.lifecycle.version import SessionFormatError
 
-from tests.helpers.session_formats import store_whole
+from tests.helpers.sessions.session_formats import store_whole
 
-from .former_index import write_former_index
+from tests.unit.session.search.former_index import write_former_index
 
 
 class Embedder(BaseEmbedder):

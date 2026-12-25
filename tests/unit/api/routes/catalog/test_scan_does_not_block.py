@@ -12,7 +12,7 @@ from kohakuterrarium.api.routes.catalog import models as models_mod
 from kohakuterrarium.api.routes.catalog import terrariums_scan as terrariums_mod
 
 from tests.helpers.loop_witness import LoopWitness
-from tests.helpers.work_folders import ALL_PATHS
+from tests.helpers.network.work_folders import ALL_PATHS
 
 
 class TestScanOffloadedToExecutor:

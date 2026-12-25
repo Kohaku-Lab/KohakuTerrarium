@@ -2,7 +2,7 @@
 
 from kohakuterrarium.session.search.index import HistoryIndex
 from kohakuterrarium.session.store import SessionStore
-from tests.helpers.wal import wal_bytes, wal_frames
+from tests.helpers.sessions.wal import wal_bytes, wal_frames
 
 
 def _frames_of(store: SessionStore, write, measure=wal_frames) -> int:

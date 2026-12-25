@@ -15,11 +15,11 @@
 <script setup>
 import { computed, ref } from "vue"
 
-import EarlyRows from "@/features/shell/rail/EarlyRows.vue"
-import { NewSessionDialog } from "@/features/shell/newSession/lazyDialog"
+import EarlyRows from "@/features/lab/shared/EarlyRows.vue"
+import { NewSessionDialog } from "@/features/newSession/lazyDialog"
 import RailWaiting from "@/features/shell/rail/RailWaiting.vue"
-import { useGoToApp } from "@/features/shell/rail/useOpenStudio"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useGoToApp } from "@/features/studio/app/useOpenStudio"
+import { useTabsStore } from "@/state/tabs/tabs"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**

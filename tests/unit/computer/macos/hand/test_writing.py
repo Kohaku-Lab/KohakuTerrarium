@@ -9,7 +9,7 @@ from kohakuterrarium.computer.behind.hand.serving import UserWorksError
 from kohakuterrarium.computer.macos.hand import writing
 from kohakuterrarium.computer.macos.hand.keys import split_keys, writes
 from kohakuterrarium.computer.macos.hand.sight import DeskWindow
-from tests.helpers.fake_mac import (
+from tests.helpers.computer.fake_mac import (
     OURS,
     USERS,
     FakeDriver,

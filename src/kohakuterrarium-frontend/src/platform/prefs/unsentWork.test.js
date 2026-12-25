@@ -1,8 +1,8 @@
 import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it } from "vitest"
 
-import { unsentKeyFor } from "@/features/chat/store/unanswered"
-import { draftKeyFor } from "@/features/session/chat/drafts"
+import { unsentKeyFor } from "@/features/chat/store/sending/unanswered"
+import { draftKeyFor } from "@/features/chat/composer/drafts"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { stubServers } from "@/platform/hosts/testing/fakeServers"

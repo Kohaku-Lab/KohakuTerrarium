@@ -5,11 +5,11 @@
 
 import { computed, ref } from "vue"
 
-import { useClusterStore } from "@/features/cluster/store/cluster"
-import { tellNotResumed } from "@/features/shell/resume/notResumed"
-import { useConversationsStore } from "@/features/shell/store/conversations"
-import { useInstancesStore } from "@/features/shell/store/instances"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useClusterStore } from "@/state/machines/cluster"
+import { tellNotResumed } from "@/state/resume/notResumed"
+import { useConversationsStore } from "@/state/sessions/conversations"
+import { useInstancesStore } from "@/state/sessions/instances"
+import { useTabsStore } from "@/state/tabs/tabs"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** @param {() => string} getSession  @param {() => {nodeId: string}} getMachine */

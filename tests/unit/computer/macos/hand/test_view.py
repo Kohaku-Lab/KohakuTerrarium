@@ -5,7 +5,7 @@ import io
 from PIL import Image
 
 from kohakuterrarium.computer.macos.hand.view import DeskView
-from tests.helpers.fake_mac import OURS, FakeDriver, FakeMac, desk_on
+from tests.helpers.computer.fake_mac import OURS, FakeDriver, FakeMac, desk_on
 
 
 async def test_each_viewer_gets_what_is_new_to_them(monkeypatch):

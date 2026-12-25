@@ -4,8 +4,8 @@
 </template>
 
 <script setup>
-import { pointedFile } from "@/features/canvas/pointing/fileReference"
-import { isPointing } from "@/features/canvas/pointing/pointing"
+import { pointedFile } from "@/features/files/reference/fileReference"
+import { isPointing } from "@/features/files/reference/pointing"
 import { usePointedPlace } from "@/features/canvas/pointing/usePointedPlace"
 import { useI18n } from "@/platform/i18n/i18n"
 

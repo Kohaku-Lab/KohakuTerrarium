@@ -25,11 +25,11 @@ import { computed, inject, onMounted, ref, watch } from "vue"
 
 import HistoryQuote from "@/features/history/list/HistoryQuote.vue"
 import { editSummary, regenerateSummary, renameSession } from "@/features/history/list/sessionLabelActions"
-import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
+import { useSessionDetailStore } from "@/state/sessions/saved/sessionDetail"
 import { sessionAPI } from "@/platform/api/api"
-import { SAVED_SESSION_TITLE, useSavedSessionTitle } from "@/features/shell/store/useSavedSessionTitle"
+import { SAVED_SESSION_TITLE, useSavedSessionTitle } from "@/state/sessions/names/useSavedSessionTitle"
 import { useI18n } from "@/platform/i18n/i18n"
-import { plainLine } from "@/features/chat/message/plainText"
+import { plainLine } from "@/state/message/plainText"
 
 /**
  * What a saved session is: its name and one-line summary (both editable,

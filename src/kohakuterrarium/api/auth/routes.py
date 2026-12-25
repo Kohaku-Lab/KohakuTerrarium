@@ -14,14 +14,14 @@ from typing import Literal
 from fastapi import Cookie, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
-import kohakuterrarium.api.auth.invitations as invitations_db
-import kohakuterrarium.api.auth.sessions as sessions_db
-import kohakuterrarium.api.auth.tokens as tokens_db
-import kohakuterrarium.api.auth.users as users_db
+import kohakuterrarium.api.auth.accounts.invitations as invitations_db
+import kohakuterrarium.api.auth.accounts.sessions as sessions_db
+import kohakuterrarium.api.auth.accounts.tokens as tokens_db
+import kohakuterrarium.api.auth.accounts.users as users_db
 from kohakuterrarium import __version__
-from kohakuterrarium.api.auth.account_changes import account_changes
+from kohakuterrarium.api.auth.accounts.changes import account_changes
 from kohakuterrarium.api.auth.account_space import account_space
-from kohakuterrarium.api.auth.caller import is_at_the_computer
+from kohakuterrarium.api.auth.gates.caller import is_at_the_computer
 from kohakuterrarium.api.auth.carry_over import carry_over
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.config_write import write_auth_section
@@ -34,23 +34,23 @@ from kohakuterrarium.api.auth.dependencies import (
     get_optional_user,
     holds_admin_token,
 )
-from kohakuterrarium.api.auth.entrance_mark import device_of
-from kohakuterrarium.api.auth.first_admin import COMMAND, needs_admin
+from kohakuterrarium.api.auth.gates.entrance_mark import device_of
+from kohakuterrarium.api.auth.accounts.first_admin import COMMAND, needs_admin
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
-from kohakuterrarium.api.auth.invitations import Invitation
-from kohakuterrarium.api.auth.kinds import TRUSTED, Kind
-from kohakuterrarium.api.auth.login_tries import login_tries
+from kohakuterrarium.api.auth.accounts.invitations import Invitation
+from kohakuterrarium.api.auth.accounts.kinds import TRUSTED, Kind
+from kohakuterrarium.api.auth.gates.login_tries import login_tries
 from kohakuterrarium.api.auth.logins import Asking, begin_login, end_program
-from kohakuterrarium.api.auth.middleware import host_cookie, sends_host_token
-from kohakuterrarium.api.auth.page_mark import page_of
-from kohakuterrarium.api.auth.models import User
+from kohakuterrarium.api.auth.gates.host_token import host_cookie, sends_host_token
+from kohakuterrarium.api.auth.gates.page_mark import page_of
+from kohakuterrarium.api.auth.accounts.models import User
 from kohakuterrarium.api.auth.named_folders import (
     FolderRefused,
     checked_folders,
     open_folders,
 )
-from kohakuterrarium.api.auth.open_sockets import open_sockets
-from kohakuterrarium.api.auth.socket_ticket import TICKET_SECONDS
+from kohakuterrarium.api.auth.nodes.open_sockets import open_sockets
+from kohakuterrarium.api.auth.gates.socket_ticket import TICKET_SECONDS
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.utils.config_dir import for_strangers, own_home
 from kohakuterrarium.utils.logging import get_logger

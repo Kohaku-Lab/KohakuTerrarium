@@ -7,7 +7,7 @@ from textwrap import indent
 from typing import Any
 
 from kohakuterrarium.core.jobs.label import SUBJECT_ARGS
-from kohakuterrarium.utils.language import english
+from kohakuterrarium.utils.wording.language import english
 
 # The most of one value that a question carries, in UTF-8 bytes.
 MAX_VALUE_BYTES = 64 * 1024

@@ -6,6 +6,8 @@ Re-runs the same checks the CI lint job runs:
 3. Every in-function import is either auto-allowed (optional/platform/
    try-except ImportError) or explicitly listed in
    ``scripts/dep_graph_allowlist.json`` with a reason.
+4. Every package imports only its own layer and those below, and no folder
+   outgrows its number (``scripts/dep_graph_layers.json``).
 """
 
 import ast
@@ -48,21 +50,9 @@ def test_dep_graph_passes_all_gates(monkeypatch):
         "`python scripts/dep_graph.py --lint-imports` for the full list"
     )
 
-    # The browser runtime is a library: it never reaches the top tiers.
-    assert dep_graph.check_tier_violations(
-        {"kohakuterrarium.browser.session": {"kohakuterrarium.studio.studio"}}
-    ) == [
-        (
-            "kohakuterrarium.browser.session",
-            "kohakuterrarium.studio.studio",
-            "browser",
-            "studio",
-        )
-    ]
-    browser_tier = [
-        v for v in dep_graph.check_tier_violations(runtime) if v[2] == "browser"
-    ]
-    assert browser_tier == [], browser_tier
+    problems = dep_graph.check_layers(facts, all_modules)
+    problems += dep_graph.check_folders(dep_graph.folder_sizes())
+    assert problems == [], "\n".join([*problems, dep_graph.LAYERS_HELP])
 
 
 @pytest.mark.parametrize(
@@ -78,77 +68,82 @@ def test_a_deferred_import_is_an_edge_of_the_graph(source):
     )
     modules = {"kohakuterrarium.core.events", "kohakuterrarium.studio.studio"}
     graph, _ = dep_graph.build_graph(facts, modules, include_in_function=True)
-    assert [v[:2] for v in dep_graph.check_tier_violations(graph)] == [
-        ("kohakuterrarium.core.events", "kohakuterrarium.studio.studio")
-    ]
+    assert graph == {"kohakuterrarium.core.events": {"kohakuterrarium.studio.studio"}}
     eager, _ = dep_graph.build_graph(facts, modules, include_in_function=False)
     assert not eager
 
 
-@over_the_sources
-def test_browser_and_computer_import_only_the_screen_errors_and_utils(monkeypatch):
-    """No ``browser/``, ``computer/`` or ``screen/`` module imports the rest of the framework, at any depth.
+LAYERS = {
+    "layers": [
+        {"name": "low", "packages": ["errors", "utils"]},
+        {"name": "alone", "packages": ["browser"]},
+        {"name": "middle", "packages": ["core"]},
+        {"name": "assembled", "packages": ["core.agent"]},
+        {"name": "high", "packages": ["studio", ""]},
+    ],
+    "only": {"browser": ["errors", "utils"]},
+    "exceptions": [],
+    "large_folders": {"studio": {"files": 25, "reason": "one per page"}},
+}
 
-    Imports inside functions and under ``TYPE_CHECKING`` count too.
-    """
-    monkeypatch.chdir(ROOT)
-    facts, _, all_modules = _source_facts()
-    assert dep_graph.check_allowed_tiers(facts, all_modules) == []
-    shared = {"screen", "errors", "utils"}
-    for tier in ("browser", "computer", "screen"):
-        assert dep_graph.ALLOWED_TIER_TARGETS[tier] == {tier, *shared}
 
-
-def test_the_browser_boundary_check_sees_every_kind_of_import():
-    modules = {
-        "kohakuterrarium",
-        "kohakuterrarium.browser.x",
-        "kohakuterrarium.core.agent",
-        "kohakuterrarium.builtins.plugins.browser.plugin",
-        "kohakuterrarium.errors",
-        "kohakuterrarium.utils.logging",
-        "kohakuterrarium.browser.y",
-    }
-
-    def fact(target, **kind):
-        return {
-            "from_mod": "kohakuterrarium.browser.x",
-            "target": target,
-            "type_checking": kind.get("type_checking", False),
-            "in_function": kind.get("in_function"),
-        }
-
-    allowed = [
-        fact("kohakuterrarium.errors"),
-        fact("kohakuterrarium.utils.logging", in_function="f"),
-        fact("kohakuterrarium.browser.y", type_checking=True),
-        fact("playwright.async_api", in_function="load"),
-    ]
-    assert dep_graph.check_allowed_tiers(allowed, modules) == []
-    refused = [
-        fact("kohakuterrarium.core.agent"),
-        fact("kohakuterrarium.core.agent", type_checking=True),
-        fact("kohakuterrarium.builtins.plugins.browser.plugin", in_function="g"),
-        fact("kohakuterrarium"),
-    ]
-    found = dep_graph.check_allowed_tiers(refused, modules)
-    assert sorted(found) == sorted(
-        {
-            (
-                "kohakuterrarium.browser.x",
-                "kohakuterrarium.core.agent",
-                "browser",
-                "core",
-            ),
-            (
-                "kohakuterrarium.browser.x",
-                "kohakuterrarium.builtins.plugins.browser.plugin",
-                "browser",
-                "builtins",
-            ),
-            ("kohakuterrarium.browser.x", "kohakuterrarium", "browser", ""),
-        }
+@pytest.mark.parametrize(
+    ("module", "source", "refused"),
+    [
+        ("core.events", "from kohakuterrarium.utils import x", ""),
+        ("studio.x", "from kohakuterrarium.core.agent.y import run", ""),
+        ("core.events", "from kohakuterrarium import __version__", ""),
+        (
+            "core.events",
+            "from kohakuterrarium import Studio",
+            "core is below kohakuterrarium",
+        ),
+        ("core.events", "import kohakuterrarium.studio.x", "core is below studio"),
+        ("core.events", "from kohakuterrarium.core import agent", "below core.agent"),
+        (
+            "core.events",
+            "def f():\n    import kohakuterrarium.studio.x",
+            "below studio",
+        ),
+        ("core.x", 'f = deferred("kohakuterrarium.studio.x:run")', "below studio"),
+        ("core.x", "if TYPE_CHECKING:\n    import kohakuterrarium.studio.x", ""),
+        ("browser.x", "import kohakuterrarium.errors", ""),
+        (
+            "browser.x",
+            "if TYPE_CHECKING:\n    import kohakuterrarium.core.x",
+            "browser imports only",
+        ),
+        ("utils", "import kohakuterrarium.browser.x", "utils is below browser"),
+    ],
+)
+def test_an_import_goes_down_the_layers_only(module, source, refused):
+    names = "utils errors browser.x core.events core.x core.agent core.agent.y"
+    modules = {f"kohakuterrarium.{name}" for name in (*names.split(), "studio.x")}
+    facts = dep_graph.extract_imports(
+        ast.parse(source), f"kohakuterrarium.{module}", Path("x.py")
     )
+    problems = dep_graph.check_layers(facts, modules | {"kohakuterrarium"}, LAYERS)
+    assert len(problems) == bool(refused) and refused in "".join(problems)
+
+
+def test_a_new_package_needs_a_place_and_an_unused_exception_goes():
+    layers = {
+        **LAYERS,
+        "exceptions": [{"from": "core.x", "to": "studio.x", "reason": "once"}],
+    }
+    problems = dep_graph.check_layers([], {"kohakuterrarium.new.x"}, layers)
+    assert ["new.x is in no layer" in p for p in problems] == [True, False]
+    assert "core.x -> studio.x" in problems[1]
+
+
+def test_a_folder_grows_only_with_a_reason():
+    assert dep_graph.check_folders({"studio": 25, "core": 20}, LAYERS) == []
+    (full,) = dep_graph.check_folders({"studio": 25, "core": 21}, LAYERS)
+    assert full.startswith("core has 21 files")
+    (more,) = dep_graph.check_folders({"studio": 26}, LAYERS)
+    assert more.startswith("studio has 26 files")
+    (small,) = dep_graph.check_folders({"studio": 9}, LAYERS)
+    assert "take it from large_folders" in small
 
 
 @over_the_sources

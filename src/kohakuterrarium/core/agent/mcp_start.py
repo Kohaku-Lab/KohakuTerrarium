@@ -10,7 +10,7 @@ from kohakuterrarium.core.agent.mcp import (
     inject_mcp_tools_into_prompt,
     register_tools_for_servers,
 )
-from kohakuterrarium.core.mcp_registry import (
+from kohakuterrarium.core.config.mcp_servers import (
     mcp_registry_stamp,
     read_global_mcp_servers,
 )

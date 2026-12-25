@@ -18,9 +18,9 @@ vi.mock("@/platform/api/api", () => ({
   },
 }))
 
-import { useNotificationsStore } from "@/features/attention/store/notifications"
-import { useGivenStore } from "@/features/accounts/giving/given"
-import { giveSession } from "@/features/accounts/giving/giveCopy"
+import { useNotificationsStore } from "@/state/attention/notifications"
+import { useGivenStore } from "@/features/canvas/giving/given"
+import { giveSession } from "@/features/canvas/giving/giveCopy"
 import GiveDialog from "@/features/accounts/giving/GiveDialog.vue"
 
 const find = (name) => document.querySelector(`[data-test="${name}"]`)

@@ -20,11 +20,11 @@ from kohakuterrarium.modules.tool.base import (
     resolve_tool_path,
 )
 from kohakuterrarium.utils.file.atomic import wait_until_free
-from kohakuterrarium.utils.file.closest import cut, lines_with, not_there
-from kohakuterrarium.utils.file.change import text_change
+from kohakuterrarium.utils.file.text.closest import cut, lines_with, not_there
+from kohakuterrarium.utils.file.text.change import text_change
 from kohakuterrarium.utils.file.guard import check_read_before_write
-from kohakuterrarium.utils.file.encoding import shown
-from kohakuterrarium.utils.file.text_form import TextForm, plain_lines, read_form
+from kohakuterrarium.utils.file.text.encoding import shown
+from kohakuterrarium.utils.file.text.form import TextForm, plain_lines, read_form
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)

@@ -3,7 +3,7 @@
 import pytest
 
 from kohakuterrarium.errors import NotFoundError
-from kohakuterrarium.laboratory.adapters.terrarium import runtime as adapter_mod
+from kohakuterrarium.machines.answers.terrarium import runtime as adapter_mod
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.service.limited import acting_as

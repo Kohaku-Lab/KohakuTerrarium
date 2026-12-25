@@ -6,7 +6,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any, Callable
 
-from kohakuterrarium.core.agent.turn.startup_output import output_turn
+from kohakuterrarium.core.incoming.startup_output import output_turn
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.looks.made import MadeLooks, looks_folder
 from kohakuterrarium.stickers import shelf, without_marks

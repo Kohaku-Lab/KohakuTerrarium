@@ -8,8 +8,8 @@ import { runtimeGraphAPI } from "@/platform/api/api"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { channelNodeId } from "@/features/graph/model/data/model"
-import { useConversationsStore } from "@/features/shell/store/conversations"
-import { _resetWaitingForTests } from "@/features/shell/waiting/useWaiting"
+import { useConversationsStore } from "@/state/sessions/conversations"
+import { _resetWaitingForTests } from "@/features/waiting/useWaiting"
 
 import { useGraphLiveStore } from "./live"
 

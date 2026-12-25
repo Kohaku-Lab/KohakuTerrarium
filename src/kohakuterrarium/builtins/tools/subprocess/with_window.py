@@ -9,7 +9,7 @@ import sys
 from collections.abc import Iterable, Iterator
 from pathlib import Path
 
-from kohakuterrarium.computer.windows.hand.programs import Programs
+from kohakuterrarium.computer.windows.hand.programs.programs import Programs
 
 # The Python of macOS is an application too, also without a window.
 _APPLICATION = re.compile(r"/(?!Python\.app)[^/]+\.app/Contents/MacOS/")

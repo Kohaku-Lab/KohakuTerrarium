@@ -23,9 +23,9 @@
 <script setup>
 import { nextTick, watch } from "vue"
 
-import RoomFace from "@/features/room/message/RoomFace.vue"
-import { modeOf } from "@/features/room/model/useRoomMembers"
-import { useV2T } from "@/features/session/model/v2Strings"
+import RoomFace from "@/features/chat/room/RoomFace.vue"
+import { modeOf } from "@/features/chat/room/useRoomMembers"
+import { useV2T } from "@/platform/i18n/sessionTexts"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** The members and files to pick from after an `@`. It never takes the focus from the text field. */

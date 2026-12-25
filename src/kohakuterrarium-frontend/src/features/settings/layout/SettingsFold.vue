@@ -17,7 +17,7 @@
 import { ref, watch } from "vue"
 
 import { step } from "@/features/pointing/pointing"
-import { askedAnchor } from "@/features/settings/store/settingsNav"
+import { askedAnchor } from "@/state/settings/settingsNav"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**

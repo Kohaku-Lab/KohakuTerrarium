@@ -1,7 +1,7 @@
 """What is said about an install that is not whole. The translations are in the order of
 ``utils.sentences.LANGUAGES``."""
 
-from kohakuterrarium.utils.sentences import Table, speaker
+from kohakuterrarium.utils.wording.sentences import Table, speaker
 
 NOT_WHOLE = (
     "KohakuTerrarium cannot do this: parts of it are missing or do not fit together."

@@ -6,10 +6,10 @@ import sys
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from kohakuterrarium.hosting.records import SECRET_HEADER, write_json
+from kohakuterrarium.hosting.tunnel.openai.client import run_command, run_environment
 from kohakuterrarium.mcp_server.endpoint import EndpointStore
-from kohakuterrarium.mcp_server.records import SECRET_HEADER, write_json
-from kohakuterrarium.serving.tunnel.openai.client import run_command, run_environment
-from kohakuterrarium.utils.owned_child import run_owned
+from kohakuterrarium.utils.process.owned_child import run_owned
 
 
 def ngrok_command(record) -> list[str]:

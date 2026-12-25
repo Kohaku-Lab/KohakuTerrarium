@@ -5,7 +5,7 @@ import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { nextTick } from "vue"
 
-import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
+import { useSessionDetailStore } from "@/state/sessions/saved/sessionDetail"
 import FindTab from "@/features/history/viewer/tabs/FindTab.vue"
 import OverviewTab from "@/features/history/viewer/tabs/OverviewTab.vue"
 import TraceFilters from "@/features/history/viewer/trace/TraceFilters.vue"

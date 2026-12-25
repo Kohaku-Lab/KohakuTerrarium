@@ -10,8 +10,8 @@ from typing import Any
 from kohakuterrarium.launcher.outside.programs import program_environment
 from kohakuterrarium.launcher.outside.told import Way, way_of
 from kohakuterrarium.launcher.outside.waiting import CONNECT_S
-from kohakuterrarium.utils.interpreter import python_command
 from kohakuterrarium.utils.outside.clients import client
+from kohakuterrarium.utils.process.interpreter import python_command
 
 # A program that is through by then is not looked after.
 _PATIENCE_S = 10.0

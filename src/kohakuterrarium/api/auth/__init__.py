@@ -16,7 +16,7 @@ _EXPORTS = {
     "get_current_user": "kohakuterrarium.api.auth.dependencies",
     "get_optional_user": "kohakuterrarium.api.auth.dependencies",
     "verify_admin_token": "kohakuterrarium.api.auth.dependencies",
-    "User": "kohakuterrarium.api.auth.models",
+    "User": "kohakuterrarium.api.auth.accounts.models",
     "router": "kohakuterrarium.api.auth.routes",
 }
 

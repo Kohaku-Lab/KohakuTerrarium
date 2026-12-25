@@ -9,8 +9,8 @@ from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Literal
 
-from kohakuterrarium.api.auth.crypto import hash_token
-from kohakuterrarium.api.auth.sessions import delete_session, session_ids_of
+from kohakuterrarium.api.auth.accounts.crypto import hash_token
+from kohakuterrarium.api.auth.accounts.sessions import delete_session, session_ids_of
 from kohakuterrarium.api.auth.unsaved_logins import (
     LOGIN_TOKEN,
     NewLogin,

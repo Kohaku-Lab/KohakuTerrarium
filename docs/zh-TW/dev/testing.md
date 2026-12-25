@@ -11,7 +11,7 @@ tags:
 測試套件在 `tests/` 底下，分成**三個層級**
 （`tests/unit/`、`tests/integration/`、`tests/e2e/`），見下方
 [三層級紀律](#三層級紀律)。`src/kohakuterrarium/testing/`（與
-`tests/e2e/_lab_harness.py`）底下有一套可重用的 harness，
+`tests/e2e/machines/_lab_harness.py`）底下有一套可重用的 harness，
 涵蓋假 LLM、真實 lab worker 與 journey scaffolding。
 
 ## 三層級紀律
@@ -74,18 +74,18 @@ pytest --no-header -q                     # 安靜一點
 ## 需要瀏覽器的測試
 
 大多數瀏覽器測試不需要瀏覽器：工作階段由一個實作真實 driver 協定的 scripted
-driver（`tests/helpers/browser_driver.py`）驅動。少數幾個會透過 Playwright
+driver（`tests/helpers/browser/driver.py`）驅動。少數幾個會透過 Playwright
 跑真正的 Chromium，對象是 loopback 上的 fixture 站台
-（`tests/helpers/browser_site.py`，頁面在 `tests/fixtures/browser/site/`）：
+（`tests/helpers/browser/site.py`，頁面在 `tests/fixtures/browser/site/`）：
 
-- `tests/integration/test_browser.py`：`browser/` 的工作流程。一個掛著 `browser`
+- `tests/integration/screen/test_browser.py`：`browser/` 的工作流程。一個掛著 `browser`
   外掛與 scripted LLM 的真實 agent，依序導覽、快照、成批動作、回答對話框、在新分頁
   裡操作、上傳、下載、截圖、執行腳本、撞上網路政策、在動作途中被中斷、在執行期間
   停用再啟用，最後停止；測試檢查 fixture 伺服器的狀態、磁碟上的檔案，以及沒有任何
   Chromium 程序殘留。
-- `tests/unit/browser/test_driver.py`：真實工作階段背後的 Playwright driver。
-  `browser/driver.py` 的覆蓋率來自這裡。
-- `tests/unit/browser/test_hidden.py`：在真實頁面裡跑隱藏文字偵測。
+- `tests/unit/browser/driver/test_driver.py`：真實工作階段背後的 Playwright driver。
+  `browser/driver/playwright.py` 的覆蓋率來自這裡。
+- `tests/unit/browser/page/test_hidden.py`：在真實頁面裡跑隱藏文字偵測。
 
 它們需要 Playwright 與它的 Chromium：
 
@@ -96,7 +96,7 @@ playwright install chromium
 
 缺任一個就會 skip；其他啟動失敗則會讓測試失敗。CI 的
 `test-browser` job 會安裝這兩者，一旦 skip 就算失敗；其他 CI job 會 skip，
-`browser/driver.py` 屬於覆蓋率例外。雖然測試套件會重導 `HOME`，
+`browser/driver/playwright.py` 屬於覆蓋率例外。雖然測試套件會重導 `HOME`，
 這些測試仍會到操作者真正的 home 底下找 Playwright 的瀏覽器快取；要用別的快取請設
 `PLAYWRIGHT_BROWSERS_PATH`，要用特定執行檔（頁面偵測 fixture）請設
 `KT_CHROMIUM_PATH`。
@@ -105,7 +105,7 @@ playwright install chromium
 平行執行時會被排到同一個 worker 上依序跑。
 
 ```bash
-pytest tests/integration/test_browser.py tests/unit/browser/test_driver.py -n 0
+pytest tests/integration/screen/test_browser.py tests/unit/browser/driver/test_driver.py -n 0
 ```
 
 ## 測試 harness
@@ -282,22 +282,22 @@ er.assert_before("tool_complete", "channel_message")
 | `session/store/` | `tests/unit/session/store/` |
 | `terrarium/engine/` | `tests/unit/terrarium/engine/` |
 
-每個核心資料夾在 `tests/integration/` 有一個工作流程檔，例如 `test_core.py`、
-`test_session.py` 和 `test_terrarium.py`。同一個流程的下一步，加進原本的函式。
+每個核心資料夾在 `tests/integration/` 有一個工作流程檔，例如 `creature/test_core.py`、
+`sessions/test_session.py` 和 `teams/test_terrarium.py`。同一個流程的下一步，加進原本的函式。
 
 完整的使用者 journey 放在 `tests/e2e/`：一個 journey 一個厚重
 的函式。範例：
 
-- `test_multinode_journey.py`：`{programmatic, HTTP+WS} ×
+- `machines/test_journey.py`：`{programmatic, HTTP+WS} ×
   多節點`，驅動兩個真實的 lab worker（透過 `RealLabWorker`
   在程序內）跑完整個網頁介面：衍生、chat、跨節點
   connect、熱插拔、close、列舉 saved、恢復、cluster resume。
-- `test_prog_studio.py`、`test_prog_terrarium.py`：直接驅動
+- `python/test_studio.py`、`python/test_terrarium.py`：直接驅動
   Studio + Terrarium API 的程式化 journey。
-- `test_page.py`：在真實伺服器上，用 Chromium 開啟真正的頁面。
-- `test_kt_command.py`：`kt` 指令，從市集一路到得到回答。
-- `test_multinode_host_killed.py`：真正的主機與 worker 程序，途中主機被強制結束。
-- `test_api_creature.py`：單一生物的網頁介面 HTTP+WS 表面。
+- `page/test_page.py`：在真實伺服器上，用 Chromium 開啟真正的頁面。
+- `command/test_kt_command.py`：`kt` 指令，從市集一路到得到回答。
+- `machines/test_host_killed.py`：真正的主機與 worker 程序，途中主機被強制結束。
+- `server/test_creature.py`：單一生物的網頁介面 HTTP+WS 表面。
 
 ## 測試多節點程式碼
 
@@ -309,7 +309,7 @@ er.assert_before("tool_complete", "channel_message")
 
 要測 worker 側 adapter 或 `IdentityCache` 時，用實作了
 `LabSender` / `LabRegistrar` 的小 fake。範例：
-`tests/unit/laboratory/test_worker_session_snapshot.py` 用 `_RecordingNode`
+`tests/unit/machines/test_worker_session_snapshot.py` 用 `_RecordingNode`
 代替連到 host 的線路，直接驅動真正引擎的 attacher。
 
 ### Integration：`InProcTransport`
@@ -319,11 +319,11 @@ request → response），用 `laboratory/_internal/transport/inproc.py`
 的 `InProcTransport`。它實作和 WebSocket transport 同一個
 `Transport` Protocol，但所有東西都留在同一個 event loop
 裡。標準設定 helper 見
-`tests/unit/laboratory/test_client_host.py::_start_host`。
+`tests/unit/laboratory/wire/test_client_host.py::_start_host`。
 
 ### E2E：`RealLabWorker`
 
-Journey 層級使用 `tests/e2e/_lab_harness.RealLabWorker`。它就是
+Journey 層級使用 `tests/e2e/machines/_lab_harness.RealLabWorker`。它就是
 `kt lab-client` 的 worker，帶著全部的 adapter，透過真正的 WebSocket
 transport 連到真正的 `HostEngine`。
 雖說「真的 lab」，但它共用測試的 event loop，所以 breakpoint
@@ -339,7 +339,7 @@ process 邊界與 signal handling。
   讓每個測試都有自己的憑證儲存。
 - 對應該在一次執行中回報多個失敗、而不是在第一個 red assertion
   就放棄的 journey，使用 `_BugLog` fail-accumulator pattern
-  （見 `test_multinode_journey.py`）。
+  （見 `machines/test_journey.py`）。
 - 多節點測試與單節點測試放在一起，沒有獨立的 `tests/multinode/`
   目錄。用具描述性的測試函式名標記
   （`test_full_creature_session_on_inprocess_workers`）。

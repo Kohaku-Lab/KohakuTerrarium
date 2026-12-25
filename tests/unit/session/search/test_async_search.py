@@ -21,7 +21,7 @@ from kohakuterrarium.session.search.write_lock import IndexWriteLock
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.sessions.search import search as memory_search
 
-from .former_index import write_former_index
+from tests.unit.session.search.former_index import write_former_index
 
 # Budget for work that must finish; never a bound on how fast it finishes.
 SETTLE = 30

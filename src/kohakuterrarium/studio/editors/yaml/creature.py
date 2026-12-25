@@ -12,10 +12,10 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 
-from kohakuterrarium.core.config.check.wording import not_valid
 from kohakuterrarium.core.config.history import move_former_embedding
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.file.atomic import open_to_read, write_user_file
+from kohakuterrarium.utils.wording.config_values import not_valid
 
 if TYPE_CHECKING:
     from ruamel.yaml import YAML

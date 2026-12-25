@@ -9,8 +9,8 @@ from typing import Any
 from uuid import uuid4
 
 from kohakuterrarium.core.channel import is_message
+from kohakuterrarium.core.conversation.file_note import is_over
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
-from kohakuterrarium.session.file_note import is_over
 from kohakuterrarium.session.history.page_paths import (
     PATH_FIELD,
     PathReader,

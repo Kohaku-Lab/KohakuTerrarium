@@ -172,7 +172,7 @@ def add_commands(root: Path, home: Path) -> None:
     """``kt`` and its companions, written by the release's own ``kt shims``."""
     code = (
         "import sys; from pathlib import Path\n"
-        "from kohakuterrarium.cli.shims import apply_plan, build_plan\n"
+        "from kohakuterrarium.hosting.installs.shims import apply_plan, build_plan\n"
         "home, folder = sys.argv[1:]\n"
         "runtime = (home + '/python/bin/python3', home + '/bootstrap')\n"
         "plan = build_plan(system='Linux', target_dir=Path(folder), runtime=runtime)\n"

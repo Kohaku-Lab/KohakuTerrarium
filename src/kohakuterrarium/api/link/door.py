@@ -9,13 +9,13 @@ from typing import TYPE_CHECKING, Any, NamedTuple
 from fastapi import HTTPException
 from starlette.requests import HTTPConnection
 
+from kohakuterrarium.api.auth.accounts.first_admin import first_admin
+from kohakuterrarium.api.auth.accounts.users import get_user_by_id
 from kohakuterrarium.api.auth.db import connection
 from kohakuterrarium.api.auth.dependencies import get_auth_config
-from kohakuterrarium.api.auth.first_admin import first_admin
 from kohakuterrarium.api.auth.host_paths import host_paths_for
-from kohakuterrarium.api.auth.open_sockets import RightsChangedError, open_sockets
-from kohakuterrarium.api.auth.users import get_user_by_id
-from kohakuterrarium.api.caller_limits import limits_of_account
+from kohakuterrarium.api.auth.nodes.open_sockets import RightsChangedError, open_sockets
+from kohakuterrarium.api.caller.limits import limits_of_account
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.link.keys import Link, LinkKeys
 from kohakuterrarium.api.symbionts.keeper import symbionts_of
@@ -24,7 +24,7 @@ from kohakuterrarium.terrarium.multi_node.cluster import is_absent
 from kohakuterrarium.utils.deferred import deferred_module
 
 if TYPE_CHECKING:
-    from kohakuterrarium.api.auth.models import User
+    from kohakuterrarium.api.auth.accounts.models import User
     from kohakuterrarium.terrarium.service.service import TerrariumService
 
 symbiont = deferred_module("kohakuterrarium.studio.symbionts.symbiont")

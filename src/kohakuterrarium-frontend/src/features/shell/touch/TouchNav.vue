@@ -10,7 +10,7 @@
 import { computed } from "vue"
 
 import AuditCount from "@/features/settings/audit/AuditCount.vue"
-import { ROOTS, STUDIO_ROOT } from "@/features/shell/touch/model/roots"
+import { ROOTS, STUDIO_ROOT } from "@/features/shell/touch/roots"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** The main pages of the touch shell, with `studio` that one too, `current` marked; `go` gives the tapped one. */

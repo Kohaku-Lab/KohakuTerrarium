@@ -21,7 +21,7 @@ from kohakuterrarium.core.conversation.text_size import text_tokens
 from kohakuterrarium.core.metrics_hook import observe_usage
 from kohakuterrarium.errors import LLMError
 from kohakuterrarium.llm.cost import add_cost, call_cost, identity, selector_of
-from kohakuterrarium.llm.profiles.compact_model import compact_model_for
+from kohakuterrarium.llm.profiles.compaction.model import compact_model_for
 from kohakuterrarium.llm.recovery.errors import ErrorClass, classify_openai_error
 from kohakuterrarium.llm.room import room_of
 from kohakuterrarium.llm.stream.closing import closed_after

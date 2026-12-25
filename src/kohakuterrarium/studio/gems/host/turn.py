@@ -7,7 +7,7 @@ from typing import Any
 
 from kohakuterrarium.core.compact.shown import COMPACTION_ENDS
 from kohakuterrarium.core.events import EventNotice, EventType, TriggerEvent
-from kohakuterrarium.core.ways import ALONG
+from kohakuterrarium.core.incoming.ways import ALONG
 from kohakuterrarium.llm.cost import cost_fields
 from kohakuterrarium.llm.message import TextPart, content_part_from_dict
 from kohakuterrarium.session.store.events.tally import CHILD_TOKEN_TYPES, event_turn

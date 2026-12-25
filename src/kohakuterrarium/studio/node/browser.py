@@ -5,7 +5,7 @@ from collections.abc import Awaitable
 from dataclasses import asdict
 from typing import Any
 
-from kohakuterrarium.browser.driver import PlaywrightDriver
+from kohakuterrarium.browser.driver.playwright import PlaywrightDriver
 from kohakuterrarium.browser.kept.browser import KeptBrowser, kept_browser
 from kohakuterrarium.browser.kept.window import has_screen
 from kohakuterrarium.browser.program.here import PROGRAM

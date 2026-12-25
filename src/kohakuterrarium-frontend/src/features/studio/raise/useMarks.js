@@ -2,7 +2,7 @@
 
 import { onBeforeUnmount, onMounted, ref, watch } from "vue"
 
-import { raiseAPI } from "@/features/studio/api/api"
+import { raiseAPI } from "@/features/studio/store/api"
 import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
 import { createVisibilityInterval } from "@/platform/time/useVisibilityInterval"
 

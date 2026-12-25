@@ -20,7 +20,7 @@ from kohakuterrarium.computer.macos.hand.sight import (
     SHEET,
 )
 from kohakuterrarium.computer.sound.takes import Takes
-from tests.helpers.fake_mac import (
+from tests.helpers.computer.fake_mac import (
     LOST,
     REFUSED,
     USERS,

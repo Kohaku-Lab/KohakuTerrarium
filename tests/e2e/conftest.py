@@ -5,7 +5,7 @@ import os
 import pytest
 
 from kohakuterrarium.serving.web import WEB_DIST_DIR
-from tests.helpers.browser_site import PAGE_NOT_BUILT, browsers_env
+from tests.helpers.browser.site import PAGE_NOT_BUILT, browsers_env
 
 
 @pytest.fixture

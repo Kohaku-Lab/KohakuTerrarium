@@ -5,7 +5,7 @@
 
 import { computed, onMounted, reactive, ref } from "vue"
 
-import { raiseAPI } from "@/features/studio/api/api"
+import { raiseAPI } from "@/features/studio/store/api"
 import { useStudioCatalogStore } from "@/features/studio/store/catalog"
 import { useStudioCreatureStore } from "@/features/studio/store/creature"
 import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"

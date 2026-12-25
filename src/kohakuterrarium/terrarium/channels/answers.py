@@ -2,7 +2,7 @@
 
 from typing import TYPE_CHECKING, Any
 
-from kohakuterrarium.core.conversation.continuation import selected_branch_view
+from kohakuterrarium.session.conversation.continuation import selected_branch_view
 from kohakuterrarium.terrarium.creature.naming import record_key
 
 if TYPE_CHECKING:

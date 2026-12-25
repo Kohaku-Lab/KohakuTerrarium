@@ -22,7 +22,7 @@
 <script setup>
 import { computed, ref } from "vue"
 
-import { useGivenStore } from "@/features/accounts/giving/given"
+import { useGivenStore } from "@/features/canvas/giving/given"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** The accounts to choose one from, by name, and what comes along with the copy of `what`: `outside` names

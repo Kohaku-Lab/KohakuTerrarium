@@ -6,7 +6,7 @@ import AskTextRenderer from "./AskTextRenderer.vue"
 import CardRenderer from "./CardRenderer.vue"
 import ConfirmRenderer from "./ConfirmRenderer.vue"
 import SelectionRenderer from "./SelectionRenderer.vue"
-import { widgetFromLegacyMessage } from "@/features/chat/widgets/widgetModel"
+import { widgetFromLegacyMessage } from "@/state/message/widgetModel"
 import { useChatStore } from "@/features/chat/store/chat"
 import { useLocaleStore } from "@/platform/i18n/locale"
 

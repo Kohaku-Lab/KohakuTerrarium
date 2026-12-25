@@ -9,10 +9,10 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { ElMessage } from "element-plus"
 
-import { canGive, givePearl } from "@/features/accounts/giving/giveCopy"
-import { pointingAttachment } from "@/features/canvas/pointing/pointing"
+import { canGive, givePearl } from "@/features/canvas/giving/giveCopy"
+import { pointingAttachment } from "@/features/files/reference/pointing"
 import { useSessionCanvas } from "@/features/session/model/canvas/sessionCanvas"
-import { canvasPicture } from "@/features/session/model/files/conversationFiles"
+import { canvasPicture } from "@/features/session/model/canvas/conversationFiles"
 import { artifactFileName, artifactViewer } from "@/features/session/model/widgets/widgetData"
 import { copyImage, copyText, saveBlob } from "@/platform/clipboard/clipboardMedia"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -287,7 +287,7 @@ export function useCanvasView() {
 
   /** Delete `pearl`, for some seconds with a way back; a place in it that the user pointed at goes too. */
   async function remove(pearl) {
-    const { deletePearl } = await import("@/features/canvas/deletion/deletePearl")
+    const { deletePearl } = await import("@/features/canvas/everywhere/deletePearl")
     const { pearls } = canvas
     pearls.hide(pearl.key)
     deletePearl(t, pearl, {

@@ -28,7 +28,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
-import { useLayer } from "@/design/layer/useLayer"
+import { useLayer } from "@/design/dom/useLayer"
 import LoginPane from "@/features/accounts/auth/LoginPane.vue"
 import { HINT, LINK, PRIMARY, TOKEN_COMMAND } from "@/features/accounts/hosts/fields/styles"
 import PageCode from "@/features/accounts/hosts/fields/PageCode.vue"

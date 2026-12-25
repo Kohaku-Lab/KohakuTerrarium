@@ -19,7 +19,7 @@ from kohakuterrarium.llm.openai.provider import OPENROUTER_BASE_URL as OPENROUTE
 from kohakuterrarium.llm.openai.provider import OpenAIProvider
 from kohakuterrarium.llm.presets.catalog import PRESETS
 from kohakuterrarium.llm.recovery.errors import RetryPolicy
-from tests.helpers.chat_answers import answer, attach_transport
+from tests.helpers.models.chat_answers import answer, attach_transport
 
 pytestmark = pytest.mark.real_llm_provider
 

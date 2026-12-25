@@ -19,8 +19,8 @@
 import { computed, ref, watch } from "vue"
 
 import Segments from "@/design/choice/Segments.vue"
-import SecretInput from "@/design/text/SecretInput.vue"
-import { HINT } from "@/features/gems/setup/words"
+import SecretInput from "@/design/settings/SecretInput.vue"
+import { HINT } from "@/design/settings/formText"
 import MarkedText from "@/features/gems/tell/chat/MarkedText.vue"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useLocaleStore } from "@/platform/i18n/locale"

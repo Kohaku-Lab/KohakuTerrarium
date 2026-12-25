@@ -17,8 +17,8 @@ from kohakuterrarium.packages.locations import missing_links
 from kohakuterrarium.packages.locations import read_link
 from kohakuterrarium.packages.manifest import _load_manifest
 from kohakuterrarium.utils.file.look import once
-from kohakuterrarium.utils.language import other_languages
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.wording.language import other_languages
 
 logger = get_logger(__name__)
 

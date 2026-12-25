@@ -26,7 +26,7 @@ the [HTTP API reference](../../../../docs/en/reference/http.md#websocket-endpoin
 ## Dependency direction
 
 Imported by `api/app.py` only. A handler admits the connection
-(`api/auth/ws_auth.py`), gets the caller's service (`api/deps.py`) and hands
+(`api/auth/gates/subprotocol.py`), gets the caller's service (`api/deps.py`) and hands
 over to `studio/attach/` or to the service.
 
 ## Notes

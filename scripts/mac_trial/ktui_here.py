@@ -4,8 +4,8 @@ import asyncio
 import sys
 from pathlib import Path
 
-from kohakuterrarium.builtins.ktui import KtuiConfig, KtuiShell
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
+from kohakuterrarium.terminal.ktui import KtuiConfig, KtuiShell
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 

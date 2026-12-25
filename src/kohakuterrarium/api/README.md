@@ -36,7 +36,7 @@ account, or in the one node of a server without accounts.
 
 ## Dependency direction
 
-Imported by: `cli/serve.py` (to launch the server), `serving/web.py`
+Imported by: `cli/serve/serve.py` (to launch the server), `serving/web.py`
 (to embed alongside the SPA), `api/main.py` (uvicorn entrypoint).
 
 Imports: `fastapi`, `pydantic`, `uvicorn`; `terrarium/` (engine),
@@ -61,7 +61,7 @@ imports from `api/`.
 /{full_path:page}` serves the Vue SPA's `index.html` (real files under
   `static_dir/assets/` are served first, so hashed bundles win).
 - The node of a server without accounts is made at the first call that needs
-  it; with accounts `auth/scopes.py` makes one for each. `lifespan.py` stops
+  it; with accounts `auth/nodes/scopes.py` makes one for each. `lifespan.py` stops
   them all; `main.py` uses uvicorn's default lifespan integration, so that
   also happens on SIGTERM.
 - `deps.py` reads `KT_SESSION_DIR` (default `~/.kohakuterrarium/sessions`)

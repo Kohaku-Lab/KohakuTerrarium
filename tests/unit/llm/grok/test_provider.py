@@ -9,8 +9,8 @@ from kohakuterrarium.errors import LLMNotConfiguredError
 from kohakuterrarium.llm.grok.auth import GrokToken
 from kohakuterrarium.llm.grok.provider import GrokSubscriptionProvider
 from kohakuterrarium.llm.openai import provider as openai_provider
-from tests.helpers.chat_answers import answer
-from tests.helpers.response_socket import turn
+from tests.helpers.models.chat_answers import answer
+from tests.helpers.models.response_socket import turn
 from tests.unit.llm.grok.conftest import CLI, OPENCODE, RENEWED
 
 pytestmark = pytest.mark.real_llm_provider
