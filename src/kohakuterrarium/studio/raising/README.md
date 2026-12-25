@@ -59,8 +59,9 @@ raising/
   else one that is kept with its folder. The list of Studio (`raising.looks`), its trials and
   every session started from the folder wear it (`faces.py`, `Terrarium.look_kept`), on
   another machine too. One the user picks, in Studio or in a session (`Terrarium.keep_look`),
-  goes into its config and is worn by all that run; in an installed package only the record
-  has it. A member of a team has the one of its own folder. Where one creature is there
+  goes into its config and is worn by all that run. Where the user may only read, and in an
+  installed package, only the record has it. There is one record for each session folder, so
+  an account has its own. A member of a team has the one of its own folder. Where one creature is there
   twice the second has another, and one picked for a member stands in the recipe. A new name
   and a copy keep the picture, and what goes into a package states it in its config. The
   keeper has its own (`KEEPER_LOOK`).
