@@ -155,7 +155,7 @@ whole ones.
 ## A file that cannot be written
 
 After a write that fails for its file (full disk, locked by another program) the rows
-stay in memory (`vault/held.py`), so nothing else waits for SQLite's five seconds.
+stay in memory (`vault/held/`), so nothing else waits for SQLite's five seconds.
 Reads through the store see these rows; a second handle on the file does not.
 `HeldWrites` tries again every second. One commit takes the rows of all tables, or none:
 a checkpoint is never ahead of its events, nor its marks ahead of the conversation.
@@ -195,13 +195,14 @@ reading a long session takes as long as with larger pages.
 Every write goes to memory first, into the cache of KohakuVault, where the store's own
 reads see it. That cache stays locked, so the library never commits these rows by itself:
 `HeldWrites` does, in a batch, and knows which of them belong to a block that has not
-ended. A write is committed at once. A thread that says so has it wait (`vault/held.py`):
+ended. A write is committed at once. A thread that says so has it wait (`vault/held/`):
 
 - `store.soon()`: up to 0.1 seconds, for the rows that follow. `SessionOutput` writes
   everything but running text this way; `events/flush.py` keeps the time. The kinds in `WRITTEN_AT_ONCE`
   (`events/append.py`) are committed when they are appended, with everything that waits.
 - `store.as_one()`: until the block ends, for rows that belong together. No commit of
   another thread takes a part of them, and nobody waits for the block.
+  A row of others that such a block writes again is committed first.
 - `store.at_once()`: not at all, inside one of the others.
 
 `flush_or_hold()` does nothing inside either, and a read never commits. Running text

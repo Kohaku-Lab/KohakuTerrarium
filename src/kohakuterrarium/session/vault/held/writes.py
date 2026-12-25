@@ -5,12 +5,11 @@ import threading
 import time
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
-from dataclasses import dataclass
 from typing import Any, Protocol
 
 from kohakuterrarium.session.vault.handles import let_go
+from kohakuterrarium.session.vault.held.table import Group, HeldTable, Waiting
 from kohakuterrarium.session.vault.lenient import is_file_damage
-from kohakuterrarium.session.vault.unopened import UnopenedTable
 from kohakuterrarium.utils.file.computer import (
     DENIED,
     FULL,
@@ -32,30 +31,12 @@ KEPT_BYTES = 256 << 20
 _LOOK_SECONDS = 1.0
 # How long after the file was opened anew it may be again.
 _ANEW_SECONDS = 10.0
-_ABSENT = object()
 # What a file refuses to an opening that is in order; the second, unless it was away.
 _NOT_NOW = frozenset({FULL, HELD})
 _NOT_AT_ALL = frozenset({READ_ONLY, DENIED})
 # How the writes of a thread are committed; without one of these each at once.
 _SOON = "soon"
 _AS_ONE = "as one"
-
-
-class Group:
-    """Rows that belong together; while it is ``open`` more of them follow."""
-
-    __slots__ = ("open",)
-
-    def __init__(self) -> None:
-        self.open = True
-
-
-@dataclass(frozen=True, slots=True)
-class Waiting:
-    """What is in memory only of one table: its rows, and the keys deleted there."""
-
-    rows: dict[bytes, Any]
-    gone: list[bytes]
 
 
 class ReopenedFile(Protocol):
@@ -98,6 +79,15 @@ def _is_free(path: str) -> bool:
     except OSError:
         return False
     return True
+
+
+class _Damaged(Exception):
+    """A table takes no rows, because pages of it are damaged."""
+
+    def __init__(self, table: HeldTable, error: Exception) -> None:
+        super().__init__(table.name)
+        self.table = table
+        self.error = error
 
 
 class HeldWrites:
@@ -152,7 +142,7 @@ class HeldWrites:
 
     def table(
         self, name: str, *, buffers: bool = False, leads: bool = False
-    ) -> "HeldTable":
+    ) -> HeldTable:
         """The table ``name`` of the file.
 
         One that ``buffers`` never commits by itself. A table that cannot be written
@@ -200,6 +190,9 @@ class HeldWrites:
         finally:
             if not outer:
                 self.commit_or_hold()
+            elif self.group is None and self.gate is not None:
+                # A commit that came meanwhile has left these rows out.
+                self.gate.wait()
 
     @contextmanager
     def _in_group(self) -> Iterator[None]:
@@ -239,12 +232,23 @@ class HeldWrites:
             how == _SOON and self.gate is not None and self.gate.timed
         )
 
-    def change(self, act: Callable[..., Any], *args: Any) -> Any:
-        """Run ``act`` on rows in memory, one caller at a time."""
-        with self._lock:
-            done = act(*args)
-            self._changes += 1
-            return done
+    def change(
+        self, table: HeldTable, keys: list[bytes], act: Callable[..., Any], *args: Any
+    ) -> None:
+        """Run ``act`` on the rows ``keys`` in memory, one caller at a time."""
+        group = self.group
+        while True:
+            with self._lock:
+                replaces = group is not None and table.has_ready(keys)
+                if not replaces or self.failure is not None:
+                    act(*args)
+                    table.belong(keys, group)
+                    self._changes += 1
+                    if replaces:
+                        group.replaced = True
+                    return
+            # What is to be replaced goes first.
+            self.commit_or_hold()
 
     def wrote(self) -> None:
         """Have the rows just put into memory committed, now or later."""
@@ -393,24 +397,33 @@ class HeldWrites:
         and is the error at the end.
         """
         with self._lock:
-            if not any(table.ready() for table in self._tables):
+            if not any([table.ready() for table in self._tables]):
                 return
-        problem: Exception | None = None
-        vault = self.vault
-        with vault.batch():
-            # Nothing may take the place of a row between here and there.
-            with self._lock:
-                for table in self._tables:
-                    try:
-                        table.write(vault)
-                    except Exception as error:
-                        if not is_file_damage(error):
-                            raise
-                        problem = problem or error
-                        if table.leads:
-                            break
+            if self.failure is not None and any(map(HeldTable.waits, self._tables)):
+                raise self.failure.with_traceback(None)
+        tables, problem = list(self._tables), None
+        while tables:
+            try:
+                self._write_batch(tables)
+                break
+            except _Damaged as damaged:
+                # SQLite has given up the whole transaction; the others make a new one.
+                problem = problem or damaged.error
+                at = tables.index(damaged.table)
+                tables = tables[:at] + ([] if damaged.table.leads else tables[at + 1 :])
         if problem is not None:
             raise problem
+
+    def _write_batch(self, tables: list[HeldTable]) -> None:
+        # Nothing may take the place of a row between here and there.
+        with self.vault.batch(), self._lock:
+            for table in tables:
+                try:
+                    table.write()
+                except Exception as error:
+                    if is_file_damage(error):
+                        raise _Damaged(table, error) from error
+                    raise
 
     def close(self) -> None:
         """Make no further attempts."""
@@ -494,217 +507,3 @@ def _differ(there: Any, waited: Any) -> bool:
     if not isinstance(there, dict) or not isinstance(waited, dict):
         return False
     return any(there.get(key) != waited.get(key) for key in ("event_id", "type"))
-
-
-def _key(key: Any) -> bytes:
-    return key.encode() if isinstance(key, str) else bytes(key)
-
-
-class HeldTable:
-    """A KVault table whose writes wait in memory until ``HeldWrites`` commits them.
-
-    Reads through this table see what waits.
-    """
-
-    def __init__(
-        self, raw: Any, writes: HeldWrites, name: str, *, buffers: bool = False
-    ) -> None:
-        self.raw = raw
-        self.name = name
-        # Whether no table after it may be written while it cannot be.
-        self.leads = False
-        # Whether its rows wait until something else has them committed.
-        self.buffers = buffers
-        self._writes = writes
-        # The open groups that rows in memory belong to.
-        self._groups: dict[bytes, Group] = {}
-        self._hold()
-
-    def _hold(self) -> None:
-        """Have the library keep what waits until ``write``."""
-        self._held = self.raw.lock_cache()
-        self._held.__enter__()
-
-    def release(self) -> None:
-        """Let the library write what waits when the file is closed."""
-        held, self._held = self._held, None
-        if held is not None:
-            held.__exit__(None, None, None)
-
-    def __getattr__(self, name: str) -> Any:
-        return getattr(self.raw, name)
-
-    # Writing
-
-    def __setitem__(self, key: Any, value: Any) -> None:
-        self.put(key, value)
-
-    def put(self, key: Any, value: Any) -> None:
-        self._writes.change(self._put, key, value)
-        self._wrote()
-
-    def _put(self, key: Any, value: Any) -> None:
-        self.raw.put(key, value)
-        self._belongs(key)
-
-    def _belongs(self, key: Any) -> None:
-        if (group := self._writes.group) is not None:
-            self._groups[_key(key)] = group
-        else:
-            self._groups.pop(_key(key), None)
-
-    def put_many(self, items: list | tuple) -> None:
-        self._writes.change(self._put_each, items)
-        self._wrote()
-
-    def _put_each(self, items: list | tuple) -> None:
-        for key, value in items:
-            self._put(key, value)
-
-    def update(self, other: Any = (), **kwargs: Any) -> None:
-        self.put_many(list(dict(other, **kwargs).items()))
-
-    def delete(self, key: Any) -> bool:
-        found = key in self
-        if found:
-            self._writes.change(self._delete, key)
-            self._wrote()
-        return found
-
-    def _delete(self, key: Any) -> None:
-        self.raw.delete(key)
-        self._belongs(key)
-
-    def ready(self) -> list[bytes]:
-        """The keys of what waits, without that of open groups."""
-        groups = self._groups
-        for key in [key for key, group in groups.items() if not group.open]:
-            del groups[key]
-        return [key for key in self.raw.waiting_keys() if key not in groups]
-
-    def write(self, vault: Any) -> None:
-        """Write what is ready in the open batch of ``vault``: all of it or nothing."""
-        if not (keys := self.ready()):
-            return
-        found = list(zip(keys, self.raw.get_many(keys, _ABSENT), strict=True))
-        with vault.batch():
-            if rows := [row for row in found if row[1] is not _ABSENT]:
-                self.raw.put_many(rows)
-            for key, value in found:
-                if value is _ABSENT:
-                    self.raw.delete(key)
-
-    def __delitem__(self, key: Any) -> None:
-        if not self.delete(key):
-            raise KeyError(key)
-
-    def _wrote(self) -> None:
-        if not self.buffers:
-            self._writes.wrote()
-
-    def stand_aside(self) -> None:
-        """Let go of the opened table; what waits stays readable and can be added to."""
-        waiting = self.left()
-        self._held = None
-        self.raw = UnopenedTable(waiting.rows, waiting.gone)
-
-    def left(self) -> Waiting:
-        """What is in memory only; the file is not asked."""
-        rows: dict[bytes, Any] = {}
-        gone: list[bytes] = []
-        for key in self.raw.waiting_keys():
-            try:
-                value = self.raw.get(key, _ABSENT)
-            except Exception as error:
-                # One that was written in this moment is in the file.
-                logger.warning("Row not in memory", table=self.name, error=str(error))
-                continue
-            if value is _ABSENT:
-                gone.append(key)
-            else:
-                rows[key] = value
-        return Waiting(rows, gone)
-
-    def put_back(self, waiting: Waiting) -> None:
-        """Take what another handle of the file had in memory only."""
-        if waiting.rows:
-            self.put_many(list(waiting.rows.items()))
-        for key in waiting.gone:
-            self.delete(key)
-
-    def open_again(self, raw: Any) -> None:
-        """Go on with ``raw``, a newly opened table, and what waits."""
-        aside = self.raw
-        for key, value in aside.rows.items():
-            raw.put(key, value)
-        for key in aside.gone:
-            raw.delete(key)
-        self.raw = raw
-        self._hold()
-        aside.opened(raw)
-
-    def flush_cache(self) -> int:
-        """Commit what waits in all tables; while the file refuses it goes on waiting."""
-        if not self._writes.holding:
-            self._writes.commit_or_hold()
-        return 0
-
-    # Reading
-
-    def _reach(self, *keys: Any) -> None:
-        """Raise when a row, or all of them, would have to come from a file that is away."""
-        if (away := self._writes.away) is None:
-            return
-        if not keys or not set(map(_key, keys)).issubset(self.raw.waiting_keys()):
-            raise away.with_traceback(None)
-
-    def __contains__(self, key: Any) -> bool:
-        self._reach(key)
-        return key in self.raw
-
-    def __len__(self) -> int:
-        self._reach()
-        return len(self.raw)
-
-    def __iter__(self) -> Iterator[Any]:
-        return self.keys()
-
-    def __getitem__(self, key: Any) -> Any:
-        self._reach(key)
-        return self.raw[key]
-
-    def get(self, key: Any, default: Any = None) -> Any:
-        self._reach(key)
-        return self.raw.get(key, default)
-
-    def get_many(self, keys: list | tuple, default: Any = None) -> list[Any]:
-        if keys:
-            self._reach(*keys)
-        return self.raw.get_many(keys, default)
-
-    def keys(self, *args: Any, **kwargs: Any) -> Iterator[Any]:
-        self._reach()
-        return self.raw.keys(*args, **kwargs)
-
-    def items(self, *args: Any, **kwargs: Any) -> Iterator[tuple[Any, Any]]:
-        self._reach()
-        return self.raw.items(*args, **kwargs)
-
-    def values(self, *args: Any, **kwargs: Any) -> Iterator[Any]:
-        self._reach()
-        return self.raw.values(*args, **kwargs)
-
-    def pop(self, key: Any, *default: Any) -> Any:
-        value = self.get(key, _ABSENT)
-        if value is _ABSENT:
-            if default:
-                return default[0]
-            raise KeyError(key)
-        self.delete(key)
-        return value
-
-    def setdefault(self, key: Any, default: Any = None) -> Any:
-        value = self.get(key, _ABSENT)
-        if value is _ABSENT:
-            self[key] = value = default
-        return value

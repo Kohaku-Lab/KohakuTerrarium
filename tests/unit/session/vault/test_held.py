@@ -190,6 +190,47 @@ def test_a_thread_that_writes_much_as_one_holds_up_nobody(tmp_path):
         assert first["a"] == 3 and second["a"] == 1
 
 
+def _on_another_thread(act):
+    thread = threading.Thread(target=act)
+    thread.start()
+    thread.join(20)
+    assert not thread.is_alive()
+
+
+def test_a_group_takes_no_row_away_from_those_written_after_it(tmp_path):
+    """An event would be in the file without the branch path it names."""
+    path = str(tmp_path / "f.db")
+    writes = HeldWrites(timer_factory=_NoTimer)
+    with closing(Vault(path)) as file, closing(Vault(path)) as other:
+        writes.open(file)
+        paths = writes.table("paths", buffers=True)
+        events = writes.table("events", buffers=True)
+        there = other.kv("events"), other.kv("paths")
+        paths["p"] = 1
+        events["1"] = "names p"
+        with writes.as_one():
+            paths["p"] = 2
+            _on_another_thread(writes.commit)
+            assert [len(table) for table in there] == [1, 1]
+        # The same when the file takes rows again in the middle of the group.
+        run_elsewhere(REFUSE.replace(" ON t ", " ON events "), path)
+        paths["q"] = 1
+        events["2"] = "names q"
+        with pytest.raises(Exception, match="disk is full"):
+            writes.commit()
+        with writes.as_one():
+            paths["q"] = 2
+            paths["p"] = 3
+            events["3"] = "names p"
+            run_elsewhere(TAKE, path)
+            with pytest.raises(Exception, match="disk is full"):
+                writes.commit()
+            assert len(there[0]) == 1
+        writes.commit()
+        assert writes.failure is None and file.waiting() == {}
+        assert len(there[0]) == 3 and paths["q"] == 2
+
+
 def test_what_is_put_while_a_commit_is_made_is_not_taken_for_written(tmp_path):
     """A row that took the place of one just written would be lost with it."""
     path = tmp_path / "f.db"

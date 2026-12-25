@@ -1,5 +1,6 @@
 """The tables of a session file as a store opens them."""
 
+import sqlite3
 import threading
 from contextlib import closing
 from pathlib import Path
@@ -23,7 +24,7 @@ def test_a_new_file_has_the_page_size_of_sessions(store):
     assert page_size(Path(store.path)) == SESSION_PAGE_SIZE
 
 
-FULL, DAMAGED = "database or disk is full", "database disk image is malformed"
+FULL = "database or disk is full"
 REFUSE = """
 import sqlite3, sys
 db = sqlite3.connect(sys.argv[1], isolation_level=None)
@@ -60,18 +61,37 @@ def test_nothing_is_written_before_the_events_it_refers_to(store):
     assert rows_on_disk(store.path, "state") > before
 
 
-def test_a_table_that_takes_nothing_keeps_no_event_from_the_file(store):
-    """A damaged page keeps only the rows of its table out of the commit."""
-    run_elsewhere(REFUSE.replace("events", "jobs").replace(FULL, DAMAGED), store.path)
-    store.save_job("j", {"name": "bash"})
-    store.append_event("a", "text", {"content": "x"})
-    with pytest.raises(Exception, match="malformed"):
-        store.flush()
-    assert events_on_disk(store.path) == 1
-    assert store.load_job("j")["name"] == "bash"
-    run_elsewhere(TAKE, store.path)
-    store.flush()
-    assert rows_on_disk(store.path, "jobs") == 1
+def _damage(path, table):
+    """Overwrite the page of ``table`` from which all others are found."""
+    with closing(sqlite3.connect(path)) as db:
+        (root,) = db.execute(
+            "SELECT rootpage FROM sqlite_master WHERE name = ?", (table,)
+        ).fetchone()
+        (size,) = db.execute("PRAGMA page_size").fetchone()
+        db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    with open(path, "r+b") as file:
+        file.seek((root - 1) * size)
+        file.write(b"\xee" * size)
+
+
+def test_a_table_that_takes_nothing_keeps_no_event_from_the_file(tmp_path):
+    """SQLite gives up a transaction that meets a damaged page, with all rows in it."""
+    path = str(tmp_path / "s.kohakutr")
+    with closing(SessionStore(path)) as store:
+        store.append_event("a", "text", {"content": "x"})
+    _damage(path, "jobs")
+    store = SessionStore(path)
+    try:
+        with store.as_one():
+            store.save_job("j", {"name": "bash"})
+            store.append_event("a", "text", {"content": "x"})
+            store.save_state("a", turn_count=7)
+        with pytest.raises(Exception, match="malformed"):
+            store.flush()
+        assert events_on_disk(path) == 2
+        assert store.load_job("j")["name"] == "bash"
+    finally:
+        store.close()
 
 
 def test_no_commit_takes_a_part_of_what_is_written_as_one(store):
