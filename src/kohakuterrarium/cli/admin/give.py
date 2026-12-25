@@ -31,6 +31,9 @@ def give(args: argparse.Namespace) -> int:
     try:
         reach = Reach(private_closed=False)
         along = asyncio.run(files_along_session(None, path, reach))
+        if along.outside:
+            names = ", ".join(along.outside)
+            print(f"Also goes along, from outside the folder: {names}", flush=True)
         made = give_session(
             path,
             folders_of(user, None),

@@ -37,7 +37,8 @@ export const useGivenStore = defineStore("given", () => {
   }
 
   /**
-   * Ask whom to give `what`: `{kind, title, give}`, where `give(name)` gives it and answers
+   * Ask whom to give `what`: `{kind, title, look, give}`, where `look()` names
+   * what comes from outside the working folder and `give(name)` gives it and answers
    * `{to, left, pictures, away}`, how the person is called and what the copy goes without.
    */
   function ask(what) {

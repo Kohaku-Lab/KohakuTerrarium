@@ -8,6 +8,7 @@ from kohakuterrarium.launcher._lock import LockBusy
 from kohakuterrarium.launcher.downloader import DownloadError
 from kohakuterrarium.launcher.feeds import FeedError
 from kohakuterrarium.launcher.outside.told import (
+    NOT_ALLOWED,
     PROXY,
     PROXY_SIGN_IN,
     UNTRUSTED,
@@ -26,6 +27,7 @@ _IN_THE_WAY = {
     PROXY_SIGN_IN: words.PROXY_SIGN_IN,
     PROXY: words.PROXY_REFUSED,
     UNTRUSTED: words.NOT_TRUSTED,
+    NOT_ALLOWED: words.NOT_ALLOWED,
 }
 
 # troubles of the computer: another way to get a release meets them as well

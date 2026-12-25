@@ -29,7 +29,7 @@ from kohakuterrarium.utils.file.parsed import ParsedFile
 from kohakuterrarium.utils.interpreter import python_command
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.near_words import close_to
-from kohakuterrarium.utils.outside.refused import unreached
+from kohakuterrarium.utils.outside.refused import refusal_by, unreached
 from kohakuterrarium.utils.secrets import hide_logins
 
 program_environment = deferred(
@@ -38,6 +38,7 @@ program_environment = deferred(
 pip_is_set = deferred("kohakuterrarium.utils.outside.running:pip_is_set")
 pip_setting = deferred("kohakuterrarium.utils.outside.running:pip_setting")
 run_outside = deferred("kohakuterrarium.utils.outside.running:run_outside")
+way_to = deferred("kohakuterrarium.utils.outside.running:way_to")
 
 package_install = deferred("kohakuterrarium.launcher.package_install:package_install")
 
@@ -164,12 +165,15 @@ DEP_POLICIES = ("auto", "never")
 NO_PIP = "No module named pip"
 
 # Where pip gets libraries, unless its own settings name a mirror.
-INDEX = "https://pypi.org/"
+INDEX = "https://pypi.org/simple/pip/"
 _NOT_REACHED = (
     *("proxyerror", "newconnectionerror", "connecttimeouterror", "sslerror"),
     *("nameresolutionerror", "failed to resolve", "error sending request"),
-    *("connection to", "client error (connect)"),
+    *("connection to", "client error (connect)", "connection broken by"),
+    *("tunnel connection failed", "certificate verify failed"),
 )
+# What pip says as well when an index does not have the library, or refuses the page.
+_FOUND_NONE = "(from versions: none)"
 
 DEPS_MISSING = "The package files are installed but its Python dependencies are not."
 
@@ -179,7 +183,7 @@ def _run(cmd: list[str]) -> None:
     run_outside(cmd, INDEX, _has_own_index, env=env)
 
 
-def _own_index() -> str:
+def own_index() -> str:
     """The setting of pip or uv that names an index, or ``""``; blocks."""
     given = (os.environ.get(name) for name in ("UV_DEFAULT_INDEX", "UV_INDEX_URL"))
     return next(filter(None, given), "") or pip_setting("index-url")
@@ -369,9 +373,8 @@ def _redirected_install_target(python: list[str], what: str) -> _InstallTarget |
     )
 
 
-# What pip says of each try, and the reason that is the innermost of its quotes.
+# What pip says of each try.
 _BROKEN_BY = re.compile(r"connection broken by '(.*'.*)': ")
-_QUOTED = re.compile(r"'([^']+)'")
 _ADDRESS = re.compile(r"https?://[^\s'\"<>)]+")
 
 
@@ -388,12 +391,17 @@ def _short(stderr: str) -> str:
 def _not_reached(stderr: str) -> str:
     """The refusal in what pip or uv wrote when it did not get to an index."""
     lines = [one for one in stderr.splitlines() if _names_no_answer(one)]
+    refused = [one for one in stderr.splitlines() if "403" in one]
+    if not lines and not refused and _FOUND_NONE not in stderr:
+        return ""
+    named = _ADDRESS.search("\n".join([*lines, *refused]))
+    address = named[0] if named else own_index() or INDEX
+    if not pip_is_set("proxy") and (way := way_to(address)):
+        return refusal_by(way).plain()
     if not lines:
         return ""
-    address = _ADDRESS.search("\n".join(lines)) or _ADDRESS.search(_own_index())
     said = _BROKEN_BY.search(lines[-1])
-    reason = _QUOTED.findall(said[1])[-1] if said else lines[-1].strip()
-    return unreached(reason, address[0] if address else INDEX).plain()
+    return unreached(said[1] if said else lines[-1].strip(), address).plain()
 
 
 def _names_no_answer(line: str) -> bool:

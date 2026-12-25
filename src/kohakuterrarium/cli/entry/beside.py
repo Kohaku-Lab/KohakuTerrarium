@@ -2,12 +2,12 @@
 
 import argparse
 import time
-import webbrowser
 from typing import Any
 
 from kohakuterrarium.cli.version import get_package_version
 from kohakuterrarium.cli.words import say
 from kohakuterrarium.llm.sign_in.browser import has_browser
+from kohakuterrarium.utils.browser_page import shown_in_browser
 from kohakuterrarium.utils.config_dir import START_LOCK, server_run_dir, with_home
 from kohakuterrarium.utils.deferred import deferred, deferred_module
 from kohakuterrarium.utils.desktop_launch import PAGE_PATH, home_url, launch_url
@@ -96,7 +96,7 @@ def _page(port: int) -> str | None:
 
 def _tell(port: int, page: str) -> None:
     print(say("KT runs already at {url}", url=home_url(port)))
-    if has_browser() and _shown(page):
+    if has_browser() and shown_in_browser(page):
         print(f"  {say('Its page opens in the browser.')}")
     elif page != home_url(port):
         # The address works once.
@@ -107,13 +107,6 @@ def _tell(port: int, page: str) -> None:
         command=with_home(f"kt web --port {port + 1}"),
     )
     print(f"  {second}")
-
-
-def _shown(page: str) -> bool:
-    try:
-        return bool(webbrowser.open(page))
-    except webbrowser.Error:
-        return False
 
 
 def _tell_version(port: int) -> None:

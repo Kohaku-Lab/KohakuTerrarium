@@ -9,7 +9,12 @@ export const canGive = () => useGivenStore().possible
 
 /** Give a copy of the saved session `name`, as it is when the user has chosen. */
 export function giveSession(title, name) {
-  useGivenStore().ask({ kind: "session", title, give: (to) => givenAPI.giveSession(name, to) })
+  useGivenStore().ask({
+    kind: "session",
+    title,
+    look: () => givenAPI.lookAtSession(name),
+    give: (to) => givenAPI.giveSession(name, to),
+  })
 }
 
 /** Give a copy of the newest version of a pearl; `find()` is its saved `{session, creature, pearl}`. */
@@ -17,6 +22,7 @@ export function givePearl(title, find) {
   useGivenStore().ask({
     kind: "pearl",
     title,
+    look: async () => pearlsAPI.lookBeforeGiving(await find()),
     give: async (to) => pearlsAPI.give(await find(), to),
   })
 }

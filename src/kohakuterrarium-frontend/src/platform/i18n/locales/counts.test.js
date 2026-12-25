@@ -20,7 +20,6 @@ const NEVER_ONE = new Set([
   "sessionDelete.several.ask",
   "status.left.many",
   "touch.ask.readAll",
-  "touch.files.turn",
   "touch.graph.splits",
   "touch.session.waitBelow",
 ])
