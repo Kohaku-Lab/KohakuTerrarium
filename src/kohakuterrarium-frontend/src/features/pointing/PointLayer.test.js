@@ -289,7 +289,6 @@ it("takes no guide with a control that no page has", () => {
 })
 
 it("marks the control that can be used, not the same one on a page that lies under it", async () => {
-  layer = mount(PointLayer)
   const under = put(`<div inert><div data-control="session.say"></div></div>`)
   const over = put(`<div data-control="session.say"></div>`)
   point([{ control: "session.say", text: "Write here." }])
