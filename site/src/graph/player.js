@@ -87,16 +87,17 @@ export class Player {
     return this.playing && !this.held
   }
 
+  /** Starts the one row of frames; asked again from inside a frame, it stays one. */
   wake() {
     if (this.raf || !this.visible || document.hidden) return
     let last = performance.now()
     const frame = (now) => {
-      this.raf = 0
       const dt = Math.min(0.05, (now - last) / 1000)
       last = now
       if (this.moves) this.advance(dt)
       if (this.moves || this.free) this.world.step(dt)
-      if (this.visible && !document.hidden && (this.moves || (this.free && (!this.world.still || this.world.beads.length)))) this.raf = requestAnimationFrame(frame)
+      const more = this.visible && !document.hidden && (this.moves || (this.free && (!this.world.still || this.world.beads.length)))
+      this.raf = more ? requestAnimationFrame(frame) : 0
     }
     this.raf = requestAnimationFrame(frame)
   }
