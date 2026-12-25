@@ -59,7 +59,7 @@ from kohakuterrarium.terminal.ktui.room.lines import called
 from kohakuterrarium.terminal.ktui.start.sessions import Sessions
 from kohakuterrarium.terminal.ktui.setup.setup import Setup
 from kohakuterrarium.terminal.ktui.splits import Splits
-from kohakuterrarium.terminal.ktui.standing import Standing
+from kohakuterrarium.terminal.ktui.standing import Standing, notes_to_tell
 from kohakuterrarium.terminal.ktui.start.starting import Starting
 from kohakuterrarium.terminal.ktui.settings.sign_in import SignIn
 from kohakuterrarium.terminal.ktui.view.calls.tool_bodies import MediaPlace
@@ -499,7 +499,7 @@ class KtuiShell(ShellInput):
 
     def tell_config_notes(self, entry: Entry) -> None:
         """What its config says in vain, below what its transcript shows."""
-        notes = list(getattr(entry.creature, "config_notes", ()))
+        notes = notes_to_tell(entry.creature)
         for note in notes:
             entry.view.render("notice", f"! {said_reason(note)}", "attention", None)
         for name, new in updates_for(notes).items():

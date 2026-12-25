@@ -8,6 +8,8 @@ import pytest
 
 import kohakuterrarium
 from kohakuterrarium.bootstrap.tools import removed_tools
+from kohakuterrarium.bootstrap.unknown import unknown_options
+from kohakuterrarium.builtins.plugins.budget.plugin import BudgetPlugin
 from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
 from kohakuterrarium.builtins.tools.web.missing import DEEPSEEK_KEY
 from kohakuterrarium.core.config.types import AgentConfig, ToolConfigItem
@@ -101,6 +103,13 @@ def test_what_nobody_translated_stays_as_it_is():
 def test_the_unknown_reason_inside_a_known_sentence_stays():
     said = translated("a.yaml: Failed to load plugin 'p' (m.C): boom: 5", "zh-TW")
     assert said.startswith("a.yaml: 無法載入外掛") and said.endswith("boom: 5")
+
+
+def test_an_option_nobody_has_is_told_whole():
+    [said] = unknown_options(BudgetPlugin(), {"turn_bugdet": 3})
+    for text in in_all_languages(said).values():
+        assert "`turn_bugdet`" in text and "turn_budget" in text
+        assert "option `" not in text and "nothing" not in text
 
 
 def test_the_reason_of_a_plugin_that_did_nothing_is_translated_with_it():
