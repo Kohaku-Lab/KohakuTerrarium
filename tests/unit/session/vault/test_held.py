@@ -6,6 +6,7 @@ from contextlib import closing
 import pytest
 from kohakuvault import KohakuVaultError, KVault, Vault
 
+from kohakuterrarium.session.store.events.flush import EventFlushPipeline
 from kohakuterrarium.session.vault.held import HeldWrites
 from tests.helpers.system.other_process import run_elsewhere
 
@@ -168,7 +169,8 @@ def test_no_file_is_made_in_place_of_one_that_goes_away_meanwhile(tmp_path):
 def test_a_thread_that_writes_much_as_one_holds_up_nobody(tmp_path):
     """Its rows wait; those of the others are in the file at once."""
     writes = HeldWrites(timer_factory=_NoTimer)
-    with closing(Vault(tmp_path / "f.db")) as file:
+    path = tmp_path / "f.db"
+    with closing(Vault(path)) as file:
         writes.open(file)
         first, second = writes.table("t"), writes.table("u")
         entered, leave = threading.Event(), threading.Event()
@@ -185,15 +187,106 @@ def test_a_thread_that_writes_much_as_one_holds_up_nobody(tmp_path):
         try:
             assert entered.wait(20)
             second["b"] = 2
-            assert file.waiting() == {"t": [b"a"]}
+            assert _in_file(path, "t") == {} and _in_file(path, "u") == {b"b": 2}
             # What another thread writes over a row of it does not wait for it.
             first["a"] = 3
-            assert file.waiting() == {}
+            assert _in_file(path, "t") == {b"a": 3}
         finally:
             leave.set()
             thread.join(20)
-        assert file.waiting() == {}
+        assert _in_file(path, "u") == {b"a": 1, b"b": 2}
         assert first["a"] == 3 and second["a"] == 1
+
+
+def test_the_first_of_two_groups_is_never_in_the_file_by_halves(tmp_path):
+    """Rows of a group that has ended wait, and one that is open replaces some."""
+    path = tmp_path / "f.db"
+    writes = HeldWrites(timer_factory=_NoTimer)
+    with closing(Vault(path)) as file:
+        writes.open(file)
+        EventFlushPipeline(writes, every_n=0, every_seconds=60, timer_factory=_NoTimer)
+        first, second = writes.table("t"), writes.table("u")
+        with writes.soon():
+            with writes.as_one():
+                first["a"], second["a"] = 1, 1
+            with writes.as_one():
+                first["a"] = 2
+                _on_another_thread(writes.commit)
+                assert _in_file(path, "t") == _in_file(path, "u") == {b"a": 1}
+                second["a"] = 2
+        writes.commit()
+        assert _in_file(path, "t") == _in_file(path, "u") == {b"a": 2}
+
+
+def test_no_row_overtakes_one_that_an_open_group_replaced(tmp_path):
+    """The row waited because the file refused it, and it is the only one that did."""
+    path = tmp_path / "f.db"
+    writes = HeldWrites(timer_factory=_NoTimer)
+    with closing(Vault(path)) as file:
+        writes.open(file)
+        first, second = writes.table("t"), writes.table("u")
+        run_elsewhere(REFUSE, str(path))
+        first["a"] = 1
+        run_elsewhere(TAKE, str(path))
+        with writes.as_one():
+            first["a"] = 2
+
+            def later():
+                with pytest.raises(KohakuVaultError):
+                    writes.commit()
+                second["b"] = 1
+
+            _on_another_thread(later)
+            assert _in_file(path, "u") == {}
+        writes.commit()
+        assert writes.failure is None
+        assert _in_file(path, "t") == {b"a": 2} and _in_file(path, "u") == {b"b": 1}
+
+
+def test_a_group_that_begins_with_a_commit_leaves_no_half_of_another(tmp_path):
+    """It replaces a row after the commit has looked for groups, before it writes."""
+    path = tmp_path / "f.db"
+    writes = HeldWrites(timer_factory=_NoTimer)
+    begun, leave = threading.Event(), threading.Event()
+    with closing(Vault(path)) as file:
+        writes.open(file)
+        first, second = writes.table("t"), writes.table("u")
+        run_elsewhere(REFUSE, str(path))
+        with writes.as_one():
+            first["a"], second["a"] = 1, 1
+        run_elsewhere(TAKE, str(path))
+
+        def group():
+            with writes.as_one():
+                first["a"] = 2
+                begun.set()
+                assert leave.wait(20)
+                second["a"] = 2
+
+        batch, thread = file.batch, threading.Thread(target=group)
+
+        def begins():
+            thread.start()
+            assert begun.wait(20)
+            return batch()
+
+        file.batch = begins
+        try:
+            with pytest.raises(KohakuVaultError):
+                writes.commit()
+            assert _in_file(path, "t") == _in_file(path, "u") == {}
+        finally:
+            file.batch = batch
+            leave.set()
+            thread.join(20)
+        writes.commit()
+        assert _in_file(path, "t") == _in_file(path, "u") == {b"a": 2}
+
+
+def _in_file(path, name):
+    """The rows of a table as somebody finds them who knows of nothing that waits."""
+    with KVault(path, table=name, read_only=True) as table:
+        return dict(table.items())
 
 
 def _on_another_thread(act):
@@ -233,8 +326,8 @@ def test_a_group_takes_no_row_away_from_those_written_after_it(tmp_path):
                 writes.commit()
             assert len(there[0]) == 1
         writes.commit()
-        assert writes.failure is None and file.waiting() == {}
-        assert len(there[0]) == 3 and paths["q"] == 2
+        assert writes.failure is None and paths["q"] == 2
+        assert [len(table) for table in there] == [3, 2]
 
 
 def test_what_is_put_while_a_commit_is_made_is_not_taken_for_written(tmp_path):
@@ -270,5 +363,6 @@ def test_what_is_put_while_a_commit_is_made_is_not_taken_for_written(tmp_path):
             expected[name + "a"] = number
             if number % 7:
                 expected[name + "b"] = number
-        assert file.waiting() == {}
-        assert {key.decode(): value for key, value in table.items()} == expected
+        found = {key.decode(): value for key, value in table.items()}
+        assert found == expected
+        assert _in_file(path, "t") == dict(table.items())

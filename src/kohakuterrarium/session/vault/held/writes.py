@@ -510,10 +510,9 @@ class HeldWrites:
         and is the error at the end.
         """
         with self._lock:
+            self._check_groups()
             if not any([table.ready() for table in self._tables]):
                 return
-            if self.failure is not None and any(map(HeldTable.waits, self._tables)):
-                raise self.failure.with_traceback(None)
         tables, problem = list(self._tables), None
         while tables:
             try:
@@ -527,10 +526,16 @@ class HeldWrites:
         if problem is not None:
             raise problem
 
+    def _check_groups(self) -> None:
+        """Raise while an open group has replaced a row that the file refused."""
+        if self.failure is not None and any(map(HeldTable.waits, self._tables)):
+            raise self.failure.with_traceback(None)
+
     def _write_batch(self, tables: list[HeldTable]) -> None:
         written = {}
         # Nothing may take the place of a row between here and there.
         with self.vault.batch(), self._lock:
+            self._check_groups()
             for table in tables:
                 try:
                     written[table.name] = table.write()

@@ -1,6 +1,8 @@
 """Copies of the files of KT as a kill at any moment would leave them."""
 
 import shutil
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 import kohakuterrarium.studio.sessions.live.registry as registry
@@ -30,7 +32,7 @@ class Moments:
 
         def watched(writes, vault) -> None:
             opened(writes, vault)
-            vault.on_commit(self._committed)
+            vault.batch = self._watched(writes, vault)
 
         monkeypatch.setattr(HeldWrites, "open", watched)
         for name in ("add", "update", "remove"):
@@ -46,12 +48,30 @@ class Moments:
 
         return acted
 
-    def _committed(self, rows: dict[str, list[bytes]]) -> None:
-        named = (
-            f"{name}: {', '.join(map(bytes.decode, keys))}"
-            for name, keys in rows.items()
-        )
-        self._written("; ".join(named))
+    def _watched(self, writes: HeldWrites, vault):
+        batch = vault.batch
+
+        def waiting() -> dict[str, list[bytes]]:
+            tables = writes.opened_tables().items()
+            return {name: table.waiting_keys() for name, table in tables}
+
+        @contextmanager
+        def watched() -> Iterator:
+            within, before = vault.in_batch(), waiting()
+            with batch() as opened:
+                yield opened
+            if within:
+                return
+            after = waiting()
+            named = [
+                f"{name}: {', '.join(map(bytes.decode, gone))}"
+                for name, keys in before.items()
+                if (gone := [key for key in keys if key not in after[name]])
+            ]
+            if named:
+                self._written("; ".join(named))
+
+        return watched
 
     def _written(self, what: str) -> None:
         if self._into is not None:

@@ -95,11 +95,19 @@ class HeldTable:
 
     def has_ready(self, keys: list[bytes]) -> bool:
         """Whether one of ``keys`` waits and belongs to no open group."""
-        return not (self._ready.isdisjoint(keys) or set(self.ready()).isdisjoint(keys))
+        # Only with one of these is it worth asking the table what waits.
+        if self._ready.isdisjoint(keys) and not any(map(self._has_ended, keys)):
+            return False
+        return not set(self.ready()).isdisjoint(keys)
+
+    def _has_ended(self, key: bytes) -> bool:
+        """Whether ``key`` was written by a group that is not open any more."""
+        group = self._groups.get(key)
+        return group is not None and not group.open
 
     def waits(self) -> bool:
         """Whether an open group has replaced a row here that was not written."""
-        return any(group.replaced for group in self._groups.values())
+        return any(group.open and group.replaced for group in self._groups.values())
 
     def update(self, other: Any = (), **kwargs: Any) -> None:
         self.put_many(list(dict(other, **kwargs).items()))
