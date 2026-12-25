@@ -62,6 +62,8 @@ SCRIPT = [
     },
     {"response": "Done."},
 ]
+# The answer of the command, wherever it stands in a page.
+STATUS = ".kt-command-answer:has(code:text-is('/status'))"
 LEFT = "one => one.scrollHeight - one.scrollTop - one.clientHeight"
 
 
@@ -139,9 +141,9 @@ def test_a_conversation_is_the_same_while_written_and_when_read_again(
         other.locator("img[alt=shelf]").wait_for(timeout=SHOWN)
         box.fill("/status")
         page.keyboard.press("Enter")
-        answered = view.locator("section", has=page.locator("code", has_text="/status"))
+        answered = view.locator(STATUS)
         answered.get_by_text("Messages").first.wait_for(timeout=SHOWN)
-        beside = other.locator("section", has=other.locator("code", has_text="/status"))
+        beside = other.locator(STATUS)
         beside.get_by_text("Messages").first.wait_for(timeout=SHOWN)
         assert (answered.count(), beside.count()) == (1, 1)
         other.close()
@@ -166,10 +168,7 @@ def test_a_conversation_is_the_same_while_written_and_when_read_again(
         page.locator("[data-tab-id]", has_text=re.compile("^Jars$")).wait_for(
             timeout=SHOWN
         )
-        answered = reader.locator(
-            "section", has=page.locator("code", has_text="/status")
-        )
-        assert answered.count() == 1
+        assert reader.locator(STATUS).count() == 1
         reader.get_by_text("Week plan").first.click()
         page.get_by_role("heading", name="Water on Monday").wait_for(timeout=SHOWN)
         page.close()
