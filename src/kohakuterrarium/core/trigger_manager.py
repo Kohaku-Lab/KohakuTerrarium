@@ -346,6 +346,9 @@ class TriggerManager:
                         # Others wait for the end of a joined turn as well.
                         if end := turn_end or self._running_turn():
                             await asyncio.wait({end})
+                elif not waited:
+                    # One that returns nothing without waiting leaves time to the rest.
+                    await asyncio.sleep(UNPACED_DELAY_S)
             except asyncio.CancelledError:
                 break
             except Exception as e:

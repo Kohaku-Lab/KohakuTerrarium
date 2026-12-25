@@ -254,5 +254,7 @@
   "settings.moduleValue.shell": "シェル",
   "settings.moduleValue.transparent": "透明",
   "settings.moduleValue.webp": "WebP",
-  "settings.moduleValue.workspace": "ワークスペースのみ"
+  "settings.moduleValue.workspace": "ワークスペースのみ",
+  "settings.moduleField.gif.label": "動く画像",
+  "settings.moduleField.gif.doc": "クリーチャーが GIF を頼めます。サービスの対応が必要です。"
 }

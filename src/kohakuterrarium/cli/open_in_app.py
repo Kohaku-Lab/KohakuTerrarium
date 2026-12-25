@@ -10,6 +10,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from kohakuterrarium.cli.words import say
 from kohakuterrarium.launcher.paths import config_home
 
 SHELL_RECORD = "desktop-shell.json"
@@ -40,7 +41,7 @@ def open_cli(paths: list[str]) -> int:
     exe = shell_executable()
     if exe is None:
         print(
-            "The desktop app is not installed or has never been started.",
+            say("The desktop app is not installed, or was never started."),
             file=sys.stderr,
         )
         return 1
@@ -48,7 +49,10 @@ def open_cli(paths: list[str]) -> int:
     missing = [str(path) for path in targets if not openable(path)]
     if missing:
         print(
-            "Not a folder or a .kohakutr session file: " + ", ".join(missing),
+            say(
+                "Neither a folder nor a session file (.kohakutr): {paths}",
+                paths=", ".join(missing),
+            ),
             file=sys.stderr,
         )
         return 2

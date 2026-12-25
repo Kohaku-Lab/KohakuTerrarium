@@ -448,8 +448,10 @@ Sandbox 用兩個 hook：
 | `mcp:<server>` | 以 `ToolOrigin("mcp", "<server>")` 註冊的工具，用於轉送到 MCP 伺服器的工具。 |
 | `runtime` | 從 Python 加入的工具：`Agent.build(tools=...)`，或未指定來源的 `agent.add_tool(tool)`。 |
 
+終端機裡寫成「內建」、「外掛 browser」、「套件 demo」這樣的字。
+
 `/module` 列出每個工具的來源與狀態（`●` 開啟，`○` 關閉）。供應商原生工具列在
-*Native tools* 下，一般工具列在 *工具* 下，子代理列在 *子代理* 下。任何一個都可以針對單一 agent 關閉，
+*供應商原生工具* 下，一般工具列在 *工具* 下，子代理列在 *子代理* 下。任何一個都可以針對單一 agent 關閉，
 包括外掛沒有取代掉的工具：
 
 ```

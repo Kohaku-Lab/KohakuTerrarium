@@ -9,6 +9,7 @@ import sys
 from contextlib import AbstractContextManager, nullcontext
 from pathlib import Path
 
+from kohakuterrarium.cli.editor import edit_file
 from kohakuterrarium.cli.nearby import refs_of, tell_meant
 from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.cli.words.layout import facts
@@ -31,7 +32,6 @@ from kohakuterrarium.studio.catalog.packages.packages import (
     update_package_op,
 )
 from kohakuterrarium.utils.deferred import deferred
-from kohakuterrarium.utils.editor import edit_file
 from kohakuterrarium.utils.secrets import hide_logins
 from kohakuterrarium.utils.template import values_of
 

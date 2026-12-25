@@ -10,6 +10,8 @@ from typing import Any
 import yaml
 
 from kohakuterrarium.builtins.command_words import Say
+from kohakuterrarium.builtins.command_words.origins import said_origin
+from kohakuterrarium.builtins.module_words import ModuleWords
 from kohakuterrarium.builtins.user_commands.registry import register_user_command
 from kohakuterrarium.core.tools.switch import (
     agent_tool_inventory,
@@ -264,11 +266,6 @@ def _render_list(say: Say, agent: Any, rest: list[str]) -> str:
     return "\n".join(out)
 
 
-def _origin_label(m: dict[str, Any]) -> str:
-    origin = m.get("origin")
-    return origin.get("label", "") if isinstance(origin, dict) else ""
-
-
 def _format_row(say: Say, m: dict[str, Any]) -> str:
     glyph = _status_glyph(m)
     name = m["name"]
@@ -277,7 +274,7 @@ def _format_row(say: Say, m: dict[str, Any]) -> str:
     n_opts = len(m.get("schema") or {})
     opts_part = say("{n} opt", n=n_opts) if n_opts else "      "
     row = f"    {glyph} {name:<24} {pr_part:>4}  {opts_part}"
-    origin = _origin_label(m)
+    origin = said_origin(m, say)
     if origin:
         row = f"{row}  {origin}"
     return row.rstrip()
@@ -292,10 +289,11 @@ def _render_show_module(say: Say, m: dict[str, Any]) -> str:
         out[-1] += "  " + say("(priority {n})", n=m["priority"])
     if m["enabled"] is not None:
         out[-1] += f"  [{say('enabled' if m['enabled'] else 'disabled')}]"
-    if _origin_label(m):
-        out.append("  " + say("from {origin}", origin=_origin_label(m)))
-    if m.get("description"):
-        out.append(f"  {m['description']}")
+    if origin := said_origin(m, say):
+        out.append("  " + say("from {origin}", origin=origin))
+    words = ModuleWords(m, say.language)
+    if words.about:
+        out.append(f"  {words.about}")
 
     if not schema:
         out.append("")
@@ -310,10 +308,13 @@ def _render_show_module(say: Say, m: dict[str, Any]) -> str:
         choices = spec.get("values")
         choice_part = f": {', '.join(map(str, choices))}" if choices else ""
         current = options.get(key, spec.get("default"))
-        out.append(f"    {key}  [{kind}{choice_part}]")
+        label = words.option(key, "label") or spec.get("label")
+        out.append(
+            f"    {key}  [{say(kind)}{choice_part}]" + f"  {label or ''}".rstrip()
+        )
         out.append(f"      = {current!r}")
-        if spec.get("doc"):
-            out.append(f"      {spec['doc']}")
+        if doc := words.option(key, "doc") or spec.get("doc"):
+            out.append(f"      {doc}")
         for value, reason in (spec.get("disabled_values") or {}).items():
             out.append(
                 "      "
@@ -495,7 +496,7 @@ def _do_edit(say: Say, agent: Any, rest: list[str]) -> UserCommandResult:
             )
         )
     try:
-        edited = _spawn_editor_with_yaml(editor, m, schema)
+        edited = _spawn_editor_with_yaml(say, editor, m, schema)
     except RuntimeError as exc:
         return UserCommandResult(error=str(exc))
     if edited is None:
@@ -564,7 +565,7 @@ def _parse_value(raw: str) -> Any:
 
 
 def _spawn_editor_with_yaml(
-    editor: list[str], m: dict[str, Any], schema: dict[str, Any]
+    say: Say, editor: list[str], m: dict[str, Any], schema: dict[str, Any]
 ) -> dict[str, Any] | None:
     """Open ``$EDITOR`` with the module's options as YAML.
 
@@ -572,7 +573,7 @@ def _spawn_editor_with_yaml(
     editor without modifying the file (we treat that as "cancel").
     Raises RuntimeError on YAML parse / I/O failures.
     """
-    content = _build_yaml_template(m, schema)
+    content = _build_yaml_template(say, m, schema)
     fd, path = tempfile.mkstemp(prefix=f"kt-module-{m['name']}-", suffix=".yaml")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
@@ -582,9 +583,20 @@ def _spawn_editor_with_yaml(
         try:
             rc = open_file(Path(path), editor)
         except OSError as exc:
-            raise RuntimeError(f"Cannot start the editor {editor[0]}: {exc}") from exc
+            raise RuntimeError(
+                say(
+                    "The editor {editor} could not be started: {why}",
+                    editor=editor[0],
+                    why=exc,
+                )
+            ) from exc
         if rc != 0:
-            raise RuntimeError(f"Editor exited non-zero: {rc}")
+            raise RuntimeError(
+                say(
+                    "The editor ended with an error ({code}). Nothing was changed.",
+                    code=rc,
+                )
+            )
 
         after_mtime = os.stat(path).st_mtime_ns
         if after_mtime == before_mtime:
@@ -601,30 +613,44 @@ def _spawn_editor_with_yaml(
     try:
         parsed = yaml.safe_load(edited_text) or {}
     except yaml.YAMLError as exc:
-        raise RuntimeError(f"YAML parse error: {exc}") from exc
+        raise RuntimeError(
+            say(
+                "What you saved is not valid YAML, so nothing was changed: {why}",
+                why=exc,
+            )
+        ) from exc
     if not isinstance(parsed, dict):
-        raise RuntimeError("Edited file did not contain a YAML mapping.")
+        raise RuntimeError(
+            say(
+                "What you saved has no line of the form name: value, "
+                "so nothing was changed."
+            )
+        )
     return parsed
 
 
-def _build_yaml_template(m: dict[str, Any], schema: dict[str, Any]) -> str:
+def _build_yaml_template(say: Say, m: dict[str, Any], schema: dict[str, Any]) -> str:
     """Build an editable YAML document containing current values and schema hints."""
     options = m.get("options") or {}
     lines: list[str] = []
     lines.append(f"# {m['type']}/{m['name']}")
-    if m.get("description"):
-        lines.append(f"# {m['description']}")
-    lines.append("# Edit values below. Save and exit to apply; close")
-    lines.append("# without saving to cancel.")
+    words = ModuleWords(m, say.language)
+    if words.about:
+        lines.append(f"# {words.about}")
+    how = say(
+        "Change the values below. Saving takes them, "
+        "closing without saving keeps the old ones."
+    )
+    lines.append(f"# {how}")
     lines.append("")
     for key, spec in schema.items():
         spec = spec or {}
         kind = spec.get("type", "string")
         choices = spec.get("values")
         choice_part = f"  ({', '.join(map(str, choices))})" if choices else ""
-        if spec.get("doc"):
-            lines.append(f"# {spec['doc']}")
-        lines.append(f"# type: {kind}{choice_part}")
+        if doc := words.option(key, "doc") or spec.get("doc"):
+            lines.append(f"# {doc}")
+        lines.append("# " + say("kind: {kind}", kind=f"{kind}{choice_part}"))
         current = options.get(key, spec.get("default"))
         try:
             rendered = yaml.safe_dump(
