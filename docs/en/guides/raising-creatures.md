@@ -25,6 +25,7 @@ tool of your own and a package, see [First package in Studio](../tutorials/first
 | Give it another name, or say what it is for | Click the name at the top, or the sentence below its picture |
 | Give it another picture | Click the picture |
 | See how it came to what it is, go back, compare | **How it came to this** at the top |
+| Make it a team, or one creature again | Say it to the keeper; **Back to one** beside **Who is in it** |
 | Start a session of it | **Run** at the top right |
 | Make one from a session you have | Right-click the session in the left column → **Make a creature of this** |
 | Keep a team from a session you have | The same menu → **Save this team…** |
@@ -109,6 +110,31 @@ A click on a part opens its page:
 
 A tool that comes with KT or a package is not changed for everybody: **Make its own one** has the
 keeper write a version that only this creature has.
+
+## When one is not enough
+
+Another creature is worth it when two things shall happen at the same time, when one shall not see
+what the other sees, or when it lives on another computer. To be able to do one thing more, a tool is
+enough.
+
+Say it to the keeper: *Somebody for the orders too.* It raises the second one at once, and the page
+shows the team in its jar: you beside it, its channels, its creatures, and a line for every way they
+talk. The conversation with the keeper and the trial go on. As long as nothing else was changed,
+**Back to one** makes it the one creature it was; the files of the other stay.
+
+- **What this team does** is one sentence, written where it stands.
+- **Who is in it** lists them. A click on one opens its page: there you change it like any other
+  creature, and below stands whom it hears and where its result goes. **Take … out of the team** is there
+  too. When only one is left, the team is that creature again.
+- **How they talk** has the channels, and who hands its result to whom. For another way, press
+  **Add a way** and say it to the keeper.
+- Under **Try** you talk with each of them or in a channel, where `@name` calls one.
+
+A member that comes from a package, or that is written in the file of the team, has no files here to
+change. **Make one of your own** has the keeper make one that is like it.
+
+The team is a folder too, `terrariums/<name>/`, and its members keep theirs under `creatures/`. How
+its file is written is in [Terrariums](terrariums.md).
 
 ## Go back, or compare two generations
 
