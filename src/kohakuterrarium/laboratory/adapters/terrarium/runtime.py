@@ -607,7 +607,7 @@ class TerrariumRuntimeAdapter:
                     msg.body["graph_id"],
                     msg.body["name"],
                     msg.body["new_name"],
-                    across=bool(msg.body.get("across")),
+                    team=msg.body.get("team", ()),
                 )
                 return {"name": name}
 

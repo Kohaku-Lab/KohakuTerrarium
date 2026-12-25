@@ -16,11 +16,11 @@ def rename_live_channel(
     new: str,
     *,
     persist: bool = True,
-    across: bool = False,
+    shared: bool = False,
 ) -> str:
     """Rename topology, delivery state, and history metadata synchronously.
 
-    With ``across`` the caller renames the channel on every machine that has it.
+    ``shared``: the caller has the other machines that share it rename it too.
     """
     new = new.strip()
     if not new or len(new) > 64 or ":" in new:
@@ -32,17 +32,7 @@ def rename_live_channel(
             "direct_channel_unsupported", "Direct channels cannot be renamed"
         )
     broadcast = getattr(engine, "_broadcast_adapter", None)
-    peer_maps = [
-        mapping
-        for attr in ("_subs", "_my_subs")
-        if isinstance(mapping := getattr(broadcast, attr, None), dict)
-    ]
-    if not across and any(
-        peers
-        for mapping in peer_maps
-        for (gid, _), peers in mapping.items()
-        if gid == graph_id
-    ):
+    if not shared and broadcast is not None and broadcast.links_of(graph_id):
         raise ChannelRenameError(
             "mixed_node_unsupported", "The session spans multiple nodes"
         )
@@ -57,7 +47,7 @@ def rename_live_channel(
         raise ChannelRenameError("name_taken", f"Name {new!r} is already in use")
     records_by_name = getattr(registry, "_channel_renames", {})
     registry._channel_renames = records_by_name
-    mappings = [graph.channels, registry._channels, records_by_name, *peer_maps]
+    mappings = [graph.channels, registry._channels, records_by_name]
     attributes = [(channel, "name", channel.name, new)]
     lists = []
     sets = [
@@ -136,11 +126,6 @@ def rename_live_channel(
                 mapping[renamed] = mapping.pop(previous)
         for obj, attr, _, value in attributes[1:]:
             setattr(obj, attr, value)
-        for mapping in peer_maps:
-            if (graph_id, old) in mapping:
-                mapping[graph_id, new] = mapping.pop((graph_id, old))
-        if broadcast is not None:
-            broadcast.channel_renamed(graph_id, old, new)
         for store, records in stores:
             store.meta["channel_renames"] = [
                 *records,
@@ -179,8 +164,6 @@ def rename_live_channel(
             names[:] = backup
         for obj, attr, value, _ in attributes:
             setattr(obj, attr, value)
-        if broadcast is not None:
-            broadcast.channel_renamed(graph_id, new, old)
         for store, records in stores:
             store.meta["channel_renames"] = records
         if persist:
