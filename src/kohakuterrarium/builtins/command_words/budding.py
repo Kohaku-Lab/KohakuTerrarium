@@ -31,7 +31,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "{name} wird von einem anderen Programm ausgeführt, das das Gespräch selbst aufbewahrt. Es lässt sich nicht kopieren, deshalb kann {name} nicht zu zweien werden.",
     ),
     "{name} has no saved session, so it cannot become two.": (
-        "{name} 沒有儲存的工作階段，所以不能分化。",
+        "{name} 沒有存下紀錄，所以不能分化。",
         "{name} 没有保存的会话，所以不能分化。",
         "{name} には保存されたセッションがないので、2 つに分けられません。",
         "{name}에는 저장된 세션이 없어서 둘로 나눌 수 없습니다.",

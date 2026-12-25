@@ -337,7 +337,7 @@ _WORDS = {
         "Prüfe, ob er läuft, und seine Adresse in den MCP-Einstellungen.",
     ),
     _MCP_SIGN_IN: (
-        "到 MCP 設定填入有效的權杖。",
+        "到 MCP 設定填入有效的 token。",
         "到 MCP 设置填入有效的令牌。",
         "MCP の設定で有効なトークンを入れてください。",
         "MCP 설정에 올바른 토큰을 넣으세요.",

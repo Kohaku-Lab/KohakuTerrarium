@@ -275,7 +275,7 @@ WORDS = {
         "Computer wach halten",
     ),
     "Reopen session windows": (
-        "重新開啟工作階段視窗",
+        "重新打開對話視窗",
         "重新打开会话窗口",
         "セッションのウィンドウを開き直す",
         "세션 창 다시 열기",
@@ -303,7 +303,7 @@ WORDS = {
         "Ordner aus dem Explorer öffnen",
     ),
     "How many creatures a creature may add": (
-        "生物能衍生多少生物",
+        "生物能開多少幫手",
         "生物能派生多少生物",
         "クリーチャーが増やせるクリーチャーの数",
         "크리처가 늘릴 수 있는 크리처 수",
@@ -415,7 +415,7 @@ WORDS = {
         "Im Server",
     ),
     "In a process of their own": (
-        "在自己的程序裡",
+        "在自己的 process 裡",
         "在自己的进程里",
         "専用のプロセス",
         "별도 프로세스에서",

@@ -68,7 +68,7 @@ WORDS: Table = {
         "So wird es repariert:",
     ),
     INSTALL_AGAIN: (
-        "請從 {site} 重新安裝 KohakuTerrarium；工作階段、設定和套件都會保留。",
+        "請從 {site} 重新安裝 KohakuTerrarium；紀錄、設定和套件都會保留。",
         "请从 {site} 重新安装 KohakuTerrarium；会话、设置和包都会保留。",
         "{site} から KohakuTerrarium を入れ直してください。セッション、設定、パッケージは"
         "残ります。",

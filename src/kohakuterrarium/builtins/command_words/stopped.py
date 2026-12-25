@@ -47,7 +47,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "{n} Befehle",
     ),
     "another machine": (
-        "另一台機器",
+        "另一台電腦",
         "另一台机器",
         "別のマシン",
         "다른 컴퓨터",

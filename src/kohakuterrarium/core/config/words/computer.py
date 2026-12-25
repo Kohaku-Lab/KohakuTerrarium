@@ -2,7 +2,7 @@
 
 WORDS: dict[str, tuple[str, ...]] = {
     "KT keeps its settings and sessions in {path}, and may not make that folder. Name another one in the environment variable KT_CONFIG_DIR.": (
-        "KT 的設定和工作階段放在 {path}，但沒有權限建立這個資料夾。請用環境變數 KT_CONFIG_DIR 指定另一個。",
+        "KT 把設定和紀錄放在 {path}，但沒有權限建立這個資料夾。請用環境變數 KT_CONFIG_DIR 指定另一個。",
         "KT 的设置和会话放在 {path}，但没有权限建立这个文件夹。请用环境变量 KT_CONFIG_DIR 指定另一个。",
         "KT は設定とセッションを {path} に保存しますが、そのフォルダーを作る権限がありません。環境変数 KT_CONFIG_DIR で別のフォルダーを指定してください。",
         "KT는 설정과 세션을 {path}에 보관하지만 그 폴더를 만들 권한이 없습니다. 환경 변수 KT_CONFIG_DIR로 다른 폴더를 지정하세요.",
@@ -37,7 +37,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Ein anderes Programm benutzt {path}, etwa ein Virenscanner oder OneDrive. Sobald es die Datei loslässt, geht es wieder.",
     ),
     "The network share of {path} cannot lock files, so the databases of KT do not work there. Choose another folder: KT_CONFIG_DIR or --home-dir for all of KT, KT_SESSION_DIR for the sessions. Or have the share mounted with the option nobrl (SMB).": (
-        "{path} 所在的網路共用資料夾無法鎖定檔案，所以 KT 的資料庫在那裡不能用。請選別的資料夾：整個 KT 用 KT_CONFIG_DIR 或 --home-dir，只有工作階段用 KT_SESSION_DIR。也可以用 nobrl 選項掛載那個共用資料夾（SMB）。",
+        "{path} 所在的網路共用資料夾無法鎖定檔案，所以 KT 的資料庫在那裡不能用。請選別的資料夾：整個 KT 用 KT_CONFIG_DIR 或 --home-dir，只有紀錄用 KT_SESSION_DIR。也可以用 nobrl 選項掛載那個共用資料夾（SMB）。",
         "{path} 所在的网络共享文件夹无法锁定文件，所以 KT 的数据库在那里不能用。请选别的文件夹：整个 KT 用 KT_CONFIG_DIR 或 --home-dir，只有会话用 KT_SESSION_DIR。也可以用 nobrl 选项挂载那个共享文件夹（SMB）。",
         "{path} のあるネットワーク共有はファイルをロックできないため、KT のデータベースはそこでは動きません。別のフォルダーを選んでください。KT 全体は KT_CONFIG_DIR か --home-dir、セッションだけなら KT_SESSION_DIR です。または共有を nobrl オプション付きでマウントしてください（SMB）。",
         "{path}이(가) 있는 네트워크 공유는 파일을 잠글 수 없어서 KT의 데이터베이스가 그곳에서 작동하지 않습니다. 다른 폴더를 고르세요. KT 전체는 KT_CONFIG_DIR 또는 --home-dir, 세션만이면 KT_SESSION_DIR입니다. 또는 공유를 nobrl 옵션으로 마운트하세요(SMB).",

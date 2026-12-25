@@ -3,8 +3,7 @@
 WORDS: dict[str, tuple[str, ...]] = {
     "KohakuTerrarium {version} needs another Python than the one installed here. "
     "Install it from {site} over this one: sessions, settings and packages stay.": (
-        "KohakuTerrarium {version} 需要和這裡不同版本的 Python。請從 {site} "
-        "直接安裝在現有的上面；工作階段、設定和套件都會保留。",
+        "KohakuTerrarium {version} 需要和這裡不同版本的 Python。請從 {site} 直接安裝在現有的上面；紀錄、設定和套件都會保留。",
         "KohakuTerrarium {version} 需要和这里不同版本的 Python。请从 {site} "
         "直接安装在现有的上面；会话、设置和包都会保留。",
         "KohakuTerrarium {version} には、ここに入っているものとは別の Python が必要です。"
@@ -218,7 +217,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "triggers": ("觸發器", "触发器", "トリガー", "트리거", "Trigger"),
     "subagents": (
-        "子代理",
+        "sub-agent",
         "子代理",
         "サブエージェント",
         "하위 에이전트",
@@ -271,7 +270,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "model": ("模型", "模型", "モデル", "모델", "Modell"),
     "tools": ("工具", "工具", "ツール", "도구", "Werkzeuge"),
     "sub-agents": (
-        "子代理",
+        "sub-agent",
         "子代理",
         "サブエージェント",
         "하위 에이전트",
