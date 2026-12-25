@@ -923,7 +923,7 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         page.locator("[data-test=v2-tab-status]:visible").click()
         wait_until_sync(lambda: not clerks.count(), what="the status page")
         page.locator("[data-test=rail-nav-lab]").click()
-        tile = page.locator("[role=button]", has_text="clerk").locator("visible=true")
+        tile = page.locator(".kt-lab-tile", has_text="clerk").locator("visible=true")
         tile.locator("[data-test=lab-tile-open]").first.click()
         clerks.first.wait_for(timeout=SHOWN)
         page.locator("[data-test=rail-app-studio]").click()
