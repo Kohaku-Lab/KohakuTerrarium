@@ -14,7 +14,7 @@
     <div v-if="$slots.whole" class="flex-1 min-h-0"><slot name="whole" /></div>
     <div v-show="!$slots.whole" ref="body" class="flex-1 min-h-0 flex flex-col">
       <div v-if="narrow" class="kt-v2-line shrink-0 px-3 py-2 flex flex-col gap-2 border-b">
-        <Segments :options="tabs" :model-value="tab" :label="t('raise.what')" test-id="raise-tab" class="!w-full [&>button]:flex-1" @update:model-value="pick">
+        <Segments :data-control="built ? 'studio.sides' : null" :options="tabs" :model-value="tab" :label="t('raise.what')" test-id="raise-tab" class="!w-full [&>button]:flex-1" @update:model-value="pick">
           <template #after="{ option }"><SideMark :mark="marks[option.id]" /></template>
         </Segments>
         <div v-if="tab !== 'parts'" class="flex items-center gap-1 min-w-0 empty:hidden"><slot :name="`${side}-tools`" /></div>
@@ -22,7 +22,7 @@
       <div class="flex-1 min-h-0 flex">
         <main v-show="!narrow || tab !== 'parts'" class="min-w-0 min-h-0 flex flex-col" :class="wide ? 'flex-[2_1_0]' : 'flex-1'">
           <div v-if="!narrow" class="kt-pane shrink-0 h-12 [@media(pointer:coarse)]:h-14 px-3 flex items-center gap-2 min-w-0">
-            <Segments :options="sides" :model-value="side" :label="t('raise.what')" test-id="raise-side" class="shrink-0" @update:model-value="$emit('update:side', $event)">
+            <Segments :data-control="built ? 'studio.sides' : null" :options="sides" :model-value="side" :label="t('raise.what')" test-id="raise-side" class="shrink-0" @update:model-value="$emit('update:side', $event)">
               <template #after="{ option }"><SideMark :mark="marks[option.id]" /></template>
             </Segments>
             <span class="flex-1" />
@@ -68,6 +68,8 @@ const props = defineProps({
   wide: { type: Boolean, default: false },
   /** For each conversation "busy", "asks" (it waits for the user) or "". */
   marks: { type: Object, default: () => ({}) },
+  /** The keeper has made something and waits for what to do next. */
+  built: { type: Boolean, default: false },
 })
 const emit = defineEmits(["update:side", "back"])
 

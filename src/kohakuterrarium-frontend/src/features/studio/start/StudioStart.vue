@@ -2,7 +2,10 @@
   <div class="h-full overflow-y-auto" data-test="studio-overview">
     <div class="max-w-4xl mx-auto px-4 sm:px-8 pt-[clamp(1.5rem,9vh,6rem)] pb-12 flex flex-col gap-10">
       <section>
-        <h1 class="kt-text-h2 font-semibold text-warm-800 dark:text-warm-100 mb-4">{{ t("raise.start.title") }}</h1>
+        <div class="mb-4 flex items-center gap-2">
+          <h1 class="kt-text-h2 font-semibold text-warm-800 dark:text-warm-100">{{ t("raise.start.title") }}</h1>
+          <LessonEntry id="studio" :busy="busy || !!sentence" />
+        </div>
         <SentenceBox v-model="sentence" :busy="busy" @begin="begin" @empty="begin('')" @copy="goStudio({ view: 'new', kind: 'creatures', mode: 'fork' })" />
         <p v-if="installed" class="mt-2 kt-text-caption text-warm-500" data-test="studio-into-project">{{ t("raise.start.intoProject", { name: ws.summary.package.name }) }}</p>
         <p v-if="refusal" class="mt-2 kt-text-body text-coral" role="alert" data-test="studio-refusal">{{ refusal }}</p>
@@ -28,6 +31,7 @@ import { computed, ref } from "vue"
 import { ElMessage } from "element-plus"
 
 import PathText from "@/design/PathText.vue"
+import LessonEntry from "@/features/pointing/lessons/LessonEntry.vue"
 import NewSessionDialog from "@/features/newSession/NewSessionDialog.vue"
 import { setAppMode } from "@/state/tabs/useAppMode"
 import ElsewhereSection from "@/features/studio/app/package/ElsewhereSection.vue"

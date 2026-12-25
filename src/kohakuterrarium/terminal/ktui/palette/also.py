@@ -73,6 +73,10 @@ COMMANDS = {
         "導覽 示範 說明 新手 怎麼用 練習 教程 导览 演示 说明 怎么用 练习 チュートリアル デモ 使い方 初めて 튜토리얼 데모 사용법 연습 처음 "
         "hilfe anleitung üben einstieg"
     ),
+    "lesson": (
+        "learn teach how to use tutorial guide show help begin beginner 教學 示範 怎麼用 新手 說明 導覽 "
+        "学习 演示 怎么用 说明 导览 使い方 案内 ヘルプ 初めて 사용법 안내 배우기 처음 anleitung lernen zeigen hilfe"
+    ),
     "login": (
         "model provider key login subscription api 模型 供應商 提供者 金鑰 登入 訂閱 供应商 提供商 密钥 "
         "登录 订阅 モデル プロバイダー キー ログイン サブスクリプション 모델 제공자 키 로그인 구독 modell anbieter "

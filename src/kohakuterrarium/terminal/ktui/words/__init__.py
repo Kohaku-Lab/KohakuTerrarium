@@ -26,6 +26,7 @@ from kohakuterrarium.terminal.ktui.words import saving
 from kohakuterrarium.terminal.ktui.words import server
 from kohakuterrarium.terminal.ktui.words import settings
 from kohakuterrarium.terminal.ktui.words import states
+from kohakuterrarium.terminal.ktui.words import teaching
 from kohakuterrarium.terminal.ktui.words import work
 from kohakuterrarium.terminal.ktui.words.older import drives
 from kohakuterrarium.terminal.ktui.words.older import talk
@@ -62,6 +63,7 @@ TABLES = (
     providers,
     graph,
     work,
+    teaching,
     debug,
     settings,
     blocks,

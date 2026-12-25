@@ -269,11 +269,17 @@ do it; with accounts it takes the admin role or the admin token. `lang` is `en`,
 | `POST /api/setup/code` | Hand over the code a sign-in page showed: `{attempt, code}`. |
 | `POST /api/setup/approvals` | Whether creatures ask before they change something: `{choice}` is `ask` or `free`. `free` also holds for running creatures. |
 | `POST /api/setup/start` | Prepare the first creature: `{choice}` is `ready` or `own`; without it, the creature that setup connected. Returns `{creature, folder, message}`. |
+| `GET /api/setup/offers` | `{offers}`: the packages KT recommends that are missing here, are of use on this host and were not put away by this user, each `{package, kind, state, title, detail, button, ...}`. `kind` is `starter` or `program`; `state` is `missing`, or `ready` when the package came with KT. |
+| `POST /api/setup/offers/{package}` | Install one of them: `{offer, problem}`, one of the two null. |
+| `DELETE /api/setup/offers/{package}` | Do not mention it to this user again. |
 | `GET /api/setup/tutorial` | The practice session and the current lesson: `{available, session_id, creature_id, demo, lesson, after, texts}`. |
 | `POST /api/setup/tutorial` | One step of the tutorial: `{action, demo?, lesson?}`. `start` opens a practice session, `act` carries out the step of the lesson, `done` marks `lesson`, `next` goes on, `leave` ends it (its session is ended when the next one is started, `put_away` in the answer of that start, and does not come back after a restart; it stays in History), `remove` deletes the practice folder. Returns the same view; after `act`, `todo` is `{session_id, send, open, card}`: the message to send to the creature, or what to show, with `card` as `{title, lines}`. |
 | `POST /api/setup/answered` | The first question was answered. |
 | `POST /api/setup/dismiss`, `POST /api/setup/reopen` | Stop or start offering setup. |
 | `POST /api/setup/withdraw` | Stop using the login of another application: `{source}`. |
+| `GET /api/lessons` | What the user has seen of the short lessons on the pages: `{new, way, seen}`. `new`: they had no saved session when KT first asked. `way`: `creature`, `gem` or empty, what they wanted first. `seen`: ids. |
+| `POST /api/lessons/way` | What the user wants first: `{way}`. |
+| `POST /api/lessons/{lesson}` | A lesson begins and counts as seen: `{by_itself}`. Returns `{begins}`, false when it wanted to open by itself and was seen before. |
 
 ## What is open
 
@@ -1654,8 +1660,9 @@ and shows what they point at with `kt_point`. What the user types is not in it.
   `{type: "guide", guide, at, ended}` as the user goes on (`ended` is empty, `done` or
   `closed`); `{type: "take", guide}` for the guide of a link `/?open=PLACE&point=ID`.
 - Outbound: `{type: "look", ask}` asks for the named controls in view;
-  `{type: "point", ask?, guide, steps}` with steps `{control, text, done, unless?}`. After
-  `take` it has no `ask`, and no steps when the guide is gone.
+  `{type: "point", ask?, guide, steps, lesson}` with steps `{control, text, done, unless?}`. After
+  `take` it has no `ask`, and no steps when the guide is gone. `lesson` names a lesson of KT, whose
+  words the page has itself; otherwise it is empty.
 
 ### `WS /ws/logs`
 

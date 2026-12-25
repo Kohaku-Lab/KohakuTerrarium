@@ -628,7 +628,7 @@ KT_MARKETPLACE_CACHE_TTL=0 kt marketplace search   # bypass cache for this call
 
 ### Browsing from the app
 
-The **Library** page of the web interface and the desktop app has **Browse** (the marketplace, with Install buttons), **Installed** (your packages, with Update and Uninstall) and **Modules** (what the packages bring). The same `@<name>` install flow runs in the background, so `kt install @kt-biome` from the CLI and clicking Install in the app land on the same code path.
+The **Library** page of the web interface and the desktop app has **Browse** (the marketplace, with Install buttons and what KT recommends first), **Installed** (your packages, with Update and Uninstall) and **Modules** (what the packages bring). The same `@<name>` install flow runs in the background, so `kt install @kt-biome` from the CLI and clicking Install in the app land on the same code path.
 
 ## Discovery commands
 

@@ -379,7 +379,7 @@ server shows the types.
 | `POST /api/catalog/manifest/sync` |  | `{kind*, name*}` |
 | `POST /api/catalog/marketplace/install` | Resolve and install a package spec, blocking until completion. | `{spec*, name, editable, on_node}` |
 | `POST /api/catalog/marketplace/install-file` | Install the package in a zip file, which is the body of the request, on this machine or `on_node`. | `?filename*, on_node` |
-| `GET /api/catalog/marketplace/packages` | List packages using first-source-wins deduplication. |  |
+| `GET /api/catalog/marketplace/packages` | List packages using first-source-wins deduplication; `recommended` names those KT recommends on this machine. |  |
 | `GET /api/catalog/marketplace/packages/{name}` | Detail view for a single package (resolves to newest non-yanked version). |  |
 | `POST /api/catalog/marketplace/refresh` | Refetch every source and replace the on-disk cache. |  |
 | `GET /api/catalog/marketplace/search` | Substring + tag + author filter. | `?q, tag, author` |
@@ -541,6 +541,9 @@ server shows the types.
 | `POST /api/setup/connect` | Check one choice and save it once it answered, as lines of JSON. | `?lang` `{kind*, provider, key, base_url, model, api, same_computer}` |
 | `POST /api/setup/detect` | Look for logins, keys and servers on the host and return the view. | `?lang` |
 | `POST /api/setup/dismiss` | Leave setup; it does not open by itself again. |  |
+| `GET /api/setup/offers` | The recommended packages this caller was not told of yet; none for one who may not install them. | `?lang` |
+| `DELETE /api/setup/offers/{package}` | Do not mention a recommended package to this user again. |  |
+| `POST /api/setup/offers/{package}` | Install a recommended package; `offer` as it is then, or the `problem`. | `?lang` |
 | `POST /api/setup/reopen` | Offer setup again. |  |
 | `POST /api/setup/start` | Prepare the first creature and its folder; the screen opens the session. | `?lang` `{choice}` |
 | `GET /api/setup/tutorial` | The practice session and the lesson the user is in. | `?lang` |
@@ -837,6 +840,14 @@ server shows the types.
 | `POST /api/studio/workspace/open` |  | `{path*, unless_open}` |
 | `POST /api/studio/workspace/package` | Make a package of parts of the open workspace, and link it as an installed one. | `{name*, folder*, parts}` |
 | `GET /api/studio/workspace/project` |  |  |
+
+## `/api/lessons`
+
+| Route | Purpose | Takes |
+|---|---|---|
+| `GET /api/lessons` | `new`, `way` and the ids of the lessons `seen`. |  |
+| `POST /api/lessons/way` | Remember what the user wanted first. | `{way}` |
+| `POST /api/lessons/{lesson}` | Remember that a lesson is shown; `begins` says whether it may be now. | `{by_itself}` |
 
 ## `/api/pearls`
 

@@ -144,8 +144,8 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
     {
         "name": "kt_point",
         "description": (
-            "Frame controls of the page the user has open, in turn. Use it when they "
-            "ask how or where to do something."
+            "Frame controls of the page the user has open, in turn, or begin a lesson "
+            "of KT there. Use it when they ask how something works or where to do it."
         ),
         "parameters": {
             "type": "object",
@@ -161,8 +161,8 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
                         "required": ["control", "text"],
                     },
                 },
+                "lesson": _text("Instead of steps: a lesson of kt_look at='page'."),
             },
-            "required": ["steps"],
         },
     },
     {

@@ -566,7 +566,7 @@ KT_MARKETPLACE_CACHE_TTL=0 kt marketplace search   # bypass cache for this call
 
 ### 从应用里浏览
 
-网页界面与桌面应用的 **资源库** 页面有 **浏览**（市场，可以直接安装）、
+网页界面与桌面应用的 **资源库** 页面有 **浏览**（市场，可以直接安装，KT 推荐的排在最前面）、
 **已安装**（你的包，可以更新与卸载）与 **模块**（包带来的内容）。背后跑的是同一套 `@<name>` 安装流程，所以 CLI 里的
 `kt install @kt-biome` 和应用里点安装 走的是同一条代码路径。
 

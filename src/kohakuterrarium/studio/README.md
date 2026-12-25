@@ -50,6 +50,8 @@ studio/
 │   ├── workspace/             fs, manifest, wiring, package (parts of a workspace as a package)
 │   ├── yaml/                  creature, manifest
 │   └── creatures_crud.py  modules_crud.py  templates.py  validators.py  ...
+├── lessons/                   short lessons on the pages, and what each user has seen (see
+│                              lessons/README.md)
 ├── setup/                     setup and tutorial for every screen (see setup/README.md)
 ├── manage/                    operations on the whole KT for a manager: look, start, send, change/,
 │                              adjust (settings; know/settings/write says how each is changed); its
