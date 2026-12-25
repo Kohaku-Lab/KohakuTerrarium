@@ -11,6 +11,7 @@ from kohakuterrarium.core.config.load import (
     load_agent_config,
 )
 from kohakuterrarium.packages.resolve import resolve_any_path
+from kohakuterrarium.studio.catalog.packages.scan import creature_in, recipe_in
 from kohakuterrarium.terrarium.config import is_recipe, load_terrarium_config
 
 # The triggers whose times are known without running code of somebody else.
@@ -23,18 +24,21 @@ def before_start(path: str | Path) -> dict[str, Any]:
     ``wakes_at`` is when one of its creatures would wake by itself first if it was
     started now, in seconds since 1970, or None.
     """
-    folder = resolve_any_path(path)
-    if is_recipe(folder):
-        recipe, description = load_terrarium_config(folder), ""
+    found = resolve_any_path(path)
+    folder = found.parent if found.is_file() else found
+    if is_recipe(found):
+        said = recipe_in(folder)
+        creatures = load_terrarium_config(found).creatures
         configs = [
-            build_agent_config(one.config_data, one.base_dir)
-            for one in recipe.creatures
+            build_agent_config(one.config_data, one.base_dir) for one in creatures
         ]
     else:
-        config = load_agent_config(folder)
-        configs, description = [config], config.description or ""
+        said, configs = creature_in(folder), [load_agent_config(found)]
     times = [at for config in configs for at in _times(config)]
-    return {"description": description, "wakes_at": min(times, default=None)}
+    return {
+        "description": said["description"] or "",
+        "wakes_at": min(times, default=None),
+    }
 
 
 def _times(config: AgentConfig) -> Iterator[float]:

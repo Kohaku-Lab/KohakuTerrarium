@@ -77,6 +77,15 @@ def members_to_read(service, graph_id: str) -> list[tuple[str, str]]:
     ]
 
 
+def part_there(service, graph_id: str) -> str:
+    """``graph_id``, or while its machine is away another part of its team."""
+    members = members_to_read(service, graph_id)
+    return next(
+        (sid for _node, sid in members if sid == graph_id),
+        members[0][1] if members else graph_id,
+    )
+
+
 async def part_with_channel(service, graph_id: str, name: str) -> str:
     """The graph to reach a channel of a session by: ``graph_id``, or another part of
     its team that has the channel while the machine of that one is away."""

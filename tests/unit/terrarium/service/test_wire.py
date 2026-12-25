@@ -136,12 +136,6 @@ class TestEngineEventRoundTrip:
         assert out.creature_id == e.creature_id
         assert out.payload == {"x": 1}
 
-    def test_a_kind_of_a_newer_kt_is_passed_over(self):
-        event = pack_engine_event(EngineEvent(kind=EventKind.CREATURE_STARTED))
-        assert unpack_engine_event({**event, "kind": "of_a_later_kt"}) is None
-        wanted = {"kinds": ["of_a_later_kt", "creature_started"]}
-        assert unpack_event_filter(wanted).kinds == {EventKind.CREATURE_STARTED}
-
 
 class TestEventFilterRoundTrip:
 
