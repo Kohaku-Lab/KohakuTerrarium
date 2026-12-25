@@ -130,6 +130,8 @@ class AgentConfig:
 
     name: str
     version: str = "1.0"
+    # What it is for, in a sentence for people.
+    description: str = ""
     # The id of the picture it starts with; empty for one at random.
     look: str = ""
 

@@ -165,6 +165,19 @@ async def test_a_day_of_another_length(summer_time, schedule, start, hours, fire
         assert one.fired == fired
 
 
+async def test_the_next_time_is_told_before_it_starts_and_while_it_runs():
+    def told(trigger):
+        return datetime.fromtimestamp(trigger.next_at()).isoformat()[5:16]
+
+    watched = _Watched("2026-05-14T10:00", daily_at="09:00", days=["mon", "last"])
+    assert told(watched.trigger) == "05-18T09:00"
+    async with watched as one:
+        await one.wait(5 * 24)
+        assert (one.fired, told(one.trigger)) == (["05-18T09:00"], "05-25T09:00")
+        await one.wait(7 * 24)
+        assert told(one.trigger) == "05-31T09:00"
+
+
 async def test_a_certain_day_that_was_slept_through_comes_once_at_waking():
     async with _Watched("2026-05-14T08:00", daily_at="09:00", days=["fri"]) as one:
         one.clock.sleep(3 * 24 * 3600)

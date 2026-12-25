@@ -32,7 +32,7 @@ def before_start(path: str | Path) -> dict[str, Any]:
         ]
     else:
         config = load_agent_config(folder)
-        configs, description = [config], config.description or ""
+        configs, description = [config], config.description
     times = [at for config in configs for at in _times(config)]
     return {"description": description, "wakes_at": min(times, default=None)}
 
