@@ -6,24 +6,23 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from urllib.parse import quote
 
-import httpx
-
 from kohakuterrarium.builtins.ktui.asked.elsewhere import Next
 from kohakuterrarium.builtins.ktui.format import reason_line
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
-from kohakuterrarium.builtins.ktui.server_login import sign_in
 from kohakuterrarium.builtins.ktui.servers import client_of, refusal
 from kohakuterrarium.builtins.ktui.words import said_by_server, say
 from kohakuterrarium.cli.gem.words import refused
 from kohakuterrarium.session.files import normalize_session_stem
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
-from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.deferred import deferred, deferred_module
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.page_links import page_address
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
 
+httpx = deferred_module("httpx")
+sign_in = deferred("kohakuterrarium.builtins.ktui.server_login:sign_in")
 load_operations = deferred("kohakuterrarium.studio.node.operations:load")
 ensure_server = deferred("kohakuterrarium.cli.serve_on_demand:ensure_server")
 
@@ -102,7 +101,7 @@ class Kt:
 
     async def _request(
         self, method: str, path: str, body: Any, seconds: float
-    ) -> httpx.Response:
+    ) -> "httpx.Response":
         if self.session is not None:
             return await self.session.request(method, path, body, seconds)
         try:
@@ -184,7 +183,7 @@ class Kt:
         self.shell.app.notify(say(said, why=why), "error", ttl=REASON_SECONDS)
 
 
-def problem_of(response: httpx.Response) -> dict[str, Any] | None:
+def problem_of(response: "httpx.Response") -> dict[str, Any] | None:
     """What a chat app refused, as the server tells it apart: ``key``, ``text``, ``values``."""
     try:
         return response.json().get("problem")

@@ -10,7 +10,6 @@ from kohakutui.ui import Confirm, Picker
 from kohakuterrarium.builtins.command_words.turn_error import said_reason
 from kohakuterrarium.builtins.ktui.around.looks import change_look
 from kohakuterrarium.builtins.ktui.around.machines import show_machines
-from kohakuterrarium.builtins.ktui.around.saved import manage_sessions
 from kohakuterrarium.builtins.ktui.around.space import show_space
 from kohakuterrarium.builtins.ktui.around.usage import show_usage
 from kohakuterrarium.builtins.ktui.format import one_line
@@ -32,6 +31,9 @@ from kohakuterrarium.builtins.ktui.stickers import send_sticker
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.modules.user_command.base import parse_slash_command
 from kohakuterrarium.terrarium.engine.cli.commands import _engine_command_context
+from kohakuterrarium.utils.deferred import deferred
+
+manage_sessions = deferred("kohakuterrarium.builtins.ktui.around.saved:manage_sessions")
 
 # the ones most used, which a bare ``/`` lists first
 FIRST = (

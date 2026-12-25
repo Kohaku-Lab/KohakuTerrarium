@@ -83,11 +83,14 @@ def test_the_order_with_no_words():
         "creature",
         "channel",
         "new session",
+        "creature",
         "command",
         "model for coder",
         "plugin",
         "settings",
         "page",
+        "on the web page",
+        "documentation",
     ]
 
 

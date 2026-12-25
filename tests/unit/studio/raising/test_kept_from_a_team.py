@@ -17,6 +17,7 @@ async def test_one_that_runs_here_is_kept_and_one_elsewhere_says_why_not(
         far = await one.service.add_creature(AgentConfig(name="far"), on_node="w1")
         lead = await one.service.add_creature(AgentConfig(name="lead"))
         await one.service.connect(far.creature_id, lead.creature_id, channel="plan")
+        (tmp_path / "own").mkdir()
         where = {"session_id": far.graph_id, "workspace": str(tmp_path / "own")}
         made = await ask_here(
             one.service, "raising.creature_from", creature_id=lead.creature_id, **where

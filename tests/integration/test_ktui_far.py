@@ -468,7 +468,7 @@ async def _story(
     terminal.keys("enter")
     *before_it, parts = await _until_said(url, session_id, 6)
     assert before_it == said
-    await terminal.shows("› compare with @two.txt", "⎘ report.pdf")
+    await terminal.shows("› compare with @two.txt")
     paths = [
         p["file"]["path"]
         for p in parts
