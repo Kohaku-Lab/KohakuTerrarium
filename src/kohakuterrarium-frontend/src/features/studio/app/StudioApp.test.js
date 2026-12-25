@@ -76,10 +76,11 @@ describe("StudioApp", () => {
   })
 
   it("keeps the workspace the server already has open", async () => {
-    api.workspaceAPI.get.mockResolvedValue(SUMMARY("/work"))
+    // Asked to open one unless it has one, it answers with the one it has.
+    api.workspaceAPI.open.mockResolvedValue(SUMMARY("/work"))
     const w = mount(StudioApp)
     await flushPromises()
-    expect(api.workspaceAPI.open).not.toHaveBeenCalled()
+    expect(api.workspaceAPI.open.mock.calls).toEqual([["@", { unlessOpen: true }]])
     expect(w.find("[data-test='studio-overview']").text()).toContain("/work")
   })
 
@@ -165,7 +166,7 @@ describe("StudioApp", () => {
   })
 
   it("routes between the overview, editors and the create flow, and editors navigate through it", async () => {
-    api.workspaceAPI.get.mockResolvedValue(SUMMARY("/work"))
+    api.workspaceAPI.open.mockResolvedValue(SUMMARY("/work"))
     const w = mount(StudioApp)
     await flushPromises()
     goStudio({ view: "creature", name: "alpha" })

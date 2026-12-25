@@ -10,7 +10,7 @@
             <SideMark :mark="marks[folderOf(c)]" class="shrink-0" />
           </span>
           <span v-if="c.error" class="kt-text-body text-coral line-clamp-2" :title="inPageLanguage(c, 'error')">{{ t("raise.start.unreadable") }}</span>
-          <span v-else-if="c.description" class="kt-text-body text-warm-600 dark:text-warm-300 line-clamp-2">{{ c.description }}</span>
+          <span v-else-if="c.description" class="kt-text-body text-warm-600 dark:text-warm-300 line-clamp-2">{{ describe(c) }}</span>
           <span v-else class="kt-text-body text-warm-400 dark:text-warm-500">{{ t("raise.start.undescribed") }}</span>
           <span v-if="c.base_config" class="mt-auto pt-1.5 kt-text-caption text-warm-500 truncate" :title="c.base_config">{{ t("raise.descends", { name: baseName(c.base_config) }) }}</span>
         </button>
@@ -26,7 +26,7 @@
             <span class="kt-text-emphasis font-semibold text-warm-800 dark:text-warm-100 truncate">{{ team.name }}</span>
           </span>
           <span v-if="team.error" class="kt-text-body text-coral line-clamp-2" :title="inPageLanguage(team, 'error')">{{ t("raise.start.unreadable") }}</span>
-          <span v-else-if="team.description" class="kt-text-body text-warm-600 dark:text-warm-300 line-clamp-2">{{ team.description }}</span>
+          <span v-else-if="team.description" class="kt-text-body text-warm-600 dark:text-warm-300 line-clamp-2">{{ describe(team) }}</span>
           <span v-if="team.members?.length" class="mt-auto pt-1.5 kt-text-caption text-warm-500 truncate">{{ team.members.join(", ") }}</span>
         </button>
       </div>
@@ -42,7 +42,7 @@
               <span class="kt-text-body font-medium text-warm-800 dark:text-warm-100 truncate">{{ m.name }}</span>
               <span class="kt-text-caption text-warm-500 shrink-0">{{ t(`studioApp.kind.${m.kind}.noun`) }}</span>
             </span>
-            <span v-if="m.description" class="kt-text-caption text-warm-500 truncate">{{ m.description }}</span>
+            <span v-if="m.description" class="kt-text-caption text-warm-500 truncate">{{ describe(m) }}</span>
           </span>
           <span v-if="m.users?.length" class="kt-text-caption text-warm-500 truncate max-w-[40%]">{{ m.users.join(", ") }}</span>
           <span v-else-if="m.users" class="kt-text-caption text-warm-400 dark:text-warm-500 shrink-0">{{ t("studioApp.overview.unused") }}</span>
@@ -69,6 +69,6 @@ defineProps({
 defineEmits(["creature", "team", "part"])
 
 const HEAD = "kt-text-micro uppercase tracking-wider text-warm-500 mb-2"
-const { t } = useI18n()
+const { t, describe } = useI18n()
 const marks = useMarks()
 </script>

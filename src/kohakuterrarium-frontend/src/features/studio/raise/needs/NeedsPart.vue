@@ -2,10 +2,10 @@
   <section v-if="needs.length" class="kt-v2-line border-t px-4 py-3 flex flex-col gap-2" data-test="needs-part">
     <h3 class="flex items-center gap-2 kt-text-caption font-normal text-warm-500"><span class="i-carbon-password shrink-0" aria-hidden="true" />{{ t("raise.needs.part") }}</h3>
     <div v-for="need in needs" :key="need.name" class="flex flex-col gap-2">
-      <div class="flex items-center gap-2 kt-text-caption">
+      <div v-if="open !== need.name" class="flex items-center gap-2 kt-text-caption">
         <span class="flex-1 min-w-0 font-mono text-warm-700 dark:text-warm-200 [overflow-wrap:anywhere]">{{ need.name }}</span>
         <span class="shrink-0 text-warm-500">{{ t(STATES[need.given] || "raise.needs.missing") }}</span>
-        <template v-if="need.given && auth.mayChangeHost && open !== need.name">
+        <template v-if="need.given && auth.mayChangeHost">
           <button type="button" class="kt-tap-around shrink-0 text-iolite dark:text-iolite-light hover:underline" :data-test="`needs-change-${need.name}`" @click="open = need.name">{{ t("raise.needs.change") }}</button>
           <button v-if="need.given === 'kt'" type="button" class="kt-tap-around shrink-0 text-iolite dark:text-iolite-light hover:underline" :data-test="`needs-forget-${need.name}`" @click="forget(need.name)">{{ t("raise.needs.forget") }}</button>
         </template>

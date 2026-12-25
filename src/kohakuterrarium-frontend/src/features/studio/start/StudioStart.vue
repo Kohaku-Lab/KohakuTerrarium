@@ -4,6 +4,7 @@
       <section>
         <h1 class="kt-text-h2 font-semibold text-warm-800 dark:text-warm-100 mb-4">{{ t("raise.start.title") }}</h1>
         <SentenceBox v-model="sentence" :busy="busy" @begin="begin" @empty="begin('')" @copy="goStudio({ view: 'new', kind: 'creatures', mode: 'fork' })" />
+        <p v-if="installed" class="mt-2 kt-text-caption text-warm-500" data-test="studio-into-project">{{ t("raise.start.intoProject", { name: ws.summary.package.name }) }}</p>
         <p v-if="refusal" class="mt-2 kt-text-body text-coral" role="alert" data-test="studio-refusal">{{ refusal }}</p>
       </section>
 
@@ -31,7 +32,7 @@ import NewSessionDialog from "@/features/shell/newSession/NewSessionDialog.vue"
 import { setAppMode } from "@/features/shell/rail/useAppMode"
 import ElsewhereSection from "@/features/studio/app/package/ElsewhereSection.vue"
 import { folderOf, workspaceModules } from "@/features/studio/app/studioKinds"
-import { goStudio } from "@/features/studio/app/useStudioRoute"
+import { PROJECT_REF, goStudio, rememberWorkspace } from "@/features/studio/app/useStudioRoute"
 import { beginWith } from "@/features/studio/raise/beginWith"
 import MakePart from "@/features/studio/start/MakePart.vue"
 import OwnThings from "@/features/studio/start/OwnThings.vue"
@@ -49,6 +50,8 @@ const ws = useStudioWorkspaceStore()
 const teams = computed(() => ws.summary?.terrariums || [])
 /** A creature is being made. */
 const busy = ref(false)
+/** Whether an installed package is open: what is made there goes into the user's project. */
+const installed = computed(() => !!ws.summary?.package && !ws.summary.package.linked)
 /** Why none could be made. */
 const refusal = ref("")
 /** The team that shall run. */
@@ -60,6 +63,10 @@ async function begin(said) {
   busy.value = true
   refusal.value = ""
   try {
+    if (installed.value) {
+      await ws.open(PROJECT_REF)
+      rememberWorkspace(PROJECT_REF)
+    }
     const name = await beginWith(said, t)
     if (said) sentence.value = ""
     void ws.refresh().catch(() => {})

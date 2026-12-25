@@ -282,6 +282,10 @@ def test_a_conversation_that_is_not_loaded_is_ended_all_the_same(studio):
         assert studio.raising()[kind]["exists"]
         studio.raising("/start-over", kind=kind)
         assert not studio.raising()[kind]["exists"]
+    # What was said while raising it is no work of the user in the History of KT.
+    seen = studio.ask("GET", "/sessions?hidden=false&refresh=true")
+    assert (seen["sessions"], seen["hidden"]) == ([], 2)
+    assert len(studio.ask("GET", "/sessions")["sessions"]) == 2
 
 
 def test_a_creature_gets_what_only_its_user_has(studio):

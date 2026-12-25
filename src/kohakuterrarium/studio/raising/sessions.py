@@ -528,7 +528,9 @@ class Raising:
                 await self._note_said(record)
             else:
                 record.asked = record.asked_for = record.before = ""
-            await self.end(getattr(record, kind))
+            if path := getattr(record, kind):
+                await self.end(path)
+                record.ended += (path,)
             setattr(record, kind, "")
             if kind == TRIAL:
                 record.heard = 0
