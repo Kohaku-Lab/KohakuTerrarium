@@ -36,18 +36,17 @@ def put_told(
     *,
     native: bool,
 ) -> None:
-    """:func:`put_results`, with a record of what the log would not say by itself."""
-    endings = list(endings)
+    """:func:`put_results`, with a record of what the log would not say by itself.
+
+    The answer to a call of its own is in the log already: the event of its end.
+    """
     told = put_results(
         conversation, endings, call_ids, native=native, name_of=agent._called_name
     )
-    if not native:
-        for message in told:
-            record_told(agent, message, jobs=message.metadata["job_ids"])
+    if native:
         return
-    for ending, message in zip(endings, told, strict=True):
-        if ending.stopped or ending.job_id.startswith("agent_"):
-            record_told(agent, message, jobs=[ending.job_id])
+    for message in told:
+        record_told(agent, message, jobs=message.metadata["job_ids"])
 
 
 __all__ = ["put_told", "record_told"]
