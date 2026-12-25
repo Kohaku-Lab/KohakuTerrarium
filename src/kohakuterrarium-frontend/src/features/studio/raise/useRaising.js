@@ -30,15 +30,12 @@ export function useRaising(name, { onMoved, onFiles, onFirst, onBecame = () => {
   // Counts what was asked for here, so that a look from before it is not taken for the state after.
   let asks = 0
 
-  function take(found, asked) {
+  async function take(found, asked) {
     if (!isOpen(asked)) return
     if (found.became) return void onBecame(found.became, false)
     if (found.team && !isTeam(asked))
       return void onBecame({ of: "teams", name: found.team }, known !== keyOf(asked))
-    if (found.moved_to) {
-      onMoved(found.moved_to)
-      return
-    }
+    if (found.moved_to) return onMoved(found.moved_to)
     const before = state.value
     known = keyOf(asked)
     state.value = found
@@ -57,7 +54,7 @@ export function useRaising(name, { onMoved, onFiles, onFirst, onBecame = () => {
     }
     try {
       const found = await looking
-      if (at === asks) take(found, asked)
+      if (at === asks) await take(found, asked)
     } catch {
       // The next look tells.
     }
@@ -68,7 +65,7 @@ export function useRaising(name, { onMoved, onFiles, onFirst, onBecame = () => {
     const asked = name()
     asks += 1
     try {
-      take(await work(asked), asked)
+      await take(await work(asked), asked)
     } finally {
       asks += 1
     }

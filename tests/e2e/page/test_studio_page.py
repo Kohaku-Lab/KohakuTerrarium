@@ -14,7 +14,8 @@ they take back one part of what it changed; the rest of the change stays. What i
 name and KT does not have is told over the trial, and handed to the keeper. The creature
 before that and the one after answer the same question side by side, and one is kept. A
 config that nobody can read is handed to the keeper as well. On a tablet and on a phone they
-open it with a finger, for which every button is large enough.
+open it with a finger, for which every button is large enough. A new name leaves the page
+that is open as it is.
 
 A fourth asks the keeper for somebody else beside the creature. The page shows the team, one
 of it is opened and changed, on a phone too. When that one leaves, it is one creature again.
@@ -68,6 +69,18 @@ LAYERS = """() => [...document.querySelectorAll(".st-text")].map((text) =>
         return [fontSize, lineHeight, letterSpacing].join()
     })
 )"""
+LISTS = (
+    "- Green\n  - Sencha\n    - Asatsuyu\n\n1. Boil\n\nLater:\n\n99. Pour\n100. Drink"
+)
+# What stands before each item of a list, and whether there is room for it.
+SIGNS = """() => [...document.querySelectorAll("[data-test=raise-build] .md-content li")].map((item) => {
+    const list = item.parentElement
+    const pen = document.createElement("canvas").getContext("2d")
+    pen.font = getComputedStyle(item).font
+    const number = list.tagName === "OL" ? list.start + [...list.children].indexOf(item) + "." : ""
+    const fits = pen.measureText(number).width < parseFloat(getComputedStyle(list).paddingLeft)
+    return [getComputedStyle(item).listStyleType, fits]
+})"""
 TOOL = 'class Knock:\n    """Knocks."""\n'
 CONFIG = "name: helper\ndescription: Helps the crew.\nsystem_prompt: You help.\n"
 
@@ -339,7 +352,7 @@ def test_a_creature_is_raised_from_a_sentence(tmp_path, browser):
     script = [{"response": "", "calls": [["name_creature", named]]}, *writes(first)]
     asks = [["ask", {"question": "Green or black?", "wait": True}]]
     script += [
-        {"response": "It knows tea now."},
+        {"response": f"It knows tea now.\n\n{LISTS}"},
         {"response": "", "calls": asks},
         *writes(second),
     ]
@@ -370,6 +383,9 @@ def test_a_creature_is_raised_from_a_sentence(tmp_path, browser):
         page.locator("[data-test=raise-name]", has_text="tea-friend").wait_for(
             timeout=SHOWN
         )
+
+        signs = ["disc", "circle", "square", "decimal", "decimal", "decimal"]
+        assert page.evaluate(SIGNS) == [[sign, True] for sign in signs]
 
         page.locator("[data-test=raise-build] textarea:visible").last.fill(
             "Let it keep a list."
@@ -506,6 +522,23 @@ def test_a_creature_is_raised_from_a_sentence(tmp_path, browser):
         phone.locator("[data-test=raise-tab-design]").tap()
         phone.locator("[data-test=design-part-read]").wait_for(timeout=SHOWN)
         assert phone.evaluate(TOO_SMALL) == []
+
+        # Whoever looks at a part stays there while the creature gets another name.
+        phone.locator("[data-test=design-part-read]").tap()
+        once = phone.locator("[data-test=design-tool-once]").element_handle(
+            timeout=SHOWN
+        )
+        with phone.expect_response("**/creatures/tea-timer", timeout=SHOWN):
+            server.post(f"{raised}/tea-friend/name", {"name": "tea-timer"})
+        phone.wait_for_function(
+            "() => JSON.parse(localStorage['kt.studio.route']).name === 'tea-timer'"
+        )
+        assert once.is_visible()
+        phone.locator("[data-test=creature-back]").tap()
+        phone.locator("[data-test=raise-name]", has_text="tea-timer").wait_for(
+            timeout=SHOWN
+        )
+        assert phone.locator("[data-test=design-part-read]").is_visible()
         assert not errors
 
 

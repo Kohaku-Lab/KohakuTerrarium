@@ -41,19 +41,19 @@ function normalize(route) {
 const route = ref(normalize(readJson(ROUTE_KEY, OVERVIEW)))
 const workspaceRef = ref(readJson(WORKSPACE_KEY, PROJECT_REF) || PROJECT_REF)
 
-export function goStudio(next) {
-  const { view, name, page } = route.value
-  const same = view === "team" && next?.view === "team" && next.name === name
-  route.value = normalize(same && page ? { page, ...next } : next)
-  writeJson(ROUTE_KEY, route.value)
-}
+/** Another number for another page; the same one while what is open there goes on as something else. */
+const page = ref(0)
 
-/** Which page shows the route; the same one while what is open there goes on as something else. */
-export const pageOf = ({ view, name, page }) => page || `${view}:${name}`
+export function goStudio(next) {
+  const { view, name } = route.value
+  if (next?.view !== view || next.name !== name) page.value += 1
+  goOnStudio(next)
+}
 
 /** Open what the open creature or team has become, in the page that is there. */
 export function goOnStudio(next) {
-  goStudio({ ...next, page: pageOf(route.value) })
+  route.value = normalize(next)
+  writeJson(ROUTE_KEY, route.value)
 }
 
 /** Remember which workspace Studio reopens (a path, or "@" for the local project). */
@@ -63,7 +63,7 @@ export function rememberWorkspace(ref_) {
 }
 
 export function useStudioRoute() {
-  return { route, workspaceRef, goStudio, goOnStudio, rememberWorkspace }
+  return { route, page, workspaceRef, goStudio, goOnStudio, rememberWorkspace }
 }
 
 export function _resetStudioRouteForTests() {

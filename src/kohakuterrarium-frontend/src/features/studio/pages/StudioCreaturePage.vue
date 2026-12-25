@@ -18,8 +18,8 @@
         <template v-else>
           <DesignNotes :copying="copying" @copy="onCopy" />
           <template v-if="creature.saved">
-            <PartPage v-if="part" :key="`${folder}/${part.kind}:${part.name}`" :row="part" />
-            <CreatureDesign v-else :key="folder" />
+            <PartPage v-if="part" :key="`${design.place.value.id}/${part.kind}:${part.name}`" :row="part" />
+            <CreatureDesign v-else :key="design.place.value.id" />
           </template>
         </template>
       </template>
@@ -134,10 +134,11 @@ const changed = computed(() => {
   return design.units.before.value ? [...design.units.changed.value.keys()].join() : null
 })
 
+/** The same page goes on under another name. */
 function moved(name) {
-  if (props.team) return studioNav.openTeam(name, { member: props.member })
+  if (props.team) return studioNav.openTeam(name, { member: props.member, goesOn: true })
   if (part.value) leavePart(name, `${part.value.kind}:${part.value.name}`)
-  studioNav.openCreature(name)
+  studioNav.goOnAsCreature(name)
 }
 
 /** The same page goes on with the team that a creature became, or with the creature that a team is again. */
@@ -156,7 +157,9 @@ watch(
   () => !!props.member && !!raised.state.value?.members && !row.value,
   (gone) => gone && !renaming && openMember(""),
 )
-watch(folder, async () => {
+watch(folder, async (now) => {
+  // It goes on under another name, with what is typed.
+  if (now && creature.name === now) return
   await raised.save()
   await raised.reload()
 })

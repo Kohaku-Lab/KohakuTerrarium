@@ -3,10 +3,10 @@
  * saved here, or written into the files by anybody, acts in the trial.
  */
 
-import { computed, onMounted, reactive, ref, shallowRef, watch } from "vue"
+import { computed, onMounted, onUnmounted, reactive, ref, shallowRef, watch } from "vue"
 import { ElMessage } from "element-plus"
 
-import { raiseAPI } from "@/features/studio/store/api"
+import { creatureAPI, raiseAPI } from "@/features/studio/store/api"
 import { useStudioCatalogStore } from "@/features/studio/store/catalog"
 import { useStudioCreatureStore } from "@/features/studio/store/creature"
 import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
@@ -26,9 +26,10 @@ function keepSide(name, side) {
 
 /**
  * `name()` is what `raiseAPI` calls it, and `folder()` the folder of the creature that is open:
- * of a team the member's, "" for none. `moved(name)` runs when it got another name and
- * `became(address, first)` as `onBecame` of `useRaising`; the page goes there. `side` ("build" or
- * "try") is where something waits for the user or runs when the page opens, else where they were last.
+ * of a team the member's, "" for none. `moved(name)` runs when it got another name, under which the
+ * page goes on, and `became(address, first)` as `onBecame` of `useRaising`; the page goes there.
+ * `side` ("build" or "try") is where something waits for the user or runs when the page opens, else
+ * where they were last.
  */
 export function useRaised(name, { folder = name, moved, became }) {
   const ws = useStudioWorkspaceStore()
@@ -87,16 +88,32 @@ export function useRaised(name, { folder = name, moved, became }) {
     void catalog.fetchAll()
   }
 
-  /** The changes that are not saved go along to the new name. */
-  function onMoved(to) {
-    const { dirty, draft, saved } = creature
-    const goesAlong = dirty && !isTeam(name())
-    if (goesAlong) creature.leaveDraft(saved.path.replace(/[^\\/]+$/, to), draft)
-    sides.delete(keyOf(name()))
-    keepSide(isTeam(name()) ? keyOf({ of: "teams", name: to }) : to, side.value)
-    void ws.refresh().catch(() => {})
-    moved(to)
-    if (goesAlong) creature.discard()
+  let left = false
+  onUnmounted(() => (left = true))
+  let moving = false
+  /** What is open goes on under the new name, with the changes that are not saved. */
+  async function onMoved(to) {
+    if (moving) return
+    moving = true
+    const from = name()
+    try {
+      await inTurn(async () => {
+        const alone = !isTeam(from) && creature.saved
+        const made = alone && (await creatureAPI.load(to).catch(() => null))
+        if (left || keyOf(name()) !== keyOf(from)) return
+        if (made) goOnAs(made)
+        else if (alone && creature.dirty) {
+          creature.leaveDraft(creature.saved.path.replace(/[^\\/]+$/, to), creature.draft)
+          creature.discard()
+        }
+        sides.delete(keyOf(from))
+        keepSide(isTeam(from) ? keyOf({ of: "teams", name: to }) : to, side.value)
+        void ws.refresh().catch(() => {})
+        moved(to)
+      })
+    } finally {
+      moving = false
+    }
   }
 
   /** Both conversations go on where it is raised now. */
@@ -145,23 +162,35 @@ export function useRaised(name, { folder = name, moved, became }) {
   /** Write the creature with what others wrote meanwhile; whether that worked. */
   const save = () => inTurn(write)
 
+  function goOnAs(made) {
+    saves.value = 0
+    differs.value = false
+    creature.goOnAs(made)
+  }
+
   /** Go on with the copy of the creature that `make()` answers with, once its folder is open. */
   const goOnAsCopy = (make) =>
     inTurn(async () => {
       const made = await make()
-      saves.value = 0
-      differs.value = false
-      creature.goOnAs(made)
+      goOnAs(made)
       return made
     })
+
+  /** Whether it has another name by now; the page goes on there, and saves. */
+  async function gotName() {
+    const found = await raiseAPI.look(name()).catch(() => null)
+    if (found?.moved_to) void raising.look()
+    return !!found?.moved_to
+  }
 
   async function write() {
     if (!creature.dirty) return true
     if (creature.saving || differs.value) return false
     try {
       differs.value = (await creature.refresh()) === "differs"
-    } catch {
-      // The save itself tells why.
+    } catch (err) {
+      // Written under the old name it would be a second creature. Else the save itself tells why.
+      if (err?.status === 404 && (await gotName())) return false
     }
     if (differs.value) return false
     if (!creature.dirty) return true
