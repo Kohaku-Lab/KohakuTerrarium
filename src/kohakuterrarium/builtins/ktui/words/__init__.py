@@ -15,10 +15,10 @@ from kohakuterrarium.builtins.ktui.words import (
     debug,
     dialogs,
     engine,
-    files,
     graph,
     keys,
     providers,
+    saving,
     server,
     settings,
     states,
@@ -26,6 +26,7 @@ from kohakuterrarium.builtins.ktui.words import (
 )
 from kohakuterrarium.builtins.ktui.words.older import drives, talk
 from kohakuterrarium.builtins.ktui.words.older import settings as older_settings
+from kohakuterrarium.builtins.plain_words import TABLES as PLAIN
 from kohakuterrarium.core.config import words as config_words
 from kohakuterrarium.laboratory.node.apart import words as node_words
 from kohakuterrarium.llm import discovery_words
@@ -42,6 +43,7 @@ from kohakuterrarium.utils.template import values_of
 # the order of the translations of a sentence
 LANGUAGES = ("zh-TW", "zh-CN", "ja", "ko", "de")
 TABLES = (
+    *PLAIN,
     asked,
     states,
     keys,
@@ -54,7 +56,7 @@ TABLES = (
     settings,
     blocks,
     engine,
-    files,
+    saving,
     server,
     talk,
     drives,
