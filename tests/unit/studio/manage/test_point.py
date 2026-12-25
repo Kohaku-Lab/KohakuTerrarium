@@ -59,7 +59,7 @@ def _reach(tmp_path, **about) -> Reach:
         ([{**GOOD, "control": "provider.nam"}], "Near it: provider.name"),
         ([{**GOOD, "control": "provider.name:mine"}], "no control"),
         ([{**GOOD, "control": "key.edit:"}], "needs a name behind it"),
-        ([{**GOOD, "control": "way.open"}], "way.open: needs a name behind it"),
+        ([{**GOOD, "control": "way.open"}], "written way.open:NAME.*Nothing is marked"),
         ([{**GOOD, "unless": ["provider.save", "nothing"]}], "no control 'nothing'"),
     ],
 )
@@ -102,12 +102,13 @@ async def test_every_setting_can_be_framed_where_its_part_is(tmp_path):
 
 
 async def test_a_step_belongs_to_what_an_earlier_one_opened(tmp_path):
-    named = ["key.edit:qwen", "key.edit:openai", "key.field", "key.save:"]
+    named = ["key.edit:qwen", "key.edit.openai", "key.field", "key.save:"]
     node = _Node()
     steps = [{"control": name, "text": "Here."} for name in named]
     await point(node, _reach(tmp_path, runs_host=True), {"steps": steps})
     shown = [step["control"] for step in pages_of(node).last_guide().steps]
-    assert shown == [*named[:2], "key.field:openai", "key.save:openai"]
+    keys = ["key.edit:qwen", "key.edit:openai", "key.field:openai", "key.save:openai"]
+    assert shown == keys
 
 
 @pytest.mark.parametrize(

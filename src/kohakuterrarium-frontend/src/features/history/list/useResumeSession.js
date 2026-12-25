@@ -3,10 +3,10 @@ import { ref } from "vue"
 
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import { resumeNode } from "@/features/history/list/historyRows"
+import { tellNotResumed } from "@/features/shell/resume/notResumed"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useInstancesStore } from "@/features/shell/store/instances"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
-import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
@@ -45,7 +45,7 @@ export function useResumeSession() {
         ElMessage.success(t("sessions.resumed", { name: row.label }))
       }
     } catch (err) {
-      ElMessage.error(t("sessions.resumeFailed", { message: apiErrorDetail(err) }))
+      tellNotResumed(t, err)
     } finally {
       resuming.value = ""
     }

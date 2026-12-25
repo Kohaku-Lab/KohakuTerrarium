@@ -5,7 +5,12 @@ from typing import Any
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.laboratory.delivery.seen import SeenMessages
 from kohakuterrarium.studio.manage import letters
-from kohakuterrarium.studio.manage.afar.rows import EXCHANGE, graph_row, pearls_of
+from kohakuterrarium.studio.manage.afar.rows import (
+    EXCHANGE,
+    graph_row,
+    pearls_of,
+    timed,
+)
 from kohakuterrarium.studio.manage.unattended import STARTED_BY, started_by, ungate
 from kohakuterrarium.studio.manage.watch.ears import tell_ears
 from kohakuterrarium.terrarium.multi_node.group.node import RemoteSender
@@ -40,6 +45,8 @@ async def graphs(
         for one in members:
             agent = engine.get_creature(one["id"]).agent
             one["pearls"] = await pearls_of(agent) if agent is not None else {}
+            if agent is not None:
+                one["exchanges"] = await timed(agent, one["exchanges"])
     return rows
 
 

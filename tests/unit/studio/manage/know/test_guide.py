@@ -88,12 +88,21 @@ def test_where_to_set_gives_only_the_table(docs):
     assert guide.where_to_set("en", "water") == ""
 
 
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_with_the_page_open_a_table_tells_only_the_ways_of_the_page(language):
+    whole = guide.where_to_set(language, "serving").splitlines()
+    page = guide.where_to_set(language, "serving", page_only=True).splitlines()
+    assert 3 < len(page) < len(whole) and not any("`kt " in row for row in page)
+
+
 def test_a_search_finds_the_section_and_other_languages(docs):
     text, page = guide.search("en", "How do I set the teapots?")
     found = text.splitlines()
     assert page == "tea"
     assert found[1].startswith("- tea#Where to set it: Tea: a drink.")
     assert not any("README" in line or "secret" in line for line in found)
+    # One that fits better than the table brings its text, in the language of the user.
+    assert "Milk last." in guide.search("en", "black tea with milk")[0]
     assert "- tea" in guide.search("zh-TW", "茶壺在哪裡")[0]
     assert "- concepts/deep/water: Water" in guide.search("zh-TW", "boiled")[0]
     none, page = guide.search("en", "zebra")
@@ -145,7 +154,17 @@ def test_without_documentation_it_says_so(tmp_path, monkeypatch):
         ("dragon girl", "settings"),
         ("compaction model", "sessions"),
         ("live screen", "computer-use"),
+        ("does it go on when I close the window", "sessions"),
+        ("can I recover a deleted session", "sessions"),
+        ("training privacy", "models-and-keys"),
+        ("two creatures together", "terrariums"),
+        ("text too small", "settings"),
         ("費用", "cost"),
+        ("關掉視窗", "sessions"),
+        ("刪掉 救回", "sessions"),
+        ("拿去訓練", "models-and-keys"),
+        ("讓兩隻一起做", "terrariums"),
+        ("字太小", "settings"),
         ("為什麼它停了", "sessions"),
         ("生物的圖片", "settings"),
         ("看得到我的螢幕嗎", "computer-use"),

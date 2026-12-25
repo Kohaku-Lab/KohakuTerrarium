@@ -4,6 +4,7 @@ from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
+from kohakuterrarium.external.again import LOOK_BACK, told_again
 from kohakuterrarium.external.hearing import WAIT_AT_MOST
 from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.terrarium.creature.naming import graph_members
@@ -127,6 +128,10 @@ async def _read(engine: "Terrarium", guest: "Creature", body: dict) -> dict[str,
     return {"messages": messages}
 
 
+async def _again(engine: "Terrarium", guest: "Creature", body: dict) -> dict[str, Any]:
+    return told_again(await record_of(guest).history(last=LOOK_BACK), body)
+
+
 async def _listen(engine: "Terrarium", guest: "Creature", body: dict) -> dict[str, Any]:
     channel, on = str(body.get("channel") or ""), bool(body.get("on"))
     find_channel(engine, guest, channel)
@@ -185,6 +190,7 @@ GUEST_VERBS: dict[str, _Handler] = {
     "wait": _wait,
     "hang_up": _hang_up,
     "read": _read,
+    "again": _again,
     "listen": _listen,
     "tools": _tools,
     "call": _call,

@@ -222,6 +222,16 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
         ("attach.read_line", "attach.run_line", "attach.stop_line"),
         (),
     ),
+    "kohakuterrarium.studio.node.sessions.rooms": (
+        (
+            "rooms.decide",
+            "rooms.decisions",
+            "rooms.find",
+            "rooms.read",
+            "rooms.states",
+        ),
+        (),
+    ),
     "kohakuterrarium.studio.node.sessions.searching": (
         (
             "sessions.build_search_index",

@@ -499,6 +499,10 @@ Side effect：未建索引的事件会索引起来 (幂等)；代理执行中会
 | `PUT /api/sessions/active/{session_id}/creatures/{creature_id}/spawn` | 变更它的上限：body 为 `limit`（这只生物；特权生物返回 400）、`first` 与／或 `ratio`（整条线）。数量是从 0 起的整数或 `"unlimited"`，`ratio` 为 0 到 1，`"default"` 清除设定。返回 `{"spawn"}`。 |
 | `PATCH /api/sessions/topology/{session_id}/channels/{channel}` | 变更频道：body 为 `description` 与／或 `closed`。返回该频道。 |
 | `POST /api/sessions/topology/{session_id}/channels/{channel}/send` | 发送消息：body 为 `content`、`sender`（默认 `"human"`）与 `reply_to`（所回复消息的 id）。带上 `message_id`（消息应有的 id）时，重复发送的消息只算一次。返回 `message_id`，以及尚未收到的机器 `held_for` / `not_delivered_to`。 |
+| `GET /api/sessions/rooms` | 每个运行中的会话与频道：最新一条消息 `last`、用户还没读的数量 `new` 与从哪条开始 `first_new`，以及 `decisions` 的数量。 |
+| `POST /api/sessions/rooms/{session_id}/{channel}/read` | 用户读到了 `message_id`；不给就是全部已读。 |
+| `GET /api/sessions/rooms/{session_id}/{channel}/decisions` | 决定了事情的消息，新的在前。对 `…/decisions/{message_id}` 用 `PUT` 加上标记，用 `DELETE` 取消。 |
+| `GET /api/sessions/rooms/{session_id}/{channel}/find?q=` | 内容或写的人含有 `q` 每个词的最新消息，最多 `limit` 条。 |
 | `GET /api/sessions/{session_id}/creatures/ch:{channel}/history` | 频道消息的一页；`around=<message_id>` 返回包含该消息的那一页。回复其他消息的消息带有 `reply_to` 与 `quote`（`sender`、`sender_id` 与前 120 个字符）。 |
 
 ### 运行中生物的 job

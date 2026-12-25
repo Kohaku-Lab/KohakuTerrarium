@@ -15,6 +15,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "디스크가 가득 차서 {path}에 쓰지 못했습니다. 공간을 비워 주세요.",
         "Der Datenträger ist voll, darum konnte {path} nicht geschrieben werden. Schaffe etwas Platz.",
     ),
+    "The disk is full, so nothing can be saved. Free some space.": (
+        "磁碟滿了，所以什麼都沒辦法儲存。請清出一些空間。",
+        "磁盘满了，所以什么都没办法保存。请清出一些空间。",
+        "ディスクがいっぱいのため、何も保存できません。空きを作ってください。",
+        "디스크가 가득 차서 아무것도 저장할 수 없습니다. 공간을 비워 주세요.",
+        "Der Datenträger ist voll, darum kann nichts gespeichert werden. Bitte Platz schaffen.",
+    ),
     "This computer does not let KT use {path}. It may be read-only, belong to another account, or be held by another program such as an antivirus or OneDrive.": (
         "這台電腦不讓 KT 使用 {path}。它可能是唯讀、屬於另一個帳號，或正被別的程式佔用，例如防毒軟體或 OneDrive。",
         "这台电脑不让 KT 使用 {path}。它可能是只读、属于另一个账号，或正被别的程序占用，例如杀毒软件或 OneDrive。",

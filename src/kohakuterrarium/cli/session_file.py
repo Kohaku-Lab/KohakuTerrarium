@@ -25,6 +25,8 @@ normalize_session_stem = deferred(f"{FILES}:normalize_session_stem")
 read_session_meta = deferred(
     "kohakuterrarium.session.readonly.metadata:read_session_meta"
 )
+by_last_use = deferred(f"{ROWS_OF}:by_last_use")
+last_use = deferred(f"{ROWS_OF}:last_use")
 listed = deferred(f"{ROWS_OF}:listed")
 row_in = deferred(f"{ROWS_OF}:row_in")
 saved_files = deferred(f"{ROWS_OF}:saved_files")
@@ -82,10 +84,10 @@ def resolve_session(
         return None
 
     if last:
-        return sessions[0]
+        return next(by_last_use(sessions))
 
     if not query:
-        found = by_marks(sessions, CurrentEntries(session_root))
+        found = by_marks(by_last_use(sessions), CurrentEntries(session_root))
         shown = listed(found.seen or found.away, sessions, 10)
         print(say("Recent sessions:"))
         aside = len(listed(found.away, sessions)) if found.seen and found.away else 0
@@ -96,7 +98,7 @@ def resolve_session(
     matches = _meant(query, sessions)
     if len(matches) < 2:
         return next(iter(matches), None)
-    rows = listed(matches, sessions, 10)
+    rows = listed(by_last_use(matches), sessions, 10)
     if len(rows) < 2:
         return rows[0].path
     print(say("Several sessions match '{query}':", query=query))
@@ -204,7 +206,8 @@ def _described(row: "Row", marks: list[str]) -> str:
     damaged, and the other machines that have it."""
     file, meta = row.path, _meta(row.path)
     source = Path(meta.get("config_path") or "").name
-    used = time.strftime("%Y-%m-%d %H:%M", time.localtime(file.stat().st_mtime))
+    at = max(last_use(part) for part in row.parts)
+    used = time.strftime("%Y-%m-%d %H:%M", time.localtime(at))
     title = _title_of(row)
     damage = getattr(read_entry_from_disk(file), "damage", "")
     said = say(ROWS[damage]) if damage else ""

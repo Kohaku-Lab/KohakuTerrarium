@@ -38,7 +38,9 @@ from kohakuterrarium.session.history.replay import (
     resolve_branch_view_strict,
 )
 from kohakuterrarium.session.store.cut import Cut
+from kohakuterrarium.session.store.events.digest import job_of
 from kohakuterrarium.session.store.identity import CACHE_KEY, new_conversation_id
+from kohakuterrarium.session.given import GIVEN_KEY
 from kohakuterrarium.session.machines.holder import HEARD_BY_KEY, TEAM_KEY
 from kohakuterrarium.session.run_state import LIFECYCLE_KEY, RUN_PREFIX
 from kohakuterrarium.session.store.joined.names import JOINED_KEY, MANIFEST_KEY
@@ -58,7 +60,7 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 # Its format, the file it was converted from, its forks, what a resume made of it, which
-# manager of the whole KT started it, its team on other machines and who of it hears its
+# manager of the whole KT started it or who gave it, its team on other machines and who of it hears its
 # channels, who visits it from outside, what it asks the user, and whether it runs.
 _PARENT_ONLY_META = frozenset(
     {
@@ -67,6 +69,7 @@ _PARENT_ONLY_META = frozenset(
         "forked_children",
         "resume_successor",
         "started_by",
+        GIVEN_KEY,
         "lent_name",
         TEAM_KEY,
         HEARD_BY_KEY,
@@ -122,15 +125,6 @@ def _decode_key(key_bytes: bytes | str) -> str:
     return key_bytes
 
 
-def _call_id_for(evt: dict[str, Any]) -> str:
-    """Extract a stable identifier for a call event.
-
-    Tool calls prefer ``call_id`` and fall back to ``job_id``; sub-agent calls
-    use ``job_id``. Unidentified calls cannot participate in span matching.
-    """
-    return str(evt.get("call_id") or evt.get("job_id") or "")
-
-
 def check_fork_stability(
     events_in_range: list[tuple[str, dict[str, Any]]],
     *,
@@ -151,11 +145,11 @@ def check_fork_stability(
     for _key, evt in events_in_range:
         etype = evt.get("type", "")
         if etype in _OPEN_CALL_TYPES:
-            call_id = _call_id_for(evt)
+            call_id = job_of(evt)
             if call_id:
                 opened[call_id] = evt
         elif etype in _CLOSE_RESULT_TYPES.values():
-            call_id = _call_id_for(evt)
+            call_id = job_of(evt)
             if call_id:
                 closed.add(call_id)
 

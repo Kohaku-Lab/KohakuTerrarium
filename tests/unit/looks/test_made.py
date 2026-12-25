@@ -144,13 +144,21 @@ def test_only_the_known_names_of_a_package_are_read():
         pytest.param(
             drawing("GIF", 301, (8, 8), (0, 0, 8, 8)), "long", id="many-frames"
         ),
-        pytest.param(
-            drawing("WEBP", 30, (3700, 3700), (0, 0, 8, 8)), "too_much", id="too-much"
-        ),
         pytest.param(drawing(box=(0, 0, 1, 1))[:0], "not_picture", id="nothing"),
     ],
 )
 def test_a_picture_that_is_refused(content, code):
+    _is_refused(content, code)
+
+
+def test_a_picture_that_would_fill_the_memory_is_refused():
+    black, white = (Image.new("1", (3700, 3700), colour) for colour in (0, 1))
+    out = io.BytesIO()
+    black.save(out, "GIF", save_all=True, append_images=[white, black] * 14 + [white])
+    _is_refused(out.getvalue(), "too_much")
+
+
+def _is_refused(content, code):
     with pytest.raises(LookFault) as refused:
         read_clip(content)
     assert refused.value.code == code

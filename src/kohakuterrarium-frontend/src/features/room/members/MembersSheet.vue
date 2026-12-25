@@ -8,7 +8,9 @@
     </template>
     <template v-else>
       <p v-if="people.about.value" class="px-4 pt-3 kt-text-body leading-normal text-warm-600 dark:text-warm-400">{{ people.about.value }}</p>
-      <MemberList :channel="channel" :people="people" touch @options="(name) => (picked = name)" @opened="ctx.closeSheet()" />
+      <RoomFinder :session="ctx.sessionId.value" :channel="channel" touch @go="goTo">
+        <MemberList :channel="channel" :people="people" touch @options="(name) => (picked = name)" @opened="ctx.closeSheet()" />
+      </RoomFinder>
     </template>
   </AppSheet>
 </template>
@@ -17,6 +19,7 @@
 import { computed, ref } from "vue"
 
 import AppSheet from "@/design/sheet/AppSheet.vue"
+import RoomFinder from "@/features/room/find/RoomFinder.vue"
 import MemberList from "@/features/room/members/MemberList.vue"
 import { memberActions } from "@/features/room/members/memberActions"
 import { useRoomMembers } from "@/features/room/model/useRoomMembers"
@@ -24,7 +27,7 @@ import { tabKeyFor } from "@/features/session/model/creatureKeys"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/features/session/model/v2Strings"
 
-/** Who is in a channel, on a phone: the list, and for one member what it does here. */
+/** A channel on a phone: a field to find messages, what was decided, who is in it, and for one member what it does here. */
 const props = defineProps({ channel: { type: String, required: true } })
 
 const ctx = useSessionV2()
@@ -38,6 +41,7 @@ const actions = computed(() =>
         people,
         name: picked.value,
         t,
+        chat: ctx.chat,
         open: () => {
           ctx.chat.openTab(tabKeyFor(picked.value, ctx.chat._rootSourceName))
           ctx.closeSheet()
@@ -45,6 +49,10 @@ const actions = computed(() =>
       })
     : [],
 )
+function goTo(message) {
+  ctx.closeSheet()
+  ctx.chat.landing = { tab: `ch:${props.channel}`, message }
+}
 function run(action) {
   action.run()
   picked.value = ""

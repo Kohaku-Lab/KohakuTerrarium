@@ -51,6 +51,6 @@ it("opens the running one instead, and says why a resume failed", async () => {
   create.mockRejectedValueOnce({ response: { data: { detail: "file is locked" } } })
   await button(w).trigger("click")
   await flushPromises()
-  expect(messages.error.mock.calls[0][0]).toContain("file is locked")
+  expect(messages.error.mock.calls[0][0].message).toContain("file is locked")
   expect(button(w).element.disabled).toBe(false)
 })

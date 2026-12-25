@@ -17,6 +17,7 @@ from rich.cells import cell_len
 
 from kohakuterrarium.builtins.ktui.format import one_line, waiting_line
 from kohakuterrarium.builtins.ktui.transcript import Transcript
+from kohakuterrarium.builtins.ktui.room.lines import called
 from kohakuterrarium.builtins.ktui.words import many, say
 from kohakuterrarium.llm.message import content_display_text
 
@@ -85,7 +86,7 @@ def readable_note(text: str) -> str:
 
 def _answered(data: dict) -> tuple[str, str]:
     quote = data.get("quote") or {}
-    return str(quote.get("sender", "") or ""), str(quote.get("text", "") or "")
+    return called(quote), str(quote.get("text", "") or "")
 
 
 def inbound_of(data: dict) -> Inbound:
@@ -93,7 +94,7 @@ def inbound_of(data: dict) -> Inbound:
     channel = str(data.get("channel", "") or "")
     if channel:
         text = content_display_text(data.get("content", ""))
-        sender = str(data.get("sender", "") or "")
+        sender = called(data)
         return Inbound(sender, channel, text, *_answered(data))
     text = readable_note(str(data.get("content_preview", "") or ""))
     return Inbound(str(data.get("from", "") or ""), "", text)
