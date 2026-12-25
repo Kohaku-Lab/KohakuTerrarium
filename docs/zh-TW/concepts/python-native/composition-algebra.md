@@ -52,11 +52,11 @@ agent 這一步的 turn 失敗時會丟出例外：供應商出錯（在供應�
 - `.contramap(fn)`：轉換輸入。
 - `.fails_when(pred)`：當 predicate 命中時丟出例外；搭配 `|` 很有用。
 
-Agent factories：
+agent factories：
 
-- `agent(config)`：把持久型 agent 包成 runnable。對話上下文會跨呼叫累積。
+- `agent(config)`：把持久型 agent 包成 runnable。對話 context 會跨呼叫累積。
 - `factory(config)`：每次呼叫都新建 agent。每次 invocation 都衍生一隻新的 agent；不保留持久狀態。
-- `step(creature)`：已經住在生態瓶裡的生物。它保有自己的對話和工作階段，pipeline 只決定現在輪到誰。
+- `step(creature)`：已經住在生態瓶裡的生物。它保有自己的對話和對話，pipeline 只決定現在輪到誰。
 
 Pipeline 不會被翻譯成頻道。頻道是廣播，聽到的生物自己決定做什麼，所以表達不了「等兩個都好」或「失敗就問另一隻」。
 
@@ -114,7 +114,7 @@ asyncio.run(main())
 
 ## 延伸閱讀
 
-- [Agent 作為 Python 物件](agent-as-python-object.md)：這份內容建立其上的基礎。
+- [agent 作為 Python 物件](agent-as-python-object.md)：這份內容建立其上的基礎。
 - [用法模式](../patterns.md)：混合組合代數與嵌入式 agent 的用法。
 - [組合代數](../../guides/composition.md)：任務導向的使用方式。
 - [Python API：kohakuterrarium.compose](../../reference/python.md)：完整 API。

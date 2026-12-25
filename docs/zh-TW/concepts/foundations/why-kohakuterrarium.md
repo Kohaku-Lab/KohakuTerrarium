@@ -11,17 +11,17 @@ tags:
 
 ## 一個你大概已經觀察到的現象
 
-過去兩年裡，出現了非常多 agent 產品：Claude Code、Codex、OpenClaw、Gemini CLI、Hermes Agent、OpenCode，還有很多很多。它們彼此都真的不一樣：不同的工具介面、不同的控制器迴圈、不同的記憶策略、不同的多代理設計。
+過去兩年裡，出現了非常多 agent 產品：Claude Code、Codex、OpenClaw、Gemini CLI、Hermes agent、OpenCode，還有很多很多。它們彼此都真的不一樣：不同的工具介面、不同的控制器迴圈、不同的記憶策略、不同的多 agent 設計。
 
 但它們也都從零開始重做同一層基底：
 
 - 一個會從 LLM 串流並解析工具呼叫的控制器
 - 一層工具註冊表與派發層
 - 處理 `/loop`、背景工作、idle check 的觸發器系統
-- 一個為了上下文隔離而設計的子代理機制
+- 一個為了 context 隔離而設計的 sub-agent 機制
 - 一個或多個互動介面的輸入與輸出 plumbing
-- 工作階段、持久化、恢復
-- 某種形式的多代理 wiring
+- 對話、持久化、恢復
+- 某種形式的多 agent wiring
 
 每個團隊只要想嘗試一種新的 agent 形狀，最後都得把這些東西再蓋一次。這代表大量程式碼都花在重寫，只為了走到真正有趣的部分：*新的設計本身*。
 
@@ -45,9 +45,9 @@ tags:
 
 - 一套統一的事件模型。使用者輸入、計時器觸發、工具完成、頻道訊息，全都用同一種信封。
 - 六模組生物抽象。參見 [什麼是 agent](what-is-an-agent.md)。
-- 一層工作階段系統，同時負責執行期持久化與可搜尋的知識庫。
-- 一個多代理執行期引擎（terrarium），托管生物、擁有頻道圖與拓樸記帳，但不執行自己的 LLM。
-- 一個管理框架（studio），處理 catalog、identity、工作階段生命週期、persistence 與 editor，讓每一個 UI / CLI / API 共用同一份實作。
+- 一層對話系統，同時負責執行期持久化與可搜尋的知識庫。
+- 一個多 agent 執行期引擎（terrarium），托管生物、擁有頻道圖與拓樸記帳，但不執行自己的 LLM。
+- 一個管理框架（studio），處理 catalog、identity、對話生命週期、persistence 與 editor，讓每一個 UI / CLI / API 共用同一份實作。
 - Python-native 的組合方式：每個模組都是 Python class，每個 agent 都是一個 async Python value。
 - 開箱即用的執行期介面（CLI、TUI、HTTP、WebSocket、desktop、daemon），讓你不用自己寫 transport code。
 
@@ -61,7 +61,7 @@ tags:
 
 ## 用一句話定位
 
-> KohakuTerrarium 是一台拿來打造 agents 的機器，讓人們在每次想做新 agent 時，不必都重新發明這台機器。
+> KohakuTerrarium 是一台拿來打造 agents 的電腦，讓人們在每次想做新 agent 時，不必都重新發明這台電腦。
 
 ## 延伸閱讀
 

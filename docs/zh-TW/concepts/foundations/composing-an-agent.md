@@ -18,9 +18,9 @@ tags:
 - 使用者輸入文字 → `TriggerEvent(type="user_input", content=...)`
 - 計時器觸發 → `TriggerEvent(type="timer", ...)`
 - 工具執行完成 → `TriggerEvent(type="tool_complete", job_id=..., content=...)`
-- 子代理回傳 → `TriggerEvent(type="tool_complete", ...)`
+- sub-agent 回傳 → `TriggerEvent(type="tool_complete", ...)`
 - 頻道訊息 → `TriggerEvent(type="channel_message", ...)`
-- 上下文注入 → `TriggerEvent(type="context_update", ...)`
+- context 注入 → `TriggerEvent(type="context_update", ...)`
 - 錯誤 → `TriggerEvent(type="error", stackable=False, ...)`
 
 所有事情共用一個信封。控制器不需要為每一種來源各寫一條不同的程式路徑；它只要問：「我這一輪拿到了哪些事件？」這就是整個架構上的簡化。
@@ -45,7 +45,7 @@ tags:
 
 不可堆疊的事件（錯誤、優先訊號）會打斷這個批次。它們會在自己的輪次裡單獨處理。
 
-事件一產生就進入佇列，一輪進行中也一樣。執行中的輪次會在每個工具輪次的邊界（工具返回之後、下一次 LLM 呼叫之前）取走等待中的事件。在那之前，用戶端會把它列為等待中；它在對話裡出現的位置，就是輪次取走它的位置，不會插進還在書寫的回覆中間。
+事件一產生就進入佇列，一輪進行中也一樣。執行中的輪次會在每個工具輪次的邊界（工具返回之後、下一次 LLM 呼叫之前）取走等待中的事件。在那之前，client 會把它列為等待中；它在對話裡出現的位置，就是輪次取走它的位置，不會插進還在書寫的回覆中間。
 
 ## 一輪的流程，逐步拆開
 
@@ -80,7 +80,7 @@ tags:
 
 - **輸入 (Input)** 會把事件推進佇列；除此之外它本身沒有變。
 - **觸發器 (Trigger)** 各自擁有一個背景 task，當條件成立時就把事件推進佇列。
-- **工具與子代理** 透過 executor / sub-agent manager 執行。它們完成後會變成新的事件，迴圈就這樣閉合。
+- **工具與 sub-agent** 透過 executor / sub-agent manager 執行。它們完成後會變成新的事件，迴圈就這樣閉合。
 - **輸出 (Output)** 消費控制器產生的文字與工具活動串流，並把它送往一個或多個 sink（stdout、TTS、Discord，或任何你設定的目的地）。
 
 ## 在這個層級，概念文件有涵蓋與沒涵蓋什麼
@@ -92,15 +92,15 @@ tags:
 - [觸發器](../modules/trigger.md)：從世界到 agent 的喚醒
 - [輸出](../modules/output.md)：從 agent 到世界
 - [工具](../modules/tool.md)：agent 的手
-- [子代理](../modules/sub-agent.md)：受上下文範圍限制的委派者
+- [sub-agent](../modules/sub-agent.md)：受 context 範圍限制的委派者
 
 另外有兩個橫切性的部分，適合放在獨立章節，而不是壓在某一個模組上：
 
 - [頻道](../modules/channel.md)：工具、觸發器與生態瓶共同分享的通訊基底。
-- [工作階段與環境](../modules/session-and-environment.md)：私有狀態與共享狀態的切分。
+- [對話與環境](../modules/session-and-environment.md)：私有狀態與共享狀態的切分。
 
 ## 延伸閱讀
 
-- [Agent 作為 Python 物件](../python-native/agent-as-python-object.md)：這張圖在嵌入式使用時，如何映射回一般 Python。
+- [agent 作為 Python 物件](../python-native/agent-as-python-object.md)：這張圖在嵌入式使用時，如何映射回一般 Python。
 - [串流剖析器](../impl-notes/stream-parser.md)：為什麼工具會在 LLM 停止之前就開始執行。
 - [提示詞聚合](../impl-notes/prompt-aggregation.md)：驅動這個迴圈的系統提示詞是怎麼建出來的。

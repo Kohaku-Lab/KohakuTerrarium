@@ -1,6 +1,6 @@
 ---
 title: 頻道
-summary: 具名的廣播管道，是多代理與跨模組通訊的底層基礎。
+summary: 具名的廣播管道，是多 agent 與跨模組通訊的底層基礎。
 tags:
   - concepts
   - module
@@ -13,7 +13,7 @@ tags:
 ## 它是什麼
 
 **頻道 (channel)** 是一條具名的訊息管道。一端可以送出；每個監聽者
-都會收到每一次 send。頻道存在於生物的私有工作階段裡，或存在於
+都會收到每一次 send。頻道存在於生物的私有對話裡，或存在於
 [圖](../glossary.md#graph--圖)的共享 environment 裡（圖中的生物
 都看得到）。
 
@@ -37,7 +37,7 @@ tags:
 訊息。在圖層級**沒有**queue / broadcast 的選擇：所有
 [生態瓶](../multi-agent/terrarium.md) 頻道都是廣播。
 
-頻道存在於 `ChannelRegistry` 裡。生物的私有工作階段有一份 registry；
+頻道存在於 `ChannelRegistry` 裡。生物的私有對話有一份 registry；
 圖的共用 environment 有另一份。生物可以監聽任一邊的頻道。
 
 `ChannelTrigger` 會把頻道名稱綁到生物的事件流上：每當有訊息到達，
@@ -49,7 +49,7 @@ tags:
 註冊成廣播（`terrarium/channels/channels.py`），所以監聽某條頻道的生物會按到
 達順序看見每一次送出。`modules/trigger/channel.py` 實作了把頻道橋接
 進生物事件佇列的觸發器。在單一生物內部還有一個 queue 原語
-（`SubAgentChannel`）用於子代理 stdout / 父控制器接線，那是私有實
+（`SubAgentChannel`）用於 sub-agent stdout / 父控制器接線，那是私有實
 作細節，不是圖頻道。
 
 自動建立的頻道（引擎在你不宣告的情況下會幫你加好）：
@@ -65,10 +65,10 @@ tags:
 
 ## 誰立刻讀
 
-每個監聽者都會收到每則訊息，但不必為每一則開一個回合。有 `@名字` 的訊息或回覆是給那隻生物的，
+每個監聽者都會收到每則訊息，但不必為每一則開一輪。有 `@名字` 的訊息或回覆是給那隻生物的，
 它立刻讀。使用者沒點名的訊息，是給正在對話的生物。生物沒點名的訊息先等著，兩隻生物就不會
 一直互相道謝；只有唯一的監聽者會立刻讀，流水線才不會變慢。等著的訊息在頻道安靜後一起讀，
-或跟著下一個回合讀。它不是第二個佇列：訊息一到就是這隻生物的事件。
+或跟著下一輪讀。它不是第二個佇列：訊息一到就是這隻生物的事件。
 怎麼設定見[頻道訊息什麼時候讀](../../reference/configuration.md#頻道訊息什麼時候讀)。
 
 ## 因此你可以做什麼
@@ -91,7 +91,7 @@ tags:
 `creature_output` `TriggerEvent` 傳送到目標生物的事件佇列裡，雙方都
 不需要呼叫 `send_channel`。該用哪一種：
 
-- **頻道**：條件式路由（approve 或 revise）、群聊、狀態廣播、
+- **頻道**：條件式 route（approve 或 revise）、群聊、狀態廣播、
   延後 / 非必然流量、觀察。由生物自己決定要不要送、送去哪裡。
 - **輸出接線**：確定性的 pipeline 邊（「runner 的輸出永遠送給
   analyzer」）。以宣告式設定，並在一輪結束時自動觸發。
@@ -111,9 +111,9 @@ tags:
 類之外，而把「agent A 告訴 agent B 某件事」實作成「工具寫入、
 觸發器觸發」本來就是刻意混用不同層。見 [適用範圍](../boundaries.md)。
 
-## 另見
+## 延伸閱讀
 
 - [工具](tool.md)：傳送端那一半。
 - [觸發器](trigger.md)：接收端那一半。
-- [多代理 / 生態瓶](../multi-agent/terrarium.md)：頻道在那裡真正亮起來成為接線。
+- [多 agent / 生態瓶](../multi-agent/terrarium.md)：頻道在那裡真正亮起來成為接線。
 - [模式](../patterns.md)：群聊、死信、observer。

@@ -15,7 +15,7 @@ tags:
 
 外掛是一個 `BasePlugin` subclass，可以做其中一件或兩件事：
 
-- **掛進執行期事件**，例如 LLM 呼叫前後、工具呼叫前後、子代理產生前後。
+- **掛進執行期事件**，例如 LLM 呼叫前後、工具呼叫前後、sub-agent 產生前後。
 - **貢獻提示詞文字**：控制器建構系統提示詞時，聚合器把它放進去。
 
 外掛是在 *不 fork 任何模組* 的前提下加行為的主要方式。
@@ -25,7 +25,7 @@ tags:
 大多數實用的 agent 行為，既不是新工具，也不是新 LLM，而是一條跑在它們之間的規則。例如：
 
 - 「每次 bash 呼叫前，都先用安全政策檢查一次。」
-- 「每次 LLM 呼叫後，都統計 Token 方便計費。」
+- 「每次 LLM 呼叫後，都統計 token 方便計費。」
 - 「每次 LLM 呼叫前，都把相關的歷史事件撈出來注入訊息裡。」
 - 「永遠在系統提示詞前面加上一段專案專屬指示。」
 
@@ -74,8 +74,8 @@ hook 之外還有兩個擴充點：
 ## 因此你可以做什麼
 
 - **安全護欄。** 用 `pre_tool_execute` 外掛拒絕危險指令。
-- **Token 記帳。** 用 `post_llm_call` 統計 Token 並寫進外部儲存。
-- **無縫記憶。** 用 `pre_llm_call` 對歷史事件做 embedding lookup，把相關上下文加在最後，本質上就是不透過工具呼叫，直接對 session history 做 RAG。
+- **token 記帳。** 用 `post_llm_call` 統計 token 並寫進外部儲存。
+- **無縫記憶。** 用 `pre_llm_call` 對歷史事件做 embedding lookup，把相關 context 加在最後，本質上就是不透過工具呼叫，直接對 session history 做 RAG。
 - **智慧護欄。** 用 `pre_tool_execute` 外掛跑一個小型的 *nested agent*，判斷某個動作能不能做。外掛是 Python，agent 也是 Python，所以這是合法的。參見 [用法模式](../patterns.md)。
 - **提示詞組合。** 用外掛的 `get_prompt_content` 注入由生物的記憶或 session metadata 動態推導出的指示。指示改變時，模型會在最新訊息旁讀到新的。
 
