@@ -241,6 +241,8 @@ class Terrarium:
         # graph_ids whose stores THIS engine minted (closed on shutdown).
         self._owned_sessions: set[str] = set()
         self._subscribers: list[_observability.Subscriber] = []
+        # Called with every event the moment it is emitted.
+        self.on_event: list[Callable[[EngineEvent], None]] = []
         # Each says whether it takes the questions of a creature that nobody sees.
         self._answerers: list[Callable[[Creature], bool]] = (
             [lambda _creature: True] if served else []

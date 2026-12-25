@@ -62,6 +62,8 @@ class OwnDirectory:
     about: Mapping[str, Any] = field(default_factory=dict)
     # The node has ended until somebody needs it, and brings all of this back then.
     asleep: bool = False
+    # Another number once anything may have changed there, also what is not in here.
+    stirs: int = 0
     # Whether the process that runs now said this, and not the one before it.
     is_current: bool = False
     # A graph that ended -> the one its creatures were in after that.
@@ -75,6 +77,7 @@ class OwnDirectory:
         """Take in a report; a ``full`` one names every graph there is."""
         packed: dict[str, Any] = report["graphs"]
         self.about = report["about"]
+        self.stirs = report["stirs"]
         changed = set(packed)
         before = {one.creature_id: one.graph_id for one in self.creatures()}
         if report.get("full"):

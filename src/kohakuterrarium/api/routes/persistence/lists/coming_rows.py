@@ -61,6 +61,12 @@ def say_coming(app: Any, folders: SessionFolders, rows: Iterable[dict]) -> None:
                 row["stop_reason"] = run_state.STOP_ELSEWHERE
 
 
+def names_open_elsewhere(folders: SessionFolders, names: Iterable[str]) -> set[str]:
+    """Those sessions of ``names`` that another process has open (requires blocking)."""
+    files = {name: _file_of(folders, name) for name in names}
+    return {name for name, file in files.items() if file and is_open_elsewhere(file)}
+
+
 def _file_of(folders: SessionFolders, name: str) -> Path | None:
     found = (
         resolve_session_path(name, folder, partial=False)
@@ -73,4 +79,4 @@ def _failed_now(row: dict) -> bool:
     return bool(row.get("failed")) and run_state.is_this_boot(row.get("claimed_by"))
 
 
-__all__ = ["is_back", "is_restoring", "say_coming"]
+__all__ = ["is_back", "is_restoring", "names_open_elsewhere", "say_coming"]

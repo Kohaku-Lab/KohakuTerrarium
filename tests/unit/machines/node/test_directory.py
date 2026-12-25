@@ -1,14 +1,21 @@
 """Unit tests for :mod:`kohakuterrarium.machines.node.directory`."""
 
 import asyncio
+from types import SimpleNamespace
 
 import kohakuterrarium.machines.node.directory as directory
+import kohakuterrarium.machines.node.stirring as stirring
 import kohakuterrarium.terrarium.creature.model_names as model_names
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.machines.node.directory import DirectoryReporter
+from kohakuterrarium.machines.node.directory import (
+    DirectoryEar,
+    DirectoryReporter,
+    ReportingNode,
+)
 from kohakuterrarium.studio.node.sessions.known import describe
 from kohakuterrarium.terrarium import Terrarium
-from kohakuterrarium.testing.llm import ScriptedLLM
+from kohakuterrarium.terrarium.multi_node.own.directory import OwnDirectory
+from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from tests.helpers.waiting import wait_until
 
 
@@ -19,17 +26,25 @@ class _Link:
         self.told = []
         self.way = asyncio.Event()
         self.way.set()
+        self.handlers = {}
 
     async def notify(self, *, to_node, namespace, type, body):
         await self.way.wait()
         await asyncio.sleep(0)
         self.told.append(body)
 
+    def register_app_extension(self, namespace, handler):
+        self.handlers[namespace] = handler
+
+    async def request(self, namespace, type, **body):
+        asked = SimpleNamespace(type=type, body=body, request_id=1)
+        return await self.handlers[namespace](asked)
+
 
 async def _engine_with(count):
     engine = Terrarium()
     for number in range(count):
-        await engine.add_creature(AgentConfig(name=f"a{number}"))
+        await engine.add_creature(AgentConfig(name=f"a{number}"), io="hosted")
     return engine
 
 
@@ -102,4 +117,117 @@ async def test_many_changes_at_once_are_one_report(monkeypatch):
         assert len(link.told[1]["graphs"]) >= 20
     finally:
         await reporter.stop()
+        await engine.shutdown()
+
+
+class _Watched:
+    """A node with one creature that looks all the time; ``read`` counts its reports."""
+
+    def __init__(self, engine, link, monkeypatch, *, seldom=3600, after=0):
+        monkeypatch.setattr(directory, "LOOK_SECONDS", 0.005)
+        monkeypatch.setattr(directory, "SETTLE_SECONDS", 0)
+        monkeypatch.setattr(stirring, "AFTER_SECONDS", after)
+        monkeypatch.setattr(stirring, "SELDOM_SECONDS", seldom)
+        self.read = 0
+        self.link = link
+        self.node = ReportingNode(link, engine, self._described)
+        self.reporter = self.node.reporter
+
+    def _described(self, engine, graph_id):
+        self.read += 1
+        return describe(engine, graph_id)
+
+    async def rests(self):
+        """Wait until everything is told and several looks have found nothing."""
+        before = None
+        while before != (before := (self.read, len(self.link.told))):
+            await asyncio.sleep(0.1)
+        return before
+
+
+async def test_a_node_at_rest_reads_nothing_again(monkeypatch, tmp_path):
+    engine, link = await _engine_with(1), _Link()
+    watched = _Watched(engine, link, monkeypatch)
+    taken_up = []
+    setting = tmp_path / "setting.json"
+    watched.reporter.stirring.follow({setting: lambda: taken_up.append(1)})
+
+    async def handle(msg):
+        return {}
+
+    watched.node.register_app_extension("terrarium.runtime", handle)
+    watched.reporter.start()
+    try:
+        rest = await watched.rests()
+        for _ in range(3):
+            await link.request("terrarium.runtime", "list_creatures")
+        assert await watched.rests() == rest
+
+        # A request that may change something is told of before its answer, also when the
+        # report has nothing for it: a list may be made of more.
+        stirs = link.told[-1]["stirs"]
+        await link.request("terrarium.runtime", "patch_scratchpad")
+        assert watched.read > rest[0] and link.told[-1]["stirs"] > stirs
+
+        # What another process sets is taken up, and everything is read again.
+        rest = await watched.rests()
+        setting.write_text("{}", encoding="utf-8")
+        await wait_until(lambda: watched.read > rest[0], what="the changed setting")
+        assert taken_up == [1]
+    finally:
+        await watched.reporter.stop()
+        await engine.shutdown()
+
+
+async def test_what_nobody_tells_is_seen_by_a_seldom_look(monkeypatch):
+    engine, link = await _engine_with(1), _Link()
+    watched = _Watched(engine, link, monkeypatch, seldom=0.02)
+    watched.reporter.start()
+    (creature,) = engine.list_creatures()
+    try:
+        await wait_until(lambda: watched.read > 3, what="several looks")
+        told = len(link.told)
+        creature.look = "agate"
+        await wait_until(lambda: len(link.told) > told, what="the change")
+        assert link.told[-1]["stirs"] > link.told[-2]["stirs"]
+    finally:
+        await watched.reporter.stop()
+        await engine.shutdown()
+
+
+async def test_a_creature_at_work_is_looked_at_all_the_time(monkeypatch):
+    engine, link = await _engine_with(0), _Link()
+    says = ScriptEntry("word " * 20, chunk_size=5, delay_per_chunk=0.05)
+    creature = await engine.add_creature(
+        AgentConfig(name="a"), llm=ScriptedLLM([says]), io="hosted"
+    )
+    watched = _Watched(engine, link, monkeypatch)
+    watched.reporter.start()
+    try:
+        rest = await watched.rests()
+        await creature.inject_input("Go on.")
+        assert watched.read > rest[0] + 10
+        rest = await watched.rests()
+        assert await watched.rests() == rest
+    finally:
+        await watched.reporter.stop()
+        await engine.shutdown()
+
+
+async def test_the_host_hears_of_every_stir(monkeypatch):
+    engine, link, host = await _engine_with(1), _Link(), OwnDirectory()
+    ear = _Link()
+    DirectoryEar(ear, host)
+    reporter = DirectoryReporter(engine, link, describe)
+    try:
+        await reporter.report()
+        reporter.stirring.heard()
+        await reporter.report()
+        seen = []
+        for body in link.told:
+            message = SimpleNamespace(sender_node="_host", type="graphs", body=body)
+            await ear.handlers[directory.NAMESPACE](message)
+            seen.append((len(host.graphs), host.stirs))
+        assert seen[0][0] == seen[1][0] == 1 and seen[1][1] > seen[0][1]
+    finally:
         await engine.shutdown()

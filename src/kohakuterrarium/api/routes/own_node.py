@@ -40,11 +40,14 @@ def node_state(node: HostNode | None) -> dict[str, Any]:
     }
 
 
-async def shown_state(node: HostNode | None) -> dict[str, Any]:
-    """:func:`node_state`, and whether KT can save nothing since its disk is full."""
+def state_now(node: HostNode | None) -> dict[str, Any]:
+    """:func:`node_state`, and whether KT can save nothing since its disk is full (blocks)."""
     folders = [config_dir(), *([Path(node.session_dir)] if node is not None else [])]
-    full = await run_in_io_executor(lambda: any(map(has_no_room, folders)))
-    return {**node_state(node), "disk_full": full}
+    return {**node_state(node), "disk_full": any(map(has_no_room, folders))}
+
+
+async def shown_state(node: HostNode | None) -> dict[str, Any]:
+    return await run_in_io_executor(state_now, node)
 
 
 def _apart(node: HostNode | None = Depends(get_node)) -> ApartNode:

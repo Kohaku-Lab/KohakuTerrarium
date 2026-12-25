@@ -1,16 +1,16 @@
 """Tell the host which graphs its node process runs, as soon as that changes."""
 
 import asyncio
-from collections.abc import AsyncIterator, Callable, Mapping
+from collections.abc import Callable, Mapping
+from contextlib import nullcontext
 from typing import Any
 
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory._internal.protocol import HOST_NODE_ID
 from kohakuterrarium.laboratory.protocols import LabLink, LabNode
-from kohakuterrarium.terrarium.creature.ops import works_now
+from kohakuterrarium.machines.node.stirring import Stirring, only_reads
 from kohakuterrarium.terrarium.creature.status_read import status_read
 from kohakuterrarium.terrarium.engine.engine import Terrarium
-from kohakuterrarium.terrarium.events import EngineEvent
 from kohakuterrarium.terrarium.multi_node.own.directory import OwnDirectory
 from kohakuterrarium.terrarium.service.dto import creature_to_info
 from kohakuterrarium.terrarium.service.wire import (
@@ -19,16 +19,16 @@ from kohakuterrarium.terrarium.service.wire import (
 )
 from kohakuterrarium.utils.file.look import one_look
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.timing.together import until_next
 
 logger = get_logger(__name__)
 
 NAMESPACE = "terrarium.directory"
 
-# How soon after a change nobody asked for the host hears of it, and how often what no
-# event tells is read again: while a creature works, and while all of them rest.
+# How soon after a change nobody asked for the host hears of it, and how often a node
+# at work reads the numbers that change by themselves.
 SETTLE_SECONDS = 0.05
 LOOK_SECONDS = 1.0
-REST_SECONDS = 5.0
 
 # From an engine and a graph id, what Studio shows of the session: plain data.
 Describe = Callable[[Terrarium, str], dict[str, Any]]
@@ -40,13 +40,11 @@ def _nothing() -> dict[str, Any]:
     return {}
 
 
-async def _hear(events: AsyncIterator[EngineEvent], changed: asyncio.Event) -> None:
-    async for _ in events:
-        changed.set()
-
-
 class DirectoryReporter:
-    """Compares what the engine runs with what the host was told, and sends the rest."""
+    """Compares what the engine runs with what the host was told, and sends the rest.
+
+    It reads that when something may have changed, see :class:`Stirring`.
+    """
 
     def __init__(
         self,
@@ -59,10 +57,12 @@ class DirectoryReporter:
         self._node = lab_node
         self._describe = describe
         self._about = about
+        self.stirring = Stirring(engine)
         self._link = 0
         # Per graph, what the host was told and what that was read from.
         self._told: dict[str, dict[str, Any]] = {}
         self._told_about: dict[str, Any] = {}
+        self._told_stirs = -1
         self._sending = asyncio.Lock()
         # Reports asked for so far, and those that a sent report covers.
         self._asked = 0
@@ -76,28 +76,40 @@ class DirectoryReporter:
         if self._following is not None:
             self._following.cancel()
             await asyncio.gather(self._following, return_exceptions=True)
+        self.stirring.end()
 
     async def _follow(self) -> None:
-        changed = asyncio.Event()
-        hearing = asyncio.create_task(_hear(self._engine.subscribe(), changed))
-        try:
-            while True:
-                works = any(map(works_now, self._engine.list_creatures()))
-                pause = LOOK_SECONDS if works else REST_SECONDS
-                try:
-                    await asyncio.wait_for(changed.wait(), pause)
-                    await asyncio.sleep(SETTLE_SECONDS)
-                except asyncio.TimeoutError:
-                    pass
-                # One report covers every change up to here, however many there were.
-                changed.clear()
-                try:
+        news = self.stirring.news
+        while True:
+            try:
+                await asyncio.wait_for(news.wait(), until_next(LOOK_SECONDS))
+                # One report covers every change up to its beginning.
+                await asyncio.sleep(SETTLE_SECONDS)
+            except asyncio.TimeoutError:
+                pass
+            try:
+                await self.stirring.look()
+                if self._is_behind or self.stirring.is_due:
                     await self.report()
-                except Exception:
-                    logger.exception("the host was not told what runs here")
-        finally:
-            hearing.cancel()
-            await asyncio.gather(hearing, return_exceptions=True)
+            except Exception:
+                logger.exception("the host was not told what runs here")
+
+    async def report_after(self) -> None:
+        """:meth:`report` after a request, unless a node at rest has nothing to tell."""
+        if self._is_behind or self.stirring.works:
+            await self.report()
+
+    def _link_now(self) -> int:
+        """The number of the connection to the host, 0 without one."""
+        return self._node.link if isinstance(self._node, LabLink) else 1
+
+    @property
+    def _is_behind(self) -> bool:
+        """Whether the host may not know all that happened up to now."""
+        link = self._link_now()
+        return bool(link) and (
+            link != self._link or self.stirring.count != self._told_stirs
+        )
 
     async def report(self) -> None:
         """Send the graphs that differ from what the host knows.
@@ -110,10 +122,12 @@ class DirectoryReporter:
             if self._covered >= mine:
                 return
             covers = self._asked
-            link = self._node.link if isinstance(self._node, LabLink) else 1
+            link = self._link_now()
             if not link:
                 return
             full = link != self._link
+            self.stirring.reads()
+            stirs = self.stirring.count
             with one_look():
                 now = await self._read({} if full else self._told)
             about = self._about()
@@ -123,16 +137,26 @@ class DirectoryReporter:
                 if full or one is not self._told.get(graph_id)
             }
             changed |= dict.fromkeys(self._told.keys() - now.keys())
-            if not changed and not full and about == self._told_about:
+            if stirs == self._told_stirs and (changed or about != self._told_about):
+                # What changed untold may have changed more than is reported.
+                self.stirring.count += 1
+                stirs += 1
+            if stirs == self._told_stirs and not full:
                 self._covered = covers
                 return
             await self._node.notify(
                 to_node=HOST_NODE_ID,
                 namespace=NAMESPACE,
                 type="graphs",
-                body={"full": full, "graphs": changed, "about": about},
+                body={
+                    "full": full,
+                    "graphs": changed,
+                    "about": about,
+                    "stirs": stirs,
+                },
             )
             self._told, self._told_about, self._link = now, about, link
+            self._told_stirs = stirs
             self._covered = covers
 
     async def _read(self, told: Mapping[str, dict[str, Any]]) -> dict[str, Any]:
@@ -155,7 +179,10 @@ class DirectoryReporter:
 
 
 class ReportingNode:
-    """The link of the node process: the host is up to date before each answer."""
+    """The link of the node process: the host is up to date before each answer.
+
+    What the host asks tells what may have changed.
+    """
 
     def __init__(
         self,
@@ -172,10 +199,13 @@ class ReportingNode:
 
     def register_app_extension(self, namespace: str, handler: Any) -> None:
         async def answer(msg: AppMessage) -> Any:
-            reply = await handler(msg)
+            reads = only_reads(namespace, msg.type, msg.body)
+            stirring = self.reporter.stirring
+            with nullcontext() if reads else stirring.changing():
+                reply = await handler(msg)
             if msg.request_id is not None:
                 try:
-                    await self.reporter.report()
+                    await self.reporter.report_after()
                 except Exception:
                     logger.exception("the host was not told what runs here")
             return reply

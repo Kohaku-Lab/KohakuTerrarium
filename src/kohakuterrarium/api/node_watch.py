@@ -14,6 +14,7 @@ from kohakuterrarium.machines.node.apart.keeper import (
     NodeStatus,
 )
 from kohakuterrarium.machines.node.apart.node import ApartNode
+from kohakuterrarium.utils.timing.together import until_next
 
 LOOK_SECONDS = 2.0
 HANGS = "hangs"
@@ -79,7 +80,7 @@ async def tell_of_nodes(state: Any, tell: Tell) -> None:
     (:class:`NodeNews`), until it is cancelled."""
     news = NodeNews(tell)
     while True:
-        await asyncio.sleep(LOOK_SECONDS)
+        await asyncio.sleep(until_next(LOOK_SECONDS))
         await news.look(live_nodes(state))
 
 

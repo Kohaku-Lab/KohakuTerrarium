@@ -1350,7 +1350,7 @@ Response：`{"status": "removed", "name"}`。
   `runtime_graph`、`active_sessions`、`open_sessions`、`projects`、`metrics`、
   `session:<id>`、`drives:<id>`、`drive:<session>/<drive>`、`guests:<id>`、`pearl:<session>/<creature>/<pearl>`（以儲存的名稱，各自編碼）、`modules:<session>/<creature>`（它的工具和外掛、設定，以及現在能做什麼）、`triggers:<session>/<creature>`、`memory:<session>/<creature>`、`prefs`（為使用者的每個瀏覽器設定的值）、`settings`（整個 KT 的設定，包含金鑰和服務的登入）、`accounts`（呼叫者看得到的帳號、邀請和登入）、`audit`、`returns`（其他機器上沒能恢復的工作階段）、`packages`（已安裝的套件）、`saved_sessions`（清單中已儲存工作階段的內容，不含最後使用時間）、`pearls`（所有已儲存工作階段的珍珠）、`node`、`nodes`、`remote_access`、`joining`（包含被封鎖的機器）、`gems`、`symbionts`、`gem:<id>` 和 `symbiont:<id>`（該頁面所顯示的內容）、`held`（在這裡等著不在的機器的訊息和回答）。未知的 kind 不會出現在回應中。
 - 送出：開始關注後傳送 `{type: "watching", kinds, stamps}`，讀取較慢的清單加入時會再傳送一次；有變化時傳送
-  `{type: "changed", kinds, stamps}`（`stamps`：`{kind: 文字}`）；20 秒沒有其他訊框時傳送 `{type: "alive"}`。大多數清單每 4 到 16 秒讀取一次；使用者能設定的（`modules`、`triggers`、`memory`、`accounts`、`audit`、`settings`、`packages`、`prefs`、`joining`、`projects`、`session:<id>`）在會改變東西的請求完成時就讀取，前五個除此之外大約一分鐘讀一次；工作階段開始、結束或成員改變時，也會讀取 `projects` 和 `saved_sessions`；任何一台機器上的
+  `{type: "changed", kinds, stamps}`（`stamps`：`{kind: 文字}`）；20 秒沒有其他訊框時傳送 `{type: "alive"}`。每 4 到 16 秒讀取其來源有變化的清單，大約每分鐘讀取全部一次；使用者能設定的（`modules`、`triggers`、`memory`、`accounts`、`audit`、`settings`、`packages`、`prefs`、`joining`、`projects`、`session:<id>`）在會改變東西的請求完成時就讀取，前五個除此之外大約一分鐘讀一次；工作階段開始、結束或成員改變時，也會讀取 `projects` 和 `saved_sessions`；任何一台機器上的
   輪次開始、詢問使用者、繼續或結束時，也會讀取 `open_sessions` 和 `session:<id>`，最多每半秒一次。
 - 清單以連線使用者的身分讀取，存取範圍與各路由相同。
 

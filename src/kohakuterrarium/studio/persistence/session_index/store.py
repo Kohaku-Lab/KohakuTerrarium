@@ -572,6 +572,11 @@ class SessionIndex:
         """Another number after any change of a row, by whatever process."""
         return self._scan_revision()
 
+    @property
+    def revisions(self) -> tuple[int, ...]:
+        """:attr:`revision`, in the shape that a list of several folders has."""
+        return (self.revision,)
+
     def _scan_revision(self) -> int:
         """Return the process-local mutation watermark for a directory scan."""
         with self._write_lock:

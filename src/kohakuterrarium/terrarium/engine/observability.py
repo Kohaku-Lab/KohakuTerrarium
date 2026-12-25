@@ -6,10 +6,13 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from kohakuterrarium.terrarium.events import EngineEvent, EventFilter
+from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.creature.host import Creature
     from kohakuterrarium.terrarium.engine.engine import Terrarium
+
+logger = get_logger(__name__)
 
 
 @dataclass
@@ -58,7 +61,12 @@ def status(engine: "Terrarium", creature: "Creature | str | None" = None) -> dic
 
 
 def emit(engine: "Terrarium", event: EngineEvent) -> None:
-    """Fan out an event to every subscriber whose filter matches."""
+    """Fan out an event to every listener, and every subscriber whose filter matches."""
+    for tell in tuple(engine.on_event):
+        try:
+            tell(event)
+        except Exception:
+            logger.exception("an event was not taken in", kind=event.kind.value)
     for subscriber in list(engine._subscribers):
         if subscriber.filter is None or subscriber.filter.matches(event):
             try:

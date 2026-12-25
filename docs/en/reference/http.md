@@ -1693,7 +1693,8 @@ gap a list with the same stamp as before does not have to be read again.
 - Outbound: `{type: "watching", kinds, stamps}` once the kinds are watched, and
   again when a list that was slow to read joins them,
   `{type: "changed", kinds, stamps}` (`stamps`: `{kind: text}`), `{type: "alive"}` after 20 seconds without another
-  frame. Most lists are read every 4 to 16 seconds; `projects` and `saved_sessions` also when a
+  frame. Every 4 to 16 seconds the server reads the lists of which something they are made of has changed, and
+  about once a minute all of them; `projects` and `saved_sessions` also when a
   session begins, ends or gets another member. What the user can set (`modules`, `triggers`, `memory`,
   `accounts`, `audit`, `settings`, `packages`, `prefs`, `joining`, `projects`, `session:<id>`) is read when a request
   that changes something is done; the first five are otherwise read about once a minute. `open_sessions` and `session:<id>` are also read,

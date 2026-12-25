@@ -27,7 +27,7 @@ from kohakuterrarium.studio.hooks import register_group_hooks
 from kohakuterrarium.studio.identity.drive_settings import settings as drive_settings
 from kohakuterrarium.studio.manage.hosts import Hosts
 from kohakuterrarium.studio.node import operations
-from kohakuterrarium.studio.node.process import follow_settings, know_peers
+from kohakuterrarium.studio.node.process import know_peers, settings_of_all
 from kohakuterrarium.studio.node.rights import limits_from
 from kohakuterrarium.studio.node.sessions.known import about, describe
 from kohakuterrarium.studio.persistence.session_index import close_session_index
@@ -99,7 +99,7 @@ async def run_node(order: NodeOrder, ends: asyncio.Event) -> None:
     coming: asyncio.Task | None = None
     joining: asyncio.Task | None = None
     ending: asyncio.Task | None = None
-    following = asyncio.create_task(follow_settings(engine))
+    link.reporter.stirring.follow(settings_of_all(engine))
     try:
         # What waits goes before anything a creature says once it is back.
         parts.keep_on(shelf)
@@ -120,7 +120,6 @@ async def run_node(order: NodeOrder, ends: asyncio.Event) -> None:
         await ending
     finally:
         logger.info("node process ends")
-        following.cancel()
         for task in (joining, ending):
             if task is not None:
                 task.cancel()

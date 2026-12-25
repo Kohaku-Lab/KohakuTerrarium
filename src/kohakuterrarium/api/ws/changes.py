@@ -1,8 +1,8 @@
 """WebSocket that tells a page when one of its lists changed.
 
-The page names the kinds it shows; the server reads them on a fixed beat with
-the functions below the HTTP routes, for the same user, and sends the kinds
-whose answer differs. It carries no content, only a stamp of each: the page asks the
+The page names the kinds it shows; on a fixed beat the server reads those that may have
+changed (``sources.py``) with the functions below the HTTP routes, for the same user,
+and sends the kinds whose answer differs. It carries no content, only a stamp of each: the page asks the
 normal route, and after a gap only for the kinds that have another stamp than before.
 Kinds are read side by side; a slow one holds up neither the others nor ``alive``.
 The lists of running sessions are also read when a session of the user began, ended or
@@ -32,8 +32,8 @@ import hashlib
 import json
 import math
 import uuid
-from collections.abc import Awaitable, Callable, Iterable
-from dataclasses import dataclass, replace
+from collections.abc import Awaitable, Callable, Collection, Iterable
+from dataclasses import dataclass, field, replace
 from typing import Any
 from urllib.parse import unquote
 
@@ -79,8 +79,24 @@ from kohakuterrarium.api.routes.sessions_v2.drives import (
 )
 from kohakuterrarium.api.routes.sessions_v2.guests import guests_of
 from kohakuterrarium.api.routes.symbionts import get_symbionts, symbiont_rows
+from kohakuterrarium.api.ws.sources import (
+    BROKEN_OFF,
+    FOLDERS,
+    LINKS,
+    PACKAGES,
+    PREFS,
+    PROCESS,
+    PROJECTS,
+    RUNS,
+    SAVED,
+    SETTINGS,
+    Marks,
+    Shown,
+    is_empty,
+)
 from kohakuterrarium.errors import KTError
 from kohakuterrarium.packages.walk import packages_fingerprint
+from kohakuterrarium.session.run_state import STOP_CRASH, STOP_ELSEWHERE
 from kohakuterrarium.studio.attach.held_inputs import held_now
 from kohakuterrarium.studio.identity.changed import settings_stamp
 from kohakuterrarium.studio.identity.ui_prefs import load_prefs, set_everywhere
@@ -102,7 +118,8 @@ BEAT_SECONDS = 4.0
 ALIVE_SECONDS = 20.0
 # Of so many beats the kinds of a page nobody sees are read on one.
 QUIET_BEATS = 8
-# Of so many beats a kind is read on one that hears of nearly all of its changes.
+# Of so many beats a kind is read on one that hears of nearly all of its changes, or
+# when nothing it is made of has moved.
 SELDOM = 16
 # How long a beat waits for its readings; later ones count on the next beat.
 SETTLE_SECONDS = 0.5
@@ -111,6 +128,8 @@ NEWS_SECONDS = 0.5
 # So old may a beat find what the beat of another window has read.
 SHARED_SECONDS = BEAT_SECONDS / 2
 MAX_KINDS = 64
+_FEW = 32
+_STOPPED_BY_ITSELF = (STOP_CRASH, STOP_ELSEWHERE)
 _MAX_KIND_LENGTH = 512
 # Among what the client sends: the node process has news.
 _NEWS = object()
@@ -140,6 +159,7 @@ class Caller:
     principal: tuple
     # How old a reading may be that another window of the user began.
     within: float = 0.0
+    shown: Shown = field(default_factory=Shown)
 
     @property
     def user_id(self) -> int | None:
@@ -166,6 +186,14 @@ async def _open_sessions(caller: Caller, _: str) -> Any:
         app=caller.websocket.app,
         within=caller.within,
     )
+    caller.shown.folders["open_sessions"] = {
+        row["pwd"] for row in kept.rows if row["pwd"] and row["pwd_exists"] is not None
+    }
+    caller.shown.broken_off = {
+        row["saved_name"]
+        for row in kept.rows
+        if row.get("stop_reason") in _STOPPED_BY_ITSELF
+    }
     return kept.mark
 
 
@@ -255,6 +283,9 @@ async def _projects(caller: Caller, _: str) -> Any:
     for row in (*listed["projects"], listed["unassigned"]):
         # Moves on with every turn; ``saved_sessions`` tells of those.
         row.pop("last_active", None)
+    caller.shown.folders["projects"] = {
+        row["path"] for row in listed["projects"] if row["exists"] is not None
+    }
     return listed
 
 
@@ -383,7 +414,9 @@ class Kind:
 
     With ``news`` it is also read when a session began, ended or changed members,
     with ``turns`` when a turn of any session began, asks, goes on or ended, with ``set``
-    when a request that changes something is done.
+    when a request that changes something is done. ``of`` is what it is made of: a beat
+    reads it only when one of these has moved. ``by_time`` says that what it lists also
+    changes with the time, so that it is read on every beat unless it is empty.
     """
 
     read: Callable[[Caller, str], Awaitable[Any]]
@@ -392,50 +425,65 @@ class Kind:
     news: bool = False
     turns: bool = False
     set: bool = False
+    of: tuple[str, ...] = ()
+    by_time: bool = False
 
 
 KINDS: dict[str, Kind] = {
-    "runtime_graph": Kind(_runtime_graph, news=True),
-    "active_sessions": Kind(_active_sessions, news=True),
-    "open_sessions": Kind(_open_sessions, news=True, turns=True),
-    "session": Kind(_session, of_one=True, news=True, turns=True, set=True),
+    "runtime_graph": Kind(_runtime_graph, news=True, of=(RUNS,)),
+    "active_sessions": Kind(_active_sessions, news=True, of=(RUNS,)),
+    "open_sessions": Kind(
+        _open_sessions,
+        news=True,
+        turns=True,
+        of=(RUNS, SAVED, PROJECTS, FOLDERS, BROKEN_OFF),
+    ),
+    "session": Kind(
+        _session, of_one=True, news=True, turns=True, set=True, of=(RUNS, SAVED)
+    ),
     # Of one creature: ``modules:<session>/<creature>`` and so on.
     "modules": Kind(_modules, SELDOM, of_one=True, turns=True, set=True),
     "triggers": Kind(_triggers, SELDOM, of_one=True, turns=True, set=True),
     "memory": Kind(_memory, SELDOM, of_one=True, turns=True, set=True),
     # The messages and answers that wait at the server for a machine that is away.
-    "held": Kind(_held, turns=True),
+    "held": Kind(_held, turns=True, of=(RUNS,)),
     # The last message, and what is new and decided, of every room of a running session.
-    "rooms": Kind(_rooms, news=True, turns=True),
+    "rooms": Kind(_rooms, news=True, turns=True, of=(RUNS,)),
     # ``pearl:<session>/<creature>/<pearl>``, each part encoded like in a URL.
-    "pearl": Kind(_pearl, of_one=True, news=True, turns=True),
-    "drives": Kind(_drives, beats=2, of_one=True),
+    "pearl": Kind(_pearl, of_one=True, news=True, turns=True, of=(RUNS, SAVED)),
+    "drives": Kind(_drives, beats=2, of_one=True, of=(RUNS,)),
     # ``drive:<session>/<drive>``.
-    "drive": Kind(_drive, beats=2, of_one=True, turns=True),
-    "guests": Kind(_guests, of_one=True, news=True),
+    "drive": Kind(_drive, beats=2, of_one=True, turns=True, of=(RUNS,)),
+    "guests": Kind(_guests, of_one=True, news=True, of=(RUNS, LINKS), by_time=True),
     "metrics": Kind(_metrics, beats=2),
-    "projects": Kind(_projects, beats=2, news=True, set=True),
-    "saved_sessions": Kind(_saved_sessions, news=True),
-    "session_marks": Kind(_session_marks),
+    "projects": Kind(
+        _projects,
+        beats=2,
+        news=True,
+        set=True,
+        of=(RUNS, SAVED, PROJECTS, FOLDERS),
+    ),
+    "saved_sessions": Kind(_saved_sessions, news=True, of=(SAVED,)),
+    "session_marks": Kind(_session_marks, of=(PROJECTS,)),
     # The newest version of every pearl of all saved sessions.
     "pearls": Kind(_pearls),
     # What other accounts gave the user.
     "given": Kind(_given),
     "nodes": Kind(_nodes, beats=4),
-    "gems": Kind(_gems, beats=2, news=True, turns=True),
+    "gems": Kind(_gems, beats=2, news=True, turns=True, of=(RUNS,), by_time=True),
     "gem": Kind(_gem, of_one=True, turns=True),
-    "symbionts": Kind(_symbionts, beats=2, turns=True),
+    "symbionts": Kind(_symbionts, beats=2, turns=True, of=(RUNS, LINKS), by_time=True),
     "symbiont": Kind(_symbiont, of_one=True),
     "remote_access": Kind(_remote_access),
     "joining": Kind(_joining, set=True),
-    "node": Kind(_node, news=True),
-    "returns": Kind(_returns, news=True),
-    "prefs": Kind(_prefs, beats=2, set=True),
+    "node": Kind(_node, news=True, of=(PROCESS,)),
+    "returns": Kind(_returns, news=True, of=(RUNS,)),
+    "prefs": Kind(_prefs, beats=2, set=True, of=(PREFS,)),
     # Accounts, invitations, and the logins of the user.
     "accounts": Kind(_accounts, SELDOM, set=True),
     "audit": Kind(_audit, SELDOM, news=True, turns=True, set=True),
-    "settings": Kind(_settings, beats=2, set=True),
-    "packages": Kind(_packages, beats=2, set=True),
+    "settings": Kind(_settings, beats=2, set=True, of=(SETTINGS,)),
+    "packages": Kind(_packages, beats=2, set=True, of=(PACKAGES,)),
 }
 
 
@@ -462,13 +510,22 @@ def _wanted(message: Any) -> list[str]:
     return known[:MAX_KINDS]
 
 
+def _is_small(content: Any) -> bool:
+    """Whether a digest of ``content`` takes less than having a thread make it."""
+    values = content.values() if isinstance(content, dict) else content
+    return not isinstance(values, Collection) or (
+        len(values) <= _FEW and not any(isinstance(v, (dict, list)) for v in values)
+    )
+
+
 def _digest(value: Any) -> str:
     text = json.dumps(value, sort_keys=True, default=str)
     return hashlib.blake2b(text.encode("utf-8", "replace"), digest_size=8).hexdigest()
 
 
-async def _fingerprint(caller: Caller, name: str, look: Look) -> str:
-    """A short stand-in for what the kind's route answers now, refusals included.
+async def _fingerprint(caller: Caller, name: str, look: Look) -> tuple[str, bool]:
+    """A short stand-in for what the kind's route answers now, refusals included, and
+    whether it stays that as long as nothing it is made of moves.
 
     A list that cannot be read never equals its last reading, so the page goes
     back to asking the route on every beat.
@@ -477,14 +534,18 @@ async def _fingerprint(caller: Caller, name: str, look: Look) -> str:
     try:
         with one_look(look):
             content = await kind.read(caller, one)
-        return await run_in_io_executor(_digest, content)
+        if _is_small(content):
+            digest = _digest(content)
+        else:
+            digest = await run_in_io_executor(_digest, content)
+        return digest, not kind.by_time or is_empty(content)
     except HTTPException as exc:
-        return f"status:{exc.status_code}"
+        return f"status:{exc.status_code}", False
     except Exception as exc:
         if isinstance(exc, KTError) and kt_error_status(exc) < 500:
-            return f"status:{kt_error_status(exc)}"
+            return f"status:{kt_error_status(exc)}", False
         logger.debug("Change check failed", kind=name, error=str(exc))
-        return f"unread:{uuid.uuid4().hex}"
+        return f"unread:{uuid.uuid4().hex}", False
 
 
 class Watch:
@@ -506,6 +567,10 @@ class Watch:
         self._names: list[str] = []
         self._quiet = False
         self._seen: dict[str, str] = {}
+        # What the kinds were made of at their last readings, see :class:`Marks`; and
+        # how often news came, of sessions, turns and requests.
+        self._made_of: dict[str, tuple[Any, ...] | None] = {}
+        self._heard = 0
         self._reading: dict[str, asyncio.Task[str]] = {}
 
     @property
@@ -538,14 +603,14 @@ class Watch:
         if self._quiet and count % QUIET_BEATS:
             return
         due = (name for name in self._names if not count % _split(name)[0].beats)
-        self._read(due, within=SHARED_SECONDS)
+        self._read(due, within=SHARED_SECONDS, all_=not count % SELDOM)
 
     def _those(self, which: Callable[[Kind], bool]) -> set[str]:
         return {name for name in self._names if which(_split(name)[0])}
 
     def _follow(self) -> None:
         """Hear of the sessions that the caller has now."""
-        if not self._those(lambda kind: kind.news or kind.turns):
+        if not self._those(lambda kind: kind.news or kind.turns or kind.of):
             self._news.stop()
             return
         try:
@@ -558,6 +623,7 @@ class Watch:
         self._hear(lambda kind: kind.set)
 
     def _hear(self, which: Callable[[Kind], bool]) -> None:
+        self._heard += 1
         already = bool(self._due)
         self._due |= self._those(which)
         if self._due and not already:
@@ -572,20 +638,40 @@ class Watch:
         """Whether readings for news are still to be begun or taken."""
         return bool(self._due or self._awaited & self._reading.keys())
 
-    def _read(self, names: Iterable[str], *, within: float = 0.0) -> None:
+    def _read(
+        self, names: Iterable[str], *, within: float = 0.0, all_: bool = True
+    ) -> None:
+        """Read ``names``, unless ``all_`` only those that may be other than before."""
         # The readings of one beat share one look at the settings files.
+        names = [name for name in names if name not in self._reading]
         look = Look()
+        sources = {source for name in names for source in _split(name)[0].of}
+        marks = Marks(self._caller, self._heard, sources)
         shared = replace(self._caller, within=within)
         for name in names:
-            if name not in self._reading:
-                caller = shared
-                if name in self._due:
-                    caller = self._caller
-                    self._due.discard(name)
-                    self._awaited.add(name)
-                self._reading[name] = asyncio.create_task(
-                    _fingerprint(caller, name, look)
-                )
+            caller, read = shared, all_
+            if name in self._due:
+                caller, read = self._caller, True
+                self._due.discard(name)
+                self._awaited.add(name)
+            self._reading[name] = asyncio.create_task(
+                self._print_of(caller, name, look, marks, read)
+            )
+
+    async def _print_of(
+        self, caller: Caller, name: str, look: Look, marks: Marks, read: bool
+    ) -> str:
+        """The fingerprint of a kind: the last one, unless ``read``, while nothing it is
+        made of has moved."""
+        # Taken before the reading: what moves meanwhile is seen on the next beat.
+        made_of = await marks.of(_split(name)[0].of)
+        known = self._seen.get(name)
+        if not read and made_of is not None and known is not None:
+            if made_of == self._made_of.get(name):
+                return known
+        found, stays = await _fingerprint(caller, name, look)
+        self._made_of[name] = made_of if stays else None
+        return found
 
     async def settle(self) -> tuple[bool, list[str]]:
         """Take the finished readings: whether a kind joined, and the kinds that changed."""
