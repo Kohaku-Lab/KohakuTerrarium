@@ -61,6 +61,9 @@ class FakePhone:
     lit: bool = True
     # draws what a message changes in the app
     draws: Callable[[], None] | None = None
+    # what a server that listens sends, and the names of those that run
+    sound: bytes = b"\0\0\0\0"
+    listeners: set[str] = field(default_factory=set)
 
     def drop(self, away: int = 0) -> None:
         """End every control connection, as the emulator does now and then."""
@@ -275,6 +278,10 @@ class FakeAndroid:
 
     async def _serve_phone(self, phone: FakePhone, request: str, reader, writer):
         kind, _, rest = request.partition(":")
+        if kind == "localabstract" and rest in phone.listeners:
+            writer.write(b"OKAY\0" + phone.sound)
+            await phone.ended.wait()
+            return
         if kind == "localabstract":
             if "scrcpy-program" not in "".join(phone.said):
                 writer.write(b"FAIL" + _counted(b"closed"))
@@ -289,6 +296,9 @@ class FakeAndroid:
             await _take_file(phone, reader, writer)
         elif kind == "exec" and "app_process" in rest:
             phone.said.append("scrcpy-program")
+            if " audio=true" in rest:
+                scid = rest.partition("scid=")[2].split()[0]
+                phone.listeners.add(f"scrcpy_{scid}")
             await reader.read()
         elif kind == "exec":
             data = phone.output(rest)
