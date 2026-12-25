@@ -130,7 +130,7 @@ def left(shell: "KtuiShell") -> list[Entry]:
             about=say("read what it said"),
             kind=say("left"),
             action=f"left:{name}",
-            icon="○",
+            icon="◯",
         )
         for name in shell.gone.names()
     ]
@@ -323,7 +323,7 @@ def _model(item: dict[str, Any], kind: str, action: str) -> Entry:
         about=about,
         kind=kind,
         action=action,
-        icon="●" if item["current"] else "○",
+        icon="●" if item["current"] else "◯",
     )
 
 
@@ -343,7 +343,7 @@ def plugins(shell: "KtuiShell") -> list[Entry]:
                 about=" · ".join(p for p in (say("on" if on else "off"), about) if p),
                 kind=say("plugin"),
                 action=f"plugins:{module['group']}" if words.group else action,
-                icon="✓" if on else "○",
+                icon="✓" if on else "◯",
             )
         )
     return out

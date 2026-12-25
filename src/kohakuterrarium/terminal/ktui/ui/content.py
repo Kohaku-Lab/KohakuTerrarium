@@ -37,7 +37,7 @@ from kohakuterrarium.terminal.ktui.words import say
 STEP_MARKS = {
     "done": ("✓ ", "ok", {"tone": "muted"}),
     "current": ("● ", "accent", {"bold": True}),
-    "todo": ("○ ", "muted", {"tone": "muted"}),
+    "todo": ("◯ ", "muted", {"tone": "muted"}),
 }
 SPARK = "▁▂▃▄▅▆▇█"
 SPARK_POINTS = 24

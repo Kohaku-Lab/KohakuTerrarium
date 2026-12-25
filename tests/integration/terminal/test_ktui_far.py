@@ -692,7 +692,7 @@ async def _together(
         "POST", f"{creatures}/{alice['creature_id']}/rename", {"name": "anna"}
     )
     other.name = "anna"
-    await terminal.shows("○ anna")
+    await terminal.shows("◯ anna")
     await terminal.goes_to("anna")
     await terminal.shows("message anna")
     terminal.line("is it you")
