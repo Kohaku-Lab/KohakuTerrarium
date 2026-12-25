@@ -166,6 +166,7 @@ describe("conversations store", () => {
         creatures: [{ name: "root" }],
         last_active: 123,
         waiting: ["root"],
+        parts_away: ["quarry"],
         asks: [{ creature: "root", id: "q1", tool: "bash", subagent: "", text: "ls" }],
       },
     ])
@@ -183,6 +184,7 @@ describe("conversations store", () => {
         status: "completed",
         is_live: false,
         waiting: ["root"],
+        parts_away: ["quarry"],
         asks: [expect.objectContaining({ creature: "root", tool: "bash", text: "ls" })],
       }),
     ])
