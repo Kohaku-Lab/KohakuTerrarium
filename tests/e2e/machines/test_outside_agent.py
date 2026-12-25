@@ -4,7 +4,7 @@ The host and two workers are real ``kt`` processes with homes of their own. The 
 keeps its conversations in files of its machine, as Claude Code and others do. After its
 session was stopped it goes on with its conversation. Resumed on the other machine, where
 that is not, it begins a new one and the chat says so; a resume in which nobody spoke
-changes nothing.
+changes nothing. With both machines away the host goes on with it as the user's own.
 """
 
 from contextlib import ExitStack
@@ -44,6 +44,16 @@ class Program(ScriptedExternalCreature):
         self.name = state["conversation"]
 """
 
+TOOL = """
+from kohakuterrarium import tool
+
+
+@tool
+def measure() -> str:
+    \"\"\"Measure the plants.\"\"\"
+    return "12 cm"
+"""
+
 
 def _machine(home) -> Kt:
     kt = Kt(home, ["Never asked."])
@@ -67,15 +77,19 @@ def test_a_program_goes_on_with_its_conversation_where_that_is(tmp_path):
     folder = tmp_path / "far"
     folder.mkdir()
     (folder / "config.yaml").write_text(
-        "name: far\nsystem_prompt: You help.\nllm_profile: fakeh/h-1\n",
+        "name: far\nsystem_prompt: You help.\nllm_profile: fakeh/h-1\n"
+        "tools:\n  - {name: measure, type: custom, module: ./measure.py, "
+        "function: measure}\n",
         encoding="utf-8",
     )
+    (folder / "measure.py").write_text(TOOL, encoding="utf-8")
     door = f"127.0.0.1:{free_port()}"
     lab = ("--mode", "lab-host", "--lab-token", TOKEN, "--lab-bind", door)
     with host.serve("--dev", *lab) as server, ExitStack() as running:
+        clients = []
         for name, kt in machines.items():
             address = ("--host", f"ws://{door}", "--token", TOKEN, "--name", name)
-            running.enter_context(kt.start("lab-client", *address))
+            clients.append(running.enter_context(kt.start("lab-client", *address)))
         wait_until_sync(
             lambda: len(server.get("/api/lab/status")["clients"]) == len(machines),
             what="the machines",
@@ -96,9 +110,9 @@ def test_a_program_goes_on_with_its_conversation_where_that_is(tmp_path):
             server.post(f"{creature}/input", body)
             wait_until_sync(lambda: any(text in one for one in shown()), what=text)
 
-        def resume_on(name: str) -> None:
+        def resume_on(name: str, work=None) -> None:
             server.http.delete(f"/api/sessions/active/{session}").raise_for_status()
-            place = {"on_node": name, "pwd_override": str(machines[name].work)}
+            place = {"on_node": name, "pwd_override": str(work or machines[name].work)}
             server.post(f"/api/sessions/{session}/resume", place)
 
         server.post(f"{creature}/input", {"content": "one", "event_id": "one"})
@@ -119,3 +133,13 @@ def test_a_program_goes_on_with_its_conversation_where_that_is(tmp_path):
         resume_on("shelf")
         say("five")
         assert shown()[5:] == ["heard four, five"]
+
+        for client in clients:
+            client.kill()
+        wait_until_sync(
+            lambda: not server.get("/api/lab/status")["clients"],
+            what="both machines to be away",
+        )
+        resume_on("_host", host.work)
+        [far] = server.get(f"/api/sessions/active/{session}/creatures")
+        assert not [one for one in far["standing"] if one.get("parts")]
