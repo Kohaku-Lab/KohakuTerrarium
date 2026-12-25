@@ -490,6 +490,8 @@ export function useComposerSend({
     attachments,
     composerEl,
     processing,
+    /** Whether a message is on its way out. */
+    sending: submitInFlight,
     placeholder,
     viewing,
     named,

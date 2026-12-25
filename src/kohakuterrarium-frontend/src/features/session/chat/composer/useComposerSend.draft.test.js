@@ -68,6 +68,7 @@ it.each([
 })
 
 it("ends the step of a guide with what the user writes here, not with what came from another page", async () => {
+  chat._ws = { readyState: WebSocket.OPEN, close() {} }
   vi.spyOn(chat, "send").mockResolvedValue(undefined)
   await open("one", "root")
   point([
@@ -76,6 +77,7 @@ it("ends the step of a guide with what the user writes here, not with what came 
   ])
   text.value = "from the start page"
   await composer.send({ handed: true })
+  expect(chat.send).toHaveBeenCalledTimes(1)
   expect(step.value.text).toBe("write")
   text.value = "from here"
   await composer.send()
