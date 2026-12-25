@@ -274,7 +274,13 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
         await asyncio.sleep(0.05)
     told = await ask("attach.read_line", **read)
     assert (told["code"], "from the user" in told["text"]) == (0, True)
-    assert await ask("attach.stop_line", **{**line, "line_id": "another"}) is False
+    # The stop may arrive before its line, which is not started then.
+    line["line_id"] = "another"
+    assert await ask("attach.stop_line", **line) is False
+    await ask("attach.run_line", **line, line="mkdir started")
+    told = await ask("attach.read_line", **line, after=0)
+    assert (told["running"], told["stopped"]) == (False, True)
+    assert not (root / "work" / "started").exists()
 
     # What it leaves open.
     left_open = await ask("audit.look")

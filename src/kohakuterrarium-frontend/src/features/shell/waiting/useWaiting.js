@@ -2,7 +2,14 @@ import { ElMessage } from "element-plus"
 import { computed, effectScope, reactive, ref, shallowRef, watch } from "vue"
 
 import { creatureNameFor, tabKeyFor } from "@/features/session/model/creatureKeys"
-import { driveKey, isPatient, waiterKey, waitingItems } from "@/features/shell/waiting/model"
+import {
+  askedId,
+  driveKey,
+  isPatient,
+  openCount,
+  waiterKey,
+  waitingItems,
+} from "@/features/shell/waiting/model"
 import {
   askingTargets,
   followedScopes,
@@ -17,7 +24,9 @@ import { messageOf } from "@/features/symbionts/model/questions"
 import { useSymbiontsStore } from "@/features/symbionts/store/symbionts"
 import { sessionAPI } from "@/platform/api/api"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
+import { inSight } from "@/platform/device/pageInSight"
 import { useLocaleStore } from "@/platform/i18n/locale"
+import { setAppMode, useAppMode } from "@/features/shell/rail/useAppMode"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { translate } from "@/platform/i18n/i18n"
 import { lastingWatch } from "@/platform/reactivity/lastingWatch"
@@ -33,6 +42,7 @@ function create() {
   const { nameOf } = useSessionNames()
   const tabs = useTabsStore()
   const symbionts = useSymbiontsStore()
+  const { appMode } = useAppMode()
   const open = ref(false)
   const targets = shallowRef([])
   const finished = shallowRef({})
@@ -114,8 +124,12 @@ function create() {
   const items = computed(() => all.value.filter((item) => !isPatient(item)))
   // What holds up the session on the screen is asked there.
   const beside = ({ sessionId, scope }) =>
-    !tabs.showsSession(scope) && !tabs.showsSession(sessionId)
-  const elsewhere = computed(() => all.value.filter((item) => isPatient(item) || beside(item)))
+    appMode.value === "studio" || (!tabs.showsSession(scope) && !tabs.showsSession(sessionId))
+  const elsewhere = computed(() =>
+    all.value.filter((item) => !inSight.value || isPatient(item) || beside(item)),
+  )
+  const count = computed(() => openCount(elsewhere.value))
+  const held = computed(() => elsewhere.value.some((item) => !isPatient(item)))
   /** The user decided about the drive `id` here: no older list brings it back. */
   function decided(id) {
     settled.set(driveKey(id), Date.now() + FETCH_MS)
@@ -139,6 +153,12 @@ function create() {
   function sessionName(id) {
     if (id.startsWith("symbiont:")) return symbionts.byId(id.slice(9))?.name || ""
     return nameOf(id)
+  }
+
+  /** Who asks `item` and in which session; one name when both have the same. */
+  function whereAsked({ sessionId, who }) {
+    const session = sessionName(sessionId)
+    return session && session !== who ? `${session} · ${who}` : who
   }
 
   /** Answer `item`; false, and said so, when the session cannot be reached now. */
@@ -171,6 +191,7 @@ function create() {
   /** Show the conversation `item` waits in, a question of `ask` as a whole, at the thing `shown` of it. */
   async function show(item, shown = "") {
     open.value = false
+    setAppMode("terrarium")
     if (item.symbiont) {
       wantedQuestions[item.sessionId] = { id: item.key, show: shown }
       tabs.openTab({ kind: "symbiont", id: item.sessionId, name: item.who })
@@ -181,8 +202,8 @@ function create() {
       ? await conversations.openSurface(item.row, "chat")
       : item.scope || item.sessionId
     if (!target) return
-    const question = item.message ? item.key : item.asked?.id
-    if (/^q_/.test(question || "")) wantedQuestions[target] = { id: question, show: shown }
+    const question = questionId(item)
+    if (question) wantedQuestions[target] = { id: question, show: shown }
     if (!asleep) void tabs.openSurface(target, "chat")
     const chat = useChatStore(target)
     // A session opened just now names its conversations once it is loaded.
@@ -201,6 +222,53 @@ function create() {
     }
   }
 
+  /** Show the question `id` where it waits; false when it is not among those that wait. */
+  function showQuestion(id) {
+    const item = id && all.value.find((one) => askedId(one) === id)
+    return !!item && lead([item])
+  }
+
+  /** Show the only one of `asks`, else the list of all that waits; false without any. A drive is decided about in the list. */
+  function lead(asks = elsewhere.value) {
+    const [first, ...others] = asks
+    if (!first) return false
+    if (others.length || first.drive) {
+      setAppMode("terrarium")
+      tabs.openTab({ kind: "waiting", id: "waiting" })
+    } else void show(first)
+    return true
+  }
+
+  /** Show the question `id` as soon as the lists have it, or its session when they do not. */
+  function openQuestion(id, sessionId) {
+    const stop = watch(
+      () => all.value.some((one) => askedId(one) === id) || isOver(id, sessionId),
+      (ready) => {
+        if (!ready) return
+        if (!showQuestion(id)) openSession(sessionId)
+        queueMicrotask(() => stop())
+      },
+      { immediate: true },
+    )
+  }
+
+  function openSession(sessionId) {
+    if (sessionId.startsWith("symbiont:"))
+      tabs.openTab({ kind: "symbiont", id: sessionId, name: sessionName(sessionId) })
+    else void tabs.openSurface(sessionId, "chat")
+  }
+
+  /** Whether the question `id` of this session is known to wait no more. */
+  function isOver(id, sessionId) {
+    const known = sessionId.startsWith("symbiont:") ? symbionts.loaded : conversations.asked
+    // Of some sessions only one question is known, or that there is one.
+    const maybe = (one) =>
+      [one.sessionId, one.scope].includes(sessionId) &&
+      !one.message &&
+      (!askedId(one) || one.asked.count > 1)
+    return known && !all.value.some((one) => askedId(one) === id || maybe(one))
+  }
+
   const stops = [subscribeAttention(read), symbionts.watch()]
   const stop = () => stops.forEach((end) => end())
 
@@ -209,23 +277,32 @@ function create() {
     all,
     items,
     elsewhere,
+    count,
+    held,
     unsent,
     unsentCount,
     finished,
     sessionName,
+    whereAsked,
     answer,
     decided,
     decline,
     show,
+    showQuestion,
+    openQuestion,
+    lead,
+    isOver,
     stop,
   }
 }
 
 /**
- * What waits for the user in any session, shared by the pill, the sheet, the Lab and the
- * session: `items` those someone stands still for, `all` also the questions left open,
- * `elsewhere` is `all` without what holds up the session on the screen,
- * `unsent` the sessions with answers that KT does not have yet.
+ * What waits for the user in any session: the one source of the rail, the pill, the Lab, the
+ * title and icon of the page, the tray, the editor and the notifications. `items` are those
+ * someone stands still for, `all` also the questions left open. `elsewhere` is `all` without
+ * what holds up the session on the screen, while the user is at this window; `count` is the
+ * number of those, which each of them shows, and `held` that someone stands still for one.
+ * `unsent` are the sessions with answers that KT does not have yet.
  */
 export function useWaiting() {
   if (!shared) {

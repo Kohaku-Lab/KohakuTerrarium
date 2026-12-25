@@ -145,6 +145,9 @@ function stoppedDrives(row, settledAt) {
     .filter(({ key }) => row._receivedAt == null || row._receivedAt > settledAt(key))
 }
 
+/** The id of what `item` asks, the same on this page, in the server's list and in a notification; "" while it is not known. */
+export const askedId = (item) => (item.message ? item.key : item.asked?.id) || ""
+
 /** `items` by session, each `{id, items}`, in the order of its first item. */
 export function bySession(items) {
   const groups = new Map()

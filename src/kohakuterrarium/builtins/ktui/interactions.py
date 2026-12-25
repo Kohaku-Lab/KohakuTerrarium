@@ -88,6 +88,8 @@ class Interactions:
         self.shell = shell
         self.app = shell.app
         self.items: list[Pending] = []
+        # the one ktui came to this session for: it opens by itself
+        self.wanted = ""
         # the announced item; the one F2 opens
         self.current: Pending | None = None
         self._changed = 0.0
@@ -154,7 +156,8 @@ class Interactions:
             self._timers[pending.id] = loop.call_later(
                 event.timeout_s, self.supersede, pending.id, say("timed out")
             )
-        self.app.bell()
+        if not isinstance(router, LocalRouter):
+            self.shell.attention.asked(pending.title)
         first = self.current is None or (
             pending.waits and not self.current.waits and self._open is None
         )
@@ -163,6 +166,10 @@ class Interactions:
         else:
             self.redraw()
         self.shell.refresh()
+        if pending.id == self.wanted:
+            self.wanted = ""
+            self.shell.spawn(self._open_first(pending))
+            return
         at = self._answered_at
         if at is None or isinstance(router, LocalRouter) or self._open is not None:
             return
@@ -170,6 +177,10 @@ class Interactions:
             return
         if time.monotonic() - at < FOLLOWS_SECONDS:
             self._go_on()
+
+    async def _open_first(self, pending: Pending) -> None:
+        await self.shell.mounted.wait()
+        self.open(pending)
 
     def _follow_up(self, pending: Pending, spec: dict[str, Any]) -> None:
         """Remembers the version, and which one it takes the place of."""
@@ -462,10 +473,14 @@ class Interactions:
     # -- answering ------------------------------------------------------
 
     def open_current(self) -> None:
-        """F2: the announced item's dialog."""
+        """F2: the announced item's dialog; with none here, a drive that stopped or what
+        waits in other sessions."""
         if self._open is not None:
             return
-        if self.current is None:
+        elsewhere = self.shell.elsewhere
+        if self.current is None and (elsewhere.items or elsewhere.stopped()):
+            self.shell.spawn(elsewhere.choose())
+        elif self.current is None:
             self.app.notify(say("nothing is waiting for you"), "info")
         else:
             fresh = time.monotonic() - self._changed < SETTLE_SECONDS

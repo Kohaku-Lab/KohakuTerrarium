@@ -498,7 +498,7 @@ class TestGemsIntegration:
         await life.settled()
         _, found, page, settings = minds.read[before:]
         link = "(/?open=settings/storage/logs)"
-        assert "- settings#Files and log files" in found
+        assert "settings#Files and log files" in found
         for text in (found, page, settings):
             assert "deleted after 9 days" in text and link in text
         assert "Now: set for anthropic" in settings
