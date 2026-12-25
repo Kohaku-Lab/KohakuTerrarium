@@ -16,13 +16,15 @@
         </p>
 
         <div v-if="!machine.silent && !machine.returning && targets.length" class="min-w-0" :class="strip ? 'flex-1 basis-72 flex flex-wrap items-center gap-x-3 gap-y-1' : 'w-full flex flex-wrap items-center justify-center gap-x-4 gap-y-2'">
-          <div class="shrink-0 flex items-center gap-2">
-            <select v-if="targets.length > 1" v-model="target" class="h-8 max-w-40 px-2 rounded-lg border kt-v2-edge kt-v2-panel kt-text-body text-warm-700 dark:text-warm-200 focus:outline-none focus:border-iolite" :disabled="busy" :aria-label="t('machine.takeover.choose')" data-test="machine-target">
+          <div class="min-w-0 max-w-full flex items-center gap-2">
+            <select v-if="targets.length > 1" v-model="target" class="shrink-0 h-8 max-w-40 px-2 rounded-lg border kt-v2-edge kt-v2-panel kt-text-body text-warm-700 dark:text-warm-200 focus:outline-none focus:border-iolite" :disabled="busy" :aria-label="t('machine.takeover.choose')" data-test="machine-target">
               <option v-for="nodeId in targets" :key="nodeId" :value="nodeId">{{ nodeId }}</option>
             </select>
-            <button type="button" class="h-8 px-3 rounded-lg kt-text-body whitespace-nowrap bg-iolite text-white enabled:hover:bg-iolite-shadow flex items-center gap-1.5" :disabled="busy" data-test="machine-resume" @click="resume"><span :class="busy ? 'i-carbon-renew animate-spin' : 'i-carbon-play'" />{{ busy ? resumeLabel(t, sessionName) : t("machine.takeover.resumeOn", { machine: target }) }}</button>
+            <button type="button" class="min-w-0 h-8 px-3 rounded-lg kt-text-body whitespace-nowrap bg-iolite text-white enabled:hover:bg-iolite-shadow flex items-center gap-1.5" :disabled="busy" data-test="machine-resume" @click="resume">
+              <span class="shrink-0" :class="busy ? 'i-carbon-renew animate-spin' : 'i-carbon-play'" /><span class="min-w-0 truncate" :title="target">{{ busy ? resumeLabel(t, sessionName) : t("machine.takeover.resumeOn", { machine: target }) }}</span>
+            </button>
           </div>
-          <p class="m-0 kt-text-caption leading-[1.125rem] text-warm-500" :class="strip ? 'min-w-0 flex-1 basis-44' : 'max-w-72 text-center sm:text-left'" data-test="machine-on-return">{{ onReturn(machine) }}</p>
+          <p class="m-0 kt-text-caption leading-[1.125rem] text-warm-500" :class="strip ? 'min-w-0 flex-1 basis-64' : 'max-w-72 text-center sm:text-left'" data-test="machine-on-return">{{ onReturn(machine) }}</p>
         </div>
 
         <WaitingMessages v-if="!strip && sessionId" :session-id="sessionId" />

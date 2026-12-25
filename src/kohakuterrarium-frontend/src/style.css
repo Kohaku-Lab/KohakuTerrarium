@@ -65,6 +65,21 @@
     -apple-system, sans-serif;
 }
 
+/* These letters have no slanted form; a browser only bends them. */
+:root:is(:lang(zh), :lang(ja), :lang(ko)) .italic {
+  font-style: normal;
+}
+
+/* What says that something loads is shown after a moment, so that a quick answer comes without it. */
+.kt-late {
+  animation: kt-late 0.2s 0.4s both;
+}
+@keyframes kt-late {
+  from {
+    opacity: 0;
+  }
+}
+
 /*
  * Light-mode muted greys at readable contrast (the stones are too pale on stone surfaces).
  * Same specificity as the utilities and loaded after them, so hover, group and dark
@@ -666,6 +681,10 @@ body {
 /* The bar of a touch page already names the section. */
 .kt-touch-page .kt-section-title {
   display: none;
+}
+/* There its hint comes before its controls. */
+.kt-touch-page .kt-section-title ~ p {
+  order: -1;
 }
 /* A plain button of Element Plus in Settings stands on the ground of the page's own. */
 [data-settings-layout]

@@ -1,5 +1,5 @@
 <template>
-  <svg :width="width" :height="height" :viewBox="`0 0 ${width} ${height}`" preserveAspectRatio="none" class="overflow-visible">
+  <svg :width="width" :height="height" :viewBox="`0 0 ${width} ${height}`" preserveAspectRatio="none" class="overflow-visible max-w-full">
     <!-- Filled area + stroke. Same iolite-with-low-opacity rhythm as
          the trace-tab histogram bars in the design language. -->
     <path v-if="path.area" :d="path.area" :fill="fillColor" :fill-opacity="fillOpacity" />
