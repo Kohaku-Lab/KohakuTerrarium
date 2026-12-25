@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any
 
 from kohakutui.ui import Card, Code, Component, Diff, Markdown, Picker, Prompt, Text
 
+from kohakuterrarium.builtins.ktui.asked.answer import told
 from kohakuterrarium.builtins.ktui.asked.lines import (
     is_patch,
     files_of,
@@ -18,12 +19,7 @@ from kohakuterrarium.builtins.ktui.asked.lines import (
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.tool_bodies import image_cell, link_of, media_path
 from kohakuterrarium.builtins.ktui.words import many, say
-from kohakuterrarium.modules.output.questions.model import (
-    NO,
-    YES,
-    ran_lines,
-    without_orders,
-)
+from kohakuterrarium.modules.output.questions.model import NO, YES, ran_lines
 from kohakuterrarium.skills.user_slash import typed_line
 from kohakuterrarium.studio.sessions.questions import since_asked_in
 from kohakuterrarium.utils.logging import get_logger
@@ -55,10 +51,6 @@ _MARKS = re.compile(r"\*\*(.+?)\*\*|`([^`\n]+)`")
 _ANSWER = re.compile(
     r'\[answer to q_[0-9a-f]{6} "(?P<title>[^\n]*?)"(?: from (?P<by>[^\n\]]*))?\] '
 )
-
-
-# What was pressed stands first in an answer, on a line of its own.
-_PRESSED = re.compile(r'(?:(yes)|(no, or not now)|picked "([^\n]*)")(?=\n|$)')
 
 
 @dataclass
@@ -206,7 +198,8 @@ def dialog(
             {"id": one, "label": f"{number} {label}"}
             for number, (one, label) in enumerate(offered, 1)
         ]
-        return Card(dock="input", title=title, actions=actions, default=first)
+        words = {"words": True, "esc": say("later")}
+        return Card(dock="input", title=title, actions=actions, default=first, **words)
     items = [
         {"label": label, "value": one, "current": one == first}
         for one, label in offered
@@ -266,12 +259,7 @@ def shown_message(text: str) -> str:
     if found is None:
         return typed_line(text)
     by = f" ({found['by']})" if found["by"] else ""
-    answer = without_orders(text[found.end() :])
-    if pressed := _PRESSED.match(answer):
-        yes, no, picked = pressed.groups()
-        word = (yes and say("yes")) or (no and say("not now")) or picked
-        answer = word + answer[pressed.end() :]
-    return f"{found['title']}{by}\n→ {answer}"
+    return f"{found['title']}{by}\n→ {told(text[found.end():])}"
 
 
 async def since_asked(

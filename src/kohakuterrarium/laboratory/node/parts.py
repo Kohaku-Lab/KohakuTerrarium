@@ -3,7 +3,6 @@
 from typing import Any
 
 from kohakuterrarium.laboratory.adapters import (
-    AskAgainLink,
     StudioDeployAdapter,
     StudioSettingsAdapter,
     TeamNotesLink,
@@ -52,7 +51,6 @@ class NodeParts:
         files = TerrariumFilesAdapter(engine, link)
         StudioDeployAdapter(engine, link, files_adapter=files)
         StudioSettingsAdapter(engine, link)
-        AskAgainLink(engine, link)
 
     def keep_on(self, shelf: MessageShelf) -> None:
         """Keep messages that wait on disk, and go on with those of before."""
