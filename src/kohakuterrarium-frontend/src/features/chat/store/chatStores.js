@@ -14,5 +14,5 @@ export const chatStoreOf = (scope) => use.value?.(scope) ?? null
 
 /** `useChatStore`, loaded where it is not there yet. */
 export async function loadChatStores() {
-  return use.value ?? (await import("@/features/chat/store/chat")).useChatStore
+  return (use.value ??= (await import("@/features/chat/store/chat")).useChatStore)
 }

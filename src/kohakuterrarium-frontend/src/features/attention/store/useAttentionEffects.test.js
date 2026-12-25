@@ -59,7 +59,11 @@ import {
   publishAttention,
 } from "@/features/attention/store/attention"
 
+import { loadChatStores } from "@/features/chat/store/chatStores"
+
 import { useAttentionEffects } from "./useAttentionEffects"
+
+await loadChatStores()
 
 function mountEffects() {
   return mount(
