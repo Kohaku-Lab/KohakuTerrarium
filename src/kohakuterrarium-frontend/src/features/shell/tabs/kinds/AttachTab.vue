@@ -45,6 +45,7 @@ import { useInstancesStore } from "@/features/shell/store/instances"
 import { useSessionTitle } from "@/features/shell/store/useSessionTitle"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { sessionAPI } from "@/platform/api/api"
+import { useAuthStore } from "@/platform/hosts/auth"
 import { useI18n } from "@/platform/i18n/i18n"
 import { lazyView } from "@/platform/pageVersion/lazyView"
 import { createChangePoller, sessionKind } from "@/platform/ws/serverChanges/poller"
@@ -146,6 +147,7 @@ async function loadInstance() {
   const id = target.value
   if (!id || disposed) return
   loading.value = true
+  const asked = getRuntimeScope()
   try {
     const loaded = await instances.fetchOne(id)
     if (disposed) return
@@ -160,7 +162,7 @@ async function loadInstance() {
       return
     }
     unsaved.value = null
-    thereWith = getRuntimeScope()
+    foundWith(asked)
     if (loaded.id !== id && !_matchesInstance(loaded, id)) {
       followJoined(props.tab, loadedInstance.value, loaded)
       return
@@ -198,23 +200,39 @@ async function showAsKnownLast(id) {
   chat.initForInstance(known, { initialTab: props.tab.initialTab || null })
 }
 
+/** Remember the login that found the session, unless another one came while it was `asked`. */
+function foundWith(asked) {
+  if (asked === getRuntimeScope()) thereWith = asked
+}
+
+/** Whether something is saved under `name`; null when the server does not tell. */
+async function isSaved(name) {
+  const asked = getRuntimeScope()
+  try {
+    await sessionAPI.describeDeletion(name)
+    foundWith(asked)
+    return true
+  } catch (err) {
+    return err?.response?.status === 404 ? false : null
+  }
+}
+
 /** Ask whether anything is saved of a session that does not run; one deleted elsewhere takes its tab along. */
 async function lookForSaved() {
   const name = props.tab.saved_name || sessionName.value
   const called = title.value || props.tab.config_name
-  let nothing = null
-  try {
-    await sessionAPI.describeDeletion(name)
-    nothing = false
-    thereWith = getRuntimeScope()
-  } catch (err) {
-    // Another failure tells nothing.
-    if (err?.response?.status === 404) nothing = true
+  let saved = await isSaved(name)
+  if (saved === false) {
+    // A server that knows this login no more says the same.
+    await useAuthStore().check()
+    const same = !thereWith || thereWith === getRuntimeScope()
+    saved = same ? await isSaved(name) : null
   }
+  const nothing = saved === null ? null : !saved
   if (disposed || !gone.value) return
   unsaved.value = nothing
   const wasHere = thereWith === getRuntimeScope() && !removed.value
-  if (nothing && wasHere && forgetSaved([name])) ElMessage.info(t("sessions.deletedNamed", { name: called }))
+  if (nothing && wasHere && (await forgetSaved([name]))) ElMessage.info(t("sessions.deletedNamed", { name: called }))
 }
 useServerChanged(["saved_sessions"], () => gone.value && !machine.value && !loading.value && lookForSaved())
 

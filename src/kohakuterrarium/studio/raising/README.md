@@ -32,6 +32,9 @@ raising/
   leaves when it names another place or installs something (`keeper/within.py`). The gate
   asks `keeper/ordered.py` through `builtins/plugins/permgate/ordered.py`. In a folder the
   user picked, both ask.
+- The timers and schedules of the trial wake nobody: its session has `clock_rests`
+  (`core/trigger_manager.py`). `look` tells when each is due, and `wake` sends what one sends
+  then. A conversation that has ended is a session like any other.
 - `work_in` of the keeper is what the folder button of the page does. The keeper asks which
   folder first (`ask` with `folder`); the tool itself asks nothing more.
 - `try_creature` runs in the trial of the user and leaves it alone while it answers them.
