@@ -7,6 +7,7 @@ starts again, since a panel of the user may show it.
 """
 
 import asyncio
+from dataclasses import replace
 from functools import partial
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
@@ -28,6 +29,7 @@ from kohakuterrarium.modules.plugin.base import (
     PluginContext,
     ToolVisibility,
 )
+from kohakuterrarium.modules.sandbox.services import FolderLimits, ProgramPolicy
 from kohakuterrarium.modules.tool.base import BaseTool
 from kohakuterrarium.session.store.records.plugin_state import NOT_IN_FORKS
 from kohakuterrarium.terrarium.creature.host_resources import host_resources_allowed
@@ -110,7 +112,7 @@ class ComputerPlugin(BasePlugin):
     def _steps(self) -> frozenset[str]:
         return steps_of(self.known(), self.places())
 
-    def session(self, place: str = "") -> "ComputerSession":
+    def session(self, place: str = "", programs: Any = None) -> "ComputerSession":
         places = self.places()
         if not places:
             raise PlaceUnavailableError(
@@ -124,11 +126,15 @@ class ComputerPlugin(BasePlugin):
         key = (place, self._desk_key())
         session = self._sessions.get(key)
         if session is None:
-            session = open_session(self.known()[place], self._desk())
+            session = open_session(self.known()[place], self._desk(programs))
             session.round = self._answers
             self._sessions[key] = session
-        elif not session.running:
-            session.desk = self._desk()
+        else:
+            desk = self._desk(programs)
+            session.limits = desk.limits
+            if not session.running:
+                desk = replace(desk, limits=session.desk.limits)
+                session.desk = desk
         self._follow()
         return session
 
@@ -248,16 +254,29 @@ class ComputerPlugin(BasePlugin):
         """The name the creature's records have, which no rename changes."""
         return self._context.agent_name if self._context is not None else ""
 
-    def _desk(self) -> Desk:
+    def _rules(self) -> Any:
+        """The sandbox of the creature, which holds the programs that it starts."""
+        agent = self._context.host_agent if self._context else None
+        plugins = getattr(agent, "plugins", None)
+        collect = getattr(plugins, "collect_runtime_services", None)
+        return collect(None).get("subprocess_runner") if callable(collect) else None
+
+    def _desk(self, programs: Any = None) -> Desk:
         settings = load_settings()
         folder = self._context.creature.working_dir if self._context else None
+        folder = folder if settings.project_folder else None
+        programs = programs or self._rules()
+        if not isinstance(programs, ProgramPolicy):
+            programs = None
         return Desk(
             session=self._session_id(),
             creature=self._context.creature.called if self._context else "",
-            folder=folder if settings.project_folder else None,
+            folder=folder,
             network=settings.network,
             key=self._desk_key(),
             browser=partial(browser_of, self._context) if self._context else None,
+            limits=programs.limits_for(folder) if programs else FolderLimits(),
+            programs=programs,
         )
 
     async def _stop(self) -> None:

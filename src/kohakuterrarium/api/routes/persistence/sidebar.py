@@ -42,7 +42,9 @@ async def read_sidebar(
     """
     user_id = user.id if user is not None else None
     with one_look():
-        opened = (await refreshed_open_list(service, folders, user_id)).since("")
+        opened = (
+            await refreshed_open_list(service, folders, user_id, app=request.app)
+        ).since("")
         live = projects.live_locations(opened["rows"])
         listed = await run_in_persistence_executor(_projects, folders, user_id, live)
         latest = await saved_rows(

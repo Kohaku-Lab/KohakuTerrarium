@@ -29,7 +29,7 @@ Text you paste stays text, however long it is.
 | A picture (PNG, JPEG, GIF, WebP) | The picture, its name and place. One over 5 MB is made smaller first. Other kinds are turned into JPEG when the browser can draw them, and are named with their place otherwise. |
 | A picture, to a model that sees none | Its name and place. When you change to a model that sees pictures, that one gets the picture. |
 | A text, a table, code | The whole text up to 96 KB or 2,000 lines; of a longer one the beginning, and the creature reads on. |
-| A PDF of up to 20 pages | Its pages |
+| A PDF of up to 20 pages | The text of its pages, with the rows and columns of tables kept, and a picture of each page for a model that sees pictures |
 | A longer PDF | Its name, place and number of pages; the creature reads the pages it needs. |
 | A sound, to a model that hears | The sound: up to 20 minutes, and the creature plays on from there with `read` |
 | A sound, to any other model | Its length, loudness (LUFS) and true peak, measured on your computer, with its name and place |
@@ -81,6 +81,8 @@ message with its files in the box.
   another machine and an export, and can be saved from the message in the chat.
 - Deleting the session leaves them unless you tick the box for its pictures and videos.
 - A message you take back before its turn takes its files along.
-- A creature may change the kept file. The conversation still says what you gave.
+- The creature works on its own copy, in `given_copies` beside them, and may change it. The file in
+  the chat stays what you gave.
+- A fork of the session goes on with the same copy, as long as it is there.
 - Files saved in the creature's folder, and files given by path in ktui, belong to you: KT never
   deletes them.

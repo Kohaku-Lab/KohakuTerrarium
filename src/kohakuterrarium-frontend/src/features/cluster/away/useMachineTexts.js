@@ -26,6 +26,7 @@ export function useMachineTexts() {
 
   /** The whole sentence: "desk is away since 14:02." */
   function awaySentence(machine) {
+    if (machine.returning && machine.nodeId === "_host") return t("lab.history.status.comingHint")
     if (machine.returning) return t("machine.returning", { machine: machine.nodeId })
     if (!machine.since) return t("machine.away", { machine: machine.nodeId })
     return t("machine.awaySince", { machine: machine.nodeId, time: time(machine) })

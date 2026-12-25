@@ -9,7 +9,7 @@ from copy import deepcopy
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from kohakuterrarium.core.given.files import PICTURES, keep_given
+from kohakuterrarium.core.given.files import PICTURES, keep_given, own_copy
 from kohakuterrarium.core.given.part import READ_BYTES, is_picture, smaller_picture
 from kohakuterrarium.core.given.played.parts import described, filled, lacks
 from kohakuterrarium.core.given.played.recording import NotPlayable, may_be_played
@@ -17,7 +17,6 @@ from kohakuterrarium.core.given.shelf import called, inline_bytes, keep_file
 from kohakuterrarium.core.given.unseen import picture_place, picture_text
 from kohakuterrarium.core.pointing import is_pointing, pointing_text
 from kohakuterrarium.errors import ArtifactDeletedError
-from kohakuterrarium.llm.media.reference import session_media_path
 from kohakuterrarium.llm.message import (
     FilePart,
     ImagePart,
@@ -106,16 +105,20 @@ class GivenFiles:
         self._controller = controller
         self._shelf: _Shelf | None = None
         self._allowed: set[str] = set()
-        # Where each given picture is, by its address.
-        self._pictures: dict[str, str] = {}
+        # Where each given picture is, by its address and the place told before.
+        self._pictures: dict[tuple[str, str | None], str] = {}
 
     async def settle(self, messages: Iterable[Message]) -> None:
-        """Keep with each file part what the model gets of it from now on."""
+        """Keep with each file and given picture what the model gets of it from now on."""
         for message in messages:
             if isinstance(message.content, list):
                 for part in message.content:
                     if isinstance(part, FilePart):
                         await self.shown(part)
+                    elif isinstance(part, ImagePart) and _is_given_picture(
+                        part.url or ""
+                    ):
+                        part.place = await self._find(part) or None
 
     async def resolved(self, messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """``messages`` with what the model gets in the place of each file part, and the
@@ -172,14 +175,19 @@ class GivenFiles:
         """The name and place of a given picture; nothing for any other."""
         if not _is_given_picture(part.url):
             return []
-        if (place := self._pictures.get(part.url)) is None:
-            store = self._controller.session_store
-            place = await asyncio.to_thread(picture_place, part, store)
-            self._pictures[part.url] = place
-        if not place:
+        if not (place := await self._find(part)):
             return []
         self._allow(place)
         return [_text(picture_text(part, place))]
+
+    async def _find(self, part: ImagePart) -> str:
+        """The place told for a picture, as long as it is there; else where it is now."""
+        key = (part.url, part.place)
+        if (place := self._pictures.get(key)) is None:
+            store = self._controller.session_store
+            place = await asyncio.to_thread(picture_place, part, store)
+            self._pictures[key] = place
+        return place
 
     def named(self, part: FilePart) -> str:
         """A file by its name and place, for a harness that opens it itself (blocking)."""
@@ -223,7 +231,7 @@ class GivenFiles:
         """The path of a file on this machine (blocking)."""
         store = self._controller.session_store
         if part.path and store is not None and part.path.startswith(_LOCAL_ADDRESSES):
-            return str(session_media_path(part.path, session_path=Path(store.path)))
+            return str(own_copy(part.path, Path(store.path), unchanged=True))
         if part.path:
             return part.path
         if (raw := inline_bytes(part)) is None:
@@ -274,6 +282,7 @@ class GivenFiles:
         for part in parts:
             if part["type"] == "image_url":
                 out += await self._placed(content_part_from_dict(part))
+                part = _without_place(part)
             if part["type"] != "text":
                 out.append(part)
                 continue
@@ -298,6 +307,14 @@ class GivenFiles:
             index, instead = next(left)
             placed += [] if index in named else instead
         return placed
+
+
+def _without_place(part: dict[str, Any]) -> dict[str, Any]:
+    """A picture as the model gets it; its place is told in words."""
+    if not (part.get("meta") or {}).get("place"):
+        return part
+    meta = {key: said for key, said in part["meta"].items() if key != "place"}
+    return {**part, "meta": meta}
 
 
 def _is_given_picture(address: str) -> bool:

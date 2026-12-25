@@ -133,6 +133,18 @@ class MirrorTool(BaseTool):
 函式以同名關鍵字參數宣告：
 `@kt.tool(url_arguments=["url"])`。
 
+其他取決於參數的情形，由 `touches` 對每次呼叫說明：
+
+```python
+class ReportTool(BaseTool):
+    def touches(self, args, context=None):
+        yield "read", args["template"]           # 或 "write"
+        yield "url", f"https://{args['site']}/"
+        yield "command", ["pandoc", args["template"]]
+```
+
+`"command"` 是工具不經 `subprocess_runner` 服務、直接在這台電腦上啟動的程式；`"program"` 是在容器裡或另一台電腦上啟動的程式。經由 `subprocess_runner` 啟動的不用說明。工具沒說的，沒有規則管得到；什麼都沒宣告的工具，設定頁會列在 sandbox 的開關下方。
+
 ### 受限帳戶的使用
 
 啟用帳號的伺服器可以有[受限帳號](authentication.md)，其生物不能執行指令。來自套件的工具、
@@ -166,7 +178,7 @@ class ShowBoardTool(BaseTool):
 `media_policy = MediaPolicy(...)` (`kohakuterrarium.modules.tool.media_policy`)
 宣告三個獨立開關：
 
-- `persist` (預設 `True`)：內嵌的 `data:` 圖片和檔案內容會複製進工作階段的 artifact
+- `persist` (預設 `True`)：內嵌的 `data:` 圖片，以及聲音和影片的內容會複製進工作階段的 artifact
   store，並列在「已儲存的 artifacts」裡。`persist=False` 則什麼都不寫，part 原樣傳遞。
 - `pinned` (預設 `True`)：預覽常駐在工具區塊下方。`pinned=False` 則把預覽摺進
   區塊的展開內容裡。

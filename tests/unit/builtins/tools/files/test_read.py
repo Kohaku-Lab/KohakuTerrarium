@@ -141,6 +141,21 @@ class TestReadPdfPages:
         assert result.success is False
         assert "pdf_image_format" in result.error
 
+    async def test_a_row_of_a_table_is_one_line(self, tmp_path):
+        path = tmp_path / "table.pdf"
+        doc = pymupdf.open()
+        page = doc.new_page()
+        rows = [("Plant", "Height"), ("Fern", "12"), ("Moss", "3")]
+        for number, row in enumerate(rows):
+            for column, cell in enumerate(row):
+                page.insert_text((72 + 120 * column, 100 + 16 * number), cell)
+        doc.save(path)
+        doc.close()
+        result = await ReadTool().execute({"path": str(path)}, context=_ctx(tmp_path))
+        assert (
+            "| Plant | Height |\n| Fern | 12 |\n| Moss | 3 |" in result.output[0].text
+        )
+
 
 class TestReadDefaultLineGuard:
     async def test_huge_file_capped_at_default_lines_with_navigation(self, tmp_path):

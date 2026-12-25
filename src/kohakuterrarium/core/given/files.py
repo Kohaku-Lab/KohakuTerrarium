@@ -3,12 +3,13 @@
 import base64
 import re
 from collections.abc import Iterable
+from itertools import count
 from pathlib import Path, PurePosixPath
 from typing import Any
 
 from kohakuterrarium.core.event_inbox import EventInbox
 from kohakuterrarium.core.events import TriggerEvent
-from kohakuterrarium.core.given.shelf import FILES, keep_file
+from kohakuterrarium.core.given.shelf import FILES, keep_file, numbered
 from kohakuterrarium.core.pointing import is_pointing
 from kohakuterrarium.core.tools.output import (
     artifact_served_url,
@@ -16,9 +17,15 @@ from kohakuterrarium.core.tools.output import (
     materialize_image_part,
 )
 from kohakuterrarium.llm.media.played import VIDEO, kind_of
-from kohakuterrarium.llm.media.reference import artifact_reference
+from kohakuterrarium.llm.media.reference import (
+    artifact_reference,
+    session_media_path,
+)
 from kohakuterrarium.llm.message import FilePart, ImagePart, content_part_from_dict
-from kohakuterrarium.session.store.records.artifacts import DELETED_SUFFIX
+from kohakuterrarium.session.store.records.artifacts import (
+    DELETED_SUFFIX,
+    write_artifact_bytes,
+)
 from kohakuterrarium.session.store.records.mentions import mentioned
 from kohakuterrarium.utils.logging import get_logger
 
@@ -26,8 +33,44 @@ logger = get_logger(__name__)
 
 PICTURES = "given_images"
 FOLDERS = (PICTURES, FILES)
+# The copies a creature opens and may change; the given ones stay what they were.
+COPIES = "given_copies"
+_COPY_DIGITS = 16
 # What every client shows and every provider takes; anything else stays inline.
 _INLINE = re.compile(r"^data:image/(png|jpe?g|gif|webp);base64,", re.IGNORECASE)
+
+
+def _given_as(address: str) -> tuple[str, str, str] | None:
+    """The folder, digest and name of the given file at ``address``; None for others."""
+    reference = artifact_reference(address or "")
+    place = PurePosixPath(reference[1]).parts if reference else ()
+    return place if len(place) == 3 and place[0] in FOLDERS else None
+
+
+def own_copy(address: str, session_path: Path, *, unchanged: bool = False) -> Path:
+    """The creature's own copy of the given file at ``address`` (blocking).
+
+    It is in the session that has the given file, so a fork beside it opens the same.
+    With ``unchanged`` it is one that nobody has changed. A file that was not kept
+    here as a given one is its own copy. Raises as :func:`session_media_path` does.
+    """
+    path = session_media_path(address, session_path=session_path)
+    if path is None or (given := _given_as(address)) is None:
+        return path
+    _, digest, name = given
+    folder = f"{COPIES}/{digest[:_COPY_DIGITS]}"
+    artifacts = path.parents[2]
+    raw = None
+    for number in count(1):
+        called = f"{folder}/{numbered(name, number)}"
+        copy = artifacts / called
+        if copy.exists() and not unchanged:
+            return copy
+        raw = path.read_bytes() if raw is None else raw
+        if not copy.exists():
+            return write_artifact_bytes(artifacts, called, raw)
+        if copy.is_file() and copy.read_bytes() == raw:
+            return copy
 
 
 def _typed(item: Any) -> Any:
@@ -105,10 +148,8 @@ def _digests(content: Any) -> set[tuple[str, str]]:
     found = set()
     for part in map(_typed, content if isinstance(content, list) else ()):
         address = part.url if isinstance(part, ImagePart) else getattr(part, "path", "")
-        reference = artifact_reference(address or "")
-        place = PurePosixPath(reference[1]).parts if reference else ()
-        if len(place) == 3 and place[0] in FOLDERS:
-            found.add((place[0], place[1]))
+        if given := _given_as(address):
+            found.add(given[:2])
     return found
 
 

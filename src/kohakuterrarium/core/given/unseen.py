@@ -3,8 +3,8 @@
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.core.given.files import own_copy
 from kohakuterrarium.errors import KTError
-from kohakuterrarium.llm.media.reference import session_media_path
 from kohakuterrarium.llm.message import ImagePart, TextPart, content_part_from_dict
 from kohakuterrarium.llm.senses import Senses, senses_of
 
@@ -31,12 +31,17 @@ def agent_sees(agent: Any) -> bool:
 
 
 def picture_place(part: ImagePart, store: Any) -> str:
-    """The file of a picture on this machine; empty without one (blocking)."""
+    """The file of a picture that a creature may open; empty without one (blocking).
+
+    The place it was told before stays, also in a copy of the session.
+    """
+    if part.place and Path(part.place).is_file():
+        return part.place
     session = getattr(store, "path", None)
     if session is None:
         return ""
     try:
-        return str(session_media_path(part.url, session_path=Path(session)) or "")
+        return str(own_copy(part.url, Path(session)) or "")
     except (KTError, OSError, ValueError):
         return ""
 

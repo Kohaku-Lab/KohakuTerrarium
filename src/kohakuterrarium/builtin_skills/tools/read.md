@@ -7,16 +7,16 @@ tags: [file, io]
 
 # read
 
-Returns text with the number of each line and a tab before it, images, or per-page text
-plus rendered images for PDFs. A sound or video is played to you if you can take it;
-else you get its length, loudness and, of a video, pictures.
+Returns text with the number of each line and a tab before it, images, or text and an
+image of each page of a PDF. A sound or video is played to you if you can take it; else
+you get its length, loudness and pictures.
 
 ## Arguments
 
 | Arg | Type | Req | Description |
 | --- | --- | --- | --- |
 | path | string | yes | File to read |
-| offset | integer | no | First line to read, counted from 1; first page of a PDF; second a recording begins at |
+| offset | integer | no | First line (from 1), PDF page or second of a recording |
 | limit | integer | no | How many lines, pages or seconds |
 
 ## Behavior
@@ -25,8 +25,10 @@ else you get its length, loudness and, of a video, pictures.
   otherwise, and refuse again if the file changed since you read it.
 - One call gives 2000 lines or about 25,000 tokens; the end of the output says
   which `offset` goes on. Images may have 20MB.
-- PDFs over 20 pages require offset and limit; a long recording says where to go on.
-- A path that is not there gets the files of that name.
+- In the text of a PDF `|` separates the cells of a table; the page's picture
+  settles what is unclear.
+- PDFs over 20 pages need offset and limit.
+- A missing path gets the files of that name.
 - Binary files are rejected; open them with a library through `python`.
 
 ## Limits

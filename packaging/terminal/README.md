@@ -36,10 +36,11 @@ Afterwards `kt self-update` installs newer trees (and refreshes the launcher cop
 
 ## Releases
 
-`.github/workflows/release.yml` builds `kt-runtime-*` on each platform (job
-`build-terminal-runtime`) and uploads them with both installers to `manifests-<channel>`,
+`.github/workflows/release.yml` builds `kt-runtime-*` on each platform (jobs
+`build-terminal-runtime` and `build-macos-terminal-runtime`) and uploads them with both installers to `manifests-<channel>`,
 next to the channel manifest, overwriting the previous ones. Release trees include the
-`ktui` extra.
+`ktui` extra. The macOS files can come later than the others; until then a Mac installs the
+release before.
 
 ## Testing an installer locally
 

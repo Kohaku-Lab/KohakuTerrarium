@@ -33,7 +33,6 @@
 <script setup>
 import { computed } from "vue"
 
-import StoppedDrive from "@/features/drives/StoppedDrive.vue"
 import AnswersOut from "@/features/questions/AnswersOut.vue"
 import { provideQuestionHost } from "@/features/questions/questionHost"
 import { isAsked } from "@/features/questions/model"
@@ -48,6 +47,7 @@ import { questionId, useSinceAsked } from "@/features/shell/waiting/sinceAsked"
 import { useSettledTap } from "@/features/shell/waiting/useSettledTap"
 import { useWaiting } from "@/features/shell/waiting/useWaiting"
 import { useI18n } from "@/platform/i18n/i18n"
+import { lazyView } from "@/platform/pageVersion/lazyView"
 
 /**
  * Everything that is open for the user, by session, those someone stands still for first.
@@ -56,6 +56,8 @@ import { useI18n } from "@/platform/i18n/i18n"
  * when its work is in already or gone. Answers that are not sent yet stand first.
  */
 defineEmits(["answer", "read"])
+
+const StoppedDrive = lazyView(() => import("@/features/drives/StoppedDrive.vue"))
 
 const { t } = useI18n()
 const waiting = useWaiting()

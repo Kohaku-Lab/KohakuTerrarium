@@ -5,6 +5,7 @@ from typing import Any
 
 from kohakuterrarium.builtins.tools.media.image_inputs import (
     ImageInputError,
+    local_file,
     pearl_picture,
     size_of,
 )
@@ -118,6 +119,12 @@ class GrokImageGenTool(BaseTool):
 
     def refresh_runtime_options(self, options: dict[str, Any]) -> None:
         self.model = str(options.get("model") or DEFAULT_GROK_IMAGE_MODEL)
+
+    def touches(
+        self, args: dict[str, Any], context: ToolContext | None = None
+    ) -> list[tuple[str, Any]]:
+        path = local_file(args.get("image_url"))
+        return [("read", path)] if path else []
 
     async def _execute(
         self, args: dict[str, Any], context: ToolContext | None = None, **kwargs: Any

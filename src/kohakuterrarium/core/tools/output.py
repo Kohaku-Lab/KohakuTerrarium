@@ -350,9 +350,9 @@ def normalize_tool_output(
                 elided += 1
             parts.append(replacement)
         elif isinstance(part, FilePart):
-            has_media = has_media or _is_media_file_part(part)
-            # A file in words is read as it is; bytes are only of use on the disk.
-            if policy.persist and part.data_base64 is not None:
+            is_media = _is_media_file_part(part)
+            has_media = has_media or is_media
+            if is_media and policy.persist and part.data_base64 is not None:
                 part = materialize_file_part(part, artifact_store)
             parts.append(part)
         else:

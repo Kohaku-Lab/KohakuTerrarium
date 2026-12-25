@@ -144,11 +144,27 @@ class MirrorTool(BaseTool):
   each connection and refuse it when that returns a reason. The service
   is absent while no sandbox is enabled.
 
+What depends on the arguments in another way is said by `touches`, for each call:
+
+```python
+class ReportTool(BaseTool):
+    def touches(self, args, context=None):
+        yield "read", args["template"]           # or "write"
+        yield "url", f"https://{args['site']}/"
+        yield "command", ["pandoc", args["template"]]
+```
+
+`"command"` is a program the tool starts on this computer without the
+`subprocess_runner` service, `"program"` one it starts in a container or on another
+computer. A tool that starts programs through `subprocess_runner` need not name them. What a
+tool leaves out, no rule holds; the settings list tools that declare nothing below the
+switch of the sandbox.
+
 The declarations add to the sandbox's built-in name tables, which gate
 `web_fetch` and `web_search` by name. Any other tool that declares none
 of them is not gated on the network axis. A
 `@kt.tool` function takes the same names as keyword arguments:
-`@kt.tool(url_arguments=["url"])`.
+`@kt.tool(url_arguments=["url"])`, and `touches=` as a function of the arguments.
 
 ### Use by limited accounts
 
@@ -199,7 +215,7 @@ A tool that returns `ImagePart` / `FilePart` media declares a
 `MediaPolicy` (`kohakuterrarium.modules.tool.media_policy`) with three
 independent switches:
 
-- `persist` (default `True`): inline `data:` images and the bytes of files are copied into the
+- `persist` (default `True`): inline `data:` images and the bytes of sounds and videos are copied into the
   session's artifact store and listed under "Saved artifacts". With
   `persist=False`, nothing is written and the part travels through as-is.
 - `pinned` (default `True`): the preview stays visible under the tool

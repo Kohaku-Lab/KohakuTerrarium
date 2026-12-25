@@ -830,6 +830,20 @@ WORDS = {
         "{machine} 연결 끊김",
         "{machine} ist fort",
     ),
+    "comes back on {machine}": (
+        "正在 {machine} 上恢復",
+        "正在 {machine} 上恢复",
+        "{machine} で復元中",
+        "{machine}에서 되살리는 중",
+        "kommt auf {machine} zurück",
+    ),
+    "the server does not list its sessions": (
+        "伺服器沒有列出它的工作階段",
+        "服务器没有列出它的会话",
+        "サーバーからセッションの一覧を取得できません",
+        "서버에서 세션 목록을 받지 못했습니다",
+        "der Server zeigt seine Sitzungen nicht",
+    ),
     "as of {left}; {machine} is away": (
         "{left} 的狀態；{machine} 不在線",
         "{left} 的状态；{machine} 不在线",

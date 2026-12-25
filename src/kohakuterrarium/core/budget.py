@@ -114,10 +114,6 @@ class BudgetSet:
             for axis in self._axes()
         )
 
-    def is_crashed(self) -> bool:
-        """True once any axis reaches the crash limit."""
-        return any(axis.last_alarm is AlarmState.CRASH for axis in self._axes())
-
     def exhausted_axis(self) -> str:
         """Return the highest-severity exhausted axis name."""
         for state in (AlarmState.CRASH, AlarmState.HARD, AlarmState.SOFT):

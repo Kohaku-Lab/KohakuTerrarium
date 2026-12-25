@@ -33,6 +33,12 @@ def inline_bytes(part: FilePart) -> bytes | None:
     return None if part.content is None else part.content.encode("utf-8")
 
 
+def numbered(name: str, number: int) -> str:
+    """The name of the ``number``-th file that is called ``name``."""
+    suffix = Path(name).suffix
+    return name if number == 1 else f"{Path(name).stem} ({number}){suffix}"
+
+
 def keep_file(raw: bytes, name: str, shelf: Any) -> tuple[str, Path]:
     """Write a given file into ``shelf`` once; its name there and its path (blocking).
 
@@ -41,8 +47,7 @@ def keep_file(raw: bytes, name: str, shelf: Any) -> tuple[str, Path]:
     name = file_name(name)
     folder = f"{FILES}/{hashlib.sha256(raw).hexdigest()}"
     for number in count(1):
-        suffix = Path(name).suffix
-        called = name if number == 1 else f"{Path(name).stem} ({number}){suffix}"
+        called = numbered(name, number)
         path = shelf.artifacts_dir / folder / called
         if not path.exists():
             return f"{folder}/{called}", shelf.write_artifact(f"{folder}/{called}", raw)
@@ -56,4 +61,4 @@ def called(part: FilePart) -> str:
     return name if Path(name).suffix else f"{name}{ending(part.mime or '', '')}"
 
 
-__all__ = ["FILES", "called", "file_name", "inline_bytes", "keep_file"]
+__all__ = ["FILES", "called", "file_name", "inline_bytes", "keep_file", "numbered"]

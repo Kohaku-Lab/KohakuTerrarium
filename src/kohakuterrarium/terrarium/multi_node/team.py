@@ -1,4 +1,7 @@
-"""Keep the team notes of a graph the same on every machine that holds a part of it."""
+"""Keep what a team shares the same on every machine that holds a part of its graph.
+
+These are its notes and what the user always allows in the session.
+"""
 
 import asyncio
 from typing import TYPE_CHECKING, Any
@@ -20,7 +23,7 @@ ANSWER_SECONDS = 5.0
 
 
 class TeamSync:
-    """Reads the notes of every part, joins them, and gives each part what it lacks.
+    """Reads what every part has, joins it, and gives each part what it lacks.
 
     A machine that is away is asked again when it is back.
     """
@@ -70,12 +73,21 @@ class TeamSync:
             self._running.pop(graph_id, None)
 
     async def sync(self, graph_id: str) -> None:
-        """Read, join and hand out the notes of a graph once."""
+        """Read, join and hand out what a graph shares once."""
         members = [
             member
             for member in cluster_members_for(self._service, graph_id)
             if member[0] in self._service._remotes
         ]
+        await asyncio.gather(self._share_notes(members), self._share_approvals(members))
+
+    async def _share_approvals(self, members: list[tuple[str, str]]) -> None:
+        parts = await self._ask(members, "approvals.team_read", {})
+        told = list(parts.values())
+        behind = [one for one, part in parts.items() if any(part != p for p in told)]
+        await self._ask(behind, "approvals.team_join", {"parts": told})
+
+    async def _share_notes(self, members: list[tuple[str, str]]) -> None:
         answers = await self._ask(members, "memory.team_read", {})
         parts = {m: rows for m, rows in answers.items() if isinstance(rows, list)}
         board = TeamBoard()
@@ -105,7 +117,12 @@ class TeamSync:
         found = {}
         for member, answer in answers:
             if isinstance(answer, BaseException):
-                logger.info("team notes not shared", node=member[0], error=str(answer))
+                logger.info(
+                    "team not brought together",
+                    node=member[0],
+                    asked=name,
+                    error=str(answer),
+                )
             else:
                 found[member] = answer
         return found
