@@ -270,6 +270,10 @@ waits until nothing has come for 2 seconds, and longer while you are typing; a g
 collected for 10 seconds. The app shows that it is typing from the moment it starts
 to work; in a group only when somebody has spoken to it.
 
+In a place that is `mine` you see the answer while it is written. Discord shows a message that
+grows without ringing; the complete answer takes its place and rings. Telegram and QQ can do this
+in the private chat only. `--typing off` turns it off together with the sign that it is typing.
+
 What you write while KT is off is read when it starts. When the model is away, the bot
 says so once and answers as soon as it is back. Pictures it makes come with its
 answer, files up to 10 MB.
@@ -356,8 +360,6 @@ Places, who is heard and `kt gems chat` work as in Discord. What differs:
   many messages wait and why, and your Gems knows it. They go out in one message after the
   next message there, or as soon as it is switched on; what is older than ten minutes says
   when it was written.
-- In a private chat you see its answer while it is written. The switch for showing that it is
-  typing (`--typing off`) turns this off too.
 - In a group it hears only messages that mention it, unless the owner of the group lets it
   read all of them, at the same place on a phone.
 - What you write while KT is off is not kept by QQ: write it again.

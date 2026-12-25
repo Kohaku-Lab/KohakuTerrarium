@@ -22,6 +22,7 @@ from kohakuterrarium.studio.chat.texts import MORE_WAITS, NOT_ACCEPTED, language
 from kohakuterrarium.studio.chat.writing import Writing
 from kohakuterrarium.utils.file.entry_log import EntryLog
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.page_links import links_as_words
 
 logger = get_logger(__name__)
 
@@ -125,6 +126,8 @@ class Delivery:
                 await self._writing.show()
                 await self._look.wait()
                 continue
+            if self._over and not self._is_completed():
+                await self._end_writing()
             again: float | None = None
             try:
                 await self._send(entry)
@@ -215,6 +218,14 @@ class Delivery:
             self._writing = Writing(self._app, place)
         self._record.save()
 
+    def _is_completed(self) -> bool:
+        """Whether something that waits is the whole of the answer that is shown."""
+        shown = self._writing.text
+        return any(
+            not entry["user"] and links_as_words(entry["text"]).startswith(shown)
+            for entry in self.waiting()
+        )
+
     async def _end_writing(self) -> None:
         """Nothing completes the answer that is shown: it ends where it is."""
         writing, place = self._writing, self.place
@@ -222,7 +233,11 @@ class Delivery:
         if not writing.id:
             return
         message = Outgoing(
-            writing.text, last=place.heard, last_at=place.heard_at, draft=writing.id
+            writing.text,
+            quiet=True,
+            last=place.heard,
+            last_at=place.heard_at,
+            draft=writing.id,
         )
         try:
             key = f"{self._link.id}-{writing.id}"
