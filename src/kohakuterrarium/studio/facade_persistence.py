@@ -162,12 +162,15 @@ class _PersistenceNS:
         )
 
     def delete(self, name: str, *, artifacts: bool = False) -> "list[Path]":
-        """Delete a session; with ``artifacts`` its pictures, videos and files too."""
-        return list(_persistence_deletion.delete_saved(name, artifacts=artifacts).files)
+        """Delete a session and those that were joined into it; with ``artifacts`` their
+        pictures, videos and files too."""
+        done = _persistence_deletion.delete_row([name], artifacts=artifacts)
+        return [path for one in reversed(done) for path in one.files]
 
     def describe_deletion(self, name: str) -> dict[str, Any] | None:
-        """What files a session has, and whether another one may show them."""
-        return _persistence_deletion.describe_deletion(name)
+        """What files a session has, whether another one may show them, and what was
+        ``joined`` into it and goes too."""
+        return _persistence_deletion.describe_row([name])
 
     def history_index(self, path: Path) -> dict[str, Any]:
         return _persistence_history.history_index_payload(path)

@@ -2,6 +2,10 @@
 export default {
   en: {
     "sessionDelete.running": "It is running and is stopped first.",
+    "sessionDelete.joined": ({ n }) =>
+      n === 1
+        ? "The session that was joined into it goes too:"
+        : `The ${n} sessions that were joined into it go too:`,
     "sessionDelete.files": "Also delete its pictures, videos and other files ({n}, {size})",
     "sessionDelete.filesAway":
       "Also delete the pictures, videos and other files it may have on {machine}",
@@ -26,6 +30,7 @@ export default {
   },
   "zh-TW": {
     "sessionDelete.running": "它正在執行，會先停下來。",
+    "sessionDelete.joined": "併入它的 {n} 個工作階段也會一起刪除：",
     "sessionDelete.files": "一併刪除它的圖片、影片與其他檔案（{n} 個，{size}）",
     "sessionDelete.filesAway": "一併刪除它在 {machine} 上可能有的圖片、影片與其他檔案",
     "sessionDelete.filesAndDesks":
@@ -45,6 +50,7 @@ export default {
   },
   "zh-CN": {
     "sessionDelete.running": "它正在运行，会先停下来。",
+    "sessionDelete.joined": "并入它的 {n} 个会话也会一起删除：",
     "sessionDelete.files": "同时删除它的图片、视频和其他文件（{n} 个，{size}）",
     "sessionDelete.filesAway": "同时删除它在 {machine} 上可能有的图片、视频和其他文件",
     "sessionDelete.filesAndDesks":
@@ -63,6 +69,7 @@ export default {
   },
   ja: {
     "sessionDelete.running": "実行中のため、先に停止します。",
+    "sessionDelete.joined": "ここにまとめたセッション {n} 件も一緒に削除されます：",
     "sessionDelete.files": "画像、動画、その他のファイルも削除する（{n} 件、{size}）",
     "sessionDelete.filesAway": "{machine} にあるかもしれない画像、動画、その他のファイルも削除する",
     "sessionDelete.filesAndDesks":
@@ -85,6 +92,7 @@ export default {
   },
   ko: {
     "sessionDelete.running": "실행 중이므로 먼저 중지합니다.",
+    "sessionDelete.joined": "여기에 합친 세션 {n}개도 함께 삭제됩니다:",
     "sessionDelete.files": "이미지, 동영상 및 기타 파일도 삭제 ({n}개, {size})",
     "sessionDelete.filesAway": "{machine}에 있을 수 있는 이미지, 동영상 및 기타 파일도 삭제",
     "sessionDelete.filesAndDesks":
@@ -107,6 +115,10 @@ export default {
   },
   de: {
     "sessionDelete.running": "Sie läuft und wird zuerst beendet.",
+    "sessionDelete.joined": ({ n }) =>
+      n === 1
+        ? "Die Sitzung, die in ihr aufgegangen ist, wird mit gelöscht:"
+        : `Die ${n} Sitzungen, die in ihr aufgegangen sind, werden mit gelöscht:`,
     "sessionDelete.files": "Auch Bilder, Videos und andere Dateien löschen ({n}, {size})",
     "sessionDelete.filesAway":
       "Auch Bilder, Videos und andere Dateien löschen, die sie vielleicht auf {machine} hat",

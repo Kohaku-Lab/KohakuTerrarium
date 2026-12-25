@@ -446,10 +446,11 @@ pictures, videos and other files are deleted too, unless another saved session
 may show them; by default they stay. The copies on every machine that ran the
 session are deleted as well, with their files under the same rule: at once, or when
 the machine is back. A session that is just coming back to its machine is deleted all
-the same: its return ends first.
+the same: its return ends first. The sessions that were joined into it go with it;
+`joined` has their names.
 
 Response: `{"status": "deleted", "name", "files", "artifacts", "node",
-"node_waits"}`. `artifacts` is `none` (there were none), `kept` or `deleted`;
+"node_waits", "joined"}`. `artifacts` is `none` (there were none), `kept` or `deleted`;
 `node` names the machines with a copy, separated by commas (empty without one).
 With `node_waits` it names those that still have to delete theirs.
 
@@ -460,7 +461,7 @@ deleted as by `DELETE /api/sessions/{session_name}?team=true`; one that cannot b
 deleted does not stop the others. Of pictures that several of them show, none is kept
 for a session that is deleted with it.
 
-Response: `{"deleted": [names], "failed": [{"name", "error"}], "artifacts",
+Response: `{"deleted": [names], "joined": [names], "failed": [{"name", "error"}], "artifacts",
 "desks_left", "node", "node_waits"}`. `POST /api/sessions/deletion` with
 `{"names": [...]}` answers the question before it: the sums of what
 `GET /api/sessions/{session_name}/deletion` gives, where `files` and `bytes` count
@@ -470,7 +471,8 @@ only what goes and `shown_elsewhere` says that there are more files, which stay.
 
 What deleting a session concerns, for the question before it: `files` and `bytes`
 (its pictures, videos and other files), `shown_elsewhere` (another saved session
-may show them, so they stay), `pearls`, `node` (the machines with a copy) and
+may show them, so they stay), `pearls`, `joined` (the titles of the sessions that
+were joined into it and go too), `node` (the machines with a copy) and
 `node_away` (then `node` names only those that are away).
 
 ### `GET /api/sessions/left-files`

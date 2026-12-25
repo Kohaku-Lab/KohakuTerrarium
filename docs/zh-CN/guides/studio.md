@@ -357,7 +357,7 @@ await studio.sessions.stop(session.session_id)      # 正在运行的会话不�
 deleted_paths = studio.persistence.delete(name)
 ```
 
-加上 `artifacts=True` 时，图片、视频和其他文件也会删除，除非另一个已保存的会话可能还要显示它们；`describe_deletion(name)` 会告诉你有多少。
+并入它的会话会一起删除。加上 `artifacts=True` 时，图片、视频和其他文件也会删除，除非另一个已保存的会话可能还要显示它们；`describe_deletion(name)` 会告诉你有多少，`joined` 则是会一起删除的会话。
 
 <a id="挂载策略"></a>
 
