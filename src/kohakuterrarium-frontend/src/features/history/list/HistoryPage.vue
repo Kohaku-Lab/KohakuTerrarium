@@ -15,37 +15,35 @@
         <button type="button" :class="GHOST" data-test="history-import" @click="importFile()">
           <span class="i-carbon-document-import" /><span class="history-word">{{ t("history.openFile") }}</span>
         </button>
-        <button type="button" :class="[GHOST, choosing ? '!border-iolite !text-iolite' : '']" :aria-pressed="choosing" data-test="history-choose" @click="choosing = !choosing">
+        <button type="button" :class="[GHOST, choosing ? '!border-iolite !text-iolite' : '']" :aria-pressed="choosing" data-control="history.choose" data-test="history-choose" @click="choosing = !choosing">
           <span class="i-carbon-checkbox-checked" /><span class="history-word">{{ t("history.choose") }}</span>
         </button>
         <button type="button" :class="GHOST" :disabled="loading" :title="t('lab.history.refresh')" data-test="history-refresh" @click="fetchSessions(true)"><span class="i-carbon-renew" :class="loading ? 'animate-spin' : ''" /></button>
       </header>
 
       <div class="flex items-center gap-2 flex-wrap">
-        <div class="kt-v2-edge kt-v2-card !rounded-lg flex items-center gap-2 px-3 h-9 flex-1 min-w-56 focus-within:!border-iolite">
+        <div class="kt-v2-edge kt-v2-card !rounded-lg flex items-center gap-2 px-3 h-8 flex-1 min-w-40 focus-within:!border-iolite">
           <span class="i-carbon-search text-warm-400" />
           <input v-model="search" class="flex-1 min-w-0 bg-transparent border-none outline-none kt-text-body text-warm-800 dark:text-warm-100 placeholder:text-warm-500" :placeholder="t('history.search')" :title="t('sessions.searchPlaceholder')" data-test="history-search" data-control="history.search" @keydown.escape="search = ''" />
         </div>
-        <div class="kt-v2-edge flex rounded-lg border overflow-hidden kt-text-body" role="radiogroup" :aria-label="t('sessions.sortBy')">
-          <button v-for="o in sorts" :key="o.value" type="button" role="radio" :aria-checked="sort === o.value" class="h-8 px-3" :class="sort === o.value ? 'bg-iolite text-white' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-800'" :data-test="`history-sort-${o.value}`" @click="sort = o.value">{{ t(o.label) }}</button>
-        </div>
-        <el-select v-model="project" :placeholder="t('lab.history.allProjects')" size="small" placement="bottom-end" class="history-project !w-44" :aria-label="t('lab.history.project')" data-test="history-project">
+        <Segments v-model="sort" :options="sorts.map((one) => ({ id: one.value, label: t(one.label) }))" :label="t('sessions.sortBy')" test-id="history-sort" />
+        <el-select v-model="project" :placeholder="t('lab.history.allProjects')" size="small" placement="bottom-end" class="history-project !w-38" :aria-label="t('lab.history.project')" data-test="history-project">
           <el-option value="" :label="t('lab.history.allProjects')" />
           <el-option v-for="p in projectOptions" :key="p.id" :value="p.id" :label="p.name" />
           <el-option :value="NO_PROJECT" :label="t('lab.history.noProject')" />
         </el-select>
-        <el-select v-model="month" :placeholder="t('history.anyTime')" size="small" placement="bottom-end" class="history-project !w-36" :aria-label="t('history.month')" data-test="history-month">
+        <el-select v-model="month" :placeholder="t('history.anyTime')" size="small" placement="bottom-end" class="history-project !w-32" :aria-label="t('history.month')" data-test="history-month">
           <el-option value="" :label="t('history.anyTime')" />
           <el-option v-for="m in months" :key="m.value" :value="m.value" :label="m.label" />
         </el-select>
-        <el-select v-if="creatures.length > 1 || creature" v-model="creature" filterable :placeholder="t('history.anyCreature')" size="small" placement="bottom-end" class="history-project !w-40" :aria-label="t('history.creature')" data-test="history-creature">
+        <el-select v-if="creatures.length > 1 || creature" v-model="creature" filterable :placeholder="t('history.anyCreature')" size="small" placement="bottom-end" class="history-project !w-34" :aria-label="t('history.creature')" data-test="history-creature">
           <el-option value="" :label="t('history.anyCreature')" />
           <el-option v-for="c in creatures" :key="c.name" :value="c.name" :label="c.name" />
         </el-select>
         <button type="button" :class="[GHOST, grouped ? '!border-iolite !text-iolite' : '']" :aria-pressed="grouped" data-test="history-group" @click="grouped = !grouped">
           <span class="i-carbon-folders" /><span class="history-word">{{ t("lab.history.groupByProject") }}</span>
         </button>
-        <button v-if="!filtered && (away || showAway)" type="button" :class="[GHOST, showAway ? '!border-iolite !text-iolite' : '']" :aria-pressed="showAway" :title="t(showAway ? 'marks.stopShowing' : 'marks.show')" data-test="history-show-hidden" @click="showAway = !showAway">
+        <button v-if="!filtered && (away || showAway)" type="button" :class="[GHOST, showAway ? '!border-iolite !text-iolite' : '']" :aria-pressed="showAway" :title="t(showAway ? 'marks.stopShowing' : 'marks.show')" data-control="history.hidden" data-test="history-show-hidden" @click="showAway = !showAway">
           <span :class="showAway ? 'i-carbon-view' : 'i-carbon-view-off'" /><span v-if="!showAway" class="kt-text-caption tabular-nums">{{ away }}</span>
         </button>
       </div>
@@ -95,8 +93,8 @@
                 <span v-if="r.status === 'running' && awayOn(r)" class="shrink-0 max-w-40 truncate kt-text-micro px-1.5 rounded" :class="STATUS_CHIP.away" :title="awayOn(r)" data-test="history-part-away">{{ t("lab.history.status.awayOn", { machine: awayOn(r) }) }}</span>
                 <span v-if="r.gemId" class="shrink-0 kt-text-micro px-1.5 rounded bg-iolite/10 text-iolite dark:text-iolite-light" data-test="history-gem">Gems</span>
                 <span v-if="r.studio" class="shrink-0 max-w-56 truncate kt-text-micro px-1.5 rounded bg-iolite/10 text-iolite dark:text-iolite-light" :title="t(`history.studio.${r.studio.part}`, { name: r.studio.creature })" data-test="history-studio">Studio · {{ r.studio.creature }}</span>
-                <span v-if="r.startedBy" class="shrink-0 max-w-40 truncate kt-text-micro px-1.5 rounded bg-taaffeite/10 text-taaffeite-shadow dark:text-taaffeite-light" data-test="history-started-by">{{ t("symbionts.startedBy", { name: r.startedBy }) }}</span>
-                <span v-if="r.givenBy" class="shrink-0 max-w-40 truncate kt-text-micro px-1.5 rounded bg-taaffeite/10 text-taaffeite-shadow dark:text-taaffeite-light" data-test="history-given-by">{{ t("give.from", { name: r.givenBy }) }}</span>
+                <span v-if="r.startedBy" class="shrink-0 max-w-40 truncate kt-text-micro px-1.5 rounded bg-taaffeite/10 text-taaffeite-shadow dark:text-taaffeite-light" :title="t('symbionts.startedBy', { name: r.startedBy })" data-test="history-started-by">{{ t("symbionts.startedBy", { name: r.startedBy }) }}</span>
+                <span v-if="r.givenBy" class="shrink-0 max-w-40 truncate kt-text-micro px-1.5 rounded bg-taaffeite/10 text-taaffeite-shadow dark:text-taaffeite-light" :title="t('give.from', { name: r.givenBy })" data-test="history-given-by">{{ t("give.from", { name: r.givenBy }) }}</span>
                 <span v-if="r.chip" class="shrink-0 kt-v2-edge max-w-40 truncate kt-text-micro px-1.5 rounded border font-mono text-warm-500" :title="r.chip" data-test="history-chip">{{ r.chip }}</span>
                 <KeptFromChip v-if="r.keptFrom" :machine="r.keptFrom" />
                 <span v-else-if="r.forkedFrom" class="shrink-0 kt-text-micro px-1.5 rounded bg-iolite/10 text-iolite dark:text-iolite-light" :title="r.forkedFrom">{{ t("lab.history.fork") }}</span>
@@ -110,12 +108,12 @@
               </div>
               <div class="flex items-center gap-1.5 min-w-0 kt-text-caption text-warm-500">
                 <span v-for="(fact, i) in factsOf(r)" :key="fact.id" class="shrink-0" :data-test="`history-${fact.id}`"
-                  >{{ i ? "· " : "" }}<span :class="fact.id === 'config' ? 'font-mono' : ''">{{ fact.text }}</span></span
+                  >{{ i ? "· " : "" }}<span>{{ fact.text }}</span></span
                 >
                 <button v-if="r.projectName" type="button" class="kt-tap-around kt-v2-edge min-w-0 max-w-48 flex items-center gap-1 px-1.5 rounded border hover:border-iolite/50 hover:text-iolite" :title="r.pwd || r.projectName" data-test="history-project-chip" @click="project = r.projectId">
                   <span class="i-carbon-folder shrink-0" /><span class="truncate">{{ r.projectName }}</span>
                 </button>
-                <span v-else-if="r.pwdName" class="font-mono truncate" :title="r.pwd">{{ factsOf(r).length ? "· " : "" }}{{ r.pwdName }}</span>
+                <span v-else-if="r.pwdName" class="truncate" :title="r.pwd">{{ factsOf(r).length ? "· " : "" }}{{ r.pwdName }}</span>
               </div>
               <ReturnFailed v-for="why in r.notBack" :key="why.path" class="mt-1" :failed="why" @done="fetchSessions(false, true)">
                 <p v-if="why.who" class="m-0 kt-text-caption font-medium text-warm-700 dark:text-warm-200">{{ why.who }}</p>
@@ -131,7 +129,7 @@
               <button v-else type="button" :class="GHOST" :aria-label="`${t('common.view')}: ${r.label}`" data-test="history-view" @click="act('view', r)">
                 <span class="i-carbon-view" /><span class="history-word">{{ t("common.view") }}</span>
               </button>
-              <button v-if="r.damage !== 'unreadable'" type="button" class="h-8 px-3 rounded-lg kt-text-body bg-iolite text-white enabled:hover:bg-iolite-shadow flex items-center justify-center gap-1.5" :class="resuming && resuming !== r.key ? 'opacity-50' : ''" :disabled="!!resuming" data-test="history-resume" :aria-describedby="`history-label-${r.key}`" @click="act('resume', r)"><span :class="resuming === r.key ? 'i-carbon-renew animate-spin' : r.live ? 'i-carbon-chat' : 'i-carbon-play'" />{{ resuming === r.key ? resumeLabel(t, resuming) : t(r.live ? "common.open" : "common.resume") }}</button>
+              <button v-if="r.damage !== 'unreadable'" type="button" class="!text-iolite dark:!text-iolite-light" :class="[GHOST, resuming && resuming !== r.key ? 'opacity-50' : '']" :disabled="!!resuming" data-test="history-resume" :aria-describedby="`history-label-${r.key}`" @click="act('resume', r)"><span :class="resuming === r.key ? 'i-carbon-renew animate-spin' : r.live ? 'i-carbon-chat' : 'i-carbon-play'" />{{ resuming === r.key ? resumeLabel(t, resuming) : t(r.live ? "common.open" : "common.resume") }}</button>
               <button v-if="r.damage" type="button" :class="GHOST" data-test="history-delete" @click="act('delete', r)"><span class="i-carbon-trash-can text-coral" />{{ t("common.delete") }}</button>
               <el-dropdown v-else trigger="click" :persistent="false" :popper-options="WITHIN_THE_WINDOW" @command="(command) => act(command, r)">
                 <button type="button" :class="GHOST" :title="t('common.more')" :aria-label="`${t('common.more')}: ${r.label}`" :data-control="`history.more:${r.key}`" data-test="history-more"><span class="i-carbon-overflow-menu-horizontal" /></button>
@@ -145,7 +143,7 @@
                     <el-dropdown-item v-if="r.hasVectorIndex" command="rebuildEmbeddings"><span class="i-carbon-renew mr-1" />{{ t("sessions.rebuildEmbeddings") }}</el-dropdown-item>
                     <el-dropdown-item v-else command="buildEmbeddings"><span class="i-carbon-machine-learning-model mr-1" />{{ t("sessions.buildEmbeddings") }}</el-dropdown-item>
                     <el-dropdown-item v-for="(one, i) in EXPORTS" :key="one.id" :divided="!i" :command="one.id"><span :class="one.icon" class="mr-1" />{{ t(one.text) }}</el-dropdown-item>
-                    <el-dropdown-item v-if="canGive()" divided command="give" data-test="history-give"><span class="i-carbon-share mr-1" />{{ t("give.action") }}</el-dropdown-item>
+                    <el-dropdown-item v-if="canGive()" divided command="give" data-control="history.give" data-test="history-give"><span class="i-carbon-share mr-1" />{{ t("give.action") }}</el-dropdown-item>
                     <el-dropdown-item divided command="delete" data-control="history.delete"><span class="i-carbon-trash-can mr-1 text-coral" />{{ t("common.delete") }}</el-dropdown-item>
                   </el-dropdown-menu>
                 </template>
@@ -172,7 +170,8 @@
 <script setup>
 import { computed, ref } from "vue"
 
-import { canGive } from "@/features/accounts/people/giveCopy"
+import Segments from "@/design/choice/Segments.vue"
+import { canGive } from "@/features/accounts/giving/giveCopy"
 import BuildEmbeddingsModal from "@/features/history/viewer/modals/BuildEmbeddingsModal.vue"
 import ReturnFailed from "@/features/cluster/away/ReturnFailed.vue"
 import { machineName } from "@/features/cluster/machineName"

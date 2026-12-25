@@ -36,7 +36,7 @@
         <button v-if="creature && ctx.canRenameCreature(creature)" type="button" class="kt-v2-line border-x-0 border-t-0 w-full min-h-12 flex items-center justify-between gap-3 py-2.5 border-b text-left text-warm-500" :disabled="busy" data-test="phone-agent-rename" @click="rename">{{ it("lab.history.rename") }}<span class="i-carbon-chevron-right text-warm-400 shrink-0" /></button>
         <button v-if="creature && ctx.canChangeLook(creature)" type="button" class="kt-v2-line border-x-0 border-t-0 w-full min-h-12 flex items-center justify-between gap-3 py-2 border-b text-left" data-test="phone-agent-look" @click="ctx.changeLook(creature)">
           <span class="text-warm-500">{{ it("looks.change") }}</span>
-          <span class="flex items-center gap-1"><LookFace :id="creature.look" :size="30" /><span class="i-carbon-chevron-right text-warm-400 shrink-0" /></span>
+          <span class="flex items-center gap-1"><LookFace chosen :id="creature.look" :size="30" /><span class="i-carbon-chevron-right text-warm-400 shrink-0" /></span>
         </button>
         <button type="button" class="kt-v2-line border-x-0 border-t-0 w-full min-h-12 flex items-center justify-between gap-3 py-2.5 border-b text-left text-warm-500" data-test="phone-agent-links" @click="ctx.openSheet('links', { kind: 'creature', id: row.id })">{{ it("touch.graph.links") }}<span class="i-carbon-chevron-right text-warm-400 shrink-0" /></button>
         <div class="flex items-center justify-between gap-3 py-2.5">

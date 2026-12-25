@@ -51,7 +51,7 @@ async def test_a_saved_session_is_read_without_running_it(desk):
     assert made in (await desk("kt_look", at=session_id)).text
     await desk("kt_change", action="stop", at=session_id)
     text = (await desk("kt_look", at=session_id)).text
-    assert "(saved, not running)" in text
+    assert re.search(rf"\(saved, not running since {_TODAY} \d\d:\d\d\)", text)
     assert re.search(rf"> \[{_TODAY} \d\d:\d\d\] hello\nAll done\.", text)
     assert made in text
     assert desk.life.engine._session_stores == {}

@@ -308,7 +308,12 @@ def test_a_creature_is_raised_from_a_sentence(tmp_path, browser):
 
     named = {"name": "tea-friend", "description": "Knows tea."}
     script = [{"response": "", "calls": [["name_creature", named]]}, *writes(first)]
-    script += [{"response": "It knows tea now."}, *writes(second)]
+    asks = [["ask", {"question": "Green or black?", "wait": True}]]
+    script += [
+        {"response": "It knows tea now."},
+        {"response": "", "calls": asks},
+        *writes(second),
+    ]
     kt = Kt(tmp_path / "home", [*script, {"response": "It keeps a list now."}])
     config = tmp_path / "home" / "kt" / "project" / folder / "config.yaml"
     errors = []
@@ -341,6 +346,26 @@ def test_a_creature_is_raised_from_a_sentence(tmp_path, browser):
             "Let it keep a list."
         )
         page.keyboard.press("Enter")
+
+        # What the keeper asks is on the screen here; everywhere else it is counted.
+        count = page.locator("[data-test=rail-waiting-count]")
+        words = page.locator("[data-test=question-words]:visible")
+        words.wait_for(timeout=SHOWN)
+        open_now = server.get("/api/sessions/open")
+        assert [row["to_decide"] for row in open_now] == [1]
+        # It goes by the creature that is being made, not by who makes it.
+        assert open_now[0]["called"] == {"keeper": "tea-friend"}
+        assert open_now[0]["title"] == "tea-friend"
+        assert count.count() == 0
+        page.locator("[data-test=creature-back]").click()
+        count.wait_for(timeout=SHOWN)
+        # The list keeps saying so, with the page of the creature closed.
+        page.wait_for_timeout(3000)
+        assert count.inner_text() == "1"
+        page.locator("[data-test=rail-nav-waiting]").click()
+        words.fill("Green", timeout=SHOWN)
+        assert count.count() == 0
+        page.locator("[data-test=question-send]:visible").click()
         answered("It keeps a list now.")
         who = page.locator("[data-test=raise-change-who]")
         does = page.locator("[data-test=raise-change-does]")
@@ -399,6 +424,16 @@ def test_a_creature_is_raised_from_a_sentence(tmp_path, browser):
             timeout=SHOWN / 1000,
         )
         assert "keeps a list" in _read(config)
+
+        # One without a name goes by what the user wished for.
+        raised = "/api/studio/raise/creatures"
+        made = server.post(raised, {"wish": "Sings to me\nevery day"})["name"]
+        server.post(f"{raised}/{made}/open", {"kind": "keeper"})
+        titles = [row["title"] for row in server.get("/api/sessions/open")]
+        assert "Sings to me" in titles
+        server.post(f"{raised}/{made}/name", {"name": "singer"})
+        titles = [row["title"] for row in server.get("/api/sessions/open")]
+        assert "singer" in titles and "Sings to me" not in titles
 
         # On a tablet Studio is in the bar, and every button is large enough for a finger.
         tablet = browser.new_page(**TABLET, locale="en-US")

@@ -15,17 +15,21 @@ Default behavior:
 
 import datetime
 import hashlib
+import io
 import locale
 import logging
 import os
 import re
+import stat
 import sys
 import threading
-from contextlib import nullcontext
+import time
+from contextlib import nullcontext, suppress
 from pathlib import Path
 from typing import IO, Any, cast
 
 from kohakuterrarium.utils.config_dir import config_path
+from kohakuterrarium.utils.file.room import tells_full
 from kohakuterrarium.utils.kt_logger import KTLogger
 from kohakuterrarium.utils.line_writer import LineWriter
 from kohakuterrarium.utils.secrets import hide_logins
@@ -277,6 +281,39 @@ def configure_utf8_stdio(*, log: bool = False) -> None:
         )
 
 
+class _DropsWithoutRoom(io.FileIO):
+    """A file that loses what its full disk does not take, instead of an error."""
+
+    def write(self, data: Any) -> int:
+        try:
+            return super().write(data)
+        except OSError as exc:
+            if not tells_full(exc):
+                raise
+            return len(data)
+
+
+def print_without_room() -> None:
+    """Let this process go on when its output goes to a file whose disk is full.
+
+    It is for a server, whose output is a log.
+    """
+    for name in ("stdout", "stderr"):
+        try:
+            handle = getattr(sys, name).fileno()
+            if not stat.S_ISREG(os.fstat(handle).st_mode):
+                continue
+        except (AttributeError, OSError, ValueError):  # none, or not a real one
+            continue
+        with suppress(OSError):
+            getattr(sys, name).flush()
+        file = io.BufferedWriter(_DropsWithoutRoom(handle, "w", closefd=False))
+        text = io.TextIOWrapper(
+            file, encoding="utf-8", errors="replace", line_buffering=True
+        )
+        setattr(sys, name, text)
+
+
 # The names that ``log_file_name`` gives.
 LOG_NAME = re.compile(
     r"\d{4}-\d{2}-\d{2}_\d{6}_pid(?P<pid>\d+)_[0-9a-f]{8}\.log", re.ASCII
@@ -327,19 +364,26 @@ def is_open_at(file: IO[str], path: str | Path) -> bool:
         return False
 
 
+# So long a process goes without a log file before it tries to make it again.
+REFUSED_SECONDS = 10.0
+
+
 class _ProcessLogFile(logging.FileHandler):
     """The log file of this process, made when its first line is written.
 
     Until then it follows the config directory. One that was deleted or moved away is
-    made again with the next line. Where the file cannot be made (a read-only config
-    directory, a sandbox) the process runs without one. Who logs does not wait for the
-    disk: another thread writes the lines, all of them before the process ends.
+    made again with the next line. While the file cannot be made (a read-only config
+    directory, a drive that is away) the process runs without one and tries again every
+    ``REFUSED_SECONDS``. Who logs does not wait for the disk: another thread writes the
+    lines, all of them before the process ends.
     """
 
     def __init__(self, name: str | None = None) -> None:
         path = log_dir() / (name or log_file_name())
         super().__init__(path, encoding="utf-8", delay=True)
-        self._refused = False
+        # The folder that took no file, and when it is tried again.
+        self._refused_in: Path | None = None
+        self._again_at = 0.0
         self._begin()
 
     def _begin(self) -> None:
@@ -354,14 +398,14 @@ class _ProcessLogFile(logging.FileHandler):
             self._begin()
 
     def path(self) -> Path | None:
-        """The file, whether it is there already or not; ``None`` when it was refused.
+        """The file, whether it is there already or not; ``None`` while it is refused.
 
         Every line logged before is in it.
         """
         self._here()
         self.flush()
         with self._file_lock:
-            if self._refused:
+            if self._is_refused():
                 return None
             self._leave_lost()
             if self.stream is None:
@@ -375,8 +419,12 @@ class _ProcessLogFile(logging.FileHandler):
 
     def emit(self, record: logging.LogRecord) -> None:
         self._here()
-        if self.stream is None and not self._start():
-            return
+        if self.stream is None:
+            if self._is_refused():
+                if time.monotonic() < self._again_at:
+                    return
+            elif not self._start():
+                return
         try:
             line = self.format(record) + self.terminator
         except Exception:
@@ -392,6 +440,9 @@ class _ProcessLogFile(logging.FileHandler):
             try:
                 self.stream.write(text)
                 self.stream.flush()
+            except OSError as exc:
+                _note_file_logging_off(exc)
+                self._let_go()
             except Exception:
                 self.handleError(logging.makeLogRecord({"msg": text}))
 
@@ -408,23 +459,36 @@ class _ProcessLogFile(logging.FileHandler):
     def _leave_lost(self) -> None:
         """Close the file when it is no longer at its path."""
         if self.stream and not is_open_at(self.stream, self.baseFilename):
-            self.stream.close()
-            self.stream = None
+            self._let_go()
+
+    def _let_go(self) -> None:
+        """Close the file, what it did not take included; the next line opens it again."""
+        stream, self.stream = self.stream, None
+        with suppress(OSError):
+            stream.close()
 
     def _start(self) -> bool:
         """Make the file; say once on stderr when that is refused."""
         with self._file_lock:
-            if self._refused or self.stream is not None:
-                return not self._refused
+            if self.stream is not None:
+                return True
+            if self._is_refused() and time.monotonic() < self._again_at:
+                return False
             self._follow()
             try:
                 os.makedirs(os.path.dirname(self.baseFilename), exist_ok=True)
                 self.stream = self._open()
             except OSError as exc:
-                self._refused = True
+                self._refused_in = None if tells_full(exc) else log_dir()
+                self._again_at = time.monotonic() + REFUSED_SECONDS
                 _note_file_logging_off(exc)
                 return False
+            self._refused_in = None
             return True
+
+    def _is_refused(self) -> bool:
+        """Whether the config directory of now took no file when last tried."""
+        return self._refused_in is not None and self._refused_in == log_dir()
 
     def _follow(self) -> None:
         if not self._fits(Path(self.baseFilename)):

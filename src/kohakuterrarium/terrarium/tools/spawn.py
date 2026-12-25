@@ -21,6 +21,7 @@ from kohakuterrarium.terrarium.child_model import (
     spawn_llm_args,
 )
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
+from kohakuterrarium.terrarium.spawn.answer import SPAWN_KIND
 from kohakuterrarium.terrarium.spawn.budget import (
     room_below,
     spawn_limit,
@@ -35,11 +36,7 @@ from kohakuterrarium.terrarium.tools.context import (
     GroupToolError,
     engine_is_in_cluster,
 )
-from kohakuterrarium.terrarium.tools.deliver import (
-    SPAWN_KIND,
-    deliver_direct,
-    explained,
-)
+from kohakuterrarium.terrarium.tools.deliver import deliver_direct, explained
 from kohakuterrarium.terrarium.tools.inherit import (
     child_working_dir,
     child_workspace_refusal,
@@ -61,8 +58,8 @@ class GroupAddNodeTool(GroupTool):
     @property
     def description(self) -> str:
         return (
-            "Spawn a creature into your group, with an optional first task. Use it "
-            "when work needs its own inbox and session."
+            "Spawn a creature that works beside you, with an optional first task. Use "
+            "it to share out work too large for one, or work that goes on."
         )
 
     def get_parameters_schema(self) -> dict:

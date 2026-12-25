@@ -152,7 +152,7 @@ def _render_row(m: ModuleEntry, selected: bool) -> Text:
         line.append("· ", style="dim")
 
     name_style = "bold" if selected else ""
-    line.append(m.name, style=name_style)
+    line.append(m.called or m.name, style=name_style)
 
     if m.priority is not None:
         line.append(f"  p{m.priority}", style="dim cyan")

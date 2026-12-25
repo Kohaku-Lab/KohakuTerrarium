@@ -12,6 +12,7 @@ from pathlib import Path
 from kohakuterrarium.launcher.outside.told import way_of
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.fetching.errors import FetchError, UnreachableError
+from kohakuterrarium.utils.file.atomic import replace_file
 from kohakuterrarium.utils.outside.clients import async_client
 from kohakuterrarium.utils.outside.refused import unreached
 
@@ -118,7 +119,7 @@ async def _finish(url: str, part: Path, target: Path, checksum: str) -> None:
     if checksum and await asyncio.to_thread(_digest, part, checksum) != checksum:
         part.unlink()
         raise FetchError(f"{url} arrived damaged; try again")
-    os.replace(part, target)
+    await asyncio.to_thread(replace_file, part, target)
 
 
 def _digest(file: Path, like: str) -> str:

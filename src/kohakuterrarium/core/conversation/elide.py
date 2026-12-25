@@ -188,6 +188,14 @@ def estimate_tokens(conversation: Any) -> int:
     return estimate_messages_tokens(conversation.get_messages())
 
 
+def may_elide(controller: Any) -> bool:
+    """Whether the config of ``controller`` lets old tool results be shortened."""
+    if controller is None:
+        return False
+    config = getattr(controller, "config", None)
+    return config is None or bool(getattr(config, "elide_tool_results", True))
+
+
 def elide_after_compact(controller: Any, keep: Set[str] = frozenset()) -> int:
     """Elide stale tool results after a compact splice (compact companion).
 
@@ -196,9 +204,6 @@ def elide_after_compact(controller: Any, keep: Set[str] = frozenset()) -> int:
     drop below the threshold instead of re-triggering compaction. Respects
     ``controller.config.elide_tool_results`` (absent config defaults to on).
     """
-    if controller is None:
-        return 0
-    config = getattr(controller, "config", None)
-    if config is not None and not getattr(config, "elide_tool_results", True):
+    if not may_elide(controller):
         return 0
     return elide_stale_tool_results(controller.conversation, keep)

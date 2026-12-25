@@ -154,6 +154,7 @@ export function syncRoster(chat, instance, initial = false) {
   chat._adoptCreatureUsage(instance)
   if (initial) return
   chat._noteAway(instance)
+  if (current.has(chat._awaitedTab)) chat.openTab(chat._awaitedTab)
   if (chat._socketTab && !current.has(chat._socketTab)) {
     chat._connectTerrarium(chat._instanceGraphId, chat._instanceGeneration)
   } else {

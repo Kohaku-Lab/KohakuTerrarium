@@ -11,7 +11,7 @@ from pydantic import BaseModel
 
 from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.routing import Router
-from kohakuterrarium.packages.walk import list_packages
+from kohakuterrarium.packages.walk import is_shown, list_packages
 from kohakuterrarium.utils.language import other_languages
 from kohakuterrarium.utils.logging import get_logger
 
@@ -93,7 +93,7 @@ def _collect_sync() -> list[ExtensionEntry]:
         for slot, kind in _EXTENSION_SLOTS.items():
             for item in pkg.get(slot) or []:
                 name = _entry_name(item)
-                if not name:
+                if not name or not is_shown(item):
                     continue
                 out.append(
                     ExtensionEntry(

@@ -45,7 +45,7 @@ class Push:
         self._clock = clock
         self.keys = PushKeys(folder / "key.json")
         self.devices = PushDevices(folder / "devices.json", clock)
-        self.pages = OpenPages(self._wake)
+        self.pages = OpenPages(self.wake)
         self._sender: PushSender | None = None
         self._watches: dict[int | None, AccountWatch] = {}
         self._runs = False
@@ -53,12 +53,12 @@ class Push:
 
     async def start(self) -> None:
         self._runs = True
-        self._state.scopes.on_made.append(self._wake)
+        self._state.scopes.on_made.append(self.wake)
         self._finding = asyncio.create_task(self._find(), name="push devices")
 
     async def stop(self) -> None:
         self._runs = False
-        self._state.scopes.on_made.remove(self._wake)
+        self._state.scopes.on_made.remove(self.wake)
         self._finding.cancel()
         await asyncio.gather(self._finding, return_exceptions=True)
         watches, self._watches = list(self._watches.values()), {}
@@ -92,7 +92,8 @@ class Push:
             told = Told(self._folder / "told" / name)
             self._watches[user] = AccountWatch(self, user, told, self._clock)
 
-    def _wake(self, user: int | None) -> None:
+    def wake(self, user: int | None) -> None:
+        """Look at once at what there is for an account that has a device."""
         if (watch := self._watches.get(user)) is not None:
             watch.wake()
 

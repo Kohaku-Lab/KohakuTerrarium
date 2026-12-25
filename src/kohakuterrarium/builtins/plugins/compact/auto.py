@@ -9,6 +9,7 @@ class AutoCompactPlugin(BasePlugin):
     """Trigger the host compact manager after high-token LLM calls."""
 
     name = "compact.auto"
+    listed = False
     priority = 30
     description = (
         "Starts to compact the conversation as soon as an answer leaves it too long, "

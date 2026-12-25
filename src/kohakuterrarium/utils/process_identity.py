@@ -153,7 +153,7 @@ def _look_ps(pid: int) -> _Process | None:
     """macOS and other systems without a readable ``/proc``."""
     try:
         listed = subprocess.run(
-            ["ps", "-o", "stat=,lstart=", "-p", str(pid)],
+            ["/bin/ps", "-o", "stat=,lstart=", "-p", str(pid)],
             env={**os.environ, "LC_ALL": "C", "TZ": "UTC"},
             capture_output=True,
             text=True,

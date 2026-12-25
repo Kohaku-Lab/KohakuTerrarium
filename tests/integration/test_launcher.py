@@ -277,7 +277,7 @@ class TestLauncherJourney:
         monkeypatch.setattr(_dl, "opened", fake_opened)
         # The manifest URL composer normally goes via the GitHub
         # Releases CDN — redirect to our fake host.
-        monkeypatch.setattr(_feeds, "_channel_manifest_url", lambda s: manifest_url)
+        monkeypatch.setattr(_feeds, "manifest_url", lambda s: manifest_url)
 
         # ── 3. Run an update; should pick up 2.0.0 from the feed.
         monkeypatch.setattr(
@@ -309,6 +309,14 @@ class TestLauncherJourney:
         result = _runner.run_update()
         assert result.ok
         assert result.skipped_reason == "up-to-date"
+
+        # ── 4a. Without a connection nobody is told that this one is the newest.
+        def no_connection(*_, **__):
+            raise OSError("no connection")
+
+        with monkeypatch.context() as away:
+            away.setattr(_feeds, "opened", no_connection)
+            assert _runner.run_update().ok is False
 
         # ── 5. Rollback flips pointer back to 1.0.0.
         result = _runner.rollback()

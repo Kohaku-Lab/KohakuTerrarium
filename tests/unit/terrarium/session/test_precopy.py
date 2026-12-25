@@ -23,6 +23,7 @@ from kohakuterrarium.terrarium.session import coord, precopy
 from kohakuterrarium.terrarium.session.event_copy import EventCopy
 from kohakuterrarium.terrarium.session.files import PARTIAL_SUFFIX
 from kohakuterrarium.testing.llm import ScriptedLLM
+from kohakuterrarium.utils.file import atomic
 from tests.helpers.loop_witness import LoopWitness
 
 ROWS = 600
@@ -323,7 +324,8 @@ async def test_a_file_that_cannot_be_renamed_is_copied_during_the_change(
         def held(*_args):
             raise PermissionError("file is in use")
 
-        monkeypatch.setattr(precopy.os, "replace", held)
+        monkeypatch.setattr(atomic, "PATIENCE_SECONDS", 0)
+        monkeypatch.setattr(atomic.os, "replace", held)
         await engine.connect("alice", "bob", channel="ab")
         for name in ("alice", "bob"):
             assert _contents(_store(engine, name), name) == _history(name)
@@ -359,7 +361,8 @@ async def test_a_changed_graph_holds_its_file_against_other_writers(
             def held(*_args):
                 raise PermissionError("file is in use")
 
-            monkeypatch.setattr(precopy.os, "replace", held)
+            monkeypatch.setattr(atomic, "PATIENCE_SECONDS", 0)
+            monkeypatch.setattr(atomic.os, "replace", held)
         await _change(engine, operation)
         paths = {_store(engine, name).path for name in ("alice", "bob")}
         assert len(paths) == (1 if operation == "merge" else 2)

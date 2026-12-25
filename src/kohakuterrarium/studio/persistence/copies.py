@@ -36,14 +36,19 @@ async def copied_turn_end(
         )
     except NodeOperationError:
         return None
+    await until_copied(there, path, end)
+    return end
+
+
+async def until_copied(there: Elsewhere, path: Path, event_id: int) -> None:
+    """Return once the copy at ``path`` holds an event of ``there``."""
     until = time.monotonic() + COPY_SECONDS
-    while not await _holds(path, end):
+    while not await _holds(path, event_id):
         if time.monotonic() > until:
             raise ConflictError(
                 f"What {there.node} wrote last has not arrived here yet; try again"
             )
         await asyncio.sleep(0.2)
-    return end
 
 
 async def _holds(path: Path, event_id: int) -> bool:
@@ -54,4 +59,4 @@ async def _holds(path: Path, event_id: int) -> bool:
         await asyncio.to_thread(store.close, update_status=False)
 
 
-__all__ = ["copied_turn_end"]
+__all__ = ["copied_turn_end", "until_copied"]

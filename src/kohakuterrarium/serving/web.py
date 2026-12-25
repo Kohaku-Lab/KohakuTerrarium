@@ -35,13 +35,13 @@ from kohakuterrarium.serving.page_socket import PageSocket
 from kohakuterrarium.serving.quiet_server import QuietServer
 from kohakuterrarium.serving.running_server import RunningServer, start_options
 from kohakuterrarium.utils.config_dir import config_path
-from kohakuterrarium.utils.fd_limit import raise_fd_limit
 from kohakuterrarium.utils.file.private import restrict_to_owner
 from kohakuterrarium.utils.lan_address import lan_address as _lan_address
 from kohakuterrarium.utils.logging import (
     configure_utf8_stdio,
     enable_stderr_logging,
     get_logger,
+    print_without_room,
     set_level,
 )
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
@@ -49,6 +49,7 @@ from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.host_api import announce as announce_host_api
 from kohakuterrarium.utils.host_api import ports as host_api_ports
 from kohakuterrarium.utils.host_api import withdraw as withdraw_host_api
+from kohakuterrarium.utils.process_limits import lift_process_limits
 
 if sys.platform == "win32":
     from kohakuterrarium.utils.stop_event import StopEvent
@@ -222,8 +223,10 @@ def _update_state(state_path: str | None, **fields: Any) -> None:
             return
         data.update(fields)
         restrict_to_owner(path)
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(data, f, ensure_ascii=False, indent=2, sort_keys=True)
+        text = json.dumps(data, ensure_ascii=False, indent=2, sort_keys=True)
+        # Over the old text, for which a full disk has room.
+        with open(path, "r+b", buffering=0) as f:
+            f.truncate(f.write(text.encode("utf-8")))
     except Exception:
         pass
 
@@ -380,7 +383,8 @@ def run_web_server(
     without one, the token the host makes and shows.
     """
     configure_utf8_stdio(log=True)
-    raise_fd_limit(log=True)
+    print_without_room()
+    lift_process_limits(log=True)
 
     set_level(log_level)
     # Daemon stderr is the user-facing service log, so mirror framework logs

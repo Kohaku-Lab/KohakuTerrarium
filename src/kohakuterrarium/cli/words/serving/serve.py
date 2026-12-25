@@ -1,6 +1,17 @@
 """What ``kt serve`` says."""
 
+NOT_RECORDED = (
+    "The disk is full, so kt serve status and kt serve stop do not know this server. "
+    "End it with: {command}"
+)
 WORDS: dict[str, tuple[str, ...]] = {
+    NOT_RECORDED: (
+        "磁碟滿了，所以 kt serve status 和 kt serve stop 找不到這個伺服器。要結束它：{command}",
+        "磁盘满了，所以 kt serve status 和 kt serve stop 找不到这个服务器。要结束它：{command}",
+        "ディスクがいっぱいのため、kt serve status と kt serve stop からはこのサーバーが見えません。終了するには: {command}",
+        "디스크가 가득 차서 kt serve status와 kt serve stop이 이 서버를 찾지 못합니다. 끝내려면: {command}",
+        "Die Festplatte ist voll, deshalb kennen kt serve status und kt serve stop diesen Server nicht. So beendest du ihn: {command}",
+    ),
     # Names of facts
     "address": ("位址", "地址", "アドレス", "주소", "Adresse"),
     "process": ("程序", "进程", "プロセス", "프로세스", "Prozess"),

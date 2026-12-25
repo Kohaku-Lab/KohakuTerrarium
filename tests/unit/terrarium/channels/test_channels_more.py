@@ -7,6 +7,7 @@ tests don't reach.
 """
 
 import asyncio
+from concurrent.futures import Future
 from types import SimpleNamespace
 
 import pytest
@@ -24,6 +25,11 @@ class _FakeStore:
     def __init__(self, fail=False):
         self.saved = []
         self._fail = fail
+
+    def submit(self, write, *args):
+        done = Future()
+        done.set_result(write(*args))
+        return done
 
     def save_channel_message(self, channel_name, payload):
         if self._fail:

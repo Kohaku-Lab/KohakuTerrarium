@@ -60,6 +60,15 @@ def test_creatures_get_the_looks_their_user_chooses(tmp_path, browser):
         box = figure.bounding_box()
         return box["x"] + box["width"] / 2, box["y"] + box["height"] * 0.7
 
+    def held(page, entry: str) -> None:
+        """Keep a finger on the figure until its menu has ``entry``."""
+        x, y = middle(page)
+        finger = page.context.new_cdp_session(page)
+        touch = {"type": "touchStart", "touchPoints": [{"x": x, "y": y}]}
+        finger.send("Input.dispatchTouchEvent", touch)
+        page.get_by_role("menuitem", name=entry).wait_for()
+        finger.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+
     def lands(page, button: str, then: str) -> None:
         """Tap until ``then`` is there: the page drops the second half of a double tap."""
 
@@ -143,16 +152,30 @@ def test_creatures_get_the_looks_their_user_chooses(tmp_path, browser):
 
         # A finger that stays on the figure offers it too.
         phone.reload()
-        x, y = middle(phone)
-        finger = phone.context.new_cdp_session(phone)
-        touch = {"type": "touchStart", "touchPoints": [{"x": x, "y": y}]}
-        finger.send("Input.dispatchTouchEvent", touch)
-        entry = phone.get_by_role("menuitem", name="Change look")
-        entry.wait_for()
-        finger.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
-        lands(phone, "[role=menuitem]", "[data-test=look-choice-kt]")
+        held(phone, "Change look")
+        change = "[role=menuitem]:has-text('Change look')"
+        lands(phone, change, "[data-test=look-choice-kt]")
         picks(phone, "kt")
         shows(page, "kt")
+
+        # From the same menu the figure alone is hidden, on this device; Settings has it back.
+        in_chat = "[data-test=edge-figure]"
+        phone.reload()
+        held(phone, "Hide it here")
+        lands(phone, "[role=menuitem]:has-text('Hide it here')", ".el-message")
+        assert not phone.locator(in_chat).count()
+        page.mouse.click(*middle(page), button="right")
+        page.get_by_role("menuitem", name="Hide it here").click()
+        page.get_by_text("Figure in the chat brings it back").wait_for()
+        assert not page.locator(in_chat).count()
+        shows(page, "kt")
+        page.get_by_role("button", name="Settings", exact=True).first.click()
+        page.locator(".kt-settings-search input").fill("desk pet off")
+        page.get_by_role("button", name="Appearance").first.click()
+        row = page.locator("[data-test=settings-looks-size]")
+        row.get_by_role("button", name="Medium").click()
+        page.goto(f"{server.url}/?open=session/{session}")
+        middle(page)
 
     chosen = {"writer": "kt", "judge": "own-pip"}
     with kt.serve(port=server.port) as server:

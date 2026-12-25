@@ -14,6 +14,7 @@ from kohakuterrarium.core.memory.compaction import NOTES_CHARS
 from kohakuterrarium.core.memory.model import CHANGED_EVENT, SEEN_EVENT
 from kohakuterrarium.core.slips.model import SLIP_EVENT, Slip, slip_from_info
 from kohakuterrarium.llm.message import join_user_contents
+from kohakuterrarium.session.command_answers import COMMAND_ANSWERS
 from kohakuterrarium.session.history.assistant import (
     _coerce_tool_args_to_json,
     assistant_round_messages,
@@ -614,6 +615,7 @@ def replay_conversation(
             SEEN_EVENT,
             "file_note",
             "plugin_hook_timing",
+            *COMMAND_ANSWERS,
             "processing_start",
             "processing_complete",
         ) or (etype == JOB_TOLD and not as_told):

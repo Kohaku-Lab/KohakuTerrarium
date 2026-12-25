@@ -72,7 +72,7 @@ src/kohakuterrarium-frontend/src/
 `provideSessionV2` 把会话的 context (`features/session/model/sessionContext.js`) 交给每个部分：instance、当前页面，以及打开
 小工具或侧边视图的函数。
 
-## 对话只有一个栏位组件
+## 对话栏只有一个组件
 
 所有显示对话的地方都用 `features/chat/column/ChatTranscript.vue` 画消息，旁边的 `useConversation.js` 负责加载消息、较早的页面和记录的
 细节。消息的显示、加载或滚动要修，只在这里修一次。
@@ -89,8 +89,25 @@ src/kohakuterrarium-frontend/src/
 对话持续几个小时时，页面只留最新的一段（`chat/store/history/held.js`），往上滚动时再把前面的读回来。读者停在结尾上方，或离开时停在
 那里，就什么都不会放掉。所以 `messagesByTab` 不一定是整段对话，要整段就问服务器。
 
+一轮改了哪些文件，在每个地方都是同一张卡片 `features/session/chat/TurnChanges.vue`：地方够大时整张显示，加上 `folded`
+（图上的节点、工作区侧栏）时是可以打开的一行，手机有单独看一个改动的页面，所以传入 `show`。用户输入的命令得到的回答是记录里的一行
+（`session/command_answers.py`），重新加载和已保存的对话都看得到；读到记录之前，页面显示自己留的那份（`chat/store/commandResults.js`）。
+
+工具失败时，如果那句话是 KT 自己写的，`chat/tools/saidErrors.js` 会找到页面语言的文字（`platform/i18n/locales/toolErrors.js`），
+打开那次调用，下面就是工具的原文。它的测试会读 Python 源码里的句子：在那边改了一句，这边也要改。程序或服务说的话不翻译。
+
 记录接替实时流时，每一行沿用原来的消息对象（`chat/store/continuedRows.js`），读者打开或选中的东西都留着。所以行的状态不要用消息的
 id 来存。
+
+往上滚动很长的对话时之所以流畅，是因为没有变化的行不会重画：
+
+- `keptRows` 在一行的消息、或 `draw` 读过的响应式数据变化之前，一直把同一个 vnode 交给 Vue。所以 `draw` 不要读整个列表；
+  一行需要从列表得知的事经过 `perMessage`（`transcript/places.js`），只有这条消息的答案变了才会通知这一行。
+- 只在指针下出现的部分（`useLaterParts`）等各行静止之后才画；指针或键盘到了那一行则立刻画。
+- 列表每次绘制时要向每一行问的事经过 `rowFacts`，一条消息在变化之前只读一次。
+- 两帧之间只挂载一批行，慢的电脑一批更少。读者往上滚动时，上方来了新的行，下方离得远的行就离开；停下来时，两边离得远的行每帧离开几行。
+- 较早的一页在显示之前先重放（`readyOlderHistory`），分成几段，段与段之间可以画一帧。结果只对当时的记录与分支有效：之后有变化，放入这一页时会重新重放。
+- 每一行自成一个布局范围（`.kt-conversation-row`），上方加入行时只会移动它。行里会盖住整页的部分要写进那条规则。
 
 ## 文件放哪里
 
@@ -109,7 +126,8 @@ id 来存。
 - 和名称相同的提示文字不会再读一次，由同一个文件处理。
 - `platform/announce/say.js` 的 `say(text)` 会排队等候，`{ urgent: true }` 会打断：只用在问题、批准和拒绝。
 - 进行中的回答按整段说出，长段落分成句子，代码和表格一次说完（`features/session/chat/spokenPieces.js`）。一直没有内容时，
-  偶尔会说仍在进行。
+  偶尔会说仍在进行，但回合在等用户时不说。
+- 提问的卡片是一个组，名称是问题本身加上回答在等什么，这样走到第一个按钮时两者都听得到。
 - 阅读器对按钮只读名称，所以控件里不放别的控件。整行都能按的行，第一个子元素是盖住整行的
   `RowButton`（`design/`），行里其他按钮和它并排。
 - 方向键在页面里另有用途的地方，取得焦点的是放在 `application` 里的 `toolbar`（关系图就是）：Orca 在 `application` 里面会把

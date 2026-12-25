@@ -1,4 +1,14 @@
 /* The messages of a transcript as one centered reading column, at most `--kt-v2-read-width` wide. */
+
+/* The room of a figure is told only to the list, not to each row in it. */
+@property --kt-figure-room {
+  syntax: "*";
+  inherits: false;
+}
+@property --kt-figure-room-ease {
+  syntax: "*";
+  inherits: false;
+}
 .kt-v2-transcript {
   container-type: inline-size;
 }
@@ -43,8 +53,13 @@
   padding-bottom: 1rem;
   scroll-padding-bottom: 1rem;
 }
-/* The height a card has between the head of the list and a figure on the composer. */
-.kt-v2-transcript :deep(.kt-conversation-list) {
+.kt-v2-transcript :deep(.kt-conversation-list),
+.kt-v2-transcript :deep(.kt-conversation-list::after) {
+  --kt-figure-room: inherit;
+  --kt-figure-room-ease: inherit;
+}
+/* The height an open card has between the head of the list and a figure on the composer. */
+.kt-v2-transcript :deep(.kt-conversation-list:has(.ui-event-open)) {
   --kt-card-room: calc(100cqh - var(--kt-figure-room, 0px) - 3rem);
 }
 /* In a low chat the open card alone says that it waits, and has the room of that line. */
@@ -101,7 +116,10 @@
 }
 /* The buttons of an answer hang below it where a mouse points; with a finger they have a row of their own. */
 @media not (pointer: coarse) {
-  .kt-v2-transcript :deep(.kt-conversation-list :is(.kt-below-answer, .kt-conversation-file-note)) {
+  .kt-v2-transcript
+    :deep(
+      .kt-conversation-list :is(.kt-below-answer, .kt-command-answer, .kt-conversation-file-note)
+    ) {
     margin-top: 1.5rem;
   }
 }

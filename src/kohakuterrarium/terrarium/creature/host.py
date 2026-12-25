@@ -147,6 +147,11 @@ class Creature:
     # The creature that spawned this one, or took it over when its creator was
     # removed; None for creatures the user or a recipe added.
     parent_creature_id: str | None = None
+    # Whether its creator still waits for its first answer; None before a task of it.
+    owes_answer: bool | None = None
+    # Its creator was told that its turns fail or that a restart cut its first task off,
+    # and none has ended well since.
+    failure_told: bool = False
     # How many creators were above it when it was made, a privileged one counting
     # as none, and its spawn limits; read both through ``spawn/budget.py``.
     generation: int = 1
@@ -286,6 +291,16 @@ class Creature:
             self._turn_observer.recall_failure(began, ended, service_failed)
         if self.on_turn is not None:
             self.on_turn(self, False)
+
+    def recall_first_task(self, record: dict[str, Any]) -> None:
+        """Know from its run ``record`` whether it still owes its creator an answer."""
+        self.owes_answer = record.get("owes_answer")
+        self.failure_told = bool(record.get("failure_told"))
+
+    @property
+    def goes_on(self) -> bool:
+        """Whether it was told to go on with what a restart cut off."""
+        return self._going_on is not None
 
     def go_on(self, unless: Callable[[], Awaitable[bool]] | None = None) -> bool:
         """Have it go on with what was cut off; whether there was something.
@@ -605,6 +620,12 @@ class Creature:
     def running_since(self) -> str | None:
         """When it was last started; ``None`` while it does not run."""
         return self._started_at if self.is_running else None
+
+    @property
+    def idle_since(self) -> str | None:
+        """When its last turn ended; ``None`` while it works or before its first one."""
+        observer = self._turn_observer
+        return observer.ended_at if observer and self.status == "idle" else None
 
     @property
     def input_finished(self) -> bool:

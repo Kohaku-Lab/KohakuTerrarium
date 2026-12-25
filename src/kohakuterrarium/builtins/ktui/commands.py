@@ -10,6 +10,7 @@ from kohakutui.ui import Confirm, Picker
 from kohakuterrarium.builtins.command_words.turn_error import said_reason
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.gems import show_how
+from kohakuterrarium.builtins.ktui.given import give
 from kohakuterrarium.builtins.ktui.keys.stack import DETAIL, MAIN, Place
 from kohakuterrarium.builtins.ktui.models.items import model_id
 from kohakuterrarium.builtins.ktui.pages.settings.sections import (
@@ -26,6 +27,7 @@ from kohakuterrarium.builtins.ktui.servers import (
 from kohakuterrarium.builtins.ktui.stickers import send_sticker
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.modules.user_command.base import parse_slash_command
+from kohakuterrarium.session.command_answers import keep_answer
 from kohakuterrarium.terrarium.engine.cli.commands import _engine_command_context
 
 # the ones most used, which a bare ``/`` lists first
@@ -43,6 +45,7 @@ ALSO = {
     "find": "search decisions decided",
     "keys": "shortcuts hotkeys",
     "logs": "errors debug",
+    "give": "share send copy colleague",
     "new": "start create",
     "older": "history",
     "renderer": "mode inline fullscreen",
@@ -93,6 +96,11 @@ LOCAL_COMMANDS = [
         "desc": "write the conversation to a file · [md|html|jsonl] [path]",
     },
     {
+        "name": "give",
+        "args": "[name]",
+        "desc": "attached to a server: give another account a copy of this session",
+    },
+    {
         "name": "logout",
         "desc": "attached to a server: forget the sign-in to it kept on this computer",
     },
@@ -128,7 +136,7 @@ def command_list(
     entry: Any, remote: bool = False, alone: bool = False, channel: bool = False
 ) -> list[dict[str, str]]:
     """The most used commands, then the rest of ktui's, then the creature's; ``also`` has the
-    other names of each. ``/stop`` and ``/logout`` are ktui's only for a session in a server
+    other names of each. ``/stop``, ``/give`` and ``/logout`` are ktui's only for a session in a server
     (``remote``), one of the creature's that is also called like one of ktui's is not listed
     again, ``/focus`` is for more than one creature (not ``alone``), and ``/find`` for a
     ``channel`` on screen."""
@@ -136,7 +144,7 @@ def command_list(
     if not channel:
         left_out.add("find")
     if not remote:
-        left_out |= {"stop", "logout"}
+        left_out |= {"stop", "give", "logout"}
     listed = [
         {key: text if key == "name" else say(text) for key, text in c.items()}
         for c in LOCAL_COMMANDS
@@ -247,6 +255,9 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
         case "stop" if remote:
             await stop_remote(shell)
             return
+        case "give" if remote:
+            await give(shell, args.strip())
+            return
         case "logout" if remote:
             await forget_server(shell)
             return
@@ -339,8 +350,12 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
             entry.agent, shell.engine, entry.creature.creature_id, registry
         )
         result = await cmd.execute(args or "", ctx)
+    elif remote and echo:
+        result = await entry.agent.type_command(text)
     else:
         result = await entry.agent._try_slash_command_text(text)
+    if result is not None and echo and not remote:
+        keep_answer(entry.agent, text, result)
 
     data = getattr(result, "data", None) if result is not None else None
     if isinstance(data, dict) and await _command_data(shell, data):

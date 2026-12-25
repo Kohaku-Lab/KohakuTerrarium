@@ -62,6 +62,7 @@ from kohakuterrarium.terrarium.multi_node.channels import (
     part_there,
     part_with_channel,
 )
+from kohakuterrarium.terrarium.multi_node.clocks import clock_ahead, goes_on_here
 from kohakuterrarium.terrarium.multi_node.cluster import fold_clusters, leading_name
 from kohakuterrarium.terrarium.multi_node.own.directory import OwnDirectory
 from kohakuterrarium.terrarium.multi_node.own.service import OwnNodeService
@@ -85,6 +86,7 @@ from kohakuterrarium.terrarium.multi_node.names import NodeNames
 from kohakuterrarium.terrarium.multi_node.record import (
     HOST_NODE,
     HostRecord,
+    SettingsKeeper,
     TeamKeeper,
     changing_teams,
     teams_changed,
@@ -190,6 +192,7 @@ class MultiNodeTerrariumService(
         # Set where the sessions are saved.
         self.saved_teams: TeamKeeper | None = None
         self.team_names: TeamNamer | None = None
+        self.host_settings: SettingsKeeper | None = None
         # Per worker, why it did not answer the last creature list.
         self._unanswered: dict[str, str] = {}
         # (worker, id) of what a worker names although another one runs it.
@@ -841,9 +844,8 @@ class MultiNodeTerrariumService(
         history_id: str | None = None,
         **options: Any,
     ) -> dict[str, Any]:
-        return await self._route_per_creature(
-            creature_id,
-            lambda svc: svc.chat_history_page(
+        async def read(svc: Any) -> dict[str, Any]:
+            page = await svc.chat_history_page(
                 creature_id,
                 stream=stream,
                 limit=limit,
@@ -851,8 +853,12 @@ class MultiNodeTerrariumService(
                 after=after,
                 history_id=history_id,
                 **options,
-            ),
-        )
+            )
+            ahead = clock_ahead(self, svc.node_id)
+            rows = [goes_on_here(row, ahead) for row in page["events"]]
+            return {**page, "events": rows}
+
+        return await self._route_per_creature(creature_id, read)
 
     async def chat_branches(self, creature_id: str) -> list[dict[str, Any]]:
         return await self._route_per_creature(
@@ -1011,6 +1017,7 @@ class MultiNodeTerrariumService(
                 )
             return
         if creature_id == "root":
+            graph_id = part_there(self, graph_id)
             node_id = await self._resolve_graph_home(graph_id)
             if enabled:
                 await self._ensure_channel_replicated(node_id, graph_id, channel)
@@ -1063,9 +1070,9 @@ class MultiNodeTerrariumService(
         # Cluster sessions span multiple workers, and each member's worker may
         # advertise its own subset of policies (e.g. one has
         # an input module → IO, another has channels → OBSERVER). Union
-        # across cluster members so the UI shows the full set rather
-        # than only the primary's slice. ``cluster_members_for`` returns
-        # ``[]`` for non-cluster graphs, where we fall back to the
+        # across the cluster members that run so the UI shows the full
+        # set rather than only the primary's slice. ``cluster_members_for``
+        # returns ``[]`` for non-cluster graphs, where we fall back to the
         # single-home resolve.
         members = self._cluster_members_for(session_id)
         if members:
@@ -1100,10 +1107,11 @@ class MultiNodeTerrariumService(
         Engine graphs that have been linked by a cross-node channel
         wire (tracked in :attr:`_cluster_links`) are merged into a
         synthesized cluster graph whose ``graph_id`` is the
-        lexicographically-smallest member's id and whose ``members``
-        list carries the per-node engine-graph references the frontend
-        needs to issue ops against the underlying engines.  Single
-        engine graphs without any cross-link surface unchanged.
+        lexicographically-smallest member's id, also while that one is
+        away, and whose ``members`` list carries the per-node
+        engine-graph references the frontend needs to issue ops against
+        the underlying engines.  Single engine graphs without any
+        cross-link surface unchanged.
 
         Each graph is then enriched with its studio-tier session
         metadata (name / kind / created_at) via the injected lookup so
@@ -1118,7 +1126,10 @@ class MultiNodeTerrariumService(
         lookup = self._runtime_graph_meta_lookup
         if lookup is not None:
             for graph in clustered:
-                meta = lookup(graph.get("graph_id", "")) or {}
+                # The members begin with those that run: what an absent one was
+                # called may have changed since.
+                first, *_others = graph.get("members") or [graph]
+                meta = lookup(first.get("graph_id", "")) or {}
                 for key in ("kind", "created_at", "config_path"):
                     if key in meta and key not in graph:
                         graph[key] = meta[key]

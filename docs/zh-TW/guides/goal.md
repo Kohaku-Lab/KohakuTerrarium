@@ -24,7 +24,7 @@ tags:
 | 要做的事 | 網頁、桌面應用程式 | ktui | 命令列、檔案 |
 |---|---|---|---|
 | 在這個 KT 允不允許有目標的驅力 | 設定 → **行為** → **進階** → **驅力** → `goal` | | `kt config drive set registration:goal off` |
-| 拿掉一隻生物的 `/goal` | 工作階段的 **設定** → **工具與外掛** → **外掛** → `goal` | `/plugin` → `goal` | 生物設定的 `plugins:` |
+| 拿掉一隻生物的 `/goal` | 在它的聊天輸入 `/plugin disable goal` | 相同 | 生物設定的 `plugins:` |
 | 開始一個驅力 | 在聊天裡輸入 `/goal <objective>`，或 **驅力** → **新增驅力** | `/goal <objective>`，或在工作頁（`alt+3`）按 `n` | |
 | 暫停、修改或結束 | **驅力** | 工作 | `kt drive` |
 | 讓停住的驅力繼續，或算它完成 | 聊天結尾、**等你決定** 和它自己頁面上的卡片 | 工作 → **需要你** | |
@@ -38,7 +38,7 @@ tags:
 | 開關 | 管什麼 | 在哪裡切換 |
 |---|---|---|
 | `goal` **註冊項** | 這個 KT 能不能執行有目標的驅力。 | [驅力設定](../reference/configuration.md#drive-設定-drive-settingsyaml)；在 Python 裡是不含它的 `Terrarium(drive_registrations=[...])`。 |
-| `GoalPlugin` | 這隻生物有沒有 `/goal` 指令。 | 外掛面板（`/plugin`、工作階段的設定），或在生物的 `plugins:` 裡寫 `enabled: false`。不在 `Terrarium` 裡、單獨執行的 `Agent` 沒有它。 |
+| `GoalPlugin` | 這隻生物有沒有 `/goal` 指令。 | 在聊天輸入 `/plugin disable goal`，或在生物的 `plugins:` 裡寫 `enabled: false`。不在 `Terrarium` 裡、單獨執行的 `Agent` 沒有它。 |
 
 - **關掉註冊項**：不能再建立這種驅力，`drive_create(kind="goal")` 和 `/goal set` 會說明原因。已經有的還看得到。
 - **關掉外掛**：`/goal` 從指令清單裡消失。先前建立的驅力會繼續，可以在**驅力**頁或用工具管理。
@@ -81,7 +81,7 @@ async with Terrarium(drive_registrations=[GenericDriveRegistration()]) as engine
 ## `/goal` 的所有指令
 
 ```text
-/goal set [autonomy=continue_when_ready] [policy=user_confirm] [criteria=a;b] <objective>
+/goal [set] [autonomy=continue_when_ready] [policy=user_confirm] [criteria=a;b] <objective>
 /goal show [id]
 /goal list
 /goal pause  [id]
@@ -91,7 +91,7 @@ async with Terrarium(drive_registrations=[GenericDriveRegistration()]) as engine
 /goal assign <id> <creature>
 ```
 
-`/goal` 是用你的身分做事，不是外掛或生物的身分。它自己不存任何東西，每次 `show` 和 `list` 看到的都是現在的狀態。不寫 id 時，指的是這隻生物最近的那一個；要指定別的就寫 id。`/goal set` 一定會建立新的。
+`/goal` 是用你的身分做事，不是外掛或生物的身分。它自己不存任何東西，每次 `show` 和 `list` 看到的都是現在的狀態。不寫 id 時，指的是這隻生物最近的那一個；要指定別的就寫 id。`/goal set` 一定會建立新的；不寫動作、直接寫一句話也一樣：`/goal 讓測試全部通過`。
 
 `/goal set` 預設是 `autonomy=manual`：生物現在做一輪，之後每次 `/goal resume` 再做一輪。寫 `autonomy=continue_when_ready` 時，它會自己一直做下去。`/goal list` 列出同一張圖裡所有還沒結束的驅力，也寫出交給了誰，所以交給其他生物的也看得到。`/goal resume` 讓暫停、等待或受阻的驅力繼續，並馬上做一輪；加上 id，也能重新開始已取消的，原來的內容都還在。已經有其他驅力時，建立新的會順便告訴你。每隻生物能同時進行的數量有上限，到了時會請你先暫停或取消一個。
 
