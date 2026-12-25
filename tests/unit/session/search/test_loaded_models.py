@@ -1,8 +1,11 @@
 """One model for everybody who searches with it, and none once nobody does."""
 
+import gc
 import threading
 import time
 import weakref
+
+import pytest
 
 from kohakuterrarium.session.search.loaded_models import LoadedModels
 
@@ -44,6 +47,37 @@ def test_a_model_is_shared_while_it_is_used_and_goes_after_that():
     _until(lambda: seen[0]() is None)
     work()
     assert len(seen) == 2
+
+
+@pytest.fixture
+def no_collector():
+    """A process at rest: the collector does not run by itself."""
+    gc.disable()
+    yield
+    gc.enable()
+
+
+def _in_a_cycle(seen: list[weakref.ref]) -> _Model:
+    one = _Model()
+    one.itself = one
+    seen.append(weakref.ref(one))
+    return one
+
+
+def test_what_a_load_leaves_and_a_model_in_a_cycle_stay_nowhere(no_collector):
+    models = LoadedModels(keep=0.05)
+    left: list[weakref.ref] = []
+    loaded: list[weakref.ref] = []
+
+    def load():
+        _in_a_cycle(left)
+        return _in_a_cycle(loaded)
+
+    with models.use("a", load) as model:
+        assert left[0]() is None
+        assert loaded[0]() is model
+    del model
+    _until(lambda: loaded[0]() is None)
 
 
 def test_one_that_does_not_load_is_asked_for_again():

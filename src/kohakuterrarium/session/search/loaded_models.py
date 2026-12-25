@@ -4,6 +4,7 @@ Every search that asks for the same model shares one; a model that nobody has us
 for a while is let go, and loaded again by the next search.
 """
 
+import gc
 import threading
 from collections.abc import Callable, Hashable, Iterator
 from contextlib import contextmanager
@@ -45,6 +46,8 @@ class LoadedModels:
                 one.timer.cancel()
             if one.model is None:
                 one.model = load()
+                # What a load leaves in cycles can be larger than the model.
+                gc.collect()
             try:
                 yield one.model
             finally:
@@ -57,6 +60,7 @@ class LoadedModels:
             if one.timer is not threading.current_thread():
                 return
             one.model = None
+        gc.collect()
         logger.info("Search model let go", model=str(key))
 
 
