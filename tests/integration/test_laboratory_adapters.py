@@ -2327,7 +2327,7 @@ class TestWorkerSessionResume:
                 assert resumed.status_code == 200, resumed.text
                 answer = resumed.json()
                 assert answer.get("already_running", False) is already
-                assert answer["instance_id"] == graph_id
+                assert answer["instance_id"] == min(graph_id, other_id)
                 [missing] = answer["absent"]
                 assert (missing["creature_id"], missing["home_node"]) == (bravo, "w3")
         await cluster.start_worker("w3")
