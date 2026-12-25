@@ -843,8 +843,8 @@ WORDS = {
         "{machine} ist nicht verbunden",
     ),
     "open in another KT": (
-        "在另一個 KT 中開啟",
-        "在另一个 KT 中打开",
+        "另一個 KT 正開著它",
+        "另一个 KT 正开着它",
         "別の KT で開いています",
         "다른 KT에서 열려 있음",
         "in einem anderen KT offen",
@@ -1247,6 +1247,20 @@ WORDS = {
         "あなたが停止しました。",
         "사용자가 중지했습니다.",
         "Von dir angehalten.",
+    ),
+    "{name} said no to {tool}.": (
+        "{name} 沒有允許 {tool}。",
+        "{name} 没有允许 {tool}。",
+        "{name} が {tool} を許可しませんでした。",
+        "{name}님이 {tool}을(를) 허용하지 않았습니다.",
+        "{name} hat {tool} abgelehnt.",
+    ),
+    "Stopped by {name}.": (
+        "由 {name} 停止。",
+        "由 {name} 停止。",
+        "{name} が停止しました。",
+        "{name}님이 중지했습니다.",
+        "Von {name} angehalten.",
     ),
     "Always allow {tool} in this session": (
         "這個工作階段都允許 {tool}",

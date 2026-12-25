@@ -24,7 +24,8 @@ afterwards: what either of you changes or deletes later does not reach the other
 The list has the names of all accounts that are in use. A session may run meanwhile: the copy has
 what was written so far.
 
-They are told on the page and in ktui, also when they were not there. The notice stays until they
+They are told on the page and in ktui, also when they were not there, and on a phone with
+[notifications while KT is closed](use-from-outside.md#notifications-while-kt-is-closed). The notice stays until they
 open or close it. A session is then in their **History** and a Pearl on their page **Pearls**, both
 with your name. The copy starts nothing by itself.
 
@@ -32,7 +33,7 @@ with your name. The copy starts nothing by itself.
 
 | | Copy of a session | Copy of a Pearl |
 | --- | --- | --- |
-| The conversation | All of it, also what tools read and wrote. What you wrote has your name there; what they write afterwards is theirs. | Stays with you |
+| The conversation | All of it, also what tools read and wrote. What you wrote has your name there, and so have the calls that you refused or stopped; what they write afterwards is theirs. | Stays with you |
 | Pictures and files in the messages | Come along, also pictures and videos that an answer shows from a folder | Stay |
 | Pearls | All, with every version and the pictures they show | This one, its newest version, with what a page keeps |
 | The files of the working folder | Stay, except the pictures that answers and Pearls show. The creatures of the copy work in the other person's own folder and are told so. | Stay, except the pictures the Pearl shows |
@@ -44,8 +45,8 @@ with your name. The copy starts nothing by itself.
 | What it cost so far | Counts for you | Counts for you |
 
 A copy shows the pictures and videos that you see in the original, up to 32 MB each. When a page or a
-document names a picture of the working folder by its whole path, the text of the copy has the path in
-the folder. KT tells you which pictures of a Pearl it could not find, and which machine has pictures and
+document names a picture of the working folder by its whole path, also in the data of a page, the copy has
+the path in the folder. KT tells you which pictures of a Pearl it could not find, and which machine has pictures and
 is not connected; give the copy again once it is.
 
 What a conversation holds is in the copy: before you give one, think of what the creature read in it.

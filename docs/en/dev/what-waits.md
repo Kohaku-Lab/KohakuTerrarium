@@ -48,7 +48,7 @@ keeper, the trial and the two sides of a comparison. A row of such a session lea
 | Rail, pill, Home, History, tabs, lists on a phone | `useWaiting` | in every session, also one that sleeps | with the question |
 | Graph (cards, groups, the button in the head) and Lab | `useWaiting`, over `graph/store/live.js` | while a creature stands still for it | with the question |
 | Title and icon of the page, tray, status bar of VS Code | `useWaiting().count` | for what is not on the screen before the user | with the question |
-| Notification of the page | `useWaiting`, over `waiting/notices.js` | once for each question, when the user is not at the page | with the question, or when it is opened |
+| Notification of the page | `useWaiting`, over `waiting/notices.js` | once for each question, when the user is not at the page, also for one that came with the history after a lost connection | with the question, or when it is opened |
 | Web push (KT closed) | the same list, `api/push/watch.py` | when no page of that device is in front | a message takes it away 2 seconds after the question is over |
 | ktui: card and queue | the chat socket, or the engine itself with `kt run` | when it is asked | with the question; the line says how it ended |
 | ktui: other sessions, title | the same list, `builtins/ktui/asked/` | in an attached ktui | with the question |

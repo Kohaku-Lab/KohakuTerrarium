@@ -30,10 +30,10 @@ _markdown.validateLink = lambda _url: True
 
 @dataclass(frozen=True)
 class Shown:
-    """A file by its path; ``written`` is how the text has it, empty if only data does."""
+    """A file by its path; ``written`` is how the text or the data has it."""
 
     path: str
-    written: str = ""
+    written: str
 
 
 def files_shown(kind: str, text: str, data: Any = None) -> list[Shown]:
@@ -45,8 +45,7 @@ def files_shown(kind: str, text: str, data: Any = None) -> list[Shown]:
             named = [found[1].strip() for found in _NAMED.finditer(text)]
             said = "\n".join(f'"{one}"' for one in _texts(data))
             in_data = [found[1].strip() for found in _NAMED.finditer(said)]
-            only = [Shown(one.path) for one in _files(in_data)]
-            return [*_files(named), *only]
+            return _files([*named, *in_data])
         case _:
             return []
 

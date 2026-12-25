@@ -53,7 +53,8 @@ def latest(tables: Iterable[Mapping[str, str]]) -> dict[str, str]:
 def _parse(by: str, content: dict[str, Any]) -> Kept:
     known = {}
     for row in content.get("known", ()):
-        item = Item(**{**row["item"], "names": tuple(row["item"]["names"])})
+        lists = {key: tuple(row["item"].get(key, ())) for key in ("names", "place")}
+        item = Item(**{**row["item"], **lists})
         known[item.id] = Known(**{**row, "item": item})
     return Kept(by, known, dict(content.get("asked", {})))
 

@@ -311,8 +311,12 @@ def _answers_while_it_is_away(page, small, server) -> None:
     )
     _looks(page, "away-question")
     page.get_by_role("button", name="Allow once").click()
-    waits = page.get_by_text(re.compile("waits for desk")).first
+    waits = page.locator("[data-test=answer-awaits]:visible", has_text="desk").first
     waits.wait_for(timeout=SHOWN)
+    told = page.locator("[data-test=said-status]").get_by_text(
+        re.compile("Allow once.*desk")
+    )
+    told.first.wait_for(state="attached", timeout=SHOWN)
     page.reload()
     waits.wait_for(timeout=SHOWN)
     _looks(page, "away-answered")
