@@ -41,7 +41,14 @@ BODY = {
     "status": "paused",
     "creature_id": "alice",
 }
-ASKED = {"path": ".", "stream": "events", "ref": "r", "history_id": "h", "q": "x"}
+ASKED = {
+    "path": ".",
+    "stream": "events",
+    "ref": "r",
+    "history_id": "h",
+    "q": "x",
+    "name": "x",
+}
 BODY_OF = {
     "POST chat": {"message": "x"},
     "POST pearls": {"kind": "doc", "content": "x"},

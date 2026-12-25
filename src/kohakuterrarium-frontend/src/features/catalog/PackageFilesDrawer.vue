@@ -1,5 +1,5 @@
 <template>
-  <el-drawer v-model="visible" :title="t('registry.editFilesTitle', { name: shown === PROJECT ? t('studioApp.ws.project') : shown })" size="60%" direction="rtl">
+  <el-drawer v-model="visible" :title="t('registry.editFilesTitle', { name: PROJECTS[shown] ? t(PROJECTS[shown]) : shown })" size="60%" direction="rtl">
     <div class="h-full flex flex-col gap-3 kt-text-body">
       <div v-if="loading" class="py-8 text-center text-secondary">{{ t("common.loading") }}</div>
       <template v-else>
@@ -68,7 +68,7 @@ const visible = computed({
 })
 
 // The package whose files are shown: the one asked for, or the project after a copy.
-const PROJECT = "@"
+const PROJECTS = { "@": "studioApp.ws.project", "@mine": "studioApp.ws.mine" }
 const shown = ref("")
 const about = ref(null)
 const parts = ref([])
@@ -177,7 +177,7 @@ async function copy() {
     const unsaved = dirty.value ? content.value : null
     const file = start(made) + currentFile.value.slice(start(of).length)
     dirty.value = false
-    shown.value = PROJECT
+    shown.value = made.package
     await load()
     await openFile(file)
     if (unsaved !== null) {

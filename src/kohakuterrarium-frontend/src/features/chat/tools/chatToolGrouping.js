@@ -7,6 +7,8 @@
  * so the batch ID stays stable as streaming appends later tool calls and the
  * renderer can preserve expansion state.
  */
+import { plainEnd } from "./callEnd.js"
+
 export const DEFAULT_TOOL_BATCH_THRESHOLD = 3
 
 export function computeRenderGroups(parts, options = {}) {
@@ -58,7 +60,7 @@ export function summarizeBatch(tools) {
   const counts = { done: 0, running: 0, error: 0, interrupted: 0, other: 0 }
   const names = new Map()
   for (const tool of tools) {
-    const status = tool.status || "done"
+    const status = tool.notStarted || plainEnd(tool.result) ? "interrupted" : tool.status || "done"
     if (counts[status] !== undefined) counts[status] += 1
     else counts.other += 1
     const name = toolName(tool.name) || "tool"

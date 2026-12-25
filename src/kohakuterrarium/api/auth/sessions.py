@@ -40,15 +40,27 @@ def create_session(
     *,
     expire_hours: int,
     user_agent: str | None = None,
+    token_id: int | None = None,
 ) -> tuple[str, str]:
-    """Insert a new session row; return ``(session_id, expires_at)``."""
+    """Insert a new session row; return ``(session_id, expires_at)``.
+
+    ``token_id`` is the API token that the same login gave.
+    """
     session_id = generate_session_id()
     expires_at = _iso_in(expire_hours)
     created_at = _iso_now()
     conn.execute(
         "INSERT INTO sessions(session_id, user_id, expires_at, "
-        "created_at, user_agent, last_seen) VALUES (?, ?, ?, ?, ?, ?)",
-        (session_id, user_id, expires_at, created_at, user_agent, created_at),
+        "created_at, user_agent, last_seen, token_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (
+            session_id,
+            user_id,
+            expires_at,
+            created_at,
+            user_agent,
+            created_at,
+            token_id,
+        ),
     )
     conn.commit()
     return session_id, expires_at

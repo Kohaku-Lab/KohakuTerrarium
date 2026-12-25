@@ -77,7 +77,7 @@ function conversationOf(r) {
 
 function open(r) {
   const tab = conversationOf(r)
-  if (r.round != null) ctx.chat.landing = { tab, said: { turn: r.round, text: r.content || "" } }
+  if (r.round != null) ctx.chat.landing = { tab, said: { turn: r.round, text: r.content || "", tool: r.tool_name || "" } }
   ctx.chat.openTab(tab)
   ctx.setTab("chat")
   ctx.closeWidget()

@@ -16,6 +16,7 @@ from contextlib import nullcontext
 from functools import partial
 from typing import Any, Callable
 
+import kohakuterrarium.session.unread_mail as unread_mail
 from kohakuterrarium.core.agent.turn.startup_output import output_turn
 from kohakuterrarium.llm.cost import cost_fields
 from kohakuterrarium.session.file_note import CUT_OFF, FILE_NOTE
@@ -32,6 +33,7 @@ from kohakuterrarium.session.output.memory import SessionMemoryMixin
 from kohakuterrarium.session.output.saving import SavingWatchMixin
 from kohakuterrarium.session.output.widgets import SessionWidgetsMixin
 from kohakuterrarium.session.run_state import RunTracker, is_frozen, note_cut_off
+from kohakuterrarium.session.store.events.digest import job_of
 from kohakuterrarium.session.store.records.resume_point import stage_point
 from kohakuterrarium.session.store.records.snapshot import compact_state
 from kohakuterrarium.session.output.text_buffer import (
@@ -169,7 +171,7 @@ class SessionOutput(
 
     def _append_event(self, event_type: str, data: dict) -> Future:
         """Append one event under this sink's configured namespace."""
-        job_id = data.get("job_id") or data.get("call_id") or ""
+        job_id = job_of(data)
         ti, bi = self._current_turn_branch(event_type, job_id)
         return self._append_event_at(
             event_type, data, ti, bi, self._current_parent_path(event_type, job_id)
@@ -273,6 +275,16 @@ class SessionOutput(
                 self._total_cost = cost_fields(usage)
         except (KeyError, TypeError):
             pass
+
+    def mark_paused(self, paused: bool) -> None:
+        """The agent takes no turns, or takes them again."""
+        self._run.paused(paused)
+
+    def keep_mail(self, waiting: dict[str, str]) -> None:
+        """Hold what others sent and waits for a turn (id to text) in the session."""
+        self._submit_store_write(
+            unread_mail.keep, self._store, self._event_key_prefix, waiting
+        )
 
     def mark_running(self) -> None:
         """The agent was started: a stopped run record becomes idle again."""

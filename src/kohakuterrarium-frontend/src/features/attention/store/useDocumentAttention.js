@@ -20,13 +20,14 @@ export function useDocumentAttention() {
 
   function updateTitle() {
     if (typeof document === "undefined") return
-    document.title = prefs.state.dynamicTitle
+    const title = prefs.state.dynamicTitle
       ? attentionDocumentTitle({
           waiting: count.value,
           held: held.value,
           finished: attentionOverview().finished,
         })
       : BASE_TITLE
+    if (document.title !== title) document.title = title
   }
 
   onMounted(() => {

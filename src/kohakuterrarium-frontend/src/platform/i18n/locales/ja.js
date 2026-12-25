@@ -1519,7 +1519,6 @@ export default {
   "auth.account.newPassword": "新しいパスワード",
   "auth.account.confirmPassword": "新しいパスワード（確認）",
   "auth.account.passwordMismatch": "新しいパスワードが一致しません。",
-  "auth.account.passwordChanged": "パスワードを変更しました。",
   "auth.account.passwordWrong": "現在のパスワードが正しくありません。",
   "auth.account.passwordFailed": "パスワードを変更できませんでした：{error}",
   "auth.account.tokens": "API トークン",

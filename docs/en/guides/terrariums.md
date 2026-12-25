@@ -19,6 +19,21 @@ Concept primer: [terrarium](../concepts/multi-agent/terrarium.md), [privileged n
 
 We treat terrarium as a **proposed architecture** for horizontal multi-agent: the pieces work together (wiring + channels + hot-plug + observation + lifecycle pings to root), and kt-biome's three terrariums exercise them end to end. What we're still learning is the idiom; see [position, honestly](#position-honestly) below and the [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md).
 
+## Two creatures together
+
+No file is needed for that. In a session that runs:
+
+- **Tell the creature you talk to**: "Get a second creature that checks your work." It adds one,
+  gives it the task and tells you what came of it. You can also name the creature it should take.
+- **Add one yourself**: **+** beside **Creatures** in the session. Then say to one of them what
+  the other is there for: they can write to each other.
+- **Let them talk in a room**: **+** beside **Channels**, with both as members. What one says
+  there, the others hear, and you can write there too.
+
+For a team that you want to start again and again, choose **New session** → **A team**, or write
+a recipe as below. Two creatures use about twice the tokens of one: worth it when they do different
+things, such as writing and checking.
+
 ## Where to set it
 
 | To do | Web page, desktop app | ktui | Command line, files |
@@ -151,8 +166,17 @@ On the web page a channel is a chat room. Choose it under **Channels** in the li
 - The list of members beside the room shows who listens and who writes, and lets you change that. A creature of the
   session joins there with one click, **New creature…** starts another, and a removal can be undone.
 - A new member does not get the earlier messages. It can read them itself with `group_channel`.
+- The list of members also stops one creature: **Stop …** ends what it does now, the others go on.
 
-In ktui, a channel is one of the conversations: `alt+↑` and `alt+↓` step to it.
+What you have read is kept with the session: another page, a phone or a later day starts at the line
+**New messages**. The row of the session on the first page shows the newest message of its rooms and how many are new.
+
+To find what was decided, open the list of members: **Decisions** stands above it, and the field **Find in #…**
+finds messages by their words or their writer. Choosing one goes to its place in the room. A creature marks its own
+message with `decision` in `send_channel`; you mark any message with **Mark as decision**, and take the mark away again.
+
+In ktui, a channel is one of the conversations: `alt+↑` and `alt+↓` step to it, and `/find` shows its decisions and
+finds its messages. See [ktui](ktui.md#several-creatures).
 
 ## Running a terrarium
 

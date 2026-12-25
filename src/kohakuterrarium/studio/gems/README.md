@@ -54,4 +54,5 @@ gems/
   one of those of its look (`MadeLooks.acts`), which stand in its prompt. `view.py` also
   tells whether its quiet hours are on.
 - `view.py` lists under `ringing` the unread results whose time has come. Each page shows
-  them as notifications (`features/gems/notices`) and remembers which it has shown.
+  them as notifications (`features/gems/notices`) and remembers which it has shown;
+  `api/push` sends them to devices on which no page is open.

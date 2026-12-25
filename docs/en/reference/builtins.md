@@ -344,7 +344,7 @@ changed there.
 - **`send_channel`**: Broadcast a message to a channel the caller is
   wired to send on. A privileged creature sends on every channel of its group,
   also one that only creatures on another machine use.
-  Args: `channel` (required), `message` (required), `reply_to`, `metadata`.
+  Args: `channel` (required), `message` (required), `reply_to`, `decision`, `metadata`.
 - **`group_send`**: Message one creature directly, bypassing channels: the
   caller's creator, its own team or a privileged node, also on another
   machine. While that machine is away the message waits (`held_for`).

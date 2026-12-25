@@ -24,6 +24,17 @@ class SavedEntry(Entry):
     """A saved session in a list; ``files`` names every file that the row stands for."""
 
     files: tuple[str, ...] = ()
+    pinned: bool = False
+
+    @property
+    def marks(self) -> str:
+        """What the user marked it with, in words; "" for nothing."""
+        words = (("pinned", self.pinned), ("hidden", self.apart))
+        return " · ".join(say(word) for word, on in words if on)
+
+    def telling(self, about: str) -> "SavedEntry":
+        """The row with ``about`` behind its marks."""
+        return replace(self, about=" · ".join(filter(None, (self.marks, about))))
 
 
 # Answers where some words were said, again and again until every session is read.
@@ -78,8 +89,9 @@ class SaidSearch:
         if not parts:
             return row
         part = next(filter(None, parts), "")
-        about = one_line(part, PART_CELLS) or row.about
-        return replace(row, about=about, words=f"{row.words} {part} {self._query}")
+        if about := one_line(part, PART_CELLS):
+            row = row.telling(about)
+        return replace(row, words=f"{row.words} {part} {self._query}")
 
     @property
     def last_row(self) -> list[Entry]:

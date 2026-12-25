@@ -176,7 +176,7 @@ function close() {
 
 async function loadChoices() {
   try {
-    const data = await sessionAPI.list({ limit: 12, sort: "last_active", gems: false })
+    const data = await sessionAPI.list({ limit: 12, sort: "last_active", gems: false, hidden: false })
     recent.value = data?.sessions || []
   } catch {
     /* the catalog still offers some */
@@ -205,4 +205,4 @@ onMounted(() => {
 })
 </script>
 
-<style scoped src="../../../chat/panel/chat-panel.css"></style>
+<style scoped src="../../../chat/composer/composer-look.css"></style>

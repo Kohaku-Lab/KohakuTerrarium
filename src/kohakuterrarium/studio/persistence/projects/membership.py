@@ -153,7 +153,8 @@ class ProjectView:
     """Projects and session membership computed from one snapshot.
 
     ``groups`` maps each raw ``(node_id, pwd)`` pair of the session index to
-    ``(session_count, latest last_active)``; ``live`` lists the raw
+    ``(session_count, latest last_active)``; ``away`` has the same of the sessions put
+    away, which are not counted. ``live`` lists the raw
     ``(node_id, pwd)`` of every running session. A folder of this host below one of
     ``no_projects`` is never a found project.
     """
@@ -164,6 +165,7 @@ class ProjectView:
         groups: Mapping[Location, tuple[int, str]],
         live: Iterable[tuple[str | None, str | None]] = (),
         no_projects: Iterable[str] = (),
+        away: Mapping[Location, tuple[int, str]] | None = None,
     ) -> None:
         self._no_projects = {normalize_path(p, LOCAL_NODE)[1] for p in no_projects}
         self._discovered = {r["id"]: r for r in records if r.get("discovered")}
@@ -179,6 +181,7 @@ class ProjectView:
         self._add_found(sorted(groups) + live_pairs)
         for raw, (count, last_active) in groups.items():
             root = self.resolve(*raw)
+            count -= (away or {}).get(raw, (0, ""))[0]
             (root or self.unassigned).add_sessions(int(count), str(last_active))
             self._locations[root.id if root else None].add(raw)
         for raw in live_pairs:

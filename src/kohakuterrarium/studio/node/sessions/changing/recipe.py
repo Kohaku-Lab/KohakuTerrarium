@@ -77,7 +77,7 @@ async def apply_recipe(
             )
         for creature_id in added:
             await engine.settle(creature_id)
-            await engine.start(creature_id)
+        await engine.start_all(engine.get_creature(one) for one in added)
 
     created: list[str] = []
     with engine._recipe_identities.apart_from(apart):

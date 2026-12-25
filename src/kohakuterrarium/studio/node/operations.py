@@ -23,11 +23,13 @@ from kohakuterrarium.studio.node.sessions import (
     deleting,
     facts,
     handles,
+    letting_go,
     names,
     parting,
     pearls,
     questions,
     reading,
+    said,
     start,
     stopping,
 )
@@ -56,6 +58,7 @@ _MODULES: tuple[ModuleType, ...] = (
     facts,
     folder,
     handles,
+    letting_go,
     members,
     moving,
     names,
@@ -65,6 +68,7 @@ _MODULES: tuple[ModuleType, ...] = (
     reading,
     start,
     recipe,
+    said,
     stopping,
     runtime,
     group_parts,
@@ -216,6 +220,16 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "kohakuterrarium.studio.node.attach.terminal": ((), ("attach.terminal",)),
     "kohakuterrarium.studio.node.attach.user_lines": (
         ("attach.read_line", "attach.run_line", "attach.stop_line"),
+        (),
+    ),
+    "kohakuterrarium.studio.node.sessions.rooms": (
+        (
+            "rooms.decide",
+            "rooms.decisions",
+            "rooms.find",
+            "rooms.read",
+            "rooms.states",
+        ),
         (),
     ),
     "kohakuterrarium.studio.node.sessions.searching": (

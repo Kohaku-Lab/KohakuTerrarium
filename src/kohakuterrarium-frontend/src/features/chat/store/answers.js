@@ -15,10 +15,24 @@ import { unsentKeyFor } from "@/features/chat/store/unanswered"
 import { isOpenQuestion } from "@/features/chat/widgets/widgetModel"
 import { answerGiven } from "@/features/questions/answerGiven"
 import { promptSummary } from "@/features/shell/waiting/approval"
+import { terrariumAPI } from "@/platform/api/api"
 import { translate } from "@/platform/i18n/i18n"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { keepWork, readKept } from "@/platform/prefs/keptWork"
 import { serverSilent } from "@/platform/ws/serverSilent"
+
+const newId = () => `a_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
+
+/** What the server gets for the answer to `eventId`; one with an id is taken once. */
+function frameOf(eventId, { tab, answer }) {
+  // The creature that asked is named, as this connection may be another one's.
+  const said = { target: tab, event_id: eventId, ts: Date.now() / 1000 }
+  const { repliedActionId: action, repliedValues } = answer
+  const values = repliedValues || {}
+  if (!answer.viaWidget) return { type: "ui_reply", ...said, action_id: action, values }
+  const confirm = answer.sentAs ? { confirm: answer.sentAs } : {}
+  return { type: "widget_msg", ...said, name: action, data: values, origin: "renderer", ...confirm }
+}
 
 const isAnswer = (kept) => !!kept?.tab && typeof kept.answer?.repliedActionId === "string"
 
@@ -72,6 +86,7 @@ export const answerActions = {
       spec: message ? specOf(message) : {},
       about: message ? promptSummary(message) : "",
       ended: false,
+      sentAs: newId(),
     }
     const entry = { tab, answer, socket: null, waited: false }
     this._answers ??= markRaw(new Map())
@@ -110,15 +125,15 @@ export const answerActions = {
     delete this.answersOut[eventId]
     const message = this._findWidgetMessage(tab, eventId)
     if (message) message.answerWaits = false
-    // The creature that asked is named, as this connection may be another one's.
-    const said = { target: tab, event_id: eventId, ts: Date.now() / 1000 }
-    const { repliedActionId: action, repliedValues } = answer
-    const values = repliedValues || {}
-    const frame = answer.viaWidget
-      ? { type: "widget_msg", ...said, name: action, data: values, origin: "renderer" }
-      : { type: "ui_reply", ...said, action_id: action, values }
-    this._ws.send(JSON.stringify(frame))
+    this._ws.send(JSON.stringify(frameOf(eventId, entry)))
     this._socketWatch?.sent()
+  },
+
+  /** The answers to the creature of `tab` that wait: a message said after them carries them. */
+  _answersBefore(tab) {
+    return [...(this._answers || [])]
+      .filter(([, entry]) => entry.tab === tab && !entry.answer.ended)
+      .map(([eventId, entry]) => frameOf(eventId, entry))
   },
 
   _letAnswerWait(eventId, entry) {
@@ -184,9 +199,19 @@ export const answerActions = {
   },
 
   /** Take an answer back that is not sent yet: the question is open again, unless it ended. */
-  takeAnswerBack(eventId) {
+  async takeAnswerBack(eventId) {
     const entry = this._answers?.get(eventId)
     if (!entry) return
+    // A message that waits at the server may carry it.
+    if (!entry.answer.ended && this.queuedMessagesByTab[entry.tab]?.some((row) => row.waitsFor)) {
+      try {
+        await terrariumAPI.withdrawAnswer(this._instanceGraphId, entry.tab, eventId)
+      } catch (err) {
+        console.warn("Answer not taken back:", err)
+        return
+      }
+      if (this._answers?.get(eventId) !== entry) return
+    }
     this._settleAnswer(eventId)
     const message = this._findWidgetMessage(entry.tab, eventId)
     if (message?.answerOut && !entry.answer.ended)

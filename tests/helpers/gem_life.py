@@ -1,6 +1,7 @@
 """A Gem in a real engine: scripted minds, a clock the test moves, a server's life."""
 
 import asyncio
+import os
 import time
 from collections.abc import Callable
 from concurrent.futures import Future
@@ -34,6 +35,7 @@ input: {{type: none}}
 output: {{type: stdout}}
 tools:
   - {{name: ask, type: builtin}}
+  - {{name: write, type: builtin}}
   - {{name: read, type: builtin}}
   - {{name: search_history, type: builtin}}
 subagents:
@@ -107,6 +109,9 @@ class Minds:
             return "I went on." if "Question timed out" in last else "All done."
         if "ask first" in last:
             return call("ask", title="Blue or red?", wait=True)
+        if "change the file" in last:
+            file = Path(os.environ["KT_CONFIG_DIR"]) / "colour.txt"
+            return call("write", "blue", path=str(file))
         if "hand in the fix" in last:
             return call("ask", title="Take the fix?", yes="It goes to the shop.")
         if "hand it in" in last:

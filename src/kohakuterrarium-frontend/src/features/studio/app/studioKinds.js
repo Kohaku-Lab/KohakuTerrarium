@@ -44,10 +44,12 @@ export const folderOf = (creature) => creature.folder || creature.name
 
 export const TERRARIUM_ICON = "i-carbon-network-4"
 
-/** A short label for a workspace: the local project, a package ref, or the folder name. */
+/** A short label for a workspace: a project, a package ref, or the folder name. */
 export function workspaceLabel(summary, t) {
   if (!summary) return ""
-  if (summary.is_project) return t("studioApp.ws.project")
+  if (summary.is_project)
+    return t(summary.own_project ? "studioApp.ws.mine" : "studioApp.ws.project")
+  if (summary.ref_prefix === "@") return t("studioApp.ws.server")
   if (summary.ref_prefix) return summary.ref_prefix
   const parts = String(summary.root || "")
     .split(/[\\/]/)

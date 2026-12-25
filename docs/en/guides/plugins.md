@@ -110,6 +110,7 @@ Subclass `BasePlugin` and implement any of these hooks. The `pre_*`, `post_*` an
 | `contribute_termination_check()` | return callable or `None` | Vote on whether the run should stop |
 | `get_tool_visibility(context)` | return `ToolVisibility \| None` | Restrict the tool catalog the model sees, in native schemas and in the prompt (`allowed_tools` / `allowed_subagents`, `None` = unrestricted; `hidden_tools` hides only the named ones) |
 | `contribute_tools()` | return `list[BaseTool]` | Add tools that exist while the plugin is enabled |
+| `contribute_subagents(folders)` | return `list[SubAgentConfig]` | Add sub-agents, also some that depend on the project the agent works in |
 | `contribute_user_commands()` | return `dict[name, UserCommand]` | Add slash commands for the user |
 | `runtime_services(context)` | return `dict[str, Any]` | Give tools something to use, through their `ToolContext` |
 | `get_prompt_content(context)`, `presentation_contribution(context)` | return `str \| None` | [Prompt contributions](#prompt-contributions) |
@@ -541,20 +542,21 @@ Plugins are loaded once at agent start; enable/disable is a runtime flag, not a 
 
 ## Tool origins and turning tools off
 
-Every registered tool carries an origin label that says who put it there:
+Every registered tool and sub-agent carries an origin label that says who put it there:
 
 | Label | Source |
 |-------|--------|
 | `builtin` | A framework tool: a built-in tool declared in the config, a trigger tool, a provider-native tool, or a tool the framework registers itself (`skill`, `send_channel`, `group_*`). |
 | `package:<pkg>` | A `package` or `custom` tool shipped by the installed package `<pkg>` (a `@<pkg>/...` module, or a module file inside the package's folder). A `package` module that no installed package claims is labelled with its top-level Python module name. |
 | `custom:<creature>` | A `custom` tool from a module file outside every installed package (for example, the creature's own `custom/` folder). |
+| `project:<file>` | A sub-agent that the project keeps in this file; see [sub-agents of a project](sub-agents.md#sub-agents-of-a-project). |
 | `plugin:<name>` | A tool contributed by the plugin `<name>` through `contribute_tools()`. |
 | `mcp:<server>` | A tool registered with `ToolOrigin("mcp", "<server>")`, for a tool that forwards to an MCP server. |
 | `runtime` | A tool added from Python: `Agent.build(tools=...)` or `agent.add_tool(tool)` without an origin. |
 
 `/module` lists every tool with its origin and state (`●` on, `○` off).
 Provider-native tools are listed under *Native tools*; ordinary tools under
-*Tools*. Any tool can be turned off for one agent, including a tool that a
+*Tools*, sub-agents under *Sub-agents*. Any of them can be turned off for one agent, including a tool that a
 plugin did not replace:
 
 ```
@@ -576,8 +578,8 @@ A turned-off tool:
 - is saved with the session and turned off again on resume, before the agent
   runs anything.
 
-The switch applies to this agent only. Sub-agents build their own tool set
-from their config and keep every tool they list. Framework tools (`info`,
+The switch applies to this agent and its sub-agents: the `tools` of a sub-agent
+only narrow down what is on for the agent. Framework tools (`info`,
 `skill`, `send_channel`, `group_send`) can be turned off too; `/module`
 prints a warning that says what stops working. While `info` is off, tools
 that would require reading their documentation first are not blocked.

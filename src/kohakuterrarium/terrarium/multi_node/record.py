@@ -5,9 +5,17 @@ back. A graph the user resumed on another worker belongs there from then on, als
 against the worker that ran it before.
 """
 
+import asyncio
 import time
-from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
-from contextlib import contextmanager
+from collections.abc import (
+    AsyncIterator,
+    Callable,
+    Collection,
+    Iterable,
+    Iterator,
+    Mapping,
+)
+from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Protocol
 
@@ -28,12 +36,18 @@ from kohakuterrarium.terrarium.multi_node.removed_creatures import (
     RemovedCreatures,
 )
 from kohakuterrarium.terrarium.multi_node.returns import GraphReturn, Returns
+from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.multi_node.service import (
         MultiNodeTerrariumService,
     )
     from kohakuterrarium.terrarium.service.dto import CreatureInfo
+
+logger = get_logger(__name__)
+
+# How long a change of a team waits for the files that name it.
+SAVED_SECONDS = 5.0
 
 # The name of this computer among the nodes.
 HOST_NODE = "_host"
@@ -497,6 +511,28 @@ def teams_changed(service: object) -> None:
     names = getattr(service, "team_names", None)
     if names is not None:
         names.look()
+
+
+async def teams_saved(service: object) -> None:
+    """Return once a host that is ended now would start again with the present teams.
+
+    What cannot be saved for :data:`SAVED_SECONDS` is saved later.
+    """
+    teams = getattr(service, "saved_teams", None)
+    if teams is None:
+        return
+    try:
+        await asyncio.wait_for(teams.settled(), SAVED_SECONDS)
+    except asyncio.TimeoutError:
+        logger.warning("the teams of sessions are not saved yet")
+
+
+@asynccontextmanager
+async def changing_teams(service: Any) -> AsyncIterator[None]:
+    """Hold off other changes of teams, and end once this one is saved."""
+    async with service._cluster_lock():
+        yield
+    await teams_saved(service)
 
 
 def awaited_graphs(service: object) -> set[str]:

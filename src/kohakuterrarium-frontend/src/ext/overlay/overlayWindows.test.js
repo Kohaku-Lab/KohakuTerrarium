@@ -621,7 +621,7 @@ describe("native overlay windows", () => {
       )
       await refreshOverlayCapabilities()
       expect(windowActive(key)).toBe(false)
-      expect(windowFailure(key)).toContain("unavailable")
+      expect(windowFailure(key)).toContain("cannot show")
       hideOverlay(key)
       syncOverlayWindows()
     } finally {

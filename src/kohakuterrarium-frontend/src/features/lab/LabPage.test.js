@@ -528,6 +528,27 @@ describe("LabPage on a phone", () => {
     expect(w.find("[data-test='lab-session-g1']").exists()).toBe(true)
   })
 
+  it("lists the running sessions before their graph is there, and the same rows after", async () => {
+    const { live, w } = await mountLab(null)
+    const conversations = useConversationsStore()
+    const creatures = [{ creature_id: "c", name: "boss", running: true }]
+    conversations.rows = ["g1", "g2"].map((id) => ({
+      ...ABOUT[0],
+      ...{ id, runtime_id: id, saved_name: `${id}_saved`, title: id, creatures },
+    }))
+    await flushPromises()
+    const rows = () => w.findAll("[data-test^='lab-session-g']").map((row) => row.attributes())
+    const before = rows().map((row) => row["data-test"])
+    expect(before.sort()).toEqual(["lab-session-g1", "lab-session-g2"])
+    live.snapshot = { graphs: [graph("g1", "alpha"), graph("g2", "beta")] }
+    await flushPromises()
+    expect(
+      rows()
+        .map((row) => row["data-test"])
+        .sort(),
+    ).toEqual(before)
+  })
+
   it("says that a session waits, else what is being done, that it failed, or that it asked", async () => {
     const conversations = useConversationsStore()
     const turn = { state: "running", creature: "g1-boss", job: "bash" }

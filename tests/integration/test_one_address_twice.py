@@ -18,7 +18,7 @@ from kohakuterrarium.api.app import create_app
 from kohakuterrarium.mcp_server.endpoint import EndpointStore
 from kohakuterrarium.mcp_server.records import write_json
 from tests.helpers import fake_tunnel_client
-from tests.helpers.fake_codex_issuer import free_port
+from tests.helpers.ports import free_port
 from tests.helpers.fake_tunnel_programs import launcher
 
 SRC = Path(__file__).resolve().parents[2] / "src"

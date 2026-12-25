@@ -58,7 +58,8 @@ MODELS = group(
         )
     ],
     _use_model,
-    "New creatures start with it; the ones there are keep their model.",
+    "New creatures start with it; the ones there are keep their model. For one of those: "
+    "kt_change(action='model', at=SESSION/CREATURE, args={'model': NAME}).",
 )
 
 
