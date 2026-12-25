@@ -11,8 +11,8 @@ Another person comes back to a list of old proposals: it says which are out of d
 each is ended from there, also one whose session does not run.
 
 A set of pictures comes from a creature on another machine, a letter from one here. The
-person leaves a picture out, the machine goes away and comes back before they say yes;
-then they mark a paragraph of the letter.
+person leaves a picture out, the machine goes away, its question stays in the list, and it
+comes back before they say yes; then they mark a paragraph of the letter.
 
 Needs the built page, Playwright and a Chromium, as ``test_page.py``.
 """
@@ -389,14 +389,16 @@ def test_a_person_leaves_a_picture_out_and_marks_a_letter(tmp_path, browser):
         # The view says that a machine that is away gets it later; what was said stays.
         both.worker.kill()
         whole.locator("[data-test=question-later]").wait_for(timeout=SHOWN)
-        waiting = lambda: [  # noqa: E731
-            one["text"]
+        waiting = lambda: {  # noqa: E731
+            one["text"]: one.get("away_at")
             for row in server.get("/api/sessions/open")
             for one in row["questions"]
-        ]
-        wait_until_sync(lambda: waiting() == ["Send this letter?"], what="one of two")
+        }
+        asked = {"Use these covers?": "desk", "Send this letter?": None}
+        wait_until_sync(lambda: waiting() == asked, what="both, one of them away")
         both.worker = desk.start(*both._join)
-        wait_until_sync(lambda: len(waiting()) == 2, what="both", timeout=90)
+        asked["Use these covers?"] = None
+        wait_until_sync(lambda: waiting() == asked, what="both here", timeout=90)
         later = whole.locator("[data-test=question-later]")
         later.wait_for(state="hidden", timeout=SHOWN)
         _press(whole.locator("[data-test=question-yes]"))
