@@ -967,7 +967,7 @@ export default {
   "studio.module.form.pluginName": "插件名称",
   "studio.module.form.pluginNameHint": "snake_case。生物在 plugins: 下面写这个名称。",
   "studio.module.form.priority": "优先级",
-  "studio.module.form.priorityHint": "0-100。数字越小，pre-hook 越早运行，post-hook 越晚运行。",
+  "studio.module.form.priorityHint": "0-100。数字小的先运行，调用前和调用后的 hook 都一样。",
   "studio.module.form.optionsSchema": "选项 schema",
   "studio.module.form.optionsSchemaHint":
     "生物可以在 `options:` 里写的键。保存在 .py 旁边的 <name>.schema.json，生物编辑器会为每个键显示表单字段。",

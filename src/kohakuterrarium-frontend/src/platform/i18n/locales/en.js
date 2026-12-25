@@ -1014,7 +1014,7 @@ export default {
   "studio.module.form.pluginNameHint": "Snake-case. The creature lists this under plugins:.",
   "studio.module.form.priority": "Priority",
   "studio.module.form.priorityHint":
-    "0-100. Lower priorities run first in pre-hooks, last in post-hooks.",
+    "0-100. The lower number runs first, before and after a call alike.",
   "studio.module.form.optionsSchema": "Option schema",
   "studio.module.form.optionsSchemaHint":
     "Keys a creature may pass under `options:`. Saved as <name>.schema.json next to the .py — the creature editor renders a real form for each key.",

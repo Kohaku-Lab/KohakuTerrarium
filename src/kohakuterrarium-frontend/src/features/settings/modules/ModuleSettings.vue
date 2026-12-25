@@ -73,8 +73,8 @@ const props = defineProps({
   home: { type: String, default: "_host" },
 })
 
-const { t } = useI18n()
-const descriptionOf = (module) => moduleDescription(module, t)
+const { t, describe } = useI18n()
+const descriptionOf = (module) => moduleDescription(module, t, describe)
 const presentationOf = (module) => (values) => modulePresentation(module, values, t)
 const sessionId = props.sessionId
 const creatureId = props.creatureId

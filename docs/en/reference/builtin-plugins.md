@@ -48,9 +48,9 @@ prompt texts and the other hooks of the parent's plugins do not reach it.
 An option that a plugin does not have changes nothing, and the start says so with the name
 that was meant.
 
-`computer`, `persistent`, `repeat_guard`, `ui.apps` and `ui.declarative` are **on
-by default**, and so is `goal` in every creature of a `Terrarium`; every other plugin starts off. `computer` adds nothing until a place
-is turned on in the settings. `persistent` adds its prompt text
+`browser`, `computer`, `persistent`, `repeat_guard`, `ui.apps` and `ui.declarative` are **on
+by default**, and so is `goal` in every creature of a `Terrarium`; every other plugin starts off. `browser` and `computer` add nothing until the browser
+or a place is turned on in the settings. `persistent` adds its prompt text
 and its tool only while the user has switched the mode on with `/persistent on`.
 `repeat_guard` adds no prompt text and no tool; the
 `ui.*` pair adds nothing until an attached client draws their renderer, so a

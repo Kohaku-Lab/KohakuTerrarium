@@ -1170,7 +1170,7 @@ export default {
     "スネークケースで書きます。クリーチャーの設定では plugins: の下にこの名前を書きます。",
   "studio.module.form.priority": "優先度",
   "studio.module.form.priorityHint":
-    "0～100。値が小さいほど pre-hook では先に、post-hook では後に実行されます。",
+    "0～100。値が小さいほど先に実行されます。呼び出しの前でも後でも同じです。",
   "studio.module.form.optionsSchema": "オプションスキーマ",
   "studio.module.form.optionsSchemaHint":
     "クリーチャーが `options:` の下で渡せるキーです。.py の隣に <name>.schema.json として保存され、クリーチャーエディターに各キーの入力欄が表示されます。",

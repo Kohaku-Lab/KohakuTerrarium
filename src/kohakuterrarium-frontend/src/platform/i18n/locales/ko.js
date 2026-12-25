@@ -1148,7 +1148,7 @@ export default {
     "snake_case로 씁니다. 크리처 설정의 plugins: 아래에 이 이름을 적습니다.",
   "studio.module.form.priority": "우선순위",
   "studio.module.form.priorityHint":
-    "0-100. 숫자가 낮을수록 pre-hook에서는 먼저, post-hook에서는 나중에 실행됩니다.",
+    "0-100. 숫자가 낮을수록 먼저 실행됩니다. 호출 전이든 후든 같습니다.",
   "studio.module.form.optionsSchema": "옵션 스키마",
   "studio.module.form.optionsSchemaHint":
     "크리처가 `options:` 아래에 전달할 수 있는 키입니다. .py 옆에 <name>.schema.json으로 저장되며, 크리처 편집기에 키마다 입력 양식이 표시됩니다.",
