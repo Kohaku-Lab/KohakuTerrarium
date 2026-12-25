@@ -11,7 +11,7 @@ tags:
 
 这一页写给为 2.2 开发过东西的作者。2.2.7 文档里出现过的导入写法现在都还能用；模块换了位置的，日志会提示一次新位置（见 [3.0 的模块位置](../reference/module-layout-3.0.md)）。`BaseTool` 和 `BasePlugin` 的方法也都还在。大多数包只需要改 `kohaku.yaml` 里的一行。
 
-如果你是从 2.2 之前的版本升级，先读 [2.2 的模块位置](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/docs/en/reference/module-layout-2.2.md)（英文）。
+如果你是从 2.2 之前的版本升级，先读 [2.2 的模块位置](../reference/module-layout-2.2.md)。
 
 ## 从这里开始
 
