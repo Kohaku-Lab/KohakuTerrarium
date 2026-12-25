@@ -2253,9 +2253,13 @@ class TestKtuiWorkflow:
             def newts():
                 return [e for e in shell.entries.values() if e.view.name == "newt"]
 
-            await _until(newts, "the added creature")
+            await _until(lambda: "added newt" in screen(), "the added creature")
             [newt] = [e.creature for e in newts()]
+            # it stays in the session the user put it in, without a line too
+            await engine.connect(helper, newt, channel="passing")
+            await engine.disconnect(helper, newt, channel="passing")
             assert newt.graph_id == helper.graph_id
+            await engine.remove_channel(helper.graph_id, "passing")
             await engine.remove_creature(newt)
             await _until(lambda: not newts(), "it gone again")
 
@@ -2516,6 +2520,7 @@ class TestKtuiWorkflow:
             # the Graph page: who sends and who listens, changed where the picture shows it
             other = _creature(monkeypatch, tmp_path, [], "other")
             await engine.add_creature(other, graph=helper.graph_id)
+            await engine.enroll_members(helper.graph_id)
             await _until(lambda: "other" in shell.entries, "another creature")
             graph = engine.get_graph(helper.graph_id)
             app.inject({"key": "alt+2"})
@@ -3235,7 +3240,8 @@ class TestKtuiWorkflow:
         (info,) = await session.get(f"/api/sessions/active/{session_id}/creatures")
         assert info["llm_name"] == "acme/fresh-model"
 
-        # another session joined to this one and cut off again: ktui says where it went
+        # another session joined to this one, and its line taken off: ktui says where it
+        # went, and undo brings it back
         config = tmp_path / "alice"
         other = await session.post(
             "/api/sessions/active/agents", {"config_path": str(config), "name": "bob"}
@@ -3243,8 +3249,20 @@ class TestKtuiWorkflow:
         base = f"/api/sessions/topology/{session_id}"
         await session.post(f"{base}/merge/{other['session_id']}?channel=tips")
         await _until(lambda: len(shell.entries) == 2, "both in one session", 20)
-        await session.delete(f"{base}/channels/tips")
-        await _until(lambda: "of its own" in screen(), "where the other went", 20)
+        (bob,) = [cid for cid in shell.entries if cid != focus.creature_id]
+        edits = shell.chrome.pages.graph.edits
+        for again in (False, True):
+            edits.start(edits.toggle(bob, "tips", "listen"))
+            await _until(lambda: bob not in shell.entries, "the other gone", 20)
+            await _until(lambda: "of its own" in screen(), "where the other went", 20)
+            if not again:
+                edits.start(edits.undo())
+                await _until(
+                    lambda: bob in shell.entries
+                    and session.creatures[bob].listen_channels == ["tips"],
+                    "the other back on its line",
+                    20,
+                )
         assert len(shell.entries) == 1
         ((_, there),) = session.moved.items()
         assert there.session_id not in ("", session_id)
