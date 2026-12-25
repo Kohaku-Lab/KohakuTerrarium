@@ -50,7 +50,7 @@ CRASH_WINDOW_SECONDS = 600.0
 PAUSES = (600.0, 3600.0)
 
 
-# Told once of the boot id of a process that crashed; gives the session files with a turn
+# Told once of the boot id of a process that crashed or hung; gives the session files with a turn
 # it had not ended.
 AtWork = Callable[[str], set[str]]
 # From the boot id of a process that ended, what it was doing, for the log.
@@ -156,6 +156,7 @@ class NodeKeeper:
         # Set when somebody starts a stopped one before its time.
         self._at_once = asyncio.Event()
         self._process: NodeProcess | None = None
+        self._boot_id = ""
         self._keeping: asyncio.Task | None = None
         self._restarting: asyncio.Task | None = None
         # Held while a process is ended; nothing starts once it is closed.
@@ -268,6 +269,7 @@ class NodeKeeper:
             if hangs:
                 why = AFTER_CRASH
                 code = await self._end(STOP_HANGING_SECONDS)
+                await asyncio.to_thread(self._at_work, self._boot_id)
                 self._change(pid=None, exit_code=code)
             else:
                 await self._end()
@@ -301,7 +303,7 @@ class NodeKeeper:
                 logger.exception("the node process cannot be started")
                 await self._stay_stopped(pid=None)
                 continue
-            self._process = process
+            self._process, self._boot_id = process, order.boot_id
             self.log_paths.append(process.log_path)
             self._change(pid=process.pid)
             code = await self._watch(process)
