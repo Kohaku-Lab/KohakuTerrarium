@@ -438,8 +438,16 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
         part["graph_id"], "talk", "Blue tiles", sender="human"
     )
     said = sent.message_id
-    assert await ask("rooms.decide", **room, message_id=said, decided=True)
+    assert await ask("rooms.decide", **room, message_id=said, decided=True, at=1.0)
     assert [m["message_id"] for m in await ask("rooms.decisions", **room)] == [said]
+    marks = await ask("rooms.team_read", graph_id=part["graph_id"])
+    assert marks == {said: [True, 1.0]}
+    # Taken away on another machine: before it was set here, later, and set again.
+    for at, decided, left in ((0.5, False, [said]), (2, False, []), (3, True, [said])):
+        marks = {said: [decided, at]}
+        await ask("rooms.team_join", graph_id=part["graph_id"], marks=marks)
+        kept = await ask("rooms.decisions", **room)
+        assert [m["message_id"] for m in kept] == left
     found = await ask("rooms.find", **room, words="tiles", limit=5)
     assert [m["message_id"] for m in found["messages"]] == [said]
     await ask("rooms.read", **room, message_id=said)

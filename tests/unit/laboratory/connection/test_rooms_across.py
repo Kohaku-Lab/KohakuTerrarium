@@ -52,7 +52,6 @@ async def test_a_channel_goes_on_while_the_machine_that_names_the_team_is_away(
         await service.send_channel_message(team, "news", "meanwhile")
         await wait_until(lambda: "meanwhile" in recorded(stores[1]), timeout=15)
         assert await said() == ["before", "meanwhile"]
-        # An open page still holds the id the team had before its machine left.
         assert await service.get_graph(team) is not None
         await service.add_channel(team, "plans")
         await service.update_channel(team, "plans", description="what comes next")
@@ -63,8 +62,21 @@ async def test_a_channel_goes_on_while_the_machine_that_names_the_team_is_away(
             await service.rename_channel(team, "news", "old news")
         assert [c.name for c in await service.list_channels(team)] == ["news"]
 
+        [_before, meanwhile] = await service.channel_history(
+            team, "news", recorded=True
+        )
+        await rooms.decide(service, team, "news", sent.message_id, False)
+        await rooms.decide(service, team, "news", meanwhile["message_id"], True)
+
         await service.come_back()
         await wait_until(lambda: "meanwhile" in read_by(a), timeout=15)
         assert await said() == ["before", "meanwhile"]
+        # What the user decided meanwhile is on the machine that was away too.
+        for store in stores:
+            await wait_until(
+                lambda: [m["text"] for m in store.room_decisions("news")]
+                == ["meanwhile"],
+                timeout=15,
+            )
         for store in stores:
             store.close()

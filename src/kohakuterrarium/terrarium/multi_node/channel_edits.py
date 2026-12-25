@@ -134,7 +134,7 @@ async def remove_channel(
         )
         if deltas:
             note_deleted(service, graph_id, name, whole, absent)
-        if not members:
+        if len(members) < 2:
             if failed:
                 raise failed[0]
             return deltas[0]
@@ -238,7 +238,7 @@ async def _drop(service: "MultiNodeTerrariumService", note: DeletedChannel) -> b
             if bridge.channel == name
             and graph_id in (bridge.hearer[1], bridge.sender[1])
         }
-        if members:
+        if len(members) > 1:
             before = [_with_channel(part, name, note.users) for part in parts]
             await settle(service, before, delta.new_graph_ids)
     return True

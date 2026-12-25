@@ -31,7 +31,6 @@ from websockets.exceptions import ConnectionClosed, InvalidHandshake, InvalidSta
 from kohakuterrarium.builtins.ktui.absence import (
     Absence,
     absence_of,
-    is_missed,
     session_away,
 )
 from kohakuterrarium.builtins.ktui.app_pass import AppPass
@@ -364,16 +363,7 @@ class RemoteSession(FrameDispatch):
         await asyncio.gather(agent.load_commands(), agent.load_state())
 
     async def _members(self) -> list[dict]:
-        """The creatures of the session; of the one it is part of once a merge ended it.
-        The session goes by the id of a part that runs now."""
-        listed = await self._listed()
-        missed = {info.get("graph_id") for info in listed if is_missed(info)}
-        there = {info.get("graph_id") for info in listed} - missed - {None}
-        if self.session_id in missed and there:
-            self.session_id = str(min(there))
-        return listed
-
-    async def _listed(self) -> list[dict]:
+        """The creatures of the session; of the one it is part of once a merge ended it."""
         path = "/api/sessions/active"
         try:
             return await self.get(f"{path}/{self.session_id}/creatures") or []

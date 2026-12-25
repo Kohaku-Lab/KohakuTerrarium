@@ -632,6 +632,11 @@ again by itself. Until then the host remembers what it runs:
 - In a team that goes on without it, and in the graph, its creatures stay visible in
   grey with `away since` and what waits for them. Stop, start and remove are there as
   for any other creature. The graph does not show which outputs they are wired to.
+- That team keeps its id, its name and its place in the lists, also when the machine of
+  its first part is the one that is away. Its chat, its channels and the graph show the
+  rest of it, and it can be renamed and stopped as before. `going_on` in
+  `GET /api/lab/status` has the ids of such teams. A new name, notes and what you mark as
+  a decision in a channel meanwhile reach the machine when it is back.
 - The chat of such a creature, in the browser and in ktui, shows what the host's mirror
   has of it, with the time up to which that reaches. What the mirror does not have
   shows once the worker is back.

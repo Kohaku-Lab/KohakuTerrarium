@@ -15,6 +15,7 @@ from kohakuterrarium.api.deps import (
 from kohakuterrarium.api.errors import add_error_handlers
 from kohakuterrarium.api.node import make_node
 from kohakuterrarium.api.routes.persistence import saved, summary_edit
+from kohakuterrarium.api.routes.persistence.lists import open_sessions
 from kohakuterrarium.api.routes.persistence.resume import resume
 from kohakuterrarium.api.routes.sessions_v2 import active
 from kohakuterrarium.api.session_folders import SessionFolders
@@ -86,6 +87,7 @@ async def host_and_worker(tmp_path, monkeypatch, *, older=False):
     app.dependency_overrides[get_service_factory] = lambda: lambda: one.service
     app.dependency_overrides[resolve_request_session_dir] = lambda: sessions
     app.include_router(active.router, prefix="/sessions/active")
+    app.include_router(open_sessions.router, prefix="/sessions")
     app.include_router(saved.router, prefix="/sessions")
     app.include_router(summary_edit.router, prefix="/sessions")
     app.include_router(resume.router, prefix="/sessions")

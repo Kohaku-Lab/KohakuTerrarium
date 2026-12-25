@@ -9,6 +9,8 @@ revision. The host service supplies remote access, graph-home resolution, and
 the drive route cache.
 """
 
+from collections.abc import Collection
+from dataclasses import replace
 from typing import Any
 
 from kohakuterrarium.terrarium.drive.errors import (
@@ -37,6 +39,25 @@ from kohakuterrarium.terrarium.drive.service.wire import (
     DriveView,
 )
 from kohakuterrarium.terrarium.multi_node.asking import ask_each
+from kohakuterrarium.terrarium.multi_node.channels import (
+    cluster_members_for,
+    part_there,
+)
+
+
+async def _graph_for(
+    service: Any, graph_id: str, creature_ids: Collection[str | None]
+) -> str:
+    """The part of a session that keeps a Drive for these creatures.
+
+    That is the graph of the first one who is in the session, else ``graph_id`` or
+    what runs of its team.
+    """
+    team = {member for _node, member in cluster_members_for(service, graph_id)}
+    for creature_id in filter(None, creature_ids) if len(team) > 1 else ():
+        if (graph := await service._creature_graph_id(creature_id)) in team:
+            return graph
+    return part_there(service, graph_id)
 
 
 class MultiNodeDriveServiceMixin:
@@ -80,11 +101,7 @@ class MultiNodeDriveServiceMixin:
             )
 
         if graph_id is not None:
-            cluster_members = getattr(self, "_cluster_members_for", None)
-            members = (
-                list(cluster_members(graph_id)) if callable(cluster_members) else []
-            )
-            if len(members) > 1:
+            if members := cluster_members_for(self, graph_id):
                 views = []
                 seen: set[str] = set()
                 for node_id, member_graph_id in members:
@@ -127,15 +144,23 @@ class MultiNodeDriveServiceMixin:
         actor: ActorRef,
         is_privileged: bool = False,
     ) -> None:
-        try:
-            node_id = await self._resolve_graph_home(graph_id)
-        except KeyError as exc:
-            raise DriveNotFoundError(
-                f"no Drive {drive_id!r} in graph {graph_id!r}"
-            ) from exc
-        await self.service_for(node_id).assert_drive_in_graph(
-            drive_id, graph_id, actor=actor, is_privileged=is_privileged
-        )
+        """Raise unless one part of the session, whichever has it, holds the Drive."""
+        members = cluster_members_for(self, graph_id)
+        missing = DriveNotFoundError(f"no Drive {drive_id!r} in graph {graph_id!r}")
+        if not members:
+            try:
+                members = [(await self._resolve_graph_home(graph_id), graph_id)]
+            except KeyError as exc:
+                raise missing from exc
+        for node_id, member in members:
+            try:
+                await self.service_for(node_id).assert_drive_in_graph(
+                    drive_id, member, actor=actor, is_privileged=is_privileged
+                )
+                return
+            except DriveNotFoundError as exc:
+                missing = exc
+        raise missing
 
     async def list_drive_progress(
         self,
@@ -242,10 +267,14 @@ class MultiNodeDriveServiceMixin:
         is_privileged: bool = False,
         operator: bool = False,
     ) -> DriveView:
-        node_id = await self._resolve_graph_home(graph_id)
+        owner = request.scope_id if request.scope_type == "creature" else None
+        part = await _graph_for(self, graph_id, [owner, request.assignee_creature_id])
+        if request.scope_type == "graph" and request.scope_id == graph_id:
+            request = replace(request, scope_id=part)
+        node_id = await self._resolve_graph_home(part)
         return await self.service_for(node_id).create_drive(
             request,
-            graph_id=graph_id,
+            graph_id=part,
             actor=actor,
             is_privileged=is_privileged,
             operator=operator,
@@ -288,6 +317,9 @@ class MultiNodeDriveServiceMixin:
         operator: bool = False,
     ) -> DriveView:
         home = await resolve_drive_home(self, drive_id, actor=actor, use_cache=False)
+        assignee_graph_id = await _graph_for(
+            self, assignee_graph_id, [assignee_creature_id]
+        )
         try:
             assignee_home = await self._resolve_graph_home(assignee_graph_id)
         except KeyError:
