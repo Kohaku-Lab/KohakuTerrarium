@@ -12,6 +12,7 @@ from rich.cells import cell_len
 from kohakuterrarium.builtins import cli_rich, ktui, terminal_attention, tui
 from kohakuterrarium.builtins.command_words import translations
 from kohakuterrarium.builtins.inputs import cli as typed
+from kohakuterrarium.builtins.ktui.asked.card import shown_message
 from kohakuterrarium.builtins.ktui.keys import table
 from kohakuterrarium.builtins.ktui.keys.arming import Arm, ctrl_c, escape
 from kohakuterrarium.builtins.ktui.keys.line import key_line
@@ -33,6 +34,7 @@ from kohakuterrarium.builtins.tool_catalog import list_builtin_tools
 from kohakuterrarium.cli.gem.words import refused
 from kohakuterrarium.core.compact.shown import SKIPPED
 from kohakuterrarium.laboratory.node.apart.words import STOPPED_UNTIL
+from kohakuterrarium.modules.output.questions.model import Answer, answer_message
 from kohakuterrarium.terrarium.engine import cli
 from kohakuterrarium.utils.language import LANGUAGES as OFFERED
 from kohakuterrarium.utils.language import prefer
@@ -188,6 +190,24 @@ def test_a_word_nobody_translated_stays_and_a_number_chooses_its_sentence():
     kept = "deleted {n} day after their last line"
     for n, days in ((1, "1 Tag "), (3, "3 Tage ")):
         assert days in many(n, kept, "deleted {n} days after their last line")
+
+
+@pytest.mark.parametrize(
+    ("answer", "shown"),
+    [
+        (Answer("option", "gern", options=("Ton", "Kork")), "Ton, Kork · gern"),
+        (Answer("yes", "bald", pressed=True), "ja · bald"),
+        (Answer("no"), "nicht jetzt"),
+        (Answer("text", "yesterday"), "yesterday"),
+    ],
+)
+def test_a_pressed_answer_is_shown_in_the_language_not_as_the_creature_reads_it(
+    answer, shown
+):
+    prefer("de")
+    asked = {"title": "Welcher Topf?", "then": ["pytest -q"]}
+    said = answer_message("q_0a1b2c", asked, answer)
+    assert shown_message(said) == f"Welcher Topf?\n→ {shown}"
 
 
 @pytest.mark.parametrize("say_refusal", [said_by_server, refused])

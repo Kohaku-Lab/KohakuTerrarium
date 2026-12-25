@@ -16,7 +16,12 @@ from kohakuterrarium.builtins.ktui.asked.lines import (
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.tool_bodies import image_cell, link_of, media_path
 from kohakuterrarium.builtins.ktui.words import many, say
-from kohakuterrarium.modules.output.questions.model import NO, YES, ran_lines
+from kohakuterrarium.modules.output.questions.model import (
+    NO,
+    YES,
+    ran_lines,
+    without_address,
+)
 from kohakuterrarium.skills.user_slash import typed_line
 from kohakuterrarium.studio.sessions.questions import since_asked_in
 from kohakuterrarium.utils.logging import get_logger
@@ -47,6 +52,7 @@ _MARKS = re.compile(r"\*\*(.+?)\*\*|`([^`\n]+)`")
 _ANSWER = re.compile(
     r'\[answer to q_[0-9a-f]{6} "(?P<title>[^\n]*?)"(?: from (?P<by>[^\n\]]*))?\] '
 )
+_PRESSED = re.compile(r'(?:(yes)|(no), or not now|picked "([^\n]*)")(?=\n|$)')
 
 
 @dataclass
@@ -206,7 +212,13 @@ def shown_message(text: str) -> str:
     if found is None:
         return typed_line(text)
     by = f" ({found['by']})" if found["by"] else ""
-    return f"{found['title']}{by}\n→ {text[found.end():]}"
+    answer = without_address(text)
+    if pressed := _PRESSED.match(answer):
+        yes, no, picked = pressed.groups()
+        word = say("yes") if yes else say("not now") if no else picked
+        parts = (word, answer[pressed.end() :].strip())
+        answer = " · ".join(part for part in parts if part)
+    return f"{found['title']}{by}\n→ {answer}"
 
 
 async def since_asked(
