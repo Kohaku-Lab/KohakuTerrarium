@@ -54,7 +54,7 @@ import { useDensity } from "@/platform/device/useDensity"
 import { useI18n } from "@/platform/i18n/i18n"
 import ChatComposer from "@/features/chat/composer/ChatComposer.vue"
 import GivenNotes from "@/features/chat/composer/GivenNotes.vue"
-import { shouldSendOnEnter } from "@/features/chat/composer/chatInput"
+import { shouldSendOnEnter } from "@/platform/keyboard/sendOnEnter"
 import { useStopBesideSend } from "@/features/chat/composer/useStopBesideSend"
 
 /**

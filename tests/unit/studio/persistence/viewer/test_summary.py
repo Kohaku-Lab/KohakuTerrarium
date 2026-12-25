@@ -200,6 +200,14 @@ class TestCompleteSummary:
                 "unpriced_tokens": 3,
                 **NO_MEDIA,
             }
+            expected["totals"]["side_conversations"] = {
+                "tokens": {"prompt": 0, "completion": 0, "cached": 0},
+                "cost_usd": None,
+                "covered_usd": 0,
+                "covered_tokens": 0,
+                "unpriced_tokens": 0,
+                **NO_MEDIA,
+            }
         assert build_summary_payload(store, "sample", agent) == expected
 
     @pytest.mark.parametrize("name", ["", 7, [], {}])

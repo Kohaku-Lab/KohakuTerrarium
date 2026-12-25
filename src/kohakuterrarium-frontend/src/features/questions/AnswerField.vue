@@ -6,7 +6,7 @@
 import { nextTick, onMounted, ref, watch } from "vue"
 import { ElInput } from "element-plus"
 
-import { shouldSendOnEnter } from "@/features/chat/composer/chatInput"
+import { shouldSendOnEnter } from "@/platform/keyboard/sendOnEnter"
 import { useShellKind } from "@/platform/device/useShellKind"
 import { fitToText } from "@/platform/keyboard/fitToText"
 
