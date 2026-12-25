@@ -7,6 +7,7 @@ a translation it stays in English.
 
 from typing import Any
 
+from kohakuterrarium.builtins.command_words import away
 from kohakuterrarium.builtins.command_words import standing as standing_words
 from kohakuterrarium.builtins.command_words import translations
 from kohakuterrarium.terminal.ktui.words import around
@@ -77,6 +78,7 @@ TABLES = (
     damage_words,
     node_words,
     unanswered_words,
+    away,
     machine_words,
     newer_words,
     standing_words,
@@ -88,6 +90,7 @@ OF_THE_SERVER = (
     *damage_words.WORDS,
     *node_words.WORDS,
     *unanswered_words.WORDS,
+    *away.WORDS,
 )
 WORDS: dict[str, tuple[str, ...]] = {
     english: translated

@@ -4,8 +4,6 @@
 the other tables: zh-TW, zh-CN, ja, ko, de.
 """
 
-from kohakuterrarium.builtins.command_words import away
-
 OWN_START_CUT = (
     "The process that runs the creatures ended while this session was starting. "
     "KohakuTerrarium starts that process again by itself. If the session did start, "
@@ -54,7 +52,6 @@ SLOW = (
 )
 
 WORDS = {
-    **away.WORDS,
     OWN_START_CUT: (
         "工作階段啟動途中，執行生物的程序結束了。KohakuTerrarium 會自己重新啟動它。如果工作階段已經啟動，就會出現在清單裡。",
         "会话启动途中，运行生物的进程结束了。KohakuTerrarium 会自己重新启动它。如果会话已经启动，就会出现在列表里。",
