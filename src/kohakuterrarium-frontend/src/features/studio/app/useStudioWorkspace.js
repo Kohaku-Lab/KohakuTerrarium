@@ -37,7 +37,7 @@ export function useStudioWorkspace() {
 
   /** Make sure a workspace is open: the user's pick or the server's, else the remembered one, else the local project. */
   async function ensureWorkspace() {
-    await ws.hydrate()
+    if (ws.isOpen) await ws.hydrate()
     if (ws.isOpen) return ws.summary
     const remembered = workspaceRef.value || PROJECT_REF
     try {
