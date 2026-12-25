@@ -57,4 +57,8 @@ computer that slept, or a clock that was set, delays nothing further. No other
 process writes to a running session: its lock file admits one writer, and the
 first round after a start sees what changed while it was closed.
 
+A round also leaves behind by which time each creature gets its next turn, as far as a time
+is known (`Rest.expected`, `DriveRuntime.next_turn_at`). A creature is not compacted while
+idle when that is before its provider's cache runs out.
+
 Unit tests mirror the tree under `tests/unit/terrarium/drive/`.
