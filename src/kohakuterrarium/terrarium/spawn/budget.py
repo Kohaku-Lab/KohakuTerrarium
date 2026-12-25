@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Any
 from kohakuterrarium.core.config.load import check_spawn_value
 from kohakuterrarium.core.config.types import UNLIMITED, SpawnConfig
 from kohakuterrarium.errors import ConfigError, InvalidRequestError
+from kohakuterrarium.terrarium.creature.host_settings import settings_of_host
 from kohakuterrarium.terrarium.graph.ownership import (
     ancestors,
     descendants,
@@ -91,7 +92,8 @@ def generation_of(creature: "Creature") -> int:
 
 def rule_of(creature: "Creature") -> tuple[int | None, float]:
     """The ``first`` (None is unlimited) and ``ratio`` of a creature's line."""
-    stated, general = creature.spawn, load_settings()
+    stated, told = creature.spawn, settings_of_host(creature)
+    general = load_settings() if told is None else told.spawn
     first = general.first if stated.first is None else stated.first
     ratio = general.ratio if stated.ratio is None else stated.ratio
     return _count(first), ratio

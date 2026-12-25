@@ -9,6 +9,7 @@ from kohakuterrarium.core.given.played.recording import SOUND_BYTES
 from kohakuterrarium.core.given.unseen import agent_senses
 from kohakuterrarium.llm.media.preparation import shrink_image
 from kohakuterrarium.llm.message import FilePart, ImagePart
+from kohakuterrarium.llm.room import room_of
 from kohakuterrarium.modules.tool.base import (
     DEFAULT_MAX_OUTPUT,
     MAX_DEFAULT_LINES,
@@ -80,7 +81,7 @@ def given_rules(agent: Any) -> dict[str, Any]:
     ``lines`` lines of ``line_chars`` characters. ``read_bytes``: from what size on it
     gets only the place of a file.
     """
-    senses = agent_senses(agent)
+    senses, llm = agent_senses(agent), getattr(agent, "llm", None)
     return {
         "pictures": senses.pictures,
         "sound": senses.sound,
@@ -90,7 +91,7 @@ def given_rules(agent: Any) -> dict[str, Any]:
         "converter_mb": CONVERTER.fetchable_mb,
         "formats": sorted(senses.formats),
         "played_bytes": SOUND_BYTES,
-        "whole_text": int(DEFAULT_MAX_OUTPUT),
+        "whole_text": int(DEFAULT_MAX_OUTPUT.fitted(room_of(llm))),
         "lines": MAX_DEFAULT_LINES,
         "line_chars": MAX_LINE_CHARS,
         "read_bytes": READ_BYTES,

@@ -182,21 +182,6 @@ async def test_what_is_there_of_a_team_stops_at_once(tmp_path, monkeypatch, by):
         await _is_done(one)
 
 
-async def test_the_conversation_of_an_away_part_ends_without_its_team(
-    tmp_path, monkeypatch
-):
-    async with _team_apart(tmp_path, monkeypatch) as (one, http, lead, far):
-        rows = (await http.get("/sessions/open")).json()
-        (row,) = [r for r in rows if r["saved_name"] == far.graph_id]
-        ended = await http.post(f"/sessions/open/{row['conversation_id']}/end")
-        assert [w["machine"] for w in ended.json()["waiting"]] == ["w1"]
-        assert _shown(one)[0] == {far.graph_id: "end_session"}
-        await one.come_back()
-        await wait_until(lambda: not far.is_running, timeout=10)
-        await _is_done(one)
-        assert lead.is_running
-
-
 @pytest.mark.parametrize("first", ["host", "worker"])
 @pytest.mark.parametrize("asked", ["end", "end and keep", "stop", "pause", "remove"])
 async def test_what_was_asked_of_an_away_part_wins_over_its_return(

@@ -69,7 +69,8 @@ class AgentDriveMixin:
             # Re-create resumable triggers from saved state
             pending_triggers = getattr(self, "_pending_resume_triggers", None)
             if pending_triggers:
-                await self._restore_triggers(pending_triggers)
+                with self.trigger_manager.restoring():
+                    await self._restore_triggers(pending_triggers)
                 self._pending_resume_triggers = None
 
             await drive_input(self, startup=True)

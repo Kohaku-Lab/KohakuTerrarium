@@ -12,6 +12,7 @@ from kohakuterrarium.builtins.prompt_line import prompt_line
 from kohakuterrarium.core.events import TriggerEvent, create_user_input_event
 from kohakuterrarium.modules.input.base import BaseInputModule
 from kohakuterrarium.modules.user_command.base import UserCommandResult
+from kohakuterrarium.session.command_answers import keep_answer
 from kohakuterrarium.utils.console import is_terminal
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
@@ -111,6 +112,11 @@ class CLIInput(BaseInputModule):
             self._asking.cancel()
             self._asking = None
 
+    def put_away(self) -> None:
+        """Ask for no more lines: the run ends."""
+        self._asked()
+        prompt_line.end()
+
     async def _next_line(self) -> str | None:
         """The next line, or None at the end of the input and once stopped."""
         try:
@@ -191,6 +197,8 @@ class CLIInput(BaseInputModule):
                     return event
                 result = await self.try_user_command(line)
                 if result is not None:
+                    agent = getattr(self._user_command_context, "agent", None)
+                    keep_answer(agent, line, result)
                     if result.error:
                         print(say("Error: {error}", error=result.error))
                     elif result.output and result.consumed:

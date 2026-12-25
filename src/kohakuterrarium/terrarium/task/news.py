@@ -1,7 +1,8 @@
 """What happens beside the answer while nobody watches a creature, as plain data.
 
 Each piece has its kind under ``news``: ``waiting`` and ``left`` with the ``jobs`` that
-still run, ``outage``, ``returns``, ``question``, ``file`` and ``failed``.
+still run, ``outage``, ``returns``, ``question`` (in English, with its ``payload``),
+``file`` and ``failed``.
 """
 
 from collections.abc import Callable
@@ -17,6 +18,8 @@ if TYPE_CHECKING:
     from kohakuterrarium.core.agent import Agent
 
 Tell = Callable[[dict[str, Any]], None]
+
+_LONG = ("detail", "body")
 
 
 class News(BaseOutputModule):
@@ -42,7 +45,10 @@ class News(BaseOutputModule):
         if event.interactive:
             question = legacy_fallback(event.type, event.payload)
             here = has_interactive_responder(self.agent.output_router)
-            self._tell({"news": "question", "question": question, "answered": here})
+            told = {"news": "question", "question": question, "answered": here}
+            # What a reader needs to say it in their language.
+            asked = {k: v for k, v in event.payload.items() if k not in _LONG}
+            self._tell({**told, "payload": asked})
         await super().emit(event)
 
     def on_activity(self, activity_type: str, detail: str) -> None:

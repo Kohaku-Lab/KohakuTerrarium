@@ -335,6 +335,7 @@ WORDS = {
     "Turn a tool off / on: {commands}": "ツールの無効化／有効化：{commands}",
     "{n} opt": "設定 {n} 個",
     "(priority {n})": "（優先度 {n}）",
+    "part of {name}": "{name} の一部",
     "from {origin}": "提供元：{origin}",
     "No options that can be changed while running.": "実行中に変更できる設定はありません。",
     "{name} has no options that can be changed while running.": "{name} には実行中に変更できる設定がありません。",

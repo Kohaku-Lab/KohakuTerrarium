@@ -38,6 +38,7 @@
 
     <!-- Expanded content -->
     <div v-if="expanded" class="border-t min-w-0" :class="tc.kind === 'subagent' ? 'border-taaffeite/15 dark:border-taaffeite/20' : 'border-sapphire/15 dark:border-sapphire/20'">
+      <p v-if="said" class="m-0 px-3 pt-2 kt-text-caption break-words text-warm-700 dark:text-warm-200 bg-sapphire/4 dark:bg-sapphire/6" data-testid="tool-said">{{ said }}</p>
       <template v-if="tc.kind === 'subagent'">
         <!-- Sub-agent nested tool calls (warm recessed bg — sapphire tool items pop against it) -->
         <div v-if="tc.children?.length" ref="childrenEl" class="px-2 py-1.5 space-y-1 bg-warm-100 dark:bg-warm-800/80 border-b border-taaffeite/15 dark:border-taaffeite/20 max-h-48 overflow-y-auto overflow-x-hidden min-w-0" @scroll="onChildrenScroll">
@@ -144,6 +145,7 @@ import { toolName } from "./chatToolGrouping.js"
 import { exitCode, plainEnd } from "./callEnd.js"
 import RefusedRow from "@/features/chat/message/row/RefusedRow.vue"
 import { refusalInResult, refusalTitle, saidInResult } from "@/features/chat/message/row/refusal.js"
+import { saidError } from "./saidErrors.js"
 import { toolArgPieces } from "./toolArgs.js"
 import { dragToolImageOut } from "./toolImageDrag.js"
 import { MediaImage } from "@/features/chat/markdown/MediaPreview.js"
@@ -298,7 +300,7 @@ const canPromote = computed(() => {
 })
 
 const ended = computed(() => {
-  const plain = props.tc.status === "error" || props.tc.status === "interrupted" ? plainEnd(props.tc.result) : null
+  const plain = props.tc.status === "error" || props.tc.status === "interrupted" ? plainEnd(props.tc.result, props.tc.writtenBy) : null
   return plain ? t(plain.key, plain.values) : ""
 })
 
@@ -307,10 +309,18 @@ const refusedChild = computed(() => (props.tc.kind === "subagent" && props.tc.st
 /** A tool call that a service or a server refused: `{refusal, rest}`. */
 const refusedCall = computed(() => (props.tc.kind !== "subagent" && props.tc.status === "error" ? refusalInResult(props.tc.result) : null))
 
-/** Why the call failed, in its first line; the opened row says it whole. */
+/** What KT itself says of a failed call, in the words of the page. */
+const said = computed(() => {
+  if (props.tc.kind === "subagent" || props.tc.status !== "error" || ended.value || refusedCall.value) return ""
+  const known = saidError(props.tc.result, props.tc.name)
+  return known ? t(known.key, known.values) : ""
+})
+
+/** Why the call failed, in one line; the opened row says it whole. */
 const failure = computed(() => {
   if (refusedChild.value || props.tc.status !== "error" || ended.value || props.expanded || typeof props.tc.result !== "string") return ""
   if (refusedCall.value) return refusalTitle(t, refusedCall.value.refusal)
+  if (said.value) return said.value
   const code = exitCode(props.tc.result)
   if (code !== null) return t("chat.call.exited", { code })
   return props.tc.result

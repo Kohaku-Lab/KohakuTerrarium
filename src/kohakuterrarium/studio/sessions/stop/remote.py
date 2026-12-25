@@ -20,7 +20,6 @@ from kohakuterrarium.studio.sessions.started_elsewhere import stopped_there
 from kohakuterrarium.studio.sessions.stop import marks
 from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.multi_node.replication import forget_graphs
-from kohakuterrarium.terrarium.multi_node.routing import graph_homes
 from kohakuterrarium.terrarium.multi_node.stopped_sessions import (
     absent_sessions,
     stop_later,
@@ -84,14 +83,6 @@ async def _update_remote_lifecycle(
     )
     if not isinstance(response, dict) or response.get("ok") is not True:
         raise RuntimeError(f"remote lifecycle update failed: {response!r}")
-
-
-def _cluster_session_ids(service, session_id: str) -> list[str]:
-    groups = cluster_fold.cluster_groups(service)
-    for primary, members in groups.items():
-        if session_id == primary or session_id in members:
-            return [primary, *sorted(member for member in members if member != primary)]
-    return [session_id]
 
 
 async def _update_remote_cluster_lifecycle(
@@ -220,33 +211,33 @@ async def stop_session(
         stores_here(service),
         paths_here(service),
     )
-    team = _cluster_session_ids(service, session_id)
-    beside = record_of(service).team_of(service, session_id)
-    team += sorted(beside.difference(team))
-    whole, absent = set(team), absent_sessions(service, team)
-    if session_id not in absent and is_away(service, meta.get(session_id) or {}):
-        raise KeyError(f"machine {meta[session_id]['on_node']!r} is not connected")
+    record = record_of(service)
+    whole = record.team_of(service, session_id)
+    absent = absent_sessions(service, whole)
     team = [
         one
-        for one in team
-        if one not in absent and not is_away(service, meta.get(one) or {})
+        for one in sorted(whole)
+        if one not in absent
+        and record.holder(one) is None
+        and not is_away(service, meta.get(one) or {})
     ]
+    if not team and not absent:
+        node = record.holder(session_id) or meta[session_id]["on_node"]
+        raise KeyError(f"machine {node!r} is not connected")
     own = sessions_here(service, team)
     entry = meta.get(session_id) or {}
     if session_id not in own and "on_node" not in entry and team == [session_id]:
         meta.pop(session_id, None)
         raise KeyError(f"session {session_id!r} not found")
-    known = {*own, *meta, *graph_homes(service)}
+    how = {"meta": meta, "mirror_dir": mirror_dir, "end_conversation": end_conversation}
+    # Parts that did not come back to their machine run nowhere.
+    lost = [one for one in team if one not in {*own, *meta}]
     await stop_members(
-        service,
-        [one for one in team if one not in own and one in known],
-        own,
-        meta=meta,
-        mirror_dir=mirror_dir,
-        end_conversation=end_conversation,
+        service, [one for one in team if one not in {*own, *lost}], own, **how
     )
-    # Those that their machine, started again, was still to bring back.
-    forget_graphs(service, set(team) - known)
+    if lost:
+        await mark_members(service, lost, **how)
+        forget_graphs(service, lost)
     if teams is not None:
         teams.stopped(whole)
     logger.info(

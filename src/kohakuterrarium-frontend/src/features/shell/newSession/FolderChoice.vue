@@ -1,6 +1,6 @@
 <template>
-  <FolderSheet v-if="isCompact && open" :initial="initial" :node="node" @close="open = false" @back="open = false" @pick="choose" />
-  <DirectoryPicker v-else-if="!isCompact && used" v-model="open" :initial-path="initial" :on-node="node" :title="t('touch.new.where')" @pick="choose" />
+  <FolderSheet v-if="isCompact && open" :initial="initial" :node="node" :title="title" @close="open = false" @back="open = false" @pick="choose" />
+  <DirectoryPicker v-else-if="!isCompact && used" v-model="open" :initial-path="initial" :on-node="node" :title="title || t('touch.new.where')" append-to-body @pick="choose" />
 </template>
 
 <script setup>
@@ -14,6 +14,8 @@ import { useI18n } from "@/platform/i18n/i18n"
 defineProps({
   initial: { type: String, default: "" },
   node: { type: String, default: "_host" },
+  /** What the folder is for, when it is not the one to work in. */
+  title: { type: String, default: "" },
 })
 const emit = defineEmits(["pick"])
 const open = defineModel({ type: Boolean, default: false })

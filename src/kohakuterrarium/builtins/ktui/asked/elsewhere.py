@@ -1,7 +1,8 @@
 """What waits for the user in the other sessions of the server that ktui is attached to.
 
 It is counted with what waits here, and choosing one goes on in its session, with that very
-question open. The server's list of open sessions is its one source, as for the web page.
+question open; one of a session whose machine is away is asked here. The server's list of open
+sessions is its one source, as for the web page.
 """
 
 import time
@@ -11,8 +12,10 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Any, NamedTuple
 from urllib.parse import quote
 
+from kohakuterrarium.builtins.ktui.asked.while_away import LaterDesk, ask_here
 from kohakuterrarium.builtins.ktui.commands import run_command
 from kohakuterrarium.builtins.ktui.format import one_line, waited
+from kohakuterrarium.builtins.ktui.interactions import away_at
 from kohakuterrarium.builtins.ktui.palette.entry import Entry
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
 from kohakuterrarium.builtins.ktui.words import many, say
@@ -27,6 +30,14 @@ logger = get_logger(__name__)
 OPEN = "/api/sessions/open"
 
 
+class CameFrom(NamedTuple):
+    """The session that ktui showed before, what it is called and the creature on screen."""
+
+    session_id: str
+    called: str
+    creature: str
+
+
 class Next(NamedTuple):
     """Where an attached ktui goes on: the creature to show, what stands in the input box
     there and the question to open."""
@@ -35,12 +46,13 @@ class Next(NamedTuple):
     creature: str = ""
     draft: str = ""
     question: str = ""
+    came_from: "CameFrom | None" = None
 
 
 @dataclass(frozen=True)
 class Asked:
     """One creature of another session that waits, one question it left open, or a drive
-    of it that stopped."""
+    of it that stopped. ``away_at`` is its machine while that is away."""
 
     id: str
     creature: str
@@ -48,24 +60,32 @@ class Asked:
     waits: bool
     asked_at: float | None
     row: dict[str, Any]
+    away_at: str = ""
 
     @property
     def session(self) -> str:
-        row = self.row
-        return one_line(str(row.get("title") or row.get("config_name") or row["id"]))
+        return _called(self.row)
 
     def entry(self) -> Entry:
         since = time.time() - self.asked_at if self.asked_at else None
         # a session is often called as the one creature in it
         who = "" if self.creature == self.session else f"{self.creature}: "
+        about = one_line(f"{who}{self.text}".rstrip(": "), 120)
+        if machine := self.away_at:
+            later = say("{machine} gets the answer once it is back", machine=machine)
+            about = f"{about} · {later}"
         return Entry(
             name=self.session,
-            about=one_line(f"{who}{self.text}".rstrip(": "), 120),
+            about=about,
             kind="" if since is None else waited(max(0.0, since)),
             action=f"far:{self.id}",
             icon="!" if self.waits else "?",
             tone="attention" if self.waits else "accent",
         )
+
+
+def _called(row: dict[str, Any]) -> str:
+    return one_line(str(row.get("title") or row.get("config_name") or row["id"]))
 
 
 def _asked(row: dict[str, Any]) -> Iterator[Asked]:
@@ -80,7 +100,10 @@ def _asked(row: dict[str, Any]) -> Iterator[Asked]:
         if one.get("wait") and name in held:
             continue
         text, at = str(one.get("text") or ""), one.get("asked_at")
-        yield Asked(str(one["id"]), name, text, False, at, row)
+        machine = str(one.get("away_at") or "")
+        # Others go on without it, or their session sleeps.
+        waits = bool(machine and one.get("wait"))
+        yield Asked(str(one["id"]), name, text, waits, at, row, machine)
     for drive in row.get("stopped_drives") or ():
         at = datetime.fromisoformat(drive["at"]).timestamp()
         item_id, title = f"drive:{drive['drive_id']}", str(drive.get("title") or "")
@@ -94,6 +117,8 @@ class Elsewhere:
         self.shell = shell
         self.items: list[Asked] = []
         self.count = 0
+        # what the session on screen is called there
+        self.called = ""
         # the drives of the session on screen that stopped, by the server
         self._stopped_here: list[str] = []
         self._rows: dict[str, dict[str, Any]] = {}
@@ -114,35 +139,65 @@ class Elsewhere:
         kept = {key: row for key, row in kept.items() if key not in gone}
         self._rows = {**kept, **{row["id"]: row for row in news["rows"]}}
         self._mark = news["mark"]
-        self._take(session.session_id)
+        self._take(session.ids)
+        await self._look_here(session)
 
-    def _take(self, here: str) -> None:
+    async def _look_here(self, session: "RemoteSession") -> None:
+        """Take those of machines that are away out of the queue which were answered on
+        another device: the server holds the answer."""
+        rows = [r for r in self._rows.values() if r["runtime_id"] in session.ids]
+        listed = {one["id"] for row in rows for one in row.get("questions") or ()}
+        for entry in tuple(self.shell.entries.values()):
+            waiting = [p for p in self.shell.interactions.items if p.view is entry.view]
+            if all(not away_at(p) or p.id in listed for p in waiting):
+                continue
+            try:
+                answered = await session.answers_held(entry.creature)
+            except RemoteError as exc:
+                logger.debug("answers not read", error=str(exc))
+                continue
+            self.shell.interactions.answered_already(entry.view, answered)
+
+    def _take(self, here: set[str]) -> None:
         # the questions of a Gems stand in the queue of ktui itself
         rows = [
             row
             for row in self._rows.values()
             if row.get("to_decide")
             and not row.get("kept_by")
-            and row.get("runtime_id") != here
+            and row.get("runtime_id") not in here
         ]
         items = [one for row in rows for one in _asked(row)]
+        held = self._asked_here({one.id for one in items})
+        items = [one for one in items if one.id not in held]
         items.sort(key=lambda one: not one.waits)
+        own = [row for row in self._rows.values() if row.get("runtime_id") in here]
+        self.called = next(map(_called, own), "")
         stopped = [
             str(drive["drive_id"])
-            for row in self._rows.values()
-            if row.get("runtime_id") == here
+            for row in own
             for drive in row.get("stopped_drives") or ()
         ]
         changed = (items, stopped) != (self.items, self._stopped_here)
         self._stopped_here = stopped
-        self.items, self.count = items, sum(row["to_decide"] for row in rows)
+        self.items = items
+        self.count = sum(row["to_decide"] for row in rows) - len(held)
         fresh = [one for one in items if one.id not in (self._told or ())]
         if self._told is not None:
             for one in fresh:
                 self.shell.attention.asked(f"{one.session} · {one.text}")
-        self._told = {one.id for one in items}
+        self._told = held | {one.id for one in items}
         if changed:
             self.shell.refresh()
+
+    def _asked_here(self, listed: set[str]) -> set[str]:
+        """Those of other sessions that stand in the queue here; one that is not ``listed``
+        any more has its answer."""
+        queue = self.shell.interactions
+        held = {p.id for p in queue.items if isinstance(p.router, LaterDesk)}
+        for over in held - listed:
+            queue.supersede(over)
+        return held & listed
 
     def stopped(self) -> list[str]:
         """The drives of the session on screen that stopped and need the user."""
@@ -187,6 +242,10 @@ class Elsewhere:
         if row.get("is_live"):
             there = Next(str(row["runtime_id"]), chosen.creature, "", chosen.id)
             shell.leave_for(there)
+            return
+        if chosen.away_at:
+            await ask_here(shell, chosen)
+            self._take(shell.engine.session.ids)
             return
         name = quote(str(row.get("saved_name") or row["id"]), safe="")
         await shell.starting.in_server(

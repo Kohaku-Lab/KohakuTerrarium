@@ -19,9 +19,13 @@ from kohakuterrarium.builtins.subagent_catalog import (
     list_builtin_subagents,
 )
 from kohakuterrarium.builtins.tool_catalog import get_builtin_tool, list_builtin_tools
+from kohakuterrarium.modules.plugin.listing import SAID, place_in_lists
 from kohakuterrarium.modules.trigger.universal import list_universal_trigger_classes
-from kohakuterrarium.packages.walk import get_package_modules, list_packages
-from kohakuterrarium.studio.editors.codegen.module_class import class_description
+from kohakuterrarium.packages.walk import get_package_modules, is_shown, list_packages
+from kohakuterrarium.studio.editors.codegen.module_class import (
+    class_constants,
+    class_description,
+)
 
 _EXTENSION_MODULE_TYPES = (
     *("tools", "plugins", "subagents", "triggers", "io", "skills", "commands"),
@@ -125,6 +129,7 @@ def _plugin_entries() -> tuple[dict, ...]:
                 "type": "builtin",
                 "module": None,
                 "class_name": None,
+                **place_in_lists(class_constants(source, spec["class"], SAID)),
             }
         )
     return tuple(out)
@@ -175,14 +180,24 @@ def list_extension_packages() -> list[dict]:
     """Return installed package manifests for presentation by CLI adapters.
 
     Keeping package traversal here prevents each consumer from implementing
-    subtly different discovery rules.
+    subtly different discovery rules. Modules that no list shows are left out.
     """
-    return list_packages()
+    return [
+        package
+        | {
+            kind: [entry for entry in package[kind] if is_shown(entry)]
+            for kind in _EXTENSION_MODULE_TYPES
+            if isinstance(package.get(kind), list)
+        }
+        for package in list_packages()
+    ]
 
 
 def get_extension_modules(pkg_name: str, module_type: str) -> list:
-    """Return the *module_type* entries declared by *pkg_name*."""
-    return get_package_modules(pkg_name, module_type)
+    """Return the *module_type* entries declared by *pkg_name* that lists show."""
+    return [
+        entry for entry in get_package_modules(pkg_name, module_type) if is_shown(entry)
+    ]
 
 
 def extension_module_types() -> tuple[str, ...]:

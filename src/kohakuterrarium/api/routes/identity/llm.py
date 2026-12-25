@@ -10,7 +10,9 @@ from kohakuterrarium.api.auth import verify_admin_token
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.deps import all_session_dirs
 from kohakuterrarium.api.routing import Router
+from kohakuterrarium.core.config import words as config_words
 from kohakuterrarium.errors import ConfigError
+from kohakuterrarium.llm import discovery_words
 from kohakuterrarium.llm.discovery import ModelDiscoveryError
 from kohakuterrarium.llm.profiles.compact_model import get_compact_model
 from kohakuterrarium.llm.profiles.outage import save_outage
@@ -128,7 +130,7 @@ async def get_backends(paths: HostPaths = Depends(get_host_paths)):
 
 @router.post("/backends/{name}/models", dependencies=[Depends(verify_admin_token)])
 async def discover_backend_models(
-    name: str, refresh: bool = False, revalidate: bool = False
+    name: str, refresh: bool = False, revalidate: bool = False, lang: str = "en"
 ):
     """Read the named host provider's catalog without saving presets.
 
@@ -140,12 +142,20 @@ async def discover_backend_models(
     ``refresh=true`` marks a user-initiated refresh: it waits for a fresh
     catalog and may recheck models.dev early (after one hour, never during
     backoff). ``revalidate=true`` is for automatic clients: it waits for a
-    fresh catalog too but never triggers the manual registry recheck.
+    fresh catalog too but never triggers the manual registry recheck. ``lang`` is the
+    language of the reason when there is no list.
     """
     try:
         return await provider_models(name, refresh=refresh, revalidate=revalidate)
     except ModelDiscoveryError as exc:
-        raise HTTPException(exc.status, str(exc)) from None
+        raise HTTPException(exc.status, _said(str(exc), lang)) from None
+
+
+def _said(reason: str, lang: str) -> str:
+    """Why there is no model list, in ``lang`` where that is known."""
+    return discovery_words.translated(reason, lang) or config_words.translated(
+        reason, lang
+    )
 
 
 @router.post("/backends/{name}/look", dependencies=[Depends(verify_admin_token)])

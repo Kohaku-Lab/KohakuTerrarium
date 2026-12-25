@@ -62,6 +62,10 @@ describe("the message that brings an answer", () => {
     ],
     ['[answer to q_1a2b3c "Merge?"] no, or not now\nlater', "question.saidNo · later"],
     ['[answer to q_1a2b3c "Merge?"] picked "Serif, bold"\nsmall', "Serif, bold · small"],
+    [
+      '[answer to q_1a2b3c "Merge?"] yes. but leave out the second file',
+      "yes. but leave out the second file",
+    ],
     ['[answer to q_1a2b3c "Merge?"] yesterday was better', "yesterday was better"],
     ['[answer to q_1a2b3c "Merge?"] picked the wrong one', "picked the wrong one"],
   ])("%s", (text, said) => {

@@ -127,6 +127,7 @@ from kohakuterrarium.studio.persistence.viewer.paths import (
     listing_folder,
     normalize_session_stem,
 )
+from kohakuterrarium.studio.sessions.cluster.fold import sid_to_primary
 from kohakuterrarium.terrarium.multi_node.returns import Place
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
@@ -610,6 +611,10 @@ async def _resume_who_is_there(
             session_dir,
             resumed=[one["sid"] for one in answer.get("cluster_members", ())],
         )
+        # The team is called after its first part, also after an absent one.
+        lead = sid_to_primary(service).get(answer["instance_id"])
+        if lead is not None:
+            answer["instance_id"] = answer["session"]["session_id"] = lead
     teams = getattr(service, "saved_teams", None)
     if teams is not None and len(there) + len(absent) < len(members):
         teams.check(running.get(one.sid, (graph_of(one),))[0] for one in there)
@@ -654,9 +659,14 @@ def _folder_of(service: TerrariumService, path: Path) -> Path:
 
 @opens_for_managers
 async def _open_for_manager(
-    service: TerrariumService, path: Path, node: str | None, work: WorkFolders
+    service: TerrariumService,
+    path: Path,
+    node: str | None,
+    work: WorkFolders,
+    folder: str,
 ) -> None:
     """Resume a saved session on ``node``, or with its team where that was."""
+    wanted = ResumeRequest(on_node=node, **({"pwd": folder} if folder else {}))
     session_dir = _folder_of(service, path)
     path = await when_open(
         lambda: asyncio.to_thread(canonical_resume_path, path, session_dir)
@@ -665,7 +675,7 @@ async def _open_for_manager(
         lambda: _resume_session(
             normalize_session_stem(path),
             object(),
-            ResumeRequest(on_node=node),
+            wanted,
             path,
             session_dir,
             lambda: service,

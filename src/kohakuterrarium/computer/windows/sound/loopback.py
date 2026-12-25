@@ -9,6 +9,7 @@ from collections.abc import Callable
 from ctypes import wintypes
 from uuid import UUID
 
+from kohakuterrarium.computer.sound.mixing import Timeline
 from kohakuterrarium.computer.sound.takes import (
     CHANNELS,
     FRAME_BYTES,
@@ -36,10 +37,6 @@ _PCM = 1
 _IS_SILENT, _NO_TIME = 0x2, 0x4
 _TICKS_A_SECOND = 10_000_000
 _ASK_EVERY_S = 0.01
-# Windows gives nothing while nothing plays; after so long that counts as silence.
-_SILENT_S = 0.1
-# Two pieces that lie closer together than this follow each other.
-_GAP_S = 0.02
 # The bytes of samples of -1, 0 and 1, which Windows makes of silence.
 _DITHER = b"\x00\x01\xff"
 NOTHING_PLAYS_THERE = "this desktop has no sound output"
@@ -73,8 +70,13 @@ class Loopback:
         )
         self._capture = self._client.get(_SERVICE, _name(_ICAPTURE))
         self._client.call(_START)
-        # up to when there is sound or silence, on the clock of Windows
-        self.until = _now()
+        # the pieces are stamped with the same clock
+        self._line = Timeline()
+
+    @property
+    def until(self) -> float:
+        """Up to when there is sound or silence."""
+        return self._line.until
 
     def read(self) -> bytes:
         while not (piece := self.take()):
@@ -85,9 +87,7 @@ class Loopback:
         """What came since the last call; empty when there is nothing yet."""
         if self._capture.get(_NEXT_SIZE, kind=ctypes.c_uint32):
             return self._piece()
-        if _now() - self.until > _SILENT_S:
-            return self._silence(_now() - _SILENT_S / 2)
-        return b""
+        return self._line.quiet()
 
     def close(self) -> None:
         self._client.call(_STOP)
@@ -110,19 +110,9 @@ class Loopback:
         if not sound.translate(None, _DITHER):
             sound = bytes(size)
         self._capture.call(_RELEASE, frames)
-        begins = at.value / _TICKS_A_SECOND
         if flags.value & _NO_TIME or not at.value:
-            begins = self.until
-        before = b""
-        if begins - self.until > _GAP_S:
-            before = self._silence(begins)
-        self.until += frames.value / RATE
-        return before + sound
-
-    def _silence(self, until: float) -> bytes:
-        frames = max(0, round((until - self.until) * RATE))
-        self.until += frames / RATE
-        return bytes(frames * FRAME_BYTES)
+            return self._line.placed(sound)
+        return self._line.placed(sound, at.value / _TICKS_A_SECOND)
 
 
 def of_the_desktop() -> Loopback:
@@ -153,8 +143,3 @@ def _client_of_desktop() -> Element:
 
 def _name(interface: str) -> ctypes.c_char_p:
     return ctypes.c_char_p(UUID(interface).bytes_le)
-
-
-def _now() -> float:
-    """The clock the pieces are stamped with."""
-    return time.perf_counter()

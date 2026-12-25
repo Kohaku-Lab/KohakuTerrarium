@@ -24,6 +24,7 @@ from kohakuterrarium.modules.plugin.dispatch import (
 )
 from kohakuterrarium.modules.plugin.calls import CallEnd, StopTurn
 from kohakuterrarium.modules.plugin.docs import PluginDocsMixin
+from kohakuterrarium.modules.plugin.listing import SAID, place_in_lists
 from kohakuterrarium.modules.plugin.manager.commands import (
     PluginCommandRefreshMixin,
 )
@@ -246,16 +247,17 @@ class PluginManager(
         )
 
     def list_plugins(self) -> list[dict[str, Any]]:
-        return [
-            {
-                "name": getattr(p, "name", "?"),
-                "priority": getattr(p, "priority", 50),
-                "enabled": getattr(p, "name", "") not in self._disabled,
-                "description": getattr(p, "description", ""),
-                "description_i18n": getattr(p, "description_i18n", {}),
-            }
-            for p in self._plugins
-        ]
+        return [self._listed(p) for p in self._plugins]
+
+    def _listed(self, plugin: BasePlugin) -> dict[str, Any]:
+        return {
+            "name": getattr(plugin, "name", "?"),
+            "priority": getattr(plugin, "priority", 50),
+            "enabled": getattr(plugin, "name", "") not in self._disabled,
+            "description": getattr(plugin, "description", ""),
+            "description_i18n": getattr(plugin, "description_i18n", {}),
+            **place_in_lists({key: getattr(plugin, key, None) for key in SAID}),
+        }
 
     def get_plugin(self, name: str) -> "BasePlugin | None":
         """Return the registered plugin instance with this name, or None."""
@@ -268,11 +270,7 @@ class PluginManager(
         """List plugins with option schemas and current values for runtime editors."""
         return [
             {
-                "name": getattr(p, "name", "?"),
-                "priority": getattr(p, "priority", 50),
-                "enabled": getattr(p, "name", "") not in self._disabled,
-                "description": getattr(p, "description", ""),
-                "description_i18n": getattr(p, "description_i18n", {}),
+                **self._listed(p),
                 "schema": with_words(
                     self.ask(p, "option_schema") or {},
                     getattr(p, "option_words", {}),

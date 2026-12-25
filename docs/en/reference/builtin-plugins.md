@@ -693,7 +693,7 @@ Implementation: `src/kohakuterrarium/builtins/plugins/view/plugin.py` and
 `src/kohakuterrarium/builtins/tools/view/adjust.py`.
 
 The plugin is **off by default**. Turn it on with an entry in `plugins:` or
-in the session's **Settings → Tools & Plugins**.
+with `/plugin enable ui.view` in the chat.
 
 ### Options
 
@@ -748,7 +748,8 @@ plugins:
 
 A desktop for each creature, with `computer_look` and `computer_do`. The plugin is on
 for every creature and shows nothing until a place is turned on in **Settings >
-Computer and browser**.
+Computer and browser**. Lists of plugins show it and [`browser`](#browser) as one entry,
+**Computer and browser**, with a switch for each.
 
 | Option | Default | Description |
 | --- | --- | --- |

@@ -6,6 +6,7 @@ import { statsAPI } from "@/platform/api/api"
 import { costIn, madeMedia } from "@/platform/cost/cost"
 import { useCostWords } from "@/platform/cost/costWords"
 import { useI18n } from "@/platform/i18n/i18n"
+import { afterFirstList } from "@/platform/pageVersion/firstList"
 import { CLOCK, dateText } from "@/platform/time/dateText"
 import { useVisibilityInterval } from "@/platform/time/useVisibilityInterval"
 
@@ -40,6 +41,7 @@ export function useUsedSince() {
     const since = lastVisit()
     if (Date.now() - readAt < READ_MS) return
     readAt = Date.now()
+    await afterFirstList()
     try {
       used.value = await statsAPI.usage(new Date(since).toISOString())
     } catch {
