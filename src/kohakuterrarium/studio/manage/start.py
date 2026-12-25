@@ -48,8 +48,8 @@ async def start(
 ) -> Outcome:
     """Start or continue a session with a task; one ``call_id`` starts one session."""
     task, title = (str(args.get(key) or "").strip() for key in ("task", "title"))
-    if not task or not title:
-        raise InvalidRequestError("'task' and 'title' are required")
+    if not task:
+        raise InvalidRequestError("'task' is required")
     views = await sessions(service)
     for view in views if call_id else ():
         if view.started_by.get("call") == call_id:
@@ -60,6 +60,9 @@ async def start(
             await _move(service, reach, caller, views, kind, machine, args)
         view = await targets.bring_back(kind)
         deed, installed = "continued", []
+        title = view.title or title
+    elif not title:
+        raise InvalidRequestError("'title' is required for a new session")
     else:
         view, installed = await _new_session(
             service, reach, caller, args, title, kind or worker, call_id

@@ -173,7 +173,9 @@ def creature_state(member: Member) -> str:
         more = limits if "the plugin budget" in member.problem else ""
         return f"{state}: {cut(member.problem, PROBLEM)}{more}"
     if state == "interrupted" and turn.get("cut_off"):
-        return "cut off when KT ended; goes on when somebody writes to it"
+        return (
+            "cut off in its turn; waits for nothing, goes on when somebody writes to it"
+        )
     if state == "completed":
         state = "ready, its last turn is done"
     elif turn.get("job"):

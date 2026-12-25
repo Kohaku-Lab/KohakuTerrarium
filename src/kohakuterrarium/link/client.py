@@ -185,6 +185,9 @@ _WHOLE_KT = """\
     kt-link spawn CONFIG "X, and what to know for it" --name "TITLE" --project FOLDER
     kt-link call kt_change "action=times" "at=SESSION" "args.daily_at=09:00" \\
         "args.prompt=Do X now"
+  "Clean up" is yours as well: kt_look "at=recent" has the saved sessions too. Read them,
+  hide what was a try or is done, and say what you hid. Hiding is undone in one call, so
+  do it instead of asking which.
 - `kt-link read` without a session is your own record, also of what you missed.
 - A question about KT ("what is a creature?", "why does it ask me first?", "what does this
   cost?", "where are my sessions?") is about KT and its creatures, not about you. The user speaks with you in

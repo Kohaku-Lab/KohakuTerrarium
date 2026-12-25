@@ -113,7 +113,10 @@ async def move(
         raise ConflictError(f"{word} was moved to {where}, but does not run there now")
     text = f"{now.word} runs on {where} now, in {now.folder or 'no folder'}."
     if busy:
-        text += f" The turn of {' and '.join(busy)} ended with that; write to go on."
+        text += (
+            f" The turn of {' and '.join(busy)} ended with that, and what it asked is "
+            f"asked no more: kt_send to {now.word} tells it to go on."
+        )
     return text
 
 
