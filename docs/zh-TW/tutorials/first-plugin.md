@@ -11,12 +11,12 @@ tags:
 
 **問題：** 有些事不屬於任何一個模組，例如每次問模型前都加上一段內容，或擋下某一種工具呼叫。寫新的工具或輸出模組都不對，這種事要用外掛。
 
-做完之後，一隻生物的 `config.yaml` 裡會有兩個能用的外掛：
+**做完之後：** 一隻生物的 `config.yaml` 裡會有兩個能用的外掛：
 
 1. **報時**：每次問模型時，把現在的 UTC 時間放在最新的訊息後面。
 2. **守衛**：擋下任何帶有 `rm -rf` 的 `bash` 呼叫，並告訴模型為什麼。
 
-**先決條件：** [第一隻生物](first-creature.md)，最好也看過[第一個自訂工具](first-custom-tool.md)：你會改生物的 `config.yaml`，也知道怎麼把 Python 檔案放在它旁邊。
+**需要先會：** [第一隻生物](first-creature.md)，最好也看過[第一個自訂工具](first-custom-tool.md)：你會改生物的 `config.yaml`，也知道怎麼把 Python 檔案放在它旁邊。
 
 外掛改的是**模組和模組之間**發生的事，不是模組本身。為什麼這樣分，看[外掛](../concepts/modules/plugin.md)。
 
@@ -121,7 +121,7 @@ class BashGuardPlugin(BasePlugin):
 說明：
 
 - `pre_tool_execute` 收到 `args`，以及 `tool_name`、`job_id` 等關鍵字參數。**每個**工具呼叫前都會經過這裡，所以先看 `tool_name`，再檢查 `args`。
-- `option_schema()` 列出外掛的設定：KT 會檢查每個值，並顯示在工作階段的**設定** → **工具與外掛**。hook 裡讀 `self.options`，改了的值下一次呼叫就生效。見[外掛的設定](../guides/plugins.md#外掛的設定)。
+- `option_schema()` 列出外掛的設定：KT 會檢查每個值，並顯示在那段對話的**設定** → **工具與外掛**。hook 裡讀 `self.options`，改了的值下一次呼叫就生效。見[外掛的設定](../guides/plugins.md#外掛的設定)。
 - 丟出 `PluginBlockError(message)` 就擋下這次呼叫，模型會把 message 當成工具的結果讀到。所以要寫清楚為什麼，它才知道換個做法。
 - 回傳 `None` 就照原樣執行；回傳改過的 dict，工具就用新的參數執行，例如加上比較安全的選項。
 
@@ -199,8 +199,8 @@ kt ui creatures/tutorial-creature
 - 生命週期：`on_load`、`on_unload`、`on_disable`、`on_agent_start`、`on_agent_stop`
 - LLM：`pre_llm_call`、`post_llm_call`
 - 工具：`pre_tool_dispatch`、`pre_tool_execute`、`post_tool_execute`、`on_call_end`
-- Sub-agents：`pre_subagent_run`、`post_subagent_run`
-- Callbacks：`on_event`、`on_turn_end`、`on_interrupt`、`on_task_promoted`、`on_session_attach`、`on_compact_start`、`on_compact_end`
+- sub-agent：`pre_subagent_run`、`post_subagent_run`
+- 通知（callback）：`on_event`、`on_turn_end`、`on_interrupt`、`on_task_promoted`、`on_session_attach`、`on_compact_start`、`on_compact_end`
 - 能加上的東西：`get_prompt_content`、`contribute_tools`、`contribute_user_commands`
 
 `pre_*` 可以改內容，或用 `PluginBlockError` 擋下；`post_*` 可以改結果；`on_*` 只是通知，改不了什麼。每一個的參數和更多例子在[外掛](../guides/plugins.md)，能直接執行的在 repo 的 `examples/plugins/`。
@@ -209,7 +209,7 @@ kt ui creatures/tutorial-creature
 
 - 外掛管的是模組**之間**的事。最常用的是 `pre_llm_call`（加內容）和 `pre_tool_execute`（擋下或改參數）。
 - 要說「不行」就丟出 `PluginBlockError`，模型讀得到原因。
-- `config.yaml` 裡 `plugins:` 的寫法和自訂工具一樣：`type: custom`、`module:`、`class:`。
+- 在 `config.yaml` 裡用 `plugins:` 接上外掛，寫法和用 `tools:` 接自訂工具一樣：`type: custom`、`module:`、`class:`。
 - `priority` 小的先執行。
 
 ## 接下來讀什麼
