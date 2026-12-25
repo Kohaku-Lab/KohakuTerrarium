@@ -11,6 +11,7 @@ from typing import Any
 
 import yaml
 
+from kohakuterrarium.core.config.attention import channel_block
 from kohakuterrarium.core.config.check.wording import (
     A_MAPPING,
     A_NAME,
@@ -50,6 +51,8 @@ class ChannelConfig:
     creator: str = ""
     # Only the creator's line and privileged creatures add members to it.
     closed: bool = False
+    # When its messages are read (core/config/attention.py); None as KT has it.
+    attention: dict[str, Any] | None = None
 
 
 @dataclass
@@ -286,6 +289,9 @@ def _parse_channels(raw: dict) -> list[ChannelConfig]:
                     description=ch_data.get("description", ""),
                     creator=_creature_name(f"{place}.creator", ch_data.get("creator")),
                     closed=closed,
+                    attention=channel_block(
+                        ch_data.get("attention"), f"{place}.attention"
+                    ),
                 )
             )
         else:

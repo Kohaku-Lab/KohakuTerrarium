@@ -246,10 +246,13 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     ),
     "kohakuterrarium.studio.node.sessions.rooms": (
         (
+            "rooms.attention_join",
+            "rooms.attention_read",
             "rooms.decide",
             "rooms.decisions",
             "rooms.find",
             "rooms.read",
+            "rooms.read_now",
             "rooms.states",
             "rooms.stop",
             "rooms.team_join",

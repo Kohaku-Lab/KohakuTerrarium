@@ -138,6 +138,7 @@ class _SessionsNS:
         *,
         description: str | None = None,
         closed: bool | None = None,
+        attention: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         return await _session_topology.update_channel(
             self._studio._service,
@@ -145,6 +146,7 @@ class _SessionsNS:
             name,
             description=description,
             closed=closed,
+            attention=attention,
         )
 
     async def add_channel(

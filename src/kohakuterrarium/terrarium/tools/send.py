@@ -26,6 +26,7 @@ from kohakuterrarium.modules.tool.base import (
 )
 from kohakuterrarium.session.store.records.rooms import DECISION
 from kohakuterrarium.session.unread_mail import until_kept
+from kohakuterrarium.terrarium.attention.stamp import misnamed
 from kohakuterrarium.terrarium.channels.channels import send_and_confirm
 from kohakuterrarium.terrarium.graph.ownership import channel_users
 from kohakuterrarium.terrarium.spawn.answer import note_answer
@@ -278,6 +279,8 @@ class SendChannelTool(BaseTool):
             "channel": channel_name,
             **sent.to_dict(),
         }
+        if unmet := misnamed(gctx.engine, graph.graph_id, channel_name, message):
+            result["not_named"] = unmet
         if sent.held_for:
             result["note"] = (
                 "These machines are away. The message waits until they are back; "

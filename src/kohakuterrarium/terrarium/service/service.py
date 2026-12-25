@@ -252,6 +252,7 @@ class TerrariumService(
         *,
         description: str | None = None,
         closed: bool | None = None,
+        attention: dict[str, Any] | None = None,
     ) -> ChannelInfo: ...
 
     async def remove_channel(self, graph_id: str, name: str) -> TopologyDelta: ...
@@ -770,9 +771,14 @@ class LocalTerrariumService(
         *,
         description: str | None = None,
         closed: bool | None = None,
+        attention: dict[str, Any] | None = None,
     ) -> ChannelInfo:
         return await self._engine.update_channel(
-            graph_id, name, description=description, closed=closed
+            graph_id,
+            name,
+            description=description,
+            closed=closed,
+            attention=attention,
         )
 
     async def remove_channel(self, graph_id: str, name: str) -> TopologyDelta:

@@ -947,6 +947,7 @@ class RemoteTerrariumService(
         *,
         description: str | None = None,
         closed: bool | None = None,
+        attention: dict[str, Any] | None = None,
     ) -> ChannelInfo:
         body = _maybe_raise(
             await self._req(
@@ -956,6 +957,7 @@ class RemoteTerrariumService(
                     "name": name,
                     "description": description,
                     "closed": closed,
+                    "attention": attention,
                 },
             )
         )

@@ -5,6 +5,7 @@ from dataclasses import asdict, astuple, dataclass, replace
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.core.config.attention import channel_block, members_called
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.core.config.saved import saved_agent_config
 from kohakuterrarium.core.config.secrets.fields import Place
@@ -80,6 +81,8 @@ class ManifestCreature:
     look: str | None = None
     # How many entries its output log keeps; None without one.
     output_log_size: int | None = None
+    # Whether it listens to every channel to follow the team.
+    follows_team: bool = False
 
     def unpack_config(self) -> AgentConfig:
         """The agent config stored in this record, with its secrets (blocking)."""
@@ -103,6 +106,7 @@ class ManifestChannel:
     # Its creator, when that one lives on another machine.
     creator_elsewhere: str | None = None
     attendance: tuple[Attendance, ...] | None = None
+    attention: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True)
@@ -232,6 +236,7 @@ def _parse_creature(value: object, index: int) -> ManifestCreature:
         output_log_size=_optional_count(
             data.get("output_log_size"), f"{prefix}.output_log_size"
         ),
+        follows_team=data.get("follows_team") is True,
     )
 
 
@@ -281,6 +286,7 @@ def _parse_channel(
             data.get("creator_elsewhere"), f"{prefix}.creator_elsewhere"
         ),
         attendance=_parse_attendance(data.get("attendance"), f"{prefix}.attendance"),
+        attention=channel_block(data.get("attention")),
     )
 
 
@@ -296,6 +302,8 @@ def _channel_dict(channel: ManifestChannel) -> dict[str, Any]:
         out["creator_elsewhere"] = channel.creator_elsewhere
     if channel.attendance is not None:
         out["attendance"] = [list(astuple(line)) for line in channel.attendance]
+    if channel.attention:
+        out["attention"] = channel.attention
     return out
 
 
@@ -331,6 +339,8 @@ def _creature_dict(creature: ManifestCreature) -> dict[str, Any]:
         out["look"] = creature.look
     if creature.output_log_size is not None:
         out["output_log_size"] = creature.output_log_size
+    if creature.follows_team:
+        out["follows_team"] = True
     return out
 
 
@@ -601,6 +611,7 @@ def capture_manifest(
                 "injected_runtime": list(getattr(creature, "injected_runtime", ())),
                 "unsettled": getattr(creature, "unsettled", None),
                 "look": getattr(creature, "look", "") or None,
+                "follows_team": getattr(creature, "follows_team", False),
                 "output_log_size": getattr(
                     getattr(creature, "output_log", None), "max_entries", None
                 ),
@@ -645,6 +656,7 @@ def _saved_channel(channel: ChannelInfo, graph: GraphTopology) -> ManifestChanne
         closed=channel.closed,
         creator_elsewhere=creator if creator not in graph.creature_ids else None,
         attendance=channel.attendance,
+        attention=channel.attention,
     )
 
 
@@ -732,6 +744,7 @@ def with_creature_ids(
                     )
                     for line in item.attendance
                 ),
+                attention=members_called(item.attention, ids),
             )
             for item in manifest.channels
         ),

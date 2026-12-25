@@ -1,7 +1,7 @@
 """Have the settings for the whole KT hold on every machine of a laboratory.
 
-They live in the files of the host: whether creatures ask before changes, and how many
-others they may start. Each worker is told them when it joins and when they change.
+They live in the files of the host: whether creatures ask before changes, how many
+others they may start, and when they read what is said in a channel. Each worker is told them when it joins and when they change.
 """
 
 import asyncio
@@ -12,6 +12,9 @@ from typing import TYPE_CHECKING, Any
 import kohakuterrarium.builtins.plugins.permgate.asking as asking
 from kohakuterrarium.laboratory._internal.client import ServiceNotAvailableError
 from kohakuterrarium.studio.node.attach.input_ops import answers_before
+from kohakuterrarium.terrarium.attention.settings import (
+    load_settings as load_attention,
+)
 from kohakuterrarium.terrarium.multi_node.record import HOST_NODE
 from kohakuterrarium.terrarium.multi_node.sending import Message
 from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
@@ -44,7 +47,9 @@ class SettingsForAll:
         service.messages.on_arrived.append(self._heed_held)
 
     def _now(self) -> HostSettings:
-        return HostSettings(asking.is_off(self._choice_file()), load_settings())
+        return HostSettings(
+            asking.is_off(self._choice_file()), load_settings(), load_attention()
+        )
 
     async def tell(self, node: str) -> None:
         """Tell a worker that joined, before anything runs there."""

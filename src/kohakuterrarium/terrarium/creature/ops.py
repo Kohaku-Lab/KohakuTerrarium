@@ -31,6 +31,7 @@ from kohakuterrarium.core.agent.tools.options import (
     agent_set_tool_options,
     agent_tool_inventory,
 )
+from kohakuterrarium.core.config.attention import without_time
 from kohakuterrarium.core.conversation.continuation import (
     encode_branch_view,
     selected_branch_view,
@@ -608,6 +609,7 @@ def _channels_for_graph(engine: Terrarium, graph: GraphTopology) -> list[dict]:
                 "direct": bool(getattr(topo_info, "direct", False)),
                 "creator": getattr(topo_info, "creator", None),
                 "closed": bool(getattr(topo_info, "closed", False)),
+                "attention": without_time(getattr(topo_info, "attention", None)),
                 "qsize": int(getattr(runtime_channel, "qsize", 0) or 0),
                 "message_count": len(history),
             }
