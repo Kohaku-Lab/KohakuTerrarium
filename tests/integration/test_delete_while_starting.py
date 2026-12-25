@@ -178,13 +178,18 @@ def test_what_is_wanted_of_a_start_happens_at_once(server, tmp_path, monkeypatch
     def running() -> list[str]:
         return [one["session_id"] for one in done("GET", "/active")]
 
+    def the_one_there() -> str:
+        """The session that has begun to start, once the list has it."""
+        wait_until_sync(lambda: len(running()) == 1, what="the session in the list")
+        return running()[0]
+
     def conversations() -> dict[str, str]:
         return {row["saved_name"]: row["id"] for row in done("GET", "/open")}
 
     one = {"config_path": str(snail.folder), "pwd": str(tmp_path)}
     with others, server() as client:
         starting = halfway("POST", "/active/creature", one)
-        (session,) = running()
+        session = the_one_there()
         done("DELETE", f"/active/{session}")
         assert gave_way(starting, "stopped")
         assert (saved(), running(), conversations()) == ({}, [], {})
@@ -246,7 +251,7 @@ def test_what_is_wanted_of_a_start_happens_at_once(server, tmp_path, monkeypatch
 
         race = {"config_path": str(recipe), "pwd": str(tmp_path)}
         starting = halfway("POST", "/active/terrarium", race)
-        (session,) = running()
+        session = the_one_there()
         done("DELETE", f"/active/{session}")
         assert gave_way(starting, "stopped")
         assert (saved(), running()) == (before, [])

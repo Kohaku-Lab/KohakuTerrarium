@@ -47,6 +47,7 @@ from kohakuterrarium.studio.editors.workspace.manifest import (
 from kohakuterrarium.studio.editors.workspace.package import make_package
 from kohakuterrarium.studio.editors.yaml.creature import load_creature_file
 from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.language import other_languages
 from kohakuterrarium.utils.logging import get_logger
 
 in_all_languages = deferred("kohakuterrarium.core.config.words:in_all_languages")
@@ -195,8 +196,7 @@ class LocalWorkspace:
                     "name": body.get("name") or child.name,
                     "path": str(child),
                     "ref": self.ref_for(child, prefix),
-                    "description": body.get("description")
-                    or listed.get("description", ""),
+                    **_what_for(body, listed),
                     "creatures": len(creatures) if isinstance(creatures, list) else 0,
                     "members": [str(one.get("name") or "root") for one in members],
                     "of_creatures": _made_of(child, members),
@@ -245,10 +245,7 @@ class LocalWorkspace:
                     "folder": child.name,
                     "path": str(child),
                     "ref": self.ref_for(child, prefix),
-                    "description": data.get("description")
-                    or declared.get(f"creatures/{child.name}", {}).get(
-                        "description", ""
-                    ),
+                    **_what_for(data, declared.get(f"creatures/{child.name}", {})),
                     "base_config": data.get("base_config"),
                 }
             )
@@ -569,3 +566,11 @@ def _coerce_plain(obj: Any) -> Any:
     if isinstance(obj, list):
         return [_coerce_plain(v) for v in obj]
     return obj
+
+
+def _what_for(own: dict, declared: dict) -> dict:
+    """The description a config has, else the one its package gives, in every language."""
+    said = own.get("description") or ""
+    given = declared.get("description") or ""
+    words = other_languages(declared if said in ("", given) else own)
+    return {"description": said or given, "description_i18n": words}

@@ -5,7 +5,6 @@ import { creatureNameFor, tabKeyFor } from "@/features/session/model/creatureKey
 import {
   askedId,
   driveKey,
-  isPatient,
   openCount,
   waiterKey,
   waitingItems,
@@ -16,6 +15,7 @@ import {
   subscribeAttention,
 } from "@/features/attention/store/attention"
 import { chatStoreOf, loadChatStores } from "@/features/chat/store/chatStores"
+import { isPatient } from "@/features/questions/model"
 import { wantedQuestions } from "@/features/questions/wanted"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { isShownBeside } from "@/features/shell/waiting/shownBeside"

@@ -22,6 +22,8 @@ def kt(monkeypatch, capsys):
 @pytest.mark.parametrize("words", [(), ("--check-only",)])
 def test_another_install_is_told_how_it_is_updated(kt, monkeypatch, words):
     monkeypatch.setattr(self_update, "is_launcher_install", lambda: False)
+    # The tests may run in one.
+    monkeypatch.setattr(self_update, "in_container", lambda: False)
     code, said = kt(*words)
     assert code == 2 and "pip install -U kohakuterrarium" in said
 

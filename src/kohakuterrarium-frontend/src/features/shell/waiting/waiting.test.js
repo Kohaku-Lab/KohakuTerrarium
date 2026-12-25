@@ -31,7 +31,8 @@ import {
   promptSummary,
   waitLine,
 } from "./approval"
-import { askedAt, isPatient, openCount, waitingItems } from "./model"
+import { isPatient } from "@/features/questions/model"
+import { askedAt, openCount, waitingItems } from "./model"
 import { isOpenPrompt } from "../../questions/open"
 import PromptTitle from "./PromptTitle.vue"
 import WaitingPill from "./WaitingPill.vue"

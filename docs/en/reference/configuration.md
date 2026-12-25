@@ -13,8 +13,10 @@ MCP servers, and package manifests. File formats: YAML (preferred),
 JSON, TOML; a terrarium recipe is YAML.
 
 `${VAR}` and `${VAR:default}` are replaced by environment variables when a
-creature config or a recipe is loaded. A variable that is not set and has no
-default becomes empty text. In an MCP server this holds for `command`, `args`,
+creature config or a recipe is loaded. A value given in Studio
+([What only you have](../guides/raising-creatures.md#what-only-you-have)) comes
+first; it is kept in `api_keys.yaml` as `variable:<name>`. A variable that is not
+set and has no default becomes empty text. In an MCP server this holds for `command`, `args`,
 `env`, `url` and `headers`; in `mcp_servers.yaml` a variable that is not set and
 has no default is an error, and that server is not connected. In
 `llm_profiles.yaml` it holds for `base_url`, in `api_keys.yaml` for the keys.

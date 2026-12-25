@@ -25,9 +25,9 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 trigger_name = deferred("kohakuterrarium.builtins.command_words.trigger:trigger_name")
-file_note_line = deferred("kohakuterrarium.builtins.ktui.file_note:file_note_line")
-many = deferred("kohakuterrarium.builtins.ktui.words:many")
-say = deferred("kohakuterrarium.builtins.ktui.words:say")
+file_note_line = deferred("kohakuterrarium.builtins.outputs.file_note:file_note_line")
+many = deferred("kohakuterrarium.builtins.plain_words:many")
+say = deferred("kohakuterrarium.builtins.plain_words:say")
 
 _FULL = frozenset({errno.ENOSPC, errno.EDQUOT})
 
