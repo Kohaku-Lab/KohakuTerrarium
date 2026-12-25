@@ -313,7 +313,10 @@ async def stop_members(
         )
     # A lost reply can mean the worker already unloaded the graph, so a failure
     # keeps the marks until a retry confirms that all members are stopped.
-    await _unload_remote_sessions(service, targets, meta)
+    at_rest = await _unload_remote_sessions(service, targets, meta)
+    # No runtime of theirs writes how they ended.
+    copies = marks.host_copies(at_rest, meta, mirror_dir)
+    await asyncio.to_thread(marks.note_stopped, copies)
     for member_id in cluster_session_ids:
         meta.pop(member_id, None)
     forget_graphs(service, [*cluster_session_ids, *own])
@@ -365,8 +368,12 @@ def _remote_unload_targets(session_ids, meta) -> list[tuple[str, str, str]]:
     return targets
 
 
-async def _unload_remote_sessions(service, targets, meta) -> None:
-    """Unload worker graphs through the session adapter, preserving saved state."""
+async def _unload_remote_sessions(service, targets, meta) -> list[str]:
+    """Unload worker graphs through the session adapter, preserving saved state.
+
+    Returns the sessions that ran no more, or had only begun to come back.
+    """
+    at_rest = []
     for session_id, node, session_path in targets:
         response = await service._host.request(
             to_node=node,
@@ -381,6 +388,8 @@ async def _unload_remote_sessions(service, targets, meta) -> None:
         if not isinstance(response, dict) or response.get("ok") is not True:
             raise RuntimeError(f"remote session unload failed: {response!r}")
         removed = set(response.get("removed", ()))
+        if response.get("ran") is False:
+            at_rest.append(session_id)
         stopped_there(session_id, meta.get(session_id) or {}, removed)
         home = getattr(service, "_home", {})
         for creature_id in removed:
@@ -392,3 +401,4 @@ async def _unload_remote_sessions(service, targets, meta) -> None:
                 cache[key] = remaining
             else:
                 cache.pop(key, None)
+    return at_rest
