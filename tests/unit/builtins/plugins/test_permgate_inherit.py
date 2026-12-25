@@ -92,3 +92,15 @@ def test_allowing_one_action_of_a_merged_tool_does_not_allow_the_others():
     assert not PermGatePlugin(allowlist=["group_control_node"])._gates_tool(
         "group_stop_node"
     )
+
+
+@pytest.mark.parametrize("now", CONFIGS)
+@pytest.mark.parametrize("skips", [(False, False), (False, True), (True, True)])
+def test_options_with_which_a_tool_passes_unasked_let_more_through(now, skips):
+    now = {**now, "skip_unchanging": skips[0]}
+    for then in CONFIGS:
+        then = {**then, "skip_unchanging": skips[1]}
+        more = PermGatePlugin(**now).lets_more_through(PermGatePlugin(**then).options)
+        assert more >= bool(_asks(now) - _asks(then)), then
+        if not any(skips):
+            assert more == bool(_asks(now) - _asks(then)), then

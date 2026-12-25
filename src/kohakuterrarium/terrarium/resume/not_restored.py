@@ -4,6 +4,7 @@ import warnings
 from collections.abc import Iterable
 from typing import Any
 
+from kohakuterrarium.builtins.command_words.standing import part_line
 from kohakuterrarium.core.agent.left_out import parts_left_out
 from kohakuterrarium.terrarium.graph.manifest import ManifestCreature
 
@@ -54,7 +55,7 @@ def tell_not_restored(creatures: Iterable[ManifestCreature], llm: Any) -> None:
 def tell_left_out(creatures: Iterable[Any]) -> None:
     """Warn of what the ``creatures`` of a session from elsewhere go without."""
     parts = {
-        f"{part.kind} {part.name}".strip() + f": {part.runs}"
+        part_line(part.row(), str.format)
         for creature in creatures
         for part in parts_left_out(creature.agent)
     }

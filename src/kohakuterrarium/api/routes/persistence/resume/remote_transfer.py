@@ -38,6 +38,7 @@ from kohakuterrarium.studio.persistence.one_resume import (
     giving_way,
 )
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
+from kohakuterrarium.studio.sessions.module_defaults import guard_defaults
 from kohakuterrarium.terrarium.service.limited import addressed
 from kohakuterrarium.terrarium.service.node.calls import NodeLink, hear_job
 from kohakuterrarium.terrarium.service.node.jobs import job_result
@@ -149,6 +150,7 @@ async def push_and_resume_member(
     """
     saved_id = normalize_session_stem(path)
     known = await asyncio.to_thread(lambda: known_of(path, read_session_meta(path)))
+    defaults = await asyncio.to_thread(guard_defaults)
     with held_as_it_is(path):
         sending = _push(
             host,
@@ -171,6 +173,7 @@ async def push_and_resume_member(
                 "goes_on": goes_on,
                 "use_all_parts": known.whole,
                 "known_parts": sorted(known.fingerprints),
+                "guard_defaults": defaults,
             },
             member_id,
         )
