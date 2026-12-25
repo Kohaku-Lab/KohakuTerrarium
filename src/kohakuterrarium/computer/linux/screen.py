@@ -7,10 +7,10 @@ from kohakuterrarium.computer.steps.kinds import OF_A_DESKTOP
 
 STEPS = OF_A_DESKTOP | {"open"}
 OWN_LINUX = Features(
-    steps=STEPS,
+    steps=STEPS | {"listen"},
     about="a Linux desktop of your own; `sudo apt-get install` works there, and "
     "`/work` is the project folder, if the user lets you have it; nobody hears its "
-    "sound, but programs play, and `ffmpeg -f pulse -i default` records them",
+    "sound, but programs play, and a `listen` step records them",
 )
 USERS_LINUX = Features(
     steps=STEPS,

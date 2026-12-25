@@ -25,11 +25,11 @@
           <!-- int / float -->
           <el-input-number :aria-label="entry.ui.label || entry.key" :disabled="disabled" v-else-if="entry.spec?.type === 'int' || entry.spec?.type === 'float'" v-model="draft[entry.key]" :min="entry.spec?.min" :max="entry.spec?.max" :step="entry.spec?.type === 'float' ? 0.1 : 1" :precision="entry.spec?.type === 'float' ? undefined : 0" size="small" controls-position="right" class="!w-full" />
 
-          <!-- list of strings (newline-separated textarea) -->
-          <el-input :aria-label="entry.ui.label || entry.key" :disabled="disabled" v-else-if="entry.spec?.type === 'list' && (entry.spec?.item_type === 'string' || !entry.spec?.item_type)" :model-value="listToText(draft[entry.key])" type="textarea" :autosize="{ minRows: 3, maxRows: 12 }" size="small" :placeholder="layout.listPlaceholder || 'One value per line'" @update:model-value="draft[entry.key] = textToList($event)" />
+          <!-- list of words (newline-separated textarea) -->
+          <el-input :aria-label="entry.ui.label || entry.key" :disabled="disabled" v-else-if="entry.spec?.type === 'list' && !isJson(entry.spec)" :model-value="listToText(draft[entry.key])" type="textarea" :autosize="{ minRows: 3, maxRows: 12 }" size="small" :placeholder="layout.listPlaceholder || 'One value per line'" @update:model-value="draft[entry.key] = textToList($event)" />
 
-          <!-- dict (JSON textarea) -->
-          <el-input :aria-label="entry.ui.label || entry.key" :disabled="disabled" v-else-if="entry.spec?.type === 'dict'" :model-value="dictText[entry.key]" type="textarea" :autosize="{ minRows: 3, maxRows: 12 }" size="small" placeholder='{"soft": 30, "hard": 50}' @update:model-value="onDictInput(entry.key, $event)" />
+          <!-- dict, or a list of them (JSON textarea) -->
+          <el-input :aria-label="entry.ui.label || entry.key" :disabled="disabled" v-else-if="isJson(entry.spec)" :model-value="dictText[entry.key]" type="textarea" :autosize="{ minRows: 3, maxRows: 12 }" size="small" :placeholder="entry.ui.placeholder || entry.spec?.placeholder || (entry.spec?.type === 'list' ? '[]' : '{}')" @update:model-value="onDictInput(entry.key, $event)" />
 
           <!-- string (default) -->
           <el-input :aria-label="entry.ui.label || entry.key" :disabled="disabled" v-else v-model="draft[entry.key]" :size="layout.spacious ? 'default' : 'small'" :placeholder="entry.ui.placeholder || String(entry.spec?.default ?? '')" />
@@ -49,7 +49,7 @@
     </component>
 
     <!-- status indicator (auto-sync) ─────────────────────────── -->
-    <div v-if="entries.length" class="flex items-center gap-1.5 pt-1" :class="layout.spacious ? 'kt-text-caption text-warm-500 min-h-4' : 'kt-text-micro text-warm-400 italic h-4'">
+    <div v-if="entries.length && (!partOfDraft || status === 'error')" class="flex items-center gap-1.5 pt-1" :class="layout.spacious ? 'kt-text-caption text-warm-500 min-h-4' : 'kt-text-micro text-warm-400 italic h-4'">
       <span v-if="status === 'saving'" class="flex items-center gap-1">
         <span class="i-carbon-renew animate-spin kt-text-micro" />
         {{ layout.saving || "saving…" }}
@@ -87,6 +87,7 @@ import FoldSummary from "@/design/text/FoldSummary.vue"
  */
 
 const SAVE_DEBOUNCE_MS = 500
+const DRAFT_DEBOUNCE_MS = 100
 const SAVED_FLASH_MS = 1500
 
 const props = defineProps({
@@ -100,6 +101,8 @@ const props = defineProps({
   submitFn: { type: Function, required: true },
   presentation: { type: Function, default: null },
   disabled: { type: Boolean, default: false },
+  /** The values belong to a draft that the parent saves, so nothing is said of saving here. */
+  partOfDraft: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(["applied"])
@@ -128,6 +131,11 @@ const entries = computed(() =>
 const groups = computed(() => [false, true].map((advanced) => ({ advanced, entries: entries.value.filter((entry) => Boolean(entry.ui.advanced) === advanced) })).filter((group) => group.entries.length))
 
 const hasDictError = computed(() => Object.values(dictErrors.value).some(Boolean))
+
+/** Whether an option is typed as JSON. */
+function isJson(spec) {
+  return spec?.type === "dict" || (spec?.type === "list" && spec.item_type === "dict")
+}
 
 /**
  * Whether a field needs the full row width.
@@ -224,7 +232,7 @@ function syncFromProps() {
   initial.value = deepClone(next)
   dictText.value = Object.fromEntries(
     Object.entries(props.schema || {})
-      .filter(([, spec]) => spec?.type === "dict")
+      .filter(([, spec]) => isJson(spec))
       .map(([key]) => [key, objToJson(next[key])]),
   )
   dictErrors.value = {}
@@ -301,10 +309,13 @@ async function saveChanges() {
 
 function scheduleSave() {
   if (saveTimer) clearTimeout(saveTimer)
-  saveTimer = setTimeout(() => {
-    saveTimer = null
-    flushSave()
-  }, SAVE_DEBOUNCE_MS)
+  saveTimer = setTimeout(
+    () => {
+      saveTimer = null
+      flushSave()
+    },
+    props.partOfDraft ? DRAFT_DEBOUNCE_MS : SAVE_DEBOUNCE_MS,
+  )
 }
 
 watch(

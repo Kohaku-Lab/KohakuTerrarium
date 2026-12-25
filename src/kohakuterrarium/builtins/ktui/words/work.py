@@ -429,6 +429,13 @@ WORDS = {
         "이후 세션에도 남기기",
         "für spätere Sitzungen behalten",
     ),
+    "have it in this session only": (
+        "只留在這個工作階段",
+        "只留在这个会话",
+        "このセッションだけに置く",
+        "이 세션에만 두기",
+        "nur in dieser Sitzung haben",
+    ),
     "shared with the team": (
         "團隊共用",
         "团队共用",
@@ -491,6 +498,13 @@ WORDS = {
         "ノートを今後のセッションにも残します",
         "노트를 이후 세션에도 남겼습니다",
         "Notiz für spätere Sitzungen behalten",
+    ),
+    "note is now in this session only": (
+        "筆記現在只在這個工作階段",
+        "笔记现在只在这个会话",
+        "ノートはこのセッションだけのものになりました",
+        "노트가 이제 이 세션에만 있습니다",
+        "Notiz ist jetzt nur in dieser Sitzung",
     ),
     "you changed it elsewhere meanwhile: {text}": (
         "你同時在別處改了它：{text}",

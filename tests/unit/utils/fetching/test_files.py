@@ -42,7 +42,7 @@ def server(monkeypatch):
     monkeypatch.setattr(
         httpx,
         "AsyncClient",
-        lambda **more: client(transport=httpx.MockTransport(server), **more),
+        lambda **more: client(**more | {"transport": httpx.MockTransport(server)}),
     )
     return server
 

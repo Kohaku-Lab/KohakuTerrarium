@@ -354,6 +354,11 @@ it there.
 than the session starts there in the folder you choose and joins the session by a channel,
 one of the session or a new one, `team`.
 
+A session on another machine is worked on like one of this computer, in the page, on the phone and in ktui:
+rename, pin, search or export it, move it to another project of that machine, or go on from its middle in a
+new session, which starts there too. A team over several machines has one name on all of them; it cannot be
+moved to another project or continued from its middle.
+
 ### From the HTTP API
 
 Every session/topology endpoint accepts `on_node` for new spawns
@@ -632,6 +637,10 @@ again by itself. Until then the host remembers what it runs:
 - In a team that goes on without it, and in the graph, its creatures stay visible in
   grey with `away since` and what waits for them. Stop, start and remove are there as
   for any other creature. The graph does not show which outputs they are wired to.
+- The channels of the team go on, also when the team was started on the machine that is
+  away: the others read and write there, and you can add, change and remove channels.
+- Creatures that you parted from each other stay parted when their machine or the host is
+  back.
 - The chat of such a creature, in the browser and in ktui, shows what the host's mirror
   has of it, with the time up to which that reaches. What the mirror does not have
   shows once the worker is back.

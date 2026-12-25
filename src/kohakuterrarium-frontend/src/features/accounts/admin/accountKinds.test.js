@@ -88,7 +88,7 @@ describe("a new account", () => {
       "the account can read everything on this host",
     )
     expect(document.querySelector("[data-test='kind-folders']")).toBeNull()
-    button("Create user").click()
+    button("Create account").click()
     await flushPromises()
     expect(api.post).toHaveBeenCalledWith("/auth/users", {
       username: "new",
@@ -103,7 +103,7 @@ describe("a new account", () => {
     await fill()
     await click("[data-test='kind-limited']")
     await type("textarea", "/srv/team\n\n laptop: /code ")
-    button("Create user").click()
+    button("Create account").click()
     await flushPromises()
     expect(api.post.mock.calls[0][1]).toMatchObject({
       kind: "limited",

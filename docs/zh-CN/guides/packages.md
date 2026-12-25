@@ -133,6 +133,7 @@ my-pack/
   terrariums/research_team/terrarium.yaml
   prompts/house-rules.md
   skills/repo-surgery/SKILL.md
+  module_words/de.json         # 选项的德文名称
   my_pack/                     # 你的 Python 代码；KT 从这里导入，不用 pip 安装
     tools/my_tool.py
     plugins/my_guard.py
@@ -189,6 +190,30 @@ KohakuTerrarium 自己运行的环境。在 launcher 管理的安装（桌面应
 `kt update <name>`）就会再试一次。在 Python 里，这个错误是 `PackageLibrariesError`。
 
 自带 Python 的 KT 换了新的 Python 时，会在第一次启动时重新安装这些库，用 `--no-deps` 装的包除外。没有网络时照常启动，并说明缺了哪些包的库，下次启动再试；`kt doctor` 会立即再试一次。
+
+### 其他语言的选项
+
+插件和工具的选项叫什么、是什么意思，用英文写在插件的 [`option_schema()`](plugins.md) 和工具的 `runtime_option_schema()` 里：`label` 和 `doc`。其他语言写在 `kohaku.yaml` 旁边的文件夹 `module_words` 里，每种语言一个文件：`zh-TW.json`、`zh-CN.json`、`ja.json`、`ko.json`、`de.json`。
+
+<!-- kt-docs: not run: a package of your own -->
+```json
+{
+  "settings.moduleInfo.plugin.my_guard.limit.label": "上限",
+  "settings.moduleInfo.plugin.my_guard.limit.doc": "最多允许几次调用。",
+  "settings.moduleInfo.plugin.my_guard.mode.value.block": "拦下",
+  "settings.moduleField.agent_names.label": "只给这些生物"
+}
+```
+
+| 键 | 说的是 |
+|-----|------|
+| `settings.moduleInfo.<type>.<name>` | 模块做什么；清单里有它的 `description_i18n` 时以那个为准 |
+| `settings.moduleInfo.<type>.<name>.<option>.label` | 选项的名称；`.doc` 是说明，`.placeholder` 显示在空的输入框里 |
+| `settings.moduleInfo.<type>.<name>.<option>.value.<value>` | `values` 里一个值的名称 |
+| `settings.moduleField.<option>.label`、`.doc`、`.placeholder` | 同上，用于包里几个模块都有的选项 |
+| `settings.moduleValue.<value>` | 同上，用于一个值 |
+
+`<type>` 是 `plugin`、`tool`、`native_tool`（由模型的服务运行的工具）或 `subagent`。网页、Studio、`kt-ui` 和 `/module` 都会显示这些文字。文件没写到的显示英文；读不了的文件当作不存在。`kt validate` 会指出对不上任何模块、选项或值的键。KohakuTerrarium 2.x 不读这个文件夹。
 
 ### 需要的其他包
 

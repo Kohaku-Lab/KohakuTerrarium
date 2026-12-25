@@ -7,7 +7,7 @@
         <JobMark :state="job.state" class="w-5 text-base" />
         <span class="flex-1 min-w-0">
           <span class="block truncate font-mono text-sm leading-5 text-warm-800 dark:text-warm-100"
-            ><b class="font-semibold" :class="job.sub ? 'text-taaffeite-shadow dark:text-taaffeite-light' : 'text-iolite dark:text-iolite-light'">{{ job.sub ? `[sub] ${job.name}` : job.name }}</b> {{ jobLine(job.part) }}</span
+            ><b class="font-semibold" :class="job.sub ? 'text-taaffeite-shadow dark:text-taaffeite-light' : 'text-iolite dark:text-iolite-light'">{{ job.sub ? `[${t("chat.call.sub")}] ${job.name}` : job.name }}</b> {{ jobLine(job.part) }}</span
           >
           <span class="block truncate text-[13px] leading-[18px] text-warm-600 dark:text-warm-400">{{ [nameOf(job), noteOf(job)].filter(Boolean).join(" · ") }}</span>
         </span>

@@ -53,6 +53,7 @@ export default {
   "common.resume": "재개",
   "common.retry": "다시 시도",
   "common.rootAgent": "루트 크리처",
+  "common.fact": "{label}: {value}",
   "common.save": "저장",
   "common.settings": "설정",
   "common.status.running": "실행 중",
@@ -534,7 +535,9 @@ export default {
   "chat.clearConfirm": "대화 컨텍스트를 지울까요? 채팅 기록은 세션에 그대로 보존됩니다.",
   "chat.attachmentTooLarge": "{name}의 크기는 {size}로, 첨부 한도 {limit}을(를) 넘습니다.",
   "chat.given.picture": "이 모델은 이미지를 볼 수 없어 {name}의 이름과 위치만 받습니다.",
-  "chat.given.sound": "{name}: 크리처는 이름과 위치만 받으며, 내용을 직접 보거나 듣지는 않습니다.",
+  "chat.given.sound": "{name}: 이 모델은 소리를 들을 수 없어 이름, 위치, 길이, 음량을 받습니다.",
+  "chat.given.frames": "{name}: 이 모델은 동영상을 볼 수 없어 그 안에서 뽑은 그림을 받습니다.",
+  "chat.given.video": "{name}: 이 모델은 동영상을 볼 수 없어 이름, 위치, 길이를 받습니다.",
   "chat.given.pages": "{name}: 긴 PDF는 크리처가 필요한 쪽만 읽습니다.",
   "chat.given.rest": "{name}: 크리처는 앞부분을 받고, 필요하면 이어서 읽습니다.",
   "chat.given.content": "{name}: 크리처는 이름과 위치를 받고, 필요한 것을 직접 엽니다.",
@@ -1148,7 +1151,7 @@ export default {
     "snake_case로 씁니다. 크리처 설정의 plugins: 아래에 이 이름을 적습니다.",
   "studio.module.form.priority": "우선순위",
   "studio.module.form.priorityHint":
-    "0-100. 숫자가 낮을수록 pre-hook에서는 먼저, post-hook에서는 나중에 실행됩니다.",
+    "0-100. 숫자가 낮을수록 먼저 실행됩니다. 호출 전이든 후든 같습니다.",
   "studio.module.form.optionsSchema": "옵션 스키마",
   "studio.module.form.optionsSchemaHint":
     "크리처가 `options:` 아래에 전달할 수 있는 키입니다. .py 옆에 <name>.schema.json으로 저장되며, 크리처 편집기에 키마다 입력 양식이 표시됩니다.",

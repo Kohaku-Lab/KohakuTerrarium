@@ -16,3 +16,13 @@ export function keepRemarks(id, list) {
   else kept.delete(id)
   keepWork(KEY, id, list.length ? list : null)
 }
+
+const isSame = (one, other) => one.place === other.place && one.text === other.text
+
+export const hasRemark = (id, remark) => remarksOf(id).some((one) => isSame(one, remark))
+
+/** Add `remark`, or drop it when the version `id` has it. */
+export function toggleRemark(id, remark) {
+  const others = remarksOf(id).filter((one) => !isSame(one, remark))
+  keepRemarks(id, hasRemark(id, remark) ? others : [...others, remark])
+}

@@ -180,7 +180,8 @@ def _event(kind: str, event: dict) -> Record:
     match kind:
         case "user_message":
             text = _text(get("content"))
-            return replace(made, kind=say("you"), text=_short(text), body=text)
+            who = get("written_by") or say("you")
+            return replace(made, kind=who, text=_short(text), body=text)
         case "assistant_message":
             message = get("message") if isinstance(get("message"), dict) else {}
             text = _text(message.get("content"))

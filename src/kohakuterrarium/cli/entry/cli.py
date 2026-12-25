@@ -9,7 +9,7 @@ when omitted) and a leading ``resume`` verb.
 import sys
 
 from kohakuterrarium.cli.select.args import parse_standalone_args
-from kohakuterrarium.launcher.trust import trust_as_windows_does
+from kohakuterrarium.launcher.outside.trust import trust_as_the_system_does
 from kohakuterrarium.terrarium.engine.cli.ktui_support import (
     ktui_too_old,
     ktui_unavailable,
@@ -38,7 +38,7 @@ def legacy_main(argv: list[str] | None = None, prog: str = "legacy-cli") -> int:
     """Run the standalone rich CLI entry point."""
     configure_utf8_stdio(log=True)
     raise_fd_limit(log=True)
-    trust_as_windows_does()
+    trust_as_the_system_does()
     keep_log_folder_small()
     args = parse_standalone_args(prog=prog, argv=argv)
     mark_startup("parser_ready", surface="cli")

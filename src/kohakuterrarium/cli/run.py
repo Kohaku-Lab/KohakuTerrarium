@@ -66,6 +66,7 @@ from kohakuterrarium.terrarium.engine.cli.terminal_input import (
     replace_input,
 )
 
+watched = deferred("kohakuterrarium.serving.loop_watchdog:watched")
 wait_only_if_set = deferred("kohakuterrarium.core.outage:wait_only_if_set")
 
 logger = get_logger(__name__)
@@ -165,19 +166,18 @@ def run_agent_cli(
     try:
         check_picked_model(llm)
         with stopped.watched(signals=not overlay_owns_terminal):
-            return asyncio.run(
-                _run(
-                    str(path),
-                    session=session,
-                    llm=llm,
-                    io_mode=io_mode,
-                    extra_creatures=extra_creatures or [],
-                    extra_channels=extra_channels or [],
-                    task=task,
-                    only_errors=only_errors,
-                    stopped=stopped,
-                )
+            run = _run(
+                str(path),
+                session=session,
+                llm=llm,
+                io_mode=io_mode,
+                extra_creatures=extra_creatures or [],
+                extra_channels=extra_channels or [],
+                task=task,
+                only_errors=only_errors,
+                stopped=stopped,
             )
+            return asyncio.run(watched(stopped.ends_with(run)))
     except KeyboardInterrupt:
         return stopped.told()
     except Exception as exc:

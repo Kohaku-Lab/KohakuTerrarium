@@ -94,8 +94,10 @@ from kohakuterrarium.testing.llm_seam import real_llm_providers
 from kohakuterrarium.utils import log_files
 from kohakuterrarium.utils.language import LANGUAGES, prefer
 from tests.helpers.browser_site import FixtureSite
+from tests.helpers.converter import nothing_opens
 from tests.helpers.fake_model_server import fake_model_server
 from tests.helpers.local_http import LocalHTTPServer
+from tests.helpers.recordings import sounding
 from tests.helpers.stickers import TIRED, packed
 
 # a value for each group of what holds for a whole KT
@@ -3721,3 +3723,44 @@ async def _read_back(url: str, session_id: str, monkeypatch) -> None:
         await asyncio.wait_for(run, 10)
         link.cancel()
         await session.close()
+
+
+async def test_a_voice_message_nothing_here_opens(monkeypatch, tmp_path):
+    """ktui says before and after that the creature does not hear it, and how: one key
+    downloads what opens it, and the next turn has it."""
+    voice = sounding(tmp_path / "voice.opus", "libopus")
+    creature = _creature(monkeypatch, tmp_path, ["not heard", "heard it"])
+    creature.agent.llm.takes = ("image", "audio")
+    app = App(backend="test", size=(110, 30), interrupt="event", report_keys=True)
+
+    def played() -> bool:
+        said = json.dumps(creature.agent.llm.last_messages)
+        return '"input_audio"' in said and "data:audio" in said
+
+    with nothing_opens(monkeypatch) as index:
+        async with Terrarium() as engine:
+            await engine.add_creature(creature)
+            shell = KtuiShell(engine, "solo", KtuiConfig(renderer="inline"), app=app)
+            shell.attach(creature)
+            run = asyncio.create_task(shell.run())
+            await _until(lambda: shell.composer is not None, "the composer")
+            await _type(app, f"/attach {voice}")
+            await _until(lambda: "alt+g" in _key_line(app), "the key at the file")
+            await _type(app, "listen to this")
+            await _until(lambda: "not heard" in _seen(app), "the first answer")
+            await _until(lambda: "voice.opus" in _seen(app), "what was not played")
+            assert not played()
+
+            index.is_up = False
+            app.inject({"key": "alt+g"})
+            screen = lambda: "\n".join(app.screen())  # noqa: E731
+            await _until(lambda: "Not downloaded" in screen(), "what went wrong")
+            index.is_up = True
+            app.inject({"key": "alt+g"})
+            await _until(lambda: "are opened now" in screen(), "that it is there")
+            assert "alt+g" not in _key_line(app)
+            await _type(app, "and now?")
+            await _until(lambda: "heard it" in _seen(app), "the second answer")
+            assert played()
+            await _type(app, "/exit")
+            await asyncio.wait_for(run, 10)

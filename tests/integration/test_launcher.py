@@ -5,7 +5,7 @@ drives:
 
   what a person reads when nothing can start, in their language
   → settings → bundled first_install → run_update (no-op) → manifest
-  fetch (urlopen monkeypatched) → run_update with full
+  fetch (``opened`` monkeypatched) → run_update with full
   download→extract→smoke→pointer-swap → rollback
   → KT moves to a newer Python, with releases for the old one → reset
   → the same home under a KT a package manager installed
@@ -16,7 +16,7 @@ workflow function per folder; this file IS that function for the
 ``launcher`` folder. Do NOT add additional ``def test_*`` here —
 fatten this one.
 
-We monkeypatch ``urllib.request.urlopen`` rather than booting a real
+We monkeypatch ``opened`` of the two modules that use it rather than booting a real
 loopback HTTPServer. macOS CI runners (and some sandboxed Linux
 environments) deadlock inside ``server_bind`` →
 ``socket.getfqdn("127.0.0.1")`` → ``gethostbyaddr`` because their
@@ -55,7 +55,7 @@ from kohakuterrarium.launcher._lock import UpdateLock
 from kohakuterrarium.launcher.trouble import words as _words
 from kohakuterrarium.utils.language import prefer
 
-# ── urlopen fake: routes URLs to in-memory payloads ────────────────
+# ── a fake of ``opened``: routes URLs to in-memory payloads ────────────────
 
 
 class _FakeResponse:
@@ -188,7 +188,7 @@ class TestLauncherJourney:
             (errno.EACCES, _words.NOT_WRITABLE),
         ):
             with monkeypatch.context() as refused:
-                refused.setattr(_feeds.urllib.request, "urlopen", no_network)
+                refused.setattr(_feeds, "opened", no_network)
 
                 def extract(*_, number=number, **__):
                     raise OSError(number, "refused")
@@ -199,7 +199,7 @@ class TestLauncherJourney:
             assert in_chinese(_words.BUSY) in read_by_the_person()
         with monkeypatch.context() as offline:
             offline.setattr(_paths, "_candidate_bundled_release_dirs", lambda: [])
-            offline.setattr(_feeds.urllib.request, "urlopen", no_network)
+            offline.setattr(_feeds, "opened", no_network)
             assert in_chinese(_words.NO_DOWNLOAD) in read_by_the_person()
             only_other = {
                 "schema": 1,
@@ -217,8 +217,8 @@ class TestLauncherJourney:
                 ],
             }
             offline.setattr(
-                _feeds.urllib.request,
-                "urlopen",
+                _feeds,
+                "opened",
                 lambda *_, **__: _FakeResponse(json.dumps(only_other).encode()),
             )
             assert in_chinese(_words.NO_RELEASE) in read_by_the_person()
@@ -237,7 +237,7 @@ class TestLauncherJourney:
         assert cfg.runtime.active_version == "1.0.0"
 
         # ── 2. Stage the feed: tarball + manifest registered in the
-        # _Routes table, urlopen monkeypatched everywhere it gets used.
+        # _Routes table, ``opened`` monkeypatched everywhere it gets used.
         new_tar_bytes_path = tmp_path / "release_2.0.0.tar.gz"
         sha = _build_release_tarball(new_tar_bytes_path, version="2.0.0")
         tarball_url = "https://example.test/release/x.tar.gz"
@@ -267,15 +267,14 @@ class TestLauncherJourney:
         routes.add(manifest_url, json.dumps(manifest).encode("utf-8"))
         routes.add(tarball_url, new_tar_bytes_path.read_bytes())
 
-        def fake_urlopen(req, *_, **__):
+        def fake_opened(req, *_, **__):
             url = req.full_url if hasattr(req, "full_url") else str(req)
             return routes.fetch(url)
 
         # Both ``feeds.py`` (manifest fetch) and ``downloader.py``
-        # (tarball fetch) reach ``urllib.request.urlopen``; patch the
-        # alias on each module so both sites pick up the fake.
-        monkeypatch.setattr(_feeds.urllib.request, "urlopen", fake_urlopen)
-        monkeypatch.setattr(_dl.urllib.request, "urlopen", fake_urlopen)
+        # (tarball fetch) reach the outside through ``opened``.
+        monkeypatch.setattr(_feeds, "opened", fake_opened)
+        monkeypatch.setattr(_dl, "opened", fake_opened)
         # The manifest URL composer normally goes via the GitHub
         # Releases CDN — redirect to our fake host.
         monkeypatch.setattr(_feeds, "_channel_manifest_url", lambda s: manifest_url)

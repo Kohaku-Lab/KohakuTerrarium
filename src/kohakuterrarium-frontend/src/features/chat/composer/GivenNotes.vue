@@ -1,6 +1,9 @@
 <template>
   <ul v-if="notes.length" class="kt-given-notes basis-full m-0 p-0 list-none flex flex-col gap-0.5 kt-text-caption text-warm-500" role="status" data-test="given-notes">
-    <li v-for="note in notes" :key="note.missing" class="break-words">{{ t(`chat.given.${note.missing}`, { name: namesOf(note.names) }) }}</li>
+    <li v-for="note in notes" :key="note.missing" class="break-words" :class="note.missing === 'converter' ? 'flex flex-wrap items-center gap-x-2 gap-y-1' : ''">
+      {{ t(`chat.given.${note.missing}`, { name: namesOf(note.names) }) }}
+      <GetConverter v-if="note.missing === 'converter'" :node="chat?.machineOfTab?.(tab) || ''" :size-mb="rules.converter_mb" />
+    </li>
   </ul>
 </template>
 
@@ -8,6 +11,7 @@
 import { computed, ref, watch } from "vue"
 
 import { givenNotes } from "@/features/chat/composer/whatIsGiven"
+import GetConverter from "@/features/converter/GetConverter.vue"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** What the creature of conversation `tab` will not get of the attached files, one sentence for each kind. */

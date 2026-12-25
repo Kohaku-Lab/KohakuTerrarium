@@ -61,6 +61,7 @@
               <span :class="LABEL">{{ t("settings.models.field.tier") }}</span>
               <el-input v-model="form.service_tier" size="small" placeholder="default / priority / flex" />
             </label>
+            <TakesField v-model="form.takes" />
             <ApiDialectField v-if="isOpenAIBackend(form.provider)" v-model="form.api_dialect" :effective="effectiveDialect" inherit />
           </div>
         </SettingsGroup>
@@ -96,6 +97,7 @@ import ApiDialectField from "@/features/settings/providers/ApiDialectField.vue"
 import ModelMenu from "@/features/settings/models/list/ModelMenu.vue"
 import ModelIdentity from "@/features/settings/models/ModelIdentity.vue"
 import ModelPrice from "@/features/settings/models/ModelPrice.vue"
+import TakesField from "@/features/settings/models/TakesField.vue"
 import VariationEditor from "@/features/settings/models/VariationEditor.vue"
 import { deserializeGroups, isBlocking, serializeGroups, validateGroups } from "@/features/settings/models/variationModel"
 import { markOf, presetKey } from "@/features/settings/models/presetModel"
@@ -137,6 +139,7 @@ const form = reactive({
   temperature: null,
   reasoning_effort: "",
   service_tier: "",
+  takes: null,
   extra_body: "{}",
   variation_groups: [],
 })
@@ -225,6 +228,7 @@ function fieldsOf(preset) {
     temperature: preset?.temperature ?? null,
     reasoning_effort: preset?.reasoning_effort || "",
     service_tier: preset?.service_tier || "",
+    takes: preset?.takes ?? null,
     extra_body: JSON.stringify(preset?.extra_body || {}, null, 2),
     variation_groups: deserializeGroups(preset?.variation_groups),
   }
@@ -278,6 +282,7 @@ function payloadOf(fields) {
     temperature: fields.temperature,
     reasoning_effort: fields.reasoning_effort,
     service_tier: fields.service_tier,
+    takes: fields.takes,
     extra_body: fields.extra_body ? JSON.parse(fields.extra_body) : {},
     variation_groups: serializeGroups(fields.variation_groups),
     ...(isOpenAIBackend(fields.provider) ? { api_dialect: fields.api_dialect } : {}),

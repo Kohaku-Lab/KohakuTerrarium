@@ -38,6 +38,8 @@ class Message:
     text: str
     turn: int | None
     node: Node
+    # Who was the user then, when that was somebody else.
+    by: str | None = None
 
 
 @dataclass

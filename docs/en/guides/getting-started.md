@@ -38,6 +38,7 @@ Builds exist for Linux x64 / arm64 (glibc 2.28 or newer: Debian 10, Ubuntu 20.04
 ### With a package manager
 
 apt, dnf, winget and Homebrew work too: [Package managers](package-managers.md).
+Behind a proxy or on a company network: [Company and school networks](company-networks.md).
 
 ### With pip (to use KT from your own Python code)
 

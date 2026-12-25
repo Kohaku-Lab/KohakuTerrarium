@@ -157,7 +157,7 @@ async def test_what_can_be_started_stands_under_a_name_that_says_so(monkeypatch)
     monkeypatch.setattr(starting, "enumerate_runnables", lambda: ready)
     app = App(backend="test", size=(100, 24), interrupt="event")
     task = asyncio.create_task(mod.launch("http://127.0.0.1:1", app))
-    await wait_until(lambda: "swe" in "\n".join(app.screen()))
+    await wait_until(lambda: "kt-biome" in "\n".join(app.screen()))
     shown = "\n".join(app.screen())
     groups = [row for row in shown.splitlines() if "│ start something new" in row]
     assert len(groups) == 1 and "kt-biome · " in shown

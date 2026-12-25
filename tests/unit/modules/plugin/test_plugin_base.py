@@ -390,7 +390,7 @@ class _ConfigurablePlugin(BasePlugin):
 
     @classmethod
     def option_schema(cls):
-        return {"limit": {"type": "int", "min": 1, "max": 100}}
+        return {"limit": {"type": "int", "min": 1, "max": 100, "default": 10}}
 
     def refresh_options(self):
         self.derived = self.options["limit"] * 2
@@ -441,6 +441,12 @@ class TestBasePluginOptions:
         assert plugin.options["limit"] == 20
         # refresh_options ran and re-derived state.
         assert plugin.derived == 40
+
+    def test_an_emptied_option_is_at_its_default(self):
+        plugin = _ConfigurablePlugin()
+        plugin.set_options({"limit": 20})
+        assert plugin.set_options({"limit": None}) == {"limit": 10}
+        assert plugin.derived == 20
 
     def test_set_options_rejects_out_of_range(self):
         plugin = _ConfigurablePlugin()

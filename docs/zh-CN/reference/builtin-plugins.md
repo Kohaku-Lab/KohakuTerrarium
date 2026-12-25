@@ -38,7 +38,7 @@ priority 低的先运行，`pre_*` 和 `post_*` hook 都一样。一个工具调
 
 插件没有的选项不会有任何作用，启动时会说出来，并指出你可能想写的名称。
 
-`computer`、`persistent`、`repeat_guard`、`ui.apps` 与 `ui.declarative` **默认打开**，生态瓶里每只生物的 `goal` 也是；其他插件默认关闭。`computer` 在设置里打开一个地方之前不加入任何东西。`persistent` 只有在用户用 `/persistent on` 打开模式期间才加入提示词与工具。`repeat_guard` 不加入提示词，也不加入工具；两个 `ui.*` 在连着的客户端画得出它们的渲染器之前不加入任何东西，所以无头的生物不会从它们得到提示词或工具。在 `plugins:` 里加一项就能关闭：
+`browser`、`computer`、`persistent`、`repeat_guard`、`ui.apps` 与 `ui.declarative` **默认打开**，生态瓶里每只生物的 `goal` 也是；其他插件默认关闭。`browser` 和 `computer` 在设置里打开浏览器或一个地方之前不加入任何东西。`persistent` 只有在用户用 `/persistent on` 打开模式期间才加入提示词与工具。`repeat_guard` 不加入提示词，也不加入工具；两个 `ui.*` 在连着的客户端画得出它们的渲染器之前不加入任何东西，所以无头的生物不会从它们得到提示词或工具。在 `plugins:` 里加一项就能关闭：
 
 ```yaml
 plugins:
@@ -142,7 +142,7 @@ plugins:
   生物的 sandbox 检查。设置在子代理本身的 sandbox 会加上它自己的规则：它的工具拿到的
   服务在每个方面都取两者中较严的一方。
 - **子进程闸门**：插件通过 `runtime_services()` 发布 `subprocess_runner` 服务。需要启动子进程的工具（`bash` 等）从 `ToolContext.runtime_services` 取用。交给 `asyncio.create_subprocess_exec` 之前，runner 会拒绝：`syscall=pure` 时的一切启动、`syscall=fs` 且 `fs_write=deny` 时的一切启动，以及 `network=deny` 时含有网址或启动已知网络程序（`curl`、`git`、`pip`、`python`……）的命令。命令在生物文件夹以外的地方运行时，工具会传入 `workspace=<生物的文件夹>`：不论命令在哪里运行，可写范围都属于那个文件夹。
-- **核心层的写入限制**（macOS 与 Linux）：runner 启动每个命令时，让系统核心限制它与它启动的所有进程，不论它们做什么。调用 `shutil.rmtree(os.environ["HOME"])` 的脚本会得到 `Operation not permitted`（macOS）或 `Permission denied`（Linux）。`workspace` 允许写入生物的工作文件夹、系统暂存目录、用户缓存（`~/.cache`、`~/Library/Caches`、`~/.npm`）与 `/dev`；`deny` 只允许 `/dev`；`broad` 全部允许。之后 `fs_deny` 的路径变成不可写，它们上层的目录条目也一样，所以无法靠改名上层目录把被拒绝的路径移走。`fs_write_allow` 的条目重新可写，所以 `~/.ssh/sockets`（ssh 连接共享）或 `~/.config/gcloud` 这种小范围的例外，在上层被拒绝时仍然有效。`fs_write=workspace` 时，`write` / `edit` 的检查接受相同的目录。
+- **核心层的写入限制**（macOS 与 Linux）：runner 启动每个命令时，让系统核心限制它与它启动的所有进程，不论它们做什么。调用 `shutil.rmtree(os.environ["HOME"])` 的脚本会得到 `Operation not permitted`（macOS）或 `Permission denied`（Linux）。`workspace` 允许写入生物的工作文件夹、系统暂存目录、用户缓存（`~/.cache`、`~/Library/Caches`、`~/.npm`）、包运行器的下载文件夹（见[下方](#每条规则管到哪里)）与 `/dev`；`deny` 只允许 `/dev`；`broad` 全部允许。之后 `fs_deny` 的路径变成不可写，它们上层的目录条目也一样，所以无法靠改名上层目录把被拒绝的路径移走。`fs_write_allow` 的条目重新可写，所以 `~/.ssh/sockets`（ssh 连接共享）或 `~/.config/gcloud` 这种小范围的例外，在上层被拒绝时仍然有效。`fs_write=workspace` 时，`write` / `edit` 的检查接受相同的目录。
   - **macOS** 在 `sandbox-exec` 下以 Seatbelt 配置文件运行命令。会在沙箱外运行工作的启动器（`open`、`osascript`、`launchctl` 与 LaunchServices / Apple Events 服务）会被拒绝；连到 Docker（Desktop、Colima、OrbStack）、Podman、GNU screen、tmux（包括 `TMUX_TMPDIR`）与 iTerm2 控制 socket 的连接也一样，因为它们会运行不受限制的命令。这是一份拒绝列表：其他本机 unix socket 仍连得到，因为默认全部拒绝也会切断 DNS（`mDNSResponder`）与 `ssh-agent`。
   - **Linux** 使用 Landlock（核心 5.13 以上并启用 Landlock，Ubuntu、Debian、Fedora 与 Arch 的现行核心都是；不需要 root 或额外包），由一个在命令之前启动的小程序套用。Landlock 只能授予权限，所以可写目录里的 `fs_deny` 路径，是改为授予它旁边的条目来排除的。因此，被拒绝路径的上层目录里不能直接创建新的东西（`fs_write=broad` 加上默认的拒绝列表时，这包括家目录本身），而且可写目录与 `fs_write_allow` 的路径在命令启动时必须存在。命令带着 `no_new_privs` 运行，所以 `sudo` 等 setuid 程序无法取得权限。`truncate(2)` 从核心 6.2（Landlock ABI 3）起受限制；5.19（ABI 2）之前，跨目录的改名或链接一律被拒绝。Landlock 不管 metadata，所以对用户拥有的文件仍可运行 `chmod`、`chown` 与修改扩展属性（内容与目录条目仍受保护）。Linux 上不拒绝启动器与控制 socket：命令仍能通过 socket 使用 `systemd-run --user`、Docker 或 tmux。
 
@@ -164,15 +164,27 @@ plugins:
 | `ask`（展示的文件）、`group_add_node`（以文件夹当设置）、Gems 送出的文件 | 路径 | – | – |
 | 有自己桌面的电脑（Docker、WSL、Android） | Docker 与 WSL 的项目文件夹：`fs_read`、`fs_write`、`fs_deny` | `network`；`open` 步骤里的网址 | `run` 与 `open`：命令规则 |
 | 使用这台机器的电脑（Windows、Mac、第二个座位、Linux 第二个屏幕） | `open` 步骤里的文件；核心能限制时，Mac 上 `run` 写入的内容，以及 Linux 上的一切写入 | `network=deny` 时这个地方不会打开；步骤里的网址 | `run` 与 `open`：命令规则 |
-| MCP 服务器 | 程序写入的内容（核心能限制时）；`file://` 资源 | 网址、重定向与登录 | 命令规则 |
+| MCP 服务器 | 程序写入的内容（核心能限制时；`uvx`、`npx` 等包运行器的缓存是开放的）；`file://` 资源 | 网址、重定向与登录 | 命令规则 |
 | 包里的工具 | 它们声明的：`path_arguments`、`touches` | `url_arguments`、`network_hosts`、`network_access`、`touches` | `subprocess_runner`、`touches` |
 | 子代理 | 以上全部，依生物的规则与它自己的 sandbox，取较严的一方 | 相同 | 相同 |
 | 衍生的生物 | 以上全部，见“衍生的生物” | 相同 | 相同 |
-| 外部的代理（Claude Code、Codex 等） | 它们自己工具的路径 | 它们自己工具的网址；命令规则 | 命令规则，运行前检查 |
+| 外面的 Agent（Claude Code、Codex 等） | 它们自己工具的路径 | 它们自己工具的网址；命令规则 | 命令规则，运行前检查 |
 
 能碰到的范围改变时，桌面会重新启动：里面的程序会结束，生物也会被告知。MCP 服务器的程序沿用启动时的规则，但每次调用都会重新检查；工作文件夹改变、而且核心限制着它时，它会重新启动。`os_enforce=require` 时，无法限制程序写入的地方（Windows、Mac、第二个座位）不会打开。
 
-**没有规则管得到的。**sandbox 打开时，设置页会在开关下方列出；看某只生物时会列出它自己的工具、插件与服务器的名字：
+**包运行器。**大多数 MCP 服务器用 `npx` 或 `uvx` 启动，会先下载。`fs_write=workspace` 时这些文件夹保持可写；Landlock 无法开放不存在的文件夹，所以 KT 会替已安装的程序创建缺少的：
+
+| 程序 | 文件夹 |
+|---|---|
+| `uv`、`uvx` | `~/.cache/uv`、`~/.local/share/uv/python`、文件 `~/.local/share/uv/tools/.lock`；或 `UV_CACHE_DIR`、`UV_PYTHON_INSTALL_DIR`、`UV_TOOL_DIR` |
+| `npm`、`npx` | `~/.npm`，或 `npm_config_cache` |
+| `pip` | `~/.cache/pip`，或 `PIP_CACHE_DIR` |
+| `pnpm` | `~/.cache/pnpm`、`~/.local/share/pnpm/store`、`~/Library/pnpm/store` |
+| `yarn`、`bun`、`deno` | `~/.cache/yarn`、`~/.bun/install/cache`、`~/.cache/deno`；或 `YARN_CACHE_FOLDER`、`BUN_INSTALL_CACHE_DIR`、`DENO_DIR` |
+
+你自己用 `uv tool install` 装的工具不开放。`fs_write=deny` 时缓存也不开放，必须先下载的服务器就不会启动。
+
+**没有规则管得到的。**sandbox 打开时，设置页会在开关下方列出：命令能做什么、是不是每个文件都能读、每个主机都能连，直接写出来，其余收在折叠里；看某只生物时会列出它自己的工具、插件与服务器的名字：
 
 - 命令读了哪些文件，以及除了写在命令里的网址以外连到哪些主机；
 - 在 Windows 上，以及 `os_enforce=off` 时，命令写了什么；
@@ -180,7 +192,7 @@ plugins:
 - MCP 服务器自己读了什么、连到哪里，以及它的工具参数里的路径；
 - 在屏幕上的程序里点击和按键做了什么；允许列表与 `host_api` 在桌面里面不起作用，只有 `network=deny` 会关掉它的网络；
 - 模型供应商在自己的电脑上运行的工具；
-- 外部代理运行的命令会先检查，但没有核心规则限制它；
+- 外面的 Agent 运行的命令会先检查，但没有核心规则限制它；
 - 回答里的链接与图片，由你的浏览器在你看的时候加载。
 
 桌面启动时还不存在的路径，在里面不会被遮住。

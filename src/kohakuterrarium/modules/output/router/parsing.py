@@ -11,6 +11,7 @@ from kohakuterrarium.parsing import (
     TextEvent,
 )
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.loop_steps import in_steps
 
 logger = get_logger(__name__)
 
@@ -32,30 +33,22 @@ class OutputRouterParseEventMixin:
 
     def _handle_assistant_image(self, event: AssistantImageEvent) -> None:
         """Fan out an assistant image to each output that supports it."""
-        targets = [self.default_output, *self._secondary_outputs]
-        for target in targets:
-            handler = getattr(target, "on_assistant_image", None)
-            if handler is None:
-                continue
-            try:
-                handler(
+        for target in (self.default_output, *self._secondary_outputs):
+            if getattr(target, "on_assistant_image", None) is not None:
+                self.show(
+                    target,
+                    "on_assistant_image",
                     event.url,
                     detail=event.detail,
                     source_type=event.source_type,
                     source_name=event.source_name,
                     revised_prompt=event.revised_prompt,
                 )
-            except Exception as e:  # pragma: no cover — defensive
-                logger.warning(
-                    "on_assistant_image handler raised",
-                    error=str(e),
-                    exc_info=True,
-                )
 
     async def _handle_text(self, text: str) -> None:
         """Stream text to every output, the default one last."""
         for output in (*self._secondary_outputs, self.default_output):
-            await output.write_stream(text)
+            await self.give(output, "write_stream", text)
 
     async def _handle_output(self, event: OutputCallEvent) -> None:
         """Route a named output block and record its completion status."""
@@ -65,7 +58,9 @@ class OutputRouterParseEventMixin:
         if target in self.named_outputs:
             output_module = self.named_outputs[target]
             try:
-                await output_module.write(content)
+                await in_steps(
+                    self.part_of(output_module), output_module.write, content
+                )
                 self._completed_outputs.append(
                     CompletedOutput(target=target, content=content, success=True)
                 )
@@ -78,14 +73,15 @@ class OutputRouterParseEventMixin:
                         target=target, content=content, success=False, error=str(e)
                     )
                 )
-                logger.error("Output failed", target=target, error=str(e))
+                self.output_failed(output_module, "write", e)
         else:
             logger.warning(
                 "Unknown output target, sending to default",
                 target=target,
                 available=list(self.named_outputs.keys()),
             )
-            await self.default_output.write(f"[output_{target}] {content}")
+            said = f"[output_{target}] {content}"
+            await self.give(self.default_output, "write", said)
             self._completed_outputs.append(
                 CompletedOutput(
                     target=f"{target}(default)", content=content, success=True

@@ -582,12 +582,12 @@ WORDS = {
         "한 단계 뒤로. 초안도 지웁니다(↑로 되돌리기)",
         "einen Schritt zurück; leert auch den Entwurf (↑ holt ihn zurück)",
     ),
-    "stop what runs last: the creature you see or your ! command": (
-        "停止最後開始的：畫面上的生物，或你的 ! 指令",
-        "停止最后开始的：画面上的生物，或你的 ! 命令",
-        "最後に始まったものを停止：表示中のクリーチャーか、あなたの ! コマンド",
-        "마지막에 시작된 것을 중지: 화면의 크리처 또는 내 ! 명령",
-        "anhalten, was zuletzt begann: die Kreatur, die du siehst, oder dein !-Befehl",
+    "stop what you see: the creature, the team of a channel, or your ! command that runs last": (
+        "停止畫面上的：生物、頻道的團隊，或你最後執行的 ! 指令",
+        "停止画面上的：生物、频道的团队，或你最后执行的 ! 命令",
+        "表示中のものを停止：クリーチャー、チャンネルのチーム、または最後に実行した ! コマンド",
+        "화면에 보이는 것을 중지: 크리처, 채널의 팀 또는 마지막에 실행한 ! 명령",
+        "anhalten, was du siehst: die Kreatur, das Team eines Kanals oder dein !-Befehl, der zuletzt läuft",
     ),
     "go to anything: a creature, channel, command, model, setting": (
         "前往任何地方：生物、頻道、指令、模型、設定",
@@ -710,6 +710,20 @@ WORDS = {
         "モデルのサービスが応答しない間：再試行をやめる",
         "모델 서비스가 응답하지 않을 때: 그만 시도",
         "wenn der Dienst eines Modells nicht antwortet: nicht mehr versuchen",
+    ),
+    "open sounds and videos": (
+        "開啟聲音與影片",
+        "打开声音和视频",
+        "音声と動画を開く",
+        "소리와 동영상 열기",
+        "Töne und Videos öffnen",
+    ),
+    "download what opens every kind of sound and video, where the creature runs": (
+        "在生物執行的電腦上下載能開啟各種聲音與影片的元件",
+        "在生物运行的电脑上下载能打开各种声音和视频的组件",
+        "クリーチャーが動くコンピューターに、あらゆる音声と動画を開くためのものをダウンロードする",
+        "크리처가 실행되는 컴퓨터에 모든 소리와 동영상을 여는 구성 요소 다운로드",
+        "auf dem Computer der Kreatur herunterladen, was alle Töne und Videos öffnet",
     ),
     "do not answer it": (
         "不回覆它",

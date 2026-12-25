@@ -15,6 +15,7 @@ from kohakuterrarium.builtins.tools.network import HOP_HOOKS, HopRefused, active
 from kohakuterrarium.builtins.tools.web.page.markdown import PageText, page_text
 from kohakuterrarium.errors import KTError
 from kohakuterrarium.utils.deferred import deferred, deferred_module
+from kohakuterrarium.utils.outside.clients import async_client
 
 httpx = deferred_module("httpx")
 browser_errors = deferred_module("kohakuterrarium.browser.errors")
@@ -108,7 +109,7 @@ async def by_reader(url: str) -> str:
 
 
 async def _get(url: str, headers: dict[str, str] | None = None) -> Any:
-    async with httpx.AsyncClient(
+    async with async_client(
         timeout=TIMEOUT_S,
         follow_redirects=True,
         headers={"User-Agent": USER_AGENT, **(headers or {})},

@@ -19,6 +19,7 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.utils.drive_migration_lock import drive_sidecar_path
 from kohakuterrarium.utils.file.computer import is_cut_off
 from kohakuterrarium.utils.file.hold import FileHold
+from kohakuterrarium.utils.file.share import journal_mode
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -142,7 +143,7 @@ class _Beside:
                 self._open()
             if set(_columns()) <= set(_tables(self._db)):
                 return
-            self._db.execute("PRAGMA journal_mode = WAL")
+            self._db.execute(f"PRAGMA journal_mode = {journal_mode(self.path)}")
             self._db.executescript(DRIVE_SCHEMA)
             self._db.execute(
                 f"INSERT OR IGNORE INTO {_META}(key, value) VALUES('schema_version', ?)",

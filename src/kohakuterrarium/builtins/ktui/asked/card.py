@@ -8,14 +8,15 @@ from typing import TYPE_CHECKING, Any
 
 from kohakutui.ui import Card, Code, Component, Diff, Markdown, Picker, Prompt, Text
 
+from kohakuterrarium.builtins.ktui.asked.answer import told
 from kohakuterrarium.builtins.ktui.asked.lines import (
     is_patch,
+    files_of,
     lines_of,
     new_in_patch,
 )
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.tool_bodies import image_cell, link_of, media_path
-from kohakuterrarium.builtins.ktui.asked.answer import told
 from kohakuterrarium.builtins.ktui.words import many, say
 from kohakuterrarium.modules.output.questions.model import NO, YES, ran_lines
 from kohakuterrarium.skills.user_slash import typed_line
@@ -37,6 +38,7 @@ LATER = "__later"
 SHOW_ALL = "__show_all"
 REMARK = "__remark"
 REMARKS = "__remarks"
+LEAVE_OUT = "__leave_out"
 REPLACED = "replaced by a newer version"
 _OPTION = "option:"
 # more answers than keys 1 to 9 stand in a list instead
@@ -67,7 +69,7 @@ def brief(spec: dict[str, Any]) -> str:
     """The card at the input: everything but its title, with the options by number."""
     parts = [_MARKS.sub(lambda m: m[1] or m[2], str(spec.get("text") or ""))]
     if shown := spec.get("show"):
-        parts.append("\n".join(f"↗ {name_of(item)}" for item in shown))
+        parts.append("\n".join(f"↗ {name_of(item)}{_size(item)}" for item in shown))
     parts.append(
         "\n".join(
             f"{option['id']}  {option['label']}"
@@ -112,27 +114,43 @@ def name_of(item: dict[str, Any]) -> str:
     return str(item.get("name") or item.get("path") or "")
 
 
+def _size(item: dict[str, Any]) -> str:
+    """How many files a shown patch changes."""
+    count = item.get("files") or 0
+    return f"  {many(count, '{n} file', '{n} files')}" if count else ""
+
+
+def _has_parts(spec: dict[str, Any]) -> bool:
+    """Whether a yes can take one thing of it and leave another."""
+    parts = sum(one.get("files") or 1 for one in spec.get("show") or ())
+    return bool(spec.get("takes_yes")) and parts > 1
+
+
 def answers(
     spec: dict[str, Any], clipped: bool, remarks: int = 0
 ) -> list[tuple[str, str]]:
-    """What one can answer, ``(id, label)``, the likely ones first. ``remarks``: how many
-    are kept, which go with any answer."""
-    found = []
-    if remarks:
-        label = many(remarks, "Send the {n} remark", "Send the {n} remarks")
-        found.append((REMARKS, label))
-    found += [
+    """What one can answer, ``(id, label)``. ``remarks``: how many are kept, which go with
+    any answer; the first one moves no other answer to another key."""
+    found = [
         (f"{_OPTION}{one['id']}", str(one["label"]))
         for one in spec.get("options") or ()
     ]
     if spec.get("takes_yes"):
-        found.append((YES, say("Yes")))
+        with_them = many(
+            remarks, "Yes, with the {n} remark", "Yes, with the {n} remarks"
+        )
+        found.append((YES, with_them if remarks else say("Yes")))
     found.append((OWN_WORDS, say("In my own words")))
     found.append((NO, say("No, or not now")))
+    if _has_parts(spec):
+        found.append((LEAVE_OUT, say("Leave a part out")))
     if any(map(_is_text, _all_shown(spec))):
         found.append((REMARK, say("Comment on a line")))
     if clipped:
         found.append((SHOW_ALL, say("Show all of it")))
+    if remarks:
+        label = many(remarks, "Send the {n} remark", "Send the {n} remarks")
+        found.append((REMARKS, label))
     return found
 
 
@@ -144,16 +162,21 @@ def only_words(spec: dict[str, Any]) -> bool:
 def dialog(
     spec: dict[str, Any], title: str, clipped: bool, remarks: int = 0
 ) -> Card | Picker:
-    """The answers by key: 1 to 9, or a list when there are more."""
+    """The answers by key: 1 to 9, or a list when there are more. Enter sends the
+    ``remarks`` there are, and not a yes."""
     offered = answers(spec, clipped, remarks)
+    first = REMARKS if remarks else None
     if len(offered) <= MOST_KEYS:
         actions = [
             {"id": one, "label": f"{number} {label}"}
             for number, (one, label) in enumerate(offered, 1)
         ]
         words = {"words": True, "esc": say("later")}
-        return Card(dock="input", title=title, actions=actions, **words)
-    items = [{"label": label, "value": one} for one, label in offered]
+        return Card(dock="input", title=title, actions=actions, default=first, **words)
+    items = [
+        {"label": label, "value": one, "current": one == first}
+        for one, label in offered
+    ]
     return Picker(dock="input", items=items, title=title, esc=say("later"))
 
 
@@ -328,6 +351,20 @@ async def places(
             }
             for line in lines_of(name, text)
         ]
+    return rows
+
+
+async def parts(
+    spec: dict[str, Any], view: "CreatureView", shell: "KtuiShell"
+) -> list[dict[str, Any]]:
+    """What can be left out, as rows of a list: each shown thing, of a patch its files."""
+    rows = []
+    for item in spec.get("show") or ():
+        name = name_of(item)
+        patch = is_patch(name) and _is_text(item)
+        text = await _text(str(item["url"]), view, shell) if patch else None
+        places = [f"{name} {file}" for file in files_of(text or "")] or [name]
+        rows += [{"label": place, "value": place} for place in places]
     return rows
 
 

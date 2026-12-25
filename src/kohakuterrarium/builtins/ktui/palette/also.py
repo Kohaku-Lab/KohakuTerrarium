@@ -16,7 +16,7 @@ COMMANDS = {
     "sessions": (
         "delete remove session clean up pin hide put away list history 刪除 刪掉 移除 清掉 "
         "清理 刪除對話 刪掉對話 刪除工作階段 釘選 隱藏 收起 清單 所有工作階段 工作階段 對話 歷史 删除 删掉 删除对话 删掉对话 删除会话 置顶 "
-        "固定 隐藏 列表 所有会话 会话 对话 历史 削除 消す 片付け ピン 非表示 一覧 セッション 履歴 삭제 지우기 정리 고정 숨기기 목록 세션 "
+        "置顶 固定 隐藏 列表 所有会话 会话 对话 历史 削除 消す 片付け ピン 非表示 一覧 セッション 履歴 삭제 지우기 정리 고정 숨기기 목록 세션 "
         "기록 löschen entfernen aufräumen anheften ausblenden liste sitzung verlauf"
     ),
     "find": (

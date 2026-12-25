@@ -30,6 +30,7 @@ from kohakuterrarium.builtins.ktui.asked import card as asked
 from kohakuterrarium.builtins.ktui.asked.card import (
     LATER,
     OWN_WORDS,
+    LEAVE_OUT,
     REMARK,
     REPLACED,
     SHOW_ALL,
@@ -573,7 +574,7 @@ class Interactions:
             self.app.on("change", node)(typed)
 
         try:
-            while answer in (SHOW_ALL, OWN_WORDS, REMARK):
+            while answer in (SHOW_ALL, OWN_WORDS, REMARK, LEAVE_OUT):
                 self._head = pending.head(self._who(pending), self._place(pending))
                 shown = pending.dialog(self._clipped or more, self._head)
                 answer = await self.shell.dialog(shown, opened, unseen)
@@ -591,6 +592,8 @@ class Interactions:
                     pending.in_words = True
                 elif answer == REMARK:
                     await self._remark(pending)
+                elif answer == LEAVE_OUT:
+                    await self._leave_out(pending)
         finally:
             self.app.off(typed)
             if self._open is not None and self._open[1] is asyncio.current_task():
@@ -643,6 +646,27 @@ class Interactions:
         if said and str(said).strip():
             pending.remarks.append({"place": place, "text": str(said).strip()})
             self.shell.refresh()
+
+    async def _leave_out(self, pending: Pending) -> None:
+        """Choose a part that a yes shall not take, or take it in again."""
+        out = {"text": say("Leave this out")}
+        rows = await asked.parts(pending.spec or {}, pending.view, self.shell)
+        for row in rows:
+            if {"place": row["value"], **out} in pending.remarks:
+                row["label"] = f"✗ {row['label']}"
+        self._dialog = None
+        title, back = say("Which part to leave out?"), say("back")
+        place = await self.shell.dialog(
+            Picker(dock="input", items=rows, title=title, max_visible=12, esc=back)
+        )
+        if not place:
+            return
+        remark = {"place": place, **out}
+        if remark in pending.remarks:
+            pending.remarks.remove(remark)
+        else:
+            pending.remarks.append(remark)
+        self.shell.refresh()
 
     def _answer_asked(self, pending: Pending, answer: str) -> None:
         remarks = {"remarks": pending.remarks} if pending.remarks else {}

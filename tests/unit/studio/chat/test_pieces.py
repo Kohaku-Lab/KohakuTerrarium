@@ -2,6 +2,8 @@
 
 import re
 
+import pytest
+
 from kohakuterrarium.studio.chat.pieces import outgoing, split_text
 from kohakuterrarium.testing.chat_app import FakeChatApp
 
@@ -114,3 +116,16 @@ def test_a_link_into_the_page_is_its_words():
     text = "See [Models](/?open=settings/models/models) and [this](https://e.example)."
     (message,) = outgoing(FakeChatApp("t"), text)
     assert message.text == "See Models and [this](https://e.example)."
+
+
+@pytest.mark.parametrize("shown", [30, 120, 150])
+def test_the_first_message_holds_what_is_shown_already(shown):
+    """It was seen being written, so it cannot be cut before that."""
+    code = "```py\n" + "".join(f"    line_{n} = {n}\n" for n in range(30)) + "```"
+    text = f"Look at this.\n\n{code}\n\nDone."
+    first, *rest = split_text(text, 200, text[:shown])
+    assert first.startswith(text[:shown].rstrip()) and len(first) <= 200
+    parts = [first, *rest]
+    assert all(part.count("```") % 2 == 0 for part in parts)
+    lines = [line for part in parts for line in re.findall(r"    line_\d+ = \d+", part)]
+    assert lines == [f"    line_{n} = {n}" for n in range(30)]

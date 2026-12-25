@@ -232,6 +232,8 @@ def _apply_backend_native_identity(provider: LLMProvider, profile: LLMProfile) -
         provider._model_identity = ModelIdentity.from_profile(profile)
         provider._llm_identifier = profile_to_identifier(profile)
         provider._profile_context_window = profile.context_window
+        if profile.takes is not None:
+            provider.takes = tuple(profile.takes)
     backend_name = getattr(profile, "backend_provider_name", "")
     if backend_name:
         provider.provider_name = backend_name

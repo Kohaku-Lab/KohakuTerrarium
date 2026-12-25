@@ -5,6 +5,7 @@ from typing import Any
 from kohakuterrarium.llm.responses.outcome import ResponsesOutcome
 from kohakuterrarium.llm.responses.reasoning import ResponsesReasoningCollector
 from kohakuterrarium.llm.responses.ws import ResponsesWSSession
+from kohakuterrarium.llm.responses.ws_options import on_the_way
 
 
 class CodexWSMixin:
@@ -33,7 +34,9 @@ class CodexWSMixin:
                 return self._client.responses.connect(
                     max_retries=0,
                     extra_headers=dict(self._ws_headers),
-                    websocket_connection_options=dict(self._ws_connection_options),
+                    websocket_connection_options=on_the_way(
+                        self._ws_connection_options, self._address
+                    ),
                 )
 
             self._ws_session = ResponsesWSSession(_factory, **self._ws_session_options)

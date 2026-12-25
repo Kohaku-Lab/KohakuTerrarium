@@ -163,9 +163,16 @@ def size_text(count: float) -> str:
 _JOB_ID = re.compile(r"\[[0-9a-f]{6}\]")
 
 
+def with_files(said: str, files: int) -> str:
+    """The words of a queued message in one short line, after how many files it carries."""
+    carried = [many(files, "{n} file", "{n} files")] if files else []
+    return " · ".join([*carried, *filter(None, [one_line(said, 70)])])
+
+
 def waiting_line(item: dict) -> tuple[str, str]:
     """The row (text, tone) of an event that waits for the creature's next round."""
-    said = one_line(item.get("preview", ""), 70)
+    files = item.get("files") or ()
+    said = with_files(item.get("text" if files else "preview", ""), len(files))
     sender = str(item.get("from", "") or "")
     if sender == RESTARTED:
         return say("  queued · {restart_line}", restart_line=restart_line()), "faint"

@@ -441,9 +441,22 @@ class TestTerrariumIntegration:
         )
         # Disconnecting alice->bob on ``ops`` drops the only edge between
         # alice/bob; alice<->carol on ``side`` keeps alice+carol together,
-        # so bob becomes isolated and auto-splits into its own graph.
+        # so bob becomes isolated and auto-splits into its own graph. carol
+        # goes on hearing alice on ``ops``.
+        await service.wire_creature(gid, "carol", "ops", "listen")
         disc = await service.disconnect("alice", "bob", channel="ops")
         assert "ops" in disc.channels
+        alice = await service.get_creature_info("alice")
+        assert alice.send_channels == ("ops", "side")
+        await service.send_channel_message(alice.graph_id, "ops", "to who is left")
+        await asyncio.sleep(0.05)
+        for name, times in (("carol", 1), ("bob", 0)):
+            said = (await service.chat_history(name))["messages"]
+            heard = [m for m in said if "to who is left" in str(m.get("content"))]
+            assert len(heard) == times
+        await service.disconnect("alice", "carol", channel="ops")
+        alice = await service.get_creature_info("alice")
+        assert alice.send_channels == ("side",)
         graphs = await service.list_graphs()
         members = sorted(sorted(g.creature_ids) for g in graphs)
         assert members == [["alice", "carol"], ["bob"]]
@@ -3537,3 +3550,44 @@ async def test_a_room_followed_for_days(make_service, tmp_path):
     assert guest.graph_id == writer.graph_id
     assert await room(service, writer) == ("One more thing.", 1, news, 1)
     assert await decided(service, writer, "store") == ["The page has it now."]
+
+
+async def test_a_team_that_is_stopped_stays_quiet_until_the_user_writes(
+    make_service, patched_llm, tmp_path
+):
+    """What one member told another while they were stopped starts nobody again."""
+    patched_llm.set_script("lead", [ScriptEntry("Wait for me." * 9, delay_per_chunk=9)])
+    patched_llm.set_script("scout", [ScriptEntry("On it." * 9, delay_per_chunk=9)])
+    service = make_service()
+    engine = service.engine
+    lead, scout = [
+        await engine.add_creature(
+            _agent_config(name, tmp_path), creature_id=name, io="headless"
+        )
+        for name in ("lead", "scout")
+    ]
+    await engine.connect(lead, scout, channel="crew")
+    graph = lead.graph_id
+    assert not await rooms.stop_team(service, graph, "crew")
+    asked = asyncio.create_task(scout.inject_input("Look for a boat."))
+    await wait_until(lambda: scout.agent.llm.call_log, what="the turn of the scout")
+    sent = await SendChannelTool()._execute(
+        {"channel": "crew", "message": "Take the red one."},
+        context=_ctx_for(service, "lead"),
+    )
+    assert sent.success, sent.error
+    await _settle()
+
+    assert await rooms.stop_team(service, graph, "crew")
+    await asked
+    await _settle()
+    assert not scout.agent.is_processing and not lead.agent.is_processing
+    assert len(scout.agent.llm.call_log) == 1
+    [waits] = scout.agent.waiting_events
+    assert "Take the red one." in str(waits)
+
+    scout.agent.llm.script = [ScriptEntry("Red it is.")]
+    await asyncio.wait_for(scout.inject_input("Go on."), timeout=5)
+    read = str(scout.agent.llm.call_log[-1])
+    assert read.index("Take the red one.") < read.index("Go on.")
+    assert not scout.agent.waiting_events

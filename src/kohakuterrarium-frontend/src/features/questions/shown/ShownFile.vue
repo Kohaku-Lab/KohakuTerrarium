@@ -2,7 +2,9 @@
   <div class="h-full flex flex-col min-h-0" :data-test="`shown-file-${kind}`">
     <div class="shrink-0 min-h-9 flex items-center gap-2 px-3 border-b kt-v2-line kt-text-caption text-warm-500">
       <span class="min-w-0 truncate font-mono" :title="item.path || item.name">{{ item.name }}</span>
+      <span v-if="number > 1" class="shrink-0" data-test="shown-number">{{ t("pearl.version", { n: number }) }}</span>
       <span class="flex-1" />
+      <LeaveOut v-if="version && !item.option && !(files?.length > 1)" :version="version" :place="item.name" />
       <button v-if="former && comparable" type="button" class="kt-shown-button" :class="since ? 'text-iolite dark:text-iolite-light' : ''" :aria-pressed="since" data-test="shown-since" @click="since = !since">{{ t(kind === "image" ? "question.before" : "question.sinceLast") }}</button>
       <a v-if="item.url" class="kt-shown-button" :href="item.url" :download="fileName" :title="t('question.download')" :aria-label="t('question.download')"><span class="i-carbon-download" /></a>
     </div>
@@ -17,12 +19,17 @@
       <div v-else-if="files" class="h-full overflow-auto" data-test="shown-diff">
         <p v-if="!files.length" class="m-0 p-6 text-center kt-text-body text-warm-500">{{ t("question.nothingNew") }}</p>
         <section v-for="(file, f) in files" :key="file.path">
-          <h5 v-if="files.length > 1 || file.path" class="m-0 px-3 py-2 font-mono kt-text-caption font-medium text-warm-700 dark:text-warm-200">{{ file.path }}</h5>
+          <h5 v-if="files.length > 1 || file.path" class="m-0 pl-3 pr-1.5 py-1 min-h-9 flex items-center gap-2 kt-text-caption font-medium text-warm-700 dark:text-warm-200">
+            <span class="min-w-0 break-all font-mono">{{ file.path }}</span>
+            <span v-if="file.notes?.length" class="shrink-0 font-normal text-warm-500" data-test="shown-notes">{{ file.notes.map((note) => t(`question.file.${note}`)).join(" · ") }}</span>
+            <span class="flex-1" />
+            <LeaveOut v-if="version && files.length > 1" :version="version" :place="nameOf(file)" />
+          </h5>
           <UnifiedDiff :hunks="file.hunks" :askable="!closed" :picked="picked?.file === f ? picked : null" @pick="pickLines(f, $event)" />
         </section>
       </div>
       <AppFrame v-else-if="kind === 'html'" :html="text" :title="fileName" fill />
-      <div v-else-if="kind === 'markdown'" class="h-full overflow-auto px-5 py-4 kt-text-emphasis"><MarkdownRenderer :content="text" /></div>
+      <ShownText v-else-if="kind === 'markdown'" :text="text" :markable="!closed" :picked="!!picking" @pick="pickWords" />
       <CodeFileView v-else class="h-full" :text="text" :language="languageOf(item.name)" wrap :asks="closed ? '' : 'tap'" :chosen="picked?.lines || null" @tap="pickCode" />
     </div>
   </div>
@@ -33,11 +40,12 @@ import { computed, ref, watch } from "vue"
 
 import UnifiedDiff from "@/design/diff/UnifiedDiff.vue"
 import { partOf } from "@/design/diff/diffLines"
-import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
 import AppFrame from "@/features/chat/widgets/app/AppFrame.vue"
 import { shownKind } from "@/features/questions/model"
 import { newInPatch, patchFiles, textHunks } from "@/features/questions/shown/compare"
+import LeaveOut from "@/features/questions/shown/LeaveOut.vue"
 import ShownPicture from "@/features/questions/shown/ShownPicture.vue"
+import ShownText from "@/features/questions/shown/ShownText.vue"
 import { baseName, languageOf } from "@/features/session/model/workspace/languageOf"
 import CodeFileView from "@/features/session/side/file/CodeFileView.vue"
 import api from "@/platform/api/api"
@@ -47,12 +55,15 @@ import { useI18n } from "@/platform/i18n/i18n"
  * A file as it was when the question was asked. `former` is the one the version before
  * had: what is new since then can be shown alone. While the question is not `closed`, a
  * line, a changed part or an area of a picture emits `pick` with `{place, at}`; `marks`
- * are the areas that have a remark.
+ * are the areas that have a remark. `number` is that of the version; with its id `version`
+ * a part can be left out of a yes.
  */
 const props = defineProps({
   item: { type: Object, required: true },
   former: { type: Object, default: null },
   marks: { type: Array, default: () => [] },
+  number: { type: Number, default: 1 },
+  version: { type: String, default: "" },
   closed: { type: Boolean, default: false },
   picking: { type: Object, default: null },
 })
@@ -112,16 +123,24 @@ function lineWords(name, [from, to], row) {
   return `${name}:${from === to ? from : `${from}-${to}`}${from === to && words ? ` \`${words}\`` : ""}`
 }
 
+/** A file of a patch as the creature reads it. */
+const nameOf = (file) => [props.item.name, file.path].filter((one, i, all) => one && all.indexOf(one) === i).join(" ")
+
 function pickLines(f, { hunk, from, to }) {
   const file = files.value[f]
   const { lines, rows } = partOf(file.hunks[hunk], from, to)
-  const name = [props.item.name, file.path].filter((one, i, all) => one && all.indexOf(one) === i).join(" ")
+  const name = nameOf(file)
   emit("pick", { place: lines ? lineWords(name, lines, rows[0]) : name, view: { file: f, hunk, from, to } })
 }
 
 function pickCode(line) {
   const row = text.value.split("\n")[line - 1] || ""
   emit("pick", { place: lineWords(props.item.name, [line, line], row), view: { lines: { from: line, to: line } } })
+}
+
+function pickWords({ line, words }) {
+  const place = line ? lineWords(props.item.name, [line, line], words) : `${props.item.name} \`${words.slice(0, 120)}\``
+  emit("pick", { place })
 }
 
 function pickArea(at) {

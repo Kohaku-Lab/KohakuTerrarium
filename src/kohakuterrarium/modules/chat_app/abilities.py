@@ -12,6 +12,8 @@ REACT = "react"
 REPLY = "reply"
 # Files and pictures: ``Outgoing.files``.
 FILES = "files"
+# An answer that can be read while it is written: ``ChatApp.write``.
+STREAM = "stream"
 
 
 @dataclass(frozen=True)
@@ -30,4 +32,4 @@ class ChatAction:
     optional: tuple[str, ...] = ()
 
 
-__all__ = ["FILES", "REACT", "REPLY", "ChatAction"]
+__all__ = ["FILES", "REACT", "REPLY", "STREAM", "ChatAction"]

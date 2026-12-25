@@ -20,14 +20,14 @@ function whyNot(error, name, t) {
 
 /** Ask for a name until `give(name)` took one or the user goes away; the question stays open meanwhile. */
 async function askWhom(t, kind, give) {
-  let receiver = ""
+  let given = null
   async function beforeClose(action, box, done) {
     if (box.confirmButtonLoading) return
     if (action !== "confirm") return done()
     const name = box.inputValue.trim()
     box.confirmButtonLoading = true
     try {
-      receiver = (await give(name)).to
+      given = await give(name)
       done()
     } catch (error) {
       box.editorErrorMessage = whyNot(error, name, t)
@@ -47,7 +47,14 @@ async function askWhom(t, kind, give) {
   } catch {
     return false
   }
-  ElMessage.success(t("give.done", { name: receiver }))
+  const done = t("give.done", { name: given.to })
+  if (given.away)
+    ElMessage.warning({
+      message: `${done} ${t("give.away", { machine: given.away })}`,
+      duration: 10000,
+      showClose: true,
+    })
+  else ElMessage.success(done)
   return true
 }
 

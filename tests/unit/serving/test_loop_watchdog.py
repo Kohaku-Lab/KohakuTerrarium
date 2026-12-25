@@ -18,7 +18,9 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 
 from kohakuterrarium.serving import loop_watchdog
+from kohakuterrarium.errors import HeldUpError
 from kohakuterrarium.serving.loop_watchdog import LoopWatchdog, WatchdogSettings
+from kohakuterrarium.utils.loop_steps import KT_FOLDER, Part, in_steps
 from tests.helpers.waiting import wait_until_sync
 
 WAIT = 20
@@ -64,8 +66,8 @@ def records():
 async def watch():
     started = []
 
-    def start(threshold=0.03, log_every=0.0):
-        watchdog = LoopWatchdog(WatchdogSettings(threshold, log_every))
+    def start(threshold=0.03, log_every=0.0, end_after=0.0):
+        watchdog = LoopWatchdog(WatchdogSettings(threshold, log_every, end_after))
         watchdog.start()
         started.append(watchdog)
         return watchdog
@@ -286,6 +288,32 @@ class TestLoopWatchdog:
         assert gc.callbacks == before
 
 
+async def test_a_package_is_ended_in_its_own_code_only(watch, records):
+    """What it calls in KT comes to its end first, a write of a session for example."""
+    code = (
+        "def save(until, saved):\n"
+        "    while time.monotonic() < until: pass\n"
+        "    saved.append('whole')\n"
+    )
+    of_kt: dict = {"time": time}
+    exec(compile(code, f"{KT_FOLDER}saving.py", "exec"), of_kt)
+    saved: list[str] = []
+
+    async def of_package():
+        await asyncio.sleep(0)
+        of_kt["save"](time.monotonic() + 0.6, saved)
+        while True:
+            pass
+
+    watch(end_after=0.2)
+    await asyncio.sleep(0)
+    with pytest.raises(HeldUpError, match="test_loop_watchdog.py"):
+        await in_steps(Part("scan", object()), of_package)
+    assert saved == ["whole"]
+    assert {one.held_by for one in records.named(RUNNING)} == {"scan"}
+    await asyncio.sleep(0.05)
+
+
 class TestSettings:
     @pytest.mark.parametrize(
         ("threshold", "every", "expected"),
@@ -303,6 +331,9 @@ class TestSettings:
         monkeypatch.setenv("KT_LOOP_STALL_LOG_SECONDS", every)
         settings = WatchdogSettings.from_env()
         assert (settings.threshold, settings.log_every) == expected
+        assert settings.end_after == 60
+        monkeypatch.setenv("KT_LOOP_END_SECONDS", "0")
+        assert WatchdogSettings.from_env().end_after == 0
 
 
 @pytest.mark.parametrize(

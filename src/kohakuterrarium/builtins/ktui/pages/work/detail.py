@@ -151,6 +151,8 @@ class Question(Detail):
         self.refresh()
         labels = [label for _, label in answers(spec, clipped=False)]
         self._name_answers(labels)
+        if self.shell.chrome.reads(f"ask:{self.pending.id}"):
+            self.shell.app.scroll_to(top=True)
 
 
 class Media(Detail):

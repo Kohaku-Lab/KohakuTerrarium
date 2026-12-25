@@ -89,6 +89,9 @@ can be switched off by themselves. You answer in KT, not on the notification.
   switch it on there.
 - An answer on one device takes the notification away on the others. A device on which KT is open in front of you gets none. A question that somebody has open on another device is sent only when they leave it unanswered.
 - When the browser changes its address at the push service, it tells KT by itself, also while no page is open.
+- Do several servers use one KT folder, such as the desktop app and `kt serve`? The device hears once of what happens in
+  any of them. A tap opens the server at which you switched it on: there you can read what is new, and answer a question
+  once its session is not open in another server any more.
 - A device gets nothing any more once you switch it off, remove it (on any device, on the same page), sign out
   there, or remove its pairing.
 

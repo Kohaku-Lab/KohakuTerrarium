@@ -60,6 +60,11 @@ TEXTS: dict[str, tuple[str, str]] = {
         "They can run commands and in effect read everything on this computer. A "
         "limited account gets only the folders you name.",
     ),
+    "accounts.unsaved_logins": (
+        "The disk is full: {count} logins are not saved",
+        "They work until KohakuTerrarium stops; after that these people log in again. "
+        "Free some space, then they are saved by themselves.",
+    ),
     "lab.unencrypted": (
         "Machines connected without encryption",
         "Others on the network between can read what is sent: the laboratory token, "

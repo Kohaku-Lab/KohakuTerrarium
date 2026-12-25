@@ -21,6 +21,14 @@ NOT_ACCEPTED: dict[str, str] = {
     "ko": "⚠️ 여기서 받아들여지지 않은 메시지가 있습니다. KT에서 볼 수 있습니다.",
     "de": "⚠️ Eine Nachricht wurde hier nicht angenommen. In KT ist sie zu lesen.",
 }
+MORE_WAITS: dict[str, str] = {
+    "en": "⏳ There is more. Write anything here, then it comes.",
+    "zh-TW": "⏳ 還有後續。在這裡隨便回一句，就會送來。",
+    "zh-CN": "⏳ 还有后续。在这里随便回一句，就会发来。",
+    "ja": "⏳ 続きがあります。ここに何か書くと届きます。",
+    "ko": "⏳ 이어지는 내용이 있습니다. 여기에 아무 말이나 쓰면 도착합니다.",
+    "de": "⏳ Es geht noch weiter. Schreib hier irgendetwas, dann kommt es.",
+}
 CONNECTED: dict[str, str] = {
     "en": "✅ Connected to KohakuTerrarium.",
     "zh-TW": "✅ 已連接到 KohakuTerrarium。",
@@ -80,6 +88,7 @@ __all__ = [
     "CONNECTED",
     "HELLO",
     "LANGUAGES",
+    "MORE_WAITS",
     "NOT_ACCEPTED",
     "SORRY",
     "language_of",
