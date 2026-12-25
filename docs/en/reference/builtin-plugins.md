@@ -500,7 +500,7 @@ New installs turn it on for sessions a person watches; see
 
 | Option | Type | Default | Purpose |
 |---|---|---|---|
-| `gated_tools` | list[str] | `[]` | Tools that require approval. Empty list = every tool; `"*"` also matches every tool. |
+| `gated_tools` | list[str] | `[]` | Tools that require approval. Empty list = every tool; `"*"` also matches every tool. `ask`, which is a question to the user already, is only gated when it is named. |
 | `allowlist` | list[str] | `[]` | Tools that never require approval, even when listed in `gated_tools`. |
 | `skip_unchanging` | bool | `false` | Do not ask about calls that change nothing (`changes_nothing` on the tool class, or `only_reads(args)` for one call): reading, searching, notes, messages, what it shows you (`canvas`), and who hears whom in the group (`group_channel`, `group_wire`). Adding a creature is asked about. A tool named in `gated_tools` is asked about all the same. |
 | `timeout_s` | float | null | Seconds to wait for the user; null = wait forever. No answer in time denies the call. |

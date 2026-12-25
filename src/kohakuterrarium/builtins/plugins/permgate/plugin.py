@@ -87,7 +87,7 @@ class PermGatePlugin(BasePlugin):
                 "type": "list",
                 "item_type": "string",
                 "default": [],
-                "doc": "Tools you are asked about. Empty = every tool.",
+                "doc": "Tools you are asked about. Empty = every tool but ask.",
             },
             "allowlist": {
                 "type": "list",
@@ -205,12 +205,14 @@ class PermGatePlugin(BasePlugin):
             return True
         if self._gated and "*" not in self._gated:
             return False
+        known = tool or get_builtin_tool(tool_name)
+        if getattr(known, "asks_the_user", False):
+            return False
         if not self._skip_unchanging:
             return True
         if _only_reads(tool, args):
             return False
-        tool = tool or get_builtin_tool(tool_name)
-        return not getattr(tool, "changes_nothing", False)
+        return not getattr(known, "changes_nothing", False)
 
     def _asks_about(
         self, tool_name: str, tool: Any = None, args: dict | None = None
