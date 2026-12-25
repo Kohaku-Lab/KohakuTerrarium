@@ -6,7 +6,6 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.core.given.fitting import Fits, fits, fitting_rules
-from kohakuterrarium.core.given.played.converter.here import CONVERTER, converts
 from kohakuterrarium.core.given.played.recording import SOUND_BYTES, NotPlayable
 from kohakuterrarium.core.given.unseen import agent_senses
 from kohakuterrarium.llm.media.preparation import shrink_image
@@ -17,11 +16,12 @@ from kohakuterrarium.modules.tool.base import (
     MAX_DEFAULT_LINES,
     MAX_LINE_CHARS,
 )
-from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.deferred import deferred, deferred_module
 from kohakuterrarium.utils.file.guard import is_binary_file
 from kohakuterrarium.utils.file.text.encoding import read_with
 from kohakuterrarium.utils.media_types import media_type
 
+converter = deferred_module("kohakuterrarium.core.given.played.converter.here")
 recording_of = deferred("kohakuterrarium.core.given.played.facts:recording_of")
 
 # What every provider takes as a picture.
@@ -97,8 +97,8 @@ def given_rules(agent: Any) -> dict[str, Any]:
         "sound": senses.sound,
         "video": senses.video,
         "frames": senses.pictures and not callable(getattr(agent, "supports", None)),
-        "converts": converts(),
-        "converter_mb": CONVERTER.fetchable_mb,
+        "converts": converter.converts(),
+        "converter_mb": converter.CONVERTER.fetchable_mb,
         "formats": sorted(senses.formats),
         "played_bytes": SOUND_BYTES,
         "whole_text": int(DEFAULT_MAX_OUTPUT.fitted(room)),

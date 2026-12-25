@@ -4,11 +4,14 @@ import asyncio
 from collections.abc import Callable
 from contextlib import suppress
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from kohakuterrarium.api.remote_access.entrance.listener import Listener
 from kohakuterrarium.api.remote_access.ways.base import Line, WayError
 from kohakuterrarium.hosting.records import read_json, write_json
 from kohakuterrarium.utils.network.lan_address import lan_address
+
+if TYPE_CHECKING:
+    from kohakuterrarium.api.remote_access.entrance.listener import Listener
 
 FIRST_PORT = 8031
 LOOK_SECONDS = 30
@@ -65,7 +68,7 @@ class HomeWay:
             port = FIRST_PORT
         return address, port
 
-    async def connect(self, listener: Listener) -> Line:
+    async def connect(self, listener: "Listener") -> Line:
         # The same port next time keeps the address, and with it the paired devices.
         await asyncio.to_thread(write_json, self._port_file, {"port": listener.port})
         host = f"[{listener.host}]" if ":" in listener.host else listener.host
