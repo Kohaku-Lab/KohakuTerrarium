@@ -17,6 +17,7 @@ from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.cluster import fold as cluster_fold
 from kohakuterrarium.studio.sessions.stop import remote
+from kohakuterrarium.terrarium.multi_node.record import HostRecord
 
 
 class _FakeMultiNodeService:
@@ -100,6 +101,16 @@ def test_a_team_on_other_machines_is_where_it_began(began, home):
     assert (session.session_id, session.name) == ("ga", "ga")
     assert (session.home_node, session.pwd) == (metas[home]["on_node"], f"/{home}")
     assert (listing.session_id, listing.node_id) == ("ga", session.home_node)
+
+
+def test_a_team_is_listed_once_its_absent_members_are_known():
+    """Until then it would stand beside the saved session of the whole team."""
+    svc = _FakeMultiNodeService(set())
+    svc._record = HostRecord()
+    lifecycle.meta_for(svc)["gb"] = {"name": "b", "on_node": "w2"}
+    with svc._record.assembles({"gb"}):
+        assert lifecycle.list_sessions(svc) == []
+    assert [one.session_id for one in lifecycle.list_sessions(svc)] == ["gb"]
 
 
 class TestPersistClusterMembersToMirror:
