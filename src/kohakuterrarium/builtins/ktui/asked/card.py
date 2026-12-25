@@ -217,7 +217,8 @@ def words_dialog(title: str, spec: dict[str, Any], typed: str | None) -> Prompt:
     return Prompt(
         dock="input",
         question=title,
-        placeholder=spec.get("placeholder") or None,
+        placeholder=spec.get("placeholder")
+        or (say("The path of a folder") if spec.get("folder") else None),
         multiline=True,
         value=typed or None,
         esc=say("later"),

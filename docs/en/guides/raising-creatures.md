@@ -58,7 +58,8 @@ administrator fills in these fields.
 **Try** is a conversation with the creature as its files are now. A message above which stands
 **Asked by your keeper** came from the keeper while it was testing.
 
-The creature works in an empty folder of its own at first. To try it on something real, use
+The creature works in an empty folder of its own at first. When your sentence speaks of a
+folder of yours, the keeper asks which one before it builds anything. To try it on something real, use
 the folder button at the top of **Try** and choose yours. There it asks before it changes
 something, if your KT asks.
 

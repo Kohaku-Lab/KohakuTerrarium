@@ -266,5 +266,17 @@
   "settings.moduleValue.webp": "WebP",
   "settings.moduleValue.workspace": "ワークスペースのみ",
   "settings.moduleField.gif.label": "動く画像",
-  "settings.moduleField.gif.doc": "クリーチャーが GIF を頼めます。サービスの対応が必要です。"
+  "settings.moduleField.gif.doc": "クリーチャーが GIF を頼めます。サービスの対応が必要です。",
+  "settings.moduleGroup.screens.label": "コンピューターとブラウザー",
+  "settings.moduleGroup.screens.doc": "生き物が自分の画面でプログラムを操作し、ウェブサイトも自分で使えるようにします。",
+  "settings.moduleInfo.plugin.computer.part": "自分のコンピューター",
+  "settings.moduleInfo.plugin.browser.part": "ブラウザー",
+  "settings.moduleInfo.plugin.computer.standing.open": "選ばれたコンピューターで作業できます。",
+  "settings.moduleInfo.plugin.browser.standing.shared": "共有のブラウザーを使います。設定でのログインが使えます。",
+  "settings.moduleInfo.plugin.browser.standing.limited": "ネットワークが制限されているため、自分専用の空のブラウザーを使います。設定でのログインは使えません。",
+  "settings.moduleInfo.plugin.browser.standing.own": "オプションに従って自分のブラウザーを使います。設定でのログインは使えません。",
+  "settings.moduleInfo.plugin.browser.standing.apart": "アカウントがこのコンピューターのプログラムを使えないため、自分専用の空のブラウザーを使います。",
+  "settings.moduleInfo.plugin.browser.standing.closed": "ブラウザーはオンになっていません。",
+  "settings.moduleInfo.plugin.browser.standing.missing": "ブラウザーはオンですが、まだプログラムがありません。",
+  "settings.moduleInfo.plugin.computer.standing.closed": "作業できるコンピューターがオンになっていません。"
 }

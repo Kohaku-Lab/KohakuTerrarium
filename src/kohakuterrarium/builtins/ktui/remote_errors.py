@@ -17,10 +17,6 @@ class RemoteError(RuntimeError):
 class Unanswered(RemoteError):
     """A machine did not answer the server in time or at all: it may be done or not."""
 
-    def __init__(self, detail: str, status: int) -> None:
-        super().__init__(detail)
-        self.status = status
-
 
 class LineLost(RemoteError):
     """The connection went before a call that takes a whole turn was answered."""

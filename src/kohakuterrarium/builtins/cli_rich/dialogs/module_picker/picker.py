@@ -38,7 +38,7 @@ from kohakuterrarium.builtins.cli_rich.dialogs.module_picker.render import (
 )
 from kohakuterrarium.builtins.command_words.origins import said_origin
 from kohakuterrarium.builtins.ktui.words import reason_of, say
-from kohakuterrarium.builtins.module_words import ModuleWords, editor_kind
+from kohakuterrarium.builtins.module_words import ModuleWords, editor_kind, together
 from kohakuterrarium.core.agent.tools.enablement import switch_tool
 from kohakuterrarium.core.tools.switch import (
     agent_tool_inventory,
@@ -114,14 +114,15 @@ class ModulePicker:
         plugins: list[ModuleEntry] = []
         mgr = getattr(agent, "plugins", None)
         if mgr:
-            for entry in mgr.list_plugins_with_options():
+            listed = together(mgr.list_plugins_with_options())
+            for entry in (plugin for entry in listed for plugin in entry):
+                words = ModuleWords({**entry, "type": "plugin"}, system_language())
                 plugins.append(
                     ModuleEntry(
                         type="plugin",
                         name=entry["name"],
-                        description=ModuleWords(
-                            {**entry, "type": "plugin"}, system_language()
-                        ).about,
+                        called=words.called if words.group else "",
+                        description=words.about,
                         schema=entry.get("schema", {}) or {},
                         options=entry.get("options", {}) or {},
                         enabled=entry.get("enabled", True),
@@ -143,8 +144,9 @@ class ModulePicker:
         plugins.sort(
             key=lambda m: (
                 0 if m.enabled else 1,
-                50 if m.priority is None else int(m.priority),
-                m.name,
+                bool(m.called),
+                50 if m.priority is None or m.called else int(m.priority),
+                "" if m.called else m.name,
             )
         )
         self._entries_by_type = {
