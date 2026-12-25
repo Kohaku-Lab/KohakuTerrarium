@@ -359,6 +359,7 @@ written, or the tools as they run, use [Python](programmatic-usage.md).
 
 `label_feedback.py` asks once for each line of a table and goes by the exit code:
 
+<!-- kt-docs: not run: it needs feedback.csv and the command kt -->
 ```python
 """Put a label on every line of feedback.csv, which has a column `text`."""
 
