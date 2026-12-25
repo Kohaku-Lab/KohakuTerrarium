@@ -33,7 +33,7 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
                 ),
                 "last": {
                     "type": "integer",
-                    "description": "Exchanges (3) or channel messages (10) to read.",
+                    "description": "Exchanges (3) or channel messages (10).",
                 },
             },
         },
@@ -174,7 +174,7 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
         "parameters": {
             "type": "object",
             "properties": {
-                "item": _text("Id of an entry; empty: a new one."),
+                "item": _text("Id; empty: a new one."),
                 "what": _text("In one sentence."),
                 "state": {
                     "type": "string",
