@@ -2,6 +2,7 @@
 
 import json
 import re
+from collections.abc import Iterable
 from datetime import datetime
 from typing import Any
 
@@ -20,6 +21,7 @@ from kohakuterrarium.core.jobs.label import (
     delivery_summary,
 )
 from kohakuterrarium.llm.message import content_display_text
+from kohakuterrarium.session.given import WRITTEN_BY
 from kohakuterrarium.session.history.inbound import RESTARTED
 from kohakuterrarium.studio.gems.talk.kinds import reason
 
@@ -45,6 +47,10 @@ _KEY_ARGS: dict[str, tuple[str, ...]] = {
 }
 
 
+# Tools that take a list of steps: its argument, and in each step what it does.
+_STEPS = {"computer_do": ("steps", "do"), "browser_act": ("actions", "kind")}
+
+
 _MARKS = re.compile(r"([\\`*_\[\]<>~])")
 
 
@@ -68,6 +74,13 @@ def reason_line(text: str) -> str:
     return _FILE_IN_FRONT.sub(r"\1: ", one_line(text, 600))
 
 
+def who_is_in(names: Iterable[str]) -> str:
+    """The creatures of a session: the first three by name, and how many more."""
+    known = list(names)
+    more = f" +{len(known) - 3}" if len(known) > 3 else ""
+    return ", ".join(known[:3]) + more
+
+
 def one_line(text: Any, limit: int = 80) -> str:
     """First line of ``text``, cut to ``limit`` columns of a terminal."""
     line = str(text or "").strip().split("\n", 1)[0]
@@ -80,6 +93,10 @@ def args_preview(tool: str, args: Any, limit: int = 72) -> str:
     """The identifying argument of a tool call, or a compact ``k=v`` list."""
     if not isinstance(args, dict) or not args:
         return one_line(args, limit) if isinstance(args, str) else ""
+    if tool in _STEPS:
+        listed, does = _STEPS[tool]
+        if text := _steps_text(args.get(listed), does):
+            return one_line(text, limit)
     for key in _KEY_ARGS.get(tool, ()):
         if args.get(key):
             return one_line(args[key], limit)
@@ -92,6 +109,36 @@ def args_preview(tool: str, args: Any, limit: int = 72) -> str:
         if not key.startswith("_")
     ]
     return one_line(" ".join(shown), limit)
+
+
+def _steps_text(steps: Any, does: str) -> str:
+    """The steps in a few words, without the pauses between others; "" for no such list."""
+    if isinstance(steps, str) and steps.lstrip().startswith("["):
+        try:
+            steps = json.loads(steps)
+        except ValueError:
+            return ""
+    if not (isinstance(steps, list) and steps):
+        return ""
+    if not all(isinstance(step, dict) and step.get(does) for step in steps):
+        return ""
+    acts = [step for step in steps if step[does] != "wait" or step.get("until")]
+    named = (f"{step[does]} {_step_target(step, step[does])}" for step in acts or steps)
+    return ", ".join(text.rstrip() for text in named)
+
+
+def _step_target(step: dict, does: str) -> str:
+    """What a step names beside its kind; of what is typed nothing."""
+    match does:
+        case "run":
+            return str(step.get("code") or "").strip().split("\n")[0]
+        case "open" | "menu":
+            return str(step.get("text") or "")
+        case "click" if step.get("text"):
+            return f"“{step['text']}”"
+        case "key" | "press":
+            return str(step.get("keys") or step.get("key") or "")
+    return ""
 
 
 def result_summary(output: Any, limit: int = 80) -> str:
@@ -234,6 +281,8 @@ def cleared_line(data: dict) -> str:
 
 def stop_line(data: dict) -> str:
     """That a turn ended before its end, and that the user stopped it."""
+    if name := data.get(WRITTEN_BY):
+        return say("○ Stopped by {name}", name=name)
     return say("○ Stopped by you" if data.get("stopped_by") else "○ interrupted")
 
 

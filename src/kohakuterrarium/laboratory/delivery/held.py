@@ -211,8 +211,8 @@ class HeldMessages:
         try:
             if self._is_gone(waiting):
                 return Delivery.WITHDRAWN
+            waiting.on_its_way = True
             if not waiting.lost:
-                waiting.on_its_way = True
                 outcome = await self._deliver(target, waiting.message)
                 if outcome is not Delivery.LOST or not waiting.first_answer.done():
                     return outcome

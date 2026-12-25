@@ -3186,6 +3186,15 @@ class TestKtuiWorkflow:
         # /plugin without a name opens the Settings page there; what it sets is set in the server
         await _type(app, "/plugin")
         await _until(lambda: "[✓] repeat_guard" in screen(), "the plugins")
+        # two plugins are one entry there: its name, a switch for each and what each does
+        rows = shell.chrome.pages.settings.modules.rows(shell.focused, ("plugin",))
+        at = next(i for i, row in enumerate(rows) if row.action == "page:computer")
+        assert [row.action for row in rows[at + 1 : at + 3]] == [
+            "module:plugin:computer",
+            "module:plugin:browser",
+        ]
+        assert rows[at].on is None and rows[at].label in screen()
+        assert rows[at + 1].detail.startswith("No computer to work at is turned on.")
         app.inject({"key": "/"})
         await _until(lambda: "Find a setting" in screen(), "the finder")
         app.inject({"text": "repeat_guard"})

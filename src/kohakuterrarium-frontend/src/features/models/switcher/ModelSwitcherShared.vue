@@ -68,9 +68,7 @@
                   </div>
                 </template>
                 <button v-if="filteredCatalog.length > catalogLimit" type="button" class="variation-chip" @click="catalogLimit += 50">{{ t("switcher.showMore", { count: filteredCatalog.length - catalogLimit }) }}</button>
-                <div v-if="catalogBusy || catalogError || !filteredCatalog.length" class="text-warm-500 kt-text-caption p-2" role="status">
-                  {{ catalogBusy ? t("switcher.loadingProvider") : catalogError || t("switcher.noProviderMatch") }}
-                </div>
+                <div v-if="catalogBusy || catalogError || !filteredCatalog.length" class="text-warm-500 kt-text-caption p-2 whitespace-pre-line break-words" role="status">{{ catalogBusy ? t("switcher.loadingProvider") : catalogError || t("switcher.noProviderMatch") }}</div>
               </template>
               <template v-else>
                 <button v-for="preset in shownPresets" :key="preset.name" type="button" :tabindex="preset.name === tabStop ? 0 : -1" class="model-row" :class="{ 'is-active': draftPreset === preset.name, 'is-unavailable': !preset.available }" :aria-pressed="draftPreset === preset.name" @click="selectPreset(preset.name)">

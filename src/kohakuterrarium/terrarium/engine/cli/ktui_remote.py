@@ -12,8 +12,10 @@ import shutil
 import sys
 from collections.abc import Iterator
 from contextlib import contextmanager
+from functools import partial
 
 from kohakuterrarium.builtins.ktui.config import KtuiConfig
+from kohakuterrarium.builtins.ktui.given import tell_given
 from kohakuterrarium.builtins.ktui.launcher import pick_running
 from kohakuterrarium.builtins.ktui.asked.elsewhere import Next
 from kohakuterrarium.builtins.ktui.asked.managers import Managers
@@ -47,6 +49,8 @@ logger = get_logger(__name__)
 
 # how long leaving waits until the server has what was typed last
 LEAVE_SECONDS = 3.0
+# how long it is said how to go back to the session before
+BACK_SECONDS = 8.0
 
 
 async def attach_ktui(
@@ -135,6 +139,10 @@ async def _attach_once(
     if drive_id == here.question:
         shell.interactions.wanted = here.question
     shell.follows_another = jumped
+    if (before := here.came_from) and before.session_id not in session.ids:
+        shell.came_from = before
+        said = say("ctrl+k leads back to {name}", name=before.called)
+        shell.app.notify(said, "info", ttl=BACK_SECONDS)
     for c in [focus, *(c for c in creatures if c is not focus)]:
         shell.attach(c)
     show_in(shell, session)
@@ -201,6 +209,7 @@ def show_in(shell: KtuiShell, session: RemoteSession) -> None:
     session.on_state = lambda level, text: shell.app.notify(text, level)
     session.on_link = lambda level, text: tell_link(shell, level, text)
     session.on_refused = shell.give_back
+    session.on_given = partial(tell_given, shell, session)
     session.on_connect = lambda: draw(session, shell)
     session.on_join = lambda creature: draw_newcomer(session, shell, creature)
 

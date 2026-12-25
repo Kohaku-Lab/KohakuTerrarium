@@ -71,7 +71,7 @@ from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.errors import SessionLockedError, error_text
 from kohakuterrarium.session import run_state
-from kohakuterrarium.session.machines.holder import take_from_worker
+from kohakuterrarium.session.machines.holder import TOLD_KEY, take_from_worker
 from kohakuterrarium.session.occupancy.gate import GATE, try_fast
 from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
 from kohakuterrarium.session.store import SessionStore
@@ -1438,7 +1438,6 @@ class TestWorkerSessionResume:
         service = cluster.service
         engines["_host"] = service.engine
         await wait_until(lambda: service._record.unheard, timeout=10)
-        assert cluster_groups(service) == {}
         back = await resume_session(service, ann_path)
         assert back.session_id == here.session_id
         await service.list_creatures()
@@ -1976,8 +1975,8 @@ class TestWorkerSessionResume:
         before = await active()
         assert before[1:] == (200, sorted([alpha, bravo]))
         service.drop_remote("w1")
-        assert cluster_groups(service) == {}
-        assert await active() == ({stays.session_id: "w3"}, *before[1:])
+        assert cluster_groups(service) == team
+        assert await active() == ({min(before[0]): "w3"}, *before[1:])
         service.add_remote("w1")
         await service.list_creatures()
         assert cluster_groups(service) == team
@@ -2328,13 +2327,20 @@ class TestWorkerSessionResume:
                 assert resumed.status_code == 200, resumed.text
                 answer = resumed.json()
                 assert answer.get("already_running", False) is already
-                assert answer["instance_id"] == graph_id
+                assert answer["instance_id"] == min(graph_id, other_id)
                 [missing] = answer["absent"]
                 assert (missing["creature_id"], missing["home_node"]) == (bravo, "w3")
         await cluster.start_worker("w3")
-        await wait_until(lambda: cluster_groups(service) == team, timeout=15)
         # The session was stopped, not its creature: that one runs with it again.
-        assert workers["w3"][1].get_creature(bravo).is_running
+        await wait_until(
+            lambda: any(
+                one.creature_id == bravo and one.is_running
+                for one in workers["w3"][1].list_creatures()
+            ),
+            timeout=15,
+            what="the creature of the machine that is back",
+        )
+        assert cluster_groups(service) == team
 
     async def _same_recipe_twice(self, cluster, tmp_path, monkeypatch):
         service, workers = cluster.service, cluster.workers
@@ -2853,6 +2859,8 @@ def _saved_meta(sessions: Path, sid: str) -> dict:
     meta.pop("last_active", None)
     # Counts the checkpoints, also those that changed nothing else.
     meta[MANIFEST_KEY] = {**(meta.get(MANIFEST_KEY) or {}), "revision": 0}
+    # Being told the same once more is no change either.
+    meta.pop(TOLD_KEY, None)
     return meta
 
 

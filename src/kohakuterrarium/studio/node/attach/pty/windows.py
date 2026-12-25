@@ -17,6 +17,7 @@ from kohakuterrarium.builtins.tools.subprocess.shell_utils import (
 )
 from kohakuterrarium.studio.node.attach.pty.console_host import console_host_of
 from kohakuterrarium.studio.node.attach.pty.router import _find_shell
+from kohakuterrarium.utils.file.long_path import program_folder
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -95,6 +96,7 @@ async def conpty_session(websocket: WebSocket, cwd: str) -> None:
     if not os.path.isdir(cwd):
         logger.warning("Terminal cwd does not exist, falling back to home", cwd=cwd)
         cwd = os.path.expanduser("~")
+    cwd = await asyncio.to_thread(program_folder, cwd)
 
     logger.info("Starting ConPTY terminal", shell=shell, cwd=cwd)
 

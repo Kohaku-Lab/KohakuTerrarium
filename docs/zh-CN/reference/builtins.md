@@ -173,7 +173,7 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 
 **`ask`**：问用户：一个问题、一个选择，或把做好的东西交给用户点头。用户按按钮或用自己的话回答。有 `wait` 时答案就是结果；没有时调用返回一个 id，答案以消息送来。`ask_user` 是它的旧名，在配置和调用中仍然有效；配置里的 `show_card` 会被略过。见[提案](../guides/proposals.md)。
 
-- 参数：`title`、`text`、`show`、`options`、`wait`、`yes`、`then`、`ran`、`undo`、`until`、`id`、`close`。
+- 参数：`title`、`text`、`show`、`options`、`wait`、`yes`、`then`、`ran`、`undo`、`until`、`id`、`close`、`folder`。
 
  **`memory`**：生物的记忆：有名字的笔记，旧消息被摘要之后一字不差地回来。除非配置写 `memory: false`，每只生物都有。`scratchpad` 是它的旧名；列出 `scratchpad` 的配置会得到旧的工具（`action` 为 `get` | `set` | `delete` | `list`，加上 `key`、`value`），用的是同一份笔记。
 

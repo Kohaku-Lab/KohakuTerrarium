@@ -1,14 +1,18 @@
 """What the programs of a desk play, from its sound server."""
 
+import os
 import subprocess
 import tempfile
 
 from kohakuterrarium.computer.sound.takes import CHANNELS, RATE, SoundError
 
+# On the user's own computer a desk has one output of several.
+SINK = "PULSE_SINK"
 COMMAND = (
-    *("parec", "--device=@DEFAULT_MONITOR@", "--format=s16le", f"--rate={RATE}"),
+    *("parec", "--format=s16le", f"--rate={RATE}"),
     *(f"--channels={CHANNELS}", "--latency-msec=20", "--client-name=KohakuTerrarium"),
 )
+DEFAULT = "@DEFAULT_MONITOR@"
 READ_BYTES = 1 << 16
 END_S = 2.0
 OLDER = (
@@ -22,9 +26,10 @@ class DeskSound:
 
     def __init__(self) -> None:
         self._said = tempfile.TemporaryFile()
+        end = f"{os.environ[SINK]}.monitor" if SINK in os.environ else DEFAULT
         try:
             self._program = subprocess.Popen(
-                COMMAND,
+                [*COMMAND, f"--device={end}"],
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.PIPE,
                 stderr=self._said,

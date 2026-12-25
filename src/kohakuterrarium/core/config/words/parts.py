@@ -15,6 +15,28 @@ WORDS: dict[str, tuple[str, ...]] = {
         "사용자 {part} '{name}'에 `module` 또는 `class`가 없습니다",
         "'{name}' ({part}) fehlt `module` oder `class`",
     ),
+    "The package '{package}' has no plugin '{name}' any more, so this entry does nothing": (
+        "套件「{package}」已經沒有外掛「{name}」，所以這一項不會做任何事",
+        "包“{package}”已经没有插件“{name}”，所以这一项不会做任何事",
+        "パッケージ「{package}」にプラグイン「{name}」はもうないので、この項目は何もしません",
+        "패키지 '{package}'에 플러그인 '{name}'이(가) 더 이상 없어서 이 항목은 아무 일도 하지 않습니다",
+        "Das Paket '{package}' hat das Plugin '{name}' nicht mehr, dieser Eintrag tut also nichts",
+    ),
+    "The package '{package}' has no plugin '{name}' any more, so this entry does nothing. {instead}": (
+        "套件「{package}」已經沒有外掛「{name}」，所以這一項不會做任何事。{instead}",
+        "包“{package}”已经没有插件“{name}”，所以这一项不会做任何事。{instead}",
+        "パッケージ「{package}」にプラグイン「{name}」はもうないので、この項目は何もしません。{instead}",
+        "패키지 '{package}'에 플러그인 '{name}'이(가) 더 이상 없어서 이 항목은 아무 일도 하지 않습니다. {instead}",
+        "Das Paket '{package}' hat das Plugin '{name}' nicht mehr, dieser Eintrag tut also nichts. {instead}",
+    ),
+    "The package '{package}' has no plugin '{name}' any more, so this entry does nothing. "
+    "Use '{other}' in its place": (
+        "套件「{package}」已經沒有外掛「{name}」，所以這一項不會做任何事。請改用「{other}」",
+        "包“{package}”已经没有插件“{name}”，所以这一项不会做任何事。请改用“{other}”",
+        "パッケージ「{package}」にプラグイン「{name}」はもうないので、この項目は何もしません。代わりに「{other}」を使ってください",
+        "패키지 '{package}'에 플러그인 '{name}'이(가) 더 이상 없어서 이 항목은 아무 일도 하지 않습니다. 대신 '{other}'을(를) 쓰세요",
+        "Das Paket '{package}' hat das Plugin '{name}' nicht mehr, dieser Eintrag tut also nichts. Nimm stattdessen '{other}'",
+    ),
     "Plugin '{name}' is missing module/class": (
         "外掛「{name}」沒有寫 `module` 或 `class`",
         "插件“{name}”没有写 `module` 或 `class`",

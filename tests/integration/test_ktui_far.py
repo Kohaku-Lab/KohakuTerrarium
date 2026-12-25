@@ -31,6 +31,7 @@ from kohakuterrarium.builtins.ktui import (
 )
 from kohakuterrarium.builtins.ktui.server_login import sign_in
 from kohakuterrarium.builtins.ktui.servers import keep, kept_servers, let_in
+from kohakuterrarium.cli.entry import daemon, ui
 from kohakuterrarium.studio.setup import approvals
 from kohakuterrarium.terrarium.engine.cli import ktui_remote
 from kohakuterrarium.terrarium.engine.engine import Terrarium
@@ -310,16 +311,23 @@ def test_a_line_that_goes_loses_nothing_and_sends_nothing_twice(
     with _server(monkeypatch, tmp_path, CONFIG, script) as (road, url, sid, *folders):
         asks = "asks for its host token"
         assert asks in _what_attach_says("nothing", "--url", road.url)
+        shown = []
+        monkeypatch.setattr(daemon, "attach_cli", lambda *a: shown.append(a) or 0)
+        beside = ["--daemon", "--url", road.url, str(folders[1])]
+        assert ui.main(beside) == 1 and not shown
+        assert asks in capsys.readouterr().err
         let_in(road.url, token="a token of before")
         assert keep(road.url)
         asyncio.run(_sign_in(road.url))
         assert kept_servers() == [road.url]
         assert asks not in _what_attach_says("nothing", "--url", road.url)
+        assert ui.main(beside) == 0 and shown[0][1] == road.url
         story = partial(_story, url=url, session_id=sid)
         asyncio.run(_from_afar(story, road, sid, *folders, monkeypatch))
+        left = capsys.readouterr().err
         _what_attach_says("--forget", "--url", road.url)
         assert kept_servers() == []
-    assert "last words" in capsys.readouterr().err
+    assert "last words" in left
 
 
 def test_two_in_one_session_see_what_the_other_does(monkeypatch, tmp_path):

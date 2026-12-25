@@ -108,6 +108,10 @@ async def _story(url: str, folder: Path, minds: Minds, monkeypatch) -> None:
             await _in_another_session(terminal, http, boss)
             await wait_until(lambda: len(apps) > 1, what="the other session")
             await _answered_there(Terminal(apps[1]), http, there)
+            await wait_until(lambda: len(apps) > 2, what="the first session again")
+            back = Terminal(apps[2])
+            await back.shows("message alice")
+            await back.line("/exit")
             assert await asyncio.wait_for(run, 20) == 0
         finally:
             for app in apps:
@@ -174,6 +178,7 @@ async def _a_part_left_out(terminal: Terminal, boss: Machine) -> None:
     terminal.keys("enter")
     # The first remark moves no answer to another key.
     await terminal.shows("1 Yes, with the 1 remark", "3 No, or not now")
+    await terminal.shows("↗ lamp.diff", "✗ wall.md")
     await terminal.presses("Yes, with the 1 remark")
     heard = (await boss.run("wait", "--for", "20"))[1]
     assert "yes" in heard and "- wall.md: Leave this out" in heard
@@ -319,4 +324,9 @@ async def _answered_there(
     await terminal.shows("Watch the wall", "stopped: 1 of 1 runs used")
     terminal.keys("alt+1")
     await terminal.shows("message painter")
-    await terminal.line("/exit")
+    terminal.keys("ctrl+k")
+    await asyncio.sleep(0.2)
+    terminal.text("back to")
+    await terminal.shows("Back to alice")
+    await asyncio.sleep(0.2)
+    terminal.keys("enter")

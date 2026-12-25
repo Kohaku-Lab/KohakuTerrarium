@@ -2,12 +2,14 @@
 
 import asyncio
 import json
+import re
 import sys
 import time
 
 import httpx
 import pytest
 
+from kohakuterrarium.llm import discovery_words as words
 from kohakuterrarium.llm.discovery import (
     DiscoveredModel,
     ModelDiscoveryError,
@@ -31,6 +33,11 @@ from tests.unit._fakes.package_backend import (
 )
 
 
+def _told(sentence, **values):
+    """The pattern of an error that says ``sentence``."""
+    return re.escape(sentence.format(**values))
+
+
 def _empty_registry(request):
     """A models.dev transport that answers with an empty index.
 
@@ -42,28 +49,40 @@ def _empty_registry(request):
 
 
 async def test_provider_failures_do_not_become_empty_results():
-    with pytest.raises(ModelDiscoveryError, match="Unknown provider"):
+    with pytest.raises(ModelDiscoveryError, match=_told(words.UNKNOWN, name="unknown")):
         await discover_models("unknown")
     save_backend(LLMBackend(name="no-url", backend_type="openai", base_url=""))
-    with pytest.raises(ModelDiscoveryError, match="unavailable"):
+    with pytest.raises(
+        ModelDiscoveryError, match=_told(words.NOT_OFFERED, name="no-url")
+    ):
         await discover_models("no-url")
-    with pytest.raises(ModelDiscoveryError, match="API key"):
+    with pytest.raises(ModelDiscoveryError, match=_told(words.NO_KEY, name="deepseek")):
         await discover_models("deepseek")
     save_api_key("deepseek", "example")
-    for status, data, reason in (
-        (403, {"message": "private"}, "HTTP 403"),
-        (200, [], "invalid model list"),
-        (200, {}, "invalid model list"),
-        (200, {"data": [{}]}, "without an ID"),
+    for status, data, reason, answered in (
+        (
+            403,
+            {"message": "example may not"},
+            words.NO_ACCESS,
+            "HTTP 403 · *** may not",
+        ),
+        (404, {"error": "no such page"}, words.NO_LIST, "HTTP 404 · no such page"),
+        (400, {"odd": 1}, words.REFUSED, 'HTTP 400 · {"odd":1}'),
+        (503, {}, words.LATER, "HTTP 503 · {}"),
+        (200, {"success": False, "message": "no"}, words.REFUSED, "no"),
+        (200, [], words.UNREADABLE, "[]"),
+        (200, {}, words.UNREADABLE, "{}"),
+        (200, {"data": [{"a": 1}]}, words.UNREADABLE, '{"a": 1}'),
     ):
-        with pytest.raises(ModelDiscoveryError, match=reason) as error:
+        with pytest.raises(ModelDiscoveryError) as error:
             await discover_models(
                 "deepseek",
                 transport=httpx.MockTransport(
                     lambda req: httpx.Response(status, json=data)
                 ),
             )
-        assert "private" not in str(error.value)
+        said = words.ANSWERED.format(said=answered)
+        assert str(error.value) == f"{reason}\n{said}"
 
     def offline(request):
         raise httpx.ConnectError("private address")
@@ -122,7 +141,7 @@ async def test_qwen_region_and_paginated_text_models():
         DiscoveredModel("qwen-two", "qwen-two"),
     ]
     assert pages == [1, 2]
-    with pytest.raises(ModelDiscoveryError, match="incomplete"):
+    with pytest.raises(ModelDiscoveryError, match=_told(words.INCOMPLETE)):
         await discover_models(
             "qwen",
             transport=httpx.MockTransport(
@@ -183,7 +202,7 @@ async def test_named_alias_reads_its_own_key_and_catalog():
 
 
 async def test_mimo_lists_current_chat_models_using_its_api_key():
-    with pytest.raises(ModelDiscoveryError, match="API key"):
+    with pytest.raises(ModelDiscoveryError, match="settings of the provider"):
         await discover_models("mimo")
     save_api_key("mimo", "mimo-only")
 
@@ -220,7 +239,7 @@ async def test_qwen_rejects_malformed_capabilities():
     payload = {
         "output": {"total": 1, "models": [{"model": "broken", "capabilities": None}]}
     }
-    with pytest.raises(ModelDiscoveryError, match="capabilities"):
+    with pytest.raises(ModelDiscoveryError, match=_told(words.UNREADABLE)):
         await discover_models(
             "qwen",
             transport=httpx.MockTransport(
@@ -396,7 +415,7 @@ async def test_custom_catalog_refresh_reads_only_configured_endpoint(monkeypatch
         LLMBackend("deepseek", "openai", "https://team.example/api/v1", "TEAM_KEY")
     )
     monkeypatch.setenv("DEEPSEEK_API_KEY", "unrelated-official")
-    with pytest.raises(ModelDiscoveryError, match="API key"):
+    with pytest.raises(ModelDiscoveryError, match="settings of the provider"):
         await discover_models("deepseek")
     monkeypatch.setenv("TEAM_KEY", "team-only")
     pages = [["old", "step-asr"], ["new", "step-tts-mini"]]
@@ -424,13 +443,10 @@ async def test_anonymous_local_catalog_and_unsupported_endpoint(monkeypatch):
 
     def respond(request):
         assert "authorization" not in request.headers
-        return httpx.Response(404, json={"error": "private body"})
+        return httpx.Response(404, json={"error": "no such page"})
 
-    with pytest.raises(
-        ModelDiscoveryError, match="does not expose a model list"
-    ) as err:
+    with pytest.raises(ModelDiscoveryError, match=_told(words.NO_LIST)):
         await discover_models("local", transport=httpx.MockTransport(respond))
-    assert "private" not in str(err.value)
 
 
 async def test_anthropic_and_gemini_read_every_page():
@@ -507,7 +523,7 @@ async def test_anthropic_and_gemini_read_every_page():
             ("b", "b", None),
         ]
         assert len(seen) == 2
-    with pytest.raises(ModelDiscoveryError, match="pagination"):
+    with pytest.raises(ModelDiscoveryError, match=_told(words.INCOMPLETE)):
         await discover_models(
             "anthropic",
             transport=httpx.MockTransport(
@@ -672,7 +688,7 @@ async def test_subscription_catalog_uses_its_own_login(kt_home, monkeypatch):
     login_consent.allow(login_consent.OPENCODE)
     grok_file = kt_home / "grok-login.json"
     monkeypatch.setenv("OPENCODE_AUTH_FILE", str(grok_file))
-    with pytest.raises(ModelDiscoveryError, match="Sign in"):
+    with pytest.raises(ModelDiscoveryError, match=_told(words.NO_GROK)):
         await discover_models("grok-subscription")
     grok_file.write_text(json.dumps({"xai": {"access": "grok-login"}}))
 

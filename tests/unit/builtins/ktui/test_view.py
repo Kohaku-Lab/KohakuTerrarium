@@ -354,6 +354,19 @@ def test_a_compaction_never_stands_inside_a_running_reply(app, skipped):
     assert "compacting context" not in shown
 
 
+@pytest.mark.parametrize("waits", [False, True])
+def test_a_no_to_what_nobody_waits_for_stands_in_the_history(app, waits):
+    lines = Lines(app, inline=False)
+    spec = {"question_id": "q_1", "title": "Take the lamp?", "wait": waits}
+    asked = {"type": "widget", "widget_id": "q_1-1", "interactive": True, "spec": spec}
+    closed = {"type": "widget_close", "widget_id": "q_1-1", "reason": "replied"}
+    closed |= {"action_id": "no", "values": {}}
+    said = {"type": "text_chunk", "content": "It is there."}
+    replay(lines.view, [said, asked, closed], dividers=False)
+    # one that its creature waited for is the result of its call
+    assert ("Take the lamp? · not now" in lines.screen()) is not waits
+
+
 def test_a_recorded_compaction_stands_behind_the_reply_it_ended_in(app):
     lines = Lines(app, inline=False)
     events = [

@@ -1,5 +1,6 @@
 """Rows of a session file kept in memory until they are committed."""
 
+import os
 import threading
 import time
 from collections.abc import Callable, Iterator, Mapping
@@ -81,6 +82,18 @@ class Gate(Protocol):
 
     def commit_or_hold(self) -> None:
         """Commit what is in memory now, or leave it when the file refuses."""
+
+
+def _is_free(path: str) -> bool:
+    """Windows: whether the file can be written now. SQLite opens one that a program
+    holds at that moment for reading only, and keeps it so."""
+    if os.name != "nt":
+        return False
+    try:
+        open(path, "r+b").close()
+    except OSError:
+        return False
+    return True
 
 
 class HeldWrites:
@@ -271,9 +284,10 @@ class HeldWrites:
             return False
         refusal = computer_refusal(error, self._file.path)
         code = refusal.code if refusal is not None else ""
-        if code in _NOT_NOW or (code in _NOT_AT_ALL and not self._was_away):
+        refused = code in _NOT_AT_ALL and not self._was_away
+        if code in _NOT_NOW or (refused and not _is_free(self._file.path)):
             return False
-        again, self._suspect = self._suspect, True
+        again, self._suspect = self._suspect or refused, True
         if self._anew_at is not None and elapsed() - self._anew_at < _ANEW_SECONDS:
             return False
         if again:

@@ -57,7 +57,8 @@ class _Timebase(ctypes.Structure):
 
 _timebase = _Timebase()
 _lib.mach_timebase_info(ctypes.byref(_timebase))
-_TICK_S = _timebase.number / max(1, _timebase.by) / 1e9
+# A tick of the clock of the computer.
+TICK_S = _timebase.number / max(1, _timebase.by) / 1e9
 
 
 def _asked(process: int, what: int, about: ctypes.Structure) -> bool:
@@ -134,7 +135,7 @@ def worked_s(process: int) -> float:
     work = _Work()
     if not _asked(process, _WORK, work):
         return 0.0
-    return (work.user + work.system) * _TICK_S
+    return (work.user + work.system) * TICK_S
 
 
 def end(process: int) -> None:
@@ -164,12 +165,16 @@ def default_app(thing: str) -> str:
             return core.path_of(app).rstrip("/")
 
 
+def answers_for(process: int) -> int:
+    """The program in whose name this one works, such as an app for its web pages."""
+    if _answers_for is None:
+        return process
+    return _answers_for(process) or process
+
+
 def answering() -> str:
     """The program that answers to macOS for what this process does."""
-    process = os.getpid()
-    if _answers_for is not None:
-        process = _answers_for(process) or process
-    return path(process)
+    return path(answers_for(os.getpid()))
 
 
 def asker() -> str:

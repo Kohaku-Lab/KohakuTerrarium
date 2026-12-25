@@ -23,6 +23,7 @@ export const WORDS = {
   "session.screen": [],
   "history.search": "history.search",
   "history.more:": "common.more",
+  "history.give": "give.action",
   "history.delete": "common.delete",
   "pearls.search": "pearl.list.search",
   "creature.new": "studioApp.nav.new",

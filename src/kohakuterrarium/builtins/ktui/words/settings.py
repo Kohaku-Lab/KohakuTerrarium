@@ -857,6 +857,13 @@ WORDS = {
         "KT_SESSION_SUMMARY_SOURCE={value} geht dieser Einstellung vor",
     ),
     "Models": ("模型", "模型", "モデル", "모델", "Modelle"),
+    "Settings on the page": (
+        "網頁上的設定",
+        "网页上的设置",
+        "ページの設定",
+        "페이지의 설정",
+        "Einstellungen auf der Seite",
+    ),
     "More on the page": (
         "網頁上的其他設定",
         "网页上的其他设置",

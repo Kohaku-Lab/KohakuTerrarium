@@ -26,6 +26,14 @@ logger = get_logger(__name__)
 OPEN = "/api/sessions/open"
 
 
+class CameFrom(NamedTuple):
+    """The session that ktui showed before, what it is called and the creature on screen."""
+
+    session_id: str
+    called: str
+    creature: str
+
+
 class Next(NamedTuple):
     """Where an attached ktui goes on: the creature to show, what stands in the input box
     there and the question to open."""
@@ -34,6 +42,7 @@ class Next(NamedTuple):
     creature: str = ""
     draft: str = ""
     question: str = ""
+    came_from: "CameFrom | None" = None
 
 
 @dataclass(frozen=True)
@@ -50,8 +59,7 @@ class Asked:
 
     @property
     def session(self) -> str:
-        row = self.row
-        return one_line(str(row.get("title") or row.get("config_name") or row["id"]))
+        return _called(self.row)
 
     def entry(self) -> Entry:
         since = time.time() - self.asked_at if self.asked_at else None
@@ -65,6 +73,10 @@ class Asked:
             icon="!" if self.waits else "?",
             tone="attention" if self.waits else "accent",
         )
+
+
+def _called(row: dict[str, Any]) -> str:
+    return one_line(str(row.get("title") or row.get("config_name") or row["id"]))
 
 
 def _asked(row: dict[str, Any]) -> Iterator[Asked]:
@@ -93,6 +105,8 @@ class Elsewhere:
         self.shell = shell
         self.items: list[Asked] = []
         self.count = 0
+        # what the session on screen is called there
+        self.called = ""
         # the drives of the session on screen that stopped, by the server
         self._stopped_here: list[str] = []
         self._rows: dict[str, dict[str, Any]] = {}
@@ -113,23 +127,24 @@ class Elsewhere:
         kept = {key: row for key, row in kept.items() if key not in gone}
         self._rows = {**kept, **{row["id"]: row for row in news["rows"]}}
         self._mark = news["mark"]
-        self._take(session.session_id)
+        self._take(session.ids)
 
-    def _take(self, here: str) -> None:
+    def _take(self, here: set[str]) -> None:
         # the questions of a Gems stand in the queue of ktui itself
         rows = [
             row
             for row in self._rows.values()
             if row.get("to_decide")
             and not row.get("kept_by")
-            and row.get("runtime_id") != here
+            and row.get("runtime_id") not in here
         ]
         items = [one for row in rows for one in _asked(row)]
         items.sort(key=lambda one: not one.waits)
+        own = [row for row in self._rows.values() if row.get("runtime_id") in here]
+        self.called = next(map(_called, own), "")
         stopped = [
             str(drive["drive_id"])
-            for row in self._rows.values()
-            if row.get("runtime_id") == here
+            for row in own
             for drive in row.get("stopped_drives") or ()
         ]
         changed = (items, stopped) != (self.items, self._stopped_here)

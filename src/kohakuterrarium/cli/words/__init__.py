@@ -29,6 +29,7 @@ from kohakuterrarium.cli.words.help import admin as admin_help
 from kohakuterrarium.cli.words.help import commands, daily, gem, running, server, tools
 from kohakuterrarium.cli.words.serving import link, mcp_serve, serve, service, tunnel
 from kohakuterrarium.core.config import words as config_words
+from kohakuterrarium.llm import discovery_words
 from kohakuterrarium.packages.installed import newer_words
 from kohakuterrarium.packages.installed.at_fault import with_package
 from kohakuterrarium.session import open_words
@@ -111,10 +112,11 @@ def reason(error: object) -> str:
     raised = error
     if isinstance(error, OSError):
         error = computer_refusal(error) or error
-    if said := open_words.translated(str(error)):
+    text = str(error)
+    if said := open_words.translated(text) or discovery_words.translated(text):
         return said
-    said = told(str(error), _REASONS, say)
-    said = said_reason(said) if said == str(error) else said
+    said = told(text, _REASONS, say)
+    said = said_reason(said) if said == text else said
     return with_package(raised, said) if isinstance(raised, BaseException) else said
 
 

@@ -47,3 +47,18 @@ async def test_a_phone_that_gives_no_sound_says_so(screen, android):
     android.phone.sound = b"\0\0\0\0"
     with pytest.raises(ScreenError):
         await screen.listen(1)
+
+
+async def test_live_sound_is_the_newest_and_ends_with_the_phone(screen, android):
+    old, new = b"\3\0\4\0" * 4800, TENTH
+    android.phone.sound = _sent(*((n / 10, old) for n in range(5)), *_after(0.5, new))
+    hearing = await screen.hear()
+    # the listener was busy meanwhile
+    await asyncio.sleep(0.1)
+    sound = await hearing.next()
+    assert len(sound) <= len(TENTH) * 5 and sound.endswith(new * 4)
+    await hearing.close()
+
+
+def _after(at: float, piece: bytes) -> list[tuple[float, bytes]]:
+    return [(at + n / 10, piece) for n in range(4)]

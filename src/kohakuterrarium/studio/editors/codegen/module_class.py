@@ -4,6 +4,8 @@ A function with ``@kohakuterrarium.tool`` above it stands for a class too.
 """
 
 import ast
+from collections.abc import Iterable
+from typing import Any
 
 _BASES = {
     "tools": "BaseTool",
@@ -97,7 +99,25 @@ def class_description(source: str, name: str) -> str:
     return ""
 
 
+def class_constants(source: str, name: str, wanted: Iterable[str]) -> dict[str, Any]:
+    """The ``wanted`` attributes that the class ``name`` itself sets to a constant."""
+    klass = next((one for one in classes_of(source) if one.name == name), None)
+    found = {}
+    for node in klass.body if klass else []:
+        match node:
+            case ast.Assign(
+                targets=[ast.Name(id=key)], value=ast.Constant(value=value)
+            ) | ast.AnnAssign(
+                target=ast.Name(id=key), value=ast.Constant(value=value)
+            ) if (
+                key in wanted
+            ):
+                found[key] = value
+    return found
+
+
 __all__ = [
+    "class_constants",
     "class_description",
     "class_of_module",
     "classes_of",

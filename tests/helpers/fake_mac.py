@@ -70,6 +70,10 @@ class FakeMac:
     # programs whose field takes text as a whole
     fields: set[int] = field(default_factory=lambda: {USERS, OURS})
     ended: list[int] = field(default_factory=list)
+    # the process of each program that has to do with sound, by its number there
+    sounds: dict[int, int] = field(default_factory=dict)
+    # the program in whose name another works
+    works_for: dict[int, int] = field(default_factory=dict)
 
     def clock(self) -> float:
         return self.now
@@ -135,8 +139,9 @@ class FakeMac:
 
     def ask_to_quit(self, process):
         self.ended.append(process)
+        # as TextEdit does, also what was never saved, without a question
         for window in [w for w in self.there.values() if w.process == process]:
-            self.ask_to_close(window)
+            self.close(window.id)
         return True
 
     def takes_text(self, process):
@@ -167,6 +172,12 @@ class FakeMac:
             found.append(process)
             process = self.parents.get(process, 0)
         return found
+
+    def answers_for(self, process):
+        return self.works_for.get(process, process)
+
+    def sounding(self):
+        return dict(self.sounds)
 
     def worked_s(self, process):
         return 0.0

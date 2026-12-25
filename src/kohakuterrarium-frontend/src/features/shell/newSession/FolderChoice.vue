@@ -1,6 +1,6 @@
 <template>
   <FolderSheet v-if="isCompact && open" :initial="initial" :node="node" @close="open = false" @back="open = false" @pick="choose" />
-  <DirectoryPicker v-else-if="!isCompact && used" v-model="open" :initial-path="initial" :on-node="node" :title="t('touch.new.where')" @pick="choose" />
+  <DirectoryPicker v-else-if="!isCompact && used" v-model="open" :initial-path="initial" :on-node="node" :title="t('touch.new.where')" append-to-body @pick="choose" />
 </template>
 
 <script setup>
