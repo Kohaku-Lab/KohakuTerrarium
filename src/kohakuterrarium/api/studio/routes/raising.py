@@ -227,6 +227,7 @@ async def say_to_both(
 async def end_comparison(
     at: dict[str, str] = Depends(raised_creature), service: Any = Depends(get_service)
 ) -> dict:
+    """Leave the comparison; the creature stays as it is."""
     return await ask_here(service, "raising.end_comparison", at=at)
 
 
