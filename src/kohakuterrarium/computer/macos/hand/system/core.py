@@ -158,19 +158,35 @@ def made_string(text: str) -> int:
     return _string(None, text.encode("utf-8"), _UTF8)
 
 
+def made(value: Any) -> int:
+    """A text, a truth, a number, a list or a dictionary of them, to be given back."""
+    match value:
+        case bool():
+            return retain(TRUE if value else FALSE)
+        case int():
+            return _make_number(None, _SINT64, ctypes.byref(c_int64(value)))
+        case str():
+            return made_string(value)
+        case dict():
+            keys, values = ([made(one) for one in side] for side in zip(*value.items()))
+            pair, count = c_void_p * len(keys), len(keys)
+            whole = _make_dictionary(
+                *(None, pair(*keys), pair(*values), count, _FOR_KEYS, _FOR_VALUES)
+            )
+        case _:
+            keys, values = [], [made(one) for one in value]
+            parts = (c_void_p * len(values))(*values)
+            whole = _make_array(None, parts, len(values), _FOR_ARRAYS)
+    for part in (*keys, *values):
+        release(part)
+    return whole
+
+
 @contextmanager
 def numbers(values: list[int]) -> Iterator[int]:
     """An array of numbers."""
-    made = [
-        _make_number(None, _SINT64, ctypes.byref(c_int64(value))) for value in values
-    ]
-    parts = (c_void_p * len(made))(*made)
-    array = _make_array(None, parts, len(made), _FOR_ARRAYS)
-    try:
+    with owned(made(values)) as array:
         yield array
-    finally:
-        for reference in (array, *made):
-            release(reference)
 
 
 @contextmanager
@@ -216,3 +232,14 @@ def send(to: int | str | None, message: str, result: Any, *arguments: Any) -> An
     kind = ctypes.CFUNCTYPE(result, c_void_p, c_void_p, *map(type, arguments))
     address = ctypes.cast(_objc.objc_msgSend, c_void_p).value
     return kind(address)(receiver, _selector(message.encode()), *arguments)
+
+
+@contextmanager
+def pool() -> Iterator[None]:
+    """What Cocoa makes for a moment is given back at the end, in a thread without a
+    loop of its own."""
+    made_here = send("NSAutoreleasePool", "new", c_void_p)
+    try:
+        yield
+    finally:
+        send(made_here, "drain", None)

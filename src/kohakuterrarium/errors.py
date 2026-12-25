@@ -88,8 +88,9 @@ class WorkspaceFileError(KTError):
 
     ``code`` is one of ``invalid``, ``outside``, ``missing``, ``directory``,
     ``not_a_folder``, ``exists``, ``denied``, ``too_large``, ``binary``,
-    ``no_space``, ``failed``, ``remote`` (its machine cannot do this), ``away``
-    (its machine is not connected) or ``not_running``.
+    ``no_space``, ``refused`` (this computer cannot read or write it now), ``failed``,
+    ``remote`` (its machine cannot do this), ``away`` (its machine is not connected)
+    or ``not_running``.
     """
 
     def __init__(self, code: str, message: str) -> None:
@@ -104,7 +105,9 @@ class ComputerRefusedError(KTError, OSError):
     """This computer refused a file that KT needs, with a sentence for the user.
 
     ``code`` is one of ``no_space``, ``denied``, ``held``, ``read_only``,
-    ``no_drive``, ``broken`` or ``gone``, see :mod:`kohakuterrarium.utils.file.computer`.
+    ``no_drive``, ``broken``, ``gone``, ``no_locks``, ``in_cloud``, ``too_long`` or
+    ``bad_name``, see :mod:`kohakuterrarium.utils.file.computer`, or ``too_deep`` of a
+    folder that Windows starts no program in.
     """
 
     def __init__(self, code: str, message: str) -> None:

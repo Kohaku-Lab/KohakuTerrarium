@@ -75,12 +75,13 @@ class StateTee(Follower):
                 named = None
         await self._free()
         try:
-            there, rows = self._at_close or await self._read(
-                partial(self._shelf.read, named=named)
-            )
+            there, rows = self._at_close or await self._rows(named)
+            while named and (more := self._referred(rows) - there.keys()):
+                named = named | more
+                there, rows = await self._rows(named)
             if named is not None and not all(there.values()):
                 named = None
-                there, rows = await self._read(partial(self._shelf.read, named=None))
+                there, rows = await self._rows(None)
         except Exception as exc:
             self._not_there(exc)
             return False
@@ -105,6 +106,14 @@ class StateTee(Follower):
         finally:
             self._sent_at = time.monotonic()
         return True
+
+    async def _rows(self, named: set[str] | None) -> Kept:
+        return await self._read(partial(self._shelf.read, named=named))
+
+    def _referred(self, rows: dict[str, Any]) -> set[str]:
+        """The rows without which these are of no use, and which the copy may lack."""
+        found = {name for row in rows.values() for name in self._shelf.refers(row)}
+        return found - self._held.keys()
 
     def _not_there(self, exc: Exception) -> None:
         logger.warning(

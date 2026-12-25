@@ -30,7 +30,7 @@ saved state; engine-level terrarium resume lives in `terrarium/resume/resume.py`
 | `late.py`          | What comes for the host's copy of a session while that cannot be opened, as on a full disk; written once it opens              |
 | `channel_sync.py`  | The channel messages of a mirrored session                                                                                    |
 | `following.py`      | What follows the records of a mirrored session on its own: `artifact_sync/` (pictures and other files), `state_sync/` (behind the records, row by row: the `state` table with what creatures and plugins keep, the Drives, and the conversation as the model reads it; `shelves.py` names them) and `run_sync/` (conversations of sub-agents, last in line) |
-| `machines/`         | A session that several machines went on with: `holder` (which one has it now), `unanswered`, `words`, `parts`. A part is what a machine recorded of a session after another one went on with it: its id, its folder, its marks. The conversations of its sub-agents are a part of their own, sent after it |
+| `machines/`         | A session that several machines went on with: `holder` (which one has it now), `told` (what its machine last told of the metadata, settings and shown branches: after a crash the copy takes what was not changed in it since), `unanswered`, `words`, `parts`. A part is what a machine recorded of a session after another one went on with it: its id, its folder, its marks. The conversations of its sub-agents are a part of their own, sent after it |
 | `run_state.py`      | Crash-tolerant run records per process boot                                                                                  |
 | `given_answers.py`  | Answers of the user to questions that no turn has taken yet                                                                  |
 | `unread_mail.py`    | What other creatures and channels sent and no turn has taken yet                                                             |
@@ -78,7 +78,9 @@ A row about one file (event counters, digests, the clean continuation point, tex
 an event, the former search index) goes into no copy; `is_of_one_file` in
 `store/records/state_rows.py` names them for merge, split, fork and mirror alike. A fork
 also leaves out what is true of the run of its parent: its run records, waiting
-messages, questions and team.
+messages, questions, the calls that a yes still lets run once, and team. What the user
+allowed (`store/records/allowed.py`) is in no copy that somebody else gets, and not in an
+imported session.
 
 Locks are taken in this order: the occupancy of the file, its writer lock, the lock of its
 Drives; inside a running store the thread of the store, the flush lock, the lock of the
