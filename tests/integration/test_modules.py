@@ -1392,11 +1392,16 @@ class TestModulesIntegration:
             both = await agent.subagent_manager.spawn(
                 "reader", "Read both.", background=False
             )
-            steps = [
-                row
-                for row in store.get_events("modules_agent")
-                if row["type"] == "subagent_tool" and row["job_id"] == both
-            ]
+
+            def steps_of(run):
+                return [
+                    row
+                    for row in store.get_events("modules_agent")
+                    if row["type"] == "subagent_tool" and row["job_id"] == run
+                ]
+
+            await wait_until(lambda: len(steps_of(both)) == 4)
+            steps = steps_of(both)
             asked = {
                 row["call"]: row["detail"]
                 for row in steps

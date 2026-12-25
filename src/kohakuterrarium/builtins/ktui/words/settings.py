@@ -228,7 +228,6 @@ WORDS = {
         "네이티브 도구",
         "natives Werkzeug",
     ),
-    "sub-agent": ("子代理", "子代理", "サブエージェント", "하위 에이전트", "Sub-Agent"),
     "switch on": ("開啟", "开启", "オンにする", "켜기", "einschalten"),
     "switch off": ("關閉", "关闭", "オフにする", "끄기", "ausschalten"),
     "edit options…": (

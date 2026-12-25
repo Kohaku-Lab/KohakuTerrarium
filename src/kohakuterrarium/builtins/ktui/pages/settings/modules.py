@@ -46,7 +46,7 @@ def module_service(shell: "KtuiShell") -> Any:
 
 def _about(module: dict) -> str:
     """What it is, where it comes from, and what it does."""
-    kind = say("sub-agent") if module["type"] == "subagent" else ""
+    kind = say("sub-agent") if module.get("type") == "subagent" else ""
     origin = module.get("origin")
     label = origin.get("label", "") if isinstance(origin, dict) else ""
     description = plain(ModuleWords(module, system_language()).about, 300)

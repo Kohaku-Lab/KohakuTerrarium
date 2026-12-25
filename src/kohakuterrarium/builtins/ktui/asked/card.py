@@ -77,8 +77,10 @@ def brief(spec: dict[str, Any]) -> str:
     if spec.get("yes"):
         parts.append(say("Yes: {what}", what=spec["yes"]))
     if then := spec.get("then"):
-        lines = "\n".join(f"  {entry['shown']}" for entry in then)
-        parts.append(f"{_after_a_yes(spec)}\n{lines}")
+        between = " " if len(then) == 1 else "\n  "
+        parts.append(
+            between.join([_after_a_yes(spec), *(one["shown"] for one in then)])
+        )
     if spec.get("until"):
         parts.append(say("Until {when}", when=spec["until"]))
     parts += said_lines(spec)

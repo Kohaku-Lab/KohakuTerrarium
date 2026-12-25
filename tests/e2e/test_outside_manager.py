@@ -79,7 +79,9 @@ def test_an_outside_agent_changes_a_session_and_shows_how_to_delete(tmp_path, br
         page.locator("[data-test=rail-nav-waiting]").click(timeout=SHOWN)
         whole = page.locator("[data-test=symbiont-question]")
         page.locator("[data-test=question-show-0]").first.click(timeout=SHOWN)
-        whole.get_by_text("git merge login-fix").wait_for(timeout=SHOWN)
+        page.locator(
+            "[data-test=question-then]", has_text="git merge login-fix"
+        ).wait_for(timeout=SHOWN)
         added = whole.locator(".kt-diff__line--added")
         added.first.click(timeout=SHOWN)
         whole.locator("[data-test=question-remark-words]").fill("say why")

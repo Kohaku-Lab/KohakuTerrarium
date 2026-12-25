@@ -25,6 +25,7 @@ from kohakuterrarium.builtins.ktui.words import (
 )
 from kohakuterrarium.builtins.module_words import ModuleWords
 from kohakuterrarium.builtins.plugin_catalog import list_catalog_plugins
+from kohakuterrarium.builtins.subagent_catalog import list_builtin_subagents
 from kohakuterrarium.builtins.tool_catalog import list_builtin_tools
 from kohakuterrarium.cli.gem.words import refused
 from kohakuterrarium.core.compact.shown import SKIPPED
@@ -116,13 +117,20 @@ def test_a_sentence_has_one_translation():
 def test_every_built_in_tool_and_plugin_is_described_in_the_language(lang):
     built_in = [("tool", name) for name in list_builtin_tools()]
     built_in += [("plugin", one["name"]) for one in list_catalog_plugins()]
+    built_in += [("subagent", name) for name in list_builtin_subagents()]
     left = []
     for kind, name in built_in:
         module = {"type": kind, "name": name, "description": "as the code says"}
+        module["origin"] = {"kind": "builtin"}
         english = ModuleWords(module, "en").about
         if ModuleWords(module, lang).about in ("as the code says", english):
             left.append(f"{kind} {name}")
     assert not left
+    own = {"type": "subagent", "name": "critic", "description": "of a project"}
+    assert (
+        ModuleWords(own | {"origin": {"kind": "project"}}, lang).about
+        == own["description"]
+    )
 
 
 def test_the_line_speaks_the_language_and_keeps_the_keys():
