@@ -6,6 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from kohakuterrarium.builtins.ktui.keys.state import KeyState
+from kohakuterrarium.builtins.ktui.words import many, say
 
 EVERYWHERE = "Everywhere"
 WRITING = "Writing"
@@ -94,6 +95,13 @@ def _drafting(s: KeyState) -> bool:
 def _free(s: KeyState) -> bool:
     """Nothing is open that names its own keys."""
     return s.typing or s.paging or s.inside
+
+
+def _answer(s: KeyState) -> str:
+    if not s.elsewhere:
+        return "answer" if (s.waiting or s.stopped) and _free(s) else ""
+    more = many(s.elsewhere, "{n} in another session", "{n} in other sessions")
+    return f"{say('answer')} · {more}" if _free(s) else ""
 
 
 def _in_block(key: str, s: KeyState, word: str = "") -> str:
@@ -196,7 +204,7 @@ KEYS = (
         "open what waits above the input",
         WAITING,
         (("f2", "answer"),),
-        _when("answer", lambda s: s.waiting > 0 and _free(s)),
+        _answer,
     ),
     Key(
         "alt+j",

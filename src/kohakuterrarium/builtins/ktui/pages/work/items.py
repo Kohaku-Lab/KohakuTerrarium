@@ -18,6 +18,7 @@ if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.view_state import Job
 
 NEEDS_YOU, RUNNING, GOALS = "needs you", "running", "drives"
+ELSEWHERE = "needs you in other sessions"
 MEMORY = "memory"
 TEAM_MEMORY = "memory, shared with the team"
 KEPT_MEMORY = "memory, kept for later sessions"
@@ -48,6 +49,7 @@ def groups(
     going = [d for d in open_ones if d not in held]
     found = [
         (NEEDS_YOU, waiting(shell) + [_goal(shell, d) for d in held]),
+        (ELSEWHERE, [one.entry() for one in shell.elsewhere.items]),
         (RUNNING, running(shell)),
         (GOALS, [_goal(shell, d) for d in going]),
         (MEMORY, memory(shell)),

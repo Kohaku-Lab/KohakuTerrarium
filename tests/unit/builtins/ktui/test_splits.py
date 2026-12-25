@@ -3,6 +3,7 @@
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
+from kohakuterrarium.builtins.ktui.asked.elsewhere import Next
 from kohakuterrarium.builtins.ktui.remote import RemoteSession
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
 from kohakuterrarium.builtins.ktui.splits import Moved, Splits, listed
@@ -25,8 +26,7 @@ def _shell(graphs, focus, channels=(), **engine):
         engine=SimpleNamespace(
             get_graph=lambda graph_id: SimpleNamespace(channels=infos), **engine
         ),
-        next_attach=None,
-        exit=lambda: said.append("exit"),
+        leave_for=lambda there: said.append(there),
     )
     shell.focused = entries[focus]
     return shell, said
@@ -58,10 +58,10 @@ def test_an_attached_session_says_where_they_went_and_leads_there():
     assert len(said) == 2 and said[0] == said[1]
     assert not splits.open("writer", "")
     assert splits.open("scout", "look here")
-    assert shell.next_attach == ("g2", "scout", "look here") and said[-1] == "exit"
+    assert said.pop() == Next("g2", "scout", "look here")
     moved.clear()
     splits.tell_again()
-    assert len(said) == 3
+    assert len(said) == 2
 
 
 def test_a_long_list_ends_in_a_number():
