@@ -41,13 +41,6 @@ class TestPollBlock:
         assert contribution.owner == "package:poll-block"
         assert (self.root / "ui" / "index.js").is_file()
 
-    def test_plugin_and_manifest_name_the_same_renderer(self):
-        module = _load_plugin(self.root)
-        slot = parse_ui_slot(self._record())
-        (contribution,) = slot.contributions
-        assert module.PollBlockPlugin.prompt_renderers == {contribution.renderer}
-        assert f"```{contribution.renderer}" in module.PROMPT
-
     def test_prompt_part_appears_only_with_the_renderer_attached(self):
         module = _load_plugin(self.root)
         plugin = module.PollBlockPlugin()

@@ -1,9 +1,8 @@
 """E2E journey: the ``kt`` command, each step a process of its own.
 
-A person checks the install, finds a package in a marketplace, installs it,
-gives its creature a task, reads the session it left, goes on with that
-session from a script and in a background server, and removes the package. The marketplace and
-the package's git repository are local; the only seam is the model
+A person finds a package in a marketplace, gives its creature a task, talks to it from
+a script, goes on with its session in a server, and removes the package. The marketplace
+and the package's git repository are local; the only seam is the model
 (``KT_TEST_LLM_SCRIPT``).
 """
 
@@ -13,6 +12,7 @@ import sqlite3
 import subprocess
 import sys
 from contextlib import closing
+from functools import partial
 
 import httpx
 import pytest
@@ -25,6 +25,7 @@ from tests.helpers.waiting import wait_until_sync
 
 pytestmark = pytest.mark.timeout(240)
 
+HELPER = "@helpers/creatures/helper"
 SCRIPT = [
     {"match": "What is new", "response": "The meeting moved to Friday."},
     {"match": "Are you both there", "response": "Both of us."},
@@ -41,7 +42,8 @@ SCRIPT = [
     },
     {"match": "The small one", "response": "The small room is booked."},
 ]
-
+ASKED = "What is new?\nWhich day?\n"
+ANSWERS = "The meeting moved to Friday.\nFriday, as I said.\n"
 
 HELPERS = {
     "kohaku.yaml": "name: helpers\ncreatures:\n  - name: helper\n  - name: plain\n",
@@ -74,9 +76,40 @@ HOLDS = {
 
 
 @pytest.fixture
-def market_address(tmp_path):
+def kt(tmp_path):
+    return Kt(tmp_path / "home", SCRIPT)
+
+
+def _said(kt, *args, ends=0, lines=""):
+    done = kt.run(*args, lines=lines)
+    assert done.returncode == ends, f"kt {args}:\n{done.stdout}\n{done.stderr}"
+    return done.stdout
+
+
+@pytest.fixture
+def said(kt):
+    return partial(_said, kt)
+
+
+@pytest.fixture
+def helpers(tmp_path, kt):
+    """A marketplace with the package ``helpers``."""
     with market(tmp_path, "helpers", HELPERS, "helps with meetings") as address:
-        yield address
+        kt.env["KT_MARKETPLACE_SOURCES"] = address
+        yield
+
+
+@pytest.fixture
+def installed(helpers, said):
+    said("install", "@helpers")
+
+
+@pytest.fixture
+def saved(installed, said, kt):
+    """The session that an answer of the helper left."""
+    said("run", HELPER, "--task", "What is new?")
+    [saved] = (kt.home / "sessions").glob("*.kohakutr")
+    return saved
 
 
 def _lines_to(kt: Kt, *args: str) -> subprocess.Popen:
@@ -119,17 +152,9 @@ def _answer(server: Server, session: str, text: str) -> None:
             pass
 
 
-def test_a_person_works_with_the_kt_command(tmp_path, market_address):
-    kt = Kt(tmp_path / "home", SCRIPT)
-    kt.env["KT_MARKETPLACE_SOURCES"] = market_address
-
-    def said(*args, ends=0, lines=""):
-        done = kt.run(*args, lines=lines)
-        assert done.returncode == ends, f"kt {args}:\n{done.stdout}\n{done.stderr}"
-        return done.stdout
-
+def test_a_package_is_found_used_and_removed(helpers, said, kt):
     assert "All checks passed" in said("doctor")
-    missing = kt.run("run", "@helpers/creatures/helper")
+    missing = kt.run("run", HELPER)
     assert missing.returncode == 1 and "kt install @helpers" in missing.stderr
     slip = kt.run("resume", "--last", "--task", "Hi", "--nonsense")
     assert slip.returncode == 2 and "usage: kt resume" in slip.stderr
@@ -138,7 +163,7 @@ def test_a_person_works_with_the_kt_command(tmp_path, market_address):
     assert "helps with meetings" in said("marketplace", "search", "meetings")
     said("install", "@helpers")
     assert "helper" in said("list")
-    answer = said("run", "@helpers/creatures/helper", "--task", "What is new?")
+    answer = said("run", HELPER, "--task", "What is new?")
     assert answer.strip() == "The meeting moved to Friday."
 
     # A task is a line of a chat: a skill gets its words, a command says its result.
@@ -148,10 +173,19 @@ def test_a_person_works_with_the_kt_command(tmp_path, market_address):
         assert done.strip() == "Friday, as I said."
     assert "ask" in said(*once, "/skill list")
 
+    # The run left one session, and what was said is found in it.
+    [saved] = (kt.home / "sessions").glob("*.kohakutr")
+    assert "moved to Friday" in said("history", "search", saved.stem, "meeting")
+
+    said("uninstall", "helpers")
+    assert "helper" not in said("list")
+
+
+def test_the_terminal_holds_what_a_person_needs(installed, said, kt):
     # The terminal holds what a person needs; the log is there when it is asked for.
     task = (
         "run",
-        "@helpers/creatures/helper",
+        HELPER,
         "--no-session",
         "--task",
         "What is new?",
@@ -174,28 +208,24 @@ def test_a_person_works_with_the_kt_command(tmp_path, market_address):
     assert "off" in said("config", "provider", "outage", "openai", "off")
     assert "openai" in said("config", "provider", "outage")
 
-    # The run left one session, and what was said is found in it.
-    [saved] = (kt.home / "sessions").glob("*.kohakutr")
-    assert "moved to Friday" in said("history", "search", saved.stem, "meeting")
 
+def test_a_script_talks_to_a_creature(saved, said):
     # A script talks to the creature: lines in, answers out, and the end of the
     # lines ends the command.
-    helper = "@helpers/creatures/helper"
-    asked = "What is new?\nWhich day?\n"
-    answers = "The meeting moved to Friday.\nFriday, as I said.\n"
-    assert said("run", helper, "--no-session", lines=asked) == answers
-    assert said("run", helper, "--no-session") == ""
+    assert said("run", HELPER, "--no-session", lines=ASKED) == ANSWERS
+    assert said("run", HELPER, "--no-session") == ""
     assert said("resume", saved.stem, lines="Which day?\n") == "Friday, as I said.\n"
     # Stopped there, it answers no more.
-    for begin in (("run", helper, "--no-session"), ("resume", saved.stem)):
+    for begin in (("run", HELPER, "--no-session"), ("resume", saved.stem)):
         assert "Friday" not in said(*begin, lines="/stop\nWhich day?\n")
 
+
+def test_a_server_in_the_background_goes_on_with_a_session(saved, said, kt):
     def answers_saved() -> list[str]:
         with closing(SessionStore.open_readonly(saved)) as store:
             events = store.get_resumable_events("helper")
         return [e["content"] for e in events if e["type"] == "text_chunk"]
 
-    # A server in the background goes on with it.
     port = free_port()
     kt.env["KT_AUTH_MULTI_USER"] = "requierd"
     assert "KT_AUTH_MULTI_USER=requierd" in said("serve", "start", "--port", str(port))
@@ -207,20 +237,15 @@ def test_a_person_works_with_the_kt_command(tmp_path, market_address):
             assert resumed.status_code == 200, resumed.text
             session = resumed.json()["instance_id"]
             [creature] = http.get(f"/api/sessions/active/{session}/creatures").json()
-            replied = http.post(
-                f"/api/sessions/{session}/creatures/{creature['creature_id']}/chat",
-                json={"message": "Which day?"},
-            )
+            at = f"/api/sessions/{session}/creatures/{creature['creature_id']}"
+            replied = http.post(f"{at}/chat", json={"message": "Which day?"})
             assert replied.json() == {"response": "Friday, as I said."}
-            history = http.get(
-                f"/api/sessions/{session}/creatures/{creature['creature_id']}/history",
-                params={"stream": "snapshot"},
-            ).json()
+            history = http.get(f"{at}/history", params={"stream": "snapshot"}).json()
             assert "The meeting moved to Friday." in json.dumps(history)
             # A script goes on with it there, by a task or by its lines.
             again = ("resume", saved.stem)
             assert said(*again, "--task", "Which day?") == "Friday, as I said.\n"
-            assert said(*again, lines=asked) == answers
+            assert said(*again, lines=ASKED) == ANSWERS
             told = json.loads(said(*again, "--task", "What is new?", "--json"))
             assert told["answer"] == "The meeting moved to Friday."
             assert told["status"] == "ok" and told["session"] == str(saved)
@@ -228,12 +253,8 @@ def test_a_person_works_with_the_kt_command(tmp_path, market_address):
             # Another program has the file while something is said and KT is stopped.
             with closing(sqlite3.connect(saved, isolation_level=None)) as other:
                 other.execute("BEGIN IMMEDIATE")
-                chat = (
-                    f"/api/sessions/{session}/creatures/{creature['creature_id']}/chat"
-                )
-                late = http.post(chat, json={"message": "Which day?"}).json()[
-                    "response"
-                ]
+                replied = http.post(f"{at}/chat", json={"message": "Which day?"})
+                late = replied.json()["response"]
                 stopped = said("serve", "stop")
     finally:
         said("serve", "stop")
@@ -249,6 +270,8 @@ def test_a_person_works_with_the_kt_command(tmp_path, market_address):
     with pytest.raises(httpx.ConnectError):
         httpx.get(f"http://127.0.0.1:{port}/healthz")
 
+
+def test_a_server_in_a_terminal_is_found_by_the_same_commands(saved, said, kt):
     # One in a terminal is found by the same commands; a second one leaves it be.
     page = kt.home / "kt" / "packages" / "holds"
     (page / "ui").mkdir(parents=True)
@@ -296,6 +319,8 @@ def test_a_person_works_with_the_kt_command(tmp_path, market_address):
     del kt.env["KT_NODE_PROCESS"]
     assert server.url not in said("serve", "status")
 
+
+def test_what_stops_a_run_is_said_with_its_place(tmp_path, said, kt):
     # What stops a run is said once.
     broken = tmp_path / "broken"
     broken.mkdir()
@@ -346,6 +371,3 @@ def test_a_person_works_with_the_kt_command(tmp_path, market_address):
         "name: broken\ninput: {type: custom, module: ./gone.py, class: Gone}\n"
     )
     assert "gone.py" in kt.run("run", str(broken), "--no-session").stderr
-
-    said("uninstall", "helpers")
-    assert "helper" not in said("list")

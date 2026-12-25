@@ -21,6 +21,7 @@ from kohakuterrarium.studio.persistence.session_index import (
     aggregate_stats as _persistence_aggregate_stats,
     get_session_index_default as _persistence_get_index,
 )
+from kohakuterrarium.studio.persistence.session_index.only import Only
 from kohakuterrarium.studio.persistence.session_index.reconcile import (
     reconcile as _persistence_reconcile,
 )
@@ -69,6 +70,7 @@ class _PersistenceNS:
         config_type: str | None = None,
         node_id: str | None = None,
         project: str | None = None,
+        studio: bool = False,
     ) -> "list[dict]":
         """Return every indexed session matching the supplied filters.
 
@@ -77,6 +79,7 @@ class _PersistenceNS:
         ``full_rescan`` bypasses cached fingerprints and re-reads every session
         file. ``project`` keeps one project's sessions (``"none"``: sessions
         without a folder); every row carries ``project`` (``{"id", "name"}``).
+        The sessions that Studio began come only with ``studio``.
         """
         session_dir = _persistence_store._session_dir()
         index = _persistence_get_index(session_dir)
@@ -96,6 +99,7 @@ class _PersistenceNS:
             limit=total,
             offset=0,
             locations=locations,
+            only=Only(studio=studio),
         )
         _projects.annotate_rows(view, page.rows)
         return page.rows

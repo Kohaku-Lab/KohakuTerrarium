@@ -21,6 +21,7 @@ class Marked:
 def by_marks(files: Iterable[Path], known: CurrentEntries) -> Marked:
     """Sort ``files``, which keep their order otherwise (blocking).
 
+    The sessions of Studio are in neither list.
     One put away that has a question to the user is seen while it does.
     """
     marks = marks_now(known)
@@ -32,7 +33,7 @@ def by_marks(files: Iterable[Path], known: CurrentEntries) -> Marked:
         return saved is None or not saved.questions
 
     seen, away = [], []
-    for path in files:
+    for path in known.of_user(files):
         (away if is_away(path) else seen).append(path)
     seen.sort(key=lambda path: normalize_session_stem(path) not in marks.pinned)
     return Marked(marks, seen, away)

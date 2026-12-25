@@ -24,25 +24,25 @@ _INIT = {
 _ACCEPT = {"Accept": "application/json, text/event-stream"}
 
 
-def test_server_rejects_missing_and_wrong_tokens_and_accepts_the_right_one():
+def _answers(port: int) -> bool:
+    """Whether something listens on ``port`` of this machine."""
+    with socket.socket() as client:
+        client.settimeout(0.2)
+        return client.connect_ex(("127.0.0.1", port)) == 0
+
+
+def test_server_takes_only_its_token_and_stops_with_the_context():
     with bearer_mcp_server("tok") as base:
+        port = int(base.rsplit(":", 1)[1])
         with httpx.Client() as client:
-            assert client.post(f"{base}/mcp", json=_INIT).status_code == 401
-            wrong = {**_ACCEPT, "Authorization": "Bearer nope"}
-            assert (
-                client.post(f"{base}/mcp", json=_INIT, headers=wrong).status_code == 401
-            )
-            right = {**_ACCEPT, "Authorization": "Bearer tok"}
-            resp = client.post(f"{base}/mcp", json=_INIT, headers=right)
-            assert resp.status_code == 200
-            assert "kt-bearer-test" in resp.text
-
-
-def test_server_stops_when_the_context_exits():
-    with bearer_mcp_server("tok") as base:
-        pass
-    with pytest.raises((httpx.ConnectError, httpx.ConnectTimeout)):
-        httpx.post(f"{base}/mcp", json=_INIT, timeout=5)
+            for sent, status in ((None, 401), ("nope", 401), ("tok", 200)):
+                key = {"Authorization": f"Bearer {sent}"} if sent else {}
+                headers = {**_ACCEPT, **key}
+                answer = client.post(f"{base}/mcp", json=_INIT, headers=headers)
+                assert answer.status_code == status
+            assert "kt-bearer-test" in answer.text
+        assert _answers(port)
+    assert not _answers(port)
 
 
 def _stub_app(on_request, on_shutdown):
@@ -77,7 +77,7 @@ def test_shutdown_cancels_a_request_that_never_finishes(monkeypatch):
         await asyncio.sleep(3600)
 
     monkeypatch.setattr(mcp_http, "_bearer_app", lambda token: _stub_app(hang, _noop))
-    monkeypatch.setattr(mcp_http, "_GRACEFUL_SHUTDOWN_SECONDS", 1)
+    monkeypatch.setattr(mcp_http, "_GRACEFUL_SHUTDOWN_SECONDS", 0.1)
     with socket.socket() as client:
         with bearer_mcp_server("tok") as base:
             client.connect(("127.0.0.1", int(base.rsplit(":", 1)[1])))
@@ -93,7 +93,7 @@ def test_stalled_shutdown_raises_a_clear_error(monkeypatch):
             await asyncio.sleep(0.05)
 
     monkeypatch.setattr(mcp_http, "_bearer_app", lambda token: _stub_app(_noop, stall))
-    monkeypatch.setattr(mcp_http, "_STOP_TIMEOUT_SECONDS", 1.0)
+    monkeypatch.setattr(mcp_http, "_STOP_TIMEOUT_SECONDS", 0.2)
     try:
         with pytest.raises(RuntimeError, match="did not stop within"):
             with bearer_mcp_server("tok"):
@@ -104,5 +104,4 @@ def test_stalled_shutdown_raises_a_clear_error(monkeypatch):
 
 def test_refused_loopback_port_refuses_connections():
     with refused_loopback_port() as port:
-        with pytest.raises((httpx.ConnectError, httpx.ConnectTimeout)):
-            httpx.get(f"http://127.0.0.1:{port}/", timeout=5)
+        assert not _answers(port)

@@ -17,7 +17,7 @@ import time
 from collections.abc import Collection, Iterable, Iterator, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import suppress
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from functools import cache
 from pathlib import Path
 from threading import Event, RLock
@@ -787,9 +787,11 @@ class SessionIndex:
 
         They are not to be changed. A session that was merged into another one is found
         as that one, and a team on several machines as one row, by the words of any of
-        them, and the file of a pearl that somebody gave is none, unless ``every_file``.
+        them, and the file of a pearl that somebody gave is none, unless ``every_file``,
+        which also has the sessions of Studio.
         ``reach`` is the last row the caller shows; a search reads enough hits for it.
         """
+        only = replace(only, studio=True) if every_file else only
         q = (search or "").strip()
         if not q:
             rows = self.rows() if every_file else self._all_listed()

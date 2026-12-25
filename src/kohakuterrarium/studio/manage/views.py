@@ -21,6 +21,7 @@ from kohakuterrarium.studio.manage.unattended import asks_first, started_by
 from kohakuterrarium.studio.node.creature.times import times_of
 from kohakuterrarium.studio.node.sessions.handles import is_coming, session_listings
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
+from kohakuterrarium.studio.sessions.live.tracking import STUDIO
 from kohakuterrarium.studio.sessions.registry import session_pwd
 from kohakuterrarium.terrarium.creature.naming import root_id
 from kohakuterrarium.terrarium.graph.identity import creature_name_aliases
@@ -164,6 +165,11 @@ class SessionView:
     started_by: dict[str, Any] = field(default_factory=dict)
     # The Gems whose own session it is.
     home_of: str = ""
+
+    @property
+    def is_studios(self) -> bool:
+        """Whether Studio began it, to raise a creature: no work of the user."""
+        return self.started_by.get("kind") == STUDIO
 
     @property
     def machines(self) -> list[str]:

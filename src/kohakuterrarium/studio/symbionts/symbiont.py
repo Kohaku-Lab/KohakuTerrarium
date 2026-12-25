@@ -303,6 +303,7 @@ class LivingSymbiont:
                 ],
             }
             for view in await sessions(self._service)
+            if not view.is_studios
         ]
         others = [n for n in letters.names(self._engine) if n != self.name]
         return {
