@@ -64,7 +64,9 @@ def _gaps(module: dict) -> list[Row]:
     """What a guard that is on cannot hold back, below its switch."""
     if not module.get("enabled"):
         return []
-    words, rows = ModuleWords(module, system_language()), []
+    words = ModuleWords(module, system_language())
+    first: list[Row] = []
+    more: list[Row] = []
     for gap in module.get("gaps") or ():
         key = f"gap.{gap['what']}"
         if label := words.option(key, "label"):
@@ -72,9 +74,10 @@ def _gaps(module: dict) -> list[Row]:
             detail = plain(
                 " ".join(filter(None, (words.option(key, "doc"), names))), 400
             )
+            rows = first if gap.get("first") else more
             rows.append(Row(label, detail, faint=True))
-    head = words.option("gap", "label")
-    return [Row(head, faint=True), *rows] if rows and head else rows
+    head = words.option("gap.more" if first else "gap", "label")
+    return [*first, *([Row(head, faint=True)] if more and head else ()), *more]
 
 
 class Modules:

@@ -127,6 +127,15 @@ async function changeView(action) {
   }
 }
 
+const listModules = () => (sessionId ? moduleAPI.list(sessionId, creatureId) : moduleDefaultsAPI.list())
+
+/** What the plugin says of itself follows its options. */
+async function renewSaid(module) {
+  const fresh = await listModules().catch(() => null)
+  const now = fresh?.find((one) => keyOf(one) === keyOf(module))
+  if (now) Object.assign(module, { gaps: now.gaps, standing: now.standing })
+}
+
 async function load() {
   if (busy.value) return
   const current = ++generation
@@ -134,7 +143,7 @@ async function load() {
   error.value = ""
   try {
     if ((await editors.value[0]?.flushSave()) === false) return
-    const fresh = sessionId ? await moduleAPI.list(sessionId, creatureId) : await moduleDefaultsAPI.list()
+    const fresh = await listModules()
     if (current === generation) {
       modules.value = fresh
       editorValues.value = fresh.find((module) => keyOf(module) === selected.value)?.options || {}
@@ -152,6 +161,7 @@ function submitter(module) {
     const patch = sessionId && kind === "native_tool" ? { ...module.options, ...values } : values
     const result = await (sessionId ? moduleAPI.setOptions(sessionId, creatureId, kind, name, patch) : moduleDefaultsAPI.patch(kind, name, { values }))
     module.options = { ...module.options, ...values, ...result?.options }
+    if (module.gaps?.length || module.standing) await renewSaid(module)
     return result
   }
 }
