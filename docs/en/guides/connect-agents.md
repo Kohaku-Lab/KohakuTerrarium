@@ -69,7 +69,7 @@ starts one in the current folder.
 Claude Code and agy use their own sign-in on that computer. Codex uses that of KT: **Sign in to
 ChatGPT** in the row, or `kt login codex`.
 
-### On the phone itself
+### In the Android app, without a computer
 
 The Android app of KT can have Claude Code and Antigravity without a computer. An iPhone cannot:
 iOS lets no app start another program.

@@ -61,7 +61,7 @@ kt link add codex --session harbour
 
 Claude Code 和 agy 用它们自己在那台电脑上的登录。Codex 用 KT 的登录：在那一行点**登录 ChatGPT**，或运行 `kt login codex`。
 
-### 就在手机上
+### 在 Android App 里，不用电脑
 
 KT 的 Android App 不需要电脑，也能有 Claude Code 和 Antigravity。iPhone 不行：iOS 不让 App 启动其他程序。
 

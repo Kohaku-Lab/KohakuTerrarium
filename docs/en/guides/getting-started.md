@@ -93,7 +93,7 @@ missing, until you have them or press **No, thanks**; in the terminal that is in
 The Android app asks one thing before all this: **Connect to my computer**, where KT runs on the computer and the phone
 is its screen, or **Run on this phone**, where KT and its creatures run in the app. Both can stay side by side; see
 [The Android app](use-from-outside.md#the-android-app). On a phone that runs KT by itself, Claude Code and Antigravity can
-be [installed on the phone](connect-agents.md#on-the-phone-itself). Grok runs on a computer: **Connect to KT on a
+be [installed on the phone](connect-agents.md#in-the-android-app-without-a-computer). Grok runs on a computer: **Connect to KT on a
 computer** opens the way to it.
 
 The pages explain themselves when you first need them. Studio asks whether it shall lead you through raising your
