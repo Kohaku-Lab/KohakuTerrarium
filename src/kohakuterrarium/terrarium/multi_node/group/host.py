@@ -28,7 +28,7 @@ from kohakuterrarium.terrarium.multi_node.group.parts import (
 )
 from kohakuterrarium.terrarium.multi_node.group.spawns import HostSpawns
 from kohakuterrarium.terrarium.multi_node.names import is_here
-from kohakuterrarium.terrarium.multi_node.record import HOST_NODE
+from kohakuterrarium.terrarium.multi_node.record import HOST_NODE, changing_teams
 from kohakuterrarium.terrarium.multi_node.routing import (
     Unheard,
     graph_homes,
@@ -214,7 +214,7 @@ class GroupHost:
     ) -> dict[str, Any]:
         """Run a group tool on the whole graph, for a creature of ``machine``."""
         runs = _TOOLS[tool]()
-        lock = nullcontext() if runs.only_reads(args) else self.service._cluster_lock()
+        lock = nullcontext() if runs.only_reads(args) else changing_teams(self.service)
         async with lock:
             parts, gctx = await self._joined(machine, creature_id)
             gctx.changes = ClusterChanges(self, parts, gctx)
@@ -236,7 +236,7 @@ class GroupHost:
         alone = len(service._record.team_of(service, graph_id)) < 2
         if absent is None and (not graph_id or alone):
             return None
-        async with service._cluster_lock():
+        async with changing_teams(service):
             try:
                 parts, gctx = (
                     await self._joined_absent(absent)
