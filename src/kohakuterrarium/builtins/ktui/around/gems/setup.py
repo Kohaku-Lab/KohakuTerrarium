@@ -80,9 +80,9 @@ class Desk:
         with suppress(RemoteError):
             self._month = await self.shell.kt.get(f"{GEMS}/options/month", **asked)
 
-    def month(self, rhythm: str) -> str:
+    def month(self, rhythm: str, short: bool = False) -> str:
         """About what ``rhythm`` uses in a month; empty when that is not known."""
-        return a_month(self._month, rhythm, say) if self._month else ""
+        return a_month(self._month, rhythm, say, short) if self._month else ""
 
     async def pick(self, title: str, rows: list[dict], **more: Any) -> Any:
         return await self.shell.panel(Picker(items=rows, title=title, **more))
@@ -238,7 +238,9 @@ async def _rhythm(desk: Desk, values: Values) -> Values | None:
     rows = [
         {
             "label": say(name),
-            "detail": " · ".join(filter(None, (desk.month(rhythm), say(about)))),
+            "detail": " · ".join(
+                filter(None, (desk.month(rhythm, short=True), say(about)))
+            ),
             "value": rhythm,
             "current": rhythm == now,
         }

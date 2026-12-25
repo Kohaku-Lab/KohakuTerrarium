@@ -36,6 +36,10 @@ _KEY_ARGS: dict[str, tuple[str, ...]] = {
     "web_fetch": ("url",),
     "canvas": ("title", "path", "pearl"),
     "web_search": ("query",),
+    "kt_look": ("search", "at"),
+    "kt_send": ("to",),
+    "kt_start": ("title", "task"),
+    "kt_work": ("what", "note", "state"),
 }
 
 

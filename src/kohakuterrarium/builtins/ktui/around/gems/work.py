@@ -90,9 +90,9 @@ def _rule(item: dict[str, Any]) -> str:
     month = [_day_of_month(day) for day in days if day not in _NAMES]
     parts = []
     if week:
-        parts.append(say("Every {days}", days=", ".join(week)))
+        parts.append(say("Every {days}", days=say(", ").join(week)))
     if month:
-        parts.append(say("Every month on {days}", days=", ".join(month)))
+        parts.append(say("Every month on {days}", days=say(", ").join(month)))
     return f"{' · '.join(parts)} {rule['at']}"
 
 

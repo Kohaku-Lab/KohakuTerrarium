@@ -1,6 +1,13 @@
 """What is said about Gems."""
 
 WORDS = {
+    ", ": (
+        "、",
+        "、",
+        "、",
+        ", ",
+        ", ",
+    ),
     "For a group: add {name} to it and write there once:": (
         "要用在群組：把 {name} 加進去，在那裡寫一次：",
         "要用在群组：把 {name} 加进去，在那里写一次：",
