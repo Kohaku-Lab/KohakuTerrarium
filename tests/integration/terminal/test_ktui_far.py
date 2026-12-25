@@ -16,6 +16,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 import httpx
+import pytest
 from kohakutui import App
 
 from kohakuterrarium.api.app import create_app
@@ -638,11 +639,14 @@ async def _together(
     await terminal.shows("now it is done")
 
     # what the server does not have yet does not stand between the words of others
-    road.cut(words_only=True)
-    terminal.line("my words")
-    await terminal.shows("not sent yet · my words")
-    await other.does("input", content="your words", event_id="the-words-of-others")
-    await terminal.shows("heard: your words")
+    with pytest.MonkeyPatch.context() as patient:
+        # A server that is quiet for a moment is not given up: no words get there to ask it.
+        patient.setattr(remote, "GIVE_UP_AFTER", 60.0)
+        road.cut(words_only=True)
+        terminal.line("my words")
+        await terminal.shows("not sent yet · my words")
+        await other.does("input", content="your words", event_id="the-words-of-others")
+        await terminal.shows("heard: your words")
     assert "› my words" not in terminal.screen
     road.mend()
     await terminal.shows("heard: my words")
