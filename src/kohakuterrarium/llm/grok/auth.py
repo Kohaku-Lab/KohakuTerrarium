@@ -238,7 +238,7 @@ async def _run_grok_models() -> bool:
                 pass
             await process.communicate()
             return False
-    except (OSError, asyncio.SubprocessError) as exc:
+    except OSError as exc:
         logger.warning("Grok CLI credential refresh failed", error=type(exc).__name__)
         return False
     return process.returncode == 0
