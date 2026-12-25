@@ -15,7 +15,7 @@ from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.modules.output.event import OutputEvent, UIReply
 from kohakuterrarium.modules.output.questions.model import (
     answer_words,
-    in_full,
+    in_short,
     read_answer,
     split_version_id,
 )
@@ -112,6 +112,7 @@ class AskTool(BaseTool):
         if desk is not None:
             desk.sent_back = False
         spec = event.payload
+        renews = former is not None and desk.find(former.id) is not None
         if former is not None:
             desk.replaced(former)
         if spec["wait"]:
@@ -121,9 +122,13 @@ class AskTool(BaseTool):
         said = f"Asked, id {spec['question_id']}. The answer comes as a message."
         if not has_interactive_responder(router):
             said += " Nobody is here now; the question waits in the session."
-        return ToolResult(
-            output=said, exit_code=0, metadata={"question": in_full(spec)}
-        )
+        told = {
+            "id": spec["question_id"],
+            "title": spec["title"],
+            "text": in_short(spec),
+            "renews": renews,
+        }
+        return ToolResult(output=said, exit_code=0, metadata={"question": told})
 
     async def _wait(self, router: Any, event: OutputEvent, timeout: Any) -> ToolResult:
         """Put the question and return what the user said to it."""

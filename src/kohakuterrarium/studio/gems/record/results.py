@@ -38,10 +38,12 @@ class Results:
         now: float,
         settings: GemSettings,
         files: list[str] | None = None,
+        question: str = "",
         awaited: bool = False,
     ) -> dict[str, Any]:
         """Store one result with the time from which it may ring.
 
+        ``question`` is the id of the card it tells of.
         ``awaited``: the user asked for it, so unopened ones do not hold it back.
         """
         last = self._results[-1]["id"] if self._results else "r0"
@@ -52,10 +54,20 @@ class Results:
             "files": files or [],
             "ring_at": self._ring_at(now, settings, awaited),
             "opened": None,
+            **({"question": question} if question else {}),
         }
         self._results = [*self._results, result][-KEPT:]
         self._save()
         return result
+
+    def renew(self, question: str, text: str) -> bool:
+        """The card ``question`` says something else now; false when none told of it."""
+        for result in reversed(self._results):
+            if result.get("question") == question:
+                result["text"] = text
+                self._save()
+                return True
+        return False
 
     def opened(self, result_id: str, *, now: float) -> dict[str, Any]:
         """The user has seen this result."""
