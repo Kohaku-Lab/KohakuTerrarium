@@ -70,6 +70,17 @@ it("shows one asleep without a place too, but only one with a place breathes", (
   expect(given).toBe(1)
 })
 
+it("breathes while it does nothing else, also without a place, and asks for its next pose", () => {
+  const tempo = createTempo({ work: loop }, { breath: 3000, may: () => false, random: () => 0.5 })
+  tempo.want("busy", 0)
+  const poses = []
+  for (let now = 0; now < 9000; now = tempo.next(now)) poses.push(tempo.at(now))
+  expect(new Set(poses.map((at) => at.action))).toEqual(new Set([""]))
+  expect(new Set(poses.map((at) => at.pose)).size).toBeGreaterThan(8)
+  // Eight poses a second, and one try a second for a place.
+  expect(poses.length).toBeLessThan(90)
+})
+
 const ACTS = { tea: { mood: "glad" }, cry: { mood: "sorry" }, read: { mood: "idle" } }
 const picture = { ms: [1000] }
 const HERS = { work: loop, sleep: picture, tea: picture, cry: picture, read: picture }

@@ -23,4 +23,29 @@ const NATURES = {
 }
 const PLAIN = ["nod", "tilt", "sway", "look"]
 
+/** The ms of a breath of each: quick ones and calm ones. */
+const BREATHS = {
+  aquamarine: 4300,
+  "black-jade": 4600,
+  celestite: 3400,
+  coral: 3100,
+  fluorite: 3200,
+  iolite: 4800,
+  jade: 4400,
+  kohaku: 3300,
+  kt: 3700,
+  lapis: 4700,
+  "moss-agate": 5200,
+  obsidian: 4100,
+  onyx: 5000,
+  opal: 3600,
+  rubellite: 3000,
+  sapphire: 3500,
+  shell: 3900,
+  sunstone: 4000,
+  taaffeite: 3150,
+}
+const PLAIN_BREATH = 3800
+
 export const natureOf = (id) => NATURES[id] || PLAIN
+export const breathOf = (id) => BREATHS[id] || PLAIN_BREATH
