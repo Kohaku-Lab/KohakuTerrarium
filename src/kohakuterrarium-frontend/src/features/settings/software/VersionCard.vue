@@ -28,6 +28,8 @@
       <KButton v-else-if="update.state.package" size="sm" :disabled="update.busy.value" data-action="check" @click="update.checkNow()"><span v-if="update.busy.value" class="i-carbon-renew animate-spin" />{{ t("software.action.check") }}</KButton>
     </div>
 
+    <p v-if="auth.mayChangeHost && update.canRollback.value && update.previous.value.older_sessions" class="kt-text-caption text-warm-500" data-older-sessions>{{ t("software.rollback.older", { version: update.previous.value.version, current: version }) }}</p>
+
     <div v-if="update.status.value === 'reinstall' && auth.mayChangeHost" class="flex flex-col gap-1" data-reinstall>
       <p class="kt-text-caption text-warm-500">{{ t("software.reinstall.how") }}</p>
       <a :href="update.probe.site" target="_blank" rel="noopener noreferrer" class="kt-text-caption text-iolite dark:text-iolite-light break-all">{{ update.probe.site }}</a>

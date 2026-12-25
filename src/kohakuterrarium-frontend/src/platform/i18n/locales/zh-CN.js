@@ -264,6 +264,8 @@ export default {
   "software.action.update": "更新到 {version}",
   "software.action.install": "安装 {version}",
   "software.action.rollback": "回滚到 {version}",
+  "software.rollback.older":
+    "{version} 会照它当时留下的样子打开你的对话。之后说过和做过的，回到 {current} 时就会再出现。",
   "software.updates.title": "更新",
   "software.mode.title": "自动更新",
   "software.mode.manual": "不自动检查",

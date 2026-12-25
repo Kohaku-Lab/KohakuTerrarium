@@ -9,6 +9,7 @@ import sys
 import pytest
 
 from kohakuterrarium.launcher.downloader import extract_tarball
+from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 
 
 @pytest.fixture
@@ -54,6 +55,10 @@ def test_a_tree_whose_packages_do_not_import_fails_the_build(
     (tmp_path / "kohakuterrarium" / "cli" / "__init__.py").write_text("")
     with pytest.raises(subprocess.CalledProcessError):
         script.check_tree(tmp_path)
+
+
+def test_a_release_says_which_session_files_it_reads(script, repo_root):
+    assert script.session_format(repo_root / "src") == FORMAT_VERSION
 
 
 def test_pip_is_told_which_wheels_to_refuse(script, tmp_path):

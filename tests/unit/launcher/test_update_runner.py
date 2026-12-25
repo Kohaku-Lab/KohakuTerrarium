@@ -213,6 +213,51 @@ def test_adopt_newer_bundle_failure_leaves_the_active_release(monkeypatch, cfg_h
     assert _t.read_active_pointer().version == "2.0.0"
 
 
+@pytest.mark.parametrize(
+    "brought, pinned, after",
+    [
+        ("2.1.0", None, "2.0.0"),
+        ("2.1.1", None, "2.1.1"),
+        ("2.1.1", "2.0.0", "2.0.0"),
+        ("2.1.0", "2.1.0", "2.1.0"),
+    ],
+)
+def test_going_back_lasts_until_something_newer_or_pinned_comes(
+    monkeypatch, cfg_home, brought, pinned, after
+):
+    for version in ("2.1.0", "2.0.0"):
+        _active(version, "bundled")
+        said = {"version": version, "generated_at": version}
+        (_p.version_dir(version) / "manifest.json").write_text(json.dumps(said))
+    _t.write_active_pointer("2.1.0")
+    assert _r.rollback().version == "2.0.0"
+    _s.save(_s.AppSettings(pinned_version=pinned))
+    _bundle(monkeypatch, cfg_home, brought)
+
+    assert _r.adopt_newer_bundle().ok
+    assert _t.read_active_pointer().version == after
+
+
+@pytest.mark.parametrize("unasked, installed", [(True, []), (False, ["2.1.0"])])
+def test_the_version_left_comes_again_only_when_it_is_asked_for(
+    monkeypatch, cfg_home, unasked, installed
+):
+    _active("2.0.0", "feed")
+    _t.note_left(_t.ActivePointer("2.1.0", "feed", ""))
+    monkeypatch.setattr(_r, "resolve_feed", lambda cfg, **_: _Target("2.1.0"))
+    downloaded = []
+    monkeypatch.setattr(
+        _r,
+        "_download_smoke_swap",
+        lambda target, progress, **_: downloaded.append(target.version)
+        or _r.UpdateResult(ok=True, version=target.version),
+    )
+    _s.save(_s.AppSettings(update=_s.UpdateConfig(mode="auto-on-launch")))
+
+    assert (_r.maybe_update() if unasked else _r.run_update()).ok
+    assert downloaded == installed
+
+
 # ── _install_from_feed via run_update ──────────────────────────────
 
 

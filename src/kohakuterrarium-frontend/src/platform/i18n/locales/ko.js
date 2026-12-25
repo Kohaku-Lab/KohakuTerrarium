@@ -1307,6 +1307,8 @@ export default {
   "software.action.update": "{version}(으)로 업데이트",
   "software.action.install": "{version} 설치",
   "software.action.rollback": "{version}(으)로 되돌리기",
+  "software.rollback.older":
+    "{version}에서는 대화가 그 버전에서 마지막으로 쓴 상태로 열립니다. 그 뒤의 내용은 {current}(으)로 돌아오면 다시 나타납니다.",
   "software.updates.title": "업데이트",
   "software.mode.title": "자동 업데이트",
   "software.mode.manual": "자동으로 확인하지 않음",

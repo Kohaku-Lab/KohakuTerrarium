@@ -251,6 +251,8 @@ export default {
   "software.action.update": "更新到 {version}",
   "software.action.install": "安裝 {version}",
   "software.action.rollback": "回復到 {version}",
+  "software.rollback.older":
+    "{version} 會照它當時留下的樣子打開你的對話。之後說過和做過的，回到 {current} 時就會再出現。",
   "software.updates.title": "更新",
   "software.mode.title": "自動更新",
   "software.mode.manual": "不自動檢查",

@@ -30,7 +30,7 @@ from kohakuterrarium.launcher.feeds import (
 from kohakuterrarium.launcher.migration import is_launcher_install
 from kohakuterrarium.launcher.package_install import PackageInstall, package_install
 from kohakuterrarium.launcher.paths import site_packages_dir, terminal_dir, version_dir
-from kohakuterrarium.launcher.tree_ops import read_active_pointer
+from kohakuterrarium.launcher.tree_ops import read_active_pointer, session_format
 from kohakuterrarium.launcher.trouble import kinds as trouble
 from kohakuterrarium.launcher.update_runner import (
     UpdateResult,
@@ -152,6 +152,7 @@ def self_update_cli(args: argparse.Namespace) -> int:
         return _check(cur)
 
     if args.rollback:
+        left = read_active_pointer()
         result = rollback()
         if not result.ok:
             _tell_failed(
@@ -160,6 +161,12 @@ def self_update_cli(args: argparse.Namespace) -> int:
             return 1
         back = "KT is back at {version} from its next start on."
         _print(say(back, version=result.version))
+        if left and session_format(result.version) < session_format(left.version):
+            older = (
+                "{version} opens your conversations as it left them. What was said and "
+                "done since is there again once you return to {current}."
+            )
+            _print(say(older, version=result.version, current=left.version))
         return 0
 
     if args.dry_run:

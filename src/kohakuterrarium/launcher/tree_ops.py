@@ -25,6 +25,7 @@ from kohakuterrarium.launcher.paths import (
 from kohakuterrarium.launcher.pointer import (
     ActivePointer,
     clear_active_pointer,
+    note_left,
     read_active_pointer,
     write_active_pointer,
 )
@@ -108,6 +109,13 @@ def read_manifest(version_root: Path) -> dict:
     except (OSError, ValueError):
         return {}
     return raw if isinstance(raw, dict) else {}
+
+
+def session_format(version: str) -> int:
+    """The newest format of session files that an installed release reads; 0 when it does
+    not say, as those before 3.0."""
+    said = read_manifest(version_dir(version)).get("session_format")
+    return said if isinstance(said, int) else 0
 
 
 def runs_here(version_root: Path) -> bool:
@@ -220,6 +228,8 @@ def revert_active_pointer() -> ActivePointer:
         raise TreeOpError("no prior version available to roll back to")
     target = candidates[0]
     write_active_pointer(target.version, target.build_id)
+    if current is not None:
+        note_left(current)
     return target
 
 

@@ -254,6 +254,8 @@ export default {
   "software.action.update": "Update to {version}",
   "software.action.install": "Install {version}",
   "software.action.rollback": "Roll back to {version}",
+  "software.rollback.older":
+    "{version} opens your conversations as it left them. What was said and done since is there again once you return to {current}.",
   "software.updates.title": "Updates",
   "software.mode.title": "Automatic updates",
   "software.mode.manual": "Never look for one by itself",

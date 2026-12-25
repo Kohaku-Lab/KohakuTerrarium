@@ -77,6 +77,16 @@ def test_a_shipped_release_that_is_current_or_older_is_not_flagged(
     assert _info.describe()["bundled_newer"] is False
 
 
+def test_a_shipped_release_the_user_went_back_from_does_not_come_at_the_next_start(
+    cfg_home, monkeypatch, tmp_path
+):
+    _install("2.2.1.dev10")
+    _install("2.2.1.dev11", active=True)
+    _ship(tmp_path, monkeypatch, "2.2.1.dev11")
+    assert _r.rollback().version == "2.2.1.dev10"
+    assert _info.describe()["bundled_newer"] is False
+
+
 def test_a_shipped_release_without_any_active_one_counts_as_newer(
     cfg_home, monkeypatch, tmp_path
 ):

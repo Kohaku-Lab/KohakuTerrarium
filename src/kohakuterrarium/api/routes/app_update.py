@@ -48,6 +48,7 @@ remove_old_copies = deferred("kohakuterrarium.launcher.old_copies:remove_old_cop
 describe_runtime = deferred("kohakuterrarium.launcher.runtime_info:describe")
 package_pointer = deferred("kohakuterrarium.launcher.runtime_info:package_pointer")
 runnable_versions = deferred("kohakuterrarium.launcher.tree_ops:runnable_versions")
+session_format = deferred("kohakuterrarium.launcher.tree_ops:session_format")
 read_active_pointer = deferred("kohakuterrarium.launcher.tree_ops:read_active_pointer")
 package_channel = deferred("kohakuterrarium.launcher.update_runner:package_channel")
 package_release = deferred("kohakuterrarium.launcher.update_runner:package_release")
@@ -128,11 +129,13 @@ async def get_state(request: Request) -> dict[str, Any]:
     cfg = _launcher_settings.load()
     package = package_install()
     ptr = _running()
+    now = session_format(ptr.version) if ptr else 0
     installed = [
         {
             "version": p.version,
             "build_id": p.build_id,
             "installed_at": p.installed_at,
+            "older_sessions": session_format(p.version) < now,
         }
         for p in ([] if package else runnable_versions())
     ]
