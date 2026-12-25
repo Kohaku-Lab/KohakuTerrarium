@@ -27,7 +27,7 @@ import {
   saidAt,
 } from "@/features/chat/room/rows"
 import { GO_TO_ANSWERED } from "@/features/chat/message/messageActions"
-import { answeredRow } from "@/features/chat/room/answered"
+import { answeredRow, isOtherVersion } from "@/features/chat/room/answered"
 import { useRoomMembers } from "@/features/chat/room/useRoomMembers"
 import { useRoomReading } from "@/features/chat/room/useRoomReading"
 import { useRoomsStore } from "@/state/rooms/rooms"
@@ -115,7 +115,7 @@ export function provideRoom({ ctx, tabKey, touch, asksBy, lands = true }) {
     light(row)
   }
 
-  /** Show the row that `find()` returns, reading older pages until it is there; `from` is the row that led to it. */
+  /** Show the row that `find()` returns, reading older pages until it is there; `from` is the row that led to it. Returns it. */
   async function seek(find, { from, until, gone }) {
     const now = ++trip
     const tab = tabKey.value
@@ -129,6 +129,7 @@ export function provideRoom({ ctx, tabKey, touch, asksBy, lands = true }) {
     }
     pill.value = from ? { kind: "back", from: from.id } : null
     await goTo(row)
+    return row
   }
 
   /** Show message `id` of the channel. */
@@ -136,9 +137,10 @@ export function provideRoom({ ctx, tabKey, touch, asksBy, lands = true }) {
     seek(() => findRow(rows.value, id), { from, until: null, gone: "room.gone" })
 
   /** Show the message of a creature's chat that `said` tells of. */
-  function goToAnswered(said, from = null) {
+  async function goToAnswered(said, from = null) {
     const find = () => answeredRow(rowsHere(), said, viewport.value.hasOlderHistory.value)
-    return seek(find, { from, until: reaches(said), gone: "room.answeredGone" })
+    const row = await seek(find, { from, until: reaches(said), gone: "room.answeredGone" })
+    if (row && isOtherVersion(rowsHere(), row, said)) notes.push({ title: t("room.otherVersion") })
   }
   provide(GO_TO_ANSWERED, goToAnswered)
 

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest"
 
-import { answeredRow, chosenIn, quoteOfRow } from "./answered"
+import { answeredRow, chosenIn, isOtherVersion, quoteOfRow } from "./answered"
 
 const user = (id, turnIndex, content, extra = {}) => ({
   id,
@@ -74,6 +74,15 @@ describe("the message a quote tells of", () => {
     ["nothing when the turn is gone", quote({ turn: 7, text: "Done." }), undefined],
   ])("is %s", (_, said, id) => {
     expect(answeredRow([...rows, user("q9", 9, "And now?")], said)?.id).toBe(id)
+  })
+
+  it.each([
+    ["its own words", "Move the tests", 2, false],
+    ["the words of another version", "Leave the tests", 2, true],
+    ["words that are gone, of one version only", "Leave the tests", 1, false],
+  ])("is known for %s", (_, text, assistantBranchCount, other) => {
+    const shown = rows.with(at("b1"), { ...rows[at("b1")], assistantBranchCount })
+    expect(isOtherVersion(shown, shown[at("b1")], { turn: 1, text })).toBe(other)
   })
 
   it("is not settled while the beginning of its turn is still to be read", () => {

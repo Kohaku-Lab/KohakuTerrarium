@@ -51,7 +51,7 @@ On a phone the button stands with the others: under an answer, and under your ow
 
 - Select a part of the message first, and only that part is quoted.
 - The quote stays above what you sent, also when you edit it or it waits in the queue. A press on it leads to the message,
-  however far back it is, and a button leads back.
+  however far back it is, and a button leads back. When that answer now shows another version, the page says so.
 - The creature reads one line that says which message you mean and how it begins, not the whole message again.
 - A command such as `/compact` answers nothing; the quote waits for your next message.
 

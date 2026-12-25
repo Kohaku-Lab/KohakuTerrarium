@@ -188,6 +188,12 @@ describe("messages", () => {
     expect(room.flash.value).toBe("a1")
     room.goBack()
     expect(viewport.shown).toEqual(["a1", "q2"])
+    expect(toasts()).toEqual([])
+    rows[1].assistantBranchCount = 2
+    await room.goToAnswered({ by: "creature", turn: 1, text: "On the shelf." }, rows[2])
+    expect(room.flash.value).toBe("a1")
+    expect(toasts()).toHaveLength(1)
+    useNotificationsStore().toasts.length = 0
     await room.goToAnswered({ by: "creature", turn: 7, text: "Elsewhere" })
     expect(toasts()).toMatchObject([{ title: "That message is no longer in this chat" }])
   })

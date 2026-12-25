@@ -97,6 +97,8 @@ const FEW_ROWS = { unitBudget: 250, messageLimit: 40 }
 const READ_BACK_RETRIES = 3
 // So many messages may come while a page is loaded again without the reader losing their place.
 const MOST_NEW = 100
+// Over more than so many heights of the view the reader does not glide.
+const FAR_VIEWS = 3
 
 /** Lets a frame be drawn between two parts of a longer piece of work. */
 const nextTask = () => new Promise((resolve) => setTimeout(resolve, 0))
@@ -952,7 +954,7 @@ export function useTranscriptViewport({
 
   /**
    * Bring message `id` into view, widening the render window when it lies above it;
-   * `block` is the edge of the view it goes to, `behavior` how.
+   * `block` is the edge of the view it goes to, `behavior` how. One far away is there at once.
    */
   async function scrollToMessage(id, { block = "center", behavior = smoothScroll() } = {}) {
     const index = messages.value.findIndex((m) => m.id === id)
@@ -963,8 +965,12 @@ export function useTranscriptViewport({
     cancelTailFrame()
     isNearBottom.value = false
     const show = (how) => {
-      const row = `[data-message-id="${CSS.escape(String(id))}"]`
-      viewportEl.value?.querySelector(row)?.scrollIntoView?.({ behavior: how, block })
+      const view = viewportEl.value
+      const row = view?.querySelector(`[data-message-id="${CSS.escape(String(id))}"]`)
+      if (!row) return
+      const [at, from] = [row.getBoundingClientRect(), view.getBoundingClientRect()]
+      const isFar = Math.abs(at.top - from.top) > FAR_VIEWS * from.height
+      row.scrollIntoView?.({ behavior: isFar ? "instant" : how, block })
     }
     if (index >= windowStart.value && index < rows.windowEnd.value) return show(behavior)
     // Other rows take the place of those in view, so there is no way to show between them.

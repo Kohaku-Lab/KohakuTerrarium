@@ -2,7 +2,7 @@ import { ElMessage } from "element-plus"
 import { nextTick, onActivated, onDeactivated, onMounted, ref, watch } from "vue"
 
 import { placeInRow, showPlace } from "@/features/history/viewer/placeInRow"
-import { answeredRow } from "@/features/chat/room/answered"
+import { answeredRow, isOtherVersion } from "@/features/chat/room/answered"
 import { callOf, reaches, saidAt } from "@/features/chat/room/rows"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useV2T } from "@/platform/i18n/sessionTexts"
@@ -51,6 +51,8 @@ export function useLanding({ chat, tabKey, openAt, viewportEl, hasOlder }) {
         return void ElMessage.info(
           answered ? v2t("room.answeredGone") : t("sessionViewer.find.notShown"),
         )
+      if (answered && isOtherVersion(chat.messagesByTab[tab], row, answered))
+        ElMessage.info(v2t("room.otherVersion"))
       const view = viewportEl.value
       const drawn = view?.querySelector(`[data-message-key="${CSS.escape(String(row.id))}"]`)
       if (!drawn) return

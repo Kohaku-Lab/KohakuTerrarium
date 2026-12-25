@@ -49,6 +49,19 @@ const saidBy = (row) =>
     ? row.parts.filter(isText).map((part) => lettersOf(part.content))
     : [lettersOf(row.content || "")]
 
+/** Whether `row` says the quoted `text`, which can be cut at its end. */
+function holds(row, text) {
+  const probe = lettersOf(String(text).replace(/…$/, ""))
+  return Boolean(probe) && saidBy(row).some((said) => said.includes(probe))
+}
+
+/** Whether the quote tells of another version of what `row` of `rows` shows. */
+export function isOtherVersion(rows, row, { turn, text }) {
+  if (!text || holds(row, text)) return false
+  const versions = (one) => Math.max(one.assistantBranchCount || 1, one.userGroupCount || 1)
+  return rows.some((one) => one.turnIndex === turn && versions(one) > 1)
+}
+
 /**
  * The row of `rows` that a quote tells of: in its turn the one with its words, else the nearest
  * by the same writer, else where the turn begins; null without one. With `more` above them, a
@@ -61,8 +74,7 @@ export function answeredRow(rows, { by, turn, text }, more = false) {
     (row, at) =>
       (!numbered || turns[at] === turn) && row.role === (by === "user" ? "user" : "assistant"),
   )
-  const probe = lettersOf(String(text || "").replace(/…$/, ""))
-  const found = probe && among.findLast((row) => saidBy(row).some((said) => said.includes(probe)))
+  const found = text && among.findLast((row) => holds(row, text))
   if (found || !numbered) return found || null
   if (more && !rows.some((row) => row.turnIndex != null && row.turnIndex < turn)) return null
   const nearest = by === "user" ? among[0] : among.at(-1)

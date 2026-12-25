@@ -1563,6 +1563,12 @@ Request / response 用到的 Pydantic 模型。
 `{"pearl_id", "title", "kind", "version", "place": {"element", "text", "lines": [from, to], "box": [left, top, right, bottom], "of"}}`；
 `place` 的字段都可以省略，`box` 是占宽和高的比例（0 到 1），以 `of` 指的东西（`page`、`canvas`、`img` 或 `video`）为准。
 
+同一种 part 放在消息的最前面，就表示这条消息在回复对话里的哪一条：
+`{"target": "message", "by": "creature"|"user", "turn", "text", "chosen", "name", "files", "tools", "after"}`。
+`text` 是那条消息的开头（160 个字符就够），有 `chosen: true` 时则是被选中的那一段。
+除了 `target` 和 `by` 都可以省略：`name` 是写那条消息的另一个人，`files` 和 `tools` 是没有文字的消息里有什么，
+`after` 是它前面那条用户消息的开头。模型只会读到用这些写成的一行。
+
 ### `ScratchpadPatch`
 
 | 字段 | 类型 | 必要 |
