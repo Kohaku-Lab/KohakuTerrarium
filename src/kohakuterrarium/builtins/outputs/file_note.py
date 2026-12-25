@@ -5,6 +5,7 @@ from typing import Any
 
 from kohakuterrarium.builtins.command_words.turn_error import said_service_error
 from kohakuterrarium.builtins.plain_words import many, say
+from kohakuterrarium.core.config.words import translated
 from kohakuterrarium.core.conversation.file_note import (
     ANSWER_AGAIN,
     CUT_OFF,
@@ -85,6 +86,10 @@ GUARD_FAILED = "The plugin “{plugin}” failed, so calls are refused until it 
 
 REQUEST_CUT = "The last request was about {size} tokens, and {program} gives {model} only {room}. It leaves out the rest without saying so, so the model has not read everything."
 LONG_MESSAGE = "This message is about {size} tokens, too much at once for the {room} tokens of context that {model} has. The creature gets its beginning, its end and the place of a file with all of it, which it can read in parts."
+
+
+def _why(note: Mapping[str, Any]) -> str:
+    return translated(str(note["error"]))
 
 
 def _away(note: Mapping[str, Any]) -> Iterator[str]:
@@ -278,15 +283,15 @@ def file_note_line(note: Mapping[str, Any]) -> str:
         case "plugin_failed":
             line = "The plugin “{plugin}” failed in {hook}, so it did nothing there."
             plugin = part_named(note, hook=False)
-            said = [say(line, plugin=plugin, hook=note["hook"]), note["error"]]
+            said = [say(line, plugin=plugin, hook=note["hook"]), _why(note)]
         case "call_unchecked":
             line = "The plugin “{plugin}” failed, so this call of {tool} went on without its check."
             plugin = part_named(note, hook=False)
-            said = [say(line, plugin=plugin, tool=note["tool"]), note["error"]]
+            said = [say(line, plugin=plugin, tool=note["tool"]), _why(note)]
         case "guard_failed":
             said = [
                 say(GUARD_FAILED, plugin=part_named(note, hook=False)),
-                note["error"],
+                _why(note),
             ]
         case "held_up":
             line = (
@@ -296,7 +301,7 @@ def file_note_line(note: Mapping[str, Any]) -> str:
             said = [say(line, part=part_named(note), seconds=note["seconds"])]
         case "output_failed":
             line = "The output “{part}” failed, so something is missing there."
-            said = [say(line, part=part_named(note)), note["error"]]
+            said = [say(line, part=part_named(note)), _why(note)]
         case "text_repeated":
             line = (
                 "The plugin “{part}” gives the model the same text again with every "

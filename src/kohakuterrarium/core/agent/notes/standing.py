@@ -4,6 +4,7 @@ from typing import Any
 
 from kohakuterrarium.core.agent.notes.parts import tell_or_keep
 from kohakuterrarium.core.config.foreign.left_out import parts_left_out
+from kohakuterrarium.core.config.words import in_all_languages
 from kohakuterrarium.core.conversation.file_note import GUARD, GUARD_FAILED, LEFT_OUT
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.packages.installed.at_fault import package_of
@@ -35,7 +36,10 @@ def wire_guards(agent: Any) -> None:
 def standing_of(agent: Any) -> list[dict[str, Any]]:
     """What stands over ``agent`` now, each with its ``kind``."""
     guards = getattr(getattr(agent, "plugins", None), "guards", None)
-    found = [{"kind": GUARD, **one} for one in (guards.standing() if guards else ())]
+    found = [
+        {"kind": GUARD, **one, "said": in_all_languages(one["error"])}
+        for one in (guards.standing() if guards else ())
+    ]
     if parts := parts_left_out(agent):
         found.append({"kind": LEFT_OUT, "parts": [part.row() for part in parts]})
     return found

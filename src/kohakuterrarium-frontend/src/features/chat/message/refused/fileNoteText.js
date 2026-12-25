@@ -50,22 +50,25 @@ export function fileNoteText(t, note) {
       plugin: partNamed({ plugin: note.plugin, package: note.package }),
       hook: note.hook,
     })
-    return [failed, note.error].join("\n")
+    return [failed, inPageLanguage(note, "error")].join("\n")
   }
   if (note.kind === "call_unchecked") {
     const plugin = partNamed({ plugin: note.plugin, package: note.package })
     const went = t("chat.fileNote.callUnchecked", { plugin, tool: note.tool })
-    return [went, note.error].join("\n")
+    return [went, inPageLanguage(note, "error")].join("\n")
   }
   if (note.kind === "guard_failed") {
     const plugin = partNamed({ plugin: note.plugin, package: note.package })
-    return [t("chat.fileNote.guardFailed", { plugin }), note.error].join("\n")
+    return [t("chat.fileNote.guardFailed", { plugin }), inPageLanguage(note, "error")].join("\n")
   }
   if (note.kind === "held_up") {
     return t("chat.fileNote.heldUp", { part: partNamed(note), seconds: note.seconds })
   }
   if (note.kind === "output_failed") {
-    return [t("chat.fileNote.outputFailed", { part: partNamed(note) }), note.error].join("\n")
+    return [
+      t("chat.fileNote.outputFailed", { part: partNamed(note) }),
+      inPageLanguage(note, "error"),
+    ].join("\n")
   }
   if (note.kind === "money_not_counted") {
     const why = note.why === "subscription" ? "Subscription" : "Price"
