@@ -260,9 +260,9 @@ function _attentionEdgeSummary(data, streamedText) {
   const legacyWidget = data.type === "widget" && legacyKindOf(data.payload?.renderer)
   if (ATTENTION_INTERACTIVE_TYPES.includes(data.type) || legacyWidget) {
     const payload = legacyWidget ? data.payload?.spec || {} : data.payload || {}
-    return _truncateAttentionSummary(
-      payload.prompt || payload.body || payload.text || payload.title,
-    )
+    // The first line of a question asks; what is below it stands on the page.
+    const [question] = String(payload.prompt || "").split("\n")
+    return _truncateAttentionSummary(question || payload.body || payload.text || payload.title)
   }
   if (data.type === "processing_end") return _truncateAttentionSummary(streamedText)
   return ""

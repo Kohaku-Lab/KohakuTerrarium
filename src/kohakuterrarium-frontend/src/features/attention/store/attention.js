@@ -1,3 +1,5 @@
+import { legacyKindOf } from "@/features/chat/widgets/widgetModel.js"
+
 const snapshots = new Map()
 const workPeriods = new Map()
 const listeners = new Set()
@@ -184,17 +186,25 @@ export function reduceAttention(state, event) {
 
 /** The question and answer buttons of a confirm prompt, as `{ prompt, detail, options }`, and of an approval its tool. */
 function confirmPrompt(event) {
-  if (event.type !== "confirm" || !Array.isArray(event.payload?.options)) return {}
-  const options = event.payload.options
+  const widget = event.type === "widget"
+  const type = widget ? legacyKindOf(event.payload?.renderer) : event.type
+  const payload = (widget ? event.payload?.spec : event.payload) || {}
+  if (type !== "confirm" || !Array.isArray(payload.options)) return {}
+  const options = payload.options
     .filter((option) => option && typeof option.id === "string" && typeof option.label === "string")
     .map(({ id, label, style }) => ({ id, label, ...(style ? { style } : {}) }))
   if (!options.length) return {}
   return {
-    prompt: String(event.payload.prompt ?? ""),
-    detail: String(event.payload.detail ?? ""),
+    prompt: String(payload.prompt ?? ""),
+    detail: String(payload.detail ?? ""),
     options,
-    ...(event.payload.tool
-      ? { tool: event.payload.tool, subagent: event.payload.subagent || "" }
+    ...(payload.tool
+      ? {
+          tool: payload.tool,
+          args: payload.args || [],
+          always: payload.always || "",
+          subagent: payload.subagent || "",
+        }
       : {}),
   }
 }
