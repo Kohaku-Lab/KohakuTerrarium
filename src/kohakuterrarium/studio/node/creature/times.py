@@ -5,12 +5,12 @@ from typing import Any
 from kohakuterrarium.bootstrap.triggers import clock_triggers
 from kohakuterrarium.core.config.serde import unpack_agent_config
 from kohakuterrarium.modules.trigger import BaseTrigger, SchedulerTrigger
-from kohakuterrarium.session.store.joined.names import MANIFEST_KEY
-from kohakuterrarium.terrarium.creature.times import (
+from kohakuterrarium.modules.trigger.times import (
     drop_agent_time,
     set_agent_time,
     time_rows,
 )
+from kohakuterrarium.session.store.joined.names import MANIFEST_KEY
 from kohakuterrarium.terrarium.service.node.registry import node_op
 from kohakuterrarium.utils.logging import get_logger
 

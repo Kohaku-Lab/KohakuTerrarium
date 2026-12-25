@@ -4,10 +4,10 @@ from typing import Any
 
 from kohakuterrarium.session.conversation.continuation import selected_branch_view
 from kohakuterrarium.external.types import is_guest
+from kohakuterrarium.modules.trigger.times import agent_times
 from kohakuterrarium.session.pearls.book import pearl_book
 from kohakuterrarium.session.pearls.read import list_pearls
 from kohakuterrarium.studio.manage.unattended import asks_first, started_by
-from kohakuterrarium.terrarium.creature.times import agent_times
 from kohakuterrarium.studio.persistence.session_index.exchange import recent_exchanges
 from kohakuterrarium.studio.persistence.viewer.exchanges import with_times
 from kohakuterrarium.studio.sessions.registry import session_pwd

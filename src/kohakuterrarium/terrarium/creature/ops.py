@@ -37,11 +37,11 @@ from kohakuterrarium.session.conversation.continuation import (
 )
 from kohakuterrarium.core.jobs.output import job_output
 from kohakuterrarium.modules.user_command.base import UserCommandContext
+from kohakuterrarium.modules.trigger.times import time_of
 from kohakuterrarium.session.command_answers import keep_answer
 from kohakuterrarium.session.history.replay import project_branch_metadata
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.creature.naming import as_member, record_key, root_id
-from kohakuterrarium.terrarium.creature.times import time_of
 from kohakuterrarium.session.readonly.live import read_beside
 from kohakuterrarium.session.resume.staged import sent_name
 from kohakuterrarium.terrarium.service.command_inventory import build_command_inventory

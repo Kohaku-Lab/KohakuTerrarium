@@ -11,17 +11,17 @@ from kohakuterrarium.builtins.command_words.trigger import (
 )
 from kohakuterrarium.builtins.user_commands.registry import register_user_command
 from kohakuterrarium.errors import ConfigError
+from kohakuterrarium.modules.trigger.times import (
+    drop_agent_time,
+    set_agent_time,
+    time_of,
+)
 from kohakuterrarium.modules.trigger.when import read_typed
 from kohakuterrarium.modules.user_command.base import (
     BaseUserCommand,
     CommandLayer,
     UserCommandContext,
     UserCommandResult,
-)
-from kohakuterrarium.terrarium.creature.times import (
-    drop_agent_time,
-    set_agent_time,
-    time_of,
 )
 
 _SETS = ("every", "hourly", "daily")

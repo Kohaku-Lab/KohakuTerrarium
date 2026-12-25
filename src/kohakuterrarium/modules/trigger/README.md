@@ -14,6 +14,7 @@ controller's event queue.
 | `timer.py`    | `TimerTrigger`: fire at fixed intervals with optional immediate first fire           |
 | `scheduler.py` | `SchedulerTrigger`: fire at clock times: every N minutes, hourly, daily; with `days` only on some days |
 | `when.py`     | `read_when`: the time and the days of a schedule from a config or a tool call, or a sentence about what is wrong |
+| `times.py`    | The times an agent wakes by, as rows, set and taken away while it runs               |
 | `context.py`  | `ContextUpdateTrigger`: fire when external context changes (with debounce)           |
 | `channel.py`  | `ChannelTrigger`: fire when a named channel receives a message                       |
 

@@ -7,6 +7,7 @@ from typing import Any
 
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.external.types import is_guest
+from kohakuterrarium.modules.trigger.times import agent_times
 from kohakuterrarium.session.files import lasting_path, same_session
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.manage.afar import link
@@ -18,7 +19,6 @@ from kohakuterrarium.studio.manage.afar.rows import (
     timed,
 )
 from kohakuterrarium.studio.manage.unattended import asks_first, started_by
-from kohakuterrarium.terrarium.creature.times import agent_times
 from kohakuterrarium.studio.node.sessions.handles import is_coming, session_listings
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions.live.tracking import STUDIO
