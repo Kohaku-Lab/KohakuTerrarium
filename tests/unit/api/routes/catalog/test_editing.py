@@ -2,6 +2,8 @@
 
 import pytest
 
+from kohakuterrarium.core.config.words import in_all_languages
+
 BAD = "%2e%2e%2fescape.md"
 
 
@@ -77,7 +79,7 @@ async def test_a_config_nobody_can_read_says_where_without_the_folder(shelf):
     answer = await shelf.ask("GET", "/creatures/broken", 400)
     message = answer["detail"]["message"]
     assert message.startswith("not valid YAML at line ")
-    assert "config.yaml" not in message and len(answer["said"]) == 5
+    assert "config.yaml" not in message and in_all_languages(message)
 
 
 async def test_a_creature_from_its_starter_to_its_removal(shelf):
