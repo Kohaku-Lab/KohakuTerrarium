@@ -8,7 +8,7 @@ the caller (``resolve_then_run``) before we get here.
 """
 
 from kohakuterrarium.cli.select.select import enumerate_runnables
-from kohakuterrarium.cli.words import say
+from kohakuterrarium.cli.select.words import say
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
 

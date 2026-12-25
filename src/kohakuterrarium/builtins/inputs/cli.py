@@ -18,7 +18,7 @@ from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.stdin_line import next_line, piped_text
 
 logger = get_logger(__name__)
-say = deferred("kohakuterrarium.builtins.ktui.words:say")
+say = deferred("kohakuterrarium.builtins.plain_words:say")
 
 # What ends the input where no user commands are.
 _EXIT_WORDS = frozenset({"/exit", "/quit", "exit", "quit"})

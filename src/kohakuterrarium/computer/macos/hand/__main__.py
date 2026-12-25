@@ -4,7 +4,6 @@ import asyncio
 import os
 import threading
 from functools import partial
-from pathlib import Path
 
 from kohakuterrarium.computer.behind.hand.driver import Driver
 from kohakuterrarium.computer.behind.hand.serving import open_answers, serve
@@ -53,7 +52,7 @@ async def main() -> None:
         Writer(api, user, driver, letters, stop),
         Opener(api, desk, owners, driver, stop),
         partial(run_script, api, owners),
-        WordReader(Path(networks)).lines,
+        WordReader(networks).lines,
         stop,
     )
     keep_looking(user.look, FrontGuard(api, owners, user, bring).look)
