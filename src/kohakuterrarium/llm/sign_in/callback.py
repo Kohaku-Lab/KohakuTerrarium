@@ -14,6 +14,11 @@ Login = TypeVar("Login")
 READ_SECONDS = 5.0
 # how long the browser may take to receive the page once the sign-in has ended
 PAGE_SECONDS = 3.0
+# how long a page that is loaded again is still answered
+STAY_SECONDS = 30.0
+
+# the ended sign-ins of this process whose address still answers
+_staying: set[asyncio.Task[None]] = set()
 
 
 class Callback:
@@ -21,6 +26,7 @@ class Callback:
 
     ``ports`` are tried in order; 0 takes any free one. An answer without
     ``state`` belongs to another sign-in: it gets a page and changes nothing.
+    The address answers for a while after the end, until the next sign-in begins.
     """
 
     def __init__(
@@ -78,11 +84,11 @@ class Callback:
             self._ended.set_result(None)
             return login
         finally:
-            server.close()
-            await self._part()
+            await self._part(server)
 
     async def _listen(self) -> asyncio.Server:
         keep_listening()
+        await _free_ports()
         for port in self._ports:
             try:
                 return await asyncio.start_server(self._visit, "127.0.0.1", port)
@@ -90,16 +96,29 @@ class Callback:
                 taken = error
         raise NoCallbackPort(f"No port is free for the sign-in: {taken}") from taken
 
-    async def _part(self) -> None:
-        """Let the browser receive its page, then end every connection."""
+    async def _part(self, server: asyncio.Server) -> None:
+        """Let the browser receive its page; without one, end every connection."""
+        told = False
         try:
-            if self._ended.done() and self._answering:
-                await asyncio.wait(self._answering, timeout=PAGE_SECONDS)
+            if self._ended.done():
+                if self._answering:
+                    await asyncio.wait(self._answering, timeout=PAGE_SECONDS)
+                told = True
         finally:
-            rest = list(self._visits)
-            for visit in rest:
-                visit.cancel()
-            await asyncio.gather(*rest, return_exceptions=True)
+            if told:
+                staying = asyncio.create_task(asyncio.sleep(STAY_SECONDS))
+                _staying.add(staying)
+                staying.add_done_callback(lambda _: self._close(server))
+                staying.add_done_callback(_staying.discard)
+            else:
+                rest = list(self._visits)
+                self._close(server)
+                await asyncio.gather(*rest, return_exceptions=True)
+
+    def _close(self, server: asyncio.Server) -> None:
+        server.close()
+        for visit in list(self._visits):
+            visit.cancel()
 
     async def _visit(
         self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter
@@ -147,6 +166,15 @@ class Callback:
         else:
             kind = "denied" if "error" in values else "no_code"
         self._code.set_exception(SignInFailed(kind, said, service=self._service))
+
+
+async def _free_ports() -> None:
+    """End the addresses of earlier sign-ins that still answer."""
+    loop = asyncio.get_running_loop()
+    earlier = [one for one in list(_staying) if one.get_loop() is loop]
+    for one in earlier:
+        one.cancel()
+    await asyncio.gather(*earlier, return_exceptions=True)
 
 
 async def _request(reader: asyncio.StreamReader) -> tuple[str, str]:
