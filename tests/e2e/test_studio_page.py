@@ -9,7 +9,8 @@ Another one makes a creature with a tool of its own in the page, tries the tool 
 it answers, runs the creature, and takes both to a second computer as a package.
 
 A third says in a sentence what they want. The keeper names and builds the creature, and
-they take back one part of what it changed; the rest of the change stays.
+they take back one part of what it changed; the rest of the change stays. What its files
+name and KT does not have is told over the trial, and handed to the keeper.
 
 Needs the built page, Playwright and a Chromium, as ``test_page.py``.
 """
@@ -341,4 +342,18 @@ def test_a_creature_is_raised_from_a_sentence(tmp_path, browser):
             timeout=SHOWN / 1000,
         )
         assert "keeps a list" in _read(config)
+
+        # What its files name and KT does not have is told over the trial.
+        config.write_text(first.replace("[read]", "[read, no_such_tool]"), "utf-8")
+        answers = tmp_path / "home" / "script.json"
+        answers.write_text(json.dumps({"script": ["Three minutes."]}), "utf-8")
+        page.get_by_role("button", name="Try", exact=True).click(timeout=SHOWN)
+        page.locator("[data-test=raise-talk-trial] textarea:visible").last.fill(
+            "How long?", timeout=SHOWN
+        )
+        page.keyboard.press("Enter")
+        page.locator("[data-test=raise-mend-notes]").click(timeout=SHOWN)
+        page.locator("[data-test=raise-talk-keeper]", has_text="no_such_tool").wait_for(
+            timeout=SHOWN
+        )
         assert not errors
