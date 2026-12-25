@@ -387,7 +387,7 @@ def test_a_creature_is_raised_from_a_sentence(tmp_path, browser):
             timeout=SHOWN
         )
         for place in ("left", "right"):
-            side = page.locator(f"[data-test=raise-compare-{place}]")
+            side = page.locator(f"[data-test=raise-compare-answers-{place}]")
             side.get_by_text("Three minutes.").wait_for(timeout=SHOWN)
         page.locator("[data-test=raise-compare-keep-left]:enabled").click(timeout=SHOWN)
         page.locator("[data-test=raise-compare]").wait_for(
