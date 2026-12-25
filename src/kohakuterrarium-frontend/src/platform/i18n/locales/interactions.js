@@ -66,7 +66,7 @@ export default {
     "interaction.runsIn": "Läuft in {path}",
     "interaction.cut": "Nur der Anfang ist zu sehen: Der Inhalt ist zu lang für diese Anzeige.",
     "interaction.whenBack": "nutzbar, sobald {machine} wieder da ist",
-    "interaction.getsLater": "{machine} erhält die Antwort, sobald es wieder da ist",
+    "interaction.getsLater": "{machine} erhält die Antwort, sobald die Maschine wieder da ist",
     "interaction.waitsFor": "wartet auf {machine}",
     "interaction.answered": "beantwortet",
     "interaction.answeredElsewhere": "anderswo beantwortet",

@@ -68,7 +68,7 @@ folder of yours, the keeper asks which one before it builds anything. To try it 
 the folder button at the top of **Try** and choose yours. There it asks before it changes
 something, if your KT asks.
 
-These conversations stay out of **History**; the button with the eye there shows them too.
+The conversations of **Build** and **Try** stay out of **History**; the button with the eye there shows them too.
 
 ## Say what was wrong
 

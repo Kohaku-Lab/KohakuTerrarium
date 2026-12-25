@@ -268,7 +268,7 @@
   "settings.moduleField.gif.label": "動く画像",
   "settings.moduleField.gif.doc": "クリーチャーが GIF を頼めます。サービスの対応が必要です。",
   "settings.moduleGroup.screens.label": "コンピューターとブラウザー",
-  "settings.moduleGroup.screens.doc": "生き物が自分の画面でプログラムを操作し、ウェブサイトも自分で使えるようにします。",
+  "settings.moduleGroup.screens.doc": "クリーチャーが自分の画面でプログラムを操作し、ウェブサイトも自分で使えるようにします。",
   "settings.moduleInfo.plugin.computer.part": "自分のコンピューター",
   "settings.moduleInfo.plugin.browser.part": "ブラウザー",
   "settings.moduleInfo.plugin.computer.standing.open": "選ばれたコンピューターで作業できます。",
