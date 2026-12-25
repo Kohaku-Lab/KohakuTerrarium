@@ -148,10 +148,13 @@ async def without_ended(
     asked: Path,
     find: Callable[[ClusterMember], Path | None],
 ) -> list[ClusterMember]:
-    """Those of a running team to resume when the session of ``asked`` is opened.
+    """Those of a team to resume when the session of ``asked`` is opened.
 
-    A member that was ended comes back only when it is asked for itself.
+    A member that was ended comes back only when it is asked for itself, or with a team
+    that rests and whose session of ``asked`` was ended too.
     """
+    if not running and await _has_ended(asked):
+        return list(there)
     left = []
     for one in there:
         path = await asyncio.to_thread(find, one)
