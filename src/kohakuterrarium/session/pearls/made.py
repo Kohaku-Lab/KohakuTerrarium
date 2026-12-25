@@ -51,7 +51,9 @@ def _made(events: list[dict[str, Any]]) -> Iterator[tuple[str, PearlRef]]:
         for one in version["ids"]
     }
     for event in events:
-        ref = refs.get(str(event.get("version_id") or event_version_id(event)))
+        shown = event.get("canvas_preview")
+        named = shown if isinstance(shown, dict) else event
+        ref = refs.get(str(named.get("version_id") or event_version_id(event)))
         if ref is not None and (job := job_of(event)):
             yield job, ref
 
