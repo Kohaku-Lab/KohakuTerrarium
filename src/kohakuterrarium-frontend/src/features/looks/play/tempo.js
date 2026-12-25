@@ -13,7 +13,7 @@
  * All times are ms on one clock that the caller reads.
  */
 
-import { MOVES, breathAt, breathGoesOn } from "@/features/looks/play/moves"
+import { MOVES, breathAt, breathGoesOn } from "./moves"
 
 const SECOND = 1000
 const STRONG_AGAIN = [20 * SECOND, 40 * SECOND]
