@@ -76,7 +76,7 @@ class TestReplyStream:
             "  │",
             "  │  ✓ Pick a plan",
             "  │  ● Invite",
-            "  │  ○ Ship",
+            "  │  ◯ Ship",
             "  │",
             "  │  plan        Price",
             "  │  ─────────────────",
@@ -229,7 +229,7 @@ class TestInteractiveBlocks:
         assert "correct" not in screen and "the answer is" not in screen, screen
         app.inject({"key": "enter"})
         _until(lambda: "✓ correct" in _live(app), "enter answers with the one moved to")
-        assert "● Paris" in _live(app) and "○ Lyon" in _live(app)
+        assert "● Paris" in _live(app) and "◯ Lyon" in _live(app)
         # answered: nothing in it takes keys, and the frame says so
         assert "answered" in _live(app) and "tab to use" not in _live(app)
         reply.freeze()

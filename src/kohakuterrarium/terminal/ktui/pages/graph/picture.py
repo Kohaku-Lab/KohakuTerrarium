@@ -25,7 +25,7 @@ if TYPE_CHECKING:
     from kohakuterrarium.terminal.ktui.shell.shell import Entry, KtuiShell
 
 WAITS = "◷"
-SENDS, LISTENS, BOTH = "●", "○", "◉"
+SENDS, LISTENS, BOTH = "●", "◯", "◎"
 FROM, RIGHT, LEFT = "■", "▶", "◀"
 ABOUT_MAX = 60
 

@@ -271,7 +271,7 @@ def test_a_quiz_is_answered_once_and_says_so(desk):
     assert reply.interactive and "to use" in desk.screen()
     desk.use(0, "select", 0)
     screen = desk.screen()
-    assert "● three" in screen and "○ four" in screen
+    assert "● three" in screen and "◯ four" in screen
     assert "✗ the answer is four  count them" in screen
     assert not reply.interactive and "answered" in screen and "to use" not in screen
 

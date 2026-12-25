@@ -595,6 +595,9 @@ class KtuiShell(ShellInput):
                 self.palette.resized()
                 self.chrome.resized()
                 self.refresh()
+            case "terminal":
+                paint(self.app, self.config.theme)
+                self.refresh()
             case "mode_changed":
                 self.mode = ev.data.get("mode", self.mode)
                 if self.mode == "inline":

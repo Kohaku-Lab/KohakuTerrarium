@@ -293,8 +293,8 @@ def cleared_line(data: dict) -> str:
 def stop_line(data: dict) -> str:
     """That a turn ended before its end, and that the user stopped it."""
     if name := data.get(WRITTEN_BY):
-        return say("○ Stopped by {name}", name=name)
-    return say("○ Stopped by you" if data.get("stopped_by") else "○ interrupted")
+        return say("◯ Stopped by {name}", name=name)
+    return say("◯ Stopped by you" if data.get("stopped_by") else "◯ interrupted")
 
 
 def page_line(data: dict) -> str:

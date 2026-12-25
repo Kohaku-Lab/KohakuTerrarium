@@ -37,7 +37,7 @@ creature in it, `kt resume` goes on with a session.
 | `pages/pages.py` | `Pages`: Graph, Work, Debug and Settings, each a document shown where the chat is |
 | `pages/frame.py` | `ListDetail`: a page's list beside what it is on; below 100 columns one of them at a time |
 | `frame/areas.py` | Where everything stands in full screen: a layout for each page by the columns of the terminal; the only place that knows the limits |
-| `frame/look.py` | Where the theme's layers are used; violet behind something means it has the keys |
+| `frame/look.py` | Where the theme's layers are used, and the colour a figure is laid on there; violet behind something means it has the keys |
 | `pages/graph/` | The Graph page (`graph`): who is on which channel (`team`) as a matrix (`picture`) and in words (`facts`), its changes and their undo (`edits`), what is asked before a creature is added, its machine included (`adding`), how far a creature's team may grow (`growth`), letting a creature become two and taking the second one back (`budding`) |
 | `pages/work/` | The Work page (`work`): its list (`items`), what is shown of an entry (`detail`, `output`, `goals`, `memory`) |
 | `pages/debug/` | The Debug page (`debug`): logs (and an attached local server's log), events, prompt and trace as lists of records (`records`), the one the list is on in full beside it; `beside` finds and reads the agents that plugins ran beside a creature |

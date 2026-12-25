@@ -153,8 +153,8 @@ STATUS_ICON = {
     "running": "⚙",
     "ok": "✓",
     "error": "✗",
-    "interrupted": "○",
-    "not_started": "○",
+    "interrupted": "◯",
+    "not_started": "◯",
 }
 
 

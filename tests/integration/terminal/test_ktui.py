@@ -618,8 +618,8 @@ async def _same_place_whatever_runs(shell: KtuiShell, app: App) -> None:
     app.inject({"text": ", and the rest"}, {"key": "enter"})
     await _until(lambda: "> half" not in screen(), "it sent: the input had the keys")
     # the rail had the keys: without it they are the input's again
-    await _until(lambda: "○ helper" in screen(), "the rail")
-    y = next(i for i, line in enumerate(app.screen()) if "○ helper" in line)
+    await _until(lambda: "◯ helper" in screen(), "the rail")
+    y = next(i for i, line in enumerate(app.screen()) if "◯ helper" in line)
     app.inject({"click": (8, y)})
     await asyncio.sleep(0.1)
     await resize(90)
@@ -1135,7 +1135,7 @@ async def _read_a_running_job(shell: KtuiShell, app: App, name: str) -> None:
     # letters without a meaning here never reach the hidden input
     app.inject({"text": "xyz"}, {"key": "enter"})
     app.inject({"key": "s"})
-    await _until(lambda: "› ○ bash" in "\n".join(app.screen()), "it stopped")
+    await _until(lambda: "› ◯ bash" in "\n".join(app.screen()), "it stopped")
     await _until(
         lambda: any(line.startswith("stopped ") for line in lines()), "said beside it"
     )
@@ -1558,9 +1558,9 @@ class TestKtuiWorkflow:
             app.inject({"text": "x"}, {"key": "backspace"}, {"key": "esc"})
             await asyncio.sleep(0.2)
             assert "esc again stops solo" in "\n".join(app.screen())
-            assert shell.is_busy(shell.focused) and "○ Stopped by you" not in _seen(app)
+            assert shell.is_busy(shell.focused) and "◯ Stopped by you" not in _seen(app)
             app.inject({"key": "esc"})
-            await _until(lambda: "○ Stopped by you" in _seen(app), "the interrupt")
+            await _until(lambda: "◯ Stopped by you" in _seen(app), "the interrupt")
             await _until(lambda: not shell.is_busy(shell.focused), "the idle prompt")
 
             # an approval is only announced: what is typed, pasted or repeated stays in the
@@ -2629,7 +2629,7 @@ class TestKtuiWorkflow:
             await _until(lambda: "other" in shell.entries, "another creature")
             graph = engine.get_graph(helper.graph_id)
             app.inject({"key": "alt+2"})
-            await says("Session", "x remove   enter open", "esc back", "○ other")
+            await says("Session", "x remove   enter open", "esc back", "◯ other")
             app.inject({"key": "down"})
             await says("helper is not on #review.")
             app.inject({"key": "s"})
@@ -2661,7 +2661,7 @@ class TestKtuiWorkflow:
             await says("t start", "● other", "stopped")
             assert not other.is_running
             app.inject({"key": "t"})
-            await says("t stop", "○ other")
+            await says("t stop", "◯ other")
             assert other.is_running
             # how far its team may grow, and a channel: changed in a form in the picture's place
             await says("created by", "you or the recipe", "below it")
@@ -2708,7 +2708,7 @@ class TestKtuiWorkflow:
             app.inject({"key": "y"})
             await _until(lambda: "other" not in shell.entries, "other removed")
             await _until(
-                lambda: "○ other" not in "\n".join(app.screen()), "its column gone"
+                lambda: "◯ other" not in "\n".join(app.screen()), "its column gone"
             )
             app.inject({"key": "esc"})
             await _until(lambda: shell.chrome.page == "chat", "back in the chat")
@@ -2791,7 +2791,7 @@ class TestKtuiWorkflow:
                 plain.setenv("NO_COLOR", "1")
                 shell.refresh()
                 await _until(lambda: "● helper" in "\n".join(app.screen()), "stopped")
-                assert "○ root" in "\n".join(app.screen())
+                assert "◯ root" in "\n".join(app.screen())
             app.inject({"resize": (100, 30)})
             await _until(lambda: "creatures" in "\n".join(app.screen()), "the rail")
             await _type(app, "/start")

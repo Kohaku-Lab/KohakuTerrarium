@@ -925,7 +925,7 @@ class CreatureView(
             cell.seal()
             self._runs.done(job_id)
             return
-        icon = "◆" if kind == "subagent" else "○"
+        icon = "◆" if kind == "subagent" else "◯"
         self._notice(
             say("{icon} {name} cancelled by user", icon=icon, name=name),
             tone="attention",
