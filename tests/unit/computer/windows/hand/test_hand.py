@@ -1,5 +1,6 @@
 """Steps in windows behind the user's own, and what is told of them."""
 
+import asyncio
 import io
 import threading
 
@@ -38,6 +39,7 @@ def api(monkeypatch):
     monkeypatch.setattr(module, "CLEAR_WITHIN_S", 0.05)
     monkeypatch.setattr(module, "SCROLLED_WITHIN_S", 0.03)
     monkeypatch.setattr(module, "ASK_EVERY_S", 0.01)
+    monkeypatch.setattr(module, "LISTENS_WITHIN_S", 0.05)
     for name in ("TYPED_S", "PRESSED_S", "LOOK_EVERY_S"):
         monkeypatch.setattr(effect, name, 0.01)
     api = FakeApi()
@@ -240,6 +242,56 @@ async def test_text_goes_where_it_went_before_the_window_gave_the_front_back(
     with pytest.raises(HandError, match="click"):
         await step(hand, do="type", text="b")
     assert where == [21]
+
+
+async def test_a_window_of_the_user_that_steps_back_is_still_worked_in(hand, api):
+    assert (await hand.answer({"op": "show", "title": "Bank"}))["found"]
+    api.open(3, "Mail", (0, 0, 90, 70), USERS)
+    api.front_window, api.may_set_front = 3, 0
+    guard = FrontGuard(api, hand.desk)
+    await step(hand, do="click", x=60, y=40)
+    api.raise_front(1)
+    guard.look()
+    assert api.front_window == 3 and api.is_minimised(1)
+    lay = {window.id: window for window in hand.desk.windows()}[1]
+    assert (lay.width, lay.height) == (900, 700) and not hand.desk.is_whole()
+
+    waiting = asyncio.create_task(step(hand, do="key", keys="b"))
+    await asyncio.sleep(0.03)
+    assert not waiting.done()
+    guard.look()
+    await waiting
+    assert hand.own["keyboard"].told == [(1, [], "b")]
+
+
+async def test_a_click_that_takes_the_pointer_gives_it_back_with_the_front(
+    hand, api, driver
+):
+    borrowed = hand.own["pointer"].is_borrowed
+    user = UserWatch(api, is_borrowed=borrowed)
+    guard = FrontGuard(api, hand.desk, is_borrowed=borrowed)
+    api.front_window, api.pointer_at, api.idle = 1, (700, 500), 5000
+
+    def with_the_pointer():
+        api.pointer_at, api.button, api.idle = (160, 90), True, 0
+        api.raise_front(2)
+        for look in (user.look, guard.look):
+            look()
+        api.button = False
+
+    driver.on["click"] = with_the_pointer
+    await step(hand, do="click", x=60, y=40)
+    user.look()
+    assert api.pointer_at == (700, 500) and api.front_window == 1
+    assert not user.works_in(2)
+
+    def and_the_user_moves_on():
+        with_the_pointer()
+        api.pointer_at = (300, 300)
+
+    driver.on["click"] = and_the_user_moves_on
+    await step(hand, do="click", x=60, y=40)
+    assert api.pointer_at == (300, 300)
 
 
 async def test_a_shortcut_of_a_menu_goes_through_the_menu(hand, api, driver):

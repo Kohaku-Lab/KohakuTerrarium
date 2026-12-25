@@ -356,6 +356,9 @@ class WindowsApi(Programs):
         self._user.GetCursorPos(ctypes.byref(at))
         return at.x, at.y
 
+    def put_pointer(self, at: tuple[int, int]) -> None:
+        self._user.SetCursorPos(*at)
+
     def button_is_down(self) -> bool:
         """Whether the user holds a mouse button."""
         return any(self._user.GetAsyncKeyState(key) & 0x8000 for key in _BUTTONS)

@@ -175,6 +175,12 @@ picture is put together from the windows of the desk alone.
   a window that listens, with Ctrl, Shift and Alt set only for its thread; scrolls pages
   through UI Automation; and draws menus the driver gives no picture of. The pointer, the
   front and the keyboard of the user are not used.
+- **A borrowed pointer.** Programs written with Tk hear no posted click; the driver makes
+  one with the pointer there. `hand/own/pointer.py` puts it back where the user had it,
+  unless they moved it on, and what Windows tells meanwhile does not count as the user.
+- **Giving the front back.** A window that Windows only takes the front from by minimising
+  it is shown again at once. Until then the desk has it as it lay before, and the next
+  step waits for it.
 - **Keys and text** go through `hand/own/keyboard.py` first, as the driver calls keys sent
   that never arrived. A character that has a key is posted as that key, as MuseScore and
   games take nothing else; an input method leaves posted keys alone. Before a key that

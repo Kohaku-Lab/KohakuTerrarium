@@ -1,5 +1,6 @@
 """The windows of one desk: which belong on it, where they lie, and which is on top."""
 
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -10,6 +11,8 @@ from kohakuterrarium.computer.windows.hand.listening import Listening
 
 SIZE = (1600, 1000)
 BROWSER = (1280, 900)
+# A window that gave up the front is shown again and in its size before that.
+BACK_WITHIN_S = 1.0
 
 
 @dataclass(frozen=True)
@@ -58,6 +61,10 @@ class WindowsDesk:
         self._taken: dict[int, float] = {}
         # own windows that were not put inside the desk yet
         self._unplaced: set[int] = set()
+        # windows that are minimised for a moment, as they lay before, and since when
+        self._stepped_back: dict[int, tuple[DeskWindow, float]] = {}
+        # those of them that Windows was told to show once more
+        self._shown_again: set[int] = set()
         left, top, width, height = api.work_area()
         self._corner = left, top
         self.size = min(SIZE[0], width), min(SIZE[1], height)
@@ -126,10 +133,37 @@ class WindowsDesk:
     def went_back(self, window: int) -> None:
         self._arrivals.went_back(window)
 
+    def steps_back(self, window: int) -> None:
+        """A window is minimised now to give up the front, and comes back at once."""
+        self._shown_again.discard(window)
+        if self.belongs(window) and window not in self._stepped_back:
+            self._stepped_back[window] = self._described(window), time.monotonic()
+
+    def is_whole(self) -> bool:
+        """Whether every window that stepped back is there again as it lay before."""
+        self.windows()
+        return not self._stepped_back
+
+    def _as_before(self, window: int) -> DeskWindow | None:
+        """How a window lay that stepped back and is not there again."""
+        before, since = self._stepped_back.get(window, (None, 0.0))
+        if before is None:
+            return None
+        now = self._described(window)
+        is_back = (now.width, now.height) == (before.width, before.height)
+        is_back = is_back and not self._api.is_minimised(window)
+        # Windows minimises a window some time after it was told to
+        is_back = is_back and window in self._shown_again
+        is_gone = window not in self._api.windows()
+        if is_back or is_gone or time.monotonic() - since > BACK_WITHIN_S:
+            self._stepped_back.pop(window, None)
+        return before if window in self._stepped_back else None
+
     def show_again(self, window: int) -> None:
         """Show a window that gave up the front; one of the user where it lay."""
         above = 0 if self.is_own(window) else self._arrivals.above(window)
         self._api.show_behind(window, above)
+        self._shown_again.add(window)
 
     def was_put_away(self, window: int) -> bool:
         return self._arrivals.was_put_away(window)
@@ -154,8 +188,11 @@ class WindowsDesk:
                 if self._api.is_minimised(window):
                     self._api.show_behind(window)
                 self._place(window)
-        shown = [w for w in self._order if not self._api.is_minimised(w)]
-        found = (self._described(window) for window in shown)
+        found = [
+            before or self._described(window)
+            for window in self._order
+            if (before := self._as_before(window)) or not self._api.is_minimised(window)
+        ]
         return [window for window in found if window.width > 0 and window.height > 0]
 
     def others(self) -> list[tuple[int, str]]:
