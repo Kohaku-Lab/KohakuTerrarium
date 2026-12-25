@@ -38,6 +38,7 @@ from kohakuterrarium.terrarium.service.node.link import (
     NodeLostError,
 )
 from kohakuterrarium.terrarium.service.remote import RemoteEngineError
+from kohakuterrarium.utils.file.computer import computer_refusal
 
 
 @pytest.mark.parametrize(
@@ -90,6 +91,9 @@ async def test_an_error_reaches_the_page_with_its_status_and_its_words(
     assert explained == ["GET /api/fails"] * (status == 500)
 
 
+FULL_AS_TOLD = computer_refusal(OSError(errno.ENOSPC, "No space"), "garden.kohakutr")
+
+
 @pytest.mark.parametrize(
     "error, status",
     [
@@ -98,6 +102,7 @@ async def test_an_error_reaches_the_page_with_its_status_and_its_words(
         (OSError(errno.ENOSPC, "No space left on device"), 507),
         (NodeFailedError("[Errno 28] No space left on device"), 507),
         (RemoteEngineError("engine", "[WinError 112] Zu wenig Platz"), 507),
+        (RemoteEngineError("engine", str(FULL_AS_TOLD)), 507),
         (sqlite3.OperationalError("no such table: users"), 500),
         (RuntimeError("why"), 500),
     ],

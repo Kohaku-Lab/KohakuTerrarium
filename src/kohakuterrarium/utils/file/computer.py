@@ -62,9 +62,11 @@ _DATABASE = {
     "disk i/o error": BROKEN,
     "locking protocol": BROKEN,
 }
-# A full disk in the text of an error that crossed a process.
+# A full disk in the text of an error that crossed a process; the first is ``_SENTENCES``.
 _FULL_SAID = re.compile(
-    r"database or disk is full|\[(?:errno 28|winerror (?:39|112))\]", re.IGNORECASE
+    r"the disk is full, so |database or disk is full|"
+    r"\[(?:errno 28|winerror (?:39|112))\]",
+    re.IGNORECASE,
 )
 # The file that is written first, or the lock beside it, tells people nothing.
 _BESIDE = re.compile(r"(?:\.[^.]+\.kt-tmp|\.lock)$")
