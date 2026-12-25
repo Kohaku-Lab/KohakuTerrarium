@@ -8,6 +8,8 @@ a fake `LabRegistrar`, and `creature.agent` stubbed per-op where the
 test-builder's `_FakeAgent` lacks the production agent surface.
 """
 
+import json
+from datetime import datetime
 from types import SimpleNamespace
 
 import pytest
@@ -20,11 +22,13 @@ from kohakuterrarium.core.jobs.job import (
     JobStore,
     JobType,
 )
+from kohakuterrarium.core.trigger_manager import TriggerManager
 from kohakuterrarium.errors import ConflictError
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
     TerrariumRuntimeAdapter,
 )
+from kohakuterrarium.modules.trigger.scheduler import SchedulerTrigger
 from kohakuterrarium.session.pearls.record import new_version, publish_version
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
@@ -353,6 +357,24 @@ class TestStateOps:
             )
             # The patch is applied and the fresh full scratchpad returned.
             assert patched["scratchpad"] == {"k": "v", "k2": "v2"}
+        finally:
+            await adapter._engine.shutdown()
+
+    async def test_list_triggers_returns_trigger_list(self):
+        adapter = await _make_adapter()
+        try:
+            creature = adapter._engine.get_creature("alice")
+            manager = TriggerManager(process_event=None)
+            clock = SchedulerTrigger(daily_at="09:00")
+            await manager.add(clock, trigger_id="t1", autostart=False)
+            creature.agent = SimpleNamespace(is_running=False, trigger_manager=manager)
+            out = await adapter._dispatch(
+                _msg("list_triggers", {"creature_id": "alice"})
+            )
+            [row] = json.loads(json.dumps(out))["triggers"]
+            assert (row["trigger_id"], row["running"]) == ("t1", False)
+            assert datetime.fromisoformat(row["created_at"]).tzinfo
+            assert datetime.fromtimestamp(row["next_at"]).strftime("%H:%M") == "09:00"
         finally:
             await adapter._engine.shutdown()
 

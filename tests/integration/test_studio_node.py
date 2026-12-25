@@ -103,8 +103,7 @@ class _Script:
                 (operation, f"{type(exc).__name__}: {self._plain(str(exc))}")
             )
             return None
-        plain = self._by_graph if operation == "rooms.states" else self._plain
-        self.answers.append((operation, plain(answer)))
+        self.answers.append((operation, self._plain(answer)))
         return answer
 
     def node(self) -> str:
@@ -113,7 +112,7 @@ class _Script:
 
     def _plain(self, answer) -> str:
         """The answer without what differs between any two runs: ids, times, folders."""
-        text = json.dumps(answer, sort_keys=True, default=str, ensure_ascii=False)
+        text = json.dumps(_in_order(answer), default=str, ensure_ascii=False)
         spellings = (str(self.root), file_key(self.root), self.root.as_posix())
         for spelling in spellings:
             text = text.replace(json.dumps(spelling)[1:-1], "<root>")
@@ -126,9 +125,19 @@ class _Script:
         text = re.sub(r'"[\w-]{60,}=*"', '"<cursor>"', text)
         return re.sub(r"(?<![0-9a-z])[0-9a-f]{8,}(?![0-9a-z])", "<id>", text)
 
-    def _by_graph(self, answer: dict) -> str:
-        """The graphs of ``answer`` in an order that their random ids do not decide."""
-        return str(sorted(self._plain({"graph": of}) for of in answer.values()))
+
+def _in_order(answer):
+    """``answer`` with its keys sorted, those that hold a random id by what they name."""
+    if isinstance(answer, (list, tuple)):
+        return [_in_order(one) for one in answer]
+    if not isinstance(answer, dict):
+        return answer
+
+    def place(entry):
+        key = re.sub(r"[0-9a-f]{8,}", "", str(entry[0]))
+        return key, json.dumps(entry[1], default=str) if key != str(entry[0]) else ""
+
+    return dict(sorted(((k, _in_order(v)) for k, v in answer.items()), key=place))
 
 
 async def _live_a_session(script: _Script, engine: Terrarium) -> None:

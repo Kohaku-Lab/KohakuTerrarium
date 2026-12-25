@@ -11,7 +11,6 @@ from kohakuterrarium.api.restore_setting import auto_resume_enabled
 from kohakuterrarium.api.routes.persistence.resume.absent import (
     bring_members_back,
     bring_sessions_back,
-    follow_teams,
     keep_trying,
     know_folders,
 )
@@ -57,7 +56,6 @@ async def take_in(service: MultiNodeTerrariumService, node_id: str) -> None:
         record_of(service).returns.cut_off.clear()
     await bring_members_back(service, node_id)
     await bring_sessions_back(service, node_id)
-    await follow_teams(service, node_id)
     if (managers := service.group.managers) is not None:
         managers.is_back(node_id)
 

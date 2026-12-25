@@ -315,9 +315,9 @@ def test_a_creature_is_raised_from_a_sentence(tmp_path, browser):
             timeout=SHOWN
         )
         page.locator("[data-test=raise-before-does]").click(timeout=SHOWN)
-        compared = page.locator("[data-test=raise-compared-does] .kt-v2-card")
-        compared.last.filter(has_text="write").wait_for(timeout=SHOWN)
-        assert "write" not in compared.first.inner_text()
+        added = page.locator("[data-test=raise-words-does]", has_text="write")
+        added.wait_for(timeout=SHOWN)
+        assert "read" not in added.inner_text(), "what stayed is no change"
 
         # The marks are there after a reload too.
         page.reload()
