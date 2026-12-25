@@ -211,7 +211,7 @@ class BrowserPlugin(BasePlugin):
     description = "Browser use: an interactive Chromium driven by browser_* tools."
     # Runs before the sandbox, which then checks the rewritten file arguments.
     priority = 0
-    group = "screens"
+    listed = "screens"
     group_order = 2
     settings_at = "computer/computer-browser"
     session_factory = open_session

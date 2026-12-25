@@ -32,6 +32,7 @@ const listed = () => [
     settings_at: "computer/computer-places",
   }),
   plugin("rain", { group: "Weather" }),
+  plugin("repeat_guard", { listed: false }),
 ]
 
 beforeEach(() => {
@@ -39,7 +40,7 @@ beforeEach(() => {
   moduleDefaultsAPI.list.mockResolvedValue(listed())
 })
 
-it("makes one entry of the plugins of a group, where the first of them stands", () => {
+it("makes one entry of the plugins of a group, where the first of them stands, and none of an unlisted one", () => {
   const entries = moduleEntries(listed()).map((one) => one.modules.map((m) => m.name))
   expect(entries).toEqual([["computer", "browser"], ["budget"], ["rain"]])
 })
@@ -67,6 +68,7 @@ it("shows a group with a switch for each plugin, what each does, and one way to 
   expect(said).toContain("No computer to work at is turned on.")
   expect(said).toContain("The browser is turned on, but there is none yet.")
   expect(said).toContain("Weather")
+  expect(said).not.toContain("repeat_guard")
   const lead = wrapper.findAll("[data-action='open-settings']")
   expect(lead).toHaveLength(1)
   await lead[0].trigger("click")
