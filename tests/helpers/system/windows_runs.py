@@ -22,6 +22,8 @@ import pytest_timeout
 
 from kohakuterrarium.utils.network.listening import keep_listening
 
+from tests.helpers.system.standstill import waiting_tasks
+
 _RUNNER = ("_pytest", "pluggy", "xdist", "execnet", "pytest_timeout")
 _FOLDER = "kt_timeout_folder"
 _socketpair = socket.socketpair
@@ -57,7 +59,8 @@ def _record_timeouts(folder: Path) -> None:
     def note_and_end(item, settings):
         try:
             _note(folder, item.nodeid).write_text(
-                f"Timed out after {settings.timeout:g} s: {item.nodeid}\n{_stacks()}",
+                f"Timed out after {settings.timeout:g} s: {item.nodeid}\n{_stacks()}"
+                f"{waiting_tasks()}\n",
                 encoding="utf-8",
             )
         finally:
