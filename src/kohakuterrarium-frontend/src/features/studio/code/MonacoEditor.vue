@@ -5,6 +5,7 @@
 <script setup>
 import { onMounted, onUnmounted, ref, watch } from "vue"
 
+import { endEditor, ownAction } from "@/features/editor/editorLife"
 import { gemMonacoTheme, loadMonaco } from "@/features/editor/gemMonaco"
 import { suggestionOptions } from "@/features/editor/suggestions"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -86,9 +87,14 @@ onMounted(async () => {
     changeDebounce = setTimeout(tell, 180)
   })
 
-  editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
-    tell()
-    emit("save")
+  ownAction(editor, {
+    id: "kt.save",
+    label: t("common.save"),
+    keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS],
+    run() {
+      tell()
+      emit("save")
+    },
   })
 
   if (props.autofocus) editor.focus()
@@ -136,7 +142,7 @@ onUnmounted(() => {
   unmounted = true
   if (changeDebounce) clearTimeout(changeDebounce)
   if (editor) {
-    editor.dispose()
+    endEditor(editor)
     editor = null
   }
 })
