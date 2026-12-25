@@ -189,7 +189,7 @@ kt ui @kt-biome/terrariums/swe_team
 - 能在圖裡所有頻道講話，不用寫 `can_send`。特權生物都這樣。
 - 能用[群組工具](../concepts/glossary.md#group-tools--群組工具)管整張圖。其他成員有同樣工具，只能用在自己團隊。
 - 提示詞裡有一段團隊現況：有哪些生物和頻道、誰聽誰講、輸出接哪。團隊變了會更新。
-- 跟使用者講話的就是它。
+- 生態瓶在 TUI 或 CLI 模式跑時，跟使用者講話的就是它。
 
 想只跟一隻講話、讓它分派工作時用 root；只在背景合作的團隊不需要。
 
@@ -274,7 +274,7 @@ asyncio.run(main())
 
 更多寫法（事件訂閱、熱插拔、獨立和配方共存）看[從 Python 使用](programmatic-usage.md)，以及 [`examples/code/`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/code) 可跑的腳本（`terrarium_recipe.py`、`terrarium_hotplug.py`）。
 
-新程式請用 `Terrarium`。
+引擎之上的管理工作（套件、執行中的對話、存下的紀錄、連上的方式、編輯器的流程），用 [`Studio`](studio.md)。
 
 ## 輸出接線
 
@@ -333,7 +333,7 @@ asyncio.run(main())
 
 頻道（生物決定說不說）和輸出接線（每次自動送）已經夠現在大部分團隊用。kt-biome 的生態瓶兩種都用：固定步驟接線，看情況和團隊聊天用頻道。
 
-還沒定的：畫面上接線事件沒有頻道清楚；接線不能分岔，要不要加條件看實際使用再決定；只送最後回答還是連過程一起送也是。都在 [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)。
+還沒定的：畫面上接線事件沒有頻道清楚；接線不能分岔，要不要加一個小小的 `when:` 條件，看實際使用再決定；只送最後一輪回答（`last_round`）、連前面幾輪一起送（`all_rounds`），還是送摘要，也還沒定。都在 [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)。
 
 一隻自己就能拆開工作的話，用 **sub-agent** 比較簡單，大部分「只是想把 context 分開」的情況都是。真的需要不同生物合作、每隻也要能單獨跑時才用生態瓶。
 

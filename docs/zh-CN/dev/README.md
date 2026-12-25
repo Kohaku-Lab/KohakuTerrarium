@@ -25,7 +25,7 @@ tags:
 - [依赖规则](dependency-graph.md)：从底层往上的导入纪律，以及怎么用 `scripts/dep_graph.py` 验证。
 - [前端架构](frontend.md)：Vue 3 网页界面、面板怎么登记、WebSocket 约定。
 - [等用户处理的事](what-waits.md)：页面、ktui 和外部所有“有问题还没回答”的标记背后的同一份状态。
-- [各语言的用词](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/docs/en/dev/languages.md)（英文）：每种语言用哪些词，文字放在哪里。
+- [各语言的用词](languages.md)：每种语言用哪些词，文字放在哪里。
 - [从源码开发 Tauri 桌面版](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/packaging/desktop/DEVELOPMENT.md)（英文）：在真正的桌面窗口里检查本地的 Python 和 Vite 改动。
 
 <a id="什么时候读什么"></a>

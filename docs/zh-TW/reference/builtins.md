@@ -93,7 +93,7 @@ KohakuTerrarium 隨附的所有內建工具、sub-agent、輸入、輸出、使�
 
 **`browser_act`**：在單一分頁上依序執行一批動作，遇到第一個失敗就停。每個動作回傳一行狀態，加上頁面的變化（新增或變更的行、消失的部分、標成 `(moved)` 的元素、導覽、新開的分頁及其文字、對話框、下載、被擋下的請求）；載入了新頁面、或變化會藏住的比顯示的多時，改為顯示整個頁面。導向被擋下頁面的動作會回報為失敗並結束這批動作；卡住的動作（預設超過 60 秒）也會結束這批動作。動作數量不限，一批最多執行 10 分鐘。`click`、`hover`、`drag`、`scroll`、`upload` 也接受 viewport 座標（`x` / `y`、`to_x` / `to_y`）；非空的 `ref` 優先於座標。
 
-- 參數：`actions`（動作物件清單：`click`、`type`、`select`、`check`、`press`、`hover`、`scroll`、`drag`、`upload`、`wait`、`dialog`）、`files`（`upload` 動作索引用的路徑）。
+- 參數：`actions`（動作物件清單：`open`、`click`、`type`、`select`、`check`、`press`、`hover`、`scroll`、`drag`、`upload`、`wait`、`repeat`、`dialog`）、`files`（`upload` 動作索引用的路徑）。
 
 **`browser_screenshot`**：把 viewport、單一元素或整頁擷取成 CSS 像素的圖片（PNG；超過約 500 KB 時改用 JPEG，仍然太大時縮小；整頁與元素最高 8000 px）。使用原生工具呼叫時圖片會送到模型；文字型的工具呼叫格式只會送出文字那一行。沒有瀏覽器在跑時會啟動它。
 
@@ -178,13 +178,13 @@ KohakuTerrarium 隨附的所有內建工具、sub-agent、輸入、輸出、使�
 
 ### 群組工具（圖編輯器）
 
-這些工具檢查或變更呼叫者所在的[圖](../concepts/glossary.md#graph--圖)。生態瓶的每隻生物都有，會造成變更的那些用在自己的團隊上：自己、它衍生的生物，以及它們再衍生的生物。[特權節點](../concepts/glossary.md#privileged-node--特權節點)則用在整張圖上，其他特權節點除外。完整規則見[特權節點](../concepts/multi-agent/privileged-node.md#誰可以做什麼)。其他電腦上的成員也適用。電腦離線時，仍可移除它的成員和頻道，也可停止、暫停或強制停止成員，等它回來就會執行；在那之前，啟動或繼續可以取消。其他變更不會做。
+這些工具檢查或變更呼叫者所在的[圖](../concepts/glossary.md#graph--圖)。生態瓶的每隻生物都有，會造成變更的那些用在自己的團隊上：自己、它開出來的生物，以及那些再開出來的。[特權節點](../concepts/glossary.md#privileged-node--特權節點)則用在整張圖上，其他特權節點除外。完整規則見[特權節點](../concepts/multi-agent/privileged-node.md#誰可以做什麼)。其他電腦上的成員也適用。電腦離線時，仍可移除它的成員和頻道，也可停止、暫停或強制停止成員，等它回來就會執行；在那之前，啟動或繼續可以取消。其他變更不會做。
 
 - **`send_channel`**：把訊息廣播到呼叫者已接線為 send 的頻道。特權生物能在群組的每一條頻道上傳送，包括只有其他電腦上的生物在用的頻道。參數：`channel`（必填）、`message`（必填）、`reply_to`、`decision`、`metadata`。
 - **`group_send`**：繞過頻道，直接送訊息給一隻生物：呼叫者的建立者、自己的團隊或特權節點，在其他電腦上也可以。那台電腦離線時訊息會等待（`held_for`）。參數：`to`（必填）、`message`（必填）。
-- **`group_status`**：成員（狀態、由誰生成、底下可以有多少）、頻道（監聽者、發送者、由誰建立、是否關閉）、輸出接線、還能生成多少，以及可衍生的生物。列出所有電腦上的成員，以及電腦從何時起離線。參數：`include_history`、`history_limit`、`include_spawnable`。
-- **`group_add_node`**：生成一隻生物作為呼叫者的孩子，可附上第一件任務。呼叫者底下不能有生物時沒有這個工具。設定檔中的 `group_spawn_child` 是同一個工具。參數：`config_path`（必填；路徑或 `@pkg/creatures/<name>`）、`name`、`task`、`channels`、`spawn_limit`、`llm`、`pwd`；主機連接多台電腦時還有 `machine`：孩子在那台電腦上執行，它的資料夾會一起送去。用 `bud_of` 代替 `config_path` 時，孩子是從那隻生物[分化](../guides/become-two.md)出來的，知道它知道的一切；`pwd` 填那隻生物的資料夾，兩隻就在同一個資料夾工作。
-- **`group_remove_node`**：移除一隻生物。它的孩子與頻道交給它的建立者，除非 `subtree` 為 true。會把圖切成兩半的變更留給特權節點，此時圖會[自動分裂](../concepts/glossary.md#auto-split--auto-merge--自動分裂--自動合併)。參數：`creature_id`（必填）、`subtree`。
+- **`group_status`**：成員（狀態、誰開的、最多能開多少）、頻道（監聽者、發送者、由誰建立、是否關閉）、輸出接線、還能開多少，以及可以開的生物。列出所有電腦上的成員，以及電腦從何時起離線。參數：`include_history`、`history_limit`、`include_spawnable`。
+- **`group_add_node`**：開一隻生物當呼叫者的幫手，可附上第一件任務。呼叫者不能開任何生物時沒有這個工具。設定檔中的 `group_spawn_child` 是同一個工具。參數：`config_path`（必填；路徑或 `@pkg/creatures/<name>`）、`name`、`task`、`channels`、`spawn_limit`、`llm`、`pwd`；主機連接多台電腦時還有 `machine`：孩子在那台電腦上執行，它的資料夾會一起送去。用 `bud_of` 代替 `config_path` 時，孩子是從那隻生物[分化](../guides/become-two.md)出來的，知道它知道的一切；`pwd` 填那隻生物的資料夾，兩隻就在同一個資料夾工作。
+- **`group_remove_node`**：移除一隻生物。它開出來的生物和頻道交給開它的那隻，除非 `subtree` 為 true。會把圖切成兩半的變更留給特權節點，此時圖會[自動分裂](../concepts/glossary.md#auto-split--auto-merge--自動分裂--自動合併)。參數：`creature_id`（必填）、`subtree`。
 - **`group_control_node`**：在不移除的前提下，改變一隻生物是否工作。`pause` 讓它做完這一輪、不再開始新的，`resume` 讓它繼續；`stop` 取消它的工作，`start` 讓它回來；`kill` 停止卡住的生物，並標示為已終止。參數：`creature_id`（必填）、`action`（必填：`pause`、`resume`、`stop`、`start` 或 `kill`）。
 - **`group_channel`**：建立、變更或刪除頻道，加入或離開頻道，讀取較早的訊息。參數：`action`（必填：`create`、`update`、`delete`、`wire` 或 `unwire`）、`channel`（必填）、`description`、`closed`、`creature_id`、`creature_ids`、`direction`（`send`、`listen` 或 `both`）。
 - **`group_wire`**：加入或移除一條輸出接線。參數：`action`（必填：`add` 或 `remove`）、`from`（預設為呼叫者）、`to`、`edge_id`（`remove` 用）、`with_content`、`prompt`、`prompt_format`、`allow_self_trigger`。

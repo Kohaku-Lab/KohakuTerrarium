@@ -48,7 +48,8 @@ The program is not changed on the disk nor in memory.
 
 ## Another version
 
-Change the version, address and SHA-256 in `sources.toml`, run `build.py --abi x86_64` for an
+Change the version, the addresses and the SHA-256 in `sources.toml` (the maker first, then
+at least one mirror; `packaging/fetching.py` asks them in turn), run `build.py --abi x86_64` for an
 emulator or `build.py` for phones, and go through section 0a of `../device-checks.md`.
 
 ## Licences

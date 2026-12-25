@@ -18,15 +18,17 @@ tags:
 - [相依圖](dependency-graph.md)：哪個模組可以匯入哪個，以及檢查它的測試。
 - [前端](frontend.md)：Vue 3 網頁介面怎麼分、狀態放在哪裡、怎麼連 WebSocket。
 - [什麼在等使用者](what-waits.md)：頁面、ktui 和外面每一個「有問題沒回答」的標記背後的同一份狀態。
-- [各語言的用詞](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/docs/en/dev/languages.md)（英文）：每種語言用哪些詞、文字放在哪裡。
-- [測試](testing.md)：三種測試（unit、integration、e2e）各測什麼，以及 `ScriptedLLM` 等工具怎麼用。
+- [各語言的用詞](languages.md)：每種語言用哪些詞、文字放在哪裡。
+- [測試](testing.md)：三種測試（unit、integration、e2e）各測什麼、改完怎麼自己檢查一遍、`ScriptedLLM` 和 `TestAgentBuilder` 怎麼用，以及多節點的測試寫法（`RealLabWorker`）。
 - [Tauri 原始碼開發模式](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/packaging/desktop/DEVELOPMENT.md)（英文）：在真正的桌面視窗裡試你的修改。
 
 <a id="專案治理"></a>
 
 ## 參與專案
 
-- 行為準則和貢獻方式在 repository 的根目錄。
+- 怎麼裝開發環境、分支怎麼取、PR 怎麼送，看 [CONTRIBUTING.md](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/CONTRIBUTING.md)。
+- 改程式之前先看 [CLAUDE.md](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/CLAUDE.md)：裡面是架構規則（生物和生態瓶、控制器把工作交出去、模型還在寫時工具就開始跑）和寫法慣例（新式型別註記、函式裡不 import、用 logging 不用 `print`）。
+- 行為準則在 repository 的根目錄。
 - 做完了什麼、接下來做什麼，見 [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)。
 
 <a id="什麼時候讀什麼"></a>

@@ -544,7 +544,7 @@ kt config key delete <provider>
 
 ### `kt config spawn`
 
-顯示或設定整個 KT 的[生成上限](configuration.md#生成上限)：由其他生物衍生的生物，底下可以活著多少生物。執行中的 KT 從下一次生成起就照新的值。
+顯示或設定整個 KT 的[生成上限](configuration.md#生成上限)：被開出來的生物最多可以再開多少隻。執行中的 KT 從下一次開生物起就照新的值。
 
 ```
 kt config spawn {show | set first <數字|unlimited|default> | set ratio <0-1|default>}
@@ -1179,7 +1179,7 @@ kt mcp logout <name> [--agent <path>]
 - `0`：成功。
 - `1`：一般錯誤。
 - `2`：引數錯誤或缺少引數。
-- `kt run --task` 另有 `124` 與 `130`；見 [`kt run`](#kt-run)。
+- 任務（`--task`）和用管線傳入的文字另外還有 `124`、`130`、`143`、`129`；見 [`kt run`](#kt-run)。
 - `kt edit` 和 `kt config edit`：編輯器的 exit code。
 - `kt drive` 用一套擴充碼好讓腳本分支：`0` ok、`1` 錯誤、`2` 用法、`3` 衝突（revision 變了——重新拉取）、`4` 未找到、`5` 權限拒絕。
 

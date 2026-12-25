@@ -40,7 +40,7 @@ tags:
 - [從 Python 使用 Drive](programmatic-drive.md)：建立和管理 Drive，以及恢復後會怎樣。
 - [Studio](studio.md)：在程式裡管理套件、模型、金鑰和對話。
 - [Drive 與 /goal](goal.md)：交給生物一件要做很多輪、做到達成目標為止的事。
-- [Drive 與身分](drive-identity-recovery.md)：停掉對話時 Drive 留下什麼，逾時後怎麼再停一次。
+- [把 Drive 還給它的生物](drive-identity-recovery.md)：停掉對話時 Drive 留下什麼，逾時後怎麼再停一次。
 - [Gems](gems.md)：照看整個 KT、會自己醒來的生物。
 
 <a id="存續"></a>
@@ -97,3 +97,9 @@ tags:
 - [命令列與網頁對照](cli-and-ui-equivalents.md)：每個 `kt` 指令在網頁上的位置。
 - [較早的命令列介面](cli-multi-creature.md)：`kt run --mode cli`。
 - [範例](examples.md)：附帶的生物、生態瓶和程式範例，先看哪個、為什麼。
+
+## 延伸閱讀
+
+- [核心概念](../concepts/README.md)：為什麼是這樣設計。
+- [參考](../reference/README.md)：要查確切寫法的時候。
+- [開發](../dev/README.md)：想參與框架本身的開發。
