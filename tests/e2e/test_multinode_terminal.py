@@ -390,6 +390,8 @@ def test_a_team_on_two_machines_while_one_goes_and_comes(tmp_path, monkeypatch):
             await screen.shows("F2 to answer")
             # A key that was on its way when the question came answers nothing.
             await asyncio.sleep(1)
+            # What a part on another machine asks is asked in this session.
+            assert gone_from(screen, "in another session")
             screen.app.inject({"key": "f2"})
             await screen.shows("Allow once")
             screen.app.inject({"key": "down"}, {"key": "enter"})
@@ -439,7 +441,7 @@ def test_a_team_on_two_machines_while_one_goes_and_comes(tmp_path, monkeypatch):
             await screen.shows("Noted here.")
             await to(screen, "bay")
             await answers_the_question(screen)
-            await screen.shows(later)
+            await screen.shows("Allow once · desk gets the answer")
             (berth / "go").touch()
             cable.plugged = True
             await sees((berth / "one.txt").exists, "what was allowed")
@@ -460,6 +462,8 @@ def test_a_team_on_two_machines_while_one_goes_and_comes(tmp_path, monkeypatch):
             # Its tab was not closed for a moment: the focus is where it was.
             assert not [one for one in told if "message bay" not in one]
             assert not [one for one in told if "bay left" in one]
+            # The server was there all the time.
+            assert not [one for one in told if "reconnected" in one]
             await sees(lambda: gone_from(screen, "F2 to answer"), "no old question")
             await screen.type("Is all well?")
             await screen.shows("› Is all well?")

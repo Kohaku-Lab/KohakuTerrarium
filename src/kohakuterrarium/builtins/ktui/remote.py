@@ -64,6 +64,7 @@ from kohakuterrarium.builtins.ktui.splits import Moved
 from kohakuterrarium.builtins.ktui.words import said_by_server, say
 from kohakuterrarium.session.history.page_paths import whole_paths
 from kohakuterrarium.session.machines.holder import HOST_NODE
+from kohakuterrarium.studio.attach.bridge import NODE_LOST
 from kohakuterrarium.studio.attach.io import TEAM_CHANGED
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
 from kohakuterrarium.utils.logging import get_logger
@@ -89,6 +90,8 @@ class RemoteSession(FrameDispatch):
         super().__init__()
         self.base_url = base_url.rstrip("/")
         self.session_id = session_id
+        # the ids of the session and of its parts on other machines
+        self.ids = {session_id}
         self._way = way_in(self.base_url, token)
         self._app = AppPass(self.base_url)
         self.http = self._client()
@@ -288,7 +291,7 @@ class RemoteSession(FrameDispatch):
     async def opened(self) -> dict[str, Any]:
         """What the server's list of open sessions says of this one."""
         rows = await self.get("/api/sessions/open") or []
-        return next((r for r in rows if r.get("runtime_id") == self.session_id), {})
+        return next((r for r in rows if r.get("runtime_id") in self.ids), {})
 
     async def title(self) -> str:
         """The name the session was given; empty when it has none."""
@@ -376,6 +379,7 @@ class RemoteSession(FrameDispatch):
         there = {info.get("graph_id") for info in listed} - missed - {None}
         if self.session_id in missed and there:
             self.session_id = str(min(there))
+        self.ids = {self.session_id, *map(str, there | missed)}
         return listed
 
     async def _listed(self) -> list[dict]:
@@ -660,6 +664,7 @@ class RemoteSession(FrameDispatch):
         news = asyncio.create_task(follow_news(self))
         try:
             while not self._closed:
+                part_lost = False
                 try:
                     if self.line.lost:
                         self._again.set()
@@ -701,8 +706,9 @@ class RemoteSession(FrameDispatch):
                 ) as exc:
                     logger.debug("remote socket dropped", error=str(exc))
                     close = getattr(exc, "rcvd", None)
-                    if close is not None and close.reason == TEAM_CHANGED:
+                    if close is not None and close.reason in (TEAM_CHANGED, NODE_LOST):
                         self._rejoining = True
+                        part_lost = close.reason == NODE_LOST
                     self.line.refused = _refusal(exc)
                 if self._closed:
                     break
@@ -720,6 +726,8 @@ class RemoteSession(FrameDispatch):
                 self.connected = False
                 self._early.clear()
                 if self._rejoining:
+                    if part_lost:
+                        await self._pause(RETRY_PAUSES[0])
                     continue
                 await self._pause(RETRY_PAUSES[min(failures, len(RETRY_PAUSES) - 1)])
                 failures += 1

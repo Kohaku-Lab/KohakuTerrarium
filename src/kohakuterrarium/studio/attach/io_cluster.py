@@ -13,7 +13,11 @@ from typing import Any
 
 from fastapi import WebSocket
 
-from kohakuterrarium.studio.attach.bridge import NODE_LOST_CLOSE_CODE, next_frame
+from kohakuterrarium.studio.attach.bridge import (
+    NODE_LOST,
+    NODE_LOST_CLOSE_CODE,
+    next_frame,
+)
 from kohakuterrarium.studio.attach.held_inputs import ChatPlace
 from kohakuterrarium.studio.attach.inputs import TypedInputs
 from kohakuterrarium.studio.attach.parts import SessionParts
@@ -78,7 +82,7 @@ async def _forward_queue(queue: asyncio.Queue, ws: WebSocket) -> None:
     try:
         while (msg := await queue.get()) is not None:
             await ws.send_json(msg)
-        await ws.close(NODE_LOST_CLOSE_CODE, "node lost")
+        await ws.close(NODE_LOST_CLOSE_CODE, NODE_LOST)
     except Exception as e:
         logger.warning("cluster mux: forward queue error", error=str(e), exc_info=True)
 

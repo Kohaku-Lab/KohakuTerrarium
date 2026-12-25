@@ -629,14 +629,14 @@ class Interactions:
         said = await self.shell.dialog(Prompt(dock="input", question=place, esc=back))
         if said and str(said).strip():
             pending.remarks.append({"place": place, "text": str(said).strip()})
+            self.redraw()
             self.shell.refresh()
 
     async def _leave_out(self, pending: Pending) -> None:
         """Choose a part that a yes shall not take, or take it in again."""
-        out = {"text": say("Leave this out")}
         rows = await asked.parts(pending.spec or {}, pending.view, self.shell)
         for row in rows:
-            if {"place": row["value"], **out} in pending.remarks:
+            if asked.left_out(row["value"]) in pending.remarks:
                 row["label"] = f"✗ {row['label']}"
         self._dialog = None
         title, back = say("Which part to leave out?"), say("back")
@@ -645,11 +645,12 @@ class Interactions:
         )
         if not place:
             return
-        remark = {"place": place, **out}
+        remark = asked.left_out(place)
         if remark in pending.remarks:
             pending.remarks.remove(remark)
         else:
             pending.remarks.append(remark)
+        self.redraw()
         self.shell.refresh()
 
     def _answer_asked(self, pending: Pending, answer: str) -> None:
@@ -661,7 +662,7 @@ class Interactions:
         action_id, values = asked.reply_of(answer)
         values |= remarks
         self._reply(pending, action_id, values)
-        if action_id == NO and not pending.waits:
+        if action_id == NO and not pending.waits and not away_at(pending):
             text = f"{pending.title} · {pending.answer(action_id, values)}"
             pending.view.render("notice", text, "muted", None)
 
@@ -691,6 +692,10 @@ class Interactions:
             question = str(pending.spec["question_id"])
             self._newest[question].said = pending.answer(action_id, values)
         self._drop(pending)
+        if machine := away_at(pending):
+            waits = say("{machine} gets the answer once it is back", machine=machine)
+            text = f"{pending.title} · {pending.answer(action_id, values)} · {waits}"
+            pending.view.render("notice", text, "muted", None)
         self._send(pending, action_id, values)
         if not isinstance(pending.router, LocalRouter):
             self._answered_at = time.monotonic()
