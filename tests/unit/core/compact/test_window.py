@@ -39,7 +39,15 @@ def _host(turns=6, chars=3500):
     for index in range(turns):
         conv.append("user", f"u{index} " + "x" * chars)
         conv.append("assistant", f"a{index}")
-    return types.SimpleNamespace(conversation=conv, registry=Registry())
+    host = types.SimpleNamespace(conversation=conv, registry=Registry())
+
+    async def request_messages():
+        messages = conv.to_messages(slips=True)
+        pinned = getattr(host, "pinned", None)
+        return pinned.apply(messages) if pinned else messages
+
+    host.request_messages = request_messages
+    return host
 
 
 def _manager(host, llm, **config):

@@ -7,6 +7,7 @@ so internal display metadata remains in storage but is removed from the wire.
 
 from typing import Any
 
+from kohakuterrarium.llm.media.played import PART_TYPES, chat_part, kind_of
 from kohakuterrarium.llm.message import says_nothing
 from kohakuterrarium.utils.logging import get_logger
 
@@ -75,6 +76,10 @@ def strip_kt_extras(
                 new_content.append(part)
                 continue
             ptype = part.get("type")
+            if ptype in PART_TYPES:
+                new_content.append(chat_part(part))
+                msg_changed = msg_changed or new_content[-1] != part
+                continue
             allowed = _OAI_PART_ALLOWED_KEYS.get(ptype)
             if allowed is None:
                 new_content.append(part)
@@ -105,6 +110,24 @@ def strip_kt_extras(
     return out if any_changed else messages
 
 
+def chat_recordings(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """``messages`` with each sound and video as Chat Completions has it."""
+    return [
+        (
+            {
+                **message,
+                "content": [
+                    chat_part(part) if kind_of(part) else part for part in content
+                ],
+            }
+            if isinstance(content := message.get("content"), list)
+            and any(map(kind_of, content))
+            else message
+        )
+        for message in messages
+    ]
+
+
 def strip_surrogates(text: str) -> str:
     """Drop lone surrogate code points that cannot survive UTF-8 encoding."""
     return text.encode("utf-8", errors="ignore").decode("utf-8")
@@ -114,6 +137,7 @@ def log_request_shape(msg: str, model: str, messages: list[dict[str, Any]]) -> N
     """Log request shape at INFO for multimodal payloads and DEBUG otherwise."""
     image_count = 0
     file_count = 0
+    recording_count = 0
     multimodal_msgs = 0
     for m in messages:
         content = m.get("content")
@@ -130,10 +154,13 @@ def log_request_shape(msg: str, model: str, messages: list[dict[str, Any]]) -> N
             elif ptype == "file":
                 file_count += 1
                 had_extra = True
+            elif ptype in PART_TYPES:
+                recording_count += 1
+                had_extra = True
         if had_extra:
             multimodal_msgs += 1
 
-    if image_count or file_count:
+    if image_count or file_count or recording_count:
         logger.info(
             msg,
             model=model,
@@ -141,6 +168,7 @@ def log_request_shape(msg: str, model: str, messages: list[dict[str, Any]]) -> N
             multimodal_messages=multimodal_msgs,
             image_parts=image_count,
             file_parts=file_count,
+            recording_parts=recording_count,
         )
     else:
         logger.debug(msg, model=model, messages=len(messages))

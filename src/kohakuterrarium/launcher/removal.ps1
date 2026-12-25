@@ -21,6 +21,9 @@ function Remove-All([string[]] $Paths, [string] $Beside) {
     }
     $once = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce'
     if (-not (Test-Path $once)) { $null = New-Item $once }
-    Set-ItemProperty $once "KohakuTerrarium $name" "cmd /d /c rd /s /q `"$rest`" & rd `"$Beside`" & rd `"$(Split-Path $Beside)`""
+    $then = "cmd /d /c rd /s /q `"$rest`" & rd `"$Beside`""
+    $above = Split-Path $Beside
+    if ((Split-Path $above -Leaf) -like '*kohakuterrarium*') { $then += " & rd `"$above`"" }
+    Set-ItemProperty $once "KohakuTerrarium $name" $then
     $rest
 }

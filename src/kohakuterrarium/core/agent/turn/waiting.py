@@ -12,6 +12,7 @@ from kohakuterrarium.core.channel import quoted
 from kohakuterrarium.core.controller.context import format_events_for_context
 from kohakuterrarium.core.event_inbox import EventEnvelope
 from kohakuterrarium.core.events import EventType, TriggerEvent
+from kohakuterrarium.core.given.carried import carried
 from kohakuterrarium.core.pending_input import pending_id_of, stamp_pending_id
 from kohakuterrarium.core.tools.output import render_content_text
 from kohakuterrarium.llm.message import normalize_content_parts
@@ -64,7 +65,8 @@ def _preview(kind: str, event: TriggerEvent, ctx: dict[str, Any]) -> str:
 def describe_waiting(env: EventEnvelope) -> dict[str, Any]:
     """Describe one queued event: id, kind, sender, channel and a preview.
 
-    A user message keeps its whole text, so an interface can offer to edit it.
+    A user message keeps its whole text, so an interface can offer to edit it, and one
+    with files has their names as ``files`` and its words alone as ``text``.
     """
     event = env.event
     ctx = event.context or {}
@@ -85,6 +87,7 @@ def describe_waiting(env: EventEnvelope) -> dict[str, Any]:
         "editable": kind == "user"
         and bool(pending_id)
         and isinstance(event.content, str),
+        **(carried(event.content) if kind == "user" else {}),
         **quoted(ctx),
     }
 
@@ -102,6 +105,7 @@ def describe_unsent(entry: dict[str, Any]) -> dict[str, Any]:
         "preview": render_content_text(content),
         "editable": False,
         "unsent": True,
+        **carried(content),
     }
 
 

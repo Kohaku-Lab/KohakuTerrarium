@@ -39,10 +39,12 @@ class Results:
         settings: GemSettings,
         files: list[str] | None = None,
         awaited: bool = False,
+        question: str = "",
     ) -> dict[str, Any]:
         """Store one result with the time from which it may ring.
 
         ``awaited``: the user asked for it, so unopened ones do not hold it back.
+        ``question`` is the id of the one it tells of.
         """
         last = self._results[-1]["id"] if self._results else "r0"
         result = {
@@ -52,6 +54,7 @@ class Results:
             "files": files or [],
             "ring_at": self._ring_at(now, settings, awaited),
             "opened": None,
+            **({"question": question} if question else {}),
         }
         self._results = [*self._results, result][-KEPT:]
         self._save()

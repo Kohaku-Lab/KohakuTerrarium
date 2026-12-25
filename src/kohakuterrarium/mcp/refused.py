@@ -6,15 +6,17 @@ from kohakuterrarium.errors import (
     MCPConnectionError,
     MCPTimeoutError,
 )
+from kohakuterrarium.launcher.outside.told import way_of
 from kohakuterrarium.utils.deferred import deferred_module
-from kohakuterrarium.utils.refusal import Refusal
+from kohakuterrarium.utils.outside.refused import refusal_by
+from kohakuterrarium.utils.refusal import MCP, Refusal
 
 httpx = deferred_module("httpx")
 
 
 def refusal_of_server(name: str, exc: BaseException) -> Refusal | None:
     """Why the server ``name`` could not be connected or asked; None when unknown."""
-    service = f"{name} (MCP)"
+    service = f"{name}{MCP}"
     cause = exc.__cause__
     if isinstance(exc, MCPConfigError) or not isinstance(exc, MCPConnectionError):
         return None
@@ -31,6 +33,8 @@ def refusal_of_server(name: str, exc: BaseException) -> Refusal | None:
         return Refusal("away", service)
     if status is not None and status >= 400:
         return Refusal("no_server", service)
+    if way := way_of(cause):
+        return refusal_by(way, service)
     if isinstance(exc, MCPTimeoutError) and not exc.url:
         return Refusal("starting", service)
     if isinstance(exc, MCPTimeoutError) or isinstance(

@@ -83,6 +83,7 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "kohakuterrarium.studio.manage.afar.there": (
         (
             "manage.answer",
+            "manage.changed",
             "manage.graphs",
             "manage.heard",
             "manage.letter",
@@ -211,6 +212,10 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
             "computer.set_up",
             "computer.settings",
         ),
+        (),
+    ),
+    "kohakuterrarium.studio.node.media": (
+        ("media.remove", "media.set_up", "media.settings"),
         (),
     ),
     "kohakuterrarium.studio.node.package_code": (("package.call",), ()),

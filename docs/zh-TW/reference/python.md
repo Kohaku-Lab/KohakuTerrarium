@@ -196,7 +196,7 @@ except kt.errors.KTError as e:
 其他執行期控制：
 
 - `agent.post_event(event) -> asyncio.Future | None`：立刻把一個 `TriggerEvent` 排進佇列，可從 agent 事件迴圈中的任何 task 呼叫。取用該事件的一輪結束時，future 隨之完成；agent 不再接受事件時為 `None`。
-- `agent.waiting_events -> list[dict]`：正在等待執行中（或已暫停）agent 的事件，由舊到新：`id`、`kind`、`from`、`channel`、`preview`、`editable`。
+- `agent.waiting_events -> list[dict]`：正在等待執行中（或已暫停）agent 的事件，由舊到新：`id`、`kind`、`from`、`channel`、`preview`、`editable`；帶檔案的使用者訊息還有 `files`（檔名）和 `text`（文字）。
 - `await agent.inject_input(content, source="programmatic", pending_id=None) -> bool`：推入輸入但不消費輸出。由執行中的輪次一併帶走、沒有自己的輪次時為 `False`。
 - `agent.edit_pending(pending_id, content) -> bool` / `agent.cancel_pending(pending_id) -> bool`：修改或丟棄還在等待的訊息。
 - `await agent.regenerate_last_response(...)`、`await agent.edit_and_rerun(message_idx, new_content, ...) -> bool`、`await agent.rewind_to(message_idx)`、`await agent.select_branch(turn_index=None, branch_id=None) -> int`：在新分支上重新回答、改一則訊息再重跑、丟掉之後的內容、從記錄過的分支繼續。agent 忙碌時會拋出 `HistoryMutationConflictError`。
@@ -407,11 +407,11 @@ async with await kt.Agent.build("@kt-biome/creatures/general", io="headless") as
 
 配方與恢復進引擎：
 
-- `await engine.apply_recipe(recipe, *, graph=None, pwd=None, llm=None, strict=True, start=True, session=None, creature_builder=None, created_ids=None, io="config", on_applied=None) -> GraphTopology`：
+- `await engine.apply_recipe(recipe, *, graph=None, pwd=None, llm=None, strict=True, start=True, session=None, session_name="", creature_builder=None, created_ids=None, io="config", on_applied=None) -> GraphTopology`：
   `io` 取 `"config"` (每隻生物宣告的輸入都會執行，讀終端機的除外)、
   `"none"`、`"hosted"` 或 `"headless"`，意義同 `add_creature`。
   `session` 遵循 `add_creature` 的契約，但會替整張圖建立一個
-  生態瓶型的 store。
+  生態瓶型的 store；`session_name` 不為空時，它從第一筆紀錄起就叫這個名字。
 - `await engine.adopt_session(store, *, pwd=None, workspace_overrides=None, llm=None, io="none", missing_images="warn", image_repair_confirmation=None, graph_id=None, closed_members=()) -> str`：
   把已儲存的工作階段恢復進這個執行中的引擎；回傳 `graph_id`。儲存的 id 只要
   沒被執行中的生物或圖占用就會保留，見[恢復後的 id](../guides/sessions.md#恢復後的-id)。

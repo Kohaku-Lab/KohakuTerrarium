@@ -105,9 +105,10 @@ class GemsPlugin(BasePlugin):
     async def post_tool_execute(self, result: Any, **kwargs: Any) -> None:
         """What a Gem asks reaches its user the way its results do."""
         name = current_tool_name(str(kwargs.get("tool_name") or ""))
-        question = (getattr(result, "metadata", None) or {}).get("question")
+        told = getattr(result, "metadata", None) or {}
+        question = told.get("question")
         if name == "ask" and question and (desk := self.desk()) is not None:
-            desk.ask(question)
+            desk.ask(question, told["question_version"])
 
     def doc_topics(self, context: PluginContext | None) -> list[str]:
         return [*TOPICS, WAYS] if self.desk(context) is not None else []

@@ -213,7 +213,7 @@ class Hand:
         until = asyncio.get_running_loop().time() + seconds
         while before is not None and self._shape() == shape:
             now = await self._driver.picture(window.process, window.id)
-            if now is None or effect.written(before, now):
+            if now is None or effect.seen(step, before, now):
                 return None
             if asyncio.get_running_loop().time() > until:
                 return {"text": f"{effect.unseen(step)['text']}. {DEAF_IN_BACKGROUND}"}

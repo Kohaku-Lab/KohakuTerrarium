@@ -9,7 +9,8 @@ The list is docked at the input with a section column:
     providers  their keys and sign-ins: enter lists what can be done; "+ add a provider"
     your models  presets: default, edit, delete; "+ add a model"
     mcp        MCP servers: edit, delete; "+ add an MCP server"
-    KT itself  setup, the process of the creatures, log files, the rest on the page
+    KT itself  setup, the process of the creatures, what opens sounds and videos, log files, the
+                rest on the page
 
 Everything persists through the same functions as ``kt config`` and the web settings page
 (``config_edit.py`` holds the editors, ``sign_in.py`` asks for credentials, ``kept.py``
@@ -32,11 +33,13 @@ from kohakuterrarium.builtins.ktui.config_edit import (
     mcp_rows,
     model_rows,
 )
+from kohakuterrarium.builtins.ktui.converter import used_words
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.frame.look import CHOICES, paint
 from kohakuterrarium.builtins.ktui.kept import (
     ASKING,
     LOGS,
+    MEDIA,
     PICTURES,
     PROCESS,
     SPAWNING,
@@ -257,6 +260,9 @@ class Settings:
             separate = told["process"] == SEPARATE
             label = say("Creatures in a process of their own")
             items.append(_switch(label, "process", separate, hint))
+        if told := kept.now(MEDIA):
+            opens = say("Sounds and videos of every kind")
+            items.append(_item(opens, used_words(told), "converter:"))
         if told := kept.now(LOGS):
             items.append(_item(say("Log files"), _kept(told["keep_days"]), "logs:"))
         there = say("accounts, other devices and machines, screens, drives, updates")
@@ -354,6 +360,8 @@ class Settings:
                 await self.set_pictures()
             case "logs":
                 await self.set_logs()
+            case "converter":
+                await shell.converter.settle()
             case "setup":
                 await shell.setup.open()
             case "page":

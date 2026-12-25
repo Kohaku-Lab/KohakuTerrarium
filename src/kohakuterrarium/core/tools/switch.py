@@ -4,6 +4,7 @@ from typing import Any
 
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.modules.tool.origin import BUILTIN_ORIGIN, ToolOrigin
+from kohakuterrarium.packages.resolve import described_by
 
 FRAMEWORK_TOOL_EFFECTS: dict[str, str] = {
     "info": "the agent can no longer read tool and skill documentation",
@@ -76,10 +77,20 @@ def subagent_inventory(agent: Any) -> list[dict[str, Any]]:
             "options": {},
             "enabled": agent.is_tool_enabled(name),
             "origin": registry.get_subagent_origin(name).to_dict(),
+            "description_i18n": _translated(
+                "subagents", name, registry.get_subagent_origin(name).to_dict()
+            ),
             "priority": None,
         }
         for name in sorted(registry.list_subagents())
     ]
+
+
+def _translated(kind: str, name: str, origin: dict[str, str]) -> dict[str, str]:
+    """What the package it comes from says of it in other languages."""
+    if origin["kind"] != "package":
+        return {}
+    return described_by(kind, name, origin["name"])
 
 
 def framework_tool_warning(name: str) -> str:
@@ -109,13 +120,15 @@ def agent_tool_inventory(agent: Any) -> list[dict[str, Any]]:
             schema = schema_fn() if callable(schema_fn) else {}
         except Exception:
             schema = {}
+        state = tool_switch_state(agent, name)
         out.append(
             {
                 "name": name,
                 "description": getattr(tool, "description", "") or "",
+                "description_i18n": _translated("tools", name, state["origin"]),
                 "option_schema": schema or {},
                 "values": helper.get(name) if helper and schema else {},
-                **tool_switch_state(agent, name),
+                **state,
             }
         )
     out.sort(key=lambda entry: entry["name"])

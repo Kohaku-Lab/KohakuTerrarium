@@ -18,6 +18,7 @@ from kohakuterrarium.studio.sessions.lifecycle import start_creature
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
 from kohakuterrarium.utils.file.lock import FileLock
 from tests.helpers.session_formats import store_whole
+from tests.helpers.slow_opening import being_opened
 
 
 async def _saved_creature_session(tmp_path, creature_dir, name="alpha"):
@@ -63,6 +64,19 @@ async def test_restores_a_row_left_by_an_earlier_boot(
         assert await restore_live_sessions(lambda d: service) == []
     finally:
         await engine.shutdown()
+
+
+async def test_a_session_that_a_list_is_just_reading_comes_back_too(
+    tmp_path, scripted, creature_dir, monkeypatch
+):
+    path = await _saved_creature_session(tmp_path, creature_dir)
+    monkeypatch.setattr(rs, "BOOT_ID", "next")
+    row = live_sessions().get(path)
+    async with Terrarium(session_dir=str(tmp_path / "sessions")) as engine:
+        async with being_opened(path, monkeypatch, until_refused=True):
+            told = await restore_row(LocalTerrariumService(engine), row)
+        assert (told["status"], told.get("error")) == ("restored", None)
+        assert [c.name for c in engine.list_creatures()] == ["alpha"]
 
 
 async def test_failures_missing_files_and_unhosted_rows(tmp_path, monkeypatch):

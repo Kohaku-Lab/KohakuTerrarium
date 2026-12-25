@@ -11,8 +11,17 @@ from kohakuterrarium.modules.output.event import OutputEvent
 # Every version is a widget of its own; its id is the question's and a number.
 _VERSION_ID = re.compile(r"(q_[0-9a-f]{6})-(\d+)")
 _ADDRESS = re.compile(r'\[answer to q_[0-9a-f]{6} "[^\n]*?"(?: from [^\n\]]*)?\] ')
-_RUNS = ". The calls you listed run without asking again."
-_RUN_THEM = ". Now run the commands you listed, just as they stand on the card."
+# What follows a pressed yes to a card with calls: alone, and with words or remarks.
+_RUNS = (
+    ". The calls you listed run without asking again.",
+    ", with what is said below. Do that first; then the calls you listed run without "
+    "asking again.",
+)
+_RUN_THEM = (
+    ". Now run the commands you listed, just as they stand on the card.",
+    ", with what is said below. Do that first; then run the commands you listed.",
+)
+_ORDERS = (*_RUNS, *_RUN_THEM)
 YES = "yes"
 NO = "no"
 SUBMIT = "submit"
@@ -133,10 +142,14 @@ def named(widget_id: str, spec: dict[str, Any]) -> str:
     return f'{question[0] if question else widget_id} "{spec.get("title") or ""}"'
 
 
-def may_answer_hint(asked: str, closes_with: str) -> str:
-    """Tells beside words of the user which open question, :func:`named`, they may answer."""
-    how = closes_with.format(id=asked.partition(" ")[0])
-    return f"[Your question {asked} is open. If this answers it, {how}]"
+def may_answer_hint(asked: list[str], closes_with: str) -> str:
+    """Tells beside words of the user which open questions, :func:`named`, they may answer."""
+    if len(asked) == 1:
+        how = closes_with.format(id=asked[0].partition(" ")[0])
+        return f"[Your question {asked[0]} is open. If this answers it, {how}]"
+    names = "\n".join(f"- {one}" for one in asked)
+    how = closes_with.format(id="<its id>")
+    return f"[These questions of yours are open. For each one this answers, {how}\n{names}]"
 
 
 def answer_message(
@@ -144,10 +157,17 @@ def answer_message(
 ) -> str:
     """The message that brings an answer nobody waits for any more."""
     head = f"[answer to {named(widget_id, spec)}{f' from {by}' if by else ''}]"
-    if answer.kind == YES and answer.pressed and spec.get("then"):
-        words = answer_words(answer).removeprefix(YES)
-        return f"{head} yes{_RUN_THEM if spec.get('outside') else _RUNS}{words}"
-    return f"{head} {answer_words(answer)}"
+    return f"{head} {told(spec, answer)}"
+
+
+def told(spec: dict[str, Any], answer: Answer) -> str:
+    """The answer with what a pressed yes does to the calls of ``spec``."""
+    words = answer_words(answer)
+    if not (answer.kind == YES and answer.pressed and spec.get("then")):
+        return words
+    more = words.removeprefix(YES)
+    orders = _RUN_THEM if spec.get("outside") else _RUNS
+    return f"{YES}{orders[bool(more)]}{more}"
 
 
 def _plain(sentence: str, **values: Any) -> str:
@@ -193,7 +213,13 @@ def without_address(text: str) -> str:
     """The words of an answer message as a list shows them; other text unchanged."""
     if (found := _ADDRESS.match(text)) is None:
         return text
-    return text[found.end() :].replace(_RUNS, "", 1).replace(_RUN_THEM, "", 1)
+    return without_orders(text[found.end() :])
+
+
+def without_orders(said: str) -> str:
+    """An answer without what tells the creature to run its calls."""
+    order = next((one for one in _ORDERS if said.startswith(f"{YES}{one}")), "")
+    return said.replace(order, "", 1)
 
 
 def in_full(spec: dict[str, Any], say: Callable[..., str] = _plain) -> str:
@@ -245,7 +271,6 @@ __all__ = [
     "YES",
     "Answer",
     "answer_message",
-    "answer_words",
     "as_card",
     "as_text",
     "in_full",
@@ -259,6 +284,8 @@ __all__ = [
     "read_answer",
     "split_version_id",
     "takes_yes",
+    "told",
     "version_id",
     "without_address",
+    "without_orders",
 ]

@@ -1,7 +1,7 @@
 """Manage LLM backends, profiles, model defaults, and native-tool metadata."""
 
 import asyncio
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -95,6 +95,11 @@ class ProfileRequest(BaseModel):
     background: bool | None = Field(
         default=None,
         description="A small model for work beside a creature; null keeps what is saved.",
+    )
+    takes: list[Literal["image", "audio", "video"]] | None = Field(
+        default=None,
+        description="What the model takes beside text; null: KT finds out. Left out, it "
+        "keeps what is saved.",
     )
 
 
@@ -249,7 +254,7 @@ async def create_profile(req: ProfileRequest):
             variation_groups=req.variation_groups or {},
             context_aliases=req.context_aliases,
             background=req.background,
-            **req.model_dump(include={"api_dialect"}, exclude_unset=True),
+            **req.model_dump(include={"api_dialect", "takes"}, exclude_unset=True),
         )
     except PresetAlreadyExists as exc:
         raise HTTPException(409, str(exc)) from exc

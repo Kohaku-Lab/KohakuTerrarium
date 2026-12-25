@@ -13,6 +13,7 @@ import pytest
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.llm.profiles.resolve import save_backend, save_profile
 from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset
+from kohakuterrarium.llm.senses import senses_of
 from kohakuterrarium.session.file_note import (
     CALLS_AS_TEXT,
     FILE_NOTE,
@@ -130,6 +131,9 @@ async def test_a_creature_works_within_the_context_of(
             store = host.agent.session_store
             saved, name = store.path, host.agent.config.name
             events = store.get_events(name)
+            senses = senses_of(host.agent.llm)
+            hears = kind == "llamacpp" and tells
+            assert (senses.pictures, senses.sound) == (not hears, hears)
             notes = {e["kind"]: e for e in events if e["type"] == FILE_NOTE}
             # What the displays measure the conversation against.
             told = [e for e in events if e["type"] == "activity:session_info"]

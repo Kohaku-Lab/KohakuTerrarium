@@ -80,9 +80,6 @@ def _write_configs(root: Path) -> None:
     (root / "work" / "notes.txt").write_text("remember", encoding="utf-8")
 
 
-_ID = r"(?<![0-9a-z])[0-9a-f]{8,}(?![0-9a-z])"
-
-
 class _Script:
     """Asks the node and keeps each answer, or the kind and text of the error."""
 
@@ -115,8 +112,7 @@ class _Script:
 
     def _plain(self, answer) -> str:
         """The answer without what differs between any two runs: ids, times, folders."""
-        answer = self._in_order(answer)
-        text = json.dumps(answer, sort_keys=True, default=str, ensure_ascii=False)
+        text = json.dumps(_in_order(answer), default=str, ensure_ascii=False)
         spellings = (str(self.root), file_key(self.root), self.root.as_posix())
         for spelling in spellings:
             text = text.replace(json.dumps(spelling)[1:-1], "<root>")
@@ -127,17 +123,21 @@ class _Script:
         text = re.sub(r"\b\d{9,}\.\d+\b|\b\d+\.\d+(e-\d+)?\b", "<number>", text)
         text = re.sub(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", "<id>", text)
         text = re.sub(r'"[\w-]{60,}=*"', '"<cursor>"', text)
-        return re.sub(_ID, "<id>", text)
+        return re.sub(r"(?<![0-9a-z])[0-9a-f]{8,}(?![0-9a-z])", "<id>", text)
 
-    def _in_order(self, answer):
-        """``answer`` with what is listed by ids listed by what is said of them."""
-        if isinstance(answer, list):
-            return [self._in_order(one) for one in answer]
-        if not isinstance(answer, dict):
-            return answer
-        if any(re.search(_ID, str(key)) for key in answer):
-            return sorted(self._plain({"id": key, "of": answer[key]}) for key in answer)
-        return {key: self._in_order(value) for key, value in answer.items()}
+
+def _in_order(answer):
+    """``answer`` with its keys sorted, those that hold a random id by what they name."""
+    if isinstance(answer, (list, tuple)):
+        return [_in_order(one) for one in answer]
+    if not isinstance(answer, dict):
+        return answer
+
+    def place(entry):
+        key = re.sub(r"[0-9a-f]{8,}", "", str(entry[0]))
+        return key, json.dumps(entry[1], default=str) if key != str(entry[0]) else ""
+
+    return dict(sorted(((k, _in_order(v)) for k, v in answer.items()), key=place))
 
 
 async def _live_a_session(script: _Script, engine: Terrarium) -> None:

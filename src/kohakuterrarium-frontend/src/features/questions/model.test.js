@@ -51,6 +51,15 @@ describe("the message that brings an answer", () => {
       '[answer to q_1a2b3c "Merge?"] yes. Now run the commands you listed, just as they stand on the card.',
       "question.saidYes",
     ],
+    [
+      '[answer to q_1a2b3c "Merge?"] yes, with what is said below. Do that first; then run the commands you listed.\n- a.png: out\n- b.png: out',
+      "question.saidYes\n- a.png: out\n- b.png: out",
+    ],
+    ['[answer to q_1a2b3c "Merge?"] - a.png: darker', "a.png: darker"],
+    [
+      '[answer to q_1a2b3c "Merge?"] - a.png: darker\n- b.png: out',
+      "\n- a.png: darker\n- b.png: out",
+    ],
     ['[answer to q_1a2b3c "Merge?"] no, or not now\nlater', "question.saidNo · later"],
     ['[answer to q_1a2b3c "Merge?"] picked "Serif, bold"\nsmall', "Serif, bold · small"],
     ['[answer to q_1a2b3c "Merge?"] yesterday was better', "yesterday was better"],

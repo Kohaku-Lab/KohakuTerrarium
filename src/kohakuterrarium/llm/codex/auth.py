@@ -22,6 +22,7 @@ from kohakuterrarium.utils.config_dir import config_dir, to_run
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.file.private import restrict_to_owner, write_private_text
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.outside.clients import async_client, client
 
 httpx = deferred_module("httpx")
 
@@ -246,7 +247,7 @@ async def refresh_tokens(tokens: CodexTokens) -> CodexTokens:
 
 async def _refresh_own(tokens: CodexTokens) -> CodexTokens:
     """Renew the login that KT keeps in its own file."""
-    async with httpx.AsyncClient(timeout=30) as client:
+    async with async_client(timeout=30) as client:
         resp = await client.post(
             TOKEN_URL,
             data={
@@ -353,15 +354,15 @@ def _exchange_cli_login(current: CodexTokens, path: Path) -> CodexTokens:
     """Spend the refresh token of ``current`` and write the new login back."""
     url, client_id = cli_login.token_endpoint(path, TOKEN_URL, CLIENT_ID)
     try:
-        response = httpx.post(
-            url,
-            data={
-                "client_id": client_id,
-                "grant_type": "refresh_token",
-                "refresh_token": current.refresh_token,
-            },
-            timeout=30,
-        )
+        with client(timeout=30) as asking:
+            response = asking.post(
+                url,
+                data={
+                    "client_id": client_id,
+                    "grant_type": "refresh_token",
+                    "refresh_token": current.refresh_token,
+                },
+            )
         response.raise_for_status()
         data = response.json()
     except httpx.HTTPStatusError as exc:

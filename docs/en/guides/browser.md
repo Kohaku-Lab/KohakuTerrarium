@@ -290,7 +290,9 @@ batches, read the result.**
    (a filter that removed most rows, a page that is mostly new), the
    result shows the whole page instead. A batch that lands on a new page, or
    opens a tab, shows that page's text the way `browser_navigate` does. Check
-   it for the outcome you wanted before reporting success.
+   it for the outcome you wanted before reporting success. A `type` or `press` of which
+   the page has shown nothing yet, not in its text, not in a field and not in a picture
+   such as a game, says so in its status. It counts as done, as a page may answer later.
 5. **Long and lazy pages.** To reach the end of a long or lazily loaded page,
    `scroll` with a large `dy` (or `press` `End`), `wait` for the new items,
    and repeat until the result says `No change in the page snapshot.` A page

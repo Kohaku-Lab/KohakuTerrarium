@@ -37,8 +37,10 @@ class ModuleWords:
 
     @property
     def about(self) -> str:
-        own = str(self._module.get("description") or "")
-        return (self._find(self._name) or own) if self._known else own
+        if self._known:
+            return self._find(self._name)
+        said = self._module.get("description_i18n") or {}
+        return said.get(self._language) or str(self._module.get("description") or "")
 
     def option(self, key: str, part: str) -> str | None:
         """The ``label`` or ``doc`` of an option; None: only the module itself says it."""
@@ -57,4 +59,10 @@ class ModuleWords:
         return _words(self._language).get(key) or _words(ENGLISH).get(key)
 
 
-__all__ = ["ModuleWords"]
+def editor_kind(spec: dict[str, Any]) -> str:
+    """What a form edits an option as: its type, or ``dict`` for a list of such."""
+    kind = str(spec.get("type", "string"))
+    return "dict" if kind == "list" and spec.get("item_type") == "dict" else kind
+
+
+__all__ = ["ModuleWords", "editor_kind"]

@@ -10,9 +10,7 @@ one short typed error naming the server, its URL and a hint.
 """
 
 import asyncio
-import os
 import ssl
-import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 from http import HTTPStatus
@@ -21,13 +19,6 @@ from urllib.parse import urlsplit, urlunsplit
 
 import httpx
 
-truststore = None
-if sys.platform == "darwin":
-    try:
-        import truststore
-    except ImportError:
-        pass
-
 from kohakuterrarium import mcp
 from kohakuterrarium.errors import (
     MCPCommandNotFoundError,
@@ -35,6 +26,7 @@ from kohakuterrarium.errors import (
     MCPError,
     MCPTimeoutError,
 )
+from kohakuterrarium.utils.outside.clients import with_transport
 
 SDK_DEFAULT_TIMEOUT = httpx.Timeout(30.0, read=300.0)
 
@@ -153,14 +145,6 @@ class HandshakeObserver:
     ) -> httpx.AsyncClient:
         """``httpx_client_factory`` for the SDK's ``sse_client`` / ``streamablehttp_client``."""
         kwargs: dict[str, Any] = {"timeout": timeout or SDK_DEFAULT_TIMEOUT}
-        # Use Keychain only for MCP, respecting explicit HTTPX CA overrides.
-        if (
-            sys.platform == "darwin"
-            and truststore is not None
-            and not os.getenv("SSL_CERT_FILE")
-            and not os.getenv("SSL_CERT_DIR")
-        ):
-            kwargs["verify"] = truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
         if headers is not None:
             kwargs["headers"] = headers
         if auth is not None:
@@ -182,7 +166,7 @@ class ObservingClient(httpx.AsyncClient):
     """``httpx.AsyncClient`` that reports every request's outcome to an observer."""
 
     def __init__(self, observer: HandshakeObserver, **kwargs: Any) -> None:
-        super().__init__(**kwargs)
+        super().__init__(**with_transport(httpx, kwargs))
         self._observer = observer
 
     async def send(self, request: httpx.Request, **kwargs: Any) -> httpx.Response:

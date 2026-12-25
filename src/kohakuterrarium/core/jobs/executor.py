@@ -14,6 +14,7 @@ from kohakuterrarium.core.tools.execution_context import (
     ExecutorContextMixin,
 )
 from kohakuterrarium.core.conversation.text_size import closer_tokens
+from kohakuterrarium.core.given.own import names_a_copy, on_own_copies
 from kohakuterrarium.core.jobs.call_order import CallOrder, OrderedCall
 from kohakuterrarium.core.events import TriggerEvent
 from kohakuterrarium.core.jobs.durable import commit_records
@@ -30,6 +31,7 @@ from kohakuterrarium.core.jobs.job import (
 )
 from kohakuterrarium.core.jobs.label import call_subject
 from kohakuterrarium.core.jobs.output import output_so_far
+from kohakuterrarium.core.memory.store import notes_of
 from kohakuterrarium.core.tools.gate import tool_turned_off_message
 from kohakuterrarium.core.tools.whole_output import shown_file
 from kohakuterrarium.core.tools.output import (
@@ -379,6 +381,12 @@ class Executor(ExecutorContextMixin):
             )
             context.report_process = partial(self._processes.__setitem__, job_id)
 
+            store = getattr(context.agent, "session_store", None)
+            if store is not None and names_a_copy(args):
+                args = await store.run(
+                    on_own_copies, args, tool, store, context.path_guard
+                )
+
             # Call-site wrapping keeps shared tool instances free of agent-specific
             # plugin state.
             exec_fn = self._wrap_tool_execute(
@@ -386,7 +394,6 @@ class Executor(ExecutorContextMixin):
             )
 
             # Session images a tool reads are in the folder of the agent's own session.
-            store = getattr(context.agent, "session_store", None)
             with (
                 store_media_scope(store),
                 under(self.limits),
@@ -499,6 +506,10 @@ class Executor(ExecutorContextMixin):
             result.job_id, state=state, error=result.error, **stats
         )
         self.job_store.store_result(result)
+        # A call that failed in part has changed its file as well.
+        change, notes = result.metadata.get("change"), notes_of(self._agent)
+        if change and notes is not None:
+            notes.file_changed(change["path"])
         if not is_direct and self._on_complete:
             self._on_complete(ending_of(result.job_id, result).event())
         return result

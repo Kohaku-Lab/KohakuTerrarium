@@ -79,6 +79,9 @@ computer by itself. For another computer enter its address there, such as `http:
 - **Tools.** When the server takes no tools for a model, KT has it write its calls as text, which works
   less well, and the chat says so. llama.cpp: `--jinja`. vLLM: `--enable-auto-tool-choice`
   with the `--tool-call-parser` of the model. Ollama: a model marked with *tools*.
+- **Pictures, sound, video.** llama.cpp says what the model takes. For the others choose it under
+  Settings → **Models** → the model → **All settings** → **Takes beside text**; see
+  [Sound and video](giving-files.md#sound-and-video).
 - **Loading.** While the server still loads the model, the creature waits and the chat says so. It also
   waits up to an hour for the first word of an answer.
 

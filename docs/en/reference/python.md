@@ -216,7 +216,7 @@ Runtime extension (the model knows of each from its next request on):
 Other runtime controls:
 
 - `agent.post_event(event) -> asyncio.Future | None`: queue a `TriggerEvent` at once, from any task of the agent's loop. The future ends with the turn that took the event; `None` when the agent takes no more events.
-- `agent.waiting_events -> list[dict]`: what waits for the running (or paused) agent, oldest first: `id`, `kind`, `from`, `channel`, `preview`, `editable`.
+- `agent.waiting_events -> list[dict]`: what waits for the running (or paused) agent, oldest first: `id`, `kind`, `from`, `channel`, `preview`, `editable`; of a user message with files also `files` (their names) and `text` (its words).
 - `await agent.inject_input(content, source="programmatic", pending_id=None) -> bool`: push input without consuming output. `False` when the running turn takes it along instead of a turn of its own.
 - `agent.edit_pending(pending_id, content) -> bool` / `agent.cancel_pending(pending_id) -> bool`: change or drop a message that still waits.
 - `await agent.regenerate_last_response(...)`, `await agent.edit_and_rerun(message_idx, new_content, ...) -> bool`, `await agent.rewind_to(message_idx)`, `await agent.select_branch(turn_index=None, branch_id=None) -> int`: answer again on a new branch, change a message and rerun, drop what came after, go on from a recorded branch. They raise `HistoryMutationConflictError` while the agent is busy.
@@ -463,11 +463,12 @@ listener receives every send):
 
 Recipes and resume-into:
 
-- `await engine.apply_recipe(recipe, *, graph=None, pwd=None, llm=None, strict=True, start=True, session=None, creature_builder=None, created_ids=None, io="config", on_applied=None) -> GraphTopology`:
+- `await engine.apply_recipe(recipe, *, graph=None, pwd=None, llm=None, strict=True, start=True, session=None, session_name="", creature_builder=None, created_ids=None, io="config", on_applied=None) -> GraphTopology`:
   `io` is `"config"` (each creature's declared input runs, except one that
   reads the terminal), `"none"`, `"hosted"` or `"headless"`, as in `add_creature`.
   `session` follows the `add_creature` contract but mints one
-  terrarium-typed store for the whole graph.
+  terrarium-typed store for the whole graph, which a non-empty
+  `session_name` names from its first record on.
 - `await engine.adopt_session(store, *, pwd=None, workspace_overrides=None, llm=None, io="none", missing_images="warn", image_repair_confirmation=None, graph_id=None, closed_members=()) -> str`:
   resume a saved session into this running engine; returns the
   `graph_id`. Saved ids are kept unless a live creature or graph has them;
