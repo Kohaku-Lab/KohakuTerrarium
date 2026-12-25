@@ -13,10 +13,12 @@ from kohakutui.ui import Confirm, Picker
 import kohakuterrarium.builtins.ktui.frame.data as data
 from kohakuterrarium.builtins.ktui.absence import absence_of
 from kohakuterrarium.builtins.ktui.format import reason_line
-from kohakuterrarium.builtins.ktui.pages.graph import adding, growth
+from kohakuterrarium.builtins.ktui.kept import ATTENTION
+from kohakuterrarium.builtins.ktui.pages.graph import adding, attention, growth
 from kohakuterrarium.builtins.ktui.pages.graph.team import LISTEN, SEND, Team
 from kohakuterrarium.builtins.ktui.remote_errors import Unanswered
 from kohakuterrarium.builtins.ktui.words import reason_of, say
+from kohakuterrarium.core.config.attention import said_of
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.utils.logging import get_logger
 
@@ -191,7 +193,8 @@ class GraphEdit:
         await self.shell.engine.remove_channel(graph_id, name)
 
     async def edit_channel(self, name: str) -> None:
-        """What it is for, and whether every creature may add members to it."""
+        """What it is for, whether every creature may add members to it, and who reads a
+        message at once."""
         engine, graph = self.shell.engine, self._graph
         info = graph.channels[name]
         before = {
@@ -219,19 +222,57 @@ class GraphEdit:
                 ),
             },
         ]
-        values = await self.shell.forms.ask(say("Channel #{name}", name=name), fields)
-        changed = [k for k in before if values and values[k].strip() != before[k]]
-        if not changed:
+        rule = info.attention or {}
+        reading = attention.fields(rule, attention.general(self._told_attention()))
+        title = say("Channel #{name}", name=name)
+        values = await self.shell.forms.ask(title, [*fields, *reading])
+        if values is None:
+            return
+        changed = [k for k in before if values[k].strip() != before[k]]
+        read = attention.changed(reading, values)
+        if not changed and not read:
             return
 
-        async def put(to: dict[str, str]) -> None:
+        async def put(to: dict[str, str], how: dict[str, Any]) -> None:
             new: dict[str, Any] = {k: to[k].strip() for k in changed}
             if "closed" in new:
                 new["closed"] = new["closed"] == CLOSED
+            if how:
+                new["attention"] = how
             await engine.update_channel(graph.graph_id, name, **new)
 
-        await put(values)
-        self._made(say("#{name} is changed", name=name), lambda: put(before))
+        await put(values, read)
+        back = {field: rule.get(field) for field in read}
+        self._made(say("#{name} is changed", name=name), lambda: put(before, back))
+
+    def _told_attention(self) -> dict[str, Any]:
+        return self.shell.kept.now(ATTENTION)
+
+    async def edit_listener(self, cid: str, channel: str) -> None:
+        """When one creature reads this channel, where not as the others do."""
+        engine, graph = self.shell.engine, self._graph
+        block = graph.channels[channel].attention or {}
+        names = (cid, self.shell.entries[cid].view.name)
+        rule, name = said_of(block, names), names[1]
+        held = {k: v for k, v in block.items() if k != "members"}
+        above = {**attention.general(self._told_attention()), **held}
+        fields = attention.fields(rule, above)
+        title = say("{name} in #{channel}", name=name, channel=channel)
+        values = await self.shell.forms.ask(title, fields)
+        read = attention.changed(fields, values) if values else {}
+        if not read:
+            return
+
+        async def put(how: dict[str, Any]) -> None:
+            new = {"members": {cid: how}}
+            await engine.update_channel(graph.graph_id, channel, attention=new)
+
+        await put(read)
+        back = {field: rule.get(field) for field in read}
+        self._made(
+            say("{name} reads #{channel} otherwise", name=name, channel=channel),
+            lambda: put(back),
+        )
 
     async def remove_channel(self, name: str, members: str) -> None:
         """``members``: who is on it, for the question."""

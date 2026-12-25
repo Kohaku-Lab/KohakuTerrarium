@@ -727,8 +727,10 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
 
     @property
     def queued_count(self) -> int:
-        """Messages and events that wait for the creature."""
-        return len(self._queued) + len(self.waiting_elsewhere())
+        """Messages and events that wait for the creature's next turn; not those of a
+        channel which it reads later."""
+        elsewhere = [one for one in self.waiting_elsewhere() if not one.get("later")]
+        return len(self._queued) + len(elsewhere)
 
     # -- tools and sub-agents ---------------------------------------------
 

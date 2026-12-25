@@ -4,7 +4,7 @@ Opening the tab reads the end of what the session recorded of the channel, with 
 loads what is older, then follows ``CHANNEL_MESSAGE`` engine events for that channel. While
 the tab is shown, the composer sends to the channel as ``human`` (the web's channel view does
 the same). A message that was picked with ctrl+↑ has keys to answer it, to mark it as a
-decision and to copy it. What is new and what was decided the session knows (``room/``).
+decision and to copy it, and where some read it later, to have them read now. What is new and what was decided the session knows (``room/``).
 """
 
 import asyncio
@@ -24,6 +24,12 @@ from kohakuterrarium.builtins.ktui.room.lines import (
     day_line,
     day_of,
     new_line,
+)
+from kohakuterrarium.builtins.ktui.room.later import (
+    Readers,
+    later_line,
+    readers,
+    shown_under,
 )
 from kohakuterrarium.builtins.ktui.transcript import CATCH_UP_CELLS, Transcript
 from kohakuterrarium.builtins.ktui.view_inbound import answered_line
@@ -53,6 +59,7 @@ ACTIONS = [
     {"key": "d", "label": "decision", "value": "channel:decide"},
     {"key": "c", "label": "copy", "value": "channel:copy"},
 ]
+READ_NOW = {"key": "n", "label": "read it now", "value": "channel:now"}
 
 
 def _row(message: Any) -> dict[str, Any]:
@@ -163,6 +170,10 @@ class ChannelView:
         self.came_back = False
         # the message that was looked for last
         self._found = ""
+        # who reads a message later, under the messages where that is said, and inline in
+        # a row of its own
+        self._later: Readers = {}
+        self._later_row: Node | None = None
         # the message that the next one answers
         self.answering: dict[str, Any] | None = None
         self._before: str | None = None
@@ -430,6 +441,36 @@ class ChannelView:
         """Bring what stands under the last message up to date."""
         if self._rows and not self._reading.locked():
             self._come_and_go()
+            self._show_later()
+
+    def _show_later(self) -> None:
+        """Say under the messages who reads them later, and no longer who has."""
+        inline, before = self.shell.mode == "inline", self._later
+        waiting = readers(self.shell, self.name)
+        names = sorted({one for found in waiting.values() for one in found})
+        self._draw_later_row(names if inline and self.focused else [])
+        self._later = {} if inline else shown_under(self._rows, waiting)
+        if self._later == before:
+            return
+        with self.shell.app.batch():
+            for message_id in before.keys() | self._later.keys():
+                if self._later.get(message_id) != before.get(message_id):
+                    self._draw_again(message_id)
+
+    def _draw_later_row(self, names: list[str]) -> None:
+        line = f"  {later_line(names)} · {say('/now has them read it now')}"
+        if not names and self._later_row is not None:
+            self._later_row.remove()
+            self._later_row = None
+        elif names and self._later_row is None:
+            self._later_row = self.shell.app.live.add(Text(line, tone="faint"))
+        elif names:
+            self._later_row.update(value=line)
+
+    def _draw_again(self, message_id: str) -> None:
+        node, row = self._drawn.get(message_id, (None, None))
+        if node and (fresh := self.doc.replace(node, self._cell(row))):
+            self._draw(row, fresh)
 
     @property
     def on_screen(self) -> bool:
@@ -470,12 +511,15 @@ class ChannelView:
             said.insert(0, Text(line, tone="muted"))
         if self._settles(row):
             said.insert(0, Text(f"✓ {say('decision')}", tone="success"))
+        later = self._later.get(str(row.get("message_id") or ""))
+        if later:
+            said.append(Text(later_line(later), tone="faint"))
         return Cell(
             role="user" if mine else "assistant",
             title=(None if mine else " · ".join(filter(None, (called(row), when)))),
             children=said,
             tone="accent" if row.get("message_id") == self._found else None,
-            actions=named(ACTIONS),
+            actions=named([READ_NOW, *ACTIONS] if later else ACTIONS),
         )
 
     def decisions_changed(self, decided: set[str]) -> None:
@@ -486,10 +530,7 @@ class ChannelView:
                 if self._settles(row) == (message_id in decided):
                     continue
                 row["decided"] = message_id in decided
-                node, _ = self._drawn.get(message_id, (None, None))
-                fresh = node and self.doc.replace(node, self._cell(row))
-                if fresh:
-                    self._draw(row, fresh)
+                self._draw_again(message_id)
 
     def act(self, action: str, node_id: Any) -> None:
         """A key on the message ``node_id``."""
@@ -506,6 +547,8 @@ class ChannelView:
                 message_id = str(row["message_id"])
                 decided = not self._settles(row)
                 shell.spawn(shell.chrome.rooms.decide(self.name, message_id, decided))
+            case "now":
+                shell.spawn(shell.chrome.rooms.read_now(self.name))
             case "answer" if row:
                 self.answering = row
                 shell.composer.focus()
@@ -572,6 +615,8 @@ class ChannelView:
         """The channel's document is on screen from now on, or no longer."""
         self.focused = shown
         inline = self.shell.mode == "inline"
+        if not shown:
+            self._draw_later_row([])
         if shown:
             self.came_back = True
             self._new_id = self.shell.chrome.rooms.first_new(self.name)
@@ -604,4 +649,5 @@ class ChannelView:
         if self._task is not None:
             self._task.cancel()
             self._task = None
+        self._draw_later_row([])
         self.doc.remove()

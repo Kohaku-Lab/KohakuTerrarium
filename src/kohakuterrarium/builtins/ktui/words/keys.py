@@ -301,13 +301,6 @@ WORDS = {
         "이름이 선택된 크리처나 채널 제거",
         "die Kreatur oder den Kanal entfernen, auf deren Namen du stehst",
     ),
-    "change the channel, or how many the creature may spawn": (
-        "變更頻道，或生物能衍生的數量",
-        "更改频道，或生物能派生的数量",
-        "チャンネル、またはクリーチャーが生成できる数を変更",
-        "채널, 또는 크리처가 만들 수 있는 수 변경",
-        "den Kanal ändern oder wie viele die Kreatur erzeugen darf",
-    ),
     "a new channel": (
         "新的頻道",
         "新的频道",
@@ -737,5 +730,19 @@ WORDS = {
         "返信しない",
         "답장하지 않기",
         "nicht darauf antworten",
+    ),
+    "change the channel, when a creature reads it, or how many it may spawn": (
+        "變更頻道、生物何時讀它，或它能衍生的數量",
+        "更改频道、生物何时读它，或它能派生的数量",
+        "チャンネル、クリーチャーが読むタイミング、または生成できる数を変更",
+        "채널, 크리처가 읽는 때, 또는 만들 수 있는 수 변경",
+        "den Kanal ändern, wann eine Kreatur ihn liest oder wie viele sie erzeugen darf",
+    ),
+    "read it now": (
+        "現在就讀",
+        "现在就读",
+        "今すぐ読ませる",
+        "지금 읽게 하기",
+        "jetzt lesen lassen",
     ),
 }

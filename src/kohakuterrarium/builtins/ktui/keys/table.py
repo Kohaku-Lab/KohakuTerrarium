@@ -271,7 +271,7 @@ KEYS = (
     ),
     Key(
         "e",
-        "change the channel, or how many the creature may spawn",
+        "change the channel, when a creature reads it, or how many it may spawn",
         GRAPH,
         (("e", "graph_change"),),
         lambda s: _can("edit", "edit")(s) or _can("limits", "limits")(s),
