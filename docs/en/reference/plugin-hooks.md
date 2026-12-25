@@ -201,6 +201,8 @@ refresh.
 | `pre_tool_execute` | `async pre_tool_execute(args: dict, **kwargs) -> dict \| None` | Just before tool execution. | `None` keeps `args`; a new dict replaces them. May raise `PluginBlockError`. `kwargs` include `tool_name`, `job_id`. |
 | `post_tool_execute` | `async post_tool_execute(result: ToolResult, **kwargs) -> ToolResult \| None` | After a tool completes (including error results). | `None` keeps the result; a new `ToolResult` replaces it. `kwargs` include `tool_name`, `job_id`, `args`. |
 | `on_call_end` | `async on_call_end(call: CallEnd) -> StopTurn \| None` | A tool or sub-agent call is over, refused ones included; before the next request to the model. | `None` changes nothing. `StopTurn(reason)` ends the turn: the model is not asked again, the user reads `Stopped: <reason>`, and the agent waits for the next input. |
+| `on_request` | `async on_request() -> StopTurn \| None` | Before each request to the model, those of sub-agents too, and before a turn of an outside agent. | `None` lets it go. `StopTurn(reason)` ends the turn instead, also when the user wrote something new. |
+| `allow_more` | `allow_more() -> bool` | The user lets the creature go on beyond a limit that ended its turn. Offered when the `StopTurn` had `more` among its `parts`. | `True` when this plugin had such a limit and raised it; the creature then goes on. |
 
 `CallEnd` and `StopTurn` come from `kohakuterrarium.modules.plugin`. A `CallEnd`
 has `kind` (`"tool"` or `"subagent"`), `name`, `args`, `ran` (false when the call

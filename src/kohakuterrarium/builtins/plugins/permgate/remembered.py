@@ -11,6 +11,10 @@ from collections.abc import Iterable, MutableMapping
 from typing import Any
 
 from kohakuterrarium.modules.plugin.base import PluginContext
+from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.limits import limits_of
+
+_vouch_allowed = deferred("kohakuterrarium.session.own.allowed:vouch_allowed")
 
 _ALLOWED = "allowed"
 _DECIDED = "decided"
@@ -102,6 +106,9 @@ def _save(source: PluginContext | MutableMapping[str, Any], decided: Decisions) 
             source.set_session_state(key, value)
         else:
             source[f"plugin:permgate:{key}"] = value
+    if isinstance(source, PluginContext) and source.session_store is not None:
+        limited = limits_of(source.host_agent) is not None
+        _vouch_allowed(source.session_store, allowed, limited=limited)
 
 
 __all__ = [

@@ -72,6 +72,7 @@ _images = deferred_module("kohakuterrarium.session.resume.images")
 read_session_meta = deferred(
     "kohakuterrarium.session.readonly.metadata:read_session_meta"
 )
+guards_on_screen = deferred("kohakuterrarium.cli.approvals:guards_on_screen")
 resolve_drive_kwargs = deferred(
     "kohakuterrarium.studio.identity.drive_settings.settings:resolve_drive_kwargs"
 )
@@ -233,7 +234,12 @@ def resume_cli(
         check_picked_model(llm)
         with stopped.watched(signals=by_script):
             if not all_parts:
-                all_parts = ask_about_parts(path, resolved_pwd, asks=not by_script)
+                all_parts = ask_about_parts(
+                    path,
+                    resolved_pwd,
+                    asks=not by_script,
+                    guard_defaults=guards_on_screen(None if by_script else io_mode),
+                )
             run = _run(
                 path, resolved_pwd, llm, io_mode, missing_images, task, all_parts
             )
@@ -344,6 +350,7 @@ async def _run(
                     missing_images=missing_images or "error",
                     image_repair_confirmation=confirmation,
                     use_all_parts=all_parts,
+                    guard_defaults=guards_on_screen(None if task else io_mode),
                     **resolve_drive_kwargs(),
                 )
             break

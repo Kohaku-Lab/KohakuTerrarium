@@ -34,6 +34,11 @@ Concept primer: [history and compaction](../concepts/modules/history-and-compact
 | Do not save this one | | | `--no-session` |
 | Choose who writes the one-line summaries | Settings → **Behaviour** → **Advanced** → **Session summaries** | | |
 
+A branch is the team as it was at that moment. A creature you removed later is in it, with
+its conversation, channels and wiring; one that joined later is not. Without an event,
+`/fork` copies the team as it is now. A session from an older KT may not know enough of
+somebody who left: then the branch says who is missing.
+
 ## When a creature stops
 
 The end of its chat says which of these it is:
@@ -706,13 +711,22 @@ is copied or backed up here. The creature knows what it goes without and tells y
 task needs it. Until then the session works in a folder of its own, `work/` in the KT
 folder, unless you choose one when you open it.
 
+The same holds for what guards the creature, such as the sandbox and
+[asking before changes](asking-before-changes.md). A file that switches one of them off,
+gives it looser options or says that a tool is never asked about does not do so by itself:
+until you press the button, they stand as for a new creature with that config on your
+computer. The list says it in words, as **Switches the sandbox off**. Stricter options are
+used at once, and what you change yourself in such a session is yours.
+
 - ktui says it above the input: `/parts` shows the list and asks once.
 - `kt resume` lists it and asks once. Without a terminal, or with `--task`, it goes on
   without those parts and says so; `--all-parts` uses them.
 - In Python `Terrarium.resume(...)` warns with `LeftOutWarning`; `use_all_parts=True`
-  uses them.
+  uses them. `guard_defaults={"permgate": {"enabled": True}}` has the plugins that guard
+  a creature start as you say; without it they are as in the config.
 
-Your own sessions never ask. KT writes a seal for each such part that it ran, made with a
+Your own sessions never ask. KT writes a seal for each such part that it ran, and for each guard that
+you switched off or loosened, made with a
 key in the KT folder (`own_sessions.json`), so a file cannot say of itself that it is
 yours. The seals are good in a backup, in a copy given to another account of the same
 server, and on a new computer when the whole KT folder [moved there](back-up-and-move.md).

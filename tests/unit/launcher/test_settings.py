@@ -23,7 +23,7 @@ class TestLoadDefaults:
         assert s.pinned_version is None
         assert s.update.mode == "notify-on-launch"
         assert s.update.check_cache_hours == 24
-        assert s.update.keep_versions == 3
+        assert s.update.keep_versions == 1
         # File was written so a second read is identical.
         assert (cfg_home / "app-settings.json").is_file()
         assert _s.load() == s

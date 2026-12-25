@@ -5,6 +5,7 @@ const NOTICES = {
   [RESTARTED]: "chat.row.serverRestarted",
   creatures_crash: "chat.row.processEnded",
   service_back: "chat.row.answerBrokeOff",
+  more_allowed: "chat.row.moreAllowed",
   screen_returned: "chat.row.screenReturned",
 }
 

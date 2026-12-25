@@ -85,6 +85,7 @@ than 15 minutes.
 | `alt+v` | Attach the picture or files on the clipboard. `/attach <path>` attaches a file or a folder. An image dropped on the terminal, or its path pasted, is attached too. See [Give a creature files](giving-files.md). |
 | `ctrl+g` | Write the message in `$EDITOR`. |
 | `alt+t`, `alt+x` | While the service of a model does not answer: ask it now, or stop trying. |
+| `alt+m` | When a money limit ended the turn: go on with more. |
 | `alt+g` | Download what [opens every kind of sound and video](giving-files.md#sound-and-video), where the creature runs. |
 | `esc` | One step back: close, leave a page, clear the draft. |
 | `esc` `esc` | Stop what you see: the creature, the whole team of a channel, or your `!` command that runs last. |
@@ -100,6 +101,8 @@ The last line of the screen shows the keys that work where you are. `F1` lists a
 `ctrl+k` finds creatures, channels, running work, commands, models, plugins and settings by a few
 letters, also by other words for the same: *rubbish*, *cost* or *phone* lead somewhere. What only the web
 page has is listed with `↗` and opens there. `/` in an empty input lists the commands alone.
+A creature that left is there too: `enter` opens what it said, as on the Work page and in the cost of the
+Settings page.
 
 `ctrl+k` and the name of a setting, such as `Default model` or `Log files`, opens it in every layout, and `/settings` lists
 them. What the Settings page only shows (environment, cost, packages) is there in full screen.
@@ -140,7 +143,7 @@ title of the terminal counts everything. The Work page lists it under **needs yo
 sessions**. `F2` with nothing left to answer here, or `enter` on one there, goes on in that
 session with the question open. There `ctrl+k` and **Back to …** lead to the session you came from.
 A question about a creature that is being made in Studio stands there by the name of that creature, and `F2` asks it
-right here, a folder too; the rest of the making is on the page.
+right here, a folder too; the rest of the making is in `/studio`.
 
 After your answer the oldest question that a creature stands still for opens by itself, again on declining, and says which
 one it is, such as `2 of 3`. What you press in its first 0.3 seconds counts for nothing. A question

@@ -159,6 +159,9 @@ WORDS = {
     "Forked at event {event} → {path}\nResume with: kt resume {path}": (
         "Bei Ereignis {event} abgezweigt → {path}\nFortsetzen mit: kt resume {path}"
     ),
+    "Not in the fork: {names}. It says why.": (
+        "Nicht in der Abzweigung: {names}. Warum, steht in ihr."
+    ),
     # /btw, /channels, /jobs
     "Use --continue, --open, or --stop with a side conversation job ID": (
         "Nach --continue, --open oder --stop gehört die Aufgaben-ID eines Nebengesprächs"
@@ -618,6 +621,12 @@ WORDS = {
         "Pausiert: Der Nutzer hat die Runde unterbrochen"
     ),
     "the user": "dem Nutzer",
+    # /more, and the line of a turn that a money limit ended
+    "Go on beyond the money limit that ended the turn": "Weitermachen über die Geldgrenze hinaus, die die Runde beendet hat",
+    "The creature goes on.": "Die Kreatur macht weiter.",
+    "The money limit is not reached, so nothing was changed.": "Die Geldgrenze ist nicht erreicht, es wurde nichts geändert.",
+    "{command} goes on.": "{command} macht weiter.",
+    "Stopped": "Angehalten",
     # /persistent and /computer
     "Persistent mode is off.": "Der Dauermodus ist aus.",
     "Persistent mode is on (for {time}).": "Der Dauermodus ist an (seit {time}).",

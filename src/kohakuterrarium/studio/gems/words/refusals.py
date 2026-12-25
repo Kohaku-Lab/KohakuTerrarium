@@ -1,6 +1,13 @@
 """Why a command of ``kt gems`` was not carried out."""
 
 WORDS = {
+    "No KT server runs here. Start one with: kt serve start": (
+        "這裡沒有 KT 伺服器在執行。啟動它：kt serve start",
+        "这里没有 KT 服务器在运行。启动它：kt serve start",
+        "ここでは KT サーバーが動いていません。起動するには：kt serve start",
+        "여기서 실행 중인 KT 서버가 없습니다. 시작하려면: kt serve start",
+        "Hier läuft kein KT-Server. Starten mit: kt serve start",
+    ),
     "This Gems lives in another KT that is running now": (
         "這隻 Gems 在另一個正在執行的 KT 裡",
         "这只 Gems 在另一个正在运行的 KT 里",

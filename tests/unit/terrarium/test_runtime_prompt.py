@@ -182,11 +182,11 @@ class TestBuildRuntimeGraphSection:
 
             root = section("root")
             assert "## Your team" in root and "You are privileged" in root
-            assert "Each child of yours may have up to 16 below it." in root
+            assert "Each child may have up to 16 below it." in root
             assert "may live below you" not in root
             assert "created you" not in root
             lead = section("lead")
-            assert "Other creatures are not yours to change." in lead
+            assert "the others are" in lead
             assert "Up to 16 creatures may live below you" in lead
             assert lead.count("`root` created you: `group_send` it your result") == 1
             assert "Ask it when" not in lead

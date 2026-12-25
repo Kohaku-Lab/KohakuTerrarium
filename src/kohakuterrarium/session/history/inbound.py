@@ -12,6 +12,8 @@ SERVICE_BACK = "service_back"
 NOW_LISTED = "tool_listed"
 # The trigger whose notice tells that the user gave the creature its screen back.
 SCREEN_RETURNED = "screen_returned"
+# The trigger whose notice tells that the user lets it go on beyond a limit.
+MORE_ALLOWED = "more_allowed"
 # The source of an input that is this note, in sessions of earlier versions.
 _RESTART_SOURCE = "resume"
 

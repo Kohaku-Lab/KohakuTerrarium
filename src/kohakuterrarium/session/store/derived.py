@@ -28,8 +28,12 @@ class StoreDerivedMixin:
         name: str | None = None,
         pending_job_ids: set[str] | None = None,
         may_be_empty: bool = False,
+        moment: float | None = None,
     ) -> "SessionStore":
-        """Create an independent child session through ``at_event_id``."""
+        """Create an independent child session through ``at_event_id``.
+
+        It has the team of that place, or of ``moment``; infinity is the present one.
+        """
         return perform_fork(
             self,
             target_path,
@@ -38,6 +42,7 @@ class StoreDerivedMixin:
             name=name,
             pending_job_ids=pending_job_ids,
             may_be_empty=may_be_empty,
+            moment=moment,
         )
 
     def token_usage(

@@ -329,7 +329,7 @@ class KtuiShell(ShellInput):
         for cid in gone:
             entry = self.entries.pop(cid)
             left.append(entry.view)
-            self.gone.left(entry.view)
+            self.gone.left(entry.view, entry.agent.config.name)
             # its rows leave the shared live region with it
             entry.view.set_focused(False)
             entry.view.doc.remove()
@@ -647,6 +647,8 @@ class KtuiShell(ShellInput):
                 self.focused.agent.outage.try_now()
             case "outage_stop":
                 self.focused.agent.outage.stop_trying()
+            case "allow_more":
+                self.focused.agent.allow_more()
             case "get_converter":
                 self.spawn(self.converter.for_shown())
             case "unqueue":

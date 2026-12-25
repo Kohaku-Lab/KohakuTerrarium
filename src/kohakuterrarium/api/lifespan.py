@@ -2,6 +2,7 @@
 
 import asyncio
 import os
+import threading
 from collections.abc import Awaitable, Callable
 from contextlib import AsyncExitStack, asynccontextmanager
 from pathlib import Path
@@ -34,6 +35,7 @@ from kohakuterrarium.utils.startup_trace import mark as mark_startup
 
 keep_looking = deferred("kohakuterrarium.packages.installed.newer:keep_looking")
 bring_back = deferred("kohakuterrarium.packages.libraries.restore:bring_back")
+release_started = deferred("kohakuterrarium.launcher.keeping:release_started")
 
 logger = get_logger(__name__)
 
@@ -140,6 +142,10 @@ async def _start(app: FastAPI, parts: _Parts) -> None:
     for keeper in keepers.values():
         keeper.start(after=restore_task)
     await app.state.push.start()
+    # The server does not wait for the deletion of older releases, not at its end either.
+    threading.Thread(
+        target=release_started, name="kt-old-releases", daemon=True
+    ).start()
 
 
 async def _is_busy(app: FastAPI) -> bool:

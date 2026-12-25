@@ -72,3 +72,20 @@ def child_options(
     if configured.get("surface") in ("modal", "chat"):
         options["surface"] = configured["surface"]
     return options
+
+
+def asks_less(now: dict[str, Any], then: dict[str, Any]) -> bool:
+    """Whether some tool that ``now`` asks about would pass unasked with ``then``."""
+    ours, theirs = _Gate.of(now), _Gate.of(then)
+    unsure = theirs.allowed if theirs.everything else frozenset()
+    if ours.everything:
+        return (
+            not theirs.everything
+            or bool(unsure - ours.allowed)
+            or (theirs.skips_unchanging and not ours.skips_unchanging)
+            or bool(ours.named - theirs.named and theirs.skips_unchanging)
+        )
+    missing = ours.named - theirs.named
+    if not theirs.everything:
+        return bool(missing)
+    return bool(missing & unsure) or bool(missing and theirs.skips_unchanging)
