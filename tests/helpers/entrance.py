@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from kohakuterrarium.api.remote_access.entrance.address import Address
 from kohakuterrarium.api.remote_access.entrance.connections import Connections
 from kohakuterrarium.api.remote_access.entrance.gate import EntranceGate
-from kohakuterrarium.api.remote_access.pairing.desk import PairingDesk
+from kohakuterrarium.api.remote_access.pairing.desks import PairingDesks
 from kohakuterrarium.api.remote_access.pairing.devices import DeviceStore
 
 # The host a ``TestClient`` asks for.
@@ -18,10 +18,11 @@ class Entrance:
     """The parts of one entrance, open for pairing."""
 
     def __init__(self, app, folder: Path, address: Address = HERE) -> None:
-        self.desk = PairingDesk(lambda: None)
+        self.desks = PairingDesks(lambda: None)
+        self.desk = self.desks.main
         self.devices = DeviceStore(folder / "devices.json")
         self.connections = Connections(lambda: None)
-        self.gate = EntranceGate(app, self.desk, self.devices, self.connections)
+        self.gate = EntranceGate(app, self.desks, self.devices, self.connections)
         self.gate.address = address
         self.gate.pairing_open = True
 

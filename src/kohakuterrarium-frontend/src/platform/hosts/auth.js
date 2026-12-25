@@ -34,6 +34,7 @@ import { useHostsStore } from "@/platform/hosts/hosts"
 import http from "@/platform/api/client"
 import { hostHeaders } from "@/platform/api/hostHeaders"
 import { probeHost } from "@/platform/hosts/probe"
+import { forgetUnsentWork } from "@/platform/prefs/unsentWork"
 
 /** Default capabilities snapshot — used when no probe has run yet, or
  *  when the probe failed (e.g. host unreachable).  Conservative
@@ -114,6 +115,11 @@ export const useAuthStore = defineStore("auth", {
     /** ``open`` | ``invite_only`` | ``admin_only``. */
     registrationMode() {
       return this.capabilities.multi_user?.registration || "admin_only"
+    },
+
+    /** Whom to ask, in the words of an administrator, or ``""``. */
+    contact() {
+      return this.capabilities.contact || ""
     },
 
     /** ``"make"`` or ``"ask"`` while accounts are on and nobody manages them, else ``""``. */
@@ -355,7 +361,8 @@ export const useAuthStore = defineStore("auth", {
      *  server invalidates its session row (the cookie path), then
      *  clears the locally stored bearer + user record so subsequent
      *  requests go anonymous.  Errors are swallowed — local state
-     *  always clears. ``host`` logs out of another host than the active one. */
+     *  always clears. ``host`` logs out of another host than the active one.
+     *  After a logout of the active host the page has to be loaded again. */
     async logout(host = null) {
       const hosts = useHostsStore()
       const target = _addressed(host || hosts.loginHost)
@@ -374,7 +381,9 @@ export const useAuthStore = defineStore("auth", {
       }
       if (remote) hosts.clearUserSession(target.id)
       else this.sameOriginUser = null
-      if (target.id === hosts.activeHostId && this.multiUserMode === "required")
+      if (target.id !== hosts.activeHostId) return
+      forgetUnsentWork()
+      if (this.multiUserMode === "required")
         this.statusByHost = { ...this.statusByHost, [this._activeKey]: "login" }
     },
 

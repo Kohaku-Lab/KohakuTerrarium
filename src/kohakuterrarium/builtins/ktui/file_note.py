@@ -48,6 +48,9 @@ ALONE = (
     "{machine} went on by itself from {since} to {until}: {n} messages.",
 )
 
+NOT_OPENED = "The creature did not get to hear or see {names}: the computer it runs on has nothing that opens it."
+NOT_OPENED_BY = "The sub-agent {agent} did not get to hear or see {names}: the computer it runs on has nothing that opens it."
+
 LITTLE_ROOM = "{program} gives {model} only {room} tokens of context. KT leaves out what does not fit, so the creature knows less at a time. This gives it more: {setting}"
 LESS_ROOM = "{program} gives {model} only {room} of the {most} tokens of context it can have. KT leaves out what does not fit, so the creature knows less at a time. This gives it more: {setting}"
 AS_TEXT = "{model} takes no tool calls where it runs, so KT has it write them as text. That works less well than with a model that takes them."
@@ -80,6 +83,16 @@ def _little_room(note: Mapping[str, Any]) -> str:
     sizes = {"room": f"{note['room']:,}", "most": f"{note['most']:,}"}
     named = {key: note[key] for key in ("program", "model", "setting")}
     return say(LESS_ROOM if note["most"] else LITTLE_ROOM, **named, **sizes)
+
+
+def _not_opened(note: Mapping[str, Any]) -> Iterator[str]:
+    names = ", ".join(note["names"])
+    agent = note.get("subagent")
+    yield say(NOT_OPENED_BY if agent else NOT_OPENED, names=names, agent=agent)
+    if size := note.get("size_mb"):
+        yield say("alt+g downloads it ({size} MB).", size=size)
+    else:
+        yield say("WAV and MP3 are played, and everything where ffmpeg is on the PATH.")
 
 
 def _without_key(note: dict) -> str:
@@ -198,6 +211,8 @@ def file_note_line(note: Mapping[str, Any]) -> str:
             ]
         case "picture_left_out":
             said = [" ".join(_left_out(note))]
+        case "needs_converter":
+            said = [" ".join(_not_opened(note))]
         case "mcp_missing":
             line = "This creature works without the MCP server “{server}”."
             said = [

@@ -182,7 +182,7 @@ class TestGoalCommand:
             "show",
             _ctx(service=_FakeService(), creature_id="worker", principal="creature:w"),
         )
-        assert res.error and "user actor" in res.error
+        assert res.error and "only the user" in res.error
 
     async def test_missing_operator_context_is_not_elevated(self):
         # R1-21: an adapter that supplies service/creature but omits the

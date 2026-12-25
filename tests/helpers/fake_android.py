@@ -11,7 +11,7 @@ import os
 import re
 import struct
 import sys
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -59,12 +59,19 @@ class FakePhone:
     mounting: int = 0
     # whether its screen is on
     lit: bool = True
+    # draws what a message changes in the app
+    draws: Callable[[], None] | None = None
 
     def drop(self, away: int = 0) -> None:
         """End every control connection, as the emulator does now and then."""
         self.away = away
         self.ended.set()
         self.ended = asyncio.Event()
+
+    def answer(self) -> None:
+        """Let the app draw what a key or text does in it."""
+        if self.draws is not None:
+            self.draws()
 
     def paint(self, box: tuple[int, int, int, int], colour: str) -> None:
         ImageDraw.Draw(self.image).rectangle(box, fill=colour)
@@ -316,9 +323,11 @@ async def _read_messages(phone: FakePhone, reader, writer) -> None:
             case 0:
                 action, code, _, modifiers = await take(">Biii")
                 phone.told.append(("key", action, code, modifiers))
+                phone.answer()
             case 1:
                 (size,) = await take(">I")
                 phone.told.append(("text", (await reader.readexactly(size)).decode()))
+                phone.answer()
             case 2:
                 action, _, x, y, *size = await take(">BqiiHHHII")
                 phone.told.append(("touch", action, x, y, tuple(size[:2])))

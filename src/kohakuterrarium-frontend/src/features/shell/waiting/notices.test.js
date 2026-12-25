@@ -21,6 +21,7 @@ import { LOOK_MS, useWaitingNotices } from "@/features/shell/waiting/notices"
 import { _resetWaitingForTests, useWaiting } from "@/features/shell/waiting/useWaiting"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useI18n } from "@/platform/i18n/i18n"
 
 const row = (id, ...asks) => ({
   id,
@@ -78,9 +79,15 @@ it("tells of a new question in a session nobody opened, once, and leads there", 
   told[0].open()
   expect(useTabsStore().tabs.map((tab) => tab.id)).toContain("attach:g2")
 
+  const i18n = useI18n()
   await list({ ...row("g2", ask("q2")), title: "Paint" })
   expect(told.map((edge) => edge.eventId)).toEqual(["q1", "q2"])
   expect(told[1].target).toBe("Paint · ada")
+
+  // An approval is told in the words of the page, with what it is for.
+  const write = { ...ask("q3"), tool: "write", text: "C:/work/notes.md" }
+  await list(row("g2", write))
+  expect(told[2].summary).toBe(i18n.t("touch.ask.do.write", { what: "notes.md" }))
 })
 
 it("has what an agent that manages KT from outside asks, tells of it and leads to its page", async () => {

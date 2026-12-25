@@ -252,7 +252,9 @@ class TerrariumService(
 
     async def remove_channel(self, graph_id: str, name: str) -> TopologyDelta: ...
 
-    async def rename_channel(self, graph_id: str, old: str, new: str) -> str: ...
+    async def rename_channel(
+        self, graph_id: str, old: str, new: str, *, across: bool = False
+    ) -> str: ...
 
     async def channel_history(
         self,
@@ -763,8 +765,10 @@ class LocalTerrariumService(
     async def remove_channel(self, graph_id: str, name: str) -> TopologyDelta:
         return await self._engine.remove_channel(graph_id, name)
 
-    async def rename_channel(self, graph_id: str, old: str, new: str) -> str:
-        return await self._engine.rename_channel(graph_id, old, new)
+    async def rename_channel(
+        self, graph_id: str, old: str, new: str, *, across: bool = False
+    ) -> str:
+        return await self._engine.rename_channel(graph_id, old, new, across=across)
 
     async def channel_history(
         self,
@@ -782,7 +786,9 @@ class LocalTerrariumService(
             raise KeyError(f"channel {name!r} not in graph {graph_id!r}")
         store = readable_store(self._engine, graph_id) if recorded else None
         if store is not None:
-            rows = await store.run(store.get_channel_messages, name)
+            rows = await store.run(
+                lambda: store.with_decisions(store.get_channel_messages(name))
+            )
             messages = [recorded_channel_message(name, row) for row in rows]
             await add_answers(self._engine, graph_id, store, messages)
         else:

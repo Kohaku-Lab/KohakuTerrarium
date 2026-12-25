@@ -173,11 +173,13 @@ def _step_back(s: KeyState) -> str:
         return "back"
     if s.editing:
         return "cancel the edit"
+    if s.answering:
+        return "do not answer it"
     return "clear" if s.draft else ""
 
 
 def _stop(s: KeyState) -> str:
-    base = s.typing and not (s.opened or s.editing or s.draft)
+    base = s.typing and not (s.opened or s.editing or s.answering or s.draft)
     return "stop" if base and s.stops else ""
 
 
@@ -197,6 +199,14 @@ KEYS = (
         EVERYWHERE,
         (("alt+x", "outage_stop"),),
         _when("stop trying", lambda s: s.outage and s.typing),
+        rare=True,
+    ),
+    Key(
+        "alt+g",
+        "download what opens every kind of sound and video, where the creature runs",
+        EVERYWHERE,
+        (("alt+g", "get_converter"),),
+        _when("open sounds and videos", lambda s: s.converter and s.typing),
         rare=True,
     ),
     Key(

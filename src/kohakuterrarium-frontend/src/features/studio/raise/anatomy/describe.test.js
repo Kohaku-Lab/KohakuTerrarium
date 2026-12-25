@@ -25,9 +25,12 @@ suite("the words for a creature", () => {
     [{ options: { daily_at: 545 } }, "09:05 raise.at.daily"],
     [{ hourly_at: 0 }, "0 raise.at.hourly"],
     [{ every_minutes: 120 }, "2 raise.every.hours"],
+    [{ daily_at: "09:00", days: ["thu", "mon"] }, "09:00 raise.at.daysAt"],
+    [{ hourly_at: 5, options: { days: "5, 31" } }, "raise.at.daysEvery"],
   ])("tells when a schedule of %o wakes it", (time, words) => {
     const draft = { triggers: [{ type: "schedule", prompt: "Look.", ...time }] }
-    const tell = (key, values) => (values ? `${values.time ?? values.n} ${key}` : key)
+    const tell = (key, values) =>
+      [values?.time ?? values?.n, key].filter((one) => one !== undefined).join(" ")
     const parts = describe({ config: draft, effective: withDraft({}, {}, draft), t: tell })
     const told = parts.find((one) => one.id === "wakes").lines
     expect(told).toEqual([{ label: words, text: "Look." }])

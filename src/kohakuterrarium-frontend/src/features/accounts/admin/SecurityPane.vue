@@ -45,6 +45,7 @@
 
     <div v-else class="card p-4 kt-text-caption text-coral">{{ loadError }}</div>
 
+    <ContactField />
     <AccountReach />
   </div>
 </template>
@@ -54,6 +55,7 @@ import { ref } from "vue"
 import { ElButton, ElMessage, ElMessageBox } from "element-plus"
 
 import AccountReach from "@/features/accounts/admin/AccountReach.vue"
+import ContactField from "@/features/accounts/admin/ContactField.vue"
 import { useAdminStore } from "@/features/accounts/store/admin"
 import { copyText } from "@/platform/clipboard/clipboard"
 import { useI18n } from "@/platform/i18n/i18n"

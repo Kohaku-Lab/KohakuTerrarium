@@ -21,6 +21,7 @@ import UIEventBlock from "@/features/chat/message/UIEventBlock.vue"
 import WidgetBlock from "@/features/chat/widgets/WidgetBlock.vue"
 import { useSharedLocale, useSharedT } from "@/platform/i18n/sharedT"
 import { widgetFromMessage } from "@/features/chat/widgets/widgetModel.js"
+import { askerKey } from "./asker.js"
 import { writerWords } from "./compactWriter.js"
 import { fileNoteText } from "./fileNoteText.js"
 import { errorText, errorTitle } from "./messageError.js"
@@ -60,7 +61,7 @@ export default defineComponent({
     bare: { type: Boolean, default: false },
   },
   emits: ["reply", "widget-message", "widget-state"],
-  setup(props, { emit }) {
+  setup(props, { emit, slots }) {
     const t = useSharedT()
     const locale = useSharedLocale()
     const compactExpanded = ref(false)
@@ -290,7 +291,7 @@ export default defineComponent({
         content = props.bare
           ? userContent
           : h("div", { class: "kt-conversation-user-bubble" }, [
-              h("div", { class: "kt-conversation-author" }, t("chat.you")),
+              h("div", { class: "kt-conversation-author" }, t(askerKey(message))),
               userContent,
             ])
       } else if (role === "clear") {
@@ -313,6 +314,8 @@ export default defineComponent({
           message.note.file
             ? h("div", [`${t("chat.fileNote.file")} `, h("code", message.note.file)])
             : null,
+          // What the user can do about it, from a host that offers that.
+          slots.note?.(),
         ])
       } else if (role === "compact") {
         const hasSummary = Boolean(message.summary)

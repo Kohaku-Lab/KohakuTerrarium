@@ -132,7 +132,7 @@ def add_or_update_cli(name: str | None = None) -> int:
             existing = get_profile_for_identifier(name or "")
         except ValueError:
             existing = None
-    profile_name = arg_name or _prompt("Name")
+    profile_name = arg_name or _prompt(say("Name"))
     if not profile_name:
         print(say("A name is required."))
         return 1
@@ -141,8 +141,8 @@ def add_or_update_cli(name: str | None = None) -> int:
     default_prov = arg_provider or (
         existing.provider if existing and existing.provider else providers[0]
     )
-    provider_name = _prompt_choice("Provider", providers, default_prov)
-    model = _prompt("API model name", existing.model if existing else "")
+    provider_name = _prompt_choice(say("Provider"), providers, default_prov)
+    model = _prompt(say("API model name"), existing.model if existing else "")
     if not model:
         print(say("A model is required."))
         return 1
@@ -157,10 +157,10 @@ def add_or_update_cli(name: str | None = None) -> int:
         model=model,
         provider=provider_name,
         max_context=_prompt_int(
-            "Max context", existing.max_context if existing else 128000
+            say("Max context"), existing.max_context if existing else 128000
         ),
         **{
-            field: ask(label, now) if field in sent else now
+            field: ask(say(label), now) if field in sent else now
             for field, label, ask, default in _ASKED
             for now in [getattr(existing, field) if existing else default]
         },
@@ -172,10 +172,10 @@ def add_or_update_cli(name: str | None = None) -> int:
             )
         ),
         extra_body=_prompt_optional_json(
-            "Extra body JSON", existing.extra_body if existing else None
+            say("Extra body, as JSON"), existing.extra_body if existing else None
         ),
         variation_groups=_prompt_variation_groups(
-            "Variation groups JSON",
+            say("Variation groups"),
             existing_preset.variation_groups if existing_preset else None,
         ),
     )
@@ -212,7 +212,8 @@ def delete_cli(name: str) -> int:
 def default_cli(name: str | None) -> int:
     """Print or update the default model identifier."""
     if not name:
-        print(get_default() or "")
+        none = "There is no default model yet. To set one: {command}"
+        print(get_default() or say(none, command="kt model default NAME"))
         return 0
     identifier, error = resolve_and_set_default(name)
     if error:

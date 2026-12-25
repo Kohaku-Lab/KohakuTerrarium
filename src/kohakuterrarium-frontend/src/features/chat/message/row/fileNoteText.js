@@ -26,6 +26,11 @@ export function fileNoteText(t, note) {
     const left = t(`chat.fileNote.${what}LeftOut${by}`, named)
     return [left, refusalReason(t, note)].filter(Boolean).join(" ")
   }
+  if (note.kind === "needs_converter") {
+    const names = note.names.join(", ")
+    const key = note.subagent ? "chat.fileNote.needsConverterBy" : "chat.fileNote.needsConverter"
+    return t(key, { names, agent: note.subagent })
+  }
   if (note.kind === "mcp_missing") {
     const missing = t("chat.fileNote.mcpMissing", { server: note.server })
     return [missing, saidOfService(t, note.error) || note.error].join("\n")

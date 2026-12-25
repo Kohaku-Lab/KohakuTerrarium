@@ -75,7 +75,7 @@ async def _folded(tmp_path, *events, store=None, messages=1):
 
 
 def _without_background_status(text):
-    return text.split("\n\n[background status] ", 1)[0]
+    return text.split("\n\n[Still running ", 1)[0]
 
 
 class TestFoldedMessageNotes:

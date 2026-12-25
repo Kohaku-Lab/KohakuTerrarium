@@ -8,7 +8,15 @@
   <ConversationMessage v-else-if="message.role === 'clear' || message.role === 'stopped'" :message="message" />
 
   <!-- What happened to the session's file, or to the session on another machine -->
-  <ConversationMessage v-else-if="message.role === 'file_note'" v-show="!noteSettled" :message="message" :select-branch="(turn, branch) => chat.selectBranch(turn, branch, messageTab)" :answer-again="canRerun && !branchOperationBusy ? answerAgain : null" />
+  <ConversationMessage v-else-if="message.role === 'file_note'" v-show="!noteSettled" :message="message" :select-branch="(turn, branch) => chat.selectBranch(turn, branch, messageTab)" :answer-again="canRerun && !branchOperationBusy ? answerAgain : null">
+    <template v-if="message.note?.kind === 'needs_converter'" #note>
+      <GetConverter class="mt-1" :node="chat.machineOfTab?.(messageTab) || ''" :size-mb="message.note.size_mb">
+        <template #ready>
+          <KButton v-if="canAnswerAgain" size="sm" variant="primary" data-action="answer-again" @click="answerAgain(message.note.turn)">{{ t("converter.again") }}</KButton>
+        </template>
+      </GetConverter>
+    </template>
+  </ConversationMessage>
 
   <ConversationMessage v-else-if="message.role === 'compact'" :message="message" :render-text="renderSharedText" />
 
@@ -61,7 +69,7 @@
     <MessageDecorators position="header" :message="messageInfo" />
     <div class="kt-conversation-user-bubble" :class="{ 'opacity-70': message.queued, 'user-message-editing': editing, 'is-sticker': sticker }" @click="onBubbleTap">
       <div v-if="!sticker || message.queued" class="kt-text-caption text-warm-500 mb-1 flex items-center gap-1.5">
-        <span v-if="!sticker">{{ t("chat.you") }}</span>
+        <span v-if="!sticker">{{ t(askerKey(message)) }}</span>
         <span v-if="message.queued" class="px-1.5 py-0.5 rounded kt-text-micro font-medium bg-amber/15 text-amber-shadow dark:text-amber-light leading-none">{{ t("chat.row.queued") }}</span>
       </div>
       <!-- Edit mode -->
@@ -260,6 +268,7 @@
 import { computed, h, inject, provide, reactive, ref } from "vue"
 import { ElMessage } from "element-plus"
 
+import { askerKey } from "./asker.js"
 import { errorText as wholeError, errorTitle, noModelReason } from "./messageError.js"
 import NoModelRow from "./NoModelRow.vue"
 import RefusedRow from "./RefusedRow.vue"
@@ -274,6 +283,8 @@ import ScreenCard from "@/features/chat/tools/screen/ScreenCard.vue"
 import { screenCards, useScreenLink } from "@/features/chat/tools/screen/screenLink"
 import ToolCallBlock from "@/features/chat/tools/ToolCallBlock.vue"
 import GivenFile from "@/features/chat/message/GivenFile.vue"
+import GetConverter from "@/features/converter/GetConverter.vue"
+import KButton from "@/design/ActionButton.vue"
 import GivenNotes from "@/features/chat/composer/GivenNotes.vue"
 import { answerIn } from "@/features/questions/model"
 import UIEventBlock from "@/features/chat/message/UIEventBlock.vue"
@@ -459,6 +470,8 @@ const apart = inject(CONTINUE_APART, null)
 const canContinueApart = computed(() => Boolean(apart?.offered() && props.message.turnIndex && !messageTab.value?.startsWith("ch:")))
 const continueApart = () => apart.from({ turn: props.message.turnIndex, branch: props.message.branchId, agent: creatureNameFor(messageTab.value, chat._rootSourceName) })
 const noteSettled = computed(() => isSettled(chat.messagesByTab[messageTab.value], props.messageIdx))
+/** The question the note is about is still the newest one. */
+const canAnswerAgain = computed(() => canRerun.value && !branchOperationBusy.value && props.message.note?.turn != null && !(chat.messagesByTab[messageTab.value] || []).slice(props.messageIdx + 1).some((row) => row.role === "user"))
 const answerAgain = (turnIndex) => chat.regenerateLastResponse({ turnIndex, tabId: messageTab.value })
 const uiAddress = computed(() => ({ tab: messageTab.value, turn: props.message.turnIndex, branch: props.message.branchId }))
 

@@ -24,10 +24,11 @@ that takes both along.
 2. Under **What shall it do?** write: *Be the clerk of a plant shop and answer the questions of
    customers in one or two friendly sentences.*
 3. **Raise it**. On the side **Build** you now talk with the keeper, a creature of KT that
-   builds yours. It looks up what KT has, writes the files and tries the result. Before each
-   change it asks: choose **Allow once**.
-4. While it works, look at **Try** as well: there the new creature answers, and it asks you
-   too. A mark at **Build** or **Try** shows where somebody waits for you.
+   builds yours. It looks up what KT has, writes the files and tries the result. In the folder
+   of your creature it does that without a question. It asks before anything outside of it,
+   and before it installs something: then choose **Allow once** or **Deny**.
+4. While it works, look at **Try** as well: there the new creature answers. A mark at **Build**
+   or **Try** shows where somebody waits for you.
 5. When the keeper is done it says what it made. Click the name at the top and call the
    creature `clerk`.
 
@@ -67,9 +68,8 @@ The keeper also writes tools when what you ask for needs one. This one you make 
 5. On the right, under **Try it**, write *three ferns* for `text` and choose **Run it**. KT
    saves the tool and calls it once: what it answers stands there, or the mistake with the
    line it is in.
-6. Go back to `clerk`, choose **Try** and write *Please reserve three ferns.* KT asks whether
-   the tool may run: **Allow once**. The call of `reserve` stands in the conversation with what
-   the tool gave back.
+6. Go back to `clerk`, choose **Try** and write *Please reserve three ferns.* The call of
+   `reserve` stands in the conversation with what the tool gave back.
 
 When you are content, choose **Run** at the top right, then the folder it works in and
 **Start**: that is a session like any other, in **Terrarium**. A session that runs already keeps

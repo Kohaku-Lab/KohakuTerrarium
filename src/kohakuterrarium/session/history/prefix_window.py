@@ -21,6 +21,7 @@ from kohakuterrarium.session.store.events.digest import (
     RESULT_TYPES,
     STUB_FLAG,
     STUB_LAST,
+    job_of,
 )
 
 
@@ -124,9 +125,7 @@ def read_prefix_window(
         ]
     read = store.get_events_with_seqs(name, floor, stop)
     jobs = {
-        str(event.get("call_id") or event.get("job_id") or "")
-        for event in read.values()
-        if event.get("type") in RESULT_TYPES
+        job_of(event) for event in read.values() if event.get("type") in RESULT_TYPES
     }
     with store.digest_lock:
         replaced = set() if rule is None else rule.path

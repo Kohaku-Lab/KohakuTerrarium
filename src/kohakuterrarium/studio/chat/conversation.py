@@ -8,6 +8,7 @@ from typing import Any
 from kohakuterrarium.builtins.kt_ui.markup import may_open_block, split_message
 from kohakuterrarium.core.spoken import SpokenText
 from kohakuterrarium.session.store.events.carried import is_carried
+from kohakuterrarium.session.store.events.digest import job_of
 
 # Stands for a block that only KT can draw.
 SHOWN_IN_KT = "[→ KT]"
@@ -133,7 +134,7 @@ class Conversation:
                     self._calls = True
                     self._words.part()
                     if self._to_user:
-                        self._jobs.add(str(event.get("job_id") or event.get("call_id")))
+                        self._jobs.add(job_of(event))
                 case "tool_result" if not carried:
                     self._made += made_by(event)
                 case "assistant_image" if not carried:

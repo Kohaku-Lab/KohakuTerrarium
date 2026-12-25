@@ -62,7 +62,19 @@ then gets more pictures of that part.
 - **What stays.** What was played is kept with the session, so a resumed one is the same. A model you change to gets
   what it takes. A compaction keeps what was said about a recording, not the recording.
 
-On Android KT opens WAV and MP3 only; of others the creature gets the name and place.
+**What KT needs for it.** A sound or video goes as it is where the model takes its format: WAV and MP3
+to every model that hears, more formats to a Gemini on OpenRouter, MP4, MOV and WebM to one that watches.
+Other formats, a long recording that has to be cut, its loudness, and pictures from a video need a
+converter on the machine where the creature works. KT takes the first of these:
+
+1. The Python package PyAV, with `pip install "kohakuterrarium[media]"`.
+2. PyAV as KT downloads it, 18 to 37 MB. The chat offers that with one button when a file needs it, ktui
+   with `alt+g`, and Settings → **Computer and browser** → **Sounds and videos** for each machine. What you gave
+   before is then heard with your next message; **Answer again** has the last one answered anew.
+3. `ffmpeg` and `ffprobe` on the `PATH`.
+
+Without one, the creature is told the length and format, and that it did not hear the rest. There is
+nothing to download for Android and for Linux without glibc.
 
 ## Large files and other machines
 

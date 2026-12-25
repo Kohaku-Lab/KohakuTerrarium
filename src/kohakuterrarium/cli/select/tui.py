@@ -14,11 +14,12 @@ from textual.app import App, ComposeResult
 from textual.widgets import Footer, Header, Input, Tree
 
 from kohakuterrarium.cli.select.select import RunnableGroup, _matches
+from kohakuterrarium.cli.words import say
 
 
 def _leaf_label(runnable) -> str:
     """Format one runnable for the picker tree."""
-    tag = "[team] " if runnable.kind == "terrarium" else ""
+    tag = f"[{say('team')}] " if runnable.kind == "terrarium" else ""
     bits = [f"{tag}{runnable.name}"]
     if runnable.kind == "terrarium" and runnable.members:
         bits.append(f"({', '.join(runnable.members)})")
@@ -37,21 +38,19 @@ class AgentSelectScreen(App):
     Tree { height: 1fr; }
     Input { dock: top; }
     """
-    BINDINGS = [
-        ("escape", "cancel", "Cancel"),
-    ]
-    TITLE = "Select a creature or terrarium"
 
     def __init__(self, groups: list[RunnableGroup]) -> None:
         """Initialize the picker with grouped runnable metadata."""
         super().__init__()
+        self.title = say("Choose a creature or a team")
+        self.bind("escape", "cancel", description=say("cancel"))
         self._groups = groups
 
     def compose(self) -> ComposeResult:
         """Compose the picker header, filter, tree, and footer."""
         yield Header()
-        yield Input(placeholder="type to filter…", id="filter")
-        yield Tree("Agents", id="tree")
+        yield Input(placeholder=say("(type to search)"), id="filter")
+        yield Tree(say("creatures"), id="tree")
         yield Footer()
 
     def on_mount(self) -> None:

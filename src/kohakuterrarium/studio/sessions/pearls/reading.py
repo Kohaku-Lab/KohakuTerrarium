@@ -78,7 +78,7 @@ async def pearl_text_of(
     pearl, version = await asyncio.to_thread(version_of_file, *asked)
     content = b""
     if pearl["kind"] not in PICTURES:
-        content = await _bytes_of(await _source(service, path, version))
+        content = await bytes_of(await source_of(service, path, version))
     return version_detail(pearl, version, content)
 
 
@@ -88,18 +88,20 @@ async def pearl_file_of(
     """The content file of one version."""
     asked = path, creature, pearl_id, version_id
     _, version = await asyncio.to_thread(version_of_file, *asked)
-    source = await _source(service, path, version)
+    source = await source_of(service, path, version)
     return replace(source, media_type=version["media_type"])
 
 
-async def _source(service: Any, path: Path, version: dict[str, Any]) -> FileSource:
+async def source_of(service: Any, path: Path, version: dict[str, Any]) -> FileSource:
+    """The content of a version, from here or the machine of its session."""
     source = await artifact_source(service, path, version["artifact"])
     if source is None:
         raise NotFoundError("The content of this version is not in the session.")
     return source
 
 
-async def _bytes_of(source: FileSource) -> bytes:
+async def bytes_of(source: FileSource) -> bytes:
+    """All that ``source`` holds."""
     if source.path is not None:
         return await asyncio.to_thread(source.path.read_bytes)
     return b"".join([part async for part in source.read(0, source.size)])
@@ -116,4 +118,12 @@ async def stamp_of(service: Any, path: Path | None, creature: str, pearl_id: str
     ]
 
 
-__all__ = ["pearl_file_of", "pearl_of", "pearl_text_of", "saved_as", "stamp_of"]
+__all__ = [
+    "bytes_of",
+    "pearl_file_of",
+    "pearl_of",
+    "pearl_text_of",
+    "saved_as",
+    "source_of",
+    "stamp_of",
+]

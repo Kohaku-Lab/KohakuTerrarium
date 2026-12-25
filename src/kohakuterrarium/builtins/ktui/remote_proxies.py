@@ -38,6 +38,7 @@ from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.modules.user_command.base import ui_notify
 from kohakuterrarium.session.machines.holder import HOST_NODE
 from kohakuterrarium.skills.registry import Skill, SkillRegistry
+from kohakuterrarium.terrarium.graph.topology import Attendance
 from kohakuterrarium.utils.host_api import is_loopback
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.language import system_language
@@ -225,6 +226,7 @@ class RemoteAgent:
         self.skills = SkillRegistry()
 
     def update(self, info: dict) -> None:
+        self.config.name = str(info.get("name") or self.config.name)
         self.config.model = str(info.get("model", "") or self.config.model)
         self.llm_name = str(info.get("llm_name", "") or self.llm_name)
         self.access = _access(info)
@@ -559,7 +561,7 @@ class RemoteAgent:
 class RemoteCreature:
     def __init__(self, session: "RemoteSession", info: dict):
         self.creature_id = str(info.get("creature_id") or info.get("agent_id") or "")
-        self.name = str(info.get("name", ""))
+        self._named(info)
         self._session = session
         # the machine it runs on
         self.home = str(info.get("home_node") or HOST_NODE)
@@ -567,8 +569,14 @@ class RemoteCreature:
         self._wiring(info)
 
     def update(self, info: dict) -> None:
+        self._named(info)
         self.agent.update(info)
         self._wiring(info)
+
+    def _named(self, info: dict) -> None:
+        self.name = str(info.get("name", ""))
+        # what it was called before; its frames under way may still say so
+        self.former_names = tuple(info.get("former_names") or ())
 
     @property
     def config_notes(self) -> list[str]:
@@ -689,6 +697,8 @@ class RemoteEngine:
                 direct=bool(c.get("direct", False)),
                 creator=c.get("creator"),
                 closed=bool(c.get("closed", False)),
+                former=tuple(c.get("former_names") or ()),
+                attendance=[Attendance(**line) for line in c.get("attendance") or []],
             )
             for c in session.channels
         }

@@ -1082,14 +1082,13 @@ class TestModulesIntegration:
                     "[add_schedule/]",
                     match="install a schedule",
                 ),
-                ScriptEntry("schedule installed", match="trigger_id="),
+                ScriptEntry("schedule installed", match="Set, id "),
             ]
         )
         # Register the universal CallableTriggerTool for SchedulerTrigger
         # exactly as the bootstrap layer exposes setup-able triggers.
         sched_tool = CallableTriggerTool(SchedulerTrigger)
         assert sched_tool.tool_name == "add_schedule"
-        assert sched_tool.description.startswith("**Trigger**:")
         agent.registry.register_tool(sched_tool)
         agent.executor.register_tool(sched_tool)
 
@@ -1169,7 +1168,7 @@ class TestModulesIntegration:
             # Full documentation renders the trigger-tool header + params.
             full_doc = sched_tool.get_full_documentation()
             assert "# add_schedule" in full_doc
-            assert "**Trigger tool.**" in full_doc
+            assert "delete_trigger" in full_doc
             assert "- `prompt` (string) (required)" in full_doc
 
             # Calling _execute with no ToolContext → clean error result.
@@ -1183,6 +1182,11 @@ class TestModulesIntegration:
                 working_dir=agent.config.agent_path,
                 agent=agent,
             )
+            none = await sched_tool._execute(
+                {"daily_at": "09:00", "days": ["funday"], "prompt": "p"},
+                context=tool_ctx,
+            )
+            assert "'funday' is no day" in none.error
             missing = await sched_tool._execute({"every_minutes": 5}, context=tool_ctx)
             assert missing.exit_code == 1
             assert "Missing required arg(s)" in missing.error
@@ -1190,7 +1194,12 @@ class TestModulesIntegration:
             # A valid call through _execute installs a real trigger and
             # returns a confirmation carrying the trigger id.
             ok = await sched_tool._execute(
-                {"name": "explicit-id", "every_minutes": 10, "prompt": "ten-min tick"},
+                {
+                    "name": "explicit-id",
+                    "every_minutes": 10,
+                    "days": ["mon", "5"],
+                    "prompt": "ten-min tick",
+                },
                 context=tool_ctx,
             )
             assert ok.exit_code == 0
@@ -1198,6 +1207,7 @@ class TestModulesIntegration:
             assert "explicit-id" in ok.output
             installed2 = agent.trigger_manager._triggers["explicit-id"]
             assert isinstance(installed2, SchedulerTrigger)
+            assert installed2.days == ["mon", 5]
             # Re-using a trigger_id that's already registered → error result.
             dup = await sched_tool._execute(
                 {"name": "explicit-id", "every_minutes": 10, "prompt": "dup"},
@@ -3300,7 +3310,7 @@ class TestModulesIntegration:
             await agent.add_plugin(AppsPlugin())
             web.set_client_renderers({"kt.ui": 1, "kt.app": 1})
             prompt = agent.get_system_prompt()
-            assert "When inline UI is not enough, use `canvas`: a full page" in prompt
+            assert "When inline UI is not enough, make a page too" in prompt
             assert "stays inline as `html`" in prompt
             assert "→ `html` (a sandboxed frame" in prompt
 

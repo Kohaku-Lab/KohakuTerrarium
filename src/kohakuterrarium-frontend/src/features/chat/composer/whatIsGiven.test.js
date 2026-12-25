@@ -29,7 +29,9 @@ describe("what the model will not get of a file", () => {
   const BLIND = { ...RULES, pictures: false, frames: false }
   const HEARS = { ...RULES, sound: true }
   const WATCHES = { ...HEARS, video: true }
-  const PLAIN = { ...HEARS, converts: false }
+  const PLAIN = { ...HEARS, converts: false, converter_mb: 28, played_bytes: 8 * MB }
+  const PHONE = { ...PLAIN, converter_mb: 0 }
+  const TAKES = { ...PLAIN, video: true, formats: ["m4a", "ogg"] }
   const zipped = new Uint8Array([0x50, 0x4b, 0, 0])
   const utf16 = new Uint8Array([0xff, 0xfe, 0x61, 0])
   it.each([
@@ -42,7 +44,23 @@ describe("what the model will not get of a file", () => {
     ["a sound", file("a.mp3", "audio/mpeg"), RULES, "sound"],
     ["a long sound for a model that hears", file("a.wav", "audio/wav", "x", 90 * MB), HEARS, ""],
     ["a plain sound where none is converted", file("a.wav", "audio/x-wav"), PLAIN, ""],
-    ["another sound where none is converted", file("a.ogg", "audio/ogg"), PLAIN, "content"],
+    [
+      "a plain sound that has to be cut",
+      file("a.wav", "audio/wav", "x", 9 * MB),
+      PLAIN,
+      "converter",
+    ],
+    ["another sound where none is converted", file("a.ogg", "audio/ogg"), PLAIN, "converter"],
+    ["another sound where nothing can be had", file("a.ogg", "audio/ogg"), PHONE, "content"],
+    ["a sound this model takes as it is", file("a.m4a", "audio/x-m4a"), TAKES, ""],
+    ["a video where none is converted", file("a.mp4", "video/mp4"), PLAIN, "converter"],
+    ["a video for one that watches it as it is", file("a.mov", "video/quicktime"), TAKES, ""],
+    [
+      "a sound a deaf model would not get anyway",
+      file("a.ogg", "audio/ogg"),
+      { ...PLAIN, sound: false },
+      "sound",
+    ],
     ["a sound for a server that tells no rules", file("a.mp3", "audio/mpeg"), {}, "content"],
     ["a PDF", file("a.pdf", "application/pdf", "%PDF", 3 * MB), RULES, "pages"],
     ["a short text", file("a.txt", "text/plain"), RULES, ""],

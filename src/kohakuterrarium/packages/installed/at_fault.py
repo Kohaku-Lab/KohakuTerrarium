@@ -29,12 +29,22 @@ def package_at_fault(error: BaseException) -> str:
     return name
 
 
+def _with_version(name: str) -> str:
+    version = next((p["version"] for p in list_packages() if p["name"] == name), "?")
+    return f"{name} {version}"
+
+
 def of_package(name: str) -> str:
     """What follows a part in a sentence: its package with the version, or nothing."""
-    if is_local_project(name):
-        return ""
-    version = next((p["version"] for p in list_packages() if p["name"] == name), "?")
-    return f" of the package {name} {version}"
+    return "" if is_local_project(name) else f" of the package {_with_version(name)}"
+
+
+def with_package(error: BaseException, text: str) -> str:
+    """``text`` of ``error``, with the package before it whose code raised it."""
+    name = package_at_fault(error)
+    if not name or is_local_project(name) or package_in(text):
+        return text
+    return f"{_with_version(name)}: {text}"
 
 
 def package_in(sentence: str) -> str:
@@ -43,4 +53,4 @@ def package_in(sentence: str) -> str:
     return found[1] if found else ""
 
 
-__all__ = ["of_package", "package_at", "package_at_fault", "package_in"]
+__all__ = ["of_package", "package_at", "package_at_fault", "package_in", "with_package"]

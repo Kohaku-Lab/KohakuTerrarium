@@ -80,7 +80,7 @@ OpenAI 不时会改动这些菜单，目前的步骤以[他们的说明](https:/
    kt mcp-serve setup --non-interactive --mode ngrok --origin https://your-name.ngrok-free.dev
    ```
 
-   如果回答是 `ngrok executable not found`，加上 `--ngrok-bin` 并写出这个程序的完整路径。
+   如果回答是 `找不到程序 ngrok`，加上 `--ngrok-bin` 并写出这个程序的完整路径。
 
 4. 到要让 ChatGPT 工作的目录，注册它、启动，并显示连接 URL：
 
@@ -91,7 +91,7 @@ OpenAI 不时会改动这些菜单，目前的步骤以[他们的说明](https:/
    kt mcp-serve url
    ```
 
-   `start` 显示 `public=True` 就表示已就绪，否则请见 [故障排查](#故障排查)。URL 的形式为 `https://your-name.ngrok-free.dev/mcp/<密钥>`。
+   `start` 显示 `从外面能连到：是` 就表示已就绪，否则请见 [故障排查](#故障排查)。URL 的形式为 `https://your-name.ngrok-free.dev/mcp/<密钥>`。
 
 接着照 [在 ChatGPT 中](#在-chatgpt-中) 的步骤添加。
 
@@ -306,7 +306,7 @@ kt mcp-serve workspace remove myproject
 
 对运行中的端点执行 `remove` 时，如果该工作区还有运行中的调用、未完成的任务或未关闭的委派会话，命令会拒绝执行，并提示先完成任务、关闭会话，或使用 `--force`。`--force` 会取消这些调用并关闭运行时，然后删除注册。移除后，该工作区的所有 `job_id` 和 `session_id` 都失效。
 
-如果命令报告结果**未确认**（`Workspace command outcome is unconfirmed`），说明命令可能已经执行，也可能没有。此时先运行 `workspace list` 查看实际状态，再决定是否重试，不要直接重复执行。管理通道持续异常时，`status` 中的 `state` 会显示为 `degraded`，需要停止并重新启动端点；这不会影响已在运行的工具调用和 HTTP 服务。
+如果命令报告结果**未确认**（`不知道有没有做成。再试之前，请先看 kt mcp-serve workspace list`），说明命令可能已经执行，也可能没有。此时先运行 `workspace list` 查看实际状态，再决定是否重试，不要直接重复执行。管理通道持续异常时，`status` 中的 `state` 会显示为 `degraded`，需要停止并重新启动端点；这不会影响已在运行的工具调用和 HTTP 服务。
 
 ## 调用工具与管理任务
 
@@ -581,12 +581,12 @@ kt mcp-serve url
 | `start` 返回非零，但本地服务似乎已经运行 | 查看 `state`、`local_ready`、`public_ready`、`tunnel_state` 和最近公网检查时间；区分公网尚未连通、管理通道异常与本地启动失败。若监督进程尚未接管就超时，可增加 `--wait` 后重试 |
 | `setup` 成功，但无法从客户端连接 | `setup` 不验证公网连通性。确认入口转发到所选回环端口、服务公网就绪，并确认客户端填写的是完整连接 URL 而不是 origin |
 | 本地端口被占用 | 检查占用情况，或用 `setup --port` 保存其他端口；`external` 入口的转发目标也需相应调整，再启动服务。多个配置环境需要使用不同端口 |
-| 报错 `Global MCP configuration must be an object without workspace` | 工具配置文件现在是全局的，删除其中的 `workspace` 字段，改用 `workspace add` 注册目录 |
+| 报错 `工具设置文件对所有工作区都有效，里面不能有 workspace。把它删掉，再用 kt mcp-serve workspace add 添加文件夹。` | 工具配置文件现在是全局的，删除其中的 `workspace` 字段，改用 `workspace add` 注册目录 |
 | 工具调用报错 `Unknown workspace` | 名称拼写错误或尚未注册；调用 `workspaces` 查看已注册的名称 |
 | `workspaces` 中某个工作区为 `unavailable` | 查看其 `error`：常见原因是目录已被删除或移动、插件加载失败。修复后下一次调用会重新加载；目录已移动时，移除旧注册并重新 `workspace add` |
-| `workspace remove` 报错 `Workspace is busy` | 该工作区仍有运行中的调用、任务或未关闭的会话；先完成或关闭它们，或使用 `--force` |
-| 报错 `Workspace command outcome is unconfirmed` | 命令可能已经执行；先运行 `workspace list` 确认，再决定是否重试，不要直接重复执行 |
-| 状态显示 `degraded`，或报错 `Management unavailable` | 本地管理通道异常；已有工具调用不受影响，但需要停止并重新启动端点后才能执行 `workspace` 命令 |
+| `workspace remove` 报错 `工作区正在使用：请先完成工作并关闭会话，或用 --force` | 该工作区仍有运行中的调用、任务或未关闭的会话；先完成或关闭它们，或使用 `--force` |
+| 报错 `不知道有没有做成。再试之前，请先看 kt mcp-serve workspace list` | 命令可能已经执行；先运行 `workspace list` 确认，再决定是否重试，不要直接重复执行 |
+| 状态显示 `degraded`，或报错 `运行中的 MCP 服务器不接受命令。请先停止再启动它。` | 本地管理通道异常；已有工具调用不受影响，但需要停止并重新启动端点后才能执行 `workspace` 命令 |
 | 修改配置后没有生效 | 查看 `pending_changes`、`restart_required`，停止后再启动；重复 `start` 不会重启。若改的是委派目标定义或 ngrok 配置文件的内容，状态差异不会检测它 |
 | 增加了委派目标，但客户端找不到工具 | 修改目标清单后需要重启服务器，并刷新客户端工具栏表 |
 | 后台任务完成后没有收到回复 | 后台完成不会自动唤醒客户端对话；主动调用 `job_status` 或 `job_wait` |

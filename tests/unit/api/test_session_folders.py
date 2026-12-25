@@ -92,6 +92,7 @@ ROUTES: dict[tuple[str, str], dict] = {
     ("POST", "/summary/refresh"): {},
     ("PUT", "/project"): {"json": {"project_id": "{project}"}},
     ("POST", "/fork"): {},
+    ("POST", "/give"): {"json": {"to": "ann"}},
     ("GET", "/deletion"): {},
     ("DELETE", ""): {},
     ("GET", _PEARL): {"path": "/alice/p1"},
@@ -111,6 +112,7 @@ ROUTES: dict[tuple[str, str], dict] = {
         "path": "/alice/p1/messages",
         "json": {"name": "x"},
     },
+    ("POST", f"{_PEARL}/give"): {"path": "/alice/p1/give", "json": {"to": "ann"}},
 }
 # The sessions of this test lack what these need, so their own answer is an error.
 INCOMPLETE = {

@@ -580,7 +580,9 @@ class Terrarium:
             if not c.agent.left:
                 c.agent.output_router.widgets.questions.cancel_all()
         ran = c.is_running
-        if c.graph_id in self._restoring_stores:
+        if c.graph_id in self._restoring_stores and not self.arrivals.brings(
+            c.graph_id
+        ):
             # The others go on coming back without it.
             ran = True
             with c.kept_stopped():
@@ -830,10 +832,15 @@ class Terrarium:
             )
         )
 
-    async def rename_channel(self, graph: GraphRef, old: str, new: str) -> str:
-        """Rename a local channel while retaining its live delivery queues."""
+    async def rename_channel(
+        self, graph: GraphRef, old: str, new: str, *, across: bool = False
+    ) -> str:
+        """Rename a local channel while retaining its live delivery queues.
+
+        ``across`` says that its other machines rename it too.
+        """
         gid = self._resolve_graph_id(graph)
-        name = rename_live_channel(self, gid, old, new)
+        name = rename_live_channel(self, gid, old, new, across=across)
         await _checkpoint.checkpoint(self, gid)
         return name
 
@@ -1180,7 +1187,7 @@ class Terrarium:
         c = self._creature(creature)
         was_running = c.is_running
         await c.start()
-        if not c.is_running:
+        if c.stop_requested and not c.is_running:
             # It was stopped while it started.
             return
         if not was_running:
@@ -1224,7 +1231,7 @@ class Terrarium:
         if c.is_running or self._shutting_down:
             return False
         await self.start(c)
-        if not c.is_running:
+        if c.stop_requested and not c.is_running:
             raise EndedMeanwhileError("stopped", f"Creature {c.name!r}")
         return True
 

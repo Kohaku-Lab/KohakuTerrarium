@@ -39,6 +39,7 @@
     <div v-else-if="unsent && host?.wake" class="app-frame-notice" role="status" data-test="app-frame-asleep">
       {{ t("pearl.asleep") }} <button type="button" class="app-frame-wake" data-test="app-frame-wake" @click="host.wake()">{{ t("pearl.openSession") }}</button>
     </div>
+    <div v-else-if="unsent && host?.given" class="app-frame-notice" role="status" data-test="app-frame-given">{{ t("give.noCreature") }}</div>
     <div ref="stage" class="app-frame-stage">
       <div v-if="loadError" class="app-frame-notice text-coral" data-test="app-frame-load-error">{{ t("app.loadError", { error: loadError }) }}</div>
       <div v-else-if="srcdoc === null" class="app-frame-notice text-warm-400">{{ t("app.loading") }}</div>
@@ -191,7 +192,7 @@ const bridge = createAppBridge({
   getInit: initPayload,
   onError: (message, line, sent, from, quiet) => {
     // The line above the page says it in the user's words.
-    if (message === NOT_SENT && (props.host?.awayAt || props.host?.wake)) return
+    if (message === NOT_SENT && (props.host?.awayAt || props.host?.wake || props.host?.given)) return
     props.host?.pageErrors?.failed({ message, line, sent })
     if (message === NEEDS_CLICK || quiet) return
     showFailure({ message, line, from })

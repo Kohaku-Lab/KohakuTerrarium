@@ -19,7 +19,8 @@ from typing import Any
 from kohakuterrarium.terrarium.channels.answers import put_answers, take_answers
 from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.cluster import cluster_groups
-from kohakuterrarium.terrarium.graph.attendance import with_attendance
+from kohakuterrarium.terrarium.multi_node.record import record_of
+from kohakuterrarium.terrarium.graph.attendance import joined_info
 from kohakuterrarium.terrarium.graph.topology import ChannelInfo
 from kohakuterrarium.utils.logging import get_logger
 
@@ -57,6 +58,51 @@ def cluster_members_for(service, graph_id: str) -> list[tuple[str, str]]:
     return []
 
 
+def members_to_read(service, graph_id: str) -> list[tuple[str, str]]:
+    """The parts of a session that can say now what its channels have.
+
+    Those of :func:`cluster_members_for`; while the machine of ``graph_id`` itself is
+    away, the other parts of its team. ``[]`` for a session on one machine.
+    """
+    members = cluster_members_for(service, graph_id)
+    if members:
+        return members
+    record = record_of(service)
+    team = record.team_of(service, graph_id)
+    parts = {sid: node for link in record.links for node, sid in link if sid in team}
+    if parts.get(graph_id) in (None, *service._remotes):
+        return []
+    return [
+        (parts[sid], sid) for sid in sorted(parts) if parts[sid] in service._remotes
+    ]
+
+
+def part_there(service, graph_id: str) -> str:
+    """``graph_id``, or while its machine is away another part of its team."""
+    members = members_to_read(service, graph_id)
+    return next(
+        (sid for _node, sid in members if sid == graph_id),
+        members[0][1] if members else graph_id,
+    )
+
+
+async def part_with_channel(service, graph_id: str, name: str) -> str:
+    """The graph to reach a channel of a session by: ``graph_id``, or another part of
+    its team that has the channel while the machine of that one is away."""
+    if cluster_members_for(service, graph_id):
+        return graph_id
+    for (_node, sid), channels in await _ask_members(
+        service,
+        members_to_read(service, graph_id),
+        lambda svc, sid: svc.list_channels(sid),
+    ):
+        if isinstance(channels, BaseException):
+            continue
+        if any(channel.name == name for channel in channels):
+            return sid
+    return graph_id
+
+
 async def _ask_members(
     service,
     members: list[tuple[str, str]],
@@ -79,7 +125,7 @@ async def list_channels(service, graph_id: str) -> tuple[ChannelInfo, ...]:
     all cluster members and union by channel name; for a non-cluster
     graph this degenerates to the single-worker case.
     """
-    members = cluster_members_for(service, graph_id)
+    members = members_to_read(service, graph_id)
     if members:
         found: dict[str, ChannelInfo] = {}
         for member, chans in await _ask_members(
@@ -90,7 +136,7 @@ async def list_channels(service, graph_id: str) -> tuple[ChannelInfo, ...]:
                 continue
             for ch in chans:
                 known = found.get(ch.name)
-                found[ch.name] = ch if known is None else with_attendance(known, ch)
+                found[ch.name] = ch if known is None else joined_info(known, ch)
         return tuple(found.values())
     try:
         node_id = await service._resolve_graph_home(graph_id)
@@ -136,7 +182,7 @@ async def channel_history(
     member, merge by message time, dedup by ``message_id`` when
     present.
     """
-    members = cluster_members_for(service, graph_id)
+    members = members_to_read(service, graph_id)
     if not members:
         node_id = await service._resolve_graph_home(graph_id)
         return await service.service_for(node_id).channel_history(

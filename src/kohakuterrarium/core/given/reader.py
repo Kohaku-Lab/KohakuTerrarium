@@ -11,7 +11,12 @@ from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.core.given.files import PICTURES, keep_given, own_copy
 from kohakuterrarium.core.given.part import READ_BYTES, is_picture, smaller_picture
-from kohakuterrarium.core.given.played.parts import described, filled, lacks
+from kohakuterrarium.core.given.played.parts import (
+    described,
+    filled,
+    lacks,
+    waits,
+)
 from kohakuterrarium.core.given.played.recording import NotPlayable, may_be_played
 from kohakuterrarium.core.given.shelf import called, inline_bytes, keep_file
 from kohakuterrarium.core.given.unseen import picture_place, picture_text
@@ -107,6 +112,8 @@ class GivenFiles:
         self._allowed: set[str] = set()
         # Where each given picture is, by its address and the place told before.
         self._pictures: dict[tuple[str, str | None], str] = {}
+        # The names of recordings that wait for a converter, until they are told.
+        self._waiting: list[str] = []
 
     async def settle(self, messages: Iterable[Message]) -> None:
         """Keep with each file and given picture what the model gets of it from now on."""
@@ -167,9 +174,18 @@ class GivenFiles:
         if not lacks(shown["parts"], senses):
             return
         parts = deepcopy(shown["parts"])
+        waited = waits(parts)
         await asyncio.to_thread(filled, Path(shown["path"]), parts, senses)
+        if waits(parts) and not waited:
+            self._waiting.append(part.name or Path(shown["path"]).name)
         parts = await keep_given(parts, controller.session_store)
         part.shown = {**shown, "parts": parts}
+
+    def take_waiting(self) -> list[str]:
+        """The names of recordings that the model did without since the last call, as
+        this machine has nothing that opens them."""
+        names, self._waiting = list(dict.fromkeys(self._waiting)), []
+        return names
 
     async def _placed(self, part: ImagePart) -> Parts:
         """The name and place of a given picture; nothing for any other."""

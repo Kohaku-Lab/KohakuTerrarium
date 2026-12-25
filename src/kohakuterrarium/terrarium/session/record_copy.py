@@ -33,6 +33,10 @@ from kohakuterrarium.session.store.records.plugin_state import (
     plugin_state_agents,
     plugin_state_prefix,
 )
+from kohakuterrarium.session.store.records.rooms import (
+    DECIDED_PREFIX,
+    READ_PREFIX,
+)
 from kohakuterrarium.session.store.records.snapshot import (
     SavedConversations,
     is_records_key,
@@ -80,7 +84,12 @@ _OWNER_PREFIXES = (RUN_PREFIX, REAPED_PREFIX, "attach_seq:")
 _UNSCOPED_PLUGIN_PREFIX = "plugin:"
 # Keys that never name a creature, whatever stands in them. Two boards of team
 # notes that become one are joined by the graph (core/memory/team).
-_UNOWNED_PREFIXES = (_UNSCOPED_PLUGIN_PREFIX, ROW_PREFIX)
+_UNOWNED_PREFIXES = (
+    _UNSCOPED_PLUGIN_PREFIX,
+    ROW_PREFIX,
+    READ_PREFIX,
+    DECIDED_PREFIX,
+)
 
 
 class RecordCopy:

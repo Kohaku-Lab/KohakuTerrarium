@@ -2,8 +2,8 @@ import { describe, it, expect } from "vitest"
 
 import { computeRenderGroups, summarizeBatch } from "./chatToolGrouping"
 
-function tool(id, name = "read", { status = "done", kind = "tool" } = {}) {
-  return { type: "tool", id, name, kind, status }
+function tool(id, name = "read", { status = "done", kind = "tool", ...more } = {}) {
+  return { type: "tool", id, name, kind, status, ...more }
 }
 function text(id, content = "hi") {
   return { type: "text", id, content }
@@ -82,5 +82,15 @@ describe("summarizeBatch", () => {
       other: 1,
     })
     expect(s.total).toBe(5)
+  })
+
+  it("counts a call that the user refused as no error, as its own row shows it", () => {
+    const refused = "ERROR: permgate: tool write blocked by user (deny)."
+    const { counts } = summarizeBatch([
+      tool("a", "write", { status: "error", result: refused }),
+      tool("b", "bash", { status: "error", notStarted: true }),
+      tool("c", "bash", { status: "error", result: "ERROR: exit 1" }),
+    ])
+    expect(counts).toMatchObject({ error: 1, interrupted: 2 })
   })
 })

@@ -264,7 +264,8 @@ async def test_every_way_obeys_the_rules_of_the_user(tmp_path, monkeypatch):
         ]
         gaps = {gap["what"]: gap["names"] for gap in sandbox["gaps"]}
         assert gaps["computer"] == ["desk.here", "desk.own"]
-        assert "commands" in gaps and "command_writes" in gaps
+        first = [gap["what"] for gap in sandbox["gaps"] if gap["first"]]
+        assert first[0] == "commands_free" and "computer" not in first
         # These tools say what they touch.
         assert "tools" not in gaps
 

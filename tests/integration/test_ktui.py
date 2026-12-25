@@ -93,8 +93,10 @@ from kohakuterrarium.testing.llm_seam import real_llm_providers
 from kohakuterrarium.utils import log_files
 from kohakuterrarium.utils.language import LANGUAGES, prefer
 from tests.helpers.browser_site import FixtureSite
+from tests.helpers.converter import nothing_opens
 from tests.helpers.fake_model_server import fake_model_server
 from tests.helpers.local_http import LocalHTTPServer
+from tests.helpers.recordings import sounding
 from tests.helpers.stickers import TIRED, packed
 
 # a value for each group of what holds for a whole KT
@@ -2260,9 +2262,19 @@ class TestKtuiWorkflow:
             asked = channel.history[-1].message_id
             await channel.send(ChannelMessage("kimi", "I do", reply_to=asked))
             await _until(
-                lambda: "↳ human: please look" in "\n".join(app.screen()),
+                lambda: "↳ you: please look" in "\n".join(app.screen()),
                 "whom the answer in the channel answers",
             )
+
+            # a message picked in it is answered or marked, and is found again
+            app.inject({"key": "ctrl+up"}, {"key": "r"})
+            await _until(lambda: "↳ kimi" in "\n".join(app.screen()), "whom it answers")
+            await _type(app, "thank you")
+            await _until(lambda: channel.history[-1].content == "thank you", "it sent")
+            assert channel.history[-1].reply_to == channel.history[-2].message_id
+            app.inject({"key": "ctrl+up"}, {"key": "d"})
+            await _until(lambda: "not saved" in "\n".join(app.screen()), "why no mark")
+            app.inject({"key": "esc"})
 
             # every tab on a page or a form shows the control that has the keys now
             async def tab_shows(what: str, times: int) -> None:
@@ -3310,6 +3322,21 @@ async def _read_channel_back(app: App, shell: KtuiShell) -> None:
     assert mark not in screen()
     await _type(app, "Now I know.")
     await _until(lambda: "Now I know." in screen(), "a message sent there")
+    # what was decided in it, and what was said, is found again
+    app.inject({"key": "ctrl+up"}, {"key": "d"})
+    await _until(lambda: "✓ decision" in screen(), "the mark")
+    app.inject({"key": "esc"})
+    await _type(app, "/find")
+    await _until(lambda: "✓ you" in screen(), "the decision on the list")
+    app.inject({"text": "kimi 13."})
+    await _until(lambda: "✓ you" not in screen() and "Question 13." in screen(), "it")
+    app.inject({"key": "enter"})
+    await _until(
+        lambda: "Question 13." in screen() and "Now I know." not in screen(),
+        "the place of the message",
+    )
+    app.inject({"key": "ctrl+end"})
+    await _until(lambda: "Now I know." in screen(), "the end once more")
 
 
 async def test_a_long_session_opens_at_its_end_and_loads_what_is_older(
@@ -3646,3 +3673,44 @@ async def _read_back(url: str, session_id: str, monkeypatch) -> None:
         await asyncio.wait_for(run, 10)
         link.cancel()
         await session.close()
+
+
+async def test_a_voice_message_nothing_here_opens(monkeypatch, tmp_path):
+    """ktui says before and after that the creature does not hear it, and how: one key
+    downloads what opens it, and the next turn has it."""
+    voice = sounding(tmp_path / "voice.opus", "libopus")
+    creature = _creature(monkeypatch, tmp_path, ["not heard", "heard it"])
+    creature.agent.llm.takes = ("image", "audio")
+    app = App(backend="test", size=(110, 30), interrupt="event", report_keys=True)
+
+    def played() -> bool:
+        said = json.dumps(creature.agent.llm.last_messages)
+        return '"input_audio"' in said and "data:audio" in said
+
+    with nothing_opens(monkeypatch) as index:
+        async with Terrarium() as engine:
+            await engine.add_creature(creature)
+            shell = KtuiShell(engine, "solo", KtuiConfig(renderer="inline"), app=app)
+            shell.attach(creature)
+            run = asyncio.create_task(shell.run())
+            await _until(lambda: shell.composer is not None, "the composer")
+            await _type(app, f"/attach {voice}")
+            await _until(lambda: "alt+g" in _key_line(app), "the key at the file")
+            await _type(app, "listen to this")
+            await _until(lambda: "not heard" in _seen(app), "the first answer")
+            await _until(lambda: "voice.opus" in _seen(app), "what was not played")
+            assert not played()
+
+            index.is_up = False
+            app.inject({"key": "alt+g"})
+            screen = lambda: "\n".join(app.screen())  # noqa: E731
+            await _until(lambda: "Not downloaded" in screen(), "what went wrong")
+            index.is_up = True
+            app.inject({"key": "alt+g"})
+            await _until(lambda: "are opened now" in screen(), "that it is there")
+            assert "alt+g" not in _key_line(app)
+            await _type(app, "and now?")
+            await _until(lambda: "heard it" in _seen(app), "the second answer")
+            assert played()
+            await _type(app, "/exit")
+            await asyncio.wait_for(run, 10)
