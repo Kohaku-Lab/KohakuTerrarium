@@ -75,6 +75,11 @@ class Room:
         return self.tokens * 3 // 8
 
     @property
+    def attached(self) -> int:
+        """Tokens for the rule files that belong to the project and the user."""
+        return self.tokens // 8
+
+    @property
     def request(self) -> int:
         """The largest request: beside it stays room for the answer."""
         return self.tokens * 7 // 8 if self.small else self.tokens

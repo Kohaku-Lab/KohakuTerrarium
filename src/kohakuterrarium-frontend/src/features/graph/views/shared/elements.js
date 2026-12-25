@@ -105,3 +105,23 @@ export function edgeElement(
     },
   }
 }
+
+/** What only names the kind of a line, "" for one whose words say more. */
+function kindSaid({ selected, data }) {
+  if (selected || data.told || data.label || data.count > 1 || !data.lit) return ""
+  if (data.kind === "wire") return data.prompt || data.withContent === false ? "" : "wire"
+  return data.kind === "direct" ? "direct" : ""
+}
+
+/** `edges` where of the lines lit together only the first of a kind names that kind. */
+export function kindsOnce(edges) {
+  const said = new Set()
+  return edges.map((edge) => {
+    const kind = kindSaid(edge)
+    if (!said.has(kind)) {
+      if (kind) said.add(kind)
+      return edge
+    }
+    return { ...edge, data: { ...edge.data, told: true } }
+  })
+}

@@ -5,7 +5,7 @@ import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, expect, it, vi } from "vitest"
 
 vi.mock("@/features/memory/store/memoryApi", () => ({
-  memoryAPI: { read: vi.fn(), write: vi.fn(), takeOver: vi.fn() },
+  memoryAPI: { read: vi.fn(), write: vi.fn(), takeOver: vi.fn(), earlier: vi.fn() },
 }))
 
 import CreatureMemory from "@/features/memory/CreatureMemory.vue"
@@ -307,4 +307,52 @@ it("carries neither a half-written note nor its failure to another creature", as
   expect(row(page, "plan").text()).toContain("one")
   expect(row(page, "plan").find("textarea").exists()).toBe(false)
   expect(page.find('[role="alert"]').exists()).toBe(false)
+})
+
+it("shows what a note said before, brings a deleted one back, and names what is out of date", async () => {
+  const lost = { name: "deploy", where: "kept", by: "creature:bob", at: 1 }
+  const texts = {
+    plan: [note("plan", "one\nand two", "c0")],
+    deploy: [note("deploy", "push", "d0")],
+  }
+  kept[0].earlier = true
+  memoryAPI.read.mockImplementation(async () => ({
+    notes: kept,
+    gone: [lost],
+    kept: project,
+    team,
+  }))
+  memoryAPI.earlier.mockReset().mockImplementation(async (_s, _c, name) => texts[name])
+  const page = await open()
+  expect(row(page, "key").find('[data-test="memory-earlier"]').exists()).toBe(false)
+  await row(page, "plan").find('[data-test="memory-earlier"]').trigger("click")
+  await flushPromises()
+  expect(
+    row(page, "plan")
+      .findAll("[data-gone]")
+      .map((line) => line.text()),
+  ).toEqual(["and two"])
+
+  const left = [{ words: "one", name: "key", where: "session" }]
+  const save = memoryAPI.write.getMockImplementation()
+  memoryAPI.write.mockImplementationOnce(async (...args) => ({
+    ...(await save(...args)),
+    stale: left,
+  }))
+  await row(page, "plan").find('[data-test="memory-take-back"]').trigger("click")
+  await flushPromises()
+  expect(kept[0].text).toBe("one\nand two")
+  await page.find('[data-test="memory-stale"] button').trigger("click")
+  await flushPromises()
+  expect(row(page, "key").find("textarea").element.value).toBe("x")
+
+  await page.setProps({ revision: 5 })
+  await flushPromises()
+  await page.find('[data-test="memory-gone"]').trigger("click")
+  await page.find('[data-test="memory-gone-show"]').trigger("click")
+  await flushPromises()
+  expect(page.find('[data-gone-note="deploy"]').text()).toContain("bob")
+  await page.find('[data-gone-note="deploy"] [data-test="memory-take-back"]').trigger("click")
+  await flushPromises()
+  expect(kept[0]).toMatchObject({ name: "deploy", text: "push", where: "kept" })
 })
