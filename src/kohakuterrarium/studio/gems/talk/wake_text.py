@@ -1,5 +1,6 @@
 """What a Gem reads when it wakes up."""
 
+import re
 from collections.abc import Iterable, Sequence
 from functools import partial
 from typing import Any
@@ -37,6 +38,15 @@ _WEEK = """
 Your user reads the end of your turn as the look back at their week, {language}: in three
 or four sentences what became better for them, what they decided, and what is still open,
 also where you have said it before."""
+_LIST = "\nYour list:"
+# From the list on, a text says how things stand and what to do at that moment.
+_OF_ITS_MOMENT = re.compile(
+    f"\n{_LIST}\n.*?(?:"
+    + "|".join(re.escape(rules[-30:]) for rules in (_FIRST, _END, _WEEK))
+    + ")",
+    re.DOTALL,
+)
+_LEFT_OUT = "\n[Your list and what ran then are left out.]"
 # By the tags of the page.
 _NAMES = {
     "en": "English",
@@ -114,7 +124,7 @@ def wake_text(
         lines += [f"\nCommitted or written in the projects since {at}, by whoever:"]
         lines += changed
     lines += held
-    lines.append("\nYour list:")
+    lines.append(_LIST)
     lines += work_lines(items, states, partial(say_rule, zone=zone)) or ["- empty"]
     runs, new = around
     if runs:
@@ -149,6 +159,13 @@ def wake_text(
     return "\n".join(lines)
 
 
+def shorter(text: str) -> str:
+    """What stays of the text of an earlier wake: when, why, and what had happened."""
+    if "You wake up." not in text:
+        return text
+    return _OF_ITS_MOMENT.sub(_LEFT_OUT, text)
+
+
 def _news_line(entry: dict[str, Any]) -> str:
     kind = "hands_in" if entry.get("for_user") else entry["kind"]
     kind = "manager" if entry.get("manager") else kind
@@ -164,4 +181,4 @@ def _news_line(entry: dict[str, Any]) -> str:
     return f"- {where}{what}{text}{options}"
 
 
-__all__ = ["wake_text"]
+__all__ = ["shorter", "wake_text"]

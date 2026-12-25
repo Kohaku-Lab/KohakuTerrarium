@@ -6,7 +6,7 @@
       <h1 class="min-w-0 kt-text-emphasis font-semibold text-warm-800 dark:text-warm-100" :class="narrow ? 'flex-1' : 'shrink-0 max-w-[50%]'">
         <button type="button" class="max-w-full h-8 px-1 rounded-lg truncate hover:bg-iolite/10" :title="t('raise.rename')" data-test="raise-name" @click="naming?.begin?.()"><InlineName ref="naming" :value="name" :rename="rename" /></button>
       </h1>
-      <span v-if="!narrow" class="flex-1 min-w-0 kt-text-caption text-warm-500 truncate">{{ description }}</span>
+      <span v-if="!narrow" class="flex-1 min-w-0 kt-text-caption text-warm-500 truncate" :title="description">{{ description }}</span>
       <slot name="actions" />
     </header>
     <slot name="note" />

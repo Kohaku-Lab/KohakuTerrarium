@@ -229,10 +229,10 @@ function pickInProject() {
   color: #fff;
 }
 .room-composer :deep(.kt-chat-composer__shell > .kt-chat-composer__primary.is-stop) {
-  background-color: color-mix(in srgb, var(--kc-coral) 90%, transparent);
+  background-color: color-mix(in srgb, var(--kt-color-coral, #d46b6b) 90%, transparent);
 }
 .room-composer :deep(.kt-chat-composer__shell > .kt-chat-composer__primary.is-stop:hover) {
-  background-color: var(--kc-coral);
+  background-color: var(--kt-color-coral, #d46b6b);
 }
 .room-composer--touch :deep(.kt-chat-composer__shell) {
   padding: 0;

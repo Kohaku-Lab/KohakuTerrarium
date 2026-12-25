@@ -329,7 +329,9 @@ Side effects: the index is rebuilt on first request or after 30 seconds.
 
 Each row also has `"project": {"id", "name", "above"}` (the session's project, see
 [Projects](#projects)) or `null`, and `"kept_by": {"kind": "gem", "id"}` for
-the session a [Gems](../guides/gems.md) lives in, else `null`. Under multi-user auth
+the session a [Gems](../guides/gems.md) lives in, else `null`. A session in which Studio raises a
+creature has `"studio": {"creature", "folder", "part", "now"}`: `part` is `trial` or
+`keeper`, and `now` says that Studio goes on with it; other rows have `null`. Under multi-user auth
 the list reads the calling user's session folder only.
 
 The answer to a `search` has `unread`: in how many sessions what was said is not read yet;
@@ -839,6 +841,7 @@ logged in gets 401.
 | `GET /api/gems` | All Gems of the account: state, next wake, open entries, new results, and `ringing` (`id`, `at`, `text`), the unread results whose time to ring has come. |
 | `POST /api/gems` | Set one up: `name`, `purpose`, `looks_after`, `creature`, `model`, `look`, `settings`. It wakes at once. |
 | `GET /api/gems/options` | Rhythms, accepted time forms and the default settings. |
+| `GET /api/gems/options/month?model=&gem=` | What each rhythm uses in a month with `model`: `rhythms` has `tokens` and `usd` (null with a `subscription` or without a known price). `measured`: by what the Gems `gem` used in its last days, else a guess. |
 | `GET \| PATCH \| DELETE /api/gems/{gem_id}` | Read with all settings, change what is given, or remove. Sessions stay. |
 | `POST /api/gems/{gem_id}/open` | Load its session; returns `session_id` and `creature_id` to talk to. |
 | `GET /api/gems/{gem_id}/used` | `days`, `tokens` and the cost of the last seven days: its own session and those it started. |

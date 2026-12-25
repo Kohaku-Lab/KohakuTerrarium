@@ -42,7 +42,7 @@ Legend:
 | `kt config moved` | **Library** → **Installed** marks a linked package whose folder is missing | CLI only |
 | `kt config show / path` | Settings → **Files** → file table | ✅ |
 | `kt config edit <name>` | Settings → Files → **Edit** on a file row | ✅ |
-| `kt setup` | Settings → **Learn KT** | ✅ |
+| `kt setup` | Settings → **Providers** → **Connect a model**; the lessons under Settings → **Learn KT** | ✅ |
 | `kt config drive` | Settings → Behaviour → **Advanced** → **Drives** | ✅ |
 
 ## Sessions

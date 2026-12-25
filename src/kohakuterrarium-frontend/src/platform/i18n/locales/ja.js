@@ -1009,7 +1009,8 @@ export default {
   "studio.creature.systemPrompt.modeReplace": "もとのクリーチャーのプロンプトを置き換えます",
 
   "studio.creature.modules.title": "使っているもの",
-  "studio.creature.modules.empty": "まだありません。左の項目をクリックすると追加できます。",
+  "studio.creature.modules.empty":
+    "まだありません。「{add}」の項目をクリックすると、ここに入ります。",
   "studio.creature.modules.remove": "削除",
   "studio.creature.modules.convertOverride": "このクリーチャー用に設定",
   "studio.creature.modules.inheritedFrom": "もとになったクリーチャーから受け継いだものです",
@@ -1639,6 +1640,9 @@ export default {
   "lab.history.status.crashedHint": "このセッションの実行中にサーバーが落ちました",
   "lab.history.status.shutdownHint": "このセッションの実行中にサーバーが停止されました",
   "lab.history.status.coming": "復元中",
+  "lab.history.status.elsewhere": "別の KT で開いています",
+  "lab.history.status.elsewhereHint":
+    "このコンピューターの別の KT がこのセッションを開いています。そちらで続けてください",
   "lab.history.status.comingHint": "サーバーが再起動し、このセッションを復元しています",
   "lab.history.turns": "{n} ターン",
   "lab.history.showQuote": "最近のやり取りを表示",

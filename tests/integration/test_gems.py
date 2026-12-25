@@ -30,7 +30,7 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.studio.gems import view
 from kohakuterrarium.studio.gems.host.gem import BUSY_LOOK_S
-from kohakuterrarium.studio.gems.ops import used
+from kohakuterrarium.studio.gems.ops import month, used
 from kohakuterrarium.studio.gems.talk.reasons import TALKED
 from kohakuterrarium.studio.gems.view import diary_entry
 from kohakuterrarium.studio.identity.ui_prefs import save_prefs
@@ -57,6 +57,9 @@ from tests.helpers.old_sessions import start_in_old_format
 from tests.helpers.stickers import HUG, TIRED, write_pack
 
 pytestmark = pytest.mark.timeout(180)
+
+# One whose price KT knows, and one that a subscription pays.
+PRICED, SUBSCRIBED = "openai/gpt-6.2-sol", "codex/gpt-6-sol"
 
 
 class _JustOpening:
@@ -98,6 +101,8 @@ class TestGemsIntegration:
             call("kt_work", wake="in 365d", note="far away", figure="sleep"),
             "I have made a plan.",
         ]
+        before = await month(life.host, model=PRICED, gem_id="")
+        assert not before["measured"] and float(before["rhythms"]["day"]["usd"]) > 1
         await life.host.create(
             {
                 "name": "Ruby",
@@ -164,6 +169,19 @@ class TestGemsIntegration:
         assert week[1]["reasons"] == ["g1 is due: look at the tests"]
         assert week[-1]["reasons"] == ["end of the week: look back at it"]
         life.ruby.change(lambda: life.ruby.folder.work.remove("g1"))
+        # What a month uses goes by that week: 21 wakes and the first one, a call each.
+        told = {}
+        for model in (PRICED, SUBSCRIBED, "local/unknown"):
+            told[model] = await month(life.host, model=model, gem_id="ruby")
+            assert told[model]["measured"] and told[model]["model"] == model
+            rhythms = told[model]["rhythms"]
+            assert 90_000 < rhythms["day"]["tokens"] < 120_000
+            assert rhythms["steady"]["tokens"] > 2 * rhythms["day"]["tokens"]
+        priced, subscribed, unknown = told.values()
+        assert 0 < float(priced["rhythms"]["day"]["usd"]) < 1
+        assert subscribed["subscription"] and not unknown["subscription"]
+        assert subscribed["rhythms"]["day"]["usd"] is None
+        assert unknown["rhythms"]["day"]["usd"] is None
 
         # Its conversation is kept short at the length the user sets, for the running
         # one too; the wakes go on.
@@ -249,6 +267,18 @@ class TestGemsIntegration:
         await life.pass_time(6 * 60)
         assert life.wakes()[-1]["outcome"] == "done"
         assert life.ruby.gem.state.session_path == own_file
+
+        # A week off that ends before nine is one wake, which plans the day.
+        await life.pass_time((DAY - (clock.now() - MONDAY) % DAY) + 22 * HOUR)
+        await life.end()
+        clock._now += 6 * DAY + 10 * HOUR
+        start = clock.now()
+        await life.begin()
+        await life.settled()
+        await life.pass_time(4 * HOUR)
+        (back,) = life.wakes(start)
+        assert "morning: plan your day" in back["reasons"]
+        assert not any("evening" in reason for reason in back["reasons"])
 
         # Three days off are one wake, which says how late it is.
         await life.end()
