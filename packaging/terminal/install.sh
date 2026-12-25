@@ -83,8 +83,11 @@ check_libc() {
 
 # Download $1 to $2, or say what stands in the way.
 fetch() {
+    status=""  # of the proxy and of the server, which curl does not always name
     if command -v curl >/dev/null 2>&1; then
-        said="$(curl -fsSL --connect-timeout 20 "$1" -o "$2" 2>&1)" && return 0
+        said="$(curl -fsSL --connect-timeout 20 -w '%{http_connect} %{http_code}' \
+            "$1" -o "$2" 2>&1)" && return 0
+        status="$(say "$said" | tail -n 1)"
         said="$(say "$said" | head -n 1)"  # advice of curl follows
     elif command -v wget >/dev/null 2>&1; then
         said="$(with_wget "$1" "$2" 2>&1)" && return 0
@@ -93,7 +96,7 @@ fetch() {
     fi
     fail "could not download $1
   $said
-  $(what_helps "$said")"
+  $(what_helps "$said $status" "$1")"
 }
 
 # wget knows the proxy only in small letters and, in some builds, no SSL_CERT_FILE.
@@ -103,17 +106,43 @@ with_wget() {
         ${SSL_CERT_FILE:+--ca-certificate="$SSL_CERT_FILE"} "$1" -O "$2"
 }
 
+# What to do about the error $1 of the download from $2.
 what_helps() {
+    host="${2#*://}"
+    host="${host%%/*}"
     case "$1" in
         *407*|*[Pp]"roxy tunneling failed: Proxy Auth"*)
             say "The proxy of this network wants a name and a password: export HTTPS_PROXY=http://NAME:PASSWORD@HOST:PORT, then run this again." ;;
+        *403*|*[Pp]"roxy tunneling failed: Forbidden"*)
+            [ "$host" != github.com ] || host="github.com and githubusercontent.com"
+            say "The network does not let you there. Ask whoever runs it to allow $host, then run this again." ;;
         *certificate*)
+            if [ -n "${SSL_CERT_FILE:-}" ] && [ ! -f "$SSL_CERT_FILE" ]; then
+                say "SSL_CERT_FILE names a file that is not there: $SSL_CERT_FILE"
+                return
+            fi
             say "This network may use a certificate of its own. Ask for its file and add it to the certificates of the system, or export SSL_CERT_FILE=/path/to/it, then run this again." ;;
         *404*)
             say "Nothing is there. Check --base, or use another --channel." ;;
         *)
             say "Check the connection. If this network needs a proxy: export HTTPS_PROXY=http://HOST:PORT, then run this again." ;;
     esac
+}
+
+# The settings of this terminal that KT needs in every one, and where to keep them.
+keep_the_way() {
+    lost=""
+    for name in HTTPS_PROXY https_proxy ALL_PROXY all_proxy NO_PROXY no_proxy \
+        SSL_CERT_FILE PIP_INDEX_URL KT_MARKETPLACE_SOURCES; do
+        eval "value=\"\${$name:-}\""
+        [ -n "$value" ] || continue
+        grep -qs "$name=" /etc/environment /etc/profile /etc/profile.d/* "$HOME/.profile" \
+            "$HOME/.bash_profile" "$HOME/.bashrc" "$HOME/.zshrc" "$HOME/.zprofile" ||
+            lost="$lost $name"
+    done
+    [ -n "$lost" ] || return 0
+    say "KT needs these settings of this terminal in new ones too:$lost"
+    say "Put their export lines into $(shell_start_file)."
 }
 
 sha256() {
@@ -277,6 +306,7 @@ main() {
         say "Opening the setup; the first start takes a little longer."
         "$bin/kt" setup --if-needed < /dev/tty > /dev/tty 2>&1 || true  # leaving it is no failure
     fi
+    keep_the_way
     say "Start with:  $start in the terminal, or $web in the browser"
 }
 

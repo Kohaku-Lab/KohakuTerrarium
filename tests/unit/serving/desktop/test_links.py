@@ -1,5 +1,7 @@
 """Link opening and recovery when the desktop window leaves the app."""
 
+import webbrowser
+
 import pytest
 
 from kohakuterrarium.serving.desktop import links
@@ -44,9 +46,7 @@ class _Window:
 @pytest.fixture
 def browser(monkeypatch):
     opened = []
-    monkeypatch.setattr(
-        links.webbrowser, "open", lambda url: opened.append(url) or True
-    )
+    monkeypatch.setattr(webbrowser, "open", lambda url: opened.append(url) or True)
     return opened
 
 
@@ -72,9 +72,9 @@ def test_only_web_and_mail_links_open_in_the_system_browser(browser, url, opens)
 
 def test_browser_failure_is_reported_not_raised(monkeypatch):
     def fail(_url):
-        raise links.webbrowser.Error("no browser")
+        raise webbrowser.Error("no browser")
 
-    monkeypatch.setattr(links.webbrowser, "open", fail)
+    monkeypatch.setattr(webbrowser, "open", fail)
     assert links.open_external("https://example.test") is False
 
 

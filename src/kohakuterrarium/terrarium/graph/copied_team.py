@@ -1,9 +1,10 @@
 """The graph records of a copied team: its creatures, with ids of their own."""
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import replace
 from typing import Any
 
+from kohakuterrarium.session.store.latecomers import graph_without
 from kohakuterrarium.terrarium.creature.ids import _safe_creature_id
 from kohakuterrarium.terrarium.creature.naming import saved_first_name
 from kohakuterrarium.terrarium.graph.manifest import (
@@ -16,15 +17,29 @@ from kohakuterrarium.terrarium.graph.manifest import (
 
 
 def copied_team(
-    parts: Mapping[str, tuple[Any, Any]],
+    parts: Mapping[str, tuple[Any, Any]], left_out: Iterable[Any] = ()
 ) -> dict[str, dict[str, Any]]:
     """The record of each part of a copy, by the name of the part.
 
     ``parts`` has the record in the copy, which names no creator on another machine, and
     the one it was copied from. The first team may run beside the copy, so no creature of
-    the copy is known by an id that one of the first has or had.
+    the copy is known by an id that one of the first has or had. ``left_out`` are the
+    records of parts that are not copied; nothing leads to their creatures any more.
     """
-    copies = {name: parse_manifest(copy) for name, (copy, _first) in parts.items()}
+    there = {
+        one["creature_id"] for copy, _ in parts.values() for one in copy["creatures"]
+    }
+    before = [*(first for _copy, first in parts.values()), *left_out]
+    gone = [
+        one
+        for first in before
+        for one in first["creatures"]
+        if one["creature_id"] not in there
+    ]
+    copies = {
+        name: parse_manifest(graph_without(_with_makers(copy, first), gone))
+        for name, (copy, first) in parts.items()
+    }
     firsts = {name: parse_manifest(first) for name, (_copy, first) in parts.items()}
     creatures = [one for part in copies.values() for one in part.creatures]
     ids = {one.creature_id: _safe_creature_id(_called(one)) for one in creatures}
@@ -37,6 +52,16 @@ def copied_team(
         )
         for name, copy in copies.items()
     }
+
+
+def _with_makers(copy: Mapping[str, Any], first: Mapping[str, Any]) -> dict[str, Any]:
+    """``copy`` with the creators on other machines that its channels had."""
+    makers = {one["name"]: one.get("creator_elsewhere") for one in first["channels"]}
+    channels = [
+        {**one, "creator_elsewhere": makers.get(one["name"])}
+        for one in copy["channels"]
+    ]
+    return {**copy, "channels": channels}
 
 
 def _called(creature: ManifestCreature) -> str:

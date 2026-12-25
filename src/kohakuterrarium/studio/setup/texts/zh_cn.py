@@ -91,6 +91,8 @@ TEXTS: dict[str, str] = {
     "problem.proxy_sign_in.cause": "KT 要经过这个代理才能连到 {host}。",
     "problem.proxy_refused.title": "代理 {proxy} 不让 KT 通过",
     "problem.proxy_refused.cause": "它可能没有开，或不允许 {host}。",
+    "problem.not_allowed.title": "这个网络不让 KT 连到 {host}",
+    "problem.not_allowed.cause": "它改为显示自己的页面。请管理网络的人放行 {address}。",
     "problem.tls.title": "与 {host} 的连接不受信任",
     "problem.tls.cause": "公司网络常会把证书换成自己的。",
     "problem.server_down.title": "{host} 没有回应",
