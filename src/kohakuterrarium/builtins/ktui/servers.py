@@ -7,6 +7,7 @@ every other server of this user on this machine, the desktop app included, is as
 import asyncio
 import json
 import os
+from collections.abc import Iterable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
@@ -260,6 +261,15 @@ async def rename_session(url: str, session_id: str, title: str) -> str | None:
     return await _change(url, "PUT", f"{_path(session_id)}/title", {"title": title})
 
 
+async def mark_session(
+    url: str, names: Iterable[str], changes: dict[str, bool]
+) -> str | None:
+    """Pins the session ``names``, one team, or puts it away, for the user whom the server
+    knows; the error, or None."""
+    body = {"names": [*names], **changes}
+    return await _change(url, "PUT", "/api/sessions/marks", body)
+
+
 async def delete_session(url: str, session_id: str, *, artifacts: bool) -> str | None:
     """Ends and deletes a session that runs in the server, on every machine that has a part
     of it; the error, or None."""
@@ -287,7 +297,8 @@ async def stop_session(url: str, session_id: str) -> tuple[str | None, str]:
     its machine is back (empty when all of it stopped)."""
     try:
         async with client_of(url) as http:
-            response = await http.delete(f"/api/sessions/active/{session_id}")
+            path = f"/api/sessions/active/{session_id}"
+            response = await http.delete(path, timeout=120)
             response.raise_for_status()
             waiting = response.json().get("waiting") or []
     except (httpx.HTTPError, ValueError) as exc:
@@ -338,8 +349,8 @@ async def _rows(url: str, path: str) -> list[dict]:
 
 
 async def _with_names(url: str) -> list[dict]:
-    """The running sessions, each with the name of its file as ``saved_name`` and how many
-    of its questions wait for the user as ``to_decide``."""
+    """The running sessions, each with the name of its file as ``saved_name`` and how much
+    waits for the user in it as ``to_decide``."""
     running, opened = await asyncio.gather(
         running_sessions(url), _rows(url, "/api/sessions/open")
     )
@@ -349,7 +360,7 @@ async def _with_names(url: str) -> list[dict]:
             **one,
             "url": url,
             "saved_name": row.get("saved_name") or "",
-            "to_decide": len(row.get("questions") or ()),
+            "to_decide": row.get("to_decide") or 0,
         }
         for one in running
         for row in [rows.get(one["session_id"]) or {}]

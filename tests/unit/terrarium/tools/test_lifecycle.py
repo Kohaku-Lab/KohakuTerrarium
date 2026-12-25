@@ -1,5 +1,6 @@
 """Remove, start, stop, pause, resume and kill on a live engine."""
 
+import asyncio
 from types import SimpleNamespace
 
 import pytest
@@ -78,6 +79,28 @@ async def test_a_creator_runs_its_child_through_every_state(engine):
     assert kid.is_running and not kid.killed
     await does("kill", {"killed": "kid", "hard_kill_supported": False})
     assert kid.killed and not kid.is_running
+
+
+@pytest.mark.parametrize("action", ["stop", "kill"])
+async def test_a_child_that_does_not_get_ready_can_be_stopped(engine, action):
+    kid, starting = engine.get_creature("kid"), asyncio.Event()
+    await engine.stop(kid)
+    ready = kid.agent.start
+
+    async def never():
+        starting.set()
+        await asyncio.Event().wait()
+
+    kid.agent.start = never
+    start = asyncio.create_task(_control(engine, "lead", "start", "kid"))
+    await starting.wait()
+    _, error = await _control(engine, "lead", action, "kid")
+    assert error is None
+    await start
+    assert not kid.is_running
+    kid.agent.start = ready
+    assert (await _control(engine, "lead", "start", "kid"))[1] is None
+    assert kid.is_running
 
 
 @pytest.mark.parametrize("action", [None, "remove"])

@@ -14,7 +14,7 @@ export default {
   "settings.modules.nativeTools": "Provider-native tools",
   "settings.modules.groupByOrigin": "Group by origin",
   "settings.modules.originHint":
-    "Tools marked builtin run on this machine. When another source replaces a tool of the same name, the list shows the active one.",
+    "Tools marked builtin run on this machine. When another source replaces a tool of the same name, the list shows the active one. A tool you turn off is off for the sub-agents too.",
   "settings.modules.standing.browser.shared":
     "Works in the shared browser, with the logins from the settings.",
   "settings.modules.standing.browser.limited":

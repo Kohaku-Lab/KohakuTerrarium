@@ -69,6 +69,9 @@ dependencies = [
     "websockets>=10.4",
     # API auth (L4 multi-user accounts); used only under api/auth/.
     "bcrypt>=4.0.0",
+    # Seals notifications for closed pages (Web Push); used only under api/push/. The
+    # floor is what Chaquopy has.
+    "cryptography>=42.0.0",
     # QR codes for `kt admin show-host-qr` (tiny, no PIL transitive).
     "segno>=1.6.0",
     # Web tools

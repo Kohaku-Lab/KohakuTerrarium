@@ -326,7 +326,7 @@ class TestLink:
             await agent.run("ask", "user", "And now?")
             assert [asked["text"] for asked in await questions()] == ["And now?"]
             await wait_until(lambda: again.agent.presence()["waiting"], interval=0.05)
-            assert (await user("remove", "claude"))[1] == "claude is out.\n"
+            assert (await user("remove", "claude"))[1] == "claude is removed.\n"
             out, _ = await asyncio.wait_for(stand_in.communicate(), 60)
             assert stand_in.returncode == 1
             assert json.loads(settings.read_text()) == {

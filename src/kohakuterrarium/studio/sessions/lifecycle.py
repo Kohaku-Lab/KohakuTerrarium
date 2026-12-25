@@ -30,7 +30,10 @@ from kohakuterrarium.studio.node.sessions.here import (
     session_of_creature,
     successor_here,
 )
-from kohakuterrarium.studio.persistence.one_resume import one_resume
+from kohakuterrarium.studio.node.sessions.stopping import leave_closed
+from kohakuterrarium.studio.persistence.given_names import give_name
+from kohakuterrarium.studio.persistence.one_resume import one_end, one_resume
+from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions import remote_meta, remote_terrarium
 from kohakuterrarium.studio.sessions.cluster import fold as cluster_fold
 from kohakuterrarium.studio.sessions.cluster.statuses import (
@@ -68,6 +71,11 @@ from kohakuterrarium.studio.sessions.registry import (  # noqa: F401 — re-expo
     stores_for,
 )
 from kohakuterrarium.studio.sessions.rejoined import follow_sessions
+from kohakuterrarium.studio.sessions.started_elsewhere import (
+    learn_start,
+    saved_there,
+    started_as,
+)
 from kohakuterrarium.studio.sessions.stop import remote as _stop
 from kohakuterrarium.studio.sessions.store_attach import (
     attach_session_store_for_creature,  # noqa: F401 — re-export
@@ -178,30 +186,10 @@ async def start_creature(
     sid = info.graph_id
     if defaults and not info.prepared:
         await _start_added(service, info.creature_id, defaults, on_node)
-    remote_session_path = ""
-    conversation_id = ""
-    host = getattr(service, "_host", None)
-    if host is not None:
-        try:
-            response = await host.request(
-                to_node=on_node,
-                namespace="terrarium.session",
-                type="stores",
-                body={"session_id": sid},
-                timeout=30.0,
-            )
-            stores = response.get("stores") if isinstance(response, dict) else None
-            if isinstance(stores, list) and stores:
-                remote_session_path = str(stores[0].get("path") or "")
-                conversation_id = str(stores[0].get("conversation_id") or "")
-        except Exception as exc:
-            logger.warning(
-                "Failed to discover remote session store",
-                session_id=sid,
-                error=str(exc),
-            )
+    remote_session_path, conversation_id = await saved_there(service, on_node, sid)
+    called = started_as(service, sid, info.name)
     meta_for(service)[sid] = {
-        "name": info.name,
+        "name": called,
         "config_path": config_path or "",
         "pwd": pwd or "",
         "created_at": now_iso(),
@@ -220,8 +208,10 @@ async def start_creature(
         # a live status fetch; older workers omit the field.
         "capabilities": normalize_capabilities(getattr(info, "capabilities", None)),
     }
-    if name:
-        note = keep_suggested_name if name_suggested else mark_name_chosen
+    renamed = called != info.name
+    if name or renamed:
+        typed = renamed or not name_suggested
+        note = mark_name_chosen if typed else keep_suggested_name
         await note(service, sid, on_node)
     logger.info(
         "Remote creature session started",
@@ -232,7 +222,7 @@ async def start_creature(
     # Session and creature home-node fields must agree for routing and site UI.
     return Session(
         session_id=sid,
-        name=info.name,
+        name=called,
         creatures=[
             {
                 "creature_id": info.creature_id,
@@ -607,10 +597,15 @@ async def rename_session(
 ) -> Session:
     """Change the display name of a session; its creatures keep theirs.
 
-    One that is just being resumed gets the name once it runs.
+    One that a machine is just getting gets the name once it runs there.
     """
-    async with one_resume(*_being_resumed(service, session_id)):
-        return await _rename_session_now(service, session_id, name)
+
+    async def rename() -> Session:
+        async with one_resume(*_being_resumed(service, session_id)):
+            return await _rename_session_now(service, session_id, name)
+
+    soon = Session(session_id=session_id, name=(name or "").strip())
+    return await give_name(session_id, soon.name, rename(), soon)
 
 
 async def _rename_session_now(
@@ -627,6 +622,7 @@ async def _rename_session_now(
             name=name,
         )
         return Session(**renamed)
+    await learn_start(service, session_id)
     await rename_remote_session(service, session_id, name)
     return get_session(service, session_id)
 
@@ -639,12 +635,17 @@ async def rename_creature(
     A session it is alone in goes with it while that is called like the creature.
 
     The name of its machine follows when a teammate on another one has it already. One
-    whose session is just being resumed gets the name once it runs.
+    whose session a machine is just getting gets the name once it runs there.
     """
-    async with one_resume(
-        *_being_resumed(service, _missed_graph(service, creature_id))
-    ):
-        return await _rename_creature_now(service, creature_id, name)
+
+    async def rename() -> dict:
+        async with one_resume(
+            *_being_resumed(service, _missed_graph(service, creature_id))
+        ):
+            return await _rename_creature_now(service, creature_id, name)
+
+    soon = {"creature_id": creature_id, "name": (name or "").strip()}
+    return await give_name(creature_id, soon["name"], rename(), soon)
 
 
 async def _rename_creature_now(
@@ -716,9 +717,22 @@ def keep_session(service: "TerrariumService", session_id: str) -> bool:
 async def _stop_session(
     service, session_id: str, *, end_conversation: bool
 ) -> list[dict[str, str]]:
-    """Stop a session with its team, once none of it is being resumed any more."""
-    async with one_resume(*_being_resumed(service, session_id)):
-        return await _stop_now(service, session_id, end_conversation=end_conversation)
+    """Stop a session with its team; what of it is just being resumed gives way."""
+    how = "ended" if end_conversation else "stopped"
+    coming = _being_resumed(service, session_id)
+    async with one_end(*coming, how=how):
+        try:
+            return await _stop_now(
+                service, session_id, end_conversation=end_conversation
+            )
+        except KeyError:
+            if not coming:
+                raise
+            # Nothing of it ran yet.
+            await asyncio.to_thread(leave_closed, coming, ended=end_conversation)
+            returns = record_of(service).returns
+            returns.settle_graphs({normalize_session_stem(path) for path in coming})
+            return []
 
 
 def _missed_graph(service, creature_id: str) -> str:
@@ -741,6 +755,7 @@ def _being_resumed(service, session_id: str) -> list[Path]:
 async def _stop_now(
     service, session_id: str, *, end_conversation: bool
 ) -> list[dict[str, str]]:
+    await learn_start(service, session_id)
     team = session_scope(service, session_id)
     if runs_here(service) and not (
         _is_partly_away(service, session_id)

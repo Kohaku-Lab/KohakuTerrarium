@@ -8,6 +8,7 @@ session for theirs.
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
+from kohakuterrarium.builtins.ktui.asked.elsewhere import Next
 from kohakuterrarium.builtins.ktui.words import say
 
 if TYPE_CHECKING:
@@ -108,8 +109,7 @@ class Splits:
         name = name.lower()
         for cid, there in self.moved.items():
             if name in (there.name.lower(), cid.lower()):
-                self.shell.next_attach = (there.session_id, cid, rest)
-                self.shell.exit()
+                self.shell.leave_for(Next(there.session_id, cid, rest))
                 return True
         return False
 

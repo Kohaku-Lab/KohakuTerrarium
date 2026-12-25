@@ -1,10 +1,12 @@
 /**
- * Vite plugin that lets `index.html` ask for the shell of the device at once.
+ * Vite plugin that lets `index.html` ask for the shell of the device and the texts of its
+ * language at once.
  *
  * The start loads the shell of a desktop or of a touch screen once it runs. These
  * hints, which hold only on a screen of that kind, bring it at the same time as the start.
  */
 
+import { textsHint } from "../src/platform/i18n/spoken.js"
 import { DESKTOP_MEDIA, TOUCH_MEDIA } from "../src/platform/device/shellRule.js"
 import { SHELL_ROOTS } from "./vite-view-chunks.mjs"
 
@@ -51,6 +53,23 @@ export function shellHints(bundle, base) {
   })
 }
 
+const CHARSET = '<meta charset="UTF-8" />'
+
+/**
+ * `html` with the script that asks for the texts of the first screen, before anything that
+ * holds it up; as it is where English is all there is.
+ */
+export function withLanguageHint(html, bundle, base) {
+  const files = Object.values(bundle).flatMap(({ name, fileName }) => {
+    const language = /^texts-([a-z]{2}(?:-[A-Z]{2})?)$/.exec(name)?.[1]
+    return language ? [[language, base + fileName]] : []
+  })
+  if (!files.length) return html
+  if (!html.includes(CHARSET)) throw new Error("index.html does not begin with its charset")
+  const script = `<script>${textsHint(Object.fromEntries(files))}</script>`
+  return html.replace(CHARSET, () => `${CHARSET}\n    ${script}`)
+}
+
 export function firstShell() {
   let base = "/"
   return {
@@ -59,7 +78,10 @@ export function firstShell() {
     configResolved: (config) => void (base = config.base),
     transformIndexHtml: {
       order: "post",
-      handler: (_html, { bundle }) => (bundle ? shellHints(bundle, base) : []),
+      handler: (html, { bundle }) =>
+        bundle
+          ? { html: withLanguageHint(html, bundle, base), tags: shellHints(bundle, base) }
+          : html,
     },
   }
 }

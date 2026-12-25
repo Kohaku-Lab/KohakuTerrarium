@@ -209,7 +209,8 @@ each Gems that had it gets one of KT's pictures. Live2D models cannot be used ye
 
 What a Gems found out always stands in its diary. While KT is open or in the tray, a
 result also rings as a notification of the app on every device that allows them; a
-click opens the Gems. The last step of the setup asks for these notifications and for a
+click opens the Gems. A phone gets them [while KT is closed there](use-from-outside.md#notifications-while-kt-is-closed)
+too, once you switched that on. The last step of the setup asks for these notifications and for a
 chat app. Quiet hours, from 22:00 to 08:00 unless you change them in its settings, hold
 results back until they are over.
 

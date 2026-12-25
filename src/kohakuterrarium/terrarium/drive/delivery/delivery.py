@@ -13,7 +13,7 @@ exhausted attempts dead-letter the delivery and normally block its drive.
 import asyncio
 import json
 from collections.abc import Awaitable, Callable
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any
 
@@ -72,6 +72,15 @@ _SPEC_CHARS = 4000
 _QUEUED_STATES = frozenset({"pending", "retry_wait", _CLAIMED_STATE})
 
 
+@dataclass(frozen=True)
+class RunningTurn:
+    """A delivery its creature works on, and what tells how that ended."""
+
+    delivery: DriveDelivery
+    ends: asyncio.Future
+    withdrawn: bool = False
+
+
 class DriveDispatcher(DeliveryFailureMixin):
     """Claim due deliveries, admit them to creatures, and track settlement."""
 
@@ -126,6 +135,7 @@ class DriveDispatcher(DeliveryFailureMixin):
         self._consecutive: dict[str, int] = {}
         self._settle_tasks: set[asyncio.Task] = set()
         self._settling: dict[str, asyncio.Task] = {}
+        self._turns: dict[str, RunningTurn] = {}
         # Taken back before their turn; whatever still runs for them is ignored.
         self._withdrawn: set[str] = set()
 
@@ -186,6 +196,10 @@ class DriveDispatcher(DeliveryFailureMixin):
             await self._release_claims()
         except DriveRepositoryClosedError:
             pass
+
+    def is_in_flight(self, delivery: DriveDelivery) -> bool:
+        """Whether the turn of ``delivery`` is on its way or running here."""
+        return delivery.delivery_id in self._inflight.values()
 
     async def withdraw(self, drive_id: str) -> None:
         """Take back the deliveries of a drive whose turn has not begun.
@@ -416,10 +430,30 @@ class DriveDispatcher(DeliveryFailureMixin):
             # reconciliation must assume side effects may have occurred.
             self._inflight.pop(assignee, None)
             return
-        task = asyncio.create_task(self._settle(delivery, assignee, outcome.settlement))
+        ends = asyncio.ensure_future(_resolve_settlement(outcome.settlement))
+        self.take_over(RunningTurn(delivery, ends))
+
+    def take_over(self, turn: RunningTurn) -> None:
+        """Settle the delivery of ``turn`` in this repository once it ends."""
+        assignee = turn.delivery.assignee_creature_id
+        self._inflight[assignee] = turn.delivery.delivery_id
+        if turn.withdrawn:
+            self._withdrawn.add(turn.delivery.delivery_id)
+        self._turns[assignee] = turn
+        task = asyncio.create_task(self._settle(turn))
         self._settle_tasks.add(task)
         self._settling[assignee] = task
         task.add_done_callback(self._settle_tasks.discard)
+
+    def give_up_turns(self) -> list[RunningTurn]:
+        """Stop waiting for the turns that run; another dispatcher takes them over."""
+        given = [
+            replace(turn, withdrawn=turn.delivery.delivery_id in self._withdrawn)
+            for turn in self._turns.values()
+        ]
+        for task in self._settle_tasks:
+            task.cancel()
+        return given
 
     async def wait_settled(self, assignee: str, *, timeout: float = 10.0) -> bool:
         """Wait for the delivery admitted to ``assignee`` to settle.
@@ -432,11 +466,10 @@ class DriveDispatcher(DeliveryFailureMixin):
         await asyncio.wait({task}, timeout=timeout)
         return task.done()
 
-    async def _settle(
-        self, delivery: DriveDelivery, assignee: str, source: SettlementSource
-    ) -> None:
+    async def _settle(self, turn: RunningTurn) -> None:
+        delivery, assignee = turn.delivery, turn.delivery.assignee_creature_id
         try:
-            settlement = await _resolve_settlement(source)
+            settlement = await asyncio.shield(turn.ends)
         except Exception as exc:
             # Settlement-source failures are retryable turn errors.
             settlement = Settlement(SettlementStatus.ERROR, {"error": str(exc)})
@@ -496,6 +529,7 @@ class DriveDispatcher(DeliveryFailureMixin):
                         )
         finally:
             self._inflight.pop(assignee, None)
+            self._turns.pop(assignee, None)
             self.notify()
 
     async def _notify_acknowledged(self, drive_id: str) -> None:

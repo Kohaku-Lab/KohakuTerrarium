@@ -18,7 +18,8 @@ MIN_NAME = 24
 @dataclass(frozen=True)
 class Entry:
     """``action`` is what choosing it does, ``<what>:<which>``; ``kind`` is the word at the
-    right end of its row (``COMMAND`` for a command); ``words`` find it too without being shown.
+    right end of its row (``COMMAND`` for a command); ``words`` find it too without being shown,
+    and one that is ``apart`` is listed only when it is found.
     """
 
     name: str
@@ -28,6 +29,7 @@ class Entry:
     icon: str = " "
     tone: str | None = None
     words: str = ""
+    apart: bool = False
 
     @property
     def said_kind(self) -> str:

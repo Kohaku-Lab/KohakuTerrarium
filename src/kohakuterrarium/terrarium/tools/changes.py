@@ -56,7 +56,9 @@ class LocalChanges:
         """Start, stop, pause, resume or kill a creature."""
         engine, target = self._engine, self._engine.get_creature(creature_id)
         named = f"creature {target.name!r}"
-        if action in ("pause", "stop", "kill") and not target.is_running:
+        ends_start = target.is_starting and action in ("stop", "kill")
+        needs_it = action in ("pause", "stop", "kill")
+        if needs_it and not (target.is_running or ends_start):
             raise ChangeRefused(f"{named} is not running")
         match action:
             case "start":

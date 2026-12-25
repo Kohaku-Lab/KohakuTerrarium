@@ -15,7 +15,7 @@ import {
   utilitiesLast,
 } from "../scripts/check-startup-assets.mjs"
 import { compressAssets } from "../scripts/compress-assets.mjs"
-import { shellHints } from "../scripts/vite-first-shell.mjs"
+import { shellHints, withLanguageHint } from "../scripts/vite-first-shell.mjs"
 import { namePage, partIcons } from "../scripts/vite-later-icons.mjs"
 import { startupLeaks } from "../scripts/vite-startup-guard.mjs"
 import { viewStages } from "../scripts/vite-view-chunks.mjs"
@@ -332,6 +332,28 @@ describe("startup check", () => {
     expect(lazyAtStartup(assets)).toEqual(["assets/session-c.js"])
     const names = ["element-views-a.js", "styles-session-a.css", "dialogs-a.js", "startup-a.css"]
     expect(lazyAtStartup(["element-plus-a.js", ...names])).toEqual(names.slice(0, 3))
+  })
+
+  it("asks for the texts of the reader's language in the head, after the line with the charset", () => {
+    const texts = (name) => [name, { name, fileName: `assets/${name}-a.js` }]
+    const bundle = Object.fromEntries(["texts-zh-TW", "texts-de", "texts-de-later"].map(texts))
+    const html = '<head>\n<meta charset="UTF-8" />\n<title>KT</title></head>'
+    expect(withLanguageHint(html, {}, "/")).toBe(html)
+    const [before, script] = /^([^]*)<script>([^]*)<\/script>/
+      .exec(withLanguageHint(html, bundle, "/"))
+      .slice(1)
+    expect(before).toContain('<meta charset="UTF-8" />')
+    expect(before).not.toContain("<title>")
+    const asked = (languages, chosen = null) => {
+      const head = document.createElement("head")
+      const page = { head, createElement: (name) => document.createElement(name) }
+      const run = new Function("document", "navigator", "localStorage", script)
+      run(page, { languages }, { getItem: (key) => (key === "kt-locale" ? chosen : null) })
+      return [...head.children].map((link) => link.getAttribute("href"))
+    }
+    expect(asked(["zh-Hant-HK", "en"])).toEqual(["/assets/texts-zh-TW-a.js"])
+    expect(asked(["fr", "de-AT"])).toEqual(["/assets/texts-de-a.js"])
+    expect(asked(["de"], "en")).toEqual([])
   })
 
   it("tells what every screen loads from the shell only one kind of screen asks for", () => {

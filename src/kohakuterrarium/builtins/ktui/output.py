@@ -389,10 +389,8 @@ class KtuiOutput(BaseOutputModule):
                 self.shell.refresh()
             case kind if kind in INTERACTIVE:
                 self.shell.interactions.add(event, self._router, self.view)
-                self.shell.attention.approval(_question(payload))
             case "card" if event.interactive and _replyable(payload):
                 self.shell.interactions.add(event, self._router, self.view)
-                self.shell.attention.approval(_question(payload))
             case "card":
                 self.view.render("card", payload.get("title", ""), _card_body(payload))
             case "progress":
@@ -640,12 +638,6 @@ class KtuiOutput(BaseOutputModule):
         value = None if payload.get("indeterminate") else payload.get("value")
         label = str(payload.get("label", "progress"))
         self.view.render("progress_update", key, label, value, payload.get("max"), done)
-
-
-def _question(payload: dict) -> str:
-    return str(
-        payload.get("question") or payload.get("title") or payload.get("text") or ""
-    )
 
 
 def _replyable(payload: dict) -> bool:

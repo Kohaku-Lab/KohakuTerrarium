@@ -53,8 +53,8 @@ WORDS = {
     "Fork the current session into a new file": "今のセッションを新しいファイルに分岐",
     "Show available commands": "使えるコマンドを表示",
     "List running jobs for the focused creature": "フォーカス中のクリーチャーの実行中ジョブを一覧",
-    "Show or change the memory: [name] | set <name> <text> | share <name> | keep <name> | delete <name> | clear | from <project>": (
-        "メモリを表示・変更：[名前] | set <名前> <内容> | share <名前> | keep <名前> | delete <名前> | clear | from <プロジェクト>"
+    "Show or change the memory: [name] | set <name> <text> | share <name> | keep <name> | delete <name> | before <name> | back <name> [number] | clear | from <project>": (
+        "メモリを表示・変更：[名前] | set <名前> <内容> | share <名前> | keep <名前> | delete <名前> | before <名前> | back <名前> [番号] | clear | from <プロジェクト>"
     ),
     "<name>": "<名前>",
     "<text>": "<内容>",
@@ -264,6 +264,10 @@ WORDS = {
     ),
     # /memory
     "The memory is empty": "メモリは空です",
+    "'{words}' still stands in '{name}'": "「{words}」は「{name}」にまだ残っています",
+    "Deleted: {names}. /memory back <name> brings one back": "削除済み: {names}。/memory back <名前> で元に戻せます",
+    "Nothing is known of what '{name}' said before": "「{name}」の以前の内容はわかりません",
+    "/memory back {name} [number] saves one of them again": "/memory back {name} [番号] でそのひとつを保存し直します",
     "There is no former project '{name}' here": "ここに以前のプロジェクト「{name}」はありません",
     "{name} had {n} kept notes, and its folder is gone. If it is this project "
     "under its former name: /memory from {name}": (
@@ -340,7 +344,7 @@ WORDS = {
     "Plugin '{name}' enabled.": "プラグイン「{name}」を有効にしました。",
     "Plugin '{name}' disabled.": "プラグイン「{name}」を無効にしました。",
     "Tool '{name}' turned on.": "ツール「{name}」を有効にしました。",
-    "Tool '{name}' turned off.": "ツール「{name}」を無効にしました。",
+    "Tool '{name}' turned off, for its sub-agents too.": "ツール「{name}」を無効にしました。サブエージェントも使えません。",
     "{name} is not available here.": "{name} が使えません。",
     "Reset all options on {name} to defaults.": "{name} の設定をすべて既定値に戻しました。",
     "Cleared overrides on {name}.": "{name} の上書きを消去しました。",
