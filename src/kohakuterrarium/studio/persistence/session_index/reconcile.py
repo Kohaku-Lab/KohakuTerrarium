@@ -53,7 +53,7 @@ from kohakuterrarium.studio.persistence.session_index.exchange import (
     latest_exchange,
     messages_of,
     primary_agent,
-    primary_run,
+    saved_runs,
 )
 from kohakuterrarium.studio.persistence.session_index.first_said import (
     first_said,
@@ -206,7 +206,7 @@ def read_entry_from_disk(
                 file_mtime=pre_mtime,
                 file_size=pre_size,
                 exchange=_listing_exchange(conversation, meta),
-                run=primary_run(partial(reader.get, "state"), meta),
+                runs=saved_runs(partial(reader.get, "state"), meta),
             )
     except SessionNotReadyError:
         logger.debug("session still opening; retry later", path=str(path))

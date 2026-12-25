@@ -15,7 +15,7 @@ import { computed } from "vue"
 
 import SiteChip from "@/features/cluster/SiteChip.vue"
 import { askOf, deedOf } from "@/features/shell/waiting/approval"
-import { shownWho } from "@/features/shell/waiting/model"
+import { creaturesOf, shownWho } from "@/features/shell/waiting/model"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
@@ -28,6 +28,7 @@ const ask = computed(() => askOf(props.item))
 const deed = computed(() => (ask.value?.tool ? deedOf(ask.value, t) : ""))
 const says = computed(() => {
   if (props.item.drive) return "drive.stop.of"
+  if (props.item.cutOff) return creaturesOf(props.item).length > 1 ? "node.cutOff.were" : "node.cutOff.was"
   if (deed.value) return "touch.ask.wantsTo"
   if (!ask.value) return "touch.ask.waits"
   return ask.value.tool ? "touch.ask.wantsToRun" : "touch.ask.asksYou"

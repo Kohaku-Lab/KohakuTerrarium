@@ -653,6 +653,11 @@ job 不存在时返回 404。
 让生物接着做被中断的轮次（其轮次状态带有 `"cut_off": true`）。Response：
 `{"going": bool}`，没有这样的轮次时为 `false`。
 
+### `POST /api/sessions/{session_id}/go-on`
+
+让会话里被 KT 某次重启中断的生物全部接着做。Body `{"id"}`：`GET /api/sessions/open` 里 `cut_off`
+其中一条（`{id, creatures, at}`）的 id。Response：`{"going": [名称]}`，已经没有在等的时为空。
+
 ### `POST /api/sessions/{session_id}/creatures/{creature_id}/outage`
 
 结束生物对模型服务的等待。Body `{"stop": bool}`：`false`（默认）立刻再问一次，`true` 不再尝试。Response：`{"waited": bool}`，没有在等时为 `false`。等待期间，生物的 `turn` 带有 `"outage": {"service", "at", "try", "of", "who"}`：下次尝试的时间、第几次、总共几次（0：没有上限），以及在等的子代理，没有则为空字符串。`waits_since`（或 null）与 `waited_s` 说明轮次里有多少时间不是在工作。聊天 socket 以 `service_outage` frame 发送同样的内容，等待结束时为 `null`。

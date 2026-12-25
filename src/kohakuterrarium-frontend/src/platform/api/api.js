@@ -1496,6 +1496,12 @@ export const sessionAPI = {
     return data.since
   },
 
+  /** Have all creatures of a session go on that the restart of `id` cut off. */
+  async goOnAfterRestart(sessionId, id) {
+    const { data } = await api.post(`/sessions/${sessionId}/go-on`, { id })
+    return data
+  },
+
   /** Say "no, or not now" to an open question; the session is not started for it. */
   async declineQuestion(sessionName, id) {
     const { data } = await api.post(`/sessions/${sessionName}/questions/${id}/decline`)

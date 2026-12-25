@@ -83,6 +83,12 @@ class Starting:
     ) -> None:
         """Show the session that the server answers ``path`` with, ``creature`` in it and its
         ``question``; this one goes on there."""
+        if session_id := await self.opened(path, body):
+            self.shell.leave_for(Next(session_id, creature, "", question))
+
+    async def opened(self, path: str, body: dict[str, Any] | None = None) -> str:
+        """The session that the server answers ``path`` with; "" once the user was told why
+        there is none."""
         shell = self.shell
         shell.app.notify(say("the server starts it…"), "info")
         try:
@@ -90,9 +96,8 @@ class Starting:
         except RemoteError as exc:
             said = say("not started: {why}", why=reason_line(exc.detail))
             shell.app.notify(said, "error", ttl=REASON_SECONDS)
-            return
-        session_id = made.get("session", made)["session_id"]
-        shell.leave_for(Next(session_id, creature, "", question))
+            return ""
+        return made.get("session", made)["session_id"]
 
 
 def _for_server(ref: str) -> str:

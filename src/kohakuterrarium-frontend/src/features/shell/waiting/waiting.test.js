@@ -32,7 +32,7 @@ import {
   waitLine,
 } from "./approval"
 import { isPatient } from "@/features/questions/model"
-import { askedAt, openCount, waitingItems } from "./model"
+import { askedAt, creaturesOf, openCount, shownWho, waitingItems } from "./model"
 import { isOpenPrompt } from "../../questions/open"
 import PromptTitle from "./PromptTitle.vue"
 import WaitingPill from "./WaitingPill.vue"
@@ -316,6 +316,26 @@ describe("what waits", () => {
     expect([isPatient(item), askedAt(item)]).toEqual([false, new Date(60_000)])
     expect(isPatient(of({ ...live, is_live: false })[0])).toBe(true)
     expect(of({ ...live, waiting: ["coder"] })).toHaveLength(1)
+  })
+
+  it("has a team that a restart cut off as one item, before what may wait", () => {
+    const row = {
+      id: "g",
+      runtime_id: "g",
+      called: { bob: "Bobby" },
+      questions: [{ id: "q", creature: "eve", wait: false, text: "Blue?" }],
+      cut_off: [{ id: "cut_off:b1", creatures: ["ann", "bob", "cid", "dan"], at: 5 }],
+    }
+    const [cut, patient] = waitingItems({ targets: [], rows: [row] })
+    expect(patient.who).toBe("eve")
+    expect(isPatient(cut)).toBe(false)
+    expect(creaturesOf(cut)).toEqual(["ann", "bob", "cid", "dan"])
+    expect(shownWho(cut)).toBe("ann, Bobby, cid +1")
+    // An older list does not bring back what was just told to go on.
+    const settledAt = (key) => (key === cut.key ? 9 : 0)
+    const at = (_receivedAt) =>
+      waitingItems({ targets: [], rows: [{ ...row, _receivedAt }], settledAt }).length
+    expect([at(8), at(10)]).toEqual([1, 2])
   })
 
   it("counts only questions that can still be answered", () => {

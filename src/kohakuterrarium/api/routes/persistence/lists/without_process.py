@@ -3,6 +3,7 @@
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.api.routes.persistence.lists.cut_off import noted_in
 from kohakuterrarium.studio.node.sessions.here import directory_of
 from kohakuterrarium.studio.persistence.projects.paths import normalize_node
 from kohakuterrarium.studio.persistence.session_index import get_session_index_default
@@ -32,6 +33,7 @@ def say_what_files_say(
         asked = entry.get("questions") or []
         row["questions"] = [{**question, "wait": False} for question in asked]
         row["stopped_drives"] = entry.get("stopped_drives") or []
+        row["cut_off"] = noted_in(entry)
         row["waiting"], row["asks"] = [], []
         if row["turn"] and row["turn"]["state"] == "waiting":
             row["turn"] = None

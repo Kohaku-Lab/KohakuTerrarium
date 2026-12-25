@@ -10,7 +10,7 @@ import re
 from urllib.parse import urlsplit
 
 from kohakuterrarium.api.push.devices import PushDevice
-from kohakuterrarium.api.push.items import GEMS, GIVEN, TOLD, WAITS, Item
+from kohakuterrarium.api.push.items import CUT_OFF, GEMS, GIVEN, TOLD, WAITS, Item
 
 # The texts a page gives, and how long one may be.
 WORDS = (
@@ -18,6 +18,8 @@ WORDS = (
     "waitingBody",
     "waitingBodySummary",
     "allowTool",
+    "cutOffBody",
+    "cutOffMany",
     "completedTitle",
     "completedBody",
     "completedBodySummary",
@@ -86,6 +88,12 @@ def _words_of(item: Item, device: PushDevice, said: str) -> tuple[str, str]:
         word = "givenPearl" if item.how == "pearl" else "givenSession"
         # A device of before has no words for it.
         return _say(device, word, name=name) or name, copy
+    if item.how == CUT_OFF:
+        word = "cutOffMany" if item.more else "cutOffBody"
+        # A device of before has no words for it.
+        text = _say(device, word, target=target, n=str(item.more + 1))
+        text = text or _say(device, "waitingBody", target=target)
+        return _say(device, "waitingTitle"), text
     if item.kind == WAITS:
         title, short, long = "waitingTitle", "waitingBody", "waitingBodySummary"
         said = _say(device, "allowTool", tool=item.tool) if item.tool else item.text

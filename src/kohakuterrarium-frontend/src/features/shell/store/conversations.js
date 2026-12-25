@@ -460,6 +460,7 @@ function mapConversation(data, hostScope) {
     stop_reason: data.stop_reason || "",
     return_failed: data.return_failed || [],
     stopped_drives: data.stopped_drives || [],
+    cut_off: data.cut_off || [],
     pwd_change_pending: Boolean(data.pwd_change_pending),
     pwd_change_error: data.pwd_change_error || null,
     _receivedAt: Date.now(),

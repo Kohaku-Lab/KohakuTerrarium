@@ -5,7 +5,7 @@
  */
 
 import { baseName } from "@/design/folders/paths"
-import { shownWho } from "@/features/shell/waiting/model"
+import { creaturesOf, shownWho } from "@/features/shell/waiting/model"
 
 export const LONG_LINES = 8
 const LONG_CHARS = 600
@@ -183,6 +183,11 @@ export function askOf(item) {
 export function waitLine(item, name, t) {
   const ask = askOf(item) || {}
   const { tool = "", text = "" } = ask
+  if (item.cutOff) {
+    const line = t("node.cutOff.line")
+    const isNamed = shownWho(item) === name || creaturesOf(item).includes(name)
+    return isNamed ? line : `${shownWho(item)} · ${line}`
+  }
   const who = item.who === name ? name : shownWho(item)
   if (item.drive) {
     const line = t("drive.stop.line", { status: t("drive.status.stopped"), why: text })

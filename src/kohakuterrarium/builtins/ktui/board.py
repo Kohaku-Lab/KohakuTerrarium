@@ -165,7 +165,7 @@ class Board:
         waiting, elsewhere = shell.interactions.count, shell.elsewhere
         if shell.interactions.one_in_sight:
             waiting = 0
-        waiting += len(elsewhere.stopped())
+        waiting += elsewhere.here
         label = say("! {count} waiting · F2", count=waiting) if waiting else ""
         if elsewhere.count:
             more = elsewhere.label()

@@ -20,7 +20,7 @@ tags:
    `SessionNews`（`studio/node/sessions/news.py`）從伺服器自己的程序、節點程序和每一台工作機器聽到它，
    機器離開或回來時也會聽到。
 3. **伺服器有一份清單。** `GET /api/sessions/open` 為每個工作階段給出 `waiting`、`asks`、`questions`、
-   `stopped_drives`，以及總數 `to_decide`。KT 外面的 agent 不在任何工作階段裡問的，在 `GET /api/symbionts`。一個問題在各處的
+   `stopped_drives`、`cut_off`，以及總數 `to_decide`。KT 外面的 agent 不在任何工作階段裡問的，在 `GET /api/symbionts`。一個問題在各處的
    id 都一樣。
 4. **`/ws/changes` 說它變了**（`open_sessions`、`symbionts`），一秒最多兩次。沒有引擎事件的（共生者的問題、在睡著的
    工作階段裡回絕的問題）用 `tell_asked(service)` 說。為不在的機器保存的回答，或把它收回，另外以 `held` 這一類說出：打開著的
@@ -71,6 +71,12 @@ Studio 的工作階段以它所做的生物稱呼，不叫飼養者：伺服器�
   （`lists/without_process.py`），所以這期間回絕的問題不會再列出來。
 - **KT 重新啟動之後**，`ask` 的未回答問題會從工作階段裡回來。許可屬於被中斷的那次呼叫，跟著它一起沒了。
 - **「永不再問」**在一個程序裡選了，節點程序一秒內會跟上（`studio/node/process.py`），每台工作機器也是（`studio/sessions/cluster/host_settings.py`）。
+
+- **被重新啟動中斷的輪次**（當掉、更新、節點程序結束），只有 KT 不會自己接著做時才算在等。`cut_off` 每次重新啟動一筆，
+  `{id, creatures, at}`：一個團隊是一列，`id` 指的是那次重新啟動，所以在每個工作階段裡都一樣。通知按 id 來：一次重新啟動一則，
+  寫明有幾個工作階段。`POST /api/sessions/{session_id}/go-on` 讓它們全部接著做，被生出來的先於等它的。接著做了、有了下一則訊息
+  或生物被停止時就結束。檔案裡的執行記錄保存著它（`session/run_state.py` 的 `cut_by`），所以睡著的工作階段也還有；哪些算數由
+  `lists/cut_off.py` 決定。手動停止的、KT 結束時沒有開著的，以及 Studio 和 Gems 保管的工作階段都沒有。
 
 ## 新的位置
 

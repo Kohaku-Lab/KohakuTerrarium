@@ -73,6 +73,21 @@ def test_everything_that_waits_is_told_once_and_rows_that_were_not_read_are_uncl
     assert read.unclear == {"u"} and read.asked == {"t": ASKED}
 
 
+def test_what_one_restart_cut_off_is_one_notification_for_all_sessions():
+    cut = {"id": "cut_off:b1", "creatures": ["ann", "bob"], "at": 1.0}
+    rows = [_row(id=name, cut_off=[cut]) for name in "stu"]
+    ((key, item),) = read_items(rows, {}).items.items()
+    assert (key, item.kind, item.more) == ("cut_off:b1", "waiting", 2)
+    words = {"cutOffBody": "{target} was cut off", "cutOffMany": "{n} were cut off"}
+    assert opening(item, _device(words))["body"] == "3 were cut off"
+    ((_, one),) = read_items(rows[:1], {}).items.items()
+    said = opening(one, _device(words))["body"]
+    assert "ann, bob" in said and said.endswith("was cut off")
+    # A device that signed up before these words were there is told all the same.
+    old = _device({"waitingBody": "{target} waits"})
+    assert opening(one, old)["body"].endswith("waits")
+
+
 def _gem(*results: tuple[str, float]) -> list[dict]:
     ringing = [{"id": id, "at": 1.0, "ring_at": at, "text": id} for id, at in results]
     return [{"id": "g", "name": "Ruby", "ringing": ringing}]

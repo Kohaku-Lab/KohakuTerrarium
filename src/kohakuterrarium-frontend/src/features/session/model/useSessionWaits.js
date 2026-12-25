@@ -6,6 +6,7 @@
 import { computed } from "vue"
 
 import { asksOf } from "@/features/shell/waiting/asks"
+import { creaturesOf } from "@/features/shell/waiting/model"
 import { useWaiting } from "@/features/shell/waiting/useWaiting"
 
 export function useSessionWaits(ctx) {
@@ -13,5 +14,5 @@ export function useSessionWaits(ctx) {
   const asks = computed(() =>
     asksOf(waiting.items.value, ctx.sessionId.value, ctx.instanceId.value),
   )
-  return { asks, asksBy: (name) => asks.value.filter((ask) => ask.who === name) }
+  return { asks, asksBy: (name) => asks.value.filter((ask) => creaturesOf(ask).includes(name)) }
 }

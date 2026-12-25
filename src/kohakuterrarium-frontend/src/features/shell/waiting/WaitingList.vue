@@ -21,6 +21,12 @@
         <StoppedDrive v-else-if="item.drive && item.row.is_live" class="mx-3 mb-3" :session-id="item.sessionId" :drive="item.drive" @decided="waiting.decided">
           <PromptTitle class="flex-1" :item="item" /><span class="shrink-0" data-test="waiting-since">{{ whenLabel(askedAt(item), t) }}</span>
         </StoppedDrive>
+        <div v-else-if="item.cutOff" class="flex items-stretch">
+          <WaitingRow class="flex-1 min-w-0" :item="item" beside @click="waiting.show(item)" />
+          <span class="kt-v2-line shrink-0 flex items-center pl-1 pr-4 border-x-0 border-t-0 border-b">
+            <button type="button" class="min-h-11 sm:min-h-8 px-3 border-0 rounded-md bg-iolite text-white kt-text-body font-medium hover:bg-iolite-shadow disabled:opacity-60" :disabled="going.has(item.key)" :data-test="`waiting-go-on-${item.key}`" @click="guard(() => goOn(item))">{{ t("node.goOn") }}</button>
+          </span>
+        </div>
         <div v-else class="flex items-stretch">
           <WaitingRow class="flex-1 min-w-0" :item="item" :now="since[questionId(item)]" :beside="!!questionId(item)" @click="waiting.show(item)" />
           <button v-if="questionId(item)" type="button" class="kt-v2-line shrink-0 min-w-11 px-3 border-x-0 border-t-0 border-b bg-transparent kt-text-body text-warm-600 dark:text-warm-300 hover:text-warm-800 dark:hover:text-warm-100 active:bg-warm-200/60 dark:active:bg-warm-800" :title="t('question.no')" :data-test="`waiting-decline-${item.key}`" @click="guard(() => waiting.decline(item))">{{ t("question.notNeeded") }}</button>
@@ -31,7 +37,7 @@
 </template>
 
 <script setup>
-import { computed } from "vue"
+import { computed, reactive } from "vue"
 
 import AnswersOut from "@/features/questions/AnswersOut.vue"
 import { provideQuestionHost } from "@/features/questions/questionHost"
@@ -52,7 +58,8 @@ import { lazyView } from "@/platform/pageVersion/lazyView"
 /**
  * Everything that is open for the user, by session, those someone stands still for first.
  * What this window follows is answered here (`answer(item, id, values)`; `read(item)` for a
- * whole call), the rest leads to its session or is declined from here. A proposal says
+ * whole call), the rest leads to its session or is declined from here. What a restart cut
+ * off goes on from here, all creatures of its session at once. A proposal says
  * when its work is in already or gone. Answers that are not sent yet stand first.
  */
 defineEmits(["answer", "read"])
@@ -63,6 +70,13 @@ const { t } = useI18n()
 const waiting = useWaiting()
 const since = useSinceAsked(waiting.all)
 const { guard } = useSettledTap()
+// Those whose creatures were just told to go on.
+const going = reactive(new Set())
+async function goOn(item) {
+  going.add(item.key)
+  await waiting.goOn(item)
+  going.delete(item.key)
+}
 // A row leads there by itself; it needs the line only when that says more.
 const groups = computed(() =>
   bySession(waiting.all.value).map(({ id, items }) => {

@@ -43,6 +43,7 @@ import { creaturesOf, standingOf } from "@/features/history/list/touch/rowParts"
 import { recentHeadline, recentTitle } from "@/features/lab/model/recentRow"
 import SessionJar from "@/features/lab/touch/SessionJar.vue"
 import { waitLine } from "@/features/shell/waiting/approval"
+import { waitersOf } from "@/features/shell/waiting/asks"
 import { resumeLabel, resumeNote } from "@/platform/api/resumeProgress"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useLongPress } from "@/platform/navigation/useLongPress"
@@ -70,7 +71,7 @@ const emit = defineEmits(["open", "more"])
 const { t } = useI18n()
 const headline = computed(() => recentHeadline(props.row))
 const creatures = computed(() => creaturesOf(props.row))
-const waits = computed(() => props.asks.map((ask) => ask.who))
+const waits = computed(() => waitersOf(props.asks))
 const standing = computed(() => (props.row.damage ? null : standingOf(props.row)))
 const stands = computed(() => props.resuming || props.asks.length > 0 || Boolean(standing.value))
 const parts = computed(() => {

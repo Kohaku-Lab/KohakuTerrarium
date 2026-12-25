@@ -59,13 +59,16 @@ class Gone(Detail):
 
 
 class FarQuestion(Detail):
-    """What waits in another session: answering it goes there."""
+    """What waits in another session: answering it goes there. Also what a restart cut off,
+    which goes on from here."""
 
     def __init__(self, shell: "KtuiShell", there: "Asked"):
         super().__init__(shell)
         self._there = there
         self.doc.add(Text(there.text or there.creature, bold=True, tone="attention"))
         said = say("asked in {session} · answering goes there", session=there.session)
+        if there.cut_off:
+            said = f"{there.session} · {there.creature}"
         self.doc.add(Text(said, tone="muted"))
 
     def facts(self) -> str:

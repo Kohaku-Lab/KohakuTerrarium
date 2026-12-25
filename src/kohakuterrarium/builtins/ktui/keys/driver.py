@@ -79,7 +79,7 @@ class Keys:
             converter=not on_channel and shell.converter.is_wanted(entry),
             chats=len(chrome.conversations()),
             waiting=shell.interactions.count,
-            stopped=len(shell.elsewhere.stopped()),
+            stopped=shell.elsewhere.here,
             elsewhere=shell.elsewhere.count,
             queued=entry.view.cancellable,
             active=len(shell.board.segments()) if shell.mode == "inline" else 0,

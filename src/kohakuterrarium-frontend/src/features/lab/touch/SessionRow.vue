@@ -52,6 +52,7 @@ import RoomLine from "@/features/lab/shared/RoomLine.vue"
 import SessionJar from "@/features/lab/touch/SessionJar.vue"
 import { useRoomsStore } from "@/features/room/store/rooms"
 import { isPatient } from "@/features/questions/model"
+import { waitersOf } from "@/features/shell/waiting/asks"
 import { useLongPress } from "@/platform/navigation/useLongPress"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -77,7 +78,7 @@ const room = computed(() => rooms.newestOf(props.session.id))
 const count = computed(() => (room.value ? rooms.newIn(props.session.id) : props.finished))
 const name = computed(() => props.session.name)
 const beside = computed(() => nameBeside(props.session, props.digest?.summary))
-const waits = computed(() => props.asks.filter((ask) => !isPatient(ask)).map((ask) => ask.who))
+const waits = computed(() => waitersOf(props.asks.filter((ask) => !isPatient(ask))))
 const rested = computed(() => whenLabel(props.row?.turn?.ended_at || props.digest?.lastActive, t))
 const machine = computed(() => machineText({ parts: (props.session.hosts || []).map((node_id) => ({ node_id })) }, t))
 const state = computed(() => props.row?.turn?.state || "")
