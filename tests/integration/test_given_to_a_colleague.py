@@ -344,6 +344,61 @@ def _file_of(server, who, session):
     return file
 
 
+def _standing(client, live):
+    """What stands over the creatures of a running session as left out, by kind."""
+    rows = _ok(client.get(f"/api/sessions/active/{live}/creatures"))
+    return {
+        (part["kind"], part["name"])
+        for row in rows
+        for one in row["standing"]
+        for part in one.get("parts", ())
+    }
+
+
+def test_a_copy_does_what_its_giver_chose_only_when_told(server, tmp_path):
+    folder = tmp_path / "home"
+    folder.mkdir()
+    guarded = CREATURE + "plugins:\n  - {name: sandbox}\n"
+    (folder / "config.yaml").write_text(guarded, "utf-8")
+    (folder / "ruler.py").write_text(RULER, "utf-8")
+    asked = {"config_path": str(folder), "pwd": str(folder), "watched": True}
+    made = _ok(server.mia.post("/api/sessions/active/agents", json=asked))
+    base = f"/api/sessions/{made['session_id']}/creatures/{made['agent_id']}"
+    off = f"{base}/modules/plugin/sandbox/toggle"
+    _ok(server.mia.post(off, json={"enabled": False}))
+    _ok(server.mia.post(f"{base}/chat", json={"message": "hello"}))
+    _ok(server.mia.delete(f"/api/sessions/active/{made['session_id']}"))
+    (session,) = _saved(server.mia)
+
+    def resumed(client, name):
+        live = _ok(client.post(f"/api/sessions/{name}/resume"))["instance_id"]
+        return live, _standing(client, live)
+
+    live, left = resumed(server.mia, session)
+    assert left == set()
+    _ok(server.mia.delete(f"/api/sessions/active/{live}"))
+
+    # What she chose waits for the one permission of whoever has the copy.
+    _ok(server.mia.post(f"/api/sessions/{session}/give", json={"to": "tom"}))
+    (copy,) = _saved(server.tom)
+    waits = {("guard_off", "sandbox"), ("mcp_server", "notes")}
+    live, left = resumed(server.tom, copy)
+    assert left == waits
+    used = _ok(server.tom.post(f"/api/sessions/active/{live}/use-all-parts"))
+    live = used["session_id"]
+    assert _standing(server.tom, live) == set()
+    _ok(server.tom.delete(f"/api/sessions/active/{live}"))
+    live, left = resumed(server.tom, copy)
+    assert left == set()
+    _ok(server.tom.delete(f"/api/sessions/active/{live}"))
+
+    # Given back, it is a copy of somebody else for her; her own stays as it was.
+    _ok(server.tom.post(f"/api/sessions/{copy}/give", json={"to": "mia"}))
+    (back,) = _saved(server.mia).keys() - {session}
+    assert resumed(server.mia, back)[1] == waits
+    assert resumed(server.mia, session)[1] == set()
+
+
 def test_a_pearl_tells_its_giver_what_stayed(server, tmp_path):
     session, _, pearls = _started(server.mia, tmp_path / "home")
     at = f"/api/pearls/{session}/alice"

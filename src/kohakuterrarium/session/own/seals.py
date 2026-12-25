@@ -2,12 +2,17 @@
 
 Both are in the file ``own_sessions.json`` of the KT home. It is made at the first
 start of a KT that seals: the session files that are there then are its own.
+
+A seal also says whose it is. The sessions of an account lie in its own folder,
+``users/<number>`` of the KT home; every other session is of the owner of the KT, whose
+number is empty.
 """
 
 import hashlib
 import hmac
 import json
 import os
+import re
 import secrets
 import tempfile
 import threading
@@ -33,6 +38,7 @@ logger = get_logger(__name__)
 FILE = "own_sessions.json"
 # Under what a seal of a creature with limits is made: it holds under limits only.
 _LIMITED = "limited"
+_NUMBER = re.compile(r"\d+")
 
 _lock = threading.Lock()
 # By KT home: how its file was when it was read, and what it says.
@@ -48,19 +54,38 @@ def look_first() -> None:
         _known()
 
 
-def seal(fingerprint: str, *, limited: bool = False) -> str:
-    """What this KT writes beside the fingerprint of a part that it ran."""
-    said = f"{_LIMITED if limited else ''}:{fingerprint}".encode()
+def whose(path: str | Path) -> str:
+    """The number of the account that the session at ``path`` belongs to, or ""."""
+    users = os.path.realpath(config_path() / "users")
+    try:
+        inside = Path(os.path.realpath(path)).relative_to(users)
+    except ValueError:
+        return ""
+    number = inside.parts[0] if len(inside.parts) > 1 else ""
+    return number if _NUMBER.fullmatch(number) else ""
+
+
+def seal(fingerprint: str, *, owner: str = "", limited: bool = False) -> str:
+    """What this KT writes for ``owner`` beside the fingerprint of a part that it ran."""
+    under = f"{_LIMITED if limited else ''}{f'@{owner}' if owner else ''}"
+    said = f"{under}:{fingerprint}".encode()
     with _lock:
         key = bytes.fromhex(_known()["key"])
     return hmac.new(key, said, hashlib.sha256).hexdigest()[:32]
 
 
-def is_sealed(fingerprint: str, seals: Any, *, limited: bool = False) -> bool:
-    """Whether one of ``seals`` is of this KT; ``limited`` for a user with limits."""
+def is_sealed(
+    fingerprint: str, seals: Any, *, owner: str = "", limited: bool = False
+) -> bool:
+    """Whether this KT made one of ``seals`` for ``owner``.
+
+    ``limited`` is for a user with limits.
+    """
     given = {one for one in seals if isinstance(one, str)} if _is_list(seals) else set()
     kinds = (False, True) if limited else (False,)
-    return bool(given) and any(seal(fingerprint, limited=one) in given for one in kinds)
+    return bool(given) and any(
+        seal(fingerprint, owner=owner, limited=one) in given for one in kinds
+    )
 
 
 def is_older(path: str | Path) -> bool:
@@ -72,8 +97,10 @@ def is_older(path: str | Path) -> bool:
 
 
 def goes_on_as(source: str | Path, target: str | Path) -> None:
-    """Have ``target``, which KT made of ``source``, count as that one does."""
-    if not is_older(source) or (mark := _mark(Path(target))) is None:
+    """Have ``target``, which KT made of ``source`` for the same user, count as it does."""
+    if whose(source) != whose(target) or not is_older(source):
+        return
+    if (mark := _mark(Path(target))) is None:
         return
     with _lock:
         known = _known()
@@ -86,8 +113,25 @@ def forget(path: str | Path) -> None:
     """A session that comes to ``path`` has nothing to do with an older one there."""
     with _lock:
         known = _known()
-        if known["older"].pop(_name(path), None) is not None:
-            _write(known)
+        marks = known["older"].pop(_name(path), None)
+        if marks is None:
+            return
+        if kept := [one for one in marks if _is_elsewhere(one, path)]:
+            known["older"][_name(path)] = kept
+        _write(known)
+
+
+def _is_elsewhere(mark: list[int], path: str | Path) -> bool:
+    """Whether ``mark`` is that of a session called like ``path`` in another folder."""
+    here = Path(path)
+    beside = [folder / here.name for folder in saved_sessions_dirs()]
+    files = [
+        file
+        for one in beside
+        if one.parent != here.parent
+        for _version, file in archive_family(one)
+    ]
+    return any(_is_same(mark, now) for file in files if (now := _mark(file)))
 
 
 def _is_list(value: Any) -> bool:
@@ -201,4 +245,5 @@ __all__ = [
     "is_sealed",
     "look_first",
     "seal",
+    "whose",
 ]

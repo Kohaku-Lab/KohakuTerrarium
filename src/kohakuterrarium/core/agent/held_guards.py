@@ -94,7 +94,7 @@ class HeldGuards:
         if _lets_more(plugin, before):
             self._before[name] = before
             shown = _changes(plugin.get_options(), before)
-            self._wide[name] = wider_part(name, {}, shown)
+            self._wide[name] = wider_part(name, self._agent, {}, shown)
 
     def stays_on(self, plugin: Any) -> bool:
         """Whether ``plugin`` stays on, though the session has it off."""
@@ -131,7 +131,7 @@ class HeldGuards:
         plugin = manager.get_plugin(name)
         if not _is_guard(plugin) or not isinstance(values, Mapping):
             return False
-        if self._may(wider_part(name, values)):
+        if self._may(wider_part(name, self._agent, values)):
             self._wide.pop(name, None)
             return False
         if name not in (self._new if self._new is not None else _on(manager)):
@@ -141,7 +141,7 @@ class HeldGuards:
         if not _lets_more(plugin, said):
             self._wide.pop(name, None)
             return False
-        self._wide[name] = wider_part(name, values, _changes(now, said))
+        self._wide[name] = wider_part(name, self._agent, values, _changes(now, said))
         return True
 
     def saved_options(self, options: Mapping[str, Any]) -> dict[str, Any]:
@@ -182,7 +182,7 @@ def guard_parts(agent: Any, options: Mapping[str, Any]) -> list[Part]:
     """What stands for the options of the guards among ``options``."""
     manager = getattr(agent, "plugins", None)
     return [
-        wider_part(str(name), values)
+        wider_part(str(name), agent.config.name, values)
         for name, values in options.items()
         if manager is not None and _is_guard(manager.get_plugin(name))
     ]

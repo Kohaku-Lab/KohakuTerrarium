@@ -3,8 +3,9 @@
 Two folders of settings stand for the two computers. What only the file names does not
 run here: neither its tool, nor its MCP server, nor is its folder worked in. The user
 sees the list, the creature is told, and one permission holds for that session from
-then on. Nor does its file switch the guards of a creature off. The computer that made the session asks nothing, and no file can say of itself
-that it is from here.
+then on. Nor does its file switch the guards of a creature off. The computer that made
+the session asks nothing, and no file can say of itself that it is from here. A team that
+one from elsewhere joins keeps what its user chose.
 """
 
 import json
@@ -23,6 +24,7 @@ from kohakuterrarium.session.own.looking import would_go_without
 from kohakuterrarium.session.own.seals import look_first
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.creature.modules import agent_toggle_plugin
+from kohakuterrarium.terrarium.creature.naming import rename_creature
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.resume.not_restored import LeftOutWarning
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
@@ -275,3 +277,68 @@ async def test_a_session_from_elsewhere_does_not_switch_the_guards_off(
     assert would_go_without(came) == []
     assert await goes_on(came) == (True, set())
     assert free[-2:] == [True, True]
+
+
+async def _unguarded(folder: Path, secret: Path) -> Path:
+    """The session of an eve in ``folder`` whose user switched off and loosened her guards."""
+    before = set((folder / "sessions").glob("*.kohakutr"))
+    async with Terrarium(session_dir=str(folder / "sessions")) as engine:
+        eve = await engine.add_creature(str(_eve(folder)), llm=_reading(secret))
+        for guard in ("sandbox", "permgate"):
+            await agent_toggle_plugin(eve.agent, guard, False)
+        eve.agent.plugin_options.set("permgate", {"allowlist": ["write"]})
+        await eve.agent.run("Read it.")
+    [file] = set((folder / "sessions").glob("*.kohakutr")) - before
+    return file
+
+
+@pytest.mark.parametrize("older", [False, True], ids=["sealed", "from before seals"])
+async def test_a_team_that_one_from_elsewhere_joins(computer, tmp_path, older):
+    there = computer("there")
+    file = await _unguarded(there, there / "secret.txt")
+    here = computer("here")
+    own = await _unguarded(here, here / "secret.txt")
+    if older:
+        (here / "own_sessions.json").unlink()
+        look_first()
+    came = Path(shutil.copy(file, here / "sessions" / "came.kohakutr"))
+    guards = {("guard_off", "sandbox"), ("guard_off", "permgate")}
+    guards |= {("guard_options", "permgate")}
+    llm = ScriptedLLM(["Yes."])
+
+    def left(engine: Terrarium) -> list[set[tuple[str, str]]]:
+        """What each of the two goes without, folders apart, the least first."""
+        rows = [
+            {
+                (part["kind"], part["name"])
+                for one in standing_of(creature.agent)
+                for part in one.get("parts", ())
+                if part["kind"] != "folder"
+            }
+            for creature in engine.list_creatures()
+        ]
+        return sorted(rows, key=len)
+
+    async def resumed(path: Path, **how) -> Terrarium:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", LeftOutWarning)
+            return await Terrarium.resume(str(path), llm=llm, **how)
+
+    # Both were called eve, so the records of one get another name in the joined session.
+    async with Terrarium(session_dir=str(here / "sessions")) as engine:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", LeftOutWarning)
+            theirs = await engine.adopt_session(str(came), llm=llm)
+            ours = await engine.adopt_session(str(own), llm=llm)
+        assert left(engine) == [set(), guards]
+        [first], [second] = (engine.get_graph(g).creature_ids for g in (theirs, ours))
+        rename_creature(engine, engine.get_creature(second), "eva")
+        await engine.connect(first, second, channel="talk")
+        [graph] = engine.list_graphs()
+        joined = Path(engine.get_creature(first).agent.session_store.path)
+        assert left(engine) == [set(), guards]
+        assert len(graph.creature_ids) == 2
+
+    for how, waits in ({}, guards), ({"use_all_parts": True}, set()), ({}, set()):
+        async with await resumed(joined, **how) as engine:
+            assert left(engine) == [set(), waits]
