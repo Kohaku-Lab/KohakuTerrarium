@@ -13,6 +13,7 @@ as ``audio/ogg``.
 """
 
 from collections.abc import Collection, Iterable
+from itertools import count
 from typing import Any
 
 SOUND, VIDEO = "audio", "video"
@@ -101,32 +102,45 @@ def within_request(messages: list[Part]) -> list[Part]:
 
     All of it goes at once, so the next requests begin alike.
     """
-    size = seconds = 0.0
-    first = at = 0
-    for at, part in enumerate(played_in(messages)):
-        meta = part.get("meta") or {}
-        size += meta.get("bytes") or 0
-        seconds += meta.get("seconds") or 0
-        if at and (size > REQUEST_BYTES or seconds > REQUEST_SECONDS):
-            first, size, seconds = at, meta.get("bytes") or 0, meta.get("seconds") or 0
+    first = first_played(played_in(messages))
     if not first:
         return messages
-    left = iter(range(at + 1))
+    left = count()
     return _replaced(
         messages, lambda part: [_text(_NO_MORE)] if next(left) < first else [part]
     )
 
 
+def first_played(played: Iterable[Part]) -> int:
+    """The place of the first of ``played`` that :func:`within_request` keeps."""
+    size = seconds = 0.0
+    first = 0
+    for at, part in enumerate(played):
+        meta = part.get("meta") or {}
+        size += meta.get("bytes") or 0
+        seconds += meta.get("seconds") or 0
+        if at and (size > REQUEST_BYTES or seconds > REQUEST_SECONDS):
+            first, size, seconds = at, meta.get("bytes") or 0, meta.get("seconds") or 0
+    return first
+
+
+def played_to(parts: Iterable[Any], kinds: Collection[str]) -> list[Part]:
+    """The sounds and videos among ``parts`` as what takes ``kinds`` gets them."""
+    out = []
+    for part in parts:
+        if (kind := kind_of(part)) and kind in kinds:
+            out.append(part)
+        elif kind == VIDEO and (sound := (part.get("meta") or {}).get("sound")):
+            out += played_to([sound], kinds)
+    return out
+
+
 def played_tokens(parts: Iterable[Any], kinds: Collection[str]) -> int:
     """About how many tokens the sounds and videos among ``parts`` take."""
     size = 0.0
-    for part in parts:
-        meta = (part.get("meta") or {}) if (kind := kind_of(part)) else {}
-        if kind and kind in kinds:
-            rate = SOUND_TOKENS if kind == SOUND else VIDEO_TOKENS
-            size += rate * (meta.get("seconds") or 0)
-        elif kind == VIDEO and meta.get("sound"):
-            size += played_tokens([meta["sound"]], kinds)
+    for part in played_to(parts, kinds):
+        rate = SOUND_TOKENS if kind_of(part) == SOUND else VIDEO_TOKENS
+        size += rate * ((part.get("meta") or {}).get("seconds") or 0)
     return int(size)
 
 
@@ -222,10 +236,12 @@ __all__ = [
     "as_taken",
     "chat_part",
     "clock",
+    "first_played",
     "is_taken",
     "kind_of",
     "only_kinds",
     "played_in",
+    "played_to",
     "played_tokens",
     "sound_type",
     "sound_url",
