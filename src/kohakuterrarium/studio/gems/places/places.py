@@ -281,8 +281,11 @@ class GemPlaces:
         if not waiting:
             return []
         now, later = self._clock.now(), []
+        self._gem.desk.note_answers()
         for result in self._gem.folder.results:
             if result["id"] not in waiting:
+                continue
+            if result.get("question") and result["opened"]:
                 continue
             if result["ring_at"] > now:
                 later.append(result)

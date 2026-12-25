@@ -49,6 +49,7 @@ from kohakuterrarium.builtins.ktui.view_inbound import inbound_of
 from kohakuterrarium.builtins.ktui.view_state import Job
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.core.compact.shown import shown_summary, skipped_words
+from kohakuterrarium.core.given.carried import carried
 from kohakuterrarium.core.jobs.label import make_job_label
 from kohakuterrarium.core.token_ledger import token_snapshot
 from kohakuterrarium.llm.message import content_display_text
@@ -198,7 +199,9 @@ class KtuiOutput(BaseOutputModule):
         if pending_id in self._shown:
             return
         self._held[pending_id] = content
-        self.view.queue(pending_id, content_display_text(content))
+        beside = carried(content)
+        text = beside.get("text", content_display_text(content))
+        self.view.queue(pending_id, text, len(beside.get("files", ())))
         self.shell.refresh()
 
     def _waits(self, waiting: list[dict]) -> None:

@@ -121,9 +121,8 @@ class AskTool(BaseTool):
         said = f"Asked, id {spec['question_id']}. The answer comes as a message."
         if not has_interactive_responder(router):
             said += " Nobody is here now; the question waits in the session."
-        return ToolResult(
-            output=said, exit_code=0, metadata={"question": in_full(spec)}
-        )
+        asked = {"question": in_full(spec), "question_version": event.id}
+        return ToolResult(output=said, exit_code=0, metadata=asked)
 
     async def _wait(self, router: Any, event: OutputEvent, timeout: Any) -> ToolResult:
         """Put the question and return what the user said to it."""

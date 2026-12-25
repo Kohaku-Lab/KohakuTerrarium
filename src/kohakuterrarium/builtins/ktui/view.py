@@ -37,6 +37,7 @@ from kohakuterrarium.builtins.ktui.format import (
     args_preview,
     duration,
     one_line,
+    with_files,
     tokens,
 )
 from kohakuterrarium.builtins.ktui.frame.live_row import LiveRow
@@ -154,6 +155,8 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
         self._progress: dict[str, Node] = {}
         self._question: Node | None = None
         self._queued: dict[str, tuple[str, Node | None]] = {}
+        # how many files each queued message carries, for those that do
+        self._carries: dict[str, int] = {}
         # those of them that the server is not known to have
         self._unsent: set[str] = set()
         self._init_inbound()
@@ -596,8 +599,10 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
 
     # -- queued input ---------------------------------------------------
 
-    def queue(self, pending_id: str, text: str) -> None:
-        """Shows a message as waiting; one that stands there keeps its place."""
+    def queue(self, pending_id: str, text: str, files: int = 0) -> None:
+        """Shows a message with so many ``files`` as waiting; one that stands there
+        keeps its place."""
+        self._carries[pending_id] = files
         if pending_id in self._queued:
             self._queued[pending_id] = (text, self._queued[pending_id][1])
             self.mark_sent(pending_id)
@@ -616,12 +621,13 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
             node.update(value=self._queue_line(pending_id, text))
 
     def _queue_line(self, pending_id: str, text: str) -> str:
+        files = self._carries.get(pending_id, 0)
         said = (
             "  not sent yet · {text}  (ctrl+x cancels the last)"
             if pending_id in self._unsent
             else "  queued · {text}  (ctrl+x cancels the last)"
         )
-        return say(said, text=one_line(shown_message(text), 70))
+        return say(said, text=with_files(shown_message(text), files))
 
     def _queue_add(self, pending_id: str, text: str) -> None:
         row = Text(self._queue_line(pending_id, text), tone="faint")
@@ -630,6 +636,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
 
     def _queue_remove(self, pending_id: str) -> None:
         self._unsent.discard(pending_id)
+        self._carries.pop(pending_id, None)
         _, node = self._queued.pop(pending_id, ("", None))
         if node is not None:
             node.remove()

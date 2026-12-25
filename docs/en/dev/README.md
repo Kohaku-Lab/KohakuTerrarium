@@ -30,6 +30,8 @@ imports, logging instead of `print`).
   discipline and how to verify with `scripts/dep_graph.py`.
 - [Frontend](frontend.md): Vue 3 dashboard, panel registration,
   WebSocket contracts, what a screen reader hears.
+- [What waits for the user](what-waits.md): the one state behind
+  every sign of an open question, on the page, in ktui and outside.
 - [Languages](languages.md): the words of each language and where the
   texts are.
 - [Tauri source development](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/packaging/desktop/DEVELOPMENT.md):

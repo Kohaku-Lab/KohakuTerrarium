@@ -1,5 +1,6 @@
 """The server's change feed (``/ws/changes``): it says at once that the attached session has
-other creatures, channels, models or turns. Without it ktui looks on every beat of its own.
+other creatures, channels, models or turns, and that something waits for the user anywhere.
+Without it ktui looks on every beat of its own.
 """
 
 import asyncio
@@ -17,6 +18,8 @@ if TYPE_CHECKING:
 logger = get_logger(__name__)
 
 AGAIN_SECONDS = 5.0
+# The lists of what waits for the user (``asked/managers.py``).
+ASKED = ("open_sessions", "symbionts", "gems")
 
 
 async def follow_news(session: "RemoteSession") -> None:
@@ -33,12 +36,14 @@ async def follow_news(session: "RemoteSession") -> None:
                 while True:
                     if watched != session.session_id:
                         watched = session.session_id
-                        await ws.send(json.dumps({"watch": [f"session:{watched}"]}))
+                        wanted = [f"session:{watched}", *ASKED]
+                        await ws.send(json.dumps({"watch": wanted}))
                     told = json.loads(await ws.recv())
                     kinds = told.get("kinds") or ()
                     if f"session:{watched}" in kinds:
                         session.hears = True
                         await session.spawn(session.look())
+                    session.tell_asked(kind for kind in ASKED if kind in kinds)
         except (
             OSError,
             asyncio.TimeoutError,
@@ -49,4 +54,5 @@ async def follow_news(session: "RemoteSession") -> None:
             logger.debug("no news from the server", error=str(exc))
         finally:
             session.hears = False
+            session.tell_asked(ASKED)
         await asyncio.sleep(AGAIN_SECONDS)

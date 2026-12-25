@@ -196,7 +196,7 @@ except kt.errors.KTError as e:
 其他运行时控制：
 
 - `agent.post_event(event) -> asyncio.Future | None`：立刻把一个 `TriggerEvent` 排进队列，可从 Agent 事件循环中的任何 task 调用。取用该事件的一轮结束时，future 随之完成；Agent 不再接受事件时为 `None`。
-- `agent.waiting_events -> list[dict]`：正在等待运行中（或已暂停）Agent 的事件，由旧到新：`id`、`kind`、`from`、`channel`、`preview`、`editable`。
+- `agent.waiting_events -> list[dict]`：正在等待运行中（或已暂停）Agent 的事件，由旧到新：`id`、`kind`、`from`、`channel`、`preview`、`editable`；带文件的用户消息还有 `files`（文件名）和 `text`（文字）。
 - `await agent.inject_input(content, source="programmatic", pending_id=None) -> bool`：推入输入但不消费输出。由运行中的轮次一并带走、没有自己的轮次时为 `False`。
 - `agent.edit_pending(pending_id, content) -> bool` / `agent.cancel_pending(pending_id) -> bool`：修改或丢弃还在等待的消息。
 - `await agent.regenerate_last_response(...)`、`await agent.edit_and_rerun(message_idx, new_content, ...) -> bool`、`await agent.rewind_to(message_idx)`、`await agent.select_branch(turn_index=None, branch_id=None) -> int`：在新分支上重新回答、改一条消息再重跑、丢掉之后的内容、从记录过的分支继续。Agent 忙碌时会抛出 `HistoryMutationConflictError`。
