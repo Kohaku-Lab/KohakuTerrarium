@@ -305,7 +305,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "沒有「{name}」這個供應商。有的是：{names}",
         "没有“{name}”这个供应商。有的是：{names}",
         "「{name}」というプロバイダーはありません。あるもの: {names}",
-        "'{name}' 공급자가 없습니다. 있는 것: {names}",
+        "'{name}' 제공자가 없습니다. 있는 것: {names}",
         "Einen Anbieter '{name}' gibt es nicht. Es gibt: {names}",
     ),
     "{name} has a sign-in of its own. Run: {command}": (

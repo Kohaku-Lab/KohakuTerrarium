@@ -176,13 +176,6 @@ WORDS: dict[str, tuple[str, ...]] = {
         "브라우저로 엽니다. 창에 필요한 구성 요소가 없습니다. WebKit2GTK가 있는 GTK(Debian/Ubuntu: `sudo apt install python3-gi gir1.2-webkit2-4.1`, Fedora: `sudo dnf install python3-gobject webkit2gtk4.1`)나 Qt WebEngine(`pip install pywebview[qt]`)을 설치하세요.",
         "Es öffnet sich der Browser. Für ein eigenes Fenster fehlt etwas: GTK mit WebKit2GTK (Debian/Ubuntu: `sudo apt install python3-gi gir1.2-webkit2-4.1`; Fedora: `sudo dnf install python3-gobject webkit2gtk4.1`) oder Qt WebEngine (`pip install pywebview[qt]`).",
     ),
-    "No model is connected yet — run: {command}": (
-        "還沒有連接模型，請執行：{command}",
-        "还没有连接模型，请执行：{command}",
-        "まだモデルに接続していません。実行: {command}",
-        "아직 연결된 모델이 없습니다. 실행: {command}",
-        "Es ist noch kein Modell verbunden. Ausführen: {command}",
-    ),
     "No LLM model configured and no default model set. Run {command} in a terminal to connect one and make it the default, or add 'llm: <profile>' to your creature config.": (
         "這隻生物沒有指定模型，也沒有預設模型。請在終端機執行 {command} 來連接一個並設為預設，或在生物的設定加上 'llm: <profile>'。",
         "这只生物没有指定模型，也没有默认模型。请在终端执行 {command} 来连接一个并设为默认，或在生物的配置加上 'llm: <profile>'。",
@@ -231,13 +224,6 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Codex にログインしていません。{command} を実行するか、Web 画面の設定でログインしてください。",
         "Codex에 로그인하지 않았습니다. {command}을(를) 실행하거나 웹 화면의 설정에서 로그인하세요.",
         "Bei Codex ist niemand angemeldet. Melde dich mit {command} oder in den Einstellungen der Weboberfläche an.",
-    ),
-    "The model returned no text.": (
-        "模型沒有回傳文字。",
-        "模型没有返回文字。",
-        "モデルがテキストを返しませんでした。",
-        "모델이 텍스트를 돌려주지 않았습니다.",
-        "Das Modell hat keinen Text geliefert.",
     ),
     "{names} -> {folder} (on PATH)": (
         "{names} -> {folder}（在 PATH 裡）",

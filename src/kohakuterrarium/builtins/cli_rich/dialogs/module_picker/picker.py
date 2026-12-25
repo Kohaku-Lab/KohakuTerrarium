@@ -36,8 +36,12 @@ from kohakuterrarium.builtins.cli_rich.dialogs.module_picker.model import (
 from kohakuterrarium.builtins.cli_rich.dialogs.module_picker.render import (
     render_overlay,
 )
+from kohakuterrarium.builtins.command_words.origins import said_origin
+from kohakuterrarium.builtins.ktui.words import reason_of, say
+from kohakuterrarium.builtins.module_words import ModuleWords
 from kohakuterrarium.core.agent.tools.enablement import switch_tool, tool_switch_state
 from kohakuterrarium.core.agent.tools.options import agent_tool_inventory
+from kohakuterrarium.utils.language import system_language
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -95,7 +99,9 @@ class ModulePicker:
                     ModuleEntry(
                         type="plugin",
                         name=entry["name"],
-                        description=entry.get("description", "") or "",
+                        description=ModuleWords(
+                            {**entry, "type": "plugin"}, system_language()
+                        ).about,
                         schema=entry.get("schema", {}) or {},
                         options=entry.get("options", {}) or {},
                         enabled=entry.get("enabled", True),
@@ -120,12 +126,19 @@ class ModulePicker:
                     ModuleEntry(
                         type="native_tool",
                         name=name,
-                        description=getattr(tool, "description", "") or "",
+                        description=ModuleWords(
+                            {
+                                "type": "native_tool",
+                                "name": name,
+                                "description": getattr(tool, "description", ""),
+                            },
+                            system_language(),
+                        ).about,
                         schema=schema or {},
                         options=values or {},
                         enabled=state["enabled"],
                         priority=None,
-                        origin=state["origin"]["label"],
+                        origin=said_origin(state, say),
                     )
                 )
             for entry in agent_tool_inventory(agent):
@@ -133,12 +146,14 @@ class ModulePicker:
                     ModuleEntry(
                         type="tool",
                         name=entry["name"],
-                        description=entry.get("description", ""),
+                        description=ModuleWords(
+                            {**entry, "type": "tool"}, system_language()
+                        ).about,
                         schema=entry.get("option_schema", {}),
                         options=entry.get("values", {}),
                         enabled=entry.get("enabled", True),
                         priority=None,
-                        origin=(entry.get("origin") or {}).get("label", ""),
+                        origin=said_origin(entry, say),
                     )
                 )
         plugins.sort(
@@ -269,14 +284,14 @@ class ModulePicker:
         try:
             if mgr.is_enabled(entry.name):
                 mgr.disable(entry.name)
-                self._flash = f"Plugin {entry.name!r} disabled"
+                self._flash = say("Plugin '{name}' disabled.", name=entry.name)
             elif mgr.enable(entry.name):
                 self._loading = asyncio.ensure_future(mgr.load_pending())
-                self._flash = f"Plugin {entry.name!r} enabled"
+                self._flash = say("Plugin '{name}' enabled.", name=entry.name)
             else:
-                self._flash = f"Plugin {entry.name!r} not found"
+                self._flash = say("Plugin not found: {name}", name=entry.name)
         except Exception as e:
-            self._flash = f"Toggle failed: {e}"
+            self._flash = reason_of(e)
         self._reload()
 
     def _toggle_tool(self, agent: Any, entry: ModuleEntry) -> None:
@@ -290,20 +305,19 @@ class ModulePicker:
                 provider_native=entry.type == "native_tool",
             )
         except Exception as e:
-            self._flash = f"Toggle failed: {e}"
+            self._flash = reason_of(e)
         else:
-            state = "on" if result["enabled"] else "off"
-            self._flash = " ".join(
-                part
-                for part in (f"Tool {entry.name!r} turned {state}.", result["warning"])
-                if part
-            )
+            on = "Tool '{name}' turned on."
+            turned = on if result["enabled"] else "Tool '{name}' turned off."
+            said = (say(turned, name=entry.name), result["warning"])
+            self._flash = " ".join(filter(None, said))
         self._reload()
 
     def _open_form_for(self, entry: ModuleEntry) -> None:
         if not entry.schema:
-            self._flash = f"{entry.type}/{entry.name}: no editable options"
+            self._flash = say("{name} has no options", name=entry.name)
             return
+        words = ModuleWords({"type": entry.type, "name": entry.name}, system_language())
         fields: list[ModuleFormField] = []
         for key, spec in entry.schema.items():
             spec = spec or {}
@@ -321,7 +335,7 @@ class ModulePicker:
             )
             fields.append(
                 ModuleFormField(
-                    label=key,
+                    label=words.option(key, "label") or key,
                     key=key,
                     kind=kind,
                     value=value_text,
@@ -330,7 +344,7 @@ class ModulePicker:
                         str(k): str(v)
                         for k, v in (spec.get("disabled_values") or {}).items()
                     },
-                    doc=spec.get("doc", "") or "",
+                    doc=words.option(key, "doc") or spec.get("doc") or "",
                     minimum=spec.get("min"),
                     maximum=spec.get("max"),
                 )
@@ -436,7 +450,7 @@ class ModulePicker:
             return
         agent = self._get_agent()
         if agent is None:
-            self._form.message = "No agent in context"
+            self._form.message = say("no creature context")
             return
         # Resolve by stable key because inventory ordering may change after reload.
         target: ModuleEntry | None = None
@@ -448,7 +462,9 @@ class ModulePicker:
             if target is not None:
                 break
         if target is None:
-            self._form.message = "Module disappeared"
+            self._form.message = say(
+                "{name} is not there any more", name=self._form.title
+            )
             return
         payload: dict[str, Any] = {}
         for fld in self._form.fields:
@@ -467,7 +483,7 @@ class ModulePicker:
         if not diff:
             self._form = None
             self.mode = "list"
-            self._flash = "No changes"
+            self._flash = say("nothing changed")
             self._reload()
             return
         try:
@@ -491,11 +507,11 @@ class ModulePicker:
             else:
                 raise ValueError(f"Unsupported module type: {target.type!r}")
         except Exception as e:
-            self._form.message = f"Save failed: {e}"
+            self._form.message = say("not saved: {why}", why=reason_of(e))
             return
         self._form = None
         self.mode = "list"
-        self._flash = f"Saved {target.type}/{target.name}"
+        self._flash = say("saved as {name}", name=target.name)
         self._reload()
 
     def render(self, width: int) -> str:
@@ -537,14 +553,14 @@ def _coerce(fld: ModuleFormField) -> Any:
             return True
         if text.lower() in ("false", "no", "n", "0", "off"):
             return False
-        raise ValueError("expected true/false")
+        raise ValueError(say("true or false is needed here"))
     if kind == "int":
         if not text:
             return None
         try:
             v = int(text)
         except ValueError as exc:
-            raise ValueError("not an integer") from exc
+            raise ValueError(say("takes a whole number")) from exc
         _check_range(v, fld)
         return v
     if kind == "float":
@@ -553,7 +569,7 @@ def _coerce(fld: ModuleFormField) -> Any:
         try:
             v = float(text)
         except ValueError as exc:
-            raise ValueError("not a number") from exc
+            raise ValueError(say("takes a number")) from exc
         _check_range(v, fld)
         return v
     if kind == "list":
@@ -566,12 +582,12 @@ def _coerce(fld: ModuleFormField) -> Any:
         try:
             return json.loads(text)
         except (TypeError, ValueError) as exc:
-            raise ValueError(f"invalid JSON ({exc})") from exc
+            raise ValueError(say("this is not valid JSON: {why}", why=exc)) from exc
     return text or None
 
 
 def _check_range(v: float | int, fld: ModuleFormField) -> None:
     if fld.minimum is not None and v < fld.minimum:
-        raise ValueError(f"must be ≥ {fld.minimum}")
+        raise ValueError(say("takes a number from {low}", low=fld.minimum))
     if fld.maximum is not None and v > fld.maximum:
-        raise ValueError(f"must be ≤ {fld.maximum}")
+        raise ValueError(say("takes a number to {high}", high=fld.maximum))

@@ -6,6 +6,7 @@ variation controls are filtered before ``switch_model`` receives the identifier.
 
 from typing import Any
 
+from rich.markup import escape
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen
@@ -19,6 +20,7 @@ from textual.widgets import (
     TabPane,
 )
 
+from kohakuterrarium.builtins.ktui.words import reason_of, say
 from kohakuterrarium.external.access import selectable_entries
 from kohakuterrarium.llm.profiles.resolve import list_all
 from kohakuterrarium.utils.logging import get_logger
@@ -111,8 +113,8 @@ class ModelPickerModal(ModalScreen[bool]):
     """
 
     BINDINGS = [
-        Binding("escape", "cancel", "Cancel", show=True),
-        Binding("ctrl+s", "apply", "Apply", show=True),
+        Binding("escape", "cancel", say("Cancel"), show=True),
+        Binding("ctrl+s", "apply", say("take it"), show=True),
     ]
 
     def __init__(self, agent: Any) -> None:
@@ -130,19 +132,19 @@ class ModelPickerModal(ModalScreen[bool]):
     def compose(self):
         with Vertical(id="picker-container"):
             with TabbedContent(id="picker-tabs"):
-                yield TabPane("loading…", id="tab-_init")
+                yield TabPane("…", id="tab-_init")
             with VerticalScroll(id="variations-pane"):
                 yield Static(
-                    "[dim]Highlight a model above to see its variations.[/dim]",
+                    f"[dim]{say('Choose a model above.')}[/dim]",
                     id="variations-empty",
                 )
             yield Static("", id="picker-status")
             with Horizontal(id="picker-buttons"):
-                yield Button("Cancel", id="btn-cancel", variant="default")
-                yield Button("Apply", id="btn-apply", variant="primary")
+                yield Button(say("Cancel"), id="btn-cancel", variant="default")
+                yield Button(say("take it"), id="btn-apply", variant="primary")
 
     async def on_mount(self) -> None:
-        self.query_one("#picker-container", Vertical).border_title = "Model picker"
+        self.query_one("#picker-container", Vertical).border_title = say("Switch Model")
         self._current_identifier = self._read_current_identifier()
         self._selected_variations = _parse_variation_suffix(self._current_identifier)
         self._entries = self._load_entries()
@@ -199,7 +201,7 @@ class ModelPickerModal(ModalScreen[bool]):
             tbl = DataTable(id=f"table-{safe}", cursor_type="row")
             pane = TabPane(prov, tbl, id=pane_id)
             tabs.add_pane(pane)
-            tbl.add_columns("●", "name", "context", "variations")
+            tbl.add_columns("●", say("name"), say("context"), say("options"))
             self._row_index[prov] = []
             target_row = 0
             for i, e in enumerate(groups[prov]):
@@ -213,7 +215,7 @@ class ModelPickerModal(ModalScreen[bool]):
                     else ""
                 )
                 var_count = len(e.get("variation_groups") or {})
-                var_text = f"{var_count} var" if var_count else ""
+                var_text = str(var_count) if var_count else ""
                 tbl.add_row(marker, ident, ctx, var_text)
                 self._row_index[prov].append(e)
                 if marker:
@@ -294,11 +296,11 @@ class ModelPickerModal(ModalScreen[bool]):
         pane.remove_children()
         entry = self._highlighted_entry()
         if not entry:
-            pane.mount(Static("[dim]Highlight a model above.[/dim]"))
+            pane.mount(Static(f"[dim]{say('Choose a model above.')}[/dim]"))
             return
         groups = entry.get("variation_groups") or {}
         if not groups:
-            pane.mount(Static("[dim]This model has no variation options.[/dim]"))
+            pane.mount(Static(f"[dim]{say('This model has nothing to choose.')}[/dim]"))
             return
         ident_base = _identifier(entry)
         # A new model retains only variation choices valid for its groups.
@@ -331,19 +333,23 @@ class ModelPickerModal(ModalScreen[bool]):
     def _apply(self) -> None:
         entry = self._highlighted_entry()
         if not entry:
-            self._set_status("[red]No model selected[/red]")
+            self._set_status(f"[red]{say('Choose a model above.')}[/red]")
             return
         ident = _format_identifier(_identifier(entry), self._selected_variations)
         switch = getattr(self._agent, "switch_model", None)
         if not callable(switch):
-            self._set_status("[red]Agent does not support model switching[/red]")
+            self._set_status(
+                f"[red]{say('No agent context for model switching.')}[/red]"
+            )
             return
         try:
             applied = switch(ident)
         except ValueError as exc:
-            self._set_status(f"[red]{exc}[/red]")
+            self._set_status(f"[red]{escape(reason_of(exc))}[/red]")
             return
-        self._set_status(f"[green]Switched to {applied}[/green]")
+        self._set_status(
+            f"[green]{escape(say('Model switched to {name}', name=applied))}[/green]"
+        )
         self.dismiss(True)
 
     def _set_status(self, text: str) -> None:

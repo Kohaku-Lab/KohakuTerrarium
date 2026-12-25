@@ -95,6 +95,20 @@ WORDS: dict[str, tuple[str, ...]] = {
         "지금은 계속하지 않음: {why}",
         "geht jetzt nicht weiter: {why}",
     ),
+    "The model answered with nothing": (
+        "模型什麼都沒有回答",
+        "模型什么都没有回答",
+        "モデルが何も答えませんでした",
+        "모델이 아무 답도 하지 않았습니다",
+        "Das Modell hat nichts geantwortet",
+    ),
+    "this computer has no command {command}": (
+        "這台電腦沒有 {command} 這個指令",
+        "这台电脑没有 {command} 这个命令",
+        "このコンピューターに {command} というコマンドはありません",
+        "이 컴퓨터에 {command} 명령이 없습니다",
+        "diesen Befehl gibt es auf diesem Computer nicht: {command}",
+    ),
     "last result": (
         "上次的結果",
         "上次的结果",

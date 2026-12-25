@@ -7,8 +7,6 @@ a translation it stays in English.
 
 from typing import Any
 
-import kohakutui
-
 from kohakuterrarium.builtins.command_words import translations
 from kohakuterrarium.builtins.ktui.words import (
     asked,
@@ -26,6 +24,8 @@ from kohakuterrarium.builtins.ktui.words import (
     states,
     work,
 )
+from kohakuterrarium.builtins.ktui.words.older import drives, talk
+from kohakuterrarium.builtins.ktui.words.older import settings as older_settings
 from kohakuterrarium.core.config import words as config_words
 from kohakuterrarium.laboratory.node.apart import words as node_words
 from kohakuterrarium.packages.installed import newer_words
@@ -54,6 +54,9 @@ TABLES = (
     engine,
     files,
     server,
+    talk,
+    drives,
+    older_settings,
     kinds,
     damage_words,
     node_words,
@@ -105,10 +108,4 @@ def many(n: int, one: str, more: str, /, **values: Any) -> str:
     return say(one if n == 1 else more, n=n, **values)
 
 
-def tell(app: kohakutui.App) -> None:
-    """Has the terminal engine write its own words in the language of the user."""
-    if hasattr(app, "set_words"):
-        app.set_words({sentence: say(sentence) for sentence in kohakutui.WORDS})
-
-
-__all__ = ["LANGUAGES", "TABLES", "WORDS", "many", "said_by_server", "say", "tell"]
+__all__ = ["LANGUAGES", "TABLES", "WORDS", "many", "said_by_server", "say"]

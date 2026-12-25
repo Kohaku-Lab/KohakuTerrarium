@@ -57,13 +57,6 @@ WORDS: dict[str, tuple[str, ...]] = {
         "KT 서버가 아직 시작하는 중입니다. 몇 초 뒤에 확인하세요: {command}",
         "Der KT-Server startet noch. Sieh in ein paar Sekunden nach: {command}",
     ),
-    "another start of the KT server did not finish": (
-        "KT 伺服器的另一次啟動還沒完成",
-        "KT 服务器的另一次启动还没完成",
-        "KT サーバーの別の開始処理が終わっていません",
-        "KT 서버의 다른 시작 작업이 끝나지 않았습니다",
-        "ein anderer Start des KT-Servers ist nicht fertig geworden",
-    ),
     "from other devices: {url}": (
         "從其他裝置連線：{url}",
         "从其他设备连接：{url}",

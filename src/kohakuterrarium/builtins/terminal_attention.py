@@ -5,7 +5,13 @@ import re
 import sys
 from typing import TextIO
 
+from kohakuterrarium.utils.deferred import deferred
+
+say = deferred("kohakuterrarium.builtins.ktui.words:say")
+
 _CONTROL = re.compile(r"[\x00-\x1f\x7f\x1b\x9b\x9c\x9d]")
+
+_STATUSES = ("working", "input required", "ready", "idle")
 
 
 def safe_title(value: str) -> str:
@@ -29,11 +35,6 @@ def set_attention(
     base_title: str | None = None,
     stream: TextIO | None = None,
 ) -> bool:
-    label = {
-        "working": "working",
-        "input required": "input required",
-        "ready": "ready",
-        "idle": "idle",
-    }.get(status, "ready")
+    label = say(status if status in _STATUSES else "ready")
     title = base_title if base_title is not None else app
     return set_terminal_title(f"{title} - {label}", stream=stream)

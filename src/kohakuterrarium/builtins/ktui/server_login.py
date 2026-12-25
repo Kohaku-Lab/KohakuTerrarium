@@ -20,7 +20,8 @@ from kohakuterrarium.builtins.ktui.servers import (
     refusal,
     turned_away,
 )
-from kohakuterrarium.builtins.ktui.words import say, tell
+from kohakuterrarium.builtins.ktui.words import say
+from kohakuterrarium.builtins.ktui.words_of_the_engine import tell
 
 # how long it is shown why the last answer was not right
 WHY_SECONDS = 15.0

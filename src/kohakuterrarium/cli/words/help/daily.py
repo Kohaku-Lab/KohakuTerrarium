@@ -176,7 +176,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "供應商，例如 codex、openai、anthropic、openrouter（kt config key list 會列出全部）",
         "供应商，例如 codex、openai、anthropic、openrouter（kt config key list 会列出全部）",
         "プロバイダー。例：codex、openai、anthropic、openrouter（すべては kt config key list）",
-        "공급자. 예: codex, openai, anthropic, openrouter(전체는 kt config key list)",
+        "제공자. 예: codex, openai, anthropic, openrouter(전체는 kt config key list)",
         "Der Anbieter, zum Beispiel codex, openai, anthropic oder openrouter (kt config key list zeigt alle)",
     ),
     "Codex: sign in with a code on any device instead of this computer's browser": (

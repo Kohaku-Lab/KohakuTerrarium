@@ -131,18 +131,11 @@ WORDS: dict[str, tuple[str, ...]] = {
         "KT 서버(kt serve / kt web)에서 실행 중인 세션을 ktui로 열기",
         "Eine Sitzung, die in einem KT-Server läuft (kt serve / kt web), in ktui öffnen",
     ),
-    "Forget the sign-in kept on this computer for the server at --url": (
-        "忘記這台電腦為 --url 的伺服器記住的登入",
-        "忘记这台电脑为 --url 的服务器记住的登录",
-        "--url のサーバー用にこのコンピューターに保存したサインインを消す",
-        "이 컴퓨터에 저장된 --url 서버의 로그인 정보 지우기",
-        "Die auf diesem Computer gemerkte Anmeldung beim Server unter --url vergessen",
-    ),
     "Authenticate with a provider": (
         "登入一個供應商",
         "登录一个供应商",
         "プロバイダーにサインイン",
-        "공급자에 로그인",
+        "제공자에 로그인",
         "Bei einem Anbieter anmelden",
     ),
     "Install a creature/terrarium package": (
@@ -268,7 +261,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "管理 KohakuTerrarium 的設定（供應商、模型、金鑰、MCP）",
         "管理 KohakuTerrarium 的设置（供应商、模型、密钥、MCP）",
         "KohakuTerrarium の設定を管理（プロバイダー、モデル、キー、MCP）",
-        "KohakuTerrarium 설정 관리(공급자, 모델, 키, MCP)",
+        "KohakuTerrarium 설정 관리(제공자, 모델, 키, MCP)",
         "Einstellungen von KohakuTerrarium verwalten (Anbieter, Modelle, Schlüssel, MCP)",
     ),
     "The KT server in the background: start, stop, use from a phone": (
@@ -305,13 +298,6 @@ WORDS: dict[str, tuple[str, ...]] = {
         "再起動の後も、KT のホストやマシンを動かし続ける",
         "컴퓨터를 다시 켜도 KT 호스트나 머신이 계속 실행되게 하기",
         "Host oder Maschine von KT auch nach einem Neustart laufen lassen",
-    ),
-    "Operator administration — auth secrets, users, invitations, migrations": (
-        "給管理員：登入保護、使用者、邀請、資料遷移",
-        "给管理员：登录保护、用户、邀请、数据迁移",
-        "管理者向け：ログイン保護、ユーザー、招待、データ移行",
-        "관리자용: 로그인 보호, 사용자, 초대, 데이터 이전",
-        "Für Administratoren: Zugangsschutz, Benutzer, Einladungen, Migrationen",
     ),
     "Update KohakuTerrarium via the launcher's release feed": (
         "更新 KohakuTerrarium",

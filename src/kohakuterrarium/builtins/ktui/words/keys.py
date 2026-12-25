@@ -548,11 +548,11 @@ WORDS = {
         "das Bild aus der Zwischenablage anhängen (eine Datei: /attach)",
     ),
     "from the input: sub-agents, jobs, approvals (inline)": (
-        "在輸入框：子代理、工作、確認（inline）",
-        "在输入框：子代理、任务、确认（inline）",
-        "入力欄から：サブエージェント、ジョブ、承認（inline）",
-        "입력란에서: 하위 에이전트, 작업, 승인(inline)",
-        "aus der Eingabe: Sub-Agenten, Aufgaben, Freigaben (inline)",
+        "在輸入框：子代理、工作、確認（不是全螢幕時）",
+        "在输入框：子代理、任务、确认（不是全屏时）",
+        "入力欄から：サブエージェント、ジョブ、承認（全画面でないとき）",
+        "입력란에서: 하위 에이전트, 작업, 승인(전체 화면이 아닐 때)",
+        "aus der Eingabe: Sub-Agenten, Aufgaben, Freigaben (nicht im Vollbild)",
     ),
     "creatures, sub-agents, jobs and approvals": (
         "生物、子代理、工作和確認",

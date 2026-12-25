@@ -237,7 +237,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "請寫出供應商：{names}",
         "请写出供应商：{names}",
         "プロバイダーを指定してください: {names}",
-        "공급자를 적어 주세요: {names}",
+        "제공자를 적어 주세요: {names}",
         "Einen Anbieter nennen: {names}",
     ),
     "Where KT keeps its settings": (
