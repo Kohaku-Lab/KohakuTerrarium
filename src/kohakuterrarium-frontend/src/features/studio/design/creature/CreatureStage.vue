@@ -8,10 +8,10 @@
       <li><StagePort still icon="i-carbon-chat" :name="t('raise.wakes.written')" :about="t('design.wakes.always')" :on="busy && !byClock" /></li>
       <li v-for="(one, at) in inherited" :key="`base-${at}`"><StagePort still :icon="iconOf(one)" :name="whenOf(one)" :about="one.prompt" /></li>
       <li v-for="(one, at) in own" :key="`own-${at}`">
-        <el-popover v-if="isClock(one)" :visible="editing === at" :width="340" placement="bottom-start" popper-class="kt-tap" :hide-after="0" trigger="click" @update:visible="(on) => (on ? (editing = at) : leave(at))">
+        <ListPopover v-if="isClock(one)" :visible="editing === at" :width="340" placement="bottom-start" popper-class="kt-tap" @update:visible="(on) => (on ? (editing = at) : leave(at))">
           <template #reference><StagePort v-bind="controls(at)" :icon="iconOf(one)" :name="whenOf(one)" :about="one.prompt || ''" :title="t('design.wakes.change')" :on="busy && byClock" :data-test="`design-wake-${at}`" /></template>
           <WakeEditor v-if="editing === at" :trigger="one" @update="setTrigger(at, $event)" @remove="setTrigger(at, null)" @done="editing = -1" />
-        </el-popover>
+        </ListPopover>
         <StagePort v-else still :icon="iconOf(one)" :name="whenOf(one)" :about="one.prompt || ''" />
       </li>
       <li v-for="one in hears" :key="one.name"><StagePort still :icon="one.icon" :name="one.name" :about="one.about" :on="busy" /></li>
@@ -48,8 +48,8 @@
 
 <script setup>
 import { computed, onBeforeUnmount, ref, watch } from "vue"
-import { ElPopover } from "element-plus"
 
+import ListPopover from "@/design/menu/ListPopover.vue"
 import ActingFigure from "@/features/looks/figure/ActingFigure.vue"
 import { lookOf } from "@/features/looks/store/catalog"
 import { looksShown } from "@/features/looks/store/shown"

@@ -1,5 +1,5 @@
 <template>
-  <el-popover v-model:visible="open" :width="480" placement="bottom-start" trigger="click" :hide-after="0" popper-class="kt-tap studio-model-picker-popover" @show="fetchModels()">
+  <ListPopover v-model:visible="open" :width="480" placement="bottom-start" popper-class="kt-tap studio-model-picker-popover" @show="fetchModels()">
     <template #reference>
       <slot
         ><button type="button" class="kt-v2-edge w-full px-2.5 py-1.5 rounded-lg border bg-[var(--v2-card)] kt-text-body text-left text-warm-800 dark:text-warm-200 flex items-center gap-2 hover:border-iolite/60 transition-colors" data-test="creature-model">
@@ -46,13 +46,13 @@
       </div>
       <slot name="more" />
     </div>
-  </el-popover>
+  </ListPopover>
 </template>
 
 <script setup>
 import { computed, onMounted, ref } from "vue"
-import { ElPopover } from "element-plus"
 
+import ListPopover from "@/design/menu/ListPopover.vue"
 import { catalogAPI } from "@/features/studio/store/api"
 import { modelSelector as selectorOf, usableFirst } from "@/features/studio/common/modelChoice"
 import { useI18n } from "@/platform/i18n/i18n"
