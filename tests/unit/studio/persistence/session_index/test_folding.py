@@ -126,26 +126,33 @@ def test_the_row_of_a_team_tells_what_its_parts_say(index):
 
 
 @pytest.mark.parametrize(
-    ("nodes", "began", "home"),
+    ("nodes", "began", "home", "listed"),
     [
-        (("w1", ""), ("1", "2"), "b"),
-        (("", "w1"), ("2", "1"), "a"),
-        (("w1", "w2"), ("2", "1"), "b"),
-        (("w1", "w2"), ("1", "2"), "a"),
+        (("w1", ""), ("1", "2"), "b", "ab"),
+        (("w1", ""), ("2", "1"), "b", "b"),
+        (("", "w1"), ("2", "1"), "a", "ab"),
+        (("w1", "w2"), ("2", "1"), "b", "b"),
+        (("w1", "w2"), ("1", "2"), "a", "a"),
     ],
-    ids=["the second is here", "the first is here", "older second", "older first"],
+    ids=[
+        "the second is here and joined",
+        "the second is here and began",
+        "the first is here and joined",
+        "older second",
+        "older first",
+    ],
 )
-def test_a_team_is_in_the_folder_of_its_part_here_else_of_the_oldest(
-    index, nodes, began, home
+def test_a_team_is_in_the_folder_of_its_part_here_and_where_it_was_begun(
+    index, nodes, began, home, listed
 ):
     parts = [_entry(name, "", 1, team={"a": "x", "b": "y"}) for name in "ab"]
     for part, node, at in zip(parts, nodes, began):
         part.node_id, part.created_at = node, f"2026-01-0{at}T00:00:00"
     index.upsert_many(parts)
-    place = (nodes["ab".index(home)], f"/{home}")
+    places = {name: (node, f"/{name}") for name, node in zip("ab", nodes)}
     (row,) = index.list().rows
-    assert (row["name"], (row["node_id"], row["pwd"])) == ("a", place)
-    assert index.location_counts().keys() == {place}
+    assert (row["name"], (row["node_id"], row["pwd"])) == ("a", places[home])
+    assert index.location_counts().keys() == {places[name] for name in listed}
     for name in "ab":
         assert index.home_of(name)["name"] == home
 
