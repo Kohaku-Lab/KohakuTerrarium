@@ -18,7 +18,7 @@ import httpx
 from kohakuterrarium.cli.serve import serve_stop_cli
 from kohakuterrarium.cli.serve_on_demand import ensure_server
 from kohakuterrarium.cli.version import get_package_version
-from kohakuterrarium.cli.words import say
+from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.packages.resolve import resolve_package_path
 from kohakuterrarium.terrarium.config import is_recipe
 
@@ -56,10 +56,11 @@ def server_for_daemon() -> tuple[str, str | None]:
     if _sessions(url) == []:
         serve_stop_cli(argparse.Namespace(timeout=30))
         return ensure_server()["url"], None
-    return url, (
-        f"the KT server runs {version} (this is {ours}); it restarts on this version "
-        "once its sessions have ended"
+    other = (
+        "The KT server runs {running}, and this is {installed}. It changes over once its "
+        "sessions have ended."
     )
+    return url, say(other, running=version, installed=ours)
 
 
 def _config_ref(ref: str) -> tuple[str, bool]:
@@ -85,7 +86,8 @@ def start_session(url: str, ref: str, llm: str | None) -> str:
     )
     if response.status_code >= 400:
         detail = response.json().get("detail") if response.content else ""
-        raise RuntimeError(f"the server did not start {ref}: {detail or response.text}")
+        failed = "The server did not start {name}: {reason}"
+        raise RuntimeError(say(failed, name=ref, reason=detail or response.text))
     return str(response.json()["session_id"])
 
 
@@ -93,15 +95,17 @@ def daemon_cli(ns: argparse.Namespace, ref: str) -> int:
     """``kt-ui --daemon <ref>``."""
     if getattr(ns, "add_creatures", None) or getattr(ns, "add_channels", None):
         print(
-            "kt-ui --daemon: --add / --channel are not taken here; add creatures and "
-            "channels on the Graph page once attached."
+            say(
+                "--add and --channel do not go with --daemon. Add creatures and channels "
+                "on the page Graph once it is open."
+            )
         )
         return 2
     try:
         url, note = server_for_daemon()
         session_id = start_session(url, ref, getattr(ns, "llm", None))
     except (RuntimeError, httpx.HTTPError) as exc:
-        print(f"kt-ui --daemon: {exc}")
+        print(say("Error: {error}", error=reason(exc)))
         return 1
     if note:
         print(note)

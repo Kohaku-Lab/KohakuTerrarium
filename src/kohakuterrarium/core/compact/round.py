@@ -208,11 +208,10 @@ class CompactRound:
                     manager.on_used(writing.used)
         logger.error("Summary failed", agent=manager._agent_name, error=why)
         said = "Summarization failed, the context is unchanged"
-        error = f"{why}. Context was NOT modified."
         manager.tell(
             "processing_error",
             f"[CompactError] {said}",
-            {"error_type": "CompactError", "error": error},
+            {"error_type": "CompactError", "error": why},
         )
         raise _Skipped("summary_failed", said)
 

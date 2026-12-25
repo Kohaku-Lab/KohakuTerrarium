@@ -23,13 +23,13 @@ def _render(state, name=""):
 class TestRenderEmptyState:
     def test_none_state_shows_placeholder(self):
         out = _render(None, name="alpha")
-        assert "No state" in out
+        assert "Nothing is known" in out
         assert "alpha" in out
 
     def test_empty_recent_events(self):
         st = LiveRegionState(creature_id="c1")
         out = _render(st, name="alpha")
-        assert "no recent activity" in out
+        assert "nothing happened" in out
 
 
 class TestRenderWithEvents:

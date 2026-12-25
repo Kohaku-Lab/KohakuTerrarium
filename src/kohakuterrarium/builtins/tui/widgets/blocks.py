@@ -3,9 +3,9 @@ import time
 from textual.containers import Vertical
 from textual.widgets import Collapsible, Static
 
+from kohakuterrarium.builtins.ktui.words import many, say
 from kohakuterrarium.builtins.tui._safe_text import escape_markup, plain
 from kohakuterrarium.builtins.tui.widgets.helpers import _summarize_output
-from kohakuterrarium.utils.counted import counted
 
 _TITLE_ARGS_LIMIT = 50
 
@@ -82,7 +82,7 @@ class ToolBlock(Collapsible):
         self.result_summary = ""
         self.start_time = time.monotonic()
         self._args_widget = Static(
-            plain(f"Arguments:\n{args_detail}") if args_detail else "",
+            plain(f"{say('Arguments')}:\n{args_detail}") if args_detail else "",
             classes="tool-args",
         )
         self._output_widget = Static("", classes="tool-output")
@@ -243,7 +243,7 @@ class SubAgentBlock(Collapsible):
                 parts.append(f"  ({self.result_summary})")
             return escape_markup("".join(parts))
         elif self.state == "interrupted":
-            return escape_markup(f"\u25cb {self.agent_name}  (interrupted)")
+            return escape_markup(f"\u25cb {self.agent_name}  ({say('interrupted')})")
         else:
             parts = [f"\u2717 {self.agent_name}"]
             if self.result_summary:
@@ -310,7 +310,7 @@ class SubAgentBlock(Collapsible):
         if tools_used:
             parts.append(", ".join(tools_used))
         if turns:
-            parts.append(counted(turns, "turn"))
+            parts.append(many(turns, "{n} turn", "{n} turns"))
         if duration >= 0.1:
             parts.append(f"{duration:.1f}s")
         self.result_summary = "; ".join(parts) if parts else ""
@@ -378,15 +378,15 @@ class CompactSummaryBlock(Collapsible):
     def __init__(self, summary: str, done: bool = False, **kwargs):
         self._body = Static(plain(summary), classes="compact-body")
         if done:
-            title = "\u25cf Context auto-compact"
+            title = f"\u25cf {say('older messages summarized')}"
         else:
-            title = "\u25cb Context auto-compact"
+            title = f"\u25cb {say('summarizes older messages')}"
         super().__init__(self._body, title=title, collapsed=True, **kwargs)
         self.add_class("-done" if done else "-running")
 
     def mark_done(self, summary: str) -> None:
         """Complete the compaction block with its summary."""
         self._body.update(plain(summary))
-        self.title = "\u25cf Context auto-compact"
+        self.title = f"\u25cf {say('older messages summarized')}"
         self.remove_class("-running")
         self.add_class("-done")

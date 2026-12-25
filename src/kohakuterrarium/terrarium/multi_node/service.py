@@ -27,7 +27,6 @@ from functools import partial
 from typing import Any
 
 from kohakuterrarium.core.channel import generate_message_id
-from kohakuterrarium.errors import ChannelRenameError
 from kohakuterrarium.laboratory._internal.host import HostEngine
 from kohakuterrarium.laboratory.delivery.held import Delivery
 from kohakuterrarium.laboratory.streams import StreamDemux
@@ -50,12 +49,14 @@ from kohakuterrarium.terrarium.events import (
 from kohakuterrarium.terrarium.multi_node.absent import missed_creature
 from kohakuterrarium.terrarium.multi_node.channel_edits import (
     remove_channel as _cluster_remove_channel,
+    rename_channel as _cluster_rename_channel,
     update_channel as _cluster_update_channel,
 )
 from kohakuterrarium.terrarium.multi_node.channels import (
     channel_history as _cluster_channel_history,
     cluster_members_for as _cluster_members_for_fn,
     list_channels as _cluster_list_channels,
+    part_there,
     part_with_channel,
 )
 from kohakuterrarium.terrarium.multi_node.cluster import fold_clusters, leading_name
@@ -416,6 +417,8 @@ class MultiNodeTerrariumService(
             return None
 
     async def get_graph(self, graph_id: str) -> GraphTopology | None:
+        """A graph; while its machine is away, another part of its team."""
+        graph_id = part_there(self, graph_id)
         try:
             node_id = await self._resolve_graph_home(graph_id)
         except KeyError:
@@ -573,16 +576,14 @@ class MultiNodeTerrariumService(
         name: str,
         description: str = "",
     ) -> ChannelInfo:
+        graph_id = part_there(self, graph_id)
         node_id = await self._resolve_graph_home(graph_id)
         return await self.service_for(node_id).add_channel(graph_id, name, description)
 
-    async def rename_channel(self, graph_id: str, old: str, new: str) -> str:
-        if len(self._cluster_members_for(graph_id)) > 1:
-            raise ChannelRenameError(
-                "mixed_node_unsupported", "The session spans multiple nodes"
-            )
-        node_id = await self._resolve_graph_home(graph_id)
-        return await self.service_for(node_id).rename_channel(graph_id, old, new)
+    async def rename_channel(
+        self, graph_id: str, old: str, new: str, *, across: bool = False
+    ) -> str:
+        return await _cluster_rename_channel(self, graph_id, old, new)
 
     async def update_channel(
         self,
@@ -592,11 +593,13 @@ class MultiNodeTerrariumService(
         description: str | None = None,
         closed: bool | None = None,
     ) -> ChannelInfo:
+        graph_id = await part_with_channel(self, graph_id, name)
         return await _cluster_update_channel(
             self, graph_id, name, description=description, closed=closed
         )
 
     async def remove_channel(self, graph_id: str, name: str) -> TopologyDelta:
+        graph_id = await part_with_channel(self, graph_id, name)
         return await _cluster_remove_channel(self, graph_id, name)
 
     async def channel_history(

@@ -177,14 +177,14 @@ class AgentWaitingMixin:
         """Have the session file hold what others sent and no turn has recorded."""
         if self._session_output is None:
             return
+        held = {id(env) for env in self._held_events()}
+        running = getattr(self, "_active_event_run", None) or ()
         mail = {
             stamp_pending_id(env.event): env.event
-            for env in self._held_events()
+            for env in (*running, *self._event_inbox.envelopes())
             if _is_mail(env.event)
+            and (id(env) in held or pending_id_of(env.event) in self._mail_kept)
         }
-        for env in getattr(self, "_active_event_run", None) or ():
-            if (mail_id := pending_id_of(env.event)) in self._mail_kept:
-                mail[mail_id] = env.event
         if mail.keys() == self._mail_kept:
             return
         self._mail_kept = set(mail)

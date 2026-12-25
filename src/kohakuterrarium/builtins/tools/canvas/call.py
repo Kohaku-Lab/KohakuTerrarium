@@ -17,6 +17,8 @@ _KIND_OF_SUFFIX = {
 }
 _CHANGES = ("content", "path", "edits", "title", "data", "wait_for")
 OMITTED = "[canvas content"
+# A call that carries less than this stays as it was written.
+_WORTH_OMITTING = 600
 _OMITTED = (OMITTED, "[app document")
 
 
@@ -164,20 +166,22 @@ def _seconds(value: Any) -> float | None:
 
 
 def shortened_arguments(args: dict[str, Any]) -> dict[str, Any] | None:
-    """The arguments of an old call without the content it carried."""
+    """The arguments of an old call without the content it carried, when that is long."""
     held = {key: args.get(key) for key in ("content", "html", "edits", "patch")}
     text = held["content"] if isinstance(held["content"], str) else held["html"]
     if isinstance(text, str) and text.startswith(_OMITTED):
         return None
     if not (isinstance(text, str) and text) and not (held["edits"] or held["patch"]):
         return None
+    if len(json.dumps(held, ensure_ascii=False, default=str)) < _WORTH_OMITTING:
+        return None
     size = len(text.encode("utf-8")) if isinstance(text, str) else 0
     what = f"{size // 1024 + 1} KB" if size else "edits"
     target = args.get("pearl") or args.get("update") or "the id in this call's result"
     kept = {key: value for key, value in args.items() if key not in held}
     kept["html" if held["html"] or held["patch"] else "content"] = (
-        f"{OMITTED} ({what}) omitted after compaction; call canvas with action=read "
-        f"and pearl={target} to see it as it is now]"
+        f"{OMITTED} ({what}) omitted after compaction; if the call succeeded, canvas "
+        f"with action=read and pearl={target} shows it as it is now]"
     )
     return kept
 

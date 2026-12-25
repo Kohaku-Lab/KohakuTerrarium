@@ -29,8 +29,11 @@ class Raised:
     heard: int = 0
     # The folder the trial works in.
     works_in: str = ""
-    # The state of its files when the user last asked the keeper for something, and
-    # the name of the file that has them.
+    # The state of its files when the user asked the keeper for something; it is
+    # ``before`` once a file changed.
+    asked: str = ""
+    # The state of its files before the keeper last changed them, and the name of the
+    # file that has them.
     before: str = ""
     before_in: str = ""
     # The name its folder has now, once it was renamed.
@@ -50,9 +53,10 @@ class Records:
         home = studio_folder(session_dir)
         saved = read_json(home / FILE)
         rows = saved.get("creatures") if isinstance(saved, dict) else None
-        names = {one.name for one in fields(Raised)}
+        kinds = {one.name: type(one.default) for one in fields(Raised)}
+        kinds["folder"] = str
         known = [
-            Raised(**{key: str(value) for key, value in row.items() if key in names})
+            Raised(**{key: kinds[key](row[key]) for key in kinds.keys() & row.keys()})
             for row in rows or []
             if isinstance(row, dict) and row.get("folder")
         ]
@@ -78,6 +82,13 @@ class Records:
             for path in (one.trial, one.keeper)
             if path
         }
+
+    def under(self, folder: str | Path) -> list[Raised]:
+        """The records of the creatures whose folders are in ``folder``."""
+        home = _key(folder)
+        return [
+            one for one in self._known.values() if _key(Path(one.folder).parent) == home
+        ]
 
     def forget(self, folder: str | Path) -> None:
         self._known.pop(_key(folder), None)

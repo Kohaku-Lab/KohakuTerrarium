@@ -1,11 +1,11 @@
-"""What a team across machines is called: as its first session is.
+"""What a team across machines is called: all of its sessions have the same name.
 
-That is the one with the smallest id, which has nothing to do with who joined whom. When
-sessions of several machines join, it is given the name the rule for joined sessions
-keeps, and gets its own back once it is apart from the one it was called after.
+When sessions of several machines join, each is given the name the rule for joined
+sessions keeps, and gets its own back once it is apart from the one it was called after.
 """
 
 import asyncio
+from collections.abc import Collection, Iterable
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.studio.node.sessions.here import ask_here
@@ -53,15 +53,33 @@ class TeamNames:
         return name_that_stays([await self._named(*o) for o in leads.items()], joined)
 
     async def keep(self, stays: Named, graph_id: str) -> None:
-        """Call the session of ``graph_id`` so, and remember its own name."""
-        team = record_of(self._service).team_of(self._service, graph_id)
-        lead = min(team)
-        now = await self._named(lead, team)
-        if not stays.name or (now.name, now.chosen) == (stays.name, stays.chosen):
+        """Call the team of ``graph_id`` so; each session remembers its own name."""
+        if not stays.name:
             return
-        source = stays.graph_id if stays.graph_id in team - {lead} else ""
-        given = {"name": stays.name, "chosen": stays.chosen, "source": source}
-        await self._tell(lead, "sessions.lend_name", **given)
+        team = record_of(self._service).team_of(self._service, graph_id)
+        for one in sorted(team):
+            now = await self._named(one, team)
+            if (now.name, now.chosen) == (stays.name, stays.chosen):
+                continue
+            source = stays.graph_id if stays.graph_id in team - {one} else ""
+            given = {"name": stays.name, "chosen": stays.chosen, "source": source}
+            await self._tell(one, "sessions.lend_name", **given)
+
+    async def give(self, graph_id: str, name: str) -> None:
+        """Call the rest of the team ``name`` too, which a person called ``graph_id``."""
+        team = record_of(self._service).team_of(self._service, graph_id)
+        given = {"name": name, "chosen": True, "source": ""}
+        for one in sorted(team - {graph_id}):
+            await self._tell(one, "sessions.lend_name", **given)
+
+    async def came_back(self, graph_ids: Iterable[str]) -> None:
+        """Call sessions whose machine is there again as their team is called now."""
+        back = set(graph_ids)
+        for graph_id in sorted(back):
+            team = record_of(self._service).team_of(self._service, graph_id)
+            stayed = [one for one in sorted(team - back) if self._home(one)]
+            if stayed:
+                await self.keep(await self._named(stayed[0], team), graph_id)
 
     def look(self) -> None:
         """Give sessions that are not in a team any more their own names back, soon."""
@@ -88,7 +106,12 @@ class TeamNames:
         # A change under way moves links one after the other.
         async with self._service._cluster_lock():
             while self._apart:
-                await self._own_name(self._apart.pop())
+                apart, self._apart = self._apart, set()
+                for graph_id in sorted(apart):
+                    await self._own_name(graph_id)
+                left = {self._teams.get(graph_id, frozenset()) for graph_id in apart}
+                for team in left - {frozenset()}:
+                    await self.keep(await self._named(min(team), team), min(team))
 
     async def _own_name(self, graph_id: str) -> None:
         service, record = self._service, record_of(self._service)
@@ -112,7 +135,7 @@ class TeamNames:
             return HOST_NODE
         return graph_homes(self._service).get(graph_id, "")
 
-    async def _named(self, lead: str, team: set[str]) -> Named:
+    async def _named(self, lead: str, team: Collection[str]) -> Named:
         fact = await self._ask(lead, "sessions.name_fact") or {}
         known = meta_for(self._service).get(lead) or {}
         members = {place[2] for place in places(self._service) if place[0] in team}

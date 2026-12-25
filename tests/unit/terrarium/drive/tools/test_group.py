@@ -292,7 +292,7 @@ class TestGraphScopeGuard:
                 },
                 context=_ctx(engine, root),
             )
-            assert "not a creature in caller" in res.error
+            assert "there is no creature" in res.error
         finally:
             await engine.shutdown()
 
@@ -363,7 +363,7 @@ class TestGroupWireDriveIsolation:
                 {"action": "add", "to": "root_b"}, context=_ctx(engine, root_a)
             )
             assert res.error is not None
-            assert "not a creature in caller" in res.error
+            assert "there is no creature" in res.error
             assert root_a.graph_id == a_old
             assert root_b.graph_id == b_old
             ids_a = {

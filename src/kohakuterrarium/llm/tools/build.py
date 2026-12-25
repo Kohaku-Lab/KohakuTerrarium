@@ -11,6 +11,7 @@ from typing import Any
 
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.llm.base import ToolSchema
+from kohakuterrarium.llm.tools.description import fitting, names_in
 from kohakuterrarium.modules.tool.doc_mode import (
     DOC_MODE_BRIEF,
     DEFAULT_DOC_MODE,
@@ -94,6 +95,7 @@ def build_tool_schemas(
     ``background_jobs`` false leaves ``run_in_background`` out of every schema.
     """
     schemas: list[ToolSchema] = []
+    there = names_in(registry.list_tools(), registry.list_subagents())
 
     for name in registry.list_tools():
         info = registry.get_tool_info(name)
@@ -126,7 +128,11 @@ def build_tool_schemas(
             }
 
         schemas.append(
-            ToolSchema(name=name, description=info.description, parameters=params)
+            ToolSchema(
+                name=name,
+                description=fitting(info.description, there),
+                parameters=params,
+            )
         )
 
     for name in registry.list_subagents():
@@ -147,7 +153,7 @@ def build_tool_schemas(
         schemas.append(
             ToolSchema(
                 name=name,
-                description=desc,
+                description=fitting(desc, there),
                 parameters={
                     "type": "object",
                     "properties": properties,
