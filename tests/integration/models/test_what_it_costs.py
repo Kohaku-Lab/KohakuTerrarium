@@ -288,19 +288,24 @@ async def test_a_price_of_the_users_counts_from_the_limit_to_the_report(
     monkeypatch.setenv("KT_SESSION_SUMMARY_SOURCE", "off")
     monkeypatch.setattr(Mind, "provider_name", "my-server")
     monkeypatch.setattr(Mind, "model", "big-one-70b")
+    # Another server has the same model at a price of its own.
+    save_backend(LLMBackend("dear", "openai", base_url="http://127.0.0.1:2/v1"))
+    dear = {"input": 9000.0, "output": 0.0}
+    save_profile_record("a-big-one", "big-one-70b", "dear", price=dear)
     server = LLMBackend("my-server", "openai", base_url="http://127.0.0.1:1/v1")
     save_backend(server)
     model = ("big-one", "big-one-70b", "my-server")
     save_profile_record(*model)
     limit = {"cost_budget": {"soft": 1.5, "hard": 2.5}}
     budget = [{"name": "budget", "options": limit}]
-    config = _creature(tmp_path, "ann", plugins=budget)
+    config = _creature(tmp_path, "ann", plugins=budget, llm="my-server/big-one")
     async with Terrarium(session_dir=str(sessions)) as engine:
         ann = (await engine.add_creature(config, pwd=str(tmp_path))).agent
 
         def gaps() -> list[str]:
-            [about] = [p for p in ann.plugins.list_plugins() if p["name"] == "budget"]
-            return [gap["what"] for gap in about.get("gaps") or ()]
+            listed = ann.plugins.list_plugins_with_options()
+            [about] = [plugin for plugin in listed if plugin["name"] == "budget"]
+            return [gap["what"] for gap in about["gaps"]]
 
         for _ in range(3):
             assert (await ann.run("hello")).ok
@@ -311,9 +316,9 @@ async def test_a_price_of_the_users_counts_from_the_limit_to_the_report(
         price = {"input": 1000.0, "output": 0.0}
         save_profile_record(*model, price=price)
         assert gaps() == []
-        for _ in range(3):
-            ended = await ann.run("and now?")
-        assert ended.status == "stopped"
+        # The limit counts from now on: the third goes above it, the fourth is not asked.
+        ends = [(await ann.run("and now?")).status for _ in range(4)]
+        assert ends == ["ok", "ok", "ok", "stopped"]
         assert len(bill.calls) == 6
 
     now = datetime.now().astimezone()
@@ -322,7 +327,7 @@ async def test_a_price_of_the_users_counts_from_the_limit_to_the_report(
     asked = argparse.Namespace(days="")
     assert await asyncio.to_thread(usage_cli, asked) == 0
     assert re.search(
-        r"^- my-server/\S+ \(your price\): ", capsys.readouterr().out, re.M
+        r"^- my-server/big-one \(your price\): ", capsys.readouterr().out, re.M
     )
 
 
@@ -358,7 +363,9 @@ async def test_a_team_shares_the_limit_of_the_one_that_spawned_it(
         assert len(bill.calls) == 4
         # Three of them are above the limit, and that of the user's own is not in it.
         for held in (ben, cid):
-            await held.agent.run("and now?")
+            for _ in range(2):
+                ended = await held.agent.run("and now?")
+                assert ended.status == "stopped" and "of ann is reached" in ended.error
         assert len(bill.calls) == 4
         assert (await eva.agent.run("and now?")).ok
 
@@ -369,7 +376,7 @@ async def test_a_team_shares_the_limit_of_the_one_that_spawned_it(
         await mine.agent.run("and now?")
         assert len(bill.calls) == 5
         assert (await bud.agent.run("and now?")).ok
-        guards = [one.agent.plugins.get_plugin("budget") for one in (ann, bud)]
+        guards = [both.agent.plugins.get_plugin("budget") for both in (ann, bud)]
         (hers, about_her), (its, about_it) = [
             (guard.ui_state(), [(gap["what"], gap["names"]) for gap in guard.gaps()])
             for guard in guards
@@ -379,8 +386,8 @@ async def test_a_team_shares_the_limit_of_the_one_that_spawned_it(
         assert its["axes"]["cost"]["hard"] == limit["cost_budget"]["hard"]
         assert about_her == [("cost_buds", ["bud"])]
         assert about_it == [("cost_bud_of", ["ann"])]
-        for one in (bud, mine):
-            await engine.remove_creature(one.creature_id)
+        for gone in (bud, mine):
+            await engine.remove_creature(gone.creature_id)
 
         # What is removed was paid all the same.
         await engine.remove_creature(cid.creature_id)

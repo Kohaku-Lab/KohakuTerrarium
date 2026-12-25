@@ -8,7 +8,6 @@ those payloads report.
 
 from typing import Any
 
-from kohakuterrarium.core.given.part import given_rules
 from kohakuterrarium.core.jobs.child_costs import ChildCosts
 from kohakuterrarium.llm.cost import (
     add_cost,
@@ -20,7 +19,10 @@ from kohakuterrarium.llm.cost import (
 )
 from kohakuterrarium.llm.profiles.backends import is_subscription
 from kohakuterrarium.llm.room import room_of
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
+
+given_rules = deferred("kohakuterrarium.core.given.part:given_rules")
 
 logger = get_logger(__name__)
 

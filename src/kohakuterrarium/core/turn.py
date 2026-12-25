@@ -125,6 +125,11 @@ class TurnCapture(BaseOutputModule):
         if self._queue is not None:
             self._queue.put_nowait(activity)
 
+    def end_stopped(self, reason: str) -> None:
+        """Take over why a plugin ended the turn, where no activity told of it."""
+        if reason and self.error is None:
+            self.error, self.stopped = reason, True
+
     @property
     def text(self) -> str:
         return self._said.text

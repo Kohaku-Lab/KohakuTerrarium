@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[4]
 PAGES = [ROOT / "README.md", *(ROOT / ".github" / "release-notes").rglob("*.md")]
 REPO = "https://github.com/o/r/blob/v3.0.0/"
 RAW = "https://raw.githubusercontent.com/o/r/v3.0.0/"

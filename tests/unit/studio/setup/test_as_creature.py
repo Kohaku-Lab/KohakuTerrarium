@@ -53,6 +53,7 @@ def world(monkeypatch):
     monkeypatch.setattr(as_creature, "install", install)
     monkeypatch.setattr(as_creature, "discover_models", models)
     monkeypatch.setattr(as_creature, "check_program", fine)
+    monkeypatch.setattr(as_creature, "runs_itself", lambda one: bool(one.creature))
     monkeypatch.setattr(as_creature, "lists_changed", lambda: None)
     monkeypatch.setattr(
         as_creature, "installed", lambda program: program.package in world.packages

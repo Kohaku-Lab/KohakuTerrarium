@@ -1608,7 +1608,7 @@ class TestStudioIntegration:
                 "closed": False,
                 "attendance": [],
                 "former_names": [],
-                "attention": None,
+                "attention": {},
             }
             from kohakuterrarium.studio.sessions import topology as _topology
 

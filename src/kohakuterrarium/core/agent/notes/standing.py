@@ -4,10 +4,12 @@ from typing import Any
 
 from kohakuterrarium.core.agent.notes.parts import tell_or_keep
 from kohakuterrarium.core.config.foreign.left_out import parts_left_out
-from kohakuterrarium.core.config.words import in_all_languages
 from kohakuterrarium.core.conversation.file_note import GUARD, GUARD_FAILED, LEFT_OUT
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.packages.installed.at_fault import package_of
+from kohakuterrarium.utils.deferred import deferred
+
+in_all_languages = deferred("kohakuterrarium.core.config.words:in_all_languages")
 
 _WORKS = "The plugin {plugin} works again."
 _OFF = "The plugin {plugin}, which had failed, was switched off."

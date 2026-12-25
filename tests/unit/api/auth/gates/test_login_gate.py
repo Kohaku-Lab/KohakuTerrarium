@@ -111,6 +111,8 @@ FOR_USERS = {
     "/api/auth/invitations/": "checked in the handler",
     "/api/auth/users": "checked in the handler",
     "/api/auth/users/": "checked in the handler",
+    # Installs a package only for who may change the host, and else says whom to ask.
+    "/api/programs/": "checked in the handler",
     # Answers a question and stores nothing.
     "/api/app/check": "no change",
     "/api/app/feeds/probe": "no change",

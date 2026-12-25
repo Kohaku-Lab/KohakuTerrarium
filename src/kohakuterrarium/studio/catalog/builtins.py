@@ -13,7 +13,6 @@ from kohakuterrarium.builtin_skills import (
     get_builtin_subagent_doc,
     get_builtin_tool_doc,
 )
-from kohakuterrarium.builtins.module_words import about_built_in
 from kohakuterrarium.builtins.plugin_catalog import list_catalog_plugins
 from kohakuterrarium.builtins.subagent_catalog import (
     get_builtin_subagent_config,
@@ -28,6 +27,9 @@ from kohakuterrarium.studio.editors.codegen.module_class import (
     class_constants,
     class_description,
 )
+from kohakuterrarium.utils.deferred import deferred
+
+about_built_in = deferred("kohakuterrarium.builtins.module_words:about_built_in")
 
 _EXTENSION_MODULE_TYPES = (
     *("tools", "plugins", "subagents", "triggers", "io", "skills", "commands"),

@@ -74,6 +74,7 @@ def with_costs(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 _tokens(event),
                 _moment(event.get("ts")),
                 covered(provider_of(selector)),
+                selector,
             )
             event = {**event, **cost}
         out.append(event)

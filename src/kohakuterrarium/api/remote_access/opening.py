@@ -5,7 +5,7 @@ from collections.abc import Awaitable, Callable
 from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from starlette.types import ASGIApp
 
@@ -18,10 +18,15 @@ from kohakuterrarium.api.remote_access.entrance.connections import (
     ENTRANCE_CLOSED,
 )
 from kohakuterrarium.api.remote_access.entrance.gate import EntranceGate
-from kohakuterrarium.api.remote_access.entrance.listener import Listener
 from kohakuterrarium.api.remote_access.ways.base import Line, Way, WayError
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.logging import get_logger
+
+if TYPE_CHECKING:
+    from kohakuterrarium.api.remote_access.entrance.listener import Listener
+
+new_listener = deferred("kohakuterrarium.api.remote_access.entrance.listener:Listener")
 
 logger = get_logger(__name__)
 
@@ -211,7 +216,7 @@ class Opening:
         try:
             if lock is not None:
                 lock.acquire()
-            listener = Listener(entrance.app, *way.listen_at())
+            listener = new_listener(entrance.app, *way.listen_at())
             await listener.start()
             self._line = await way.connect(listener)
             reason = await self._watch(gate, listener, self._line)
@@ -242,7 +247,7 @@ class Opening:
                 if await asyncio.wait_for(audience.say_goodbye(code), pause * 2):
                     await asyncio.sleep(pause)
 
-    async def _shut(self, listener: Listener | None) -> None:
+    async def _shut(self, listener: "Listener | None") -> None:
         """Close the tunnel, then the entrance: a tunnel never leads to a free port."""
         place = self._lost_place()
         try:
@@ -262,7 +267,7 @@ class Opening:
         temporary = self._line is not None and self.way.temporary
         return self._line.place if temporary else None
 
-    async def _watch(self, gate: EntranceGate, listener: Listener, line: Line) -> str:
+    async def _watch(self, gate: EntranceGate, listener: "Listener", line: Line) -> str:
         """Check the address again and again; returns why the way has to close."""
         loop = asyncio.get_running_loop()
         gate.address = Address(line.origin, line.place)
@@ -332,7 +337,7 @@ class Opening:
             self._changed()
 
 
-async def _first_end(listener: Listener, line: Line) -> str:
+async def _first_end(listener: "Listener", line: Line) -> str:
     """Why the entrance or the way to it ended, whichever comes first."""
     stopped = asyncio.create_task(listener.wait_stopped())
     ended = asyncio.create_task(line.wait_ended())

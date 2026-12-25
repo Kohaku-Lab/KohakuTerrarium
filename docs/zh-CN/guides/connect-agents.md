@@ -34,7 +34,7 @@ tags:
 
 ## 在哪里设置
 
-| 位置 | 网页、桌面应用、手机 | ktui | 命令行 |
+| 位置 | 网页、桌面应用 | ktui | 命令行 |
 |---|---|---|---|
 | 随时 | 设置 → **Claude Code、Codex、agy…**；或 `Ctrl+K` → **连接 Claude Code** | `/invite` 或 `/setup` | `kt link` |
 | 在会话里 | Agent 列表的 **+** → **Claude Code、Codex、agy…** | `/invite` | `kt link add`、`kt link invite` |

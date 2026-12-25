@@ -53,6 +53,7 @@ TEXT = re.compile(r"t\([`']([^`']+)[`']")
 # Rows of the settings page that ``kt_set`` does not change, by the text on them, and the
 # entry that tells of them. A new row is named here, or ``changedText.js`` has its value.
 TOLD_ROWS = {
+    "appPlace.list": "ways",
     "browser.logins": "computer-places",
     "browser.program": "computer-places",
     "computer.new.": "computer-places",
@@ -532,6 +533,7 @@ CHANGES = {
     "display": ({"zoom": "120%", "text_size": "larger"}, {"zoom": 9}),
     "notifications": ({"sound": "on"}, {"sound": "maybe"}),
     "spawn": ({"first": 4, "ratio": 0.25}, {"ratio": "x"}),
+    "attention": ({"mode": "everyone", "messages": 4}, {"mode": "nobody"}),
     "image-context": ({"count": 7}, {"count": 0}),
     "session-summary": ({"source": "off"}, {"source": "tea"}),
     "service-outage": (

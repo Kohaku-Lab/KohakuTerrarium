@@ -113,7 +113,12 @@ class AgentSessionMixin:
                 self.session_store.state["embedding_config"] = embed_cfg
                 _vouch_search(self.session_store, embed_cfg)
 
-        # Get the actual model name from the LLM provider
+        self.output_router.notify_activity(
+            "session_info", "", metadata=self._session_info_told(session_id)
+        )
+
+    def _session_info_told(self, session_id: str) -> dict[str, Any]:
+        """What ``session_info`` says: the model by its names, and its room."""
         model = (
             getattr(self.llm, "model", "")
             or getattr(getattr(self.llm, "config", None), "model", "")
@@ -127,18 +132,14 @@ class AgentSessionMixin:
         # conservative — the event still fires with best-effort data).
         llm_identifier = self.llm_identifier()
         if not llm_identifier and not self._llm_is_given:
-            llm_identifier = selected_llm_name
-        self.output_router.notify_activity(
-            "session_info",
-            "",
-            metadata={
-                "session_id": session_id,
-                "model": model,
-                "llm_name": llm_identifier,
-                "agent_name": shown_name(self),
-                **context_figures(self),
-            },
-        )
+            llm_identifier = self._llm_selector or self.config.llm_profile or ""
+        return {
+            "session_id": session_id,
+            "model": model,
+            "llm_name": llm_identifier,
+            "agent_name": shown_name(self),
+            **context_figures(self),
+        }
 
     def tell_what_it_gets(self) -> None:
         """Tell every open view the model again, with what it gets of files now.
@@ -175,6 +176,7 @@ class AgentSessionMixin:
         Wires scratchpad + plugin-hook observers so
         ``scratchpad_write`` / ``plugin_hook_timing`` events flow.
         """
+        comes_late = store is not None and self.session_store is None and self._running
         if self.session_store is not store:
             # The engine can attach its store after start, before the first turn.
             if self.session_store is not None and hasattr(self.llm, "prompt_cache_key"):
@@ -273,6 +275,10 @@ class AgentSessionMixin:
             persist_prompt_edits(self)
         wire_scratchpad_observer(self)
         wire_plugin_hook_timing(self)
+        if comes_late:
+            # The session was not there when the creature named its model at its start.
+            told = self._session_info_told(self._bind_model_session(self.llm))
+            self._session_output.on_activity_with_metadata("session_info", "", told)
         self._announce_session_attach()
         self.missing_keys.tell(self)
         logger.debug("Session store attached", agent=self.config.name)

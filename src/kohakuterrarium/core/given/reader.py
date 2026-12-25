@@ -16,7 +16,6 @@ from kohakuterrarium.core.given.long_text import (
     longest_message,
     may_be_long,
 )
-from kohakuterrarium.core.given.part import READ_BYTES, is_picture, smaller_picture
 from kohakuterrarium.core.given.played.recording import NotPlayable, may_be_played
 from kohakuterrarium.core.given.share import (
     Share,
@@ -45,7 +44,7 @@ from kohakuterrarium.modules.tool.base import (
     ToolResult,
     resolve_tool_path,
 )
-from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.deferred import deferred, deferred_module
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.media_types import media_type
 from kohakuterrarium.utils.wording.carried import fault_text
@@ -53,6 +52,7 @@ from kohakuterrarium.utils.wording.carried import fault_text
 if TYPE_CHECKING:
     from kohakuterrarium.core.controller.controller import Controller
 
+given_part = deferred_module("kohakuterrarium.core.given.part")
 described = deferred("kohakuterrarium.core.given.played.parts:described")
 filled = deferred("kohakuterrarium.core.given.played.parts:filled")
 is_too_long = deferred("kohakuterrarium.core.given.played.parts:is_too_long")
@@ -109,7 +109,7 @@ def _only_named(path: Path) -> str:
             "neither its picture nor its sound is" if kind == "video" else "it is not"
         )
         return f"{kind.capitalize()}, {_size(size)}; {heard} played to you"
-    if size > READ_BYTES and not is_picture(path):
+    if size > given_part.READ_BYTES and not given_part.is_picture(path):
         return f"Size: {_size(size)}, not shown here; read the parts you need"
     return ""
 
@@ -374,7 +374,11 @@ class GivenFiles:
             if not said and (played := await asyncio.to_thread(_recorded, where, part)):
                 return played
             said = said or await asyncio.to_thread(_only_named, where)
-            smaller = None if said else await asyncio.to_thread(smaller_picture, where)
+            smaller = (
+                None
+                if said
+                else await asyncio.to_thread(given_part.smaller_picture, where)
+            )
         except OSError as exc:
             said, smaller = f"Not shown here: {fault_text(exc)}", None
         if said:

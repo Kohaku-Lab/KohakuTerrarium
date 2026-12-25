@@ -3,7 +3,9 @@
 from typing import Any
 
 from kohakuterrarium.core.conversation.file_note import NEEDS_CONVERTER
-from kohakuterrarium.core.given.played.converter.here import CONVERTER
+from kohakuterrarium.utils.deferred import deferred_module
+
+converter = deferred_module("kohakuterrarium.core.given.played.converter.here")
 
 
 def converter_note(controller: Any) -> dict[str, Any] | None:
@@ -15,7 +17,7 @@ def converter_note(controller: Any) -> dict[str, Any] | None:
     return {
         "kind": NEEDS_CONVERTER,
         "names": names,
-        "size_mb": CONVERTER.fetchable_mb,
+        "size_mb": converter.CONVERTER.fetchable_mb,
     }
 
 

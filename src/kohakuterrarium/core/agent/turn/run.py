@@ -591,6 +591,8 @@ class AgentTurnMixin:
         # or failed independently. Cancellation must not become an empty success.
         if outcome is not None and status == "ok":
             status = outcome.status
+            if event.type == EventType.USER_INPUT:
+                capture.end_stopped(outcome.stopped)
         result = capture.build_result(status, duration_s=time.monotonic() - t0)
         result.interrupted_by_user = bool(outcome and outcome.interrupted_by_user)
         return result
