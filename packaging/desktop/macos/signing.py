@@ -21,6 +21,7 @@ Usage::
     python signing.py package --app <app> --dmg <file to write>
     python signing.py verify <app> [--notarized]
     python signing.py harden <app>
+    python signing.py clean
 """
 
 import argparse
@@ -31,6 +32,7 @@ import os
 import plistlib
 import re
 import secrets
+import shutil
 import struct
 import subprocess
 import sys
@@ -55,6 +57,9 @@ APPLE_ACCOUNT = ("APPLE_ID", "APPLE_APP_PASSWORD", "APPLE_TEAM_ID")
 RENEW_WITHIN = 30 * 24 * 3600
 NOTARY_TIMEOUT = "2h"
 BATCH = 40
+
+# The temporary folders for the certificate and its keychain, the key, and the upload.
+SIGNING, NOTARY, UPLOAD = "kt-signing-", "kt-notary-", "kt-notarize-"
 
 Run = Callable[[list[str]], subprocess.CompletedProcess]
 
@@ -313,21 +318,22 @@ def warn_before_expiry(run: Run, keychain: Path, scratch: Path) -> None:
         print(f"[signing] the Developer ID certificate is valid until {end}")
 
 
+def listed_keychains(run: Run) -> list[str]:
+    """The keychains in which macOS looks for this user, in their order."""
+    command = ["security", "list-keychains", "-d", "user"]
+    return re.findall(r'"([^"]+)"', checked(run, command, "listing keychains"))
+
+
 @contextmanager
 def developer_id(run: Run, account: Account) -> Iterator[Signer]:
     """A signer with the owner's certificate, in a keychain that exists only meanwhile."""
-    with tempfile.TemporaryDirectory(prefix="kt-signing-") as folder:
+    with tempfile.TemporaryDirectory(prefix=SIGNING) as folder:
         scratch = Path(folder)
         keychain = scratch / "signing.keychain-db"
         lock = secrets.token_hex(24)
         p12 = scratch / "certificate.p12"
         p12.write_bytes(account.certificate)
-        before = re.findall(
-            r'"([^"]+)"',
-            checked(
-                run, ["security", "list-keychains", "-d", "user"], "listing keychains"
-            ),
-        )
+        before = listed_keychains(run)
 
         def security(*arguments: str) -> None:
             checked(run, ["security", *arguments], f"security {arguments[0]}")
@@ -354,6 +360,26 @@ def developer_id(run: Run, account: Account) -> Iterator[Signer]:
             run(["security", "delete-keychain", str(keychain)])
 
 
+def clean(run: Run) -> None:
+    """Remove what a build that was cut off left: certificate, keychain, key and upload."""
+    listed = listed_keychains(run)
+    others = [one for one in listed if not Path(one).parent.name.startswith(SIGNING)]
+    if others != listed:
+        command = ["security", "list-keychains", "-d", "user", "-s", *others]
+        checked(run, command, "putting the list of keychains back")
+    scratch = Path(tempfile.gettempdir())
+    left = [
+        path
+        for kind in (SIGNING, NOTARY, UPLOAD)
+        for path in sorted(scratch.glob(f"{kind}*"))
+    ]
+    for folder in left:
+        for keychain in folder.glob("*.keychain-db"):
+            run(["security", "delete-keychain", str(keychain)])
+        shutil.rmtree(folder)
+    print(f"[signing] removed {len(left)} folders of a build that was cut off")
+
+
 # Notarizing
 
 
@@ -367,7 +393,7 @@ def notary_login(notary: Mapping[str, str]) -> Iterator[list[str]]:
             *("--team-id", notary["APPLE_TEAM_ID"]),
         ]
         return
-    with tempfile.TemporaryDirectory(prefix="kt-notary-") as folder:
+    with tempfile.TemporaryDirectory(prefix=NOTARY) as folder:
         key = Path(folder) / "key.p8"
         key.touch(mode=0o600)
         key.write_text(
@@ -409,7 +435,7 @@ def submit(run: Run, notary: Mapping[str, str], file: Path) -> None:
 
 def notarize(run: Run, notary: Mapping[str, str], target: Path) -> None:
     """Notarize an app or a disk image and attach the ticket to it."""
-    with tempfile.TemporaryDirectory(prefix="kt-notarize-") as folder:
+    with tempfile.TemporaryDirectory(prefix=UPLOAD) as folder:
         upload = target
         if target.is_dir():
             upload = Path(folder) / f"{target.stem}.zip"
@@ -509,6 +535,7 @@ def main(argv: list[str] | None = None, run: Run = run_tool) -> int:
         help="sign ad hoc with the hardened runtime, to try it without an account",
     )
     each.add_argument("path", type=Path)
+    commands.add_parser("clean", help="remove what a build that was cut off left")
     args = parser.parse_args(argv)
 
     match args.command:
@@ -522,6 +549,8 @@ def main(argv: list[str] | None = None, run: Run = run_tool) -> int:
             verify(run, args.path, args.notarized)
         case "harden":
             sign_app(Signer(run, hardened=True), args.path)
+        case "clean":
+            clean(run)
     return 0
 
 
