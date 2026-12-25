@@ -344,7 +344,7 @@ jobs:
         with:
           ref: ${{ needs.meta.outputs.ref }}
 
-      - uses: actions/setup-python@v5
+      - uses: ./.github/actions/setup-python
         with:
           python-version: "3.13"
 
@@ -819,7 +819,7 @@ jobs:
         with:
           ref: ${{ needs.meta.outputs.ref }}
 
-      - uses: actions/setup-python@v5
+      - uses: ./.github/actions/setup-python
         with:
           python-version: "3.13"
 
