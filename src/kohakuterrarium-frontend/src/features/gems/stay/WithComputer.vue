@@ -10,7 +10,7 @@
 </template>
 
 <script setup>
-import { HINT } from "@/features/gems/setup/words"
+import { HINT } from "@/design/settings/formText"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** The offer of a new Gem to have KT start with the computer. */

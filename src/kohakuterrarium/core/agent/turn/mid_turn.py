@@ -33,13 +33,13 @@ from kohakuterrarium.core.controller.context import (
     tool_feedback_metadata,
 )
 from kohakuterrarium.core.conversation.slips import slips_metadata
-from kohakuterrarium.core.event_inbox import EventEnvelope
+from kohakuterrarium.core.incoming.inbox import EventEnvelope
 from kohakuterrarium.core.events import EventType, TriggerEvent
 from kohakuterrarium.core.jobs.job import not_named, running_jobs, still_running
-from kohakuterrarium.core.pending_input import pending_id_of
+from kohakuterrarium.core.incoming.pending import pending_id_of
 from kohakuterrarium.core.turn import ReplyCapture
-from kohakuterrarium.core.viewing import note_viewing
-from kohakuterrarium.core.ways import note_ways
+from kohakuterrarium.core.incoming.viewing import note_viewing
+from kohakuterrarium.core.incoming.ways import note_ways
 from kohakuterrarium.llm.message import content_parts_to_dicts, join_user_contents
 from kohakuterrarium.modules.output.questions.model import ANSWER_PREFIX
 from kohakuterrarium.utils.logging import get_logger

@@ -11,7 +11,7 @@ import yaml
 
 from kohakuterrarium.modules.plugin.listing import SAID, place_in_lists
 from kohakuterrarium.packages.walk import is_gone, list_packages
-from kohakuterrarium.utils.language import other_languages
+from kohakuterrarium.utils.wording.language import other_languages
 
 # Inputs and outputs share the manifest's ``io`` slot and are separated by
 # declaration metadata; other kinds map directly.

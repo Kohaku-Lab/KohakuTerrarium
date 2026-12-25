@@ -9,18 +9,18 @@ from typing import Any
 import kohakuterrarium.builtins.plugins.permgate.asking as asking
 import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium import __version__
-from kohakuterrarium.api.restore_setting import auto_resume_enabled
+from kohakuterrarium.api.restore.setting import auto_resume_enabled
 from kohakuterrarium.api.routes.persistence.resume.absent import (
     bring_members_back,
     bring_sessions_back,
     keep_trying,
     know_folders,
 )
-from kohakuterrarium.api.work_folders import WorkFolders, every_folder
-from kohakuterrarium.laboratory.node.apart.node import ApartNode
-from kohakuterrarium.laboratory.node.apart.order import NodeOrder, Rights
-from kohakuterrarium.laboratory.node.host import HostNode
-from kohakuterrarium.laboratory.node.settings import runs_separate
+from kohakuterrarium.api.caller.work_folders import WorkFolders, every_folder
+from kohakuterrarium.machines.node.apart.node import ApartNode
+from kohakuterrarium.machines.node.apart.order import NodeOrder, Rights
+from kohakuterrarium.machines.node.host import HostNode
+from kohakuterrarium.studio.identity.node_settings import runs_separate
 from kohakuterrarium.studio.hooks import register_group_hooks
 from kohakuterrarium.studio.manage.afar.host import ManagedAfar
 from kohakuterrarium.studio.node import operations

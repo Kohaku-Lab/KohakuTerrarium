@@ -50,7 +50,7 @@
 <script setup>
 import { computed, ref } from "vue"
 
-import { shownStatus, statusStyle } from "@/features/session/model/creatureStatus"
+import { shownStatus, statusStyle } from "@/state/sessions/members/creatureStatus"
 import { channelDeleteRequest } from "@/features/graph/details/deleteRequests"
 import AttentionRule from "@/features/room/attention/AttentionRule.vue"
 import { ruleOf, useAttentionOfAll } from "@/features/room/attention/attention"

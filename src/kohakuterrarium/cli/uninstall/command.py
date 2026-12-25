@@ -17,8 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from kohakuterrarium.cli.install.told import described
-from kohakuterrarium.cli.serve import serve_stop_cli, state_path
-from kohakuterrarium.cli.shims import build_plan
+from kohakuterrarium.cli.serve.serve import serve_stop_cli, state_path
 from kohakuterrarium.cli.uninstall.commands import leave_path, own_commands
 from kohakuterrarium.cli.uninstall.desktop import window_files
 from kohakuterrarium.cli.uninstall.fetched import Fetched, fetched, size_of
@@ -35,12 +34,13 @@ from kohakuterrarium.cli.uninstall.own import (
 )
 from kohakuterrarium.cli.uninstall.services import service_commands
 from kohakuterrarium.cli.words import say
+from kohakuterrarium.hosting.at_login.server import ServerStart
+from kohakuterrarium.hosting.at_login.worker import LoginStart, installed_from
+from kohakuterrarium.hosting.installs.shims import build_plan
 from kohakuterrarium.launcher.migration import is_launcher_install
 from kohakuterrarium.launcher.package_install import package_install
 from kohakuterrarium.launcher.paths import config_home, runtime_dir
 from kohakuterrarium.link.client.files import home as link_home
-from kohakuterrarium.serving.at_login.server import ServerStart
-from kohakuterrarium.serving.at_login.worker import LoginStart, installed_from
 from kohakuterrarium.utils.install.kind import python_install
 from kohakuterrarium.utils.moved import here
 

@@ -9,7 +9,7 @@ from kohakuterrarium.studio.editors.utils_paths import free_name, sanitize_name
 from kohakuterrarium.studio.editors.workspace.fs import LocalWorkspace
 from kohakuterrarium.studio.editors.yaml.creature import save_creature_file
 from kohakuterrarium.studio.manage.afar.rows import live_exchanges
-from kohakuterrarium.studio.persistence.known_as import title_in
+from kohakuterrarium.studio.persistence.files.known_as import title_in
 from kohakuterrarium.studio.persistence.viewer.export import build_export
 from kohakuterrarium.studio.raising.record import studio_folder
 from kohakuterrarium.studio.sessions.registry import meta_for

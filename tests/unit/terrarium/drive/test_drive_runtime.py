@@ -18,7 +18,7 @@ from kohakuterrarium.terrarium.drive.config import (
     DriveRuntimeConfig,
     default_registrations,
 )
-from kohakuterrarium.terrarium.drive.memory import MemoryDriveRepository
+from kohakuterrarium.terrarium.drive.repository.memory import MemoryDriveRepository
 from kohakuterrarium.terrarium.drive.store.store import DriveRepositoryClosedError
 from kohakuterrarium.terrarium.drive.models import ActorRef, DriveStatus
 from kohakuterrarium.terrarium.drive.registration.registration import (

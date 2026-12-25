@@ -12,13 +12,13 @@
 <script setup>
 import { computed, ref } from "vue"
 
-import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
-import AppFrame from "@/features/chat/widgets/app/AppFrame.vue"
+import MarkdownRenderer from "@/features/markdown/MarkdownRenderer.vue"
+import AppFrame from "@/features/pageFrame/AppFrame.vue"
 import CanvasWidgetView from "@/features/chat/widgets/CanvasWidgetView.vue"
 import InlineUiBlock from "@/features/chat/widgets/ktui/InlineUiBlock.vue"
-import { sayToChat } from "@/features/chat/widgets/ktui/sayMessage.js"
+import { sayToChat } from "@/features/chat/widgets/ktui/live/sayMessage.js"
 import { findWidgetMessage } from "@/features/chat/widgets/widgetHost.js"
-import { canvasPicture, provideConversationFiles } from "@/features/session/model/files/conversationFiles"
+import { canvasPicture, provideConversationFiles } from "@/features/session/model/canvas/conversationFiles"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { artifactViewer } from "@/features/session/model/widgets/widgetData"
 import { useCanvasStore } from "@/features/canvas/store/canvas"

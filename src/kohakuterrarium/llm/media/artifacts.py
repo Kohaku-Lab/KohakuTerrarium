@@ -17,7 +17,7 @@ from kohakuterrarium.llm.media.reference import (
 from kohakuterrarium.llm.media.reference import (
     file_reference_path as file_reference_path,
 )
-from kohakuterrarium.session.store.records.artifacts import (
+from kohakuterrarium.llm.media.stored import (
     resolve_artifact_file,
     saved_artifacts,
 )

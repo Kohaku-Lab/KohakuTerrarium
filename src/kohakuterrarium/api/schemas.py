@@ -4,7 +4,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt, model_validator
 
-from kohakuterrarium.utils.language import DEFAULT
+from kohakuterrarium.utils.wording.language import DEFAULT
 
 
 class TerrariumCreate(BaseModel):

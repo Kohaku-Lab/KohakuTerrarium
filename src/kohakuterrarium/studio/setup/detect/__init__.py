@@ -7,7 +7,7 @@ from kohakuterrarium.studio.setup.detect.environment import find_keys
 from kohakuterrarium.studio.setup.detect.local_servers import find_servers
 from kohakuterrarium.studio.setup.detect.logins import find_logins, find_programs
 from kohakuterrarium.studio.setup.detect.source import PROGRAM_READY, Source
-from kohakuterrarium.utils.mobile_sandbox import is_mobile_profile
+from kohakuterrarium.utils.platform.mobile_sandbox import is_mobile_profile
 
 
 @dataclass(frozen=True)

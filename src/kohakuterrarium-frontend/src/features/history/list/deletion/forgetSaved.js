@@ -1,9 +1,9 @@
 import { nextTick } from "vue"
 
 import { keepText, readTexts } from "@/features/canvas/waiting/waitingTexts"
-import { dropDrafts } from "@/features/session/chat/drafts"
-import { useSessionDeleteStore } from "@/features/shell/store/sessionDelete"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { dropDrafts } from "@/features/chat/composer/drafts"
+import { useSessionDeleteStore } from "@/state/sessions/saved/sessionDelete"
+import { useTabsStore } from "@/state/tabs/tabs"
 
 /**
  * Drop what this window keeps of sessions that are gone: their texts, drafts, tabs and rows.

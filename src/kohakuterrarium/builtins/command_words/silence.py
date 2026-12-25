@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from kohakuterrarium.builtins.command_words import Say
-from kohakuterrarium.utils.language import system_language
+from kohakuterrarium.utils.wording.language import system_language
 
 _SAID = {
     "silent": "The service of {service} has the request and has not begun to answer",

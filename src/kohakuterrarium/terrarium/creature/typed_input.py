@@ -8,7 +8,7 @@ from kohakuterrarium.terrarium.creature.ops import (
     agent_execute_command,
     find_user_command,
 )
-from kohakuterrarium.utils.language import DEFAULT
+from kohakuterrarium.utils.wording.language import DEFAULT
 
 
 def typed_text(content: Any) -> Any:

@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.core.given.files import COPIES, FOLDERS
-from kohakuterrarium.session.store.records.artifacts import DELETED_SUFFIX
+from kohakuterrarium.llm.media.stored import DELETED_SUFFIX
 from kohakuterrarium.utils.limits import runs_code
 
 _SLASH = r"[\\/]+"

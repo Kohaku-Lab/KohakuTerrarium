@@ -8,7 +8,7 @@ import pytest
 import kohakuterrarium.session.history.paging as paging
 from kohakuterrarium.session.history.page_paths import share_paths
 from kohakuterrarium.session.history.records import history_page
-from tests.helpers.shared_paths import with_paths
+from tests.helpers.sessions.shared_paths import with_paths
 
 
 def write_turns(store, turns, rng=None):

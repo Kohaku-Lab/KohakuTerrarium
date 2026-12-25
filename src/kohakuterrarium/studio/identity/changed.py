@@ -7,12 +7,12 @@ server whose creatures run in processes of their own.
 from pathlib import Path
 
 from kohakuterrarium.builtins.plugins.permgate.asking import host_file
-from kohakuterrarium.laboratory.node import settings as node
 from kohakuterrarium.launcher import paths as launcher
 from kohakuterrarium.llm.codex.image.budget import image_count_path
 from kohakuterrarium.llm.profiles.backends import profiles_path
 from kohakuterrarium.packages.marketplace import marketplace
 from kohakuterrarium.studio.identity import module_defaults, session_summary
+from kohakuterrarium.studio.identity import node_settings as node
 from kohakuterrarium.studio.identity.drive_settings.settings import (
     drive_settings_path,
 )
@@ -23,7 +23,7 @@ from kohakuterrarium.utils import log_files
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.look import stat_of
 
-order_of_the_server = deferred("kohakuterrarium.serving.at_login.server:order_path")
+order_of_the_server = deferred("kohakuterrarium.hosting.at_login.server:order_path")
 computer_settings_path = deferred("kohakuterrarium.computer.settings:settings_path")
 
 _FILES = (

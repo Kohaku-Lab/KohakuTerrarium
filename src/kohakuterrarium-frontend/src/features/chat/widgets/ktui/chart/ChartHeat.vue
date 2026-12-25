@@ -23,8 +23,8 @@
 <script setup>
 import { computed } from "vue"
 
-import { toDisplay } from "@/features/chat/widgets/ktui/expr.js"
-import { useKtUiText } from "@/features/chat/widgets/ktui/text.js"
+import { toDisplay } from "@/features/chat/widgets/ktui/live/expr.js"
+import { useKtUiText } from "@/features/chat/widgets/ktui/elements/text.js"
 import { axisFormat, finite, valueFormat, valueScale } from "./scale.js"
 import { numbers, readSeries } from "./series.js"
 import { useChartLocale } from "./useChartLocale.js"

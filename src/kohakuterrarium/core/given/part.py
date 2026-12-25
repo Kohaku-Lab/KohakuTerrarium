@@ -15,8 +15,8 @@ from kohakuterrarium.modules.tool.base import (
     MAX_DEFAULT_LINES,
     MAX_LINE_CHARS,
 )
-from kohakuterrarium.utils.file.encoding import read_with
 from kohakuterrarium.utils.file.guard import is_binary_file
+from kohakuterrarium.utils.file.text.encoding import read_with
 from kohakuterrarium.utils.media_types import media_type
 
 # What every provider takes as a picture.

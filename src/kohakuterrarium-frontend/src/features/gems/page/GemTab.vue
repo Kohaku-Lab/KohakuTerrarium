@@ -8,8 +8,8 @@ import { computed } from "vue"
 
 import GemPage from "@/features/gems/page/GemPage.vue"
 import GemSetup from "@/features/gems/setup/GemSetup.vue"
-import { useGemsStore } from "@/features/gems/store/gems"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useGemsStore } from "@/state/gems/gems"
+import { useTabsStore } from "@/state/tabs/tabs"
 import "@/platform/i18n/gemsTexts"
 
 /** The tab of a Gem; without one, its setup. */

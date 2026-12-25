@@ -17,7 +17,7 @@ from kohakuterrarium.errors import (
 from kohakuterrarium.session.files import lasting_path, same_session
 from kohakuterrarium.session.machines.holder import HOST_NODE, is_of_worker
 from kohakuterrarium.session.readonly.metadata import read_session_meta
-from kohakuterrarium.session.resume.target import current_file
+from kohakuterrarium.session.readonly.target import current_file
 from kohakuterrarium.session.vault.apart.program import is_corruption
 from kohakuterrarium.session.vault.lenient import is_damage
 from kohakuterrarium.studio._runtime import as_engine
@@ -35,7 +35,7 @@ from kohakuterrarium.studio.manage.targets import (
 )
 from kohakuterrarium.studio.manage.unattended import GATE, clear_started, mark_started
 from kohakuterrarium.studio.manage.views import sessions, with_file
-from kohakuterrarium.studio.persistence.resume import resume_session
+from kohakuterrarium.studio.persistence.resume.resume import resume_session
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.live.tracking import keep, mark_live, release
 from kohakuterrarium.studio.sessions.owner import record_owner

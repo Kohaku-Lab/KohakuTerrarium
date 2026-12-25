@@ -47,9 +47,9 @@
 <script setup>
 import { computed, inject, ref } from "vue"
 
-import RoomQuote from "@/features/room/message/RoomQuote.vue"
-import { useRoom } from "@/features/room/model/room"
-import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
+import RoomQuote from "@/features/chat/room/RoomQuote.vue"
+import { useRoom } from "@/features/chat/room/room"
+import MarkdownRenderer from "@/features/markdown/MarkdownRenderer.vue"
 import { CREATURE_NAMES_KEY, SENDER_SCOPE_KEY } from "./senderScope.js"
 import { MAX_BANNER_GROUPS } from "@/features/chat/message/backgroundResult"
 import { useI18n } from "@/platform/i18n/i18n"

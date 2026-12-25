@@ -12,7 +12,7 @@ from copy import deepcopy
 from dataclasses import asdict
 from typing import Any
 
-from kohakuterrarium.llm.catalog_endpoints import catalog_kind
+from kohakuterrarium.llm.discovery.endpoints import catalog_kind
 from kohakuterrarium.llm.presets.catalog import get_all_presets
 from kohakuterrarium.llm.presets.groups import (
     CLAUDE_EFFORTS,

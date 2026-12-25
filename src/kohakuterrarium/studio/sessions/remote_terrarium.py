@@ -6,13 +6,13 @@ from datetime import datetime, timezone
 from pathlib import PurePosixPath
 
 from kohakuterrarium.errors import InvalidRequestError
-from kohakuterrarium.external.access import normalize_capabilities
 from kohakuterrarium.laboratory.bundle import (
     DeployError,
     name_of_files,
     push_bundle,
     wire_files,
 )
+from kohakuterrarium.llm.profiles.access import normalize_capabilities
 from kohakuterrarium.studio.sessions.handles import Session
 from kohakuterrarium.studio.sessions.module_defaults import (
     initialize_modules,

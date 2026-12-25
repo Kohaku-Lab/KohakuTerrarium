@@ -28,7 +28,7 @@ from kohakuterrarium.studio.manage.views import (
     with_file,
 )
 from kohakuterrarium.studio.node.sessions.handles import session_listings
-from kohakuterrarium.studio.persistence.resume import resume_session
+from kohakuterrarium.studio.persistence.resume.resume import resume_session
 from kohakuterrarium.studio.persistence.viewer.paths import (
     normalize_session_stem,
     resolve_session_path,

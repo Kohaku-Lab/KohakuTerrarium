@@ -17,9 +17,9 @@ from kohakuterrarium.terrarium.service.node.registry import node_op
 from kohakuterrarium.terrarium.service.open_folders import CallerPlaces
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.utils.file.atomic import write_atomic
-from kohakuterrarium.utils.file.change import CannotTakeBack, hunk_count, take_back
-from kohakuterrarium.utils.file.encoding import Encoding, load_text
 from kohakuterrarium.utils.file.look import file_key
+from kohakuterrarium.utils.file.text.change import CannotTakeBack, hunk_count, take_back
+from kohakuterrarium.utils.file.text.encoding import Encoding, load_text
 
 
 @node_op("files.undo")

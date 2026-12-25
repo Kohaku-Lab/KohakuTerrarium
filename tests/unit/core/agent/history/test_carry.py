@@ -4,7 +4,9 @@ import pytest
 
 from kohakuterrarium.builtins.kt_ui.inline_state import block_ids
 from kohakuterrarium.core.agent.history.carry import carry_turn, last_answer_start
-from kohakuterrarium.core.agent.history.message_history import replay_with_settled_tools
+from kohakuterrarium.session.conversation.message_history import (
+    replay_with_settled_tools,
+)
 from kohakuterrarium.session.pearls.read import list_pearls
 from kohakuterrarium.session.store import SessionStore
 

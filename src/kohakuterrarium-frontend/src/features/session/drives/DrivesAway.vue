@@ -5,7 +5,7 @@
 <script setup>
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { machinesAway } from "@/features/session/model/widgets/machinesAway"
-import { useV2T } from "@/features/session/model/v2Strings"
+import { useV2T } from "@/platform/i18n/sessionTexts"
 
 /** One line over a list of drives while a machine of the session, which alone has its drives, is away. */
 const { chat } = useSessionV2()

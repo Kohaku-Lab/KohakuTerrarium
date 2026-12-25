@@ -16,7 +16,7 @@ from kohakuterrarium.errors import error_text
 from kohakuterrarium.studio.node.sessions.here import ask_here
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions import lifecycle
-from kohakuterrarium.terrarium.multi_node.replication import forget_graphs
+from kohakuterrarium.terrarium.multi_node.channels.replication import forget_graphs
 from kohakuterrarium.terrarium.multi_node.record import (
     GraphHeld,
     held_before,

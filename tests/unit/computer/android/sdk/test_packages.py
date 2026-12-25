@@ -6,7 +6,7 @@ import pytest
 
 from kohakuterrarium.computer.android.sdk.packages import Host, needed, this_host
 from kohakuterrarium.computer.errors import PlaceUnavailableError
-from tests.helpers.android_lists import IMAGES, PROGRAMS, TERMS
+from tests.helpers.computer.android_lists import IMAGES, PROGRAMS, TERMS
 
 WINDOWS = Host("windows", "x64")
 LISTS = (PROGRAMS, IMAGES)

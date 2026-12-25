@@ -6,8 +6,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-from kohakuterrarium.cli.shims import SHIM_SUBCOMMANDS
 from kohakuterrarium.cli.uninstall.own import own_folders
+from kohakuterrarium.hosting.installs.shims import SHIM_SUBCOMMANDS
 
 # Python with KT as its module, with the line the launcher hands on, or with a ``kt`` command.
 _KT = re.compile(

@@ -284,7 +284,7 @@ profile 构建实例的类方法：
 
 ```python
 from kohakuterrarium.llm.base import BaseLLMProvider, LLMConfig
-from kohakuterrarium.llm.discovery import DiscoveredModel
+from kohakuterrarium.llm.discovery.discovery import DiscoveredModel
 
 
 class MyProvider(BaseLLMProvider):
@@ -338,7 +338,7 @@ class MyProvider(BaseLLMProvider):
 - 发现阶段只读取清单；模块在第一次构建该后端的 profile 时才导入。
 - 在后端条目里写 `model_discovery: true`，并在类上提供异步类方法
   `discover_models(cls, backend) -> list[DiscoveredModel]`
-  (`kohakuterrarium.llm.discovery.DiscoveredModel`)，设置页和 CLI 就能列出该后端的模型。
+  (`kohakuterrarium.llm.discovery.discovery.DiscoveredModel`)，设置页和 CLI 就能列出该后端的模型。
   `DiscoveredModel` 可以带 `preset=`，即建议的 preset 字段字典：`variation_groups`、
   `reasoning_effort`、`service_tier`、`max_context`、`max_output`、`context_window`、
   `temperature`、`extra_body`、`provider_native_tools`。用户从目录保存模型时，这些字段

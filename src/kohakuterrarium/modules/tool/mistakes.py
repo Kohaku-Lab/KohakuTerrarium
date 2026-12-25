@@ -4,7 +4,7 @@ from pathlib import Path
 from traceback import walk_tb
 
 import kohakuterrarium
-from kohakuterrarium.utils.text import fault_text
+from kohakuterrarium.utils.wording.carried import fault_text
 
 _KT = Path(kohakuterrarium.__file__).parent
 # What Python raises for code that is wrong, not for what the code was asked to do.

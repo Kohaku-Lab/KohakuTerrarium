@@ -9,6 +9,11 @@ import json
 from typing import Any
 
 from kohakuterrarium.core.channel import quoted
+from kohakuterrarium.core.conversation.file_note import (
+    FILE_NOTE,
+    SAVED_AGAIN,
+    is_of_a_turn,
+)
 from kohakuterrarium.core.jobs.label import canonical_tool_name, make_job_label
 from kohakuterrarium.core.memory.compaction import NOTES_CHARS
 from kohakuterrarium.core.memory.model import CHANGED_EVENT
@@ -19,11 +24,6 @@ from kohakuterrarium.modules.output.router.turn import (
     SILENCE_ACTIVITY,
     fails_turn,
     is_of_service,
-)
-from kohakuterrarium.session.file_note import (
-    FILE_NOTE,
-    SAVED_AGAIN,
-    is_of_a_turn,
 )
 from kohakuterrarium.utils.logging import get_logger
 

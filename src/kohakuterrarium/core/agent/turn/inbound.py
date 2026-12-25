@@ -8,7 +8,6 @@ clients draw, so both a rebuilt conversation and a reloaded chat hold them.
 
 from typing import Any
 
-from kohakuterrarium.core.agent.turn.startup_output import output_turn
 from kohakuterrarium.core.controller.context import format_events_for_context
 from kohakuterrarium.core.conversation.locator import INBOUND_KIND
 from kohakuterrarium.core.events import (
@@ -17,8 +16,9 @@ from kohakuterrarium.core.events import (
     TriggerEvent,
     message_source,
 )
-from kohakuterrarium.core.pending_input import pending_id_of
-from kohakuterrarium.core.ways import way_said
+from kohakuterrarium.core.incoming.pending import pending_id_of
+from kohakuterrarium.core.incoming.startup_output import output_turn
+from kohakuterrarium.core.incoming.ways import way_said
 from kohakuterrarium.llm.message import content_parts_to_dicts
 from kohakuterrarium.utils.logging import get_logger
 

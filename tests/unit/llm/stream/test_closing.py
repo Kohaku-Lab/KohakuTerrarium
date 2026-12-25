@@ -10,7 +10,7 @@ import pytest
 from kohakuterrarium.llm.anthropic.provider import AnthropicProvider
 from kohakuterrarium.llm.openai.provider import OpenAIProvider
 from kohakuterrarium.llm.stream.closing import closed_after
-from tests.helpers.fake_model_server import fake_model_server
+from tests.helpers.models.fake_model_server import fake_model_server
 
 
 async def _pieces():

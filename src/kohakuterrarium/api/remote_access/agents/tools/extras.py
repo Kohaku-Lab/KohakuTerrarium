@@ -9,7 +9,7 @@ from starlette.types import Scope
 from kohakuterrarium.api.remote_access.agents.store import Agent
 from kohakuterrarium.api.remote_access.agents.tools.manager import Managers
 from kohakuterrarium.api.remote_access.agents.tools.screen import AgentScreen
-from kohakuterrarium.mcp_server.records import CALLER_SCOPE_KEY
+from kohakuterrarium.hosting.records import CALLER_SCOPE_KEY
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)

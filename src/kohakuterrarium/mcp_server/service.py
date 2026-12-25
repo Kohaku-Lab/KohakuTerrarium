@@ -8,15 +8,15 @@ import time
 from contextlib import nullcontext, suppress
 from pathlib import Path
 
-from kohakuterrarium.mcp_server.endpoint import Endpoint, EndpointStore
-from kohakuterrarium.mcp_server.patience import Patience
-from kohakuterrarium.mcp_server.records import (
+from kohakuterrarium.hosting.records import (
     lifecycle_command,
     workspace_identity,
     write_json,
 )
+from kohakuterrarium.mcp_server.endpoint import Endpoint, EndpointStore
+from kohakuterrarium.mcp_server.patience import Patience
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
-from kohakuterrarium.utils.interpreter import python_command
+from kohakuterrarium.utils.process.interpreter import python_command
 
 
 def is_running(store: EndpointStore) -> bool:

@@ -12,7 +12,7 @@ from kohakuterrarium.core.memory.team.board import TeamBoard
 from kohakuterrarium.core.memory.team.record import TeamRecord
 from kohakuterrarium.session.store.records.rooms import newer_mark
 from kohakuterrarium.terrarium.multi_node.asking import ask_each
-from kohakuterrarium.terrarium.multi_node.channels import cluster_members_for
+from kohakuterrarium.terrarium.multi_node.channels.reading import cluster_members_for
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:

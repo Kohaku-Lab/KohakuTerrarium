@@ -12,7 +12,7 @@ from kohakuterrarium.studio.node.attach.event_stream import StreamOutput
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM
-from tests.helpers.node_link import WAYS, node_under_test
+from tests.helpers.machines.node_link import WAYS, node_under_test
 
 
 @pytest.fixture(params=WAYS)

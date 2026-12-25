@@ -8,7 +8,7 @@ processing lock allows shutdown to join an in-flight turn.
 import asyncio
 from typing import Any
 
-from kohakuterrarium.core.agent.missing_folder import tell_folder_gone
+from kohakuterrarium.core.recovery.missing_folder import tell_folder_gone
 from kohakuterrarium.core.agent.restore_hold import RestoreHold
 from kohakuterrarium.core.agent.turn.inbound import (
     inbound_metadata,
@@ -17,25 +17,25 @@ from kohakuterrarium.core.agent.turn.later import ReadsLater, takes_later_along
 from kohakuterrarium.core.agent.turn.mid_turn import _to_serializable_content
 from kohakuterrarium.core.agent.turn.output_wiring import TurnEnding
 from kohakuterrarium.core.given.files import keep_waiting_given
-from kohakuterrarium.core.agent.turn.startup_output import StartupOutput, output_turn
+from kohakuterrarium.core.incoming.startup_output import StartupOutput, output_turn
 from kohakuterrarium.core.asyncio_compat import cancellation_requested
 from kohakuterrarium.core.controller.command_answers import CommandAnswers
 from kohakuterrarium.core.controller.context import declare_message_origin
 from kohakuterrarium.core.jobs.label import make_job_label
-from kohakuterrarium.core.event_inbox import (
+from kohakuterrarium.core.incoming.inbox import (
     EventEnvelope,
     EventInbox,
     keeps_own_turn,
 )
 from kohakuterrarium.core.events import EventType, TriggerEvent, message_source
 from kohakuterrarium.core.metrics_hook import metrics
-from kohakuterrarium.core.outage import OutageDesk
-from kohakuterrarium.core.pending_input import pending_id_of
-from kohakuterrarium.core.silence import SilenceDesk
+from kohakuterrarium.core.recovery.outage import OutageDesk
+from kohakuterrarium.core.incoming.pending import pending_id_of
+from kohakuterrarium.core.recovery.silence import SilenceDesk
 from kohakuterrarium.core.spoken import SpokenText
 from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.core.trigger_manager import TriggerManager
-from kohakuterrarium.core.ways import way_said
+from kohakuterrarium.core.incoming.ways import way_said
 from kohakuterrarium.errors import ResponseStreamError, UnusableResponseError
 from kohakuterrarium.session.history.raw import append_user_event_pair
 from kohakuterrarium.llm.message import content_parts_to_dicts
@@ -45,8 +45,8 @@ from kohakuterrarium.modules.output.router.turn import OUTAGE_ACTIVITY, SILENCE_
 from kohakuterrarium.skills.hints import inject_skill_path_hint
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.text import fault_text
-from kohakuterrarium.utils.work_clock import WaitGroup, counting
+from kohakuterrarium.utils.wording.carried import fault_text
+from kohakuterrarium.utils.timing.work_clock import WaitGroup, counting
 
 refusal_of = deferred("kohakuterrarium.llm.recovery.refusal:refusal_of")
 logger = get_logger(__name__)
@@ -95,7 +95,7 @@ class AgentEventLoopMixin:
         self._bg_dispatch_acks: dict[str, str] = {}
         self._command_answers = CommandAnswers()
         # The single infinite event queue + its one consumer (queue-first
-        # event system — see ``core/event_inbox.py`` + this module).
+        # event system — see ``core/incoming/inbox.py`` + this module).
         self._event_inbox = EventInbox()
         self.reads_later = ReadsLater(self._event_inbox, lambda: bool(self._running))
         self._consumer_task: asyncio.Task | None = None

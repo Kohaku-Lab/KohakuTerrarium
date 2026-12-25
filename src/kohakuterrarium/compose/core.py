@@ -25,7 +25,7 @@ from kohakuterrarium.compose.record import (
 )
 from kohakuterrarium.errors import FlowStoppedError, NotDoneError, TurnTimeoutError
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.work_clock import WorkClock, within
+from kohakuterrarium.utils.timing.work_clock import WorkClock, within
 
 logger = get_logger(__name__)
 

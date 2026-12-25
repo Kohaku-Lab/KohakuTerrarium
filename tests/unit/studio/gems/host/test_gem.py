@@ -11,7 +11,6 @@ from pathlib import Path
 
 import pytest
 
-from kohakuterrarium.builtins.ktui.format import trigger_line
 from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.core.tools.gate import visible_tool_names
 from kohakuterrarium.modules.output.event import UIReply
@@ -33,15 +32,16 @@ from kohakuterrarium.studio.sessions.summary import writer
 from kohakuterrarium.studio.sessions.summary.tracking import hook_of
 from kohakuterrarium.studio.setup import approvals
 from kohakuterrarium.studio.setup.flow import SetupFlow
+from kohakuterrarium.terminal.ktui.format import trigger_line
 from kohakuterrarium.terrarium.guest.seat import take_seat
 from kohakuterrarium.terrarium.service.direct import question_of, send_direct
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.file.scope import FolderScope
-from kohakuterrarium.utils.language import prefer
 from kohakuterrarium.utils.limits import Limits
 from kohakuterrarium.utils.saved_sessions import any_saved_session
+from kohakuterrarium.utils.wording.language import prefer
 
-from tests.helpers.gem_life import DAY, HOUR, call
+from tests.helpers.managers.gem_life import DAY, HOUR, call
 from tests.helpers.waiting import wait_until
 from tests.unit._fakes.package_backend import (
     install_harness_package,

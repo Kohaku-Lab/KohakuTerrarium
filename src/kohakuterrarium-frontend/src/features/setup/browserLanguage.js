@@ -2,7 +2,7 @@
 
 import { watch } from "vue"
 
-import { loadSetup, setup, unfinished } from "@/features/setup/state"
+import { loadSetup, setup, unfinished } from "@/state/setup/state"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { spokenLocale } from "@/platform/i18n/browserLocale"

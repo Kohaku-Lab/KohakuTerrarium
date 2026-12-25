@@ -11,7 +11,7 @@ from kohakuterrarium.core.given.played.converter.program import ProgramConverter
 from kohakuterrarium.core.given.played.heads.head import from_head
 from kohakuterrarium.core.given.played.pcm.wav import PlainWav, is_plain
 from kohakuterrarium.core.given.played.recording import NotPlayable
-from tests.helpers.recordings import film, sounding, tone
+from tests.helpers.models.recordings import film, sounding, tone
 
 needs_ffmpeg = pytest.mark.skipif(
     ProgramConverter().programs is None, reason="needs ffmpeg"

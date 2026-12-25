@@ -18,8 +18,8 @@ from kohakuterrarium.studio.manage.caller import Reach
 from kohakuterrarium.testing.chat_app import FakeChatApp
 from kohakuterrarium.testing.clock import FakeClock
 
-from tests.helpers.fake_chat import install_fake_chat, until
-from tests.helpers.gem_life import HOUR, call
+from tests.helpers.managers.fake_chat import install_fake_chat, until
+from tests.helpers.managers.gem_life import HOUR, call
 from tests.unit.studio.gems.host.conftest import life, ruby  # noqa: F401
 
 PIXEL = base64.b64decode(

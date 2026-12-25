@@ -7,6 +7,7 @@ from contextlib import ExitStack
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.api.auth.accounts.users import get_user_by_username
 from kohakuterrarium.api.auth.carry_over import carried_to
 from kohakuterrarium.api.auth.db import connection
 from kohakuterrarium.api.auth.namespace import (
@@ -15,10 +16,9 @@ from kohakuterrarium.api.auth.namespace import (
     user_session_dir,
     user_ui_prefs_path,
 )
-from kohakuterrarium.api.auth.users import get_user_by_username
 from kohakuterrarium.cli.words import say
 from kohakuterrarium.session.files import is_session_file_name
-from kohakuterrarium.studio.persistence.moved import follow_moved
+from kohakuterrarium.studio.persistence.files.moved import follow_moved
 from kohakuterrarium.studio.persistence.projects.marks import MARKS_KEY
 from kohakuterrarium.studio.persistence.projects.store import (
     load_document,

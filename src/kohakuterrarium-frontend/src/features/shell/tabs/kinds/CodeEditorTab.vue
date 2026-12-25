@@ -11,9 +11,9 @@
 </template>
 
 <script setup>
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useTabsStore } from "@/state/tabs/tabs"
 import { useI18n } from "@/platform/i18n/i18n"
-import { buildStudioTabId } from "@/features/shell/tabs/store/tabsUrl"
+import { buildStudioTabId } from "@/state/tabs/tabsUrl"
 
 const props = defineProps({ tab: { type: Object, required: true } })
 

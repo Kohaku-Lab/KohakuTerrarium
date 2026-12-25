@@ -10,6 +10,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from kohakuterrarium.browser.driver.protocol import PageDriver
 from kohakuterrarium.browser.errors import (
     ContextDestroyedError,
     DriverDisconnectedError,
@@ -17,7 +18,6 @@ from kohakuterrarium.browser.errors import (
     DriverTimeoutError,
     PageClosedError,
 )
-from kohakuterrarium.browser.protocol import PageDriver
 
 NAV_GRACE_S = 0.15
 QUIET_MS = 150

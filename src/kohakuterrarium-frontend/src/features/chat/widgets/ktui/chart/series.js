@@ -1,8 +1,8 @@
 /** What a chart draws: its named series with their colours, and what is folded into "others". */
 
-import { SERIES_TOKENS } from "@/features/chat/message/gemTokens.js"
+import { SERIES_TOKENS } from "@/features/markdown/code/gemTokens.js"
 
-import { toDisplay } from "@/features/chat/widgets/ktui/expr.js"
+import { toDisplay } from "@/features/chat/widgets/ktui/live/expr.js"
 import { finite, splitUnit } from "./scale.js"
 
 export const MAX_COLORS = SERIES_TOKENS.length

@@ -26,9 +26,9 @@ import StudioWorkspacePage from "@/features/studio/pages/StudioWorkspacePage.vue
 import StudioCreaturePage from "@/features/studio/pages/StudioCreaturePage.vue"
 import StudioModulePage from "@/features/studio/pages/StudioModulePage.vue"
 import { STUDIO_NAV_INJECT_KEY } from "@/features/studio/store/useStudioNav"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useTabsStore } from "@/state/tabs/tabs"
 import { useI18n } from "@/platform/i18n/i18n"
-import { buildStudioTabId } from "@/features/shell/tabs/store/tabsUrl"
+import { buildStudioTabId } from "@/state/tabs/tabsUrl"
 
 /**
  * A Studio page in a shell tab — the workspace picker, a workspace, a

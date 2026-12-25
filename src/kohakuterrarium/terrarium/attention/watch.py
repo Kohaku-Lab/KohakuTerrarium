@@ -3,8 +3,8 @@
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.core.agent.turn.later import AT_ONCE, Pace
+from kohakuterrarium.core.host_resources import engine_of
 from kohakuterrarium.terrarium.attention.rule import pace_of, reads_at_once, rule_of
-from kohakuterrarium.terrarium.creature.host_resources import engine_of
 
 if TYPE_CHECKING:
     from kohakuterrarium.modules.trigger.channel import ChannelTrigger

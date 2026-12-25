@@ -7,8 +7,8 @@ import pytest
 from kohakuterrarium.browser.actions import find as find_module
 from kohakuterrarium.browser.actions import run as run_module
 from kohakuterrarium.browser.errors import DriverTimeoutError, NoTabError
-from tests.helpers.browser_driver import ScriptedDialog
-from tests.helpers.browser_session import show
+from tests.helpers.browser.driver import ScriptedDialog
+from tests.helpers.browser.session import show
 from tests.helpers.waiting import wait_until
 
 NEXT = {"role": "link", "name": "Next"}

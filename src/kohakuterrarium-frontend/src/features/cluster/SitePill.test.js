@@ -16,7 +16,7 @@ vi.mock("@/platform/api/api", () => ({
 }))
 
 import { nodesAPI } from "@/platform/api/api"
-import { useClusterStore } from "@/features/cluster/store/cluster"
+import { useClusterStore } from "@/state/machines/cluster"
 import SitePill from "./SitePill.vue"
 
 let storage

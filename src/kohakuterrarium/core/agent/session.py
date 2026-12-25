@@ -11,7 +11,6 @@ from kohakuterrarium.core.agent.history.selection import (
     persist_prompt_edits,
     persist_tool_selection,
 )
-from kohakuterrarium.core.agent.history.settings import keep_setting
 from kohakuterrarium.core.agent.observability import (
     build_session_info as _build_session_info,
     shown_name,
@@ -19,15 +18,16 @@ from kohakuterrarium.core.agent.observability import (
     wire_scratchpad_observer,
 )
 from kohakuterrarium.core.config.history import history_embedding
+from kohakuterrarium.core.config.settings import keep_setting
 from kohakuterrarium.core.constants import NO_MODEL
 from kohakuterrarium.core.conversation.context_snapshot import (
     ContextSnapshot,
     capture_agent_context,
 )
-from kohakuterrarium.core.conversation.continuation import live_branch_path
 from kohakuterrarium.core.conversation.pinned import (
     sync_with_store as sync_pinned_with_store,
 )
+from kohakuterrarium.core.host_resources import engine_of
 from kohakuterrarium.core.known_files.record import load_known_files
 from kohakuterrarium.core.memory.slips import start_notes
 from kohakuterrarium.core.token_ledger import context_figures, whole_cost
@@ -37,6 +37,7 @@ from kohakuterrarium.session.attach.agent import attach_to_session as _attach_to
 from kohakuterrarium.session.attach.agent import (
     detach_from_session as _detach_from_session,
 )
+from kohakuterrarium.session.conversation.continuation import live_branch_path
 from kohakuterrarium.session.history.conversation_log import (
     ConversationRecord,
     read_conversation,
@@ -44,7 +45,6 @@ from kohakuterrarium.session.history.conversation_log import (
 from kohakuterrarium.session.output.output import SessionOutput
 from kohakuterrarium.session.own.parts import vouch_search as _vouch_search
 from kohakuterrarium.session.readonly.live import read_beside
-from kohakuterrarium.terrarium.creature.host_resources import engine_of
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.project_key import project_key
 

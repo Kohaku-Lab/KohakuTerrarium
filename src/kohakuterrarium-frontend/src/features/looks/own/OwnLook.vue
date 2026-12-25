@@ -71,7 +71,7 @@ import { computed, ref } from "vue"
 import { ElDialog, ElInput } from "element-plus"
 
 import KButton from "@/design/ActionButton.vue"
-import { LABEL, LINK } from "@/features/gems/setup/words"
+import { LABEL, LINK } from "@/design/settings/formText"
 import example from "@/features/looks/own/example/kt-look-example.zip?url&no-inline"
 import { faultText } from "@/features/looks/own/faultText"
 import LookPreview from "@/features/looks/own/LookPreview.vue"

@@ -10,8 +10,8 @@ from collections.abc import Awaitable, Callable, Iterator
 from functools import partial
 from typing import Any, Protocol
 
-from kohakuterrarium.core.pending_input import new_pending_id
-from kohakuterrarium.core.ways import KT, SIDES
+from kohakuterrarium.core.incoming.pending import new_pending_id
+from kohakuterrarium.core.incoming.ways import KT, SIDES
 from kohakuterrarium.errors import WorkspaceMoveError
 from kohakuterrarium.laboratory.delivery.seen import SeenMessages
 from kohakuterrarium.modules.output.event import UIReply
@@ -55,7 +55,7 @@ from kohakuterrarium.terrarium.service.node.registry import node_op, node_stream
 from kohakuterrarium.terrarium.service.node.stream import NodePort
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.language import DEFAULT
+from kohakuterrarium.utils.wording.language import DEFAULT
 
 logger = get_logger(__name__)
 

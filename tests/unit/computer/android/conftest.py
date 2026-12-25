@@ -2,7 +2,7 @@
 
 import pytest
 
-from tests.helpers.fake_android import fake_android_place, use_fake_android
+from tests.helpers.computer.fake_android import fake_android_place, use_fake_android
 
 
 @pytest.fixture

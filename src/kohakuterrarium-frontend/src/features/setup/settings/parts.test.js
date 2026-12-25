@@ -7,7 +7,7 @@ import { beforeEach, expect, it, vi } from "vitest"
 import { ownerView, said } from "@/features/setup/testing"
 
 const server = vi.hoisted(() => ({ chosen: "ask", logins: [], refuses: false }))
-vi.mock("@/features/setup/setupApi", () => ({
+vi.mock("@/state/setup/setupApi", () => ({
   setupAPI: {
     view: async () => server.view(),
     approvals: async (chosen) => {
@@ -21,9 +21,9 @@ vi.mock("@/features/setup/setupApi", () => ({
 }))
 vi.mock("@/features/setup/sessions", () => ({ errorOf: (error) => error.message }))
 
-import ApprovalsGroup from "./ApprovalsGroup.vue"
+import ApprovalsGroup from "@/features/settings/behaviour/ApprovalsGroup.vue"
 import ConnectedGroup from "./ConnectedGroup.vue"
-import { connecting, setup } from "@/features/setup/state"
+import { connecting, setup } from "@/state/setup/state"
 
 const ElSwitch = {
   props: ["modelValue"],

@@ -13,7 +13,7 @@ import { computed } from "vue"
 
 import GapLines from "./GapLines.vue"
 
-import FoldSummary from "@/design/text/FoldSummary.vue"
+import FoldSummary from "@/design/FoldSummary.vue"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**

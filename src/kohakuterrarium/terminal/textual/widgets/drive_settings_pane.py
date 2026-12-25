@@ -1,0 +1,222 @@
+"""Edit Studio-owned drive settings while separating persistence from live apply.
+
+The pane exposes common runtime and registration controls, preserves every
+unexposed setting, and reports whether applying saved settings succeeded live or
+requires a restart.
+"""
+
+from dataclasses import replace
+from typing import Any, Callable
+
+from rich.markup import escape
+from textual.containers import Horizontal, VerticalScroll
+from textual.widgets import Button, Input, Label, Static, Switch
+
+from kohakuterrarium.studio.identity.drive_settings.settings import (
+    DriveSettings,
+    RegistrationSetting,
+    apply_runtime,
+    load_settings,
+    save_settings,
+    settings_status,
+)
+from kohakuterrarium.terminal.ktui.words import say
+from kohakuterrarium.terminal.rich.dialogs.drive.settings_words import (
+    BROKEN,
+    CHANGED_ELSEWHERE,
+    INT_FIELDS,
+    OUTCOMES,
+    SAVED,
+    SAVED_LOOSELY,
+)
+from kohakuterrarium.terrarium.drive.errors import (
+    DriveSettingsConflictError,
+    DriveValidationError,
+)
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
+
+
+def build_settings_from_values(
+    base: DriveSettings, values: dict[str, Any]
+) -> DriveSettings:
+    """Merge pane values into settings without discarding unexposed options."""
+    runtime = base.runtime
+    overrides: dict[str, Any] = {}
+    retry_attempts: int | None = None
+    if "enabled" in values:
+        overrides["enabled"] = bool(values["enabled"])
+    for _, key in INT_FIELDS:
+        if key not in values:
+            continue
+        if key == "retry.max_attempts":
+            retry_attempts = int(values[key])
+        else:
+            overrides[key] = int(values[key])
+    new_runtime = replace(runtime, **overrides)
+    if retry_attempts is not None:
+        new_runtime = replace(
+            new_runtime, retry=replace(runtime.retry, max_attempts=retry_attempts)
+        )
+    new_regs = dict(base.registrations)
+    for name, enabled in (values.get("registrations") or {}).items():
+        existing = new_regs.get(name) or RegistrationSetting()
+        new_regs[name] = replace(existing, enabled=bool(enabled))
+    return replace(base, runtime=new_runtime, registrations=new_regs)
+
+
+def _safe(name: str) -> str:
+    return "".join(ch if ch.isalnum() else "_" for ch in name)
+
+
+class DriveSettingsPane(VerticalScroll):
+    """Persist validated drive settings and apply them separately to an engine."""
+
+    def __init__(self, get_engine: Callable[[], Any] | None = None) -> None:
+        super().__init__()
+        self._get_engine = get_engine or (lambda: None)
+        self._settings: DriveSettings | None = None
+        self._status: dict[str, Any] = {}
+        # Registration names map to generated widget IDs for value collection.
+        self._reg_switches: list[tuple[str, str]] = []
+        try:
+            self._settings = load_settings()
+        except DriveValidationError:
+            self._settings = None
+        self._status = settings_status()
+
+    def compose(self):
+        if self._status.get("parse_error"):
+            yield Static(
+                say(
+                    "The settings file is not right: {why}",
+                    why=self._status["parse_error"],
+                ),
+                classes="drive-error",
+            )
+            return
+        runtime = self._status.get("runtime") or {}
+        yield Static(f"[b]{say('Drives')}[/b]")
+        with Horizontal(classes="drive-field"):
+            yield Label(say("on"))
+            yield Switch(value=bool(runtime.get("enabled", False)), id="drive-enabled")
+        for label, key in INT_FIELDS:
+            value = _lookup(runtime, key)
+            with Horizontal(classes="drive-field"):
+                yield Label(say(label))
+                yield Input(
+                    value=str(value), id=f"drive-int-{_safe(key)}", type="integer"
+                )
+        yield Static(f"[b]{say('Kinds of drives')}[/b]")
+        for reg in self._status.get("registrations", []):
+            name = reg["name"]
+            sw_id = f"drive-reg-{_safe(name)}"
+            self._reg_switches.append((name, sw_id))
+            with Horizontal(classes="drive-field"):
+                yield Switch(value=bool(reg.get("enabled")), id=sw_id)
+                yield Label(_reg_label(reg))
+        with Horizontal(classes="drive-actions"):
+            yield Button(say("Save"), id="drive-save", variant="primary")
+            yield Button(say("Use it now"), id="drive-apply", variant="warning")
+        yield Static("", id="drive-settings-status")
+
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        if event.button.id == "drive-save":
+            self._save()
+        elif event.button.id == "drive-apply":
+            self._apply()
+
+    def _collect_values(self) -> dict[str, Any]:
+        values: dict[str, Any] = {}
+        values["enabled"] = self.query_one("#drive-enabled", Switch).value
+        for _, key in INT_FIELDS:
+            widget = self.query_one(f"#drive-int-{_safe(key)}", Input)
+            text = (widget.value or "").strip()
+            if text:
+                values[key] = int(text)
+        regs: dict[str, bool] = {}
+        for name, sw_id in self._reg_switches:
+            regs[name] = self.query_one(f"#{sw_id}", Switch).value
+        values["registrations"] = regs
+        return values
+
+    def _save(self) -> None:
+        if self._settings is None:
+            self._set_status(f"[red]{say(BROKEN)}[/red]")
+            return
+        try:
+            new_settings = build_settings_from_values(
+                self._settings, self._collect_values()
+            )
+        except (ValueError, DriveValidationError) as exc:
+            self._set_status(f"[red]{escape(say('not saved: {why}', why=exc))}[/red]")
+            return
+        try:
+            # Revision checks prevent overwriting settings changed by another surface.
+            saved = save_settings(
+                new_settings,
+                expected_revision=self._settings.revision,
+                expected_exists=self._settings.revision is not None,
+            )
+        except DriveSettingsConflictError:
+            self._settings = load_settings()
+            self._set_status(f"[yellow]{say(CHANGED_ELSEWHERE)}[/yellow]")
+            return
+        except DriveValidationError as exc:
+            self._set_status(f"[red]{escape(say('not saved: {why}', why=exc))}[/red]")
+            return
+        self._settings = saved.settings
+        if saved.durability.value == "file_only":
+            self._set_status(f"[yellow]{say(SAVED_LOOSELY)}[/yellow]")
+        else:
+            self._set_status(f"[green]{say(SAVED)}[/green]")
+
+    def _apply(self) -> None:
+        try:
+            result = apply_runtime(self._get_engine())
+        except Exception as exc:  # pragma: no cover - defensive boundary
+            logger.warning("drive settings apply failed", error=str(exc))
+            self._set_status(
+                f"[red]{say(OUTCOMES['rejected'])}[/red] {escape(str(exc))}"
+            )
+            return
+        outcome = result.get("result", "rejected")
+        colour = {
+            "applied_live": "green",
+            "restart_required": "yellow",
+            "rejected": "red",
+        }.get(outcome, "white")
+        said = say(OUTCOMES.get(outcome, outcome))
+        warnings = "; ".join(result.get("warnings", []) or [])
+        suffix = f" — {warnings}" if warnings else ""
+        self._set_status(f"[{colour}]{said}[/{colour}]{suffix}")
+
+    def _set_status(self, markup: str) -> None:
+        try:
+            self.query_one("#drive-settings-status", Static).update(markup)
+        except Exception:  # pragma: no cover - widget may not be mounted
+            pass
+
+
+def _lookup(runtime: dict[str, Any], key: str) -> Any:
+    if key == "retry.max_attempts":
+        return (runtime.get("retry") or {}).get("max_attempts", 0)
+    return runtime.get(key, 0)
+
+
+def _reg_label(reg: dict[str, Any]) -> str:
+    parts = [reg["name"], f"({reg.get('kind', '?')})"]
+    if reg.get("conflict"):
+        parts.append(f"[red]{say('given twice')}[/red]")
+    if reg.get("error"):
+        parts.append(f"[red]{say('could not be loaded')}[/red]")
+    elif reg.get("enabled") and reg.get("loaded"):
+        parts.append(f"[green]{say('loaded')}[/green]")
+    source = reg.get("source")
+    if source:
+        parts.append(f"[dim]{source}[/dim]")
+    return "  ".join(parts)
+
+
+__all__ = ["DriveSettingsPane", "build_settings_from_values"]

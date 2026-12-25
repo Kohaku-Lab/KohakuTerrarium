@@ -6,7 +6,7 @@
  * pair, an object with other words for its keys, or an element inside the component.
  */
 
-import { UNNAMED, templateExpression } from "../expr.js"
+import { UNNAMED, templateExpression } from "@/features/chat/widgets/ktui/live/expr.js"
 import { isElement } from "./lex.js"
 import { display, numberOf, splitList } from "./values.js"
 import { COMPONENTS, ENTRIES, choice, own, plain } from "./words.js"

@@ -2,7 +2,6 @@
 
 from typing import TYPE_CHECKING, Any
 
-from kohakuterrarium.studio.sessions.drives.serde import detail
 from kohakuterrarium.terrarium.drive.errors import (
     DriveNotFoundError,
     DriveValidationError,
@@ -10,6 +9,7 @@ from kohakuterrarium.terrarium.drive.errors import (
 from kohakuterrarium.terrarium.drive.goal import BUDGET_OF
 from kohakuterrarium.terrarium.drive.models import ActorRef, DriveStatus
 from kohakuterrarium.terrarium.drive.requests import DrivePatch
+from kohakuterrarium.terrarium.drive.service.serde import detail
 from kohakuterrarium.terrarium.drive.service.wire import DriveView
 
 if TYPE_CHECKING:

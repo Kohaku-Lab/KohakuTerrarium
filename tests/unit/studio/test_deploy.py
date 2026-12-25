@@ -9,7 +9,7 @@ import pytest
 
 from kohakuterrarium.studio import deploy as deploy_mod
 from kohakuterrarium.studio.sessions import lifecycle
-from tests.helpers.host_and_worker import host_and_worker
+from tests.helpers.machines.host_and_worker import host_and_worker
 from tests.helpers.loop_witness import LoopWitness
 
 

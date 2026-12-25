@@ -27,16 +27,16 @@
 import { computed, ref, watch } from "vue"
 
 import TextSizeButton from "@/design/textSize/TextSizeButton.vue"
-import { placeName } from "@/features/canvas/pointing/fileReference"
-import { useAskAbout } from "@/features/session/model/files/reference/useAskAbout"
+import { placeName } from "@/features/files/reference/fileReference"
+import { useAskAbout } from "@/features/files/reference/useAskAbout"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { baseName } from "@/features/session/model/workspace/languageOf"
+import { baseName } from "@/features/files/languageOf"
 import FileSide from "@/features/session/side/FileSide.vue"
 import SayAbout from "@/features/session/touch/files/SayAbout.vue"
-import { fullPath, pathBelow } from "@/features/session/model/files/paths"
+import { fullPath, pathBelow } from "@/features/files/paths"
 import { ACTION, FOOT } from "@/features/session/touch/files/look"
-import { pathEnd } from "@/features/shell/waiting/approval"
-import TouchPage from "@/features/shell/touch/TouchPage.vue"
+import { pathEnd } from "@/state/waiting/approval"
+import TouchPage from "@/features/phone/TouchPage.vue"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** One file on a page of its own, read-only; copy its path, save it, or ask its creature about it or about tapped lines. `payload` as for `FileSide`. */

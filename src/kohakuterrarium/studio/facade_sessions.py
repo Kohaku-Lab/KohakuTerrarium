@@ -26,10 +26,10 @@ from kohakuterrarium.studio.sessions import (
 )
 from kohakuterrarium.studio.sessions.creature import chat as _session_chat
 from kohakuterrarium.studio.sessions.creature import ctl as _session_ctl
-from kohakuterrarium.studio.sessions.drives import drives as _session_drives
 from kohakuterrarium.studio.sessions.search import search as _session_search
 from kohakuterrarium.terrarium.drive.models import ActorRef
-from kohakuterrarium.utils.language import DEFAULT
+from kohakuterrarium.terrarium.drive.service import calls as _session_drives
+from kohakuterrarium.utils.wording.language import DEFAULT
 
 if TYPE_CHECKING:
     from kohakuterrarium.studio.studio import Studio

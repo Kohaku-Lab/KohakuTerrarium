@@ -7,8 +7,8 @@ import pytest
 
 import kohakuterrarium.core.agent.turn.later as later
 from kohakuterrarium.core.agent.turn.later import Pace, ReadsLater
-from kohakuterrarium.core.event_inbox import EventEnvelope, EventInbox
 from kohakuterrarium.core.events import LATER, TriggerEvent
+from kohakuterrarium.core.incoming.inbox import EventEnvelope, EventInbox
 
 
 class _Desk:

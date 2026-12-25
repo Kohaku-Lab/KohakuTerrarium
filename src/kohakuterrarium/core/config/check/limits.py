@@ -3,7 +3,7 @@
 from collections.abc import Iterator
 from typing import Any
 
-from kohakuterrarium.core.config.check.wording import (
+from kohakuterrarium.utils.wording.config_values import (
     A_MAPPING,
     A_NUMBER,
     A_TEXT,

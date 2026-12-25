@@ -32,7 +32,7 @@ from kohakuterrarium.modules.tool.base import (
 )
 from kohakuterrarium.utils.file.atomic import wait_until_free
 from kohakuterrarium.utils.file.guard import check_read_before_write
-from kohakuterrarium.utils.file.change import text_change
+from kohakuterrarium.utils.file.text.change import text_change
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)

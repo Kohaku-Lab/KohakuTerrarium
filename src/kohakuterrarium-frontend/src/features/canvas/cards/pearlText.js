@@ -1,6 +1,6 @@
 /** Sentences about pearls and their versions, in the user's language. */
 
-import { languageOf } from "@/features/session/model/workspace/languageOf"
+import { languageOf } from "@/features/files/languageOf"
 
 const PLAIN_CHANGES = ["data", "renamed", "replaced", "updated"]
 

@@ -5,7 +5,7 @@ from typing import Any
 
 from kohakuterrarium.session.files import session_key
 from kohakuterrarium.studio.node.sessions.here import ask_here, runs_here
-from kohakuterrarium.studio.persistence.one_resume import one_end
+from kohakuterrarium.studio.persistence.resume.one_at_a_time import one_end
 from kohakuterrarium.studio.sessions import live as _live
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
 from kohakuterrarium.terrarium.service.node.registry import node_op

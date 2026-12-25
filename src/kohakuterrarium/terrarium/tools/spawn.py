@@ -7,8 +7,8 @@ from typing import Any
 
 import kohakuterrarium.terrarium.tools.hooks as group_hooks
 from kohakuterrarium.builtins.tool_catalog import register_builtin
-from kohakuterrarium.core.agent.missing_folder import missing_folder
 from kohakuterrarium.core.config.load import load_agent_config
+from kohakuterrarium.core.recovery.missing_folder import missing_folder
 from kohakuterrarium.errors import EndedMeanwhileError
 from kohakuterrarium.modules.tool.base import ToolContext, ToolResult
 from kohakuterrarium.packages.resolve import is_package_ref

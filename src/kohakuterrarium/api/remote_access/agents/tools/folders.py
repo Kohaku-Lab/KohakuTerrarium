@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.errors import ConflictError, InvalidRequestError, NotFoundError
-from kohakuterrarium.mcp_server.records import workspace_identity
+from kohakuterrarium.hosting.records import workspace_identity
 from kohakuterrarium.mcp_server.registry import WorkspaceRegistry
 from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.file.lock import FileLockBusy

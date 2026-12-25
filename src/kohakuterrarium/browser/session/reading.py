@@ -16,11 +16,11 @@ from dataclasses import dataclass
 from typing import Any
 
 from kohakuterrarium.browser.dialogs import DialogManager
-from kohakuterrarium.browser.egress import (
-    blocked_hops,
-    blocked_reason,
-    hop_note,
-    unreachable,
+from kohakuterrarium.browser.driver.protocol import (
+    DialogDriver,
+    DownloadDriver,
+    PageContent,
+    PageDriver,
 )
 from kohakuterrarium.browser.errors import (
     ActionSpecError,
@@ -34,14 +34,14 @@ from kohakuterrarium.browser.errors import (
     PageClosedError,
     PageNavigatingError,
 )
-from kohakuterrarium.browser.options import BrowserOptions
-from kohakuterrarium.browser.policy import NetworkPolicy
-from kohakuterrarium.browser.protocol import (
-    DialogDriver,
-    DownloadDriver,
-    PageContent,
-    PageDriver,
+from kohakuterrarium.browser.network.egress import (
+    blocked_hops,
+    blocked_reason,
+    hop_note,
+    unreachable,
 )
+from kohakuterrarium.browser.network.policy import NetworkPolicy
+from kohakuterrarium.browser.options import BrowserOptions
 from kohakuterrarium.browser.secrets import (
     MIN_REDACT_LENGTH,
     SecretStore,

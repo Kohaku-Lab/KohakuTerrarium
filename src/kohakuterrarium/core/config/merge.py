@@ -30,9 +30,9 @@ from kohakuterrarium.core.config.check.creature import (
     TRIGGERS_WITH_NEEDS,
     check_not_inherited,
 )
-from kohakuterrarium.core.config.check.wording import is_name
 from kohakuterrarium.core.config.mcp_shapes import server_entries
 from kohakuterrarium.llm.profiles.efforts import REASONING_GROUPS, REASONING_ORDER
+from kohakuterrarium.utils.wording.config_values import is_name
 
 # Identity-keyed lists: items with the identity value present are merged
 # child-wins and replace the base entry in place. Items without an

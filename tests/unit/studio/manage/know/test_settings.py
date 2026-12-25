@@ -11,7 +11,7 @@ import kohakuterrarium
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
-from kohakuterrarium.serving.running_server import RunningServer
+from kohakuterrarium.hosting.running_server import RunningServer
 from kohakuterrarium.session.machines.holder import MIRROR_FOLDER
 from kohakuterrarium.studio.gems.record.settings import GemSettings
 from kohakuterrarium.studio.identity.llm.backends import save_backend_record
@@ -34,20 +34,20 @@ from kohakuterrarium.studio.manage.point.controls import controls
 from kohakuterrarium.studio.setup import approvals
 from kohakuterrarium.utils import log_files
 from kohakuterrarium.utils.file.scope import FolderScope
-from tests.helpers.login_starts import use_system
+from tests.helpers.system.login_starts import use_system
 
 FRONTEND = Path(kohakuterrarium.__file__).parents[1] / "kohakuterrarium-frontend/src"
 SECTIONS = (
     FRONTEND / "features/settings/builtinSections.js",
     FRONTEND / "features/setup/section.js",
 )
-CHANGED = FRONTEND / "features/settings/changed/changedText.js"
+CHANGED = FRONTEND / "state/settings/changedText.js"
 # Their values are named by what the user calls them: a plugin, a package, a server.
 NAMED_BY_THINGS = {
     *("modules", "packages", "mcp", "marketplaces", "drives", "creatures", "gems"),
     "service-outage",
 }
-PLACES = FRONTEND / "features/shell/places/places.js"
+PLACES = FRONTEND / "features/places/places.js"
 ROW = re.compile(r'<SettingsRow\b(?:[^>"]|"[^"]*")*?\s:?title="([^"]+)"')
 TEXT = re.compile(r"t\([`']([^`']+)[`']")
 # Rows of the settings page that ``kt_set`` does not change, by the text on them, and the

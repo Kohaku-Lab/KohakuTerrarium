@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { defineComponent, h } from "vue"
 
-import { provideFileLinks } from "@/features/chat/markdown/fileLinks.js"
+import { provideFileLinks } from "@/features/markdown/fileLinks.js"
 import { provideScreenLink } from "./screen/screenLink.js"
 import { toolArgPieces } from "./toolArgs.js"
 import ToolCallBlock from "./ToolCallBlock.vue"

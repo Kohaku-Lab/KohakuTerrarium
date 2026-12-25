@@ -2,7 +2,7 @@
 
 import time
 
-from kohakuterrarium.utils.process_identity import identity, match
+from kohakuterrarium.utils.process.identity import identity, match
 
 POLL_SECONDS = 1.0
 

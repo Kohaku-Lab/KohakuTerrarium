@@ -9,7 +9,7 @@ import { computed, inject, ref } from "vue"
 
 import KButton from "@/design/ActionButton.vue"
 import { useI18n } from "@/platform/i18n/i18n"
-import { AFTER_LIMIT } from "./messageError.js"
+import { AFTER_LIMIT } from "@/features/chat/message/refused/messageError.js"
 
 /** Has the creature go on beyond the limit that ended the turn of `message`, while that is its last one. */
 const props = defineProps({

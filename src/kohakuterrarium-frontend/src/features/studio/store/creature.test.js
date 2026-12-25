@@ -5,7 +5,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { createPinia, setActivePinia } from "pinia"
 
-vi.mock("@/features/studio/api/api", () => ({
+vi.mock("@/features/studio/store/api", () => ({
   creatureAPI: {
     load: vi.fn(),
     save: vi.fn(),
@@ -15,7 +15,7 @@ vi.mock("@/features/studio/api/api", () => ({
   },
 }))
 
-import { creatureAPI, validateAPI } from "@/features/studio/api/api"
+import { creatureAPI, validateAPI } from "@/features/studio/store/api"
 import { useStudioCreatureStore } from "./creature.js"
 
 const FIXTURE = {

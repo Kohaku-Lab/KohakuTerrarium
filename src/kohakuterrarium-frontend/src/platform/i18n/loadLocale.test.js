@@ -2,12 +2,12 @@ import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { computed } from "vue"
 
-import core from "@/features/session/model/strings/core"
+import core from "@/platform/i18n/locales/session/core"
 
-import de from "./locales/de"
-import pearls from "./locales/pearls"
+import de from "./locales/languages/de"
+import pearls from "./locales/canvas/pearls"
 import remote from "./locales/settings/remote"
-import zhTW from "./locales/zh-TW"
+import zhTW from "./locales/languages/zh-TW"
 
 // The texts of the build: those the first screen can ask for, and all others.
 const { others } = vi.hoisted(() => ({ others: { load: null } }))
@@ -30,7 +30,7 @@ beforeEach(async () => {
   locales = await import("./locales")
   store = await import("@/platform/i18n/locale")
   ;({ translate } = await import("@/platform/i18n/i18n"))
-  v2 = await import("@/features/session/model/v2Strings")
+  v2 = await import("@/platform/i18n/sessionTexts")
 })
 
 const someKey = (table) => Object.keys(table).find((key) => typeof table[key] === "string")
@@ -118,7 +118,7 @@ describe("languages on demand", () => {
     expect(translate("de", "test.later")).toBe("later in de")
     expect(locales.hasText("test.later")).toBe(true)
     expect(locales.messages.en["test.later"]).toBeUndefined()
-    const { refusalInResult } = await import("@/features/chat/message/row/refusal")
+    const { refusalInResult } = await import("@/features/chat/message/refused/refusal")
     const locale = store.useLocaleStore()
     await locale.setLocale("de")
     await locale.setLocale("en")

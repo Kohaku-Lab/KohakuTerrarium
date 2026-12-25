@@ -7,9 +7,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from kohakuterrarium.core.conversation.continuation import load_persisted_branch_view
+from kohakuterrarium.llm.media.stored import artifacts_dir_for
 from kohakuterrarium.modules.plugin.base import PluginContext
 from kohakuterrarium.session import run_state, unread_mail
+from kohakuterrarium.session.conversation.continuation import load_persisted_branch_view
 from kohakuterrarium.session.errors import ForkNotStableError
 from kohakuterrarium.session.history.replay import (
     replay_conversation,
@@ -18,7 +19,6 @@ from kohakuterrarium.session.history.replay import (
 from kohakuterrarium.session.output.text_buffer import cut_off_texts
 from kohakuterrarium.session.store.fork import check_fork_stability, perform_fork
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
-from kohakuterrarium.session.store.records.artifacts import artifacts_dir_for
 from kohakuterrarium.session.store.records.plugin_state import NOT_IN_FORKS
 from kohakuterrarium.session.store.team.steps import BEFORE_KEY, note_step
 from kohakuterrarium.session.typed_inputs import TYPED_PREFIX

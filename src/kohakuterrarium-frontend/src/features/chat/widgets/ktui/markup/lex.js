@@ -13,7 +13,7 @@
  * (quoted), ``expr`` (braced) or ``bare``.
  */
 
-import { MAX_DEPTH, stringEnd } from "../expr.js"
+import { MAX_DEPTH, stringEnd } from "@/features/chat/widgets/ktui/live/expr.js"
 import { COMPONENTS, INLINE, PARTS, PROPS, kindOf, own, plain, shortName } from "./words.js"
 
 /** The prop that the words inside a component stand for. */

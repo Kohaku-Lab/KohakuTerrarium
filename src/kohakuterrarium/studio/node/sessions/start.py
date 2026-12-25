@@ -35,7 +35,7 @@ from kohakuterrarium.terrarium.session.autosession import (
 )
 from kohakuterrarium.terrarium.session.joined_name import write_name
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.mobile_sandbox import default_workdir
+from kohakuterrarium.utils.platform.mobile_sandbox import default_workdir
 
 logger = get_logger(__name__)
 

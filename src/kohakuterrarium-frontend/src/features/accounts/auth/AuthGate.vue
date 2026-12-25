@@ -6,7 +6,7 @@
 <script setup>
 import { onBeforeUnmount, onMounted, watch } from "vue"
 
-import { forgetTabs, leaveTabs } from "@/features/shell/tabs/store/keptTabs"
+import { forgetTabs, leaveTabs } from "@/state/tabs/keptTabs"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { HOSTS_KEY, useHostsStore } from "@/platform/hosts/hosts"
 import { keepLastAccount, lastAccountOf } from "@/platform/hosts/lastAccount"

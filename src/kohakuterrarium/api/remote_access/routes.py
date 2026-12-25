@@ -21,9 +21,9 @@ from kohakuterrarium.api.auth.dependencies import (
     get_optional_user,
     require_operator,
 )
-from kohakuterrarium.api.auth.entrance_mark import device_of
-from kohakuterrarium.api.auth.page_mark import page_of
-from kohakuterrarium.api.auth.caller import is_at_the_computer
+from kohakuterrarium.api.auth.gates.entrance_mark import device_of
+from kohakuterrarium.api.auth.gates.page_mark import page_of
+from kohakuterrarium.api.auth.gates.caller import is_at_the_computer
 from kohakuterrarium.api.remote_access.agents.routes import router as agents_router
 from kohakuterrarium.api.remote_access.manager import RemoteAccess
 from kohakuterrarium.api.remote_access.own_phones import router as own_phones_router

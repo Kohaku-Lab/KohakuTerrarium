@@ -5,7 +5,7 @@ import pytest
 from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.terrarium.attention.hearers import listeners_of
-from tests.helpers.two_workers import read_by, team_of_two, two_workers
+from tests.helpers.machines.two_workers import read_by, team_of_two, two_workers
 from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(60)

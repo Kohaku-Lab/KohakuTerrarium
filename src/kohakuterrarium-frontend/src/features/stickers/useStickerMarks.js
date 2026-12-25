@@ -1,6 +1,6 @@
 import { computed } from "vue"
 
-import { provideStickers } from "@/features/chat/markdown/stickers"
+import { provideStickers } from "@/features/markdown/stickers"
 import { stickerPicture } from "@/features/stickers/api"
 import {
   askMatch,

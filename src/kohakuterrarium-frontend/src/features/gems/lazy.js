@@ -3,7 +3,7 @@
 import { afterFirstList } from "@/platform/pageVersion/firstList"
 import { lazyView } from "@/platform/pageVersion/lazyView"
 
-export const GemRows = lazyView(() => import("@/features/gems/row/GemRows.vue"), {
+export const GemRows = lazyView(() => import("@/features/gems/GemRows.vue"), {
   early: true,
   beside: true,
   quiet: true,
@@ -16,7 +16,7 @@ export function startGems() {
   let ended = false
   let stops = []
   const load = () =>
-    Promise.all([import("@/features/gems/notices/notices"), import("@/features/gems/stay/keepApp")])
+    Promise.all([import("@/features/gems/stay/notices"), import("@/features/gems/stay/keepApp")])
   afterFirstList()
     .then(load)
     .then(

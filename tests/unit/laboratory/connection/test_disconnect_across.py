@@ -3,12 +3,12 @@
 import pytest
 
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.laboratory.adapters import TerrariumBroadcastAdapter
+from kohakuterrarium.machines.answers import TerrariumBroadcastAdapter
 from kohakuterrarium.terrarium.multi_node.bridges import Bridge, hear_again
 from kohakuterrarium.terrarium.multi_node.record import record_of
-from tests.helpers.two_workers import read_by, two_workers
+from tests.helpers.machines.two_workers import read_by, two_workers
 from tests.helpers.waiting import wait_until
-from tests.unit.laboratory.connection.test_group_changes_across import say
+from tests.unit.laboratory.connection.group.test_group_changes_across import say
 
 pytestmark = pytest.mark.timeout(60)
 

@@ -6,7 +6,7 @@ import {
   configNameOf,
   conversationOptions,
   guestOfTab,
-} from "./creatures"
+} from "@/state/sessions/members/creatures"
 
 describe("conversationOptions", () => {
   it("puts the privileged node first, then creatures, then channels, without direct-message aliases", () => {

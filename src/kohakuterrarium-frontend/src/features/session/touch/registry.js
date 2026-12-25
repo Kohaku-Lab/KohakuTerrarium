@@ -4,7 +4,7 @@
  * others are the ones of `model/registry.js`.
  */
 
-import TouchPage from "@/features/shell/touch/TouchPage.vue"
+import TouchPage from "@/features/phone/TouchPage.vue"
 import { lazyView } from "@/platform/pageVersion/lazyView"
 
 const lazy = (loader) => lazyView(loader, { prefetch: false })

@@ -11,7 +11,7 @@ from kohakuterrarium.core.agent.history.selection import (
     persist_plugin_selection,
     restore_selections,
 )
-from kohakuterrarium.core.agent.history.settings import keep_settings, saved_settings
+from kohakuterrarium.core.config.settings import keep_settings, saved_settings
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.testing.llm import ScriptedLLM
 

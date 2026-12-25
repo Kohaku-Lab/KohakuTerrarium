@@ -9,7 +9,7 @@ from typing import Any
 from kohakuterrarium.api.routes.persistence.lists.kept import raised_now
 from kohakuterrarium.api.routes.persistence.resume.cluster import ClusterMember
 from kohakuterrarium.studio.node.sessions.here import ask_here
-from kohakuterrarium.studio.persistence.running import (
+from kohakuterrarium.studio.persistence.resume.running import (
     ask_workers,
     running_session,
     where_running,

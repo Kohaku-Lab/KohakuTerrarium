@@ -6,8 +6,8 @@ from pathlib import Path
 from kohakuterrarium.api.remote_access.ways.base import WayError
 from kohakuterrarium.api.remote_access.ways.setup.base import WaySetup
 from kohakuterrarium.api.remote_access.ways.setup.names import typed_host
-from kohakuterrarium.mcp_server.records import read_json, write_json
-from kohakuterrarium.serving.tunnel.ngrok.agent import save_config
+from kohakuterrarium.hosting.records import read_json, write_json
+from kohakuterrarium.hosting.tunnel.ngrok.agent import save_config
 
 _KEY = re.compile(r"[A-Za-z0-9_-]{20,200}")
 

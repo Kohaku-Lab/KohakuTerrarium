@@ -4,7 +4,7 @@ import time
 
 import pytest
 
-from kohakuterrarium.core.conversation.continuation import load_persisted_branch_view
+from kohakuterrarium.session.conversation.continuation import load_persisted_branch_view
 from kohakuterrarium.session.history.replay import replay_conversation
 from kohakuterrarium.session.machines.parts import PART_KEY
 from kohakuterrarium.session.store import SessionStore

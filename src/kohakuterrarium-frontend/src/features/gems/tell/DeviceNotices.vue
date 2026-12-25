@@ -9,8 +9,8 @@
 import { computed } from "vue"
 
 import { useNotificationAccess } from "@/features/attention/store/useNotificationAccess"
-import { HINT } from "@/features/gems/setup/words"
-import { useAttentionPrefs } from "@/features/attention/store/attentionPrefs"
+import { HINT } from "@/design/settings/formText"
+import { useAttentionPrefs } from "@/state/attention/attentionPrefs"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** Says when this device shows no notifications of the app, and turns them on. */

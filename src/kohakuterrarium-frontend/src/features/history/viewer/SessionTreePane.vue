@@ -65,11 +65,11 @@
 <script setup>
 import { computed } from "vue"
 
-import { plainLine } from "@/features/chat/message/plainText"
+import { plainLine } from "@/state/message/plainText"
 import MergedSessions from "@/features/history/viewer/MergedSessions.vue"
-import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
-import { machineName } from "@/features/cluster/machineName"
+import { useSessionDetailStore } from "@/state/sessions/saved/sessionDetail"
+import { useTabsStore } from "@/state/tabs/tabs"
+import { machineName } from "@/state/machines/machineName"
 import { useI18n } from "@/platform/i18n/i18n"
 
 defineProps({ displayName: { type: String, default: "" } })

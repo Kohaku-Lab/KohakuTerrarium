@@ -8,7 +8,7 @@ from PIL import Image
 
 from kohakuterrarium.core.given import part as given
 from kohakuterrarium.core.given.part import part_of
-from tests.helpers.type_registry import written_types  # noqa: F401
+from tests.helpers.system.type_registry import written_types  # noqa: F401
 
 
 def _picture(path, size=(300, 200)):

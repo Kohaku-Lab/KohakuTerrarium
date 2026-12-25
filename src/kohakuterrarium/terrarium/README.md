@@ -51,17 +51,14 @@ terrarium/
 ├── engine/                the engine
 │   ├── engine.py          Terrarium: graph and session lifecycle, creatures, channels, wiring
 │   ├── creature_add.py    creature construction and insertion
-│   ├── observability.py   event subscription and status
-│   └── cli/               engine launchers: tui, rich, commands, tabs, output
+│   └── observability.py   event subscription and status
 ├── creature/              the per-creature handle
 │   ├── host.py            Creature: chat(), inject_input(), status, graph metadata, build_creature
 │   ├── handle.py          CreatureHandle (config-level wrapper)
-│   ├── ids.py             creature-id mint / clean / decode
 │   ├── changes.py         files changed where a creature works, off the event loop
 │   ├── modules.py         plugins, native tools and tools of a creature, as settings
 │   ├── settling.py        what a creature is given when it is added, before it may work
-│   ├── ops.py             pure agent-touching helpers shared with studio.sessions
-│   └── host_resources.py  host-resources flag read from inside a creature
+│   └── ops.py             pure agent-touching helpers shared with studio.sessions
 ├── graph/                 graph model
 │   ├── topology.py        pure-data graph / channel model, merge and split deltas
 │   ├── snapshot.py        runtime snapshot and replay (+ leftovers.py)
@@ -89,9 +86,10 @@ terrarium/
 │   ├── remote.py          RemoteTerrariumService (Lab APP calls)
 │   └── dto.py  wire.py  history.py  history_remote.py  subagent.py  local_command.py  command_inventory.py
 ├── multi_node/            MultiNodeTerrariumService: one local engine plus N remote workers
-│   └── service.py  cluster.py  routing.py  replication.py  channels.py  runtime_options.py
+│   └── service.py  cluster.py  routing.py  runtime_options.py  channels/  away/  group/
 ├── wiring/                deterministic turn-output routing (wiring.py, output.py resolver)
 ├── drive/                 the Drive runtime resource
+├── commands/              /drives, /spawn, /unsent: commands that act on a graph
 ├── task/                  one task given from outside, until the creature and its team rest: order.py  work.py  news.py  rest.py  account.py
 ├── guest/                 the seat of an agent outside KT: seat.py  record.py  talk.py  requests.py
 ├── events.py              EngineEvent, EventKind, EventFilter
@@ -116,7 +114,7 @@ performs on a runtime. Three implementations:
 A team across machines is known by its links (`multi_node/record.py`). Studio keeps it
 in the host's copy of every member's session (`studio/sessions/cluster/saved_teams.py`),
 so a host that starts again knows it, those included whose machine is away
-(`multi_node/absent.py`). What a machine joined or parted while it was away is settled
+(`multi_node/away/absent.py`). What a machine joined or parted while it was away is settled
 when its sessions run again; if the host restarts in between, the team is the one on
 file and that change is lost.
 

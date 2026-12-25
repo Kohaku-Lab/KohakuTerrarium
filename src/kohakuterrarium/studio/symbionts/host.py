@@ -16,9 +16,9 @@ from kohakuterrarium.studio.symbionts.record import (
 from kohakuterrarium.studio.symbionts.saved import saved_symbionts, symbionts_folder
 from kohakuterrarium.studio.symbionts.symbiont import LivingSymbiont
 from kohakuterrarium.terrarium.guest.seat import guest_name
-from kohakuterrarium.utils.clock import Clock
 from kohakuterrarium.utils.file.lock import FileLockBusy
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.timing.clock import Clock
 
 logger = get_logger(__name__)
 

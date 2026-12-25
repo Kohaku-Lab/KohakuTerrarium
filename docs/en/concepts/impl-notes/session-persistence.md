@@ -334,7 +334,7 @@ all that is in it.
 - `src/kohakuterrarium/session/output/output.py`: `SessionOutput` records
   events via the `OutputModule` protocol, so nothing special is
   needed at the controller layer.
-- `src/kohakuterrarium/session/store/records/artifacts.py`: artifact path resolution
+- `src/kohakuterrarium/llm/media/stored.py`: artifact path resolution
   and safe binary writes.
 - `src/kohakuterrarium/session/resume/resume.py`: the rebuild path.
 - `src/kohakuterrarium/session/search/index.py`: FTS and vector queries.

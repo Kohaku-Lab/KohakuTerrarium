@@ -27,7 +27,7 @@
 <script setup>
 import { computed } from "vue"
 
-import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
+import MarkdownRenderer from "@/features/markdown/MarkdownRenderer.vue"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** What a question says: its text, the slot for what to look at, what a yes does, what was run, how to undo it and what managers said to it. */

@@ -3,10 +3,10 @@
 from collections.abc import Iterable, Iterator
 from typing import Any
 
-from kohakuterrarium.core.config.check.wording import is_name
 from kohakuterrarium.looks import named
 from kohakuterrarium.utils.deferred import deferred_module
-from kohakuterrarium.utils.near_words import close_to
+from kohakuterrarium.utils.wording.config_values import is_name
+from kohakuterrarium.utils.wording.near_words import close_to
 
 sandbox_profile = deferred_module("kohakuterrarium.modules.sandbox.profile")
 

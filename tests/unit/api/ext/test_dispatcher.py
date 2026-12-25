@@ -11,7 +11,7 @@ from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.packages.slots.ui import invalidate_ui_cache
 from kohakuterrarium.studio.identity import ui_extensions
-from tests.helpers.type_registry import written_types  # noqa: F401
+from tests.helpers.system.type_registry import written_types  # noqa: F401
 
 
 def _token(client: TestClient, package: str) -> str:

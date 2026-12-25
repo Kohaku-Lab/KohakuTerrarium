@@ -53,24 +53,28 @@ COMMANDS: dict[str, Command] = {
     "open": Command("program:add_open_subparser", "open_in_app:open_cli", ("paths",)),
     "link": Command("link:add_link_subparser", "link:link_cli"),
     "mcp-serve": Command("mcp:add_mcp_serve_subparser", "mcp.serve:mcp_serve_cli"),
-    "list": Command("package:add_list", "packages:list_cli", ("path",)),
+    "list": Command("package:add_list", "packages.packages:list_cli", ("path",)),
     "info": Command(
-        "package:add_info", "packages:show_agent_info_cli", ("agent_path",)
+        "package:add_info", "packages.packages:show_agent_info_cli", ("agent_path",)
     ),
     "resume": Command("run:add_resume", "entry.command:resume_command"),
     "setup": Command("model:add_setup_subparser", "setup.command:setup_cli"),
-    "doctor": Command("model:add_doctor_subparser", "doctor:dispatch_doctor"),
+    "doctor": Command("model:add_doctor_subparser", "doctor.doctor:dispatch_doctor"),
     "validate": Command("model:add_validate", "validate:validate_cli", ("target",)),
     "attach": Command("run:add_attach", "entry.command:attach_command"),
     "login": Command("model:add_login", "auth:login_cli", ("provider", "device_auth")),
     "install": Command(
         "package:add_install",
-        "packages:install_cli",
+        "packages.packages:install_cli",
         ("source", "editable", "name", "no_deps"),
     ),
-    "uninstall": Command("package:add_uninstall", "packages:uninstall_cli", ("name",)),
-    "update": Command("package:add_update", "packages:update_cli", ("target", "all")),
-    "edit": Command("package:add_edit", "packages:edit_cli", ("target",)),
+    "uninstall": Command(
+        "package:add_uninstall", "packages.packages:uninstall_cli", ("name",)
+    ),
+    "update": Command(
+        "package:add_update", "packages.packages:update_cli", ("target", "all")
+    ),
+    "edit": Command("package:add_edit", "packages.packages:edit_cli", ("target",)),
     "history": _HISTORY,
     "search": _HISTORY,
     "embedding": _HISTORY,
@@ -80,24 +84,28 @@ COMMANDS: dict[str, Command] = {
     "app": Command("server:add_app", "entry.command:app_command"),
     "model": Command("model:add_model", "model:model_cli"),
     "extension": Command("package:add_extension", "extension.extension:extension_cli"),
-    "marketplace": Command("package:add_marketplace", "marketplace:marketplace_cli"),
+    "marketplace": Command(
+        "package:add_marketplace", "packages.marketplace:marketplace_cli"
+    ),
     "mcp": Command("mcp:add_mcp", "identity.mcp:mcp_cli"),
     "drive": Command("drive:add_drive_subparser", "drive:drive_cli"),
     "gems": Command("gem:add_gem_subparser", "gem.gem:gem_cli"),
     "config": Command("config:add_config_subparser", "config.config:config_cli"),
-    "serve": Command("server:add_serve_subparser", "serve:serve_cli"),
-    "lab-client": Command("lab:add_lab_client_subparser", "lab_client:lab_client_cli"),
-    "host": Command("lab:add_host_alias", "_aliases:dispatch_host_alias"),
-    "client": Command("lab:add_client_alias", "lab_client:lab_client_cli"),
-    "service": Command("lab:add_service_subparser", "service:service_cli"),
+    "serve": Command("server:add_serve_subparser", "serve.serve:serve_cli"),
+    "lab-client": Command(
+        "lab:add_lab_client_subparser", "worker.lab_client:lab_client_cli"
+    ),
+    "host": Command("lab:add_host_alias", "serve.aliases:dispatch_host_alias"),
+    "client": Command("lab:add_client_alias", "worker.lab_client:lab_client_cli"),
+    "service": Command("lab:add_service_subparser", "worker.service:service_cli"),
     "admin": Command("admin:add_admin_subparser", "admin.admin:admin_cli"),
     "self-update": Command(
-        "program:add_self_update_subparser", "self_update:self_update_cli"
+        "program:add_self_update_subparser", "install.self_update:self_update_cli"
     ),
     "self-uninstall": Command(
         "program:add_self_uninstall_subparser", "uninstall.command:self_uninstall_cli"
     ),
-    "__run-server": Command("server:add_run_server", "serve:run_server_internal"),
+    "__run-server": Command("server:add_run_server", "serve.serve:run_server_internal"),
     "__serve-at-login": Command("server:add_run_at_login", "at_login.run:run_at_login"),
 }
 

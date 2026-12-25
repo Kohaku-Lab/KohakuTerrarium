@@ -5,9 +5,9 @@ from pathlib import Path
 
 from fastapi import HTTPException
 from kohakuterrarium.errors import SessionDamagedError, SessionNotResumableError
+from kohakuterrarium.session.readonly.target import resolve_resume_path
 from kohakuterrarium.session.readonly.view import SessionReadView
 from kohakuterrarium.session.repair.damage import damaged_error, is_empty_file
-from kohakuterrarium.session.resume.target import resolve_resume_path
 
 
 def canonical_resume_path(path: Path, session_dir: Path) -> Path:
