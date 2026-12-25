@@ -77,6 +77,7 @@ import { configNameOf, conversationOptions, creatureState, creatureWork, otherMa
 import { useSessionWaits } from "@/features/session/model/useSessionWaits"
 import { useV2T } from "@/features/session/model/v2Strings"
 import RemoveCreature from "@/features/session/status/RemoveCreature.vue"
+import { useLeaving } from "@/features/shell/rail/useOpenStudio"
 import WaitingLine from "@/features/shell/waiting/WaitingLine.vue"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -85,7 +86,7 @@ import { useI18n } from "@/platform/i18n/i18n"
  * and designed channels, one click each, with busy, status, unread and
  * waiting marks, and under a waiting agent what it asks; each header's + opens the "Add to session" dialog. A row's button,
  * or Ctrl/Cmd+click, opens it beside the active conversation (`beside` is
- * the one there now). The menu of an agent also gives it another look and removes it, after the question the graph asks. Resizable by its grip, or collapsed to an icon column; both choices are remembered.
+ * the one there now). The menu of an agent also gives it another look, makes a creature of it in Studio and removes it, after the question the graph asks. Resizable by its grip, or collapsed to an icon column; both choices are remembered.
  * A chat of little width has the icon column.
  */
 /** In rem: the conversation keeps its smallest width beside it. */
@@ -99,6 +100,7 @@ const ctx = useSessionV2()
 const chat = ctx.chat
 const t = useV2T()
 const { t: it } = useI18n()
+const { makeCreature } = useLeaving()
 
 const panelEl = ref(null)
 const { collapsed, floating, fold, toggle } = useSidePanel({ key: "kt.v2.rail.collapsed", panel: panelEl, room: ROOM })
@@ -120,6 +122,7 @@ function pick(o, event) {
 const idOf = (o) => o.creature?.creature_id || o.creature?.id || ""
 const canRemove = (o) => o.kind === "creature" && options.value.filter((one) => one.kind === "creature").length > 1 && !!idOf(o) && !!ctx.canRenameCreature?.(o.creature)
 const canChangeLook = (o) => o.kind === "creature" && ctx.canChangeLook(o.creature)
+const canKeep = (o) => o.kind === "creature" && !o.guest && !!idOf(o) && !!ctx.canRenameCreature?.(o.creature)
 // What its own button offers; the menu of a right click has all of it.
 const hasMore = (o) => canChangeLook(o) || canRemove(o)
 
@@ -132,11 +135,12 @@ const menuItems = computed(() => {
   const items = []
   if (canPair(row)) items.push({ id: "beside", label: t("rail.openBeside"), icon: "i-carbon-split-screen" })
   if (canChangeLook(row)) items.push({ id: "look", label: it("looks.change"), icon: "i-carbon-color-palette" })
+  if (canKeep(row)) items.push({ id: "make-creature", label: it("shell.leave.creature"), icon: "i-carbon-bee" })
   if (canRemove(row)) items.push({ id: "remove", label: it("graph.action.removeCreature"), icon: "i-carbon-trash-can", danger: true })
   return items
 })
 function openMenu(row, anchor, event) {
-  if (!canPair(row) && !hasMore(row)) return
+  if (!canPair(row) && !hasMore(row) && !canKeep(row)) return
   event.preventDefault()
   menu.value = { row, ...anchor }
 }
@@ -145,6 +149,7 @@ function pickMenu(id) {
   menu.value = null
   if (id === "beside") emit("open-beside", row.key)
   else if (id === "look") ctx.changeLook(row.creature)
+  else if (id === "make-creature") void makeCreature(ctx.sessionId.value, idOf(row))
   else removing.value = idOf(row)
 }
 function closeRemoval() {
