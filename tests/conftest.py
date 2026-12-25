@@ -210,6 +210,20 @@ def pytest_runtest_makereport(item, call):
     return report
 
 
+# The config folder of a test, beside the folder of the test.
+_CONFIG_HOME = pytest.StashKey[Path]()
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_teardown(item):
+    """Remove the config folder once nothing that the test replaced stands any more."""
+    try:
+        return (yield)
+    finally:
+        if home := item.stash.get(_CONFIG_HOME, None):
+            shutil.rmtree(home, ignore_errors=True)
+
+
 @pytest.hookimpl(trylast=True)
 def pytest_sessionfinish(session, exitstatus):
     """Check the real-config net change after the complete test session."""
@@ -422,7 +436,7 @@ def _fresh_model_registry():
 
 
 @pytest.fixture(autouse=True)
-def _default_isolated_config_dir(tmp_path, monkeypatch):
+def _default_isolated_config_dir(request, tmp_path, monkeypatch):
     """Belt-and-braces: every test gets a tmp ``KT_CONFIG_DIR``.
 
     Any code path that saves a profile / api key / mcp server / ui pref
@@ -441,6 +455,7 @@ def _default_isolated_config_dir(tmp_path, monkeypatch):
     # bypass the autouse intent.
     # Beside the folder of the test, which is empty when it begins.
     home = tmp_path.with_name(f"{tmp_path.name}-config")
+    request.node.stash[_CONFIG_HOME] = home
     monkeypatch.setenv("KT_CONFIG_DIR", str(home))
     # A KT was used with it before, so that the sessions a test puts there are its own.
     earlier = home / "logs" / "earlier.log"
@@ -458,7 +473,6 @@ def _default_isolated_config_dir(tmp_path, monkeypatch):
     live = sys.modules.get("kohakuterrarium.studio.sessions.live.registry")
     if live is not None:
         live.close_all()
-    shutil.rmtree(home, ignore_errors=True)
 
 
 @pytest.fixture(autouse=True)
