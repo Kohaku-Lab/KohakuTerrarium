@@ -73,6 +73,35 @@ def test_everything_that_waits_is_told_once_and_rows_that_were_not_read_are_uncl
     assert read.unclear == {"u"} and read.asked == {"t": ASKED}
 
 
+def test_two_compared_generations_of_one_creature_are_told_apart():
+    made = {"id": "0001", "at": ASKED, "by": "keeper", "why": "Rather\n a fish"}
+    clock = datetime.fromisoformat(ASKED).astimezone().strftime("%H:%M")
+    rows = [
+        _row(
+            id=id,
+            title="tea-friend",
+            called={"ann": "tea-friend"},
+            generation={**made, "now": now, "why": why},
+            questions=[{"id": id, "creature": "ann", "text": "Which?"}],
+        )
+        for id, now, why in (
+            ("a", True, made["why"]),
+            ("b", False, made["why"]),
+            ("c", False, ""),
+        )
+    ]
+    words = {"waitingBody": "{target}", "now": "Now"}
+    told = [
+        json.loads(opening(item, _device(words)))["body"]
+        for item in read_items(rows, {}).items.values()
+    ]
+    assert told == [
+        "tea-friend · Now · Rather a fish",
+        f"tea-friend · {clock} · Rather a fish",
+        f"tea-friend · {clock}",
+    ]
+
+
 def _gem(*results: tuple[str, float]) -> list[dict]:
     ringing = [{"id": id, "at": 1.0, "ring_at": at, "text": id} for id, at in results]
     return [{"id": "g", "name": "Ruby", "ringing": ringing}]
