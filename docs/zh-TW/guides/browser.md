@@ -37,7 +37,7 @@ tags:
 頁面會說明目前有哪個瀏覽器，並取得缺少的東西：
 
 - **下載 Chromium** 會把它放進設定資料夾，Windows 約 330 MB，其他系統約 220 MB。下載中斷後會從原處繼續。在 Linux 上，如果缺少系統程式庫，頁面會列出管理員要執行的那一行指令。
-- 沒有 Chromium 時，會使用已安裝的 **Google Chrome** 或 **Microsoft Edge**，只需要再下載操作它的元件，約 40 MB。
+- 沒有 Chromium 時，會使用已安裝的 **Google Chrome** 或 **Microsoft Edge**，只需要再下載操作它的元件，約 40 MB。在 Mac 上請用 Chromium：macOS 會把生物在背景用的 Chrome 或 Edge 和你自己的當成同一個 App，生物在用時，點你的圖示什麼都不會打開，從別的程式點的連結也可能開進生物的瀏覽器，而你看不到。在那之前就開著的瀏覽器不受影響。
 - 有好幾個時，用**使用的瀏覽器**選擇。登入屬於其中一個瀏覽器：換了另一個就要重新登入，舊的登入會留著，直到你清空。頁面會說明這件事，瀏覽器被解除安裝、由另一個代替時也一樣。
 
 打包好的應用程式也一樣，不需要 `pip`。自己管理 Python 環境的人也可以手動安裝：`pip install "kohakuterrarium[browser-use]"` 與 `playwright install chromium`。Android 上沒有瀏覽器。

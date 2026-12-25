@@ -8,7 +8,7 @@ from typing import Any
 from kohakuterrarium.browser.driver.playwright import PlaywrightDriver
 from kohakuterrarium.browser.kept.browser import KeptBrowser, kept_browser
 from kohakuterrarium.browser.kept.window import has_screen
-from kohakuterrarium.browser.program.here import PROGRAM
+from kohakuterrarium.browser.program.here import CHROMIUM, ONE_APP, PROGRAM
 from kohakuterrarium.computer.settings import load_settings, save_settings
 from kohakuterrarium.errors import KTError
 from kohakuterrarium.terrarium.service.node.registry import node_op
@@ -59,8 +59,9 @@ async def set_up(service: Any, *, chromium: bool = True) -> dict[str, Any]:
     """Begin to fetch what is missing and return at once.
 
     Without ``chromium`` only what an installed browser needs to be driven is fetched.
+    Where that one keeps the user's own from opening, Chromium is taken once it is there.
     """
-    _go_on(PROGRAM.set_up(chromium))
+    _go_on(_get(_kept(service), chromium))
     # one turn, so that the answer already says that it is being fetched
     await asyncio.sleep(0.05)
     return await read(service)
@@ -102,6 +103,12 @@ def is_setting_up() -> bool:
 
 def _kept(service: Any) -> KeptBrowser:
     return kept_browser(service.engine.data_dir, PlaywrightDriver())
+
+
+async def _get(kept: KeptBrowser, chromium: bool) -> None:
+    await PROGRAM.set_up(chromium)
+    if chromium and ONE_APP:
+        await kept.use(CHROMIUM)
 
 
 def _go_on(work: Awaitable[None]) -> None:
