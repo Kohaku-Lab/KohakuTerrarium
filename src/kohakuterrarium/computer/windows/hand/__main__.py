@@ -9,6 +9,7 @@ from pathlib import Path
 from kohakuterrarium.computer.behind.hand.driver import Driver
 from kohakuterrarium.computer.behind.hand.serving import open_answers, serve
 from kohakuterrarium.computer.behind.hand.words import WordReader
+from kohakuterrarium.computer.sound.takes import Takes
 from kohakuterrarium.computer.windows.hand.api import WindowsApi
 from kohakuterrarium.computer.windows.hand.arrivals import Arrivals
 from kohakuterrarium.computer.windows.hand.desk import WindowsDesk
@@ -32,6 +33,7 @@ from kohakuterrarium.computer.windows.hand.user import (
     keep_looking,
 )
 from kohakuterrarium.computer.windows.hand.view import DeskView
+from kohakuterrarium.computer.windows.sound.programs import ProgramsSound
 
 
 async def main() -> None:
@@ -55,6 +57,7 @@ async def main() -> None:
     quiet |= {"popups": Popups(api), "pages": ScrolledPages(api)}
     quiet |= {"entrances": entrances}
     quiet |= {"opener": Opener(desk, arrivals, entrances, stop)}
+    quiet |= {"takes": Takes(partial(ProgramsSound, api.children, api.parents))}
     hand = Hand(desk, user, driver, script, stop, arrivals, read, **quiet)
     keep_looking(
         user.look, arrivals.look, FrontGuard(api, desk).look, closely=desk.is_at_work

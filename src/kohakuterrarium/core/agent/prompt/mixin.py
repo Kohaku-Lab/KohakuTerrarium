@@ -257,9 +257,12 @@ class AgentPromptMixin:
         self.refresh_system_prompt()
 
     def open_system_prompt(self) -> None:
-        """Settle the prompt when it was built anew since this request was prepared."""
+        """Settle the prompt when it was built anew since this request was prepared.
+
+        The request goes out next."""
         if self._sent_prompt(self._system_message()) is None:
             self.settle_system_prompt()
+        self.idle_compaction.request_goes_out()
 
     def settle_system_prompt(self) -> None:
         """Decide what the next request carries: the sent prompt and an addition, or a new one."""
@@ -272,7 +275,6 @@ class AgentPromptMixin:
         self.follow_prompt_sources()
         messages = self.controller.conversation.get_messages()
         now = time.time()
-        self.executor.answer_room = room_of(self.llm).shared()
         record = self._sent_prompt(message)
         if record is not None and record.model == model_identity(self.llm):
             self._keep_sent_tools(record)

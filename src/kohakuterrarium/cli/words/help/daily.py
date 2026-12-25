@@ -145,7 +145,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Ein Paket prüfen, bevor du es teilst: eine Zeile je Fehler",
     ),
     "Check a package, a creature or a recipe without a model. It need not be installed, and its code is imported. Each fault is one line, file:line: what is wrong. The exit code is 0 without faults, else 1.": (
-        "不用模型就能檢查套件、生物或配方。不必先安裝；它的程式碼會被載入。每個錯誤一行：檔案:行號: 哪裡不對。沒有錯誤時結束代碼是 0，否則是 1。",
+        "不用模型就能檢查套件、生物或配方。不必先安裝；它的程式碼會被載入。每個錯誤一行：檔案:行號: 哪裡不對。沒有錯誤時結束碼是 0，否則是 1。",
         "不用模型就能检查包、生物或配方。不必先安装；它的代码会被加载。每个错误一行：文件:行号: 哪里不对。没有错误时退出码是 0，否则是 1。",
         "モデルなしでパッケージ、クリーチャー、レシピを確認します。インストールは不要で、コードは読み込まれます。問題は 1 件 1 行で、ファイル:行: 内容 と表示します。終了コードは問題がなければ 0、あれば 1 です。",
         "모델 없이 패키지, 크리처, 레시피를 점검합니다. 설치하지 않아도 되며, 코드는 불러옵니다. 문제마다 한 줄로 파일:줄: 내용을 보여 줍니다. 문제가 없으면 종료 코드가 0, 있으면 1입니다.",
@@ -251,12 +251,12 @@ WORDS: dict[str, tuple[str, ...]] = {
         "접속을 받을 주소(기본값: 이 컴퓨터만, 0.0.0.0: 집 네트워크도)",
         "Unter welcher Adresse es erreichbar ist (Standard: nur dieser Computer; 0.0.0.0: auch das Heimnetz)",
     ),
-    "The port; the next free one when it is taken": (
-        "連接埠；被佔用就用下一個空的",
-        "端口；被占用就用下一个空的",
-        "ポート。使用中なら次に空いているもの",
-        "포트. 사용 중이면 다음 빈 포트",
-        "Der Port; ist er belegt, der nächste freie",
+    "The port (default: 8001); also starts another KT beside one that runs": (
+        "連接埠（預設：8001）；已經有 KT 在執行時，也會在旁邊再開一個",
+        "端口（默认：8001）；已经有 KT 在运行时，也会在旁边再开一个",
+        "ポート（既定：8001）。KT がすでに動いていても、その横にもう一つ起動します",
+        "포트(기본값: 8001). 이미 실행 중인 KT 옆에 하나 더 시작합니다",
+        "Der Port (Standard: 8001); startet auch neben einem laufenden KT ein weiteres",
     ),
     "Without the web page (for developers of KT)": (
         "不含網頁（給開發 KT 的人）",

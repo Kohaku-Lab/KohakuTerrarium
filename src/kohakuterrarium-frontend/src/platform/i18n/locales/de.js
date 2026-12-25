@@ -56,6 +56,7 @@ export default {
   "common.resume": "Fortsetzen",
   "common.retry": "Erneut versuchen",
   "common.rootAgent": "Root-Kreatur",
+  "common.fact": "{label}: {value}",
   "common.save": "Speichern",
   "common.settings": "Einstellungen",
   "common.status.running": "Läuft",
@@ -619,7 +620,7 @@ export default {
   "studio.creature.systemPrompt.modeReplace": "Ersetzt den Prompt der Kreatur, auf der sie aufbaut",
 
   "studio.creature.modules.title": "Was sie nutzt",
-  "studio.creature.modules.empty": "Noch nichts. Ein Klick links fügt etwas hinzu.",
+  "studio.creature.modules.empty": "Noch nichts. Was du unter „{add}“ anklickst, kommt hierher.",
   "studio.creature.modules.remove": "Entfernen",
   "studio.creature.modules.convertOverride": "Für diese Kreatur einstellen",
   "studio.creature.modules.inheritedFrom": "Kommt von der Kreatur, auf der sie aufbaut",
@@ -787,7 +788,7 @@ export default {
     "snake_case. Kreaturen führen diesen Namen unter plugins: auf.",
   "studio.module.form.priority": "Priorität",
   "studio.module.form.priorityHint":
-    "0–100. Niedrige Werte laufen vor einem Aufruf zuerst, danach zuletzt.",
+    "0–100. Niedrige Werte laufen zuerst, vor wie nach einem Aufruf.",
   "studio.module.form.optionsSchema": "Optionsschema",
   "studio.module.form.optionsSchemaHint":
     "Schlüssel, die eine Kreatur unter `options:` angeben darf. Gespeichert als <name>.schema.json neben der .py-Datei – der Kreatur-Editor zeigt für jeden Schlüssel ein Formularfeld.",
@@ -925,8 +926,9 @@ export default {
   "chat.attachmentTooLarge":
     "{name} ist {size} groß, mehr als die {limit}, die ein Anhang haben darf.",
   "chat.given.picture": "Dieses Modell sieht keine Bilder: Es bekommt Name und Ort von {name}.",
-  "chat.given.sound":
-    "{name}: Die Kreatur bekommt Name und Ort; sie sieht oder hört den Inhalt nicht selbst.",
+  "chat.given.sound": "{name}: Dieses Modell hört nicht; es bekommt Name, Ort, Länge und Lautheit.",
+  "chat.given.frames": "{name}: Dieses Modell sieht keine Videos; es bekommt Bilder daraus.",
+  "chat.given.video": "{name}: Dieses Modell sieht keine Videos; es bekommt Name, Ort und Länge.",
   "chat.given.pages": "{name}: Aus einem langen PDF liest die Kreatur die Seiten, die sie braucht.",
   "chat.given.rest": "{name}: Die Kreatur bekommt den Anfang und liest weiter, wo sie es braucht.",
   "chat.given.content": "{name}: Die Kreatur bekommt Name und Ort und öffnet, was sie braucht.",
@@ -1188,7 +1190,7 @@ export default {
   "shell.tab.suffix.workspace": "Arbeitsbereich",
   "shell.stats.title": "Statistik",
   "shell.stats.subtitle":
-    "Der Zustand des gesamten Prozesses auf einen Blick. Die Zahlen aktualisieren sich, solange dieser Tab offen ist.",
+    "Der Zustand von KT auf einen Blick, mit allen Maschinen. Die Zahlen aktualisieren sich, solange dieser Tab offen ist.",
   "shell.stats.refresh": "Neu laden",
   "shell.stats.storage": "Speicher",
   "shell.stats.savedSessions": "Gespeicherte Sitzungen",
@@ -1668,7 +1670,12 @@ export default {
   "lab.history.status.shutdown": "Server beendet",
   "lab.history.status.crashedHint": "Der Server ist ausgefallen, während diese Sitzung lief",
   "lab.history.status.shutdownHint": "Der Server wurde beendet, während diese Sitzung lief",
+  "lab.history.status.elsewhereHint":
+    "Ein anderes KT, etwa ein Terminal, hat diese Sitzung geöffnet. Dort weitermachen oder sie dort zuerst schließen.",
   "lab.history.status.coming": "kommt zurück",
+  "lab.history.status.elsewhere": "in einem anderen KT offen",
+  "lab.history.status.elsewhereHint":
+    "Ein anderes KT auf diesem Computer hat diese Sitzung offen; dort geht es weiter",
   "lab.history.status.comingHint":
     "Der Server ist wieder gestartet und stellt diese Sitzung wieder her",
   "lab.history.turns": ({ n }) => (n === 1 ? "1 Runde" : `${n} Runden`),

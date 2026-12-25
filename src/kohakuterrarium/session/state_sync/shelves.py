@@ -10,7 +10,15 @@ from kohakuterrarium.session.drives.rows import (
     read_drive_rows,
     write_drive_row,
 )
+from kohakuterrarium.session.state_sync.values import MOST_BYTES
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.records.conversation_rows import (
+    delete_conversation_rows,
+    is_conversation_row,
+    keeps_conversation_rows,
+    read_conversation_rows,
+    write_conversation_row,
+)
 from kohakuterrarium.session.store.records.state_rows import (
     belongs_to_copy,
     keys_for_copy,
@@ -19,6 +27,12 @@ from kohakuterrarium.session.store.records.state_rows import (
 
 # Whether each row is there, and those that can be read.
 Kept = tuple[dict[str, bool], dict[str, Any]]
+# A message with its pictures can be this long.
+_LONGEST_MESSAGE = 48 * 1024 * 1024
+
+
+def _any(store: SessionStore) -> bool:
+    return True
 
 
 @dataclass(frozen=True)
@@ -35,6 +49,10 @@ class Shelf:
     read: Callable[[SessionStore, Collection[str] | None], Kept]
     write: Callable[[SessionStore, str, Any], None]
     delete: Callable[[SessionStore, Iterable[str]], None]
+    # Whether a file has such rows at all, which can depend on its format.
+    takes: Callable[[SessionStore], bool] = _any
+    # The length of the longest text of a row that is sent.
+    most: int = MOST_BYTES
 
     @property
     def piece_type(self) -> str:
@@ -65,6 +83,16 @@ DRIVES = Shelf(
     write_drive_row,
     delete_drive_rows,
 )
-SHELVES = (STATE, DRIVES)
+CONVERSATIONS = Shelf(
+    "conversations",
+    "conversation",
+    is_conversation_row,
+    read_conversation_rows,
+    write_conversation_row,
+    delete_conversation_rows,
+    keeps_conversation_rows,
+    _LONGEST_MESSAGE,
+)
+SHELVES = (STATE, DRIVES, CONVERSATIONS)
 
-__all__ = ["DRIVES", "SHELVES", "STATE", "Kept", "Shelf"]
+__all__ = ["CONVERSATIONS", "DRIVES", "SHELVES", "STATE", "Kept", "Shelf"]

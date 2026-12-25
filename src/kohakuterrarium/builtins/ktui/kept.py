@@ -8,11 +8,17 @@ from dataclasses import asdict, dataclass
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 
+from kohakuterrarium.core.given.played.converter.here import CONVERTER
 from kohakuterrarium.laboratory.node import settings as node
 from kohakuterrarium.llm.codex.image.budget import (
     CODEX_MAX_IMAGES,
     global_image_count,
     save_image_count,
+)
+from kohakuterrarium.llm.profiles.compact_idle import (
+    DEFAULT_TOKENS,
+    get_compact_when_idle,
+    set_compact_when_idle,
 )
 from kohakuterrarium.studio.identity import session_summary
 from kohakuterrarium.studio.setup import approvals
@@ -36,6 +42,8 @@ SUMMARIES = "summaries"
 PICTURES = "pictures"
 PROCESS = "process"
 LOGS = "logs"
+IDLE = "idle"
+MEDIA = "media"
 
 _IMAGE_FILE = "/api/settings/config-files/image-context/content"
 
@@ -117,6 +125,15 @@ _GROUPS = {
         lambda: asdict(log_files.load_settings()),
         log_files.save_settings,
         **_route("logs"),
+    ),
+    IDLE: _Group(
+        lambda: {"tokens": get_compact_when_idle(), "default": DEFAULT_TOKENS},
+        lambda values: set_compact_when_idle(values["tokens"]),
+        **_route("compact-idle"),
+    ),
+    # Changed by ``converter.py``: it is downloaded or deleted, not set.
+    MEDIA: _Group(
+        lambda: asdict(CONVERTER.state()), lambda values: None, **_route("media")
     ),
 }
 

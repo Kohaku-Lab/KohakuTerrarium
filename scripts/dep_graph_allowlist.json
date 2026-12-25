@@ -358,5 +358,17 @@
     "function": "as_plain_data",
     "target": "fastapi.encoders",
     "reason": "A node process starts without the web framework; only a page of a plugin needs its encoder, so it is loaded at the first call."
+  },
+  {
+    "file": "src/kohakuterrarium/launcher/outside/fetch.py",
+    "function": "_socks_socket",
+    "target": "socks",
+    "reason": "The runtime of an older packaged app lacks PySocks; the launcher starts without it."
+  },
+  {
+    "file": "src/kohakuterrarium/utils/outside/dulwich_way.py",
+    "function": "lead_dulwich",
+    "target": "dulwich",
+    "reason": "dulwich takes long to import and is needed only where there is no git."
   }
 ]

@@ -1,6 +1,6 @@
 """Downloader: HTTPS-only, sha256 verification, tarball extract + zip-slip.
 
-These are pure unit tests — we monkeypatch ``urllib.request.urlopen``
+These are pure unit tests — we monkeypatch ``opened``
 rather than spinning up a real loopback HTTPServer, so the tests stay
 deterministic on every OS (the previous threaded-loopback variant
 timed out on some CI runners' sandbox-restricted networking).
@@ -40,12 +40,12 @@ class _FakeResponse:
 
 
 def _patch_urlopen(monkeypatch, body: bytes):
-    """Make ``urllib.request.urlopen`` return ``body`` regardless of URL."""
+    """Make ``opened`` return ``body`` regardless of URL."""
 
-    def fake_urlopen(req, *_, **__):
+    def fake_opened(req, *_, **__):
         return _FakeResponse(body)
 
-    monkeypatch.setattr(_d.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(_d, "opened", fake_opened)
 
 
 # ── HTTPS guard ─────────────────────────────────────────────────────

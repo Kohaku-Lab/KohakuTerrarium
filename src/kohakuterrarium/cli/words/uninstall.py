@@ -92,6 +92,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "크리처용 브라우저(Chromium)",
         "der Browser für Kreaturen (Chromium)",
     ),
+    "what opens sounds and videos (PyAV)": (
+        "用來開啟聲音和影片的元件（PyAV）",
+        "用来打开声音和视频的组件（PyAV）",
+        "音声と動画を開くためのもの（PyAV）",
+        "소리와 동영상을 여는 구성 요소(PyAV)",
+        "was Töne und Videos öffnet (PyAV)",
+    ),
     "cloudflared, for use from outside": (
         "cloudflared，從外面連進來用的",
         "cloudflared，从外面连进来用的",
@@ -149,8 +156,8 @@ WORDS: dict[str, tuple[str, ...]] = {
         "der zweite Windows-Desktop",
     ),
     "{what}, desktops of creatures in it: {count}": (
-        "{what}，裡面有 {count} 個生物的桌面",
-        "{what}，里面有 {count} 个生物的桌面",
+        "{what}，裡面有 {count} 隻生物的桌面",
+        "{what}，里面有 {count} 只生物的桌面",
         "{what}（クリーチャーのデスクトップ {count} 個を含む）",
         "{what}(크리처의 데스크톱 {count}개 포함)",
         "{what}, Desktops von Kreaturen darin: {count}",

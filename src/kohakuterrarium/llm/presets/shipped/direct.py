@@ -49,7 +49,7 @@ def _gpt(
 
 OPENAI: Shelf = {
     "gpt-6.2-sol": _gpt("gpt-6.2-sol", _ALL, "medium", pro=True),
-    "gpt-6.3-astra": _gpt("gpt-6.3-astra", _ALL, "medium"),
+    "gpt-6.3-astra": _gpt("gpt-6.3-astra", _ALL, "medium", takes="image audio"),
     "gpt-6.1-terra": _gpt("gpt-6.1-terra", _FROM_NONE, "medium", pro=True),
     "gpt-6-luna": _gpt("gpt-6-luna", _FROM_NONE, "medium", pro=True, small=True),
     "gpt-5.6-sol": _gpt(
@@ -121,6 +121,7 @@ def _gemini(model: str, names: str, start: str, **rest: Any) -> Body:
         65_536,
         body=gemini_thinking(start),
         groups={"thinking": gemini_levels(names)},
+        takes="image audio video",
         **rest,
     )
 

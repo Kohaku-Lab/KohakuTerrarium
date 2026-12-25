@@ -17,13 +17,15 @@ import { computed, h, provide } from "vue"
 import ChatTranscript from "@/features/chat/column/ChatTranscript.vue"
 import ConversationError from "@/features/chat/column/ConversationError.vue"
 import SavedHead from "@/features/chat/column/SavedHead.vue"
+import { endedTurns } from "@/features/chat/column/endedTurns"
 import { useConversation } from "@/features/chat/column/useConversation"
-import { createBrowserMediaResolver, provideMediaResolver } from "@/features/chat/markdown/mediaResolver"
 import { useChatStore } from "@/features/chat/store/chat"
+import { provideSavedFiles } from "@/features/history/viewer/saved/savedFiles"
+import { provideSavedPearls } from "@/features/history/viewer/saved/savedPearls"
 import { useLanding } from "@/features/history/viewer/useLanding"
 import { isOpenPrompt } from "@/features/questions/open"
 import { creatureNameFor } from "@/features/session/model/creatureKeys"
-import { useAwayMedia } from "@/features/session/model/files/awayMedia"
+import TurnChanges from "@/features/session/chat/TurnChanges.vue"
 import StripTabs from "@/features/session/touch/StripTabs.vue"
 import { useDensity } from "@/platform/device/useDensity"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -33,19 +35,26 @@ import { useI18n } from "@/platform/i18n/i18n"
  * over the messages on a desktop and below them on a phone. Nothing can be sent,
  * and a question nobody answered says so. It opens at the place Find names. `scope`
  * names the chat store the messages were loaded into, `labelOf(tab)` a creature,
- * `homeOf(tab)` the machine it ran on.
+ * `homeOf(tab)` the machine it ran on, `folderOf(creature)` the folder it worked in.
  */
 const props = defineProps({
   scope: { type: String, required: true },
   labelOf: { type: Function, default: (tab) => tab },
   homeOf: { type: Function, default: () => "" },
+  folderOf: { type: Function, default: () => "" },
 })
 
 const { t } = useI18n()
 const { isCompact } = useDensity()
 const chat = useChatStore(props.scope)
 provide("chatStore", chat)
-provideMediaResolver(createBrowserMediaResolver(() => ({ session: chat._instanceGraphId || chat._instanceId, creature: creatureNameFor(chat.activeTab, chat._rootSourceName) }), useAwayMedia()))
+const session = () => props.scope.replace(/^session:/, "")
+const creature = () => creatureNameFor(chat.activeTab || "", chat._rootSourceName)
+provideSavedFiles(
+  () => ({ session: session(), creature: creature() }),
+  () => props.folderOf(creature()),
+)
+provideSavedPearls({ session, creature, rows: () => chat.messagesByTab?.[chat.activeTab] || [] })
 
 const tabKey = computed(() => chat.activeTab || null)
 const conversation = useConversation({ chat, tabKey, instanceId: computed(() => props.scope), saved: true })
@@ -67,8 +76,15 @@ const rows = computed(() =>
 )
 const pick = (row) => (chat.activeTab = row.key)
 
+const turnEndedBy = endedTurns(conversation.viewport.messages)
 function draw(row, message) {
-  if (!isOpenPrompt(message)) return row
+  const shown = isOpenPrompt(message) ? unanswered(row) : row
+  const turn = turnEndedBy(message)
+  if (!turn) return shown
+  return [shown, h(TurnChanges, { class: "kt-below-answer", messages: turn, index: turn.length - 1, creature: creature() })]
+}
+
+function unanswered(row) {
   return h("div", { "data-test": "saved-unanswered" }, [h("div", { inert: true, class: "saved-unanswered" }, [row]), h("p", { class: "m-0 mt-1.5 kt-text-caption text-warm-600 dark:text-warm-400" }, t("history.unanswered"))])
 }
 </script>

@@ -51,6 +51,7 @@ export default {
     "chat.row.compactAway": "Was compacting context when the machine went away",
     "chat.row.compactSkipped": "Compaction skipped",
     "chat.row.memoryKept": "memory kept word for word",
+    "chat.row.compactIdle": "while you were away, before the model's cache of it ran out",
     "chat.row.compactBy": "by {model}",
     "chat.row.compactInstead": "{failed} failed ({error}); {model} wrote the summary",
     "chat.row.compactModelFailed": "{failed} failed ({error})",
@@ -62,6 +63,8 @@ export default {
     "chat.compactSkip.cancelled": "cancelled",
     "chat.compactSkip.error": "an error occurred",
     "chat.row.compacted": "Context Compacted (round {round})",
+    "chat.row.youWrote": "What you wrote",
+    "chat.row.youWroteNote": "Word for word, the oldest first.",
     "chat.row.messagesCompacted": ({ count }) =>
       `${count} message${count === 1 ? "" : "s"} summarized`,
     "chat.fileNote.goesOnHere":
@@ -86,19 +89,26 @@ export default {
       "The former conversation of this creature is on another machine, so it began a new one here. It does not know what was said before.",
     "chat.fileNote.newConversation":
       "This creature could not go on with its former conversation, so it began a new one. It does not know what was said before.",
-    "chat.fileNote.soundLeftOut": "{service} refused the sound, so the work goes on without it.",
     "chat.fileNote.pictureLeftOut": ({ service, count }) =>
       `${service} refused ${count === 1 ? "a picture" : `${count} pictures`}, so the creature goes on without ${count === 1 ? "it" : "them"}.`,
     "chat.fileNote.pictureLeftOutBy": ({ service, count, agent }) =>
       `${service} refused ${count === 1 ? "a picture" : `${count} pictures`}, so the sub-agent ${agent} goes on without ${count === 1 ? "it" : "them"}.`,
     "chat.fileNote.pictureLeftOutSide": ({ service, count }) =>
       `${service} refused ${count === 1 ? "a picture" : `${count} pictures`}, so the side question goes on without ${count === 1 ? "it" : "them"}.`,
+    "chat.fileNote.recordingLeftOut": ({ service, count }) =>
+      `${service} refused ${count === 1 ? "a recording" : `${count} recordings`}, so the creature goes on without ${count === 1 ? "it" : "them"}.`,
+    "chat.fileNote.recordingLeftOutBy": ({ service, count, agent }) =>
+      `${service} refused ${count === 1 ? "a recording" : `${count} recordings`}, so the sub-agent ${agent} goes on without ${count === 1 ? "it" : "them"}.`,
+    "chat.fileNote.recordingLeftOutSide": ({ service, count }) =>
+      `${service} refused ${count === 1 ? "a recording" : `${count} recordings`}, so the side question goes on without ${count === 1 ? "it" : "them"}.`,
     "chat.fileNote.littleRoom":
       "{program} gives {model} only {room} tokens of context. KT leaves out what does not fit, so the creature knows less at a time. This gives it more: {setting}",
     "chat.fileNote.lessRoom":
       "{program} gives {model} only {room} of the {most} tokens of context it can have. KT leaves out what does not fit, so the creature knows less at a time. This gives it more: {setting}",
     "chat.fileNote.requestCut":
-      "The last request was about {size} tokens, and {program} gives {model} only {room}. It leaves out the rest without saying so, so the model has not read everything. A long text is better kept in a file, which the creature reads in parts.",
+      "The last request was about {size} tokens, and {program} gives {model} only {room}. It leaves out the rest without saying so, so the model has not read everything.",
+    "chat.fileNote.longMessage":
+      "This message is about {size} tokens, too much at once for the {room} tokens of context that {model} has. The creature gets its beginning, its end and the place of a file with all of it, which it can read in parts.",
     "chat.fileNote.callsAsText":
       "{model} takes no tool calls where it runs, so KT has it write them as text. That works less well than with a model that takes them.",
     "chat.fileNote.folderGone":
@@ -114,6 +124,11 @@ export default {
       "The plugin “{plugin}” failed in {hook}, so it did nothing there.",
     "chat.fileNote.callUnchecked":
       "The plugin “{plugin}” failed, so this call of {tool} went on without its check.",
+    "chat.fileNote.heldUp":
+      "“{part}” held up everything else in KT for {seconds} s within a minute. Its author can change that: long work belongs behind `await`.",
+    "chat.fileNote.outputFailed": "The output “{part}” failed, so something is missing there.",
+    "chat.fileNote.textRepeated":
+      "The plugin “{part}” gives the model the same text again with every request, which costs more each time.",
     "chat.row.notCompacted": "Not compacted",
     "chat.fileNote.unreadable": "Part of this session could not be read:",
     "chat.fileNote.entries": ({ count }) =>
@@ -195,6 +210,7 @@ export default {
     "chat.row.compactAway": "機器離線時正在壓縮上下文",
     "chat.row.compactSkipped": "已略過壓縮",
     "chat.row.memoryKept": "記憶逐字保留",
+    "chat.row.compactIdle": "在你離開時、模型的快取到期之前",
     "chat.row.compactBy": "由 {model} 撰寫",
     "chat.row.compactInstead": "{failed} 失敗（{error}），改由 {model} 撰寫摘要",
     "chat.row.compactModelFailed": "{failed} 失敗（{error}）",
@@ -206,6 +222,8 @@ export default {
     "chat.compactSkip.cancelled": "已取消",
     "chat.compactSkip.error": "發生錯誤",
     "chat.row.compacted": "上下文已壓縮（第 {round} 次）",
+    "chat.row.youWrote": "你說過的話",
+    "chat.row.youWroteNote": "逐字保留，最早的在前面。",
     "chat.row.messagesCompacted": "已摘要 {count} 則訊息",
     "chat.fileNote.goesOnHere":
       "這個工作階段原本在 {machine} 上，現在在這裡繼續。{machine} 上若還有新的進展，重新連上後會以分支加入。想在 {machine} 上繼續，請從 KT 的應用程式或網頁開啟。",
@@ -226,19 +244,26 @@ export default {
       "這隻生物先前的對話在另一台機器上，所以它在這裡開始了新的對話，不知道之前說過什麼。",
     "chat.fileNote.newConversation":
       "這隻生物無法接續先前的對話，所以開始了新的對話，不知道之前說過什麼。",
-    "chat.fileNote.soundLeftOut": "{service} 拒絕了音訊檔，所以略過它，繼續做下去。",
     "chat.fileNote.pictureLeftOut":
       "{service} 拒絕了 {count} 張圖片，所以生物略過它們，繼續做下去。",
     "chat.fileNote.pictureLeftOutBy":
       "{service} 拒絕了 {count} 張圖片，所以子代理 {agent} 略過它們，繼續做下去。",
     "chat.fileNote.pictureLeftOutSide":
       "{service} 拒絕了 {count} 張圖片，所以「順便問一下」略過它們，繼續做下去。",
+    "chat.fileNote.recordingLeftOut":
+      "{service} 拒絕了 {count} 段錄音或影片，所以生物略過它們，繼續做下去。",
+    "chat.fileNote.recordingLeftOutBy":
+      "{service} 拒絕了 {count} 段錄音或影片，所以子代理 {agent} 略過它們，繼續做下去。",
+    "chat.fileNote.recordingLeftOutSide":
+      "{service} 拒絕了 {count} 段錄音或影片，所以「順便問一下」略過它們，繼續做下去。",
     "chat.fileNote.littleRoom":
       "{program} 只給 {model} {room} Token 的上下文。放不下的 KT 會省略，所以這隻生物一次知道得比較少。這樣可以給它更多：{setting}",
     "chat.fileNote.lessRoom":
       "{model} 最多可以有 {most} Token 的上下文，{program} 只給它 {room}。放不下的 KT 會省略，所以這隻生物一次知道得比較少。這樣可以給它更多：{setting}",
     "chat.fileNote.requestCut":
-      "剛才的請求大約有 {size} Token，而 {program} 只給 {model} {room}。多出來的部分它不說一聲就省略，所以模型沒有讀到全部。長的文字放進檔案比較好，生物會分段讀。",
+      "剛才的請求大約有 {size} Token，而 {program} 只給 {model} {room}。多出來的部分它不說一聲就省略，所以模型沒有讀到全部。",
+    "chat.fileNote.longMessage":
+      "這則訊息大約有 {size} Token，對 {model} 的 {room} Token 上下文來說一次太多了。生物會拿到開頭、結尾，以及存有全文的檔案位置，可以分段讀。",
     "chat.fileNote.callsAsText":
       "{model} 在它執行的地方不接受工具呼叫，所以 KT 讓它用文字寫出呼叫。效果比不上能直接呼叫工具的模型。",
     "chat.fileNote.folderGone":
@@ -253,6 +278,10 @@ export default {
     "chat.fileNote.pluginFailed": "外掛「{plugin}」在 {hook} 出錯，所以沒有起作用。",
     "chat.fileNote.callUnchecked":
       "外掛「{plugin}」出錯，所以這次 {tool} 呼叫沒有經過它的檢查就繼續了。",
+    "chat.fileNote.heldUp":
+      "「{part}」在一分鐘內讓 KT 的其他工作等了 {seconds} 秒。它的作者可以改善：耗時的工作要放在 `await` 後面。",
+    "chat.fileNote.outputFailed": "輸出「{part}」出錯，所以那裡會少一些內容。",
+    "chat.fileNote.textRepeated": "外掛「{part}」每次請求都再給模型同一段文字，所以一次比一次貴。",
     "chat.row.notCompacted": "沒有壓縮",
     "chat.fileNote.unreadable": "這個工作階段有一部分無法讀取：",
     "chat.fileNote.entries": "{count} 筆歷史紀錄",
@@ -331,6 +360,7 @@ export default {
     "chat.row.compactAway": "机器离线时正在压缩上下文",
     "chat.row.compactSkipped": "已跳过压缩",
     "chat.row.memoryKept": "记忆逐字保留",
+    "chat.row.compactIdle": "在你离开时、模型的缓存到期之前",
     "chat.row.compactBy": "由 {model} 撰写",
     "chat.row.compactInstead": "{failed} 失败（{error}），改由 {model} 撰写摘要",
     "chat.row.compactModelFailed": "{failed} 失败（{error}）",
@@ -342,6 +372,8 @@ export default {
     "chat.compactSkip.cancelled": "已取消",
     "chat.compactSkip.error": "发生错误",
     "chat.row.compacted": "上下文已压缩（第 {round} 次）",
+    "chat.row.youWrote": "你说过的话",
+    "chat.row.youWroteNote": "逐字保留，最早的在前面。",
     "chat.row.messagesCompacted": "已总结 {count} 条消息",
     "chat.fileNote.goesOnHere":
       "这个会话原本在 {machine} 上，现在在这里继续。{machine} 上如果还有新的进展，重新连上后会以分支加入。想在 {machine} 上继续，请从 KT 的应用或网页打开。",
@@ -361,19 +393,26 @@ export default {
       "这只生物之前的对话在另一台机器上，所以它在这里开始了新的对话，不知道之前说过什么。",
     "chat.fileNote.newConversation":
       "这只生物无法接续之前的对话，所以开始了新的对话，不知道之前说过什么。",
-    "chat.fileNote.soundLeftOut": "{service} 拒绝了音频文件，所以跳过它，继续做下去。",
     "chat.fileNote.pictureLeftOut":
       "{service} 拒绝了 {count} 张图片，所以生物跳过它们，继续做下去。",
     "chat.fileNote.pictureLeftOutBy":
       "{service} 拒绝了 {count} 张图片，所以子代理 {agent} 跳过它们，继续做下去。",
     "chat.fileNote.pictureLeftOutSide":
       "{service} 拒绝了 {count} 张图片，所以“顺便问一下”跳过它们，继续做下去。",
+    "chat.fileNote.recordingLeftOut":
+      "{service} 拒绝了 {count} 段录音或视频，所以生物跳过它们，继续做下去。",
+    "chat.fileNote.recordingLeftOutBy":
+      "{service} 拒绝了 {count} 段录音或视频，所以子代理 {agent} 跳过它们，继续做下去。",
+    "chat.fileNote.recordingLeftOutSide":
+      "{service} 拒绝了 {count} 段录音或视频，所以“顺便问一下”跳过它们，继续做下去。",
     "chat.fileNote.littleRoom":
       "{program} 只给 {model} {room} Token 的上下文。放不下的 KT 会省略，所以这只生物一次知道得比较少。这样可以给它更多：{setting}",
     "chat.fileNote.lessRoom":
       "{model} 最多可以有 {most} Token 的上下文，{program} 只给它 {room}。放不下的 KT 会省略，所以这只生物一次知道得比较少。这样可以给它更多：{setting}",
     "chat.fileNote.requestCut":
-      "刚才的请求大约有 {size} Token，而 {program} 只给 {model} {room}。多出来的部分它不说一声就省略，所以模型没有读到全部。长的文字放进文件比较好，生物会分段读。",
+      "刚才的请求大约有 {size} Token，而 {program} 只给 {model} {room}。多出来的部分它不说一声就省略，所以模型没有读到全部。",
+    "chat.fileNote.longMessage":
+      "这条消息大约有 {size} Token，对 {model} 的 {room} Token 上下文来说一次太多了。生物会拿到开头、结尾，以及存有全文的文件位置，可以分段读。",
     "chat.fileNote.callsAsText":
       "{model} 在它运行的地方不接受工具调用，所以 KT 让它用文字写出调用。效果比不上能直接调用工具的模型。",
     "chat.fileNote.folderGone":
@@ -388,6 +427,10 @@ export default {
     "chat.fileNote.pluginFailed": "插件“{plugin}”在 {hook} 出错，所以没有起作用。",
     "chat.fileNote.callUnchecked":
       "插件“{plugin}”出错，所以这次 {tool} 调用没有经过它的检查就继续了。",
+    "chat.fileNote.heldUp":
+      "“{part}”在一分钟内让 KT 的其他工作等了 {seconds} 秒。它的作者可以改善：耗时的工作要放在 `await` 后面。",
+    "chat.fileNote.outputFailed": "输出“{part}”出错，所以那里会少一些内容。",
+    "chat.fileNote.textRepeated": "插件“{part}”每次请求都再给模型同一段文字，所以一次比一次贵。",
     "chat.row.notCompacted": "没有压缩",
     "chat.fileNote.unreadable": "这个会话有一部分无法读取：",
     "chat.fileNote.entries": "{count} 条历史记录",
@@ -469,6 +512,7 @@ export default {
     "chat.row.compactAway": "マシンの接続が切れたとき、コンテキストを圧縮中でした",
     "chat.row.compactSkipped": "圧縮をスキップしました",
     "chat.row.memoryKept": "メモリはそのまま保持",
+    "chat.row.compactIdle": "離れている間、モデルのキャッシュが切れる前に",
     "chat.row.compactBy": "作成：{model}",
     "chat.row.compactInstead": "{failed} が失敗したため（{error}）、{model} が要約を作成しました",
     "chat.row.compactModelFailed": "{failed} が失敗しました（{error}）",
@@ -480,6 +524,8 @@ export default {
     "chat.compactSkip.cancelled": "キャンセルされました",
     "chat.compactSkip.error": "エラーが発生しました",
     "chat.row.compacted": "コンテキストを圧縮しました（{round} 回目）",
+    "chat.row.youWrote": "あなたの発言",
+    "chat.row.youWroteNote": "原文のまま、古い順です。",
     "chat.row.messagesCompacted": "{count} 件のメッセージを要約",
     "chat.fileNote.goesOnHere":
       "このセッションは {machine} で動いていましたが、これからはここで続きます。{machine} でその後に進んだ分は、再接続されたときに分岐として加わります。{machine} で続けるには、KT のアプリかページで開いてください。",
@@ -502,19 +548,26 @@ export default {
       "このクリーチャーのこれまでの会話は別のマシンにあるため、ここで新しい会話を始めました。以前の内容は知りません。",
     "chat.fileNote.newConversation":
       "このクリーチャーはこれまでの会話を続けられなかったため、新しい会話を始めました。以前の内容は知りません。",
-    "chat.fileNote.soundLeftOut": "{service} が音声を拒否したため、音声なしで続けます。",
     "chat.fileNote.pictureLeftOut":
       "{service} が画像 {count} 枚を拒否したため、クリーチャーはその画像なしで続けます。",
     "chat.fileNote.pictureLeftOutBy":
       "{service} が画像 {count} 枚を拒否したため、サブエージェント {agent} はその画像なしで続けます。",
     "chat.fileNote.pictureLeftOutSide":
       "{service} が画像 {count} 枚を拒否したため、「ちなみに」の質問はそれなしで続けます。",
+    "chat.fileNote.recordingLeftOut":
+      "{service} が音声・動画 {count} 件を拒否したため、クリーチャーはそれなしで続けます。",
+    "chat.fileNote.recordingLeftOutBy":
+      "{service} が音声・動画 {count} 件を拒否したため、サブエージェント {agent} はそれなしで続けます。",
+    "chat.fileNote.recordingLeftOutSide":
+      "{service} が音声・動画 {count} 件を拒否したため、「ちなみに」の質問はそれなしで続けます。",
     "chat.fileNote.littleRoom":
       "{program} は {model} に {room} トークンのコンテキストしか与えていません。入りきらないものは KT が省くため、このクリーチャーが一度に把握できることは少なくなります。増やす設定：{setting}",
     "chat.fileNote.lessRoom":
       "{model} は {most} トークンのコンテキストを持てますが、{program} は {room} しか与えていません。入りきらないものは KT が省くため、このクリーチャーが一度に把握できることは少なくなります。増やす設定：{setting}",
     "chat.fileNote.requestCut":
-      "今回のリクエストは約 {size} トークンですが、{program} が {model} に与えるのは {room} だけです。残りは何も言わずに省かれるため、モデルはすべてを読んでいません。長い文章はファイルに入れておくと、クリーチャーが分けて読みます。",
+      "今回のリクエストは約 {size} トークンですが、{program} が {model} に与えるのは {room} だけです。残りは何も言わずに省かれるため、モデルはすべてを読んでいません。",
+    "chat.fileNote.longMessage":
+      "このメッセージは約 {size} トークンあり、{model} の {room} トークンのコンテキストには一度に多すぎます。クリーチャーには冒頭と末尾、そして全文を収めたファイルの場所が渡され、分けて読めます。",
     "chat.fileNote.callsAsText":
       "{model} は今の実行環境ではツール呼び出しを受け付けないため、KT は呼び出しをテキストで書かせます。ツールに対応したモデルほどうまくは動きません。",
     "chat.fileNote.folderGone":
@@ -530,6 +583,11 @@ export default {
       "プラグイン「{plugin}」は {hook} で失敗し、そこでは何もしませんでした。",
     "chat.fileNote.callUnchecked":
       "プラグイン「{plugin}」が失敗したため、この {tool} の呼び出しはそのチェックを受けずに進みました。",
+    "chat.fileNote.heldUp":
+      "「{part}」が 1 分間に {seconds} 秒、KT のほかの処理をすべて待たせました。作者が直せます：時間のかかる処理は `await` で待つようにします。",
+    "chat.fileNote.outputFailed": "出力「{part}」が失敗したため、そこには一部が届いていません。",
+    "chat.fileNote.textRepeated":
+      "プラグイン「{part}」はリクエストのたびに同じ文章をモデルにもう一度渡すため、費用が毎回増えます。",
     "chat.row.notCompacted": "圧縮できませんでした",
     "chat.fileNote.unreadable": "このセッションの一部を読み取れませんでした：",
     "chat.fileNote.entries": "履歴 {count} 件",
@@ -612,6 +670,7 @@ export default {
     "chat.row.compactAway": "컴퓨터 연결이 끊겼을 때 컨텍스트를 압축하는 중이었습니다",
     "chat.row.compactSkipped": "압축을 건너뜀",
     "chat.row.memoryKept": "메모리는 그대로 유지",
+    "chat.row.compactIdle": "자리를 비운 사이, 모델의 캐시가 끝나기 전에",
     "chat.row.compactBy": "작성: {model}",
     "chat.row.compactInstead": "{failed} 실패({error}), {model}이(가) 요약을 작성함",
     "chat.row.compactModelFailed": "{failed} 실패({error})",
@@ -623,6 +682,8 @@ export default {
     "chat.compactSkip.cancelled": "취소됨",
     "chat.compactSkip.error": "오류 발생",
     "chat.row.compacted": "컨텍스트 압축됨({round}회차)",
+    "chat.row.youWrote": "내가 쓴 말",
+    "chat.row.youWroteNote": "쓴 그대로, 오래된 것부터입니다.",
     "chat.row.messagesCompacted": "메시지 {count}개 요약됨",
     "chat.fileNote.goesOnHere":
       "이 세션은 {machine}에 있었고 이제 여기서 이어집니다. {machine}에서 더 진행된 내용은 다시 연결되면 분기로 들어옵니다. {machine}에서 이어 가려면 KT 앱이나 페이지에서 여세요.",
@@ -645,19 +706,26 @@ export default {
       "이 크리처의 이전 대화는 다른 컴퓨터에 있어 여기서 새 대화를 시작했습니다. 전에 나눈 이야기는 모릅니다.",
     "chat.fileNote.newConversation":
       "이 크리처는 이전 대화를 이어 갈 수 없어 새 대화를 시작했습니다. 전에 나눈 이야기는 모릅니다.",
-    "chat.fileNote.soundLeftOut": "{service}에서 오디오를 거부해 오디오 없이 계속합니다.",
     "chat.fileNote.pictureLeftOut":
       "{service}에서 이미지 {count}장을 거부해 크리처가 이미지 없이 계속합니다.",
     "chat.fileNote.pictureLeftOutBy":
       "{service}에서 이미지 {count}장을 거부해 하위 에이전트 {agent}이(가) 이미지 없이 계속합니다.",
     "chat.fileNote.pictureLeftOutSide":
       "{service}에서 이미지 {count}장을 거부해 곁가지 질문이 이미지 없이 계속됩니다.",
+    "chat.fileNote.recordingLeftOut":
+      "{service}에서 음성·동영상 {count}개를 거부해 크리처가 그것 없이 계속합니다.",
+    "chat.fileNote.recordingLeftOutBy":
+      "{service}에서 음성·동영상 {count}개를 거부해 하위 에이전트 {agent}이(가) 그것 없이 계속합니다.",
+    "chat.fileNote.recordingLeftOutSide":
+      "{service}에서 음성·동영상 {count}개를 거부해 곁가지 질문이 그것 없이 계속합니다.",
     "chat.fileNote.littleRoom":
       "{program}이(가) {model}에 주는 컨텍스트는 {room} 토큰뿐입니다. 들어가지 않는 내용은 KT가 빼므로 크리처가 한 번에 파악할 수 있는 내용이 줄어듭니다. 늘리는 설정: {setting}",
     "chat.fileNote.lessRoom":
       "{model}은(는) 컨텍스트를 {most} 토큰까지 쓸 수 있지만 {program}이(가) 주는 것은 {room} 토큰뿐입니다. 들어가지 않는 내용은 KT가 빼므로 크리처가 한 번에 파악할 수 있는 내용이 줄어듭니다. 늘리는 설정: {setting}",
     "chat.fileNote.requestCut":
-      "방금 보낸 요청은 약 {size} 토큰인데 {program}이(가) {model}에 주는 것은 {room}뿐입니다. 나머지는 아무 말 없이 빠지므로 모델이 전부 읽지는 못했습니다. 긴 글은 파일에 두는 편이 좋습니다. 크리처가 나누어 읽습니다.",
+      "방금 보낸 요청은 약 {size} 토큰인데 {program}이(가) {model}에 주는 것은 {room}뿐입니다. 나머지는 아무 말 없이 빠지므로 모델이 전부 읽지는 못했습니다.",
+    "chat.fileNote.longMessage":
+      "이 메시지는 약 {size} 토큰으로, {model}의 컨텍스트 {room} 토큰에는 한 번에 너무 많습니다. 크리처는 앞부분과 끝부분, 그리고 전체가 담긴 파일의 위치를 받아 나누어 읽을 수 있습니다.",
     "chat.fileNote.callsAsText":
       "{model}은(는) 지금 실행되는 곳에서 도구 호출을 지원하지 않아, KT가 호출을 텍스트로 쓰게 합니다. 도구 호출을 지원하는 모델만큼 잘 작동하지는 않습니다.",
     "chat.fileNote.folderGone":
@@ -673,6 +741,11 @@ export default {
       "플러그인 ‘{plugin}’이(가) {hook}에서 실패해 그곳에서 아무 일도 하지 않았습니다.",
     "chat.fileNote.callUnchecked":
       "플러그인 ‘{plugin}’이(가) 실패해 이번 {tool} 호출은 그 검사 없이 진행되었습니다.",
+    "chat.fileNote.heldUp":
+      "‘{part}’이(가) 1분 동안 {seconds}초나 KT의 다른 작업을 모두 기다리게 했습니다. 만든 사람이 고칠 수 있습니다: 오래 걸리는 일은 `await`로 기다려야 합니다.",
+    "chat.fileNote.outputFailed": "출력 ‘{part}’이(가) 실패해 그곳에는 일부가 빠져 있습니다.",
+    "chat.fileNote.textRepeated":
+      "플러그인 ‘{part}’이(가) 요청마다 같은 글을 모델에 다시 주어 비용이 매번 늘어납니다.",
     "chat.row.notCompacted": "압축하지 못함",
     "chat.fileNote.unreadable": "이 세션의 일부를 읽을 수 없습니다:",
     "chat.fileNote.entries": "기록 {count}개",
@@ -757,6 +830,7 @@ export default {
       "Der Kontext wurde gerade verdichtet, als die Verbindung zur Maschine abbrach",
     "chat.row.compactSkipped": "Verdichtung übersprungen",
     "chat.row.memoryKept": "Gedächtnis wörtlich erhalten",
+    "chat.row.compactIdle": "während du weg warst, bevor der Cache des Modells ablief",
     "chat.row.compactBy": "von {model}",
     "chat.row.compactInstead":
       "{failed} ist fehlgeschlagen ({error}); {model} hat die Zusammenfassung geschrieben",
@@ -770,6 +844,8 @@ export default {
     "chat.compactSkip.cancelled": "abgebrochen",
     "chat.compactSkip.error": "ein Fehler ist aufgetreten",
     "chat.row.compacted": "Kontext verdichtet (Nr. {round})",
+    "chat.row.youWrote": "Was du geschrieben hast",
+    "chat.row.youWroteNote": "Wortwörtlich, das Älteste zuerst.",
     "chat.row.messagesCompacted": ({ count }) =>
       `${count} ${count === 1 ? "Nachricht" : "Nachrichten"} zusammengefasst`,
     "chat.fileNote.goesOnHere":
@@ -793,20 +869,26 @@ export default {
       "Das bisherige Gespräch dieser Kreatur liegt auf einer anderen Maschine, darum hat sie hier ein neues begonnen. Was vorher gesagt wurde, weiß sie nicht.",
     "chat.fileNote.newConversation":
       "Diese Kreatur konnte ihr bisheriges Gespräch nicht fortsetzen und hat ein neues begonnen. Was vorher gesagt wurde, weiß sie nicht.",
-    "chat.fileNote.soundLeftOut":
-      "{service} hat die Tonaufnahme abgelehnt, daher geht es ohne sie weiter.",
     "chat.fileNote.pictureLeftOut": ({ service, count }) =>
       `${service} hat ${count === 1 ? "ein Bild" : `${count} Bilder`} abgelehnt, darum macht die Kreatur ohne ${count === 1 ? "es" : "sie"} weiter.`,
     "chat.fileNote.pictureLeftOutBy": ({ service, count, agent }) =>
       `${service} hat ${count === 1 ? "ein Bild" : `${count} Bilder`} abgelehnt, darum macht der Sub-Agent ${agent} ohne ${count === 1 ? "es" : "sie"} weiter.`,
     "chat.fileNote.pictureLeftOutSide": ({ service, count }) =>
       `${service} hat ${count === 1 ? "ein Bild" : `${count} Bilder`} abgelehnt, darum geht die Nebenfrage ohne ${count === 1 ? "es" : "sie"} weiter.`,
+    "chat.fileNote.recordingLeftOut": ({ service, count }) =>
+      `${service} hat ${count === 1 ? "eine Aufnahme" : `${count} Aufnahmen`} abgelehnt, darum macht die Kreatur ohne sie weiter.`,
+    "chat.fileNote.recordingLeftOutBy": ({ service, count, agent }) =>
+      `${service} hat ${count === 1 ? "eine Aufnahme" : `${count} Aufnahmen`} abgelehnt, darum macht der Sub-Agent ${agent} ohne sie weiter.`,
+    "chat.fileNote.recordingLeftOutSide": ({ service, count }) =>
+      `${service} hat ${count === 1 ? "eine Aufnahme" : `${count} Aufnahmen`} abgelehnt, darum geht die Nebenfrage ohne sie weiter.`,
     "chat.fileNote.littleRoom":
       "{program} gibt {model} nur {room} Tokens Kontext. Was nicht hineinpasst, lässt KT weg; die Kreatur weiß also weniger auf einmal. Damit bekommt es mehr: {setting}",
     "chat.fileNote.lessRoom":
       "{program} gibt {model} nur {room} der {most} Tokens Kontext, die es haben kann. Was nicht hineinpasst, lässt KT weg; die Kreatur weiß also weniger auf einmal. Damit bekommt es mehr: {setting}",
     "chat.fileNote.requestCut":
-      "Die letzte Anfrage hatte etwa {size} Tokens, und {program} gibt {model} nur {room}. Den Rest lässt es weg, ohne es zu sagen; das Modell hat also nicht alles gelesen. Ein langer Text gehört besser in eine Datei, die die Kreatur in Teilen liest.",
+      "Die letzte Anfrage hatte etwa {size} Tokens, und {program} gibt {model} nur {room}. Den Rest lässt es weg, ohne es zu sagen; das Modell hat also nicht alles gelesen.",
+    "chat.fileNote.longMessage":
+      "Diese Nachricht hat etwa {size} Tokens, zu viel auf einmal für die {room} Tokens Kontext von {model}. Die Kreatur bekommt ihren Anfang, ihr Ende und den Ort einer Datei mit dem ganzen Text, die sie in Teilen lesen kann.",
     "chat.fileNote.callsAsText":
       "{model} nimmt dort, wo es läuft, keine Werkzeugaufrufe an. KT lässt das Modell sie deshalb als Text schreiben. Das klappt schlechter als mit einem Modell, das sie annimmt.",
     "chat.fileNote.folderGone":
@@ -822,6 +904,11 @@ export default {
       "Das Plugin „{plugin}“ ist in {hook} gescheitert und hat dort nichts getan.",
     "chat.fileNote.callUnchecked":
       "Das Plugin „{plugin}“ ist gescheitert, daher lief dieser Aufruf von {tool} ohne seine Prüfung weiter.",
+    "chat.fileNote.heldUp":
+      "„{part}“ hat alles andere in KT binnen einer Minute {seconds} s lang aufgehalten. Wer es geschrieben hat, kann das ändern: Lange Arbeit gehört hinter `await`.",
+    "chat.fileNote.outputFailed": "Die Ausgabe „{part}“ ist gescheitert, daher fehlt dort etwas.",
+    "chat.fileNote.textRepeated":
+      "Das Plugin „{part}“ gibt dem Modell bei jeder Anfrage noch einmal denselben Text, das kostet jedes Mal mehr.",
     "chat.row.notCompacted": "Nicht verdichtet",
     "chat.fileNote.unreadable": "Ein Teil dieser Sitzung war nicht lesbar:",
     "chat.fileNote.entries": ({ count }) =>

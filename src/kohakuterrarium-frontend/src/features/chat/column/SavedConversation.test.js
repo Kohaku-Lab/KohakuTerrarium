@@ -62,7 +62,7 @@ afterEach(() => {
 })
 
 async function pointAtRows() {
-  for (const row of wrapper.findAll("[data-message-key]")) await row.trigger("pointerenter")
+  for (const row of wrapper.findAll(".kt-conversation-row")) await row.trigger("pointerenter")
 }
 
 it("draws the chat of the phone: messages, a tab for each creature and channel, and only copying", async () => {
@@ -203,4 +203,36 @@ it.each([
   detail.activeTab = "conv"
   await flushPromises()
   expect(wrapper.text()).toContain("answer of coder")
+})
+
+it("shows below each answer what its turn changed, also when a turn comes above it", async () => {
+  const chat = await read(["lead"])
+  const turn = (n) => [
+    { id: `u${n}`, role: "user", content: `ask ${n}` },
+    {
+      id: `a${n}`,
+      role: "assistant",
+      parts: [
+        {
+          type: "tool",
+          id: `t${n}`,
+          jobId: `t${n}`,
+          name: "write",
+          args: { path: `part_${n}.py` },
+          status: "done",
+          resultMeta: { change: { id: `c${n}`, path: `part_${n}.py`, hunks: [] } },
+        },
+        { type: "text", content: `answer ${n}` },
+      ],
+    },
+  ]
+  const cards = () => wrapper.findAll(".kt-below-answer").map((card) => card.text())
+  chat.messagesByTab.lead = [...turn(2), { id: "u3", role: "user", content: "and then?" }]
+  await flushPromises()
+  expect(cards()).toHaveLength(1)
+  const [second] = cards()
+  chat.messagesByTab.lead = [...turn(1), ...chat.messagesByTab.lead]
+  await flushPromises()
+  expect(cards()).toHaveLength(2)
+  expect(cards()[1]).toBe(second)
 })

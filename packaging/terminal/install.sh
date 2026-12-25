@@ -17,6 +17,7 @@
 #   KT_CONFIG_DIR                   another home than ~/.kohakuterrarium
 #   KT_NO_MODIFY_PATH=1             leave the shell's start file alone
 #   KT_NO_SETUP=1                   do not open the setup at the end
+#   HTTPS_PROXY, SSL_CERT_FILE      the proxy and the certificates of a company network
 # Update later with `kt self-update`; remove with `kt self-uninstall`.
 
 # Everything is in functions and runs from the last line, so a download cut short runs
@@ -80,14 +81,39 @@ check_libc() {
     fi
 }
 
+# Download $1 to $2, or say what stands in the way.
 fetch() {
     if command -v curl >/dev/null 2>&1; then
-        curl -fsSL "$1" -o "$2"
+        said="$(curl -fsSL --connect-timeout 20 "$1" -o "$2" 2>&1)" && return 0
+        said="$(say "$said" | head -n 1)"  # advice of curl follows
     elif command -v wget >/dev/null 2>&1; then
-        wget -q "$1" -O "$2"
+        said="$(with_wget "$1" "$2" 2>&1)" && return 0
     else
         fail "needs curl or wget"
     fi
+    fail "could not download $1
+  $said
+  $(what_helps "$said")"
+}
+
+# wget knows the proxy only in small letters and, in some builds, no SSL_CERT_FILE.
+with_wget() {
+    https_proxy="${https_proxy:-${HTTPS_PROXY:-${all_proxy:-${ALL_PROXY:-}}}}" \
+        wget -nv --timeout=20 --tries=2 \
+        ${SSL_CERT_FILE:+--ca-certificate="$SSL_CERT_FILE"} "$1" -O "$2"
+}
+
+what_helps() {
+    case "$1" in
+        *407*|*[Pp]"roxy tunneling failed: Proxy Auth"*)
+            say "The proxy of this network wants a name and a password: export HTTPS_PROXY=http://NAME:PASSWORD@HOST:PORT, then run this again." ;;
+        *certificate*)
+            say "This network may use a certificate of its own. Ask for its file and add it to the certificates of the system, or export SSL_CERT_FILE=/path/to/it, then run this again." ;;
+        *404*)
+            say "Nothing is there. Check --base, or use another --channel." ;;
+        *)
+            say "Check the connection. If this network needs a proxy: export HTTPS_PROXY=http://HOST:PORT, then run this again." ;;
+    esac
 }
 
 sha256() {
@@ -148,7 +174,7 @@ runtime_is() {
 
 install_runtime() {
     say "Downloading the KohakuTerrarium runtime ($channel, $platform)..."
-    fetch "$base/$name" "$staging/$name" || fail "could not download $base/$name"
+    fetch "$base/$name" "$staging/$name"
     actual="$(sha256 "$staging/$name")"
     [ "$wanted" = "$actual" ] || fail "checksum mismatch for $name (expected $wanted, got $actual)"
     tar -xzf "$staging/$name" -C "$staging"
@@ -202,8 +228,7 @@ main() {
     trap 'rm -rf "$staging"' EXIT
     trap 'rm -rf "$staging"; exit 130' INT TERM
 
-    fetch "$base/$name.sha256" "$staging/$name.sha256" \
-        || fail "could not download $base/$name.sha256"
+    fetch "$base/$name.sha256" "$staging/$name.sha256"
     wanted="$(cut -d' ' -f1 < "$staging/$name.sha256")"
     if runtime_is "$wanted"; then
         say "The KohakuTerrarium runtime is already in place."

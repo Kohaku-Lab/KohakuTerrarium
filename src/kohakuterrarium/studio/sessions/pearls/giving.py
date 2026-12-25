@@ -27,6 +27,9 @@ from kohakuterrarium.studio.persistence.giving import (
     being_made,
     put_into,
 )
+from kohakuterrarium.studio.sessions.giving.along import files_along
+from kohakuterrarium.studio.sessions.giving.reach import Reach
+from kohakuterrarium.studio.sessions.giving.shown import files_shown
 from kohakuterrarium.studio.sessions.pearls.reading import bytes_of, source_of
 
 # Where the picture of a message goes that is a pearl by itself now.
@@ -34,20 +37,35 @@ _PICTURES = "canvas_images"
 
 
 async def give_pearl(
-    service: Any, path: Path, creature: str, pearl_id: str, folder: Path, by: str
+    service: Any,
+    path: Path,
+    creature: str,
+    pearl_id: str,
+    folder: Path,
+    by: str,
+    reach: Reach,
 ) -> str:
-    """Copy a pearl of the session at ``path`` into ``folder``; the name of its file there.
+    """Copy a pearl of the session at ``path`` into ``folder``.
 
-    The pictures of a session that its text shows come along.
+    Returns the machine that was away and has more of its pictures, or "".
+
+    The pictures that its text shows come along: those of a session, and those of the
+    folder its creature worked in, as far as ``reach`` lets the giver read them.
     """
     found = await asyncio.to_thread(pearl_of_file, path, creature, pearl_id)
     newest = found["pearl"]["versions"][-1]["version_id"]
     asked = path, found["creature"], pearl_id, newest
     pearl, version = await asyncio.to_thread(version_of_file, *asked)
     content = await bytes_of(await source_of(service, path, version))
-    names, files = set(), {}
+    names, files, away = set(), {}, ""
     if pearl["kind"] not in PICTURES:
-        for name, artifact in addresses_in(content.decode("utf-8", "ignore")):
+        text = content.decode("utf-8", "ignore")
+        shown = {
+            found["creature"]: files_shown(pearl["kind"], text, version.get("data"))
+        }
+        along = await files_along(service, path, shown, reach)
+        files, away = dict(along.files), along.away
+        for name, artifact in addresses_in(text):
             names.add(name)
             try:
                 source = await artifact_source(service, path, artifact)
@@ -68,25 +86,26 @@ async def give_pearl(
         media_type=version["media_type"],
         size=len(content),
         made_by=version["made_by"],
-        by=version.get("by") or "",
+        by=version.get("by") or (by if version["made_by"] == "user" else ""),
         data=version.get("data"),
         allowed_hosts=version.get("allowed_hosts"),
         surface=pearl["surface"],
     )
-    return await asyncio.to_thread(
+    await asyncio.to_thread(
         _write, folder, found["creature"], record, files, found["state"], by, names
     )
+    return away
 
 
 def _write(
     folder: Path,
     creature: str,
     record: dict[str, Any],
-    files: dict[str, bytes],
+    files: dict[str, Path | bytes],
     state: dict[str, Any],
     by: str,
     names: set[str],
-) -> str:
+) -> None:
     """Make the file of the pearl ``record`` in ``folder`` (blocking)."""
     name = f"pearl_{uuid4().hex[:8]}"
     with being_made(folder, name) as made:
@@ -94,6 +113,8 @@ def _write(
         try:
             store.init_meta(name, "agent", "", "", [creature])
             for artifact, content in files.items():
+                if isinstance(content, Path):
+                    content = content.read_bytes()
                 store.write_artifact(artifact, content)
             if record["kind"] == "page":
                 html = files[record["artifact"]].decode("utf-8")
@@ -108,7 +129,7 @@ def _write(
             store.flush()
         finally:
             store.close(update_status=False)
-        return put_into(folder, made, name)
+        put_into(folder, made, name)
 
 
 def _page(

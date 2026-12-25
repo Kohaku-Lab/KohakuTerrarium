@@ -17,6 +17,7 @@ from pathlib import Path
 from kohakuterrarium.launcher import migration as _migration
 from kohakuterrarium.launcher import settings as _settings
 from kohakuterrarium.launcher.log import get_logger
+from kohakuterrarium.launcher.outside.trust import trust_as_the_system_does
 from kohakuterrarium.launcher.package_install import PackageInstall, package_install
 from kohakuterrarium.launcher.paths import (
     bundled_release_dir,
@@ -39,7 +40,6 @@ from kohakuterrarium.launcher.tree_ops import (
 from kohakuterrarium.launcher.trouble import words
 from kohakuterrarium.launcher.trouble.kinds import said, trouble_of
 from kohakuterrarium.launcher.trouble.tell import tell
-from kohakuterrarium.launcher.trust import trust_as_windows_does
 from kohakuterrarium.launcher.update_runner import (
     ProgressCallback,
     UpdateResult,
@@ -153,7 +153,7 @@ def _prepare(
     args: argparse.Namespace, progress: ProgressCallback | None, log
 ) -> PrepareResult:
     runtime_dir().mkdir(parents=True, exist_ok=True)
-    trust_as_windows_does()
+    trust_as_the_system_does()
 
     if args.reset_settings:
         _settings.reset()

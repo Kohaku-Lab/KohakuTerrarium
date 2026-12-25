@@ -9,6 +9,7 @@ import {
   readSummary,
   rowFor,
   runningRow,
+  whyOf,
   writerOf,
 } from "@/features/chat/message/compaction"
 import { reduceModelRecovery } from "./recovery"
@@ -61,6 +62,7 @@ import {
 } from "@/features/chat/store/commandResults"
 import { noteDelivery } from "@/features/chat/store/channelDelivery"
 import { channelRow } from "@/features/chat/store/channelRow"
+import { continuedRows } from "@/features/chat/store/continuedRows"
 import {
   channelMessageId,
   forgetUnsure,
@@ -642,7 +644,8 @@ function _indexMsgToolsInto(idx, msg) {
 /** What identifies ``part`` in both the shown and the stored form of a row, or null. */
 function _partKey(part) {
   if (part?.type === "tool" && part.jobId) return `job:${part.jobId}`
-  return part?.id != null ? `id:${part.id}` : null
+  const id = part?.loggedId ?? part?.id
+  return id != null ? `id:${id}` : null
 }
 
 /** Index in ``longer`` of the whole text that ``shown`` begins with the end of, or -1. */
@@ -1626,6 +1629,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
     const fields = {
       round,
       ...(status === "done" ? { ...readSummary(evt), ...writerOf(evt) } : { summary: "" }),
+      ...whyOf(evt),
       status,
       over: evt.over,
       messagesCompacted: evt.messages_compacted || 0,
@@ -1716,6 +1720,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
         contentParts: normalized.contentParts,
         rawContent: normalized.rawContent,
         eventId: evt.pending_id || evt.request_id || undefined,
+        writtenBy: evt.written_by || "",
         way: evt.way,
         timestamp: "",
         locator:
@@ -1754,6 +1759,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
         eventId: evt.pending_id || evt.request_id || undefined,
         turnIndex: typeof evt?.turn_index === "number" ? evt.turn_index : null,
         injectedMidTurn: true,
+        writtenBy: evt.written_by || "",
         timestamp: "",
       }
       addHistoryKey(injected, evt)
@@ -2153,7 +2159,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       const skipped = runningRow(result, evt.compact_round || evt.round || 0)
       if (skipped) {
         skipped.status = "skipped"
-        Object.assign(skipped, { reason: evt.reason || "", ...writerOf(evt) })
+        Object.assign(skipped, { reason: evt.reason || "", ...writerOf(evt), ...whyOf(evt) })
       }
     } else if (t === "processing_error") {
       cur = null
@@ -3454,7 +3460,10 @@ const _chatStoreOptions = {
       try {
         for (let attempt = 0; attempt < 3; attempt += 1) {
           const mutation = this._historyMutationSeqByTab[tab] || 0
-          if (await this._resyncHistory(tab, { generation, initialLoad: true })) return true
+          if (await this._resyncHistory(tab, { generation, initialLoad: true })) {
+            this._sendAnswersAgain()
+            return true
+          }
           if (generation !== this._instanceGeneration) return false
           // Only a change made here during the read is worth another read.
           if ((this._historyMutationSeqByTab[tab] || 0) === mutation) return false
@@ -4291,7 +4300,11 @@ const _chatStoreOptions = {
     _handleWidgetClose(source, data) {
       const target = this._findWidgetMessage(source || "", data.event_id)
       const close = data.payload || data
-      if (target) _closeWidgetMessage(target, close)
+      if (target) {
+        _closeWidgetMessage(target, close)
+        const held = this._answers?.get(data.event_id)
+        if (held?.held && !isOpenQuestion(target)) this._closeAnswer(data.event_id, held, target)
+      }
       if (close.input_id) {
         this._settle(close.input_id)
         this._dropQueued(source || "", close.input_id)
@@ -4746,6 +4759,7 @@ const _chatStoreOptions = {
           existing.summary = ""
           existing.status = "running"
           existing.messagesCompacted = 0
+          Object.assign(existing, whyOf(data))
         } else {
           msgs.push({
             id: "compact_" + round + "_" + Date.now(),
@@ -4754,6 +4768,7 @@ const _chatStoreOptions = {
             summary: "",
             status: "running",
             messagesCompacted: 0,
+            ...whyOf(data),
             timestamp: new Date().toISOString(),
           })
         }
@@ -4778,7 +4793,7 @@ const _chatStoreOptions = {
         const existing = runningRow(msgs, round)
         if (existing) {
           existing.status = "skipped"
-          Object.assign(existing, { reason: data.reason || "", ...writerOf(data) })
+          Object.assign(existing, { reason: data.reason || "", ...writerOf(data), ...whyOf(data) })
         }
         return
       }
@@ -4789,6 +4804,7 @@ const _chatStoreOptions = {
           round,
           ...readSummary(data),
           ...writerOf(data),
+          ...whyOf(data),
           status: "done",
           messagesCompacted: data.messages_compacted || 0,
         }
@@ -6554,9 +6570,9 @@ const _chatStoreOptions = {
 
     /**
      * Replace a tab's message array wholesale — the single choke point
-     * every rebuild goes through. Reuses previous message/part objects
-     * by id so component props keep their identity, then refreshes the
-     * per-tab lookup indexes.
+     * every rebuild goes through. Reuses previous message/part objects,
+     * also those of the live stream that the log now holds, so component
+     * props keep their identity, then refreshes the per-tab lookup indexes.
      */
     _setMessages(tab, next) {
       const holds = this.unsavedByTab[tab] ? next?.findLast(isSavingNote) : null
@@ -6565,11 +6581,13 @@ const _chatStoreOptions = {
       if (Array.isArray(prev) && Array.isArray(next)) {
         const byId = new Map()
         for (const m of prev) if (m?.id != null) byId.set(m.id, m)
+        const continued = continuedRows(prev, next)
         for (let i = 0; i < next.length; i++) {
           const fresh = next[i]
-          const old = fresh?.id != null ? byId.get(fresh.id) : undefined
+          const same = fresh?.id != null ? byId.get(fresh.id) : undefined
+          const old = same ?? continued.get(i)
           if (old && old !== fresh) {
-            updateRow(old, fresh)
+            updateRow(old, fresh, { live: !same })
             next[i] = old
           }
         }

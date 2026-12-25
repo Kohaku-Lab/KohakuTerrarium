@@ -32,6 +32,7 @@ from kohakuterrarium.builtins.ktui.channels import follow_names
 from kohakuterrarium.builtins.ktui.commands import run_command
 from kohakuterrarium.builtins.ktui.config import KtuiConfig
 from kohakuterrarium.builtins.ktui.config_edit import ConfigEdit
+from kohakuterrarium.builtins.ktui.converter import ConverterOffer
 from kohakuterrarium.builtins.ktui.everywhere import Everywhere
 from kohakuterrarium.builtins.ktui.forms import Forms
 from kohakuterrarium.builtins.ktui.frame.look import paint
@@ -137,6 +138,7 @@ class KtuiShell(ShellInput):
         self.board = Board(self)
         self.chrome = Chrome(self)
         self.kept = Kept(self)
+        self.converter = ConverterOffer(self)
         self.settings = Settings(self)
         self.messages = MessageActions(self)
         self.composing = ComposerHelper(self)
@@ -616,6 +618,8 @@ class KtuiShell(ShellInput):
                 self.focused.agent.outage.try_now()
             case "outage_stop":
                 self.focused.agent.outage.stop_trying()
+            case "get_converter":
+                self.spawn(self.converter.for_shown())
             case "unqueue":
                 self._unqueue()
             case "send_queued":
@@ -770,7 +774,7 @@ class KtuiShell(ShellInput):
         }
         if away != self._away:
             self._away = away
-            self.interactions.machines_changed()
+            self.interactions.redraw()
             for entry in self.entries.values():
                 entry.output.follow_machine()
         for entry in self.entries.values():

@@ -14,12 +14,20 @@ export function troubleText(trouble, t, { whole = false } = {}) {
   return whole && said ? `${words} · ${said}` : words
 }
 
+/** The rows of one day, its wakes that found nothing together at the end. */
+function quietLast(rows) {
+  const quiet = rows.flatMap((row) => row.quiet || [])
+  if (quiet.length < 2) return rows
+  return [...rows.filter((row) => !row.quiet), { key: quiet[0].seq, quiet }]
+}
+
 const onlyQuiet = (day) => day.rows.length === 1 && !!day.rows[0].quiet
 
 /**
  * `entries` (newest first) by day: `[{key, label, rows}]`. A row is `{key, entry}`,
- * or `{key, quiet: [entries]}` for wakes in a row that found nothing. Days in a row
- * with nothing else in them are one, from the first to the last.
+ * or `{key, quiet: [entries]}` for wakes in a row that found nothing; of a day that is
+ * over they are one row, after the others. Days in a row with nothing else in them are
+ * one, from the first to the last.
  */
 export function diaryDays(entries, t, locale, now = new Date()) {
   const days = []
@@ -32,6 +40,8 @@ export function diaryDays(entries, t, locale, now = new Date()) {
     else if (rows.at(-1)?.quiet) rows.at(-1).quiet.push(entry)
     else rows.push({ key: entry.seq, quiet: [entry] })
   }
+  const today = now.toDateString()
+  for (const day of days) if (day.key !== today) day.rows = quietLast(day.rows)
   const shown = []
   for (const day of days) {
     const newer = shown.at(-1)
@@ -58,7 +68,7 @@ export function quietText({ quiet, days }, t) {
   })
 }
 
-/** What a wake told the user, its sessions, the settings it changed, and everything else it did. */
+/** What a wake told the user, what it asked them, its sessions, the settings it changed, and everything else it did. */
 export function deeds(entry) {
   const did = entry.did || []
   const sessions = new Map()
@@ -68,9 +78,10 @@ export function deeds(entry) {
   }
   return {
     told: did.filter((one) => one.do === "told"),
+    asked: did.filter((one) => one.do === "asked"),
     sessions: [...sessions.values()],
     set: did.filter((one) => one.do === "set"),
-    others: did.filter((one) => !["told", "started", "continued", "set"].includes(one.do)),
+    others: did.filter((one) => !["told", "asked", "started", "continued", "set"].includes(one.do)),
   }
 }
 

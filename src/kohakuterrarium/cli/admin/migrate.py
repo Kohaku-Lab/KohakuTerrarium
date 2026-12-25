@@ -7,6 +7,7 @@ from contextlib import ExitStack
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.api.auth.carry_over import carried_to
 from kohakuterrarium.api.auth.db import connection
 from kohakuterrarium.api.auth.namespace import (
     shared_session_dir,
@@ -24,11 +25,13 @@ from kohakuterrarium.studio.persistence.projects.store import (
     projects_path,
     update_document,
 )
+from kohakuterrarium.studio.raising.record import FILE as STUDIO_FILE
+from kohakuterrarium.studio.raising.record import Records, studio_folder
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 
 
 def migrate(args: argparse.Namespace) -> int:
-    """Move shared UI preferences, projects and sessions into a user namespace."""
+    """Move shared UI preferences, projects, sessions and Studio into a user namespace."""
     if not args.from_shared_state:
         print(say("Say where to move from: --from-shared-state"), file=sys.stderr)
         return 2
@@ -40,7 +43,8 @@ def migrate(args: argparse.Namespace) -> int:
             return 1
 
     files, sessions = _shared_files(target.id), _shared_sessions()
-    if not files and not sessions:
+    raised = studio_folder(shared_session_dir()) / STUDIO_FILE
+    if not files and not sessions and not raised.is_file():
         folder = shared_ui_prefs_path().parent
         print(say("There is nothing to move in {folder}.", folder=folder))
         return 0
@@ -51,6 +55,8 @@ def migrate(args: argparse.Namespace) -> int:
         else:
             _move(src.name, src, dst, dry_run=args.dry_run)
     own = user_session_dir(target.id)
+    if raised.is_file():
+        _add_creatures(raised, own, target.id, dry_run=args.dry_run)
     moved: dict[Path, Path] = {}
     in_use = 0
     try:
@@ -93,10 +99,12 @@ def _add_projects(user_id: int, *, dry_run: bool) -> None:
         return
     ours = load_document()
     shared = [one for one in ours["projects"] if not one.get("discovered")]
+    # What the account has got before and does not have now, it deleted.
+    carried = set(carried_to(user_id).get("projects", ()))
 
     def add(document: dict[str, Any]) -> None:
         since = [one for one in document["projects"] if not one.get("discovered")]
-        known = {one["id"] for one in since}
+        known = {one["id"] for one in since} | carried
         added = [one for one in shared if one["id"] not in known]
         known |= {one["id"] for one in added}
         found = [one for one in document["projects"] if one["id"] not in known]
@@ -107,6 +115,23 @@ def _add_projects(user_id: int, *, dry_run: bool) -> None:
     update_document(add, user_id=user_id)
     projects_path().unlink()
     _tell("added {name} to {target}", "projects.json", projects_path(user_id))
+
+
+def _add_creatures(raised: Path, own: Path, user_id: int, *, dry_run: bool) -> None:
+    """Add what Studio knows of its creatures to what it knows for the user."""
+    target = studio_folder(own) / STUDIO_FILE
+    if dry_run:
+        _tell("would add {name} to {target}", raised.name, target)
+        return
+    carried = carried_to(user_id).get("creatures", ())
+
+    def join(ours: dict[str, Any], shared: dict[str, Any]) -> dict[str, Any]:
+        added = {key: one for key, one in shared.items() if key not in carried}
+        return {**added, **ours}
+
+    Records.at(own).take_over(Records.at(shared_session_dir()), join)
+    raised.unlink()
+    _tell("added {name} to {target}", raised.name, target)
 
 
 def _tell(sentence: str, name: str, target: Path) -> None:

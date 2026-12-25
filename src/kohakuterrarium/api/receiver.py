@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.account_folder import account_folder
 from kohakuterrarium.api.auth.db import connection
-from kohakuterrarium.api.auth.host_paths import user_paths
+from kohakuterrarium.api.auth.host_paths import HostPaths, user_paths
 from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.auth.namespace import user_session_dir
 from kohakuterrarium.api.auth.users import get_user_by_username
@@ -19,6 +19,7 @@ from kohakuterrarium.studio.persistence.session_index import (
     get_session_index_default,
 )
 from kohakuterrarium.studio.persistence.session_index.refresh import reconcile_guarded
+from kohakuterrarium.studio.sessions.giving.reach import Reach
 
 
 class GiveRequest(BaseModel):
@@ -51,6 +52,11 @@ class Receiver:
         reconcile_guarded(self.folder, index, full_rescan=False)
 
 
+def reach_of(paths: HostPaths) -> Reach:
+    """What the caller may read of the files that go along with a copy."""
+    return Reach(private_closed=not paths.everything, here=paths.places())
+
+
 async def receiver_of(request: Request, name: str) -> Receiver:
     """The account called ``name``; 404 when there is none."""
 
@@ -72,4 +78,4 @@ async def receiver_of(request: Request, name: str) -> Receiver:
     return found
 
 
-__all__ = ["GiveRequest", "Receiver", "receiver_of"]
+__all__ = ["GiveRequest", "Receiver", "reach_of", "receiver_of"]

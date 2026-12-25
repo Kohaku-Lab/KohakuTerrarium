@@ -51,8 +51,8 @@ WORDS = {
     "Fork the current session into a new file": "현재 세션을 새 파일로 분기",
     "Show available commands": "사용할 수 있는 명령 표시",
     "List running jobs for the focused creature": "포커스된 크리처의 실행 중인 작업 나열",
-    "Show or change the memory: [name] | set <name> <text> | share <name> | keep <name> | delete <name> | before <name> | back <name> [number] | clear | from <project>": (
-        "메모리 표시 또는 변경: [이름] | set <이름> <내용> | share <이름> | keep <이름> | delete <이름> | before <이름> | back <이름> [번호] | clear | from <프로젝트>"
+    "Show or change the memory: [name] | set <name> <text> | share <name> | keep <name> | here <name> | delete <name> | before <name> | back <name> [number] | clear | from <project>": (
+        "메모리 표시 또는 변경: [이름] | set <이름> <내용> | share <이름> | keep <이름> | here <이름> | delete <이름> | before <이름> | back <이름> [번호] | clear | from <프로젝트>"
     ),
     "<name>": "<이름>",
     "<text>": "<내용>",
@@ -285,6 +285,7 @@ WORDS = {
     "'{name}' is kept: later sessions have it too": (
         "'{name}' 노트를 보관합니다. 이후 세션에도 있습니다"
     ),
+    "'{name}' is only in this session now": "'{name}' 노트는 이제 이 세션에만 있습니다",
     "'{name}' is a team note: every creature of the graph has it": (
         "'{name}'은(는) 팀 노트입니다. 그래프의 모든 크리처에게 있습니다"
     ),

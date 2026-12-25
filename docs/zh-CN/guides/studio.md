@@ -261,7 +261,7 @@ studio.catalog.packages.update(pkg_name)
 ```python
 tools = studio.catalog.builtins.list("tools")
 bash_info = studio.catalog.builtins.info("bash")
-schema = studio.catalog.introspect.builtin_schema("tool")
+schema = studio.catalog.introspect.builtin_schema("tools")
 ```
 
 有些调用需要一个工作区，也就是在网页的 Studio 里编辑的那个文件夹：

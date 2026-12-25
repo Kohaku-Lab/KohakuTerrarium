@@ -77,6 +77,8 @@ def test_no_list_is_refused(raw):
             "needs times or until",
         ),
         ({"do": "run", "code": "1", "language": "perl"}, "bash or python"),
+        ({"do": "listen"}, "listen needs seconds"),
+        ({"do": "listen", "seconds": 0}, "more than 0 seconds"),
         ("click", "is not an object"),
     ],
 )

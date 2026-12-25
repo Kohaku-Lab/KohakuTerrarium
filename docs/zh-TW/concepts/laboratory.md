@@ -293,6 +293,9 @@ worker 在掛上 store 的當下，也會安裝一個
    送出，而且只送鏡像沒有的列。工作階段結束時，這些內容送達之後工作
    階段才算送完，因為恢復從鏡像讀取它們。超過 8 MiB 的值，或不
    是一般資料的值，留在 worker，並寫入其日誌。
+   模型讀到的對話也以同樣的方式送出（type `conversation` 和
+   `conversation_piece`，每列最多 48 MiB）。在別處繼續的工作階段會送
+   出同樣的系統提示詞和訊息，所以供應商對它們的快取仍然有效。
    工作階段檔案旁邊的 Drive 也以同樣的方式逐列送出（type `drives` 和
    `drives_piece`）。所以機器離線時仍能讀取 Drive，工作階段在哪裡
    恢復，Drive 就在哪裡。鏡像不會因此喚醒任何生物：只有執行該工作
@@ -483,7 +486,8 @@ w2 生 bravo、在兩者之間形成一條跨節點頻道、把 chat 流量推�
 | 3+ worker 的 cluster | ⚠ 未測試（機制相同，只是 member 多） |
 | 每個 worker 有多隻生物的 cluster | ⚠ 未測試但應該可動：每個 worker 的恢復各自獨立重建自己的圖 |
 | Recipe 檔案內每隻生物標 `on_node` | ❌ 不支援：recipe schema 沒有 node 欄位。請透過個別的 `add_creature(on_node=…)` + `service.connect` 手動組裝 |
-| 目標 worker 離線時恢復 | ❌ 回 404 並附上缺席 worker 的名稱，重連它或指定另一個 worker |
+| 團隊的一台機器不在線時恢復 | ✅ 其他成員先恢復，它的生物等機器回來後加入 |
+| 恢復到請求指定、但離線的 worker | ❌ 回 404 並附上缺席 worker 的名稱，重連它或指定另一個 worker |
 
 ## Identity：local-first
 

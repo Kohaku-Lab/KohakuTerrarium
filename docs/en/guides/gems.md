@@ -28,7 +28,8 @@ are on, a Gems sees the sessions of its account and the files that account may o
 
 Gems live in the KT server (`kt serve`, `kt web` or the app). They stop when it
 stops. When it starts again they go on, and what was due in between becomes one
-wake that says how late it is.
+wake that says how late it is. When that is within the two hours before its first time of the
+day, it plans the day at once and does not wake again for it.
 
 After a restart of the computer a Gems sleeps until KT runs again. To start KT whenever
 you log in: Settings → **Startup** → **Start at login**, or `kt serve at-login on`. The
@@ -40,18 +41,19 @@ setup of a Gems offers it as well. The desktop app has **Start at login** under 
 | To do | Web page, desktop app | ktui | Command line |
 |---|---|---|---|
 | Set up a Gems | The **Gems** row of the sidebar → **Set up** | `/gems` says how | `kt gems new [name] --for "<what>"` |
-| See its diary and its list | Its row → **Diary**, **List** | | `kt gems diary <name>`, `kt gems work <name>` |
+| See its diary and its list | Its row → **Diary**, **Its list** | | `kt gems diary <name>`, `kt gems work <name>` |
 | Talk to it | Its row → **Talk** | | `kt gems open <name>` |
 | See what it used in the last days | Its row, below its name: with the sessions it started | | `kt usage` for all sessions |
+| See about what it uses in a month | Its row → **Settings**, below the rhythms | `/gems` | `kt gems show <name>` |
 | Wake it, or let it rest for today | Its row → **Wake now**, **Rest today** | | `kt gems wake <name>`, `kt gems rest <name>` |
 | Change picture, model, rhythm, times or quiet hours | Its row → **Settings** | | `kt gems set <name> <key>=<value>` |
 | Reach it from a chat app | Its row → **Settings** → **Chat apps** | | `kt gems connect <name>`, `kt gems chat <name>` |
-| Remove it | Its row → **Settings** → **Remove** | | `kt gems remove <name>` |
+| Remove it | Its row → **Settings** → **Remove …** | | `kt gems remove <name>` |
 
 ## Setting one up
 
 Three short steps, each filled in already, and **Start now** in every one: its name and its
-picture; what it does, its rhythm with a price for a day, and its model; and how it tells you.
+picture; what it does, its rhythm with what that uses in a month, and its model; and how it tells you.
 Everything else is in its settings and has a value that works. Where KT knows no project
 yet, give it a folder to begin with.
 
@@ -62,6 +64,18 @@ price is known, and tokens, with those that came from the cache apart. Its sub-a
 counted; sessions it started count for themselves. The seven days on its page may be more than
 the entries added up, because they hold the sessions it started too.
 
+## What it uses in a month
+
+The setup, its settings, `kt gems show` and `/gems` say it in one line: tokens, and money where
+you pay by the token and KT knows the price. A subscription pays in tokens only, so no money is
+named. Before it has lived for two days and woken five times this is a guess for a
+Gems with a few projects. From then on it goes by the last 14 days, with the sessions it started;
+the other rhythms and another model are worked out from that.
+
+The model and the rhythm decide the most. A wake that finds nothing is one short answer; what
+costs are the sessions it starts. After a pause of an hour, the older tool results and wake texts in
+its conversation are shortened, so that a month does not make each wake dearer.
+
 ## When a Gems wakes
 
 There is always a next time, at the latest on the following day. The rhythm
@@ -69,14 +83,15 @@ decides the usual times:
 
 | Rhythm | Usual times |
 |---|---|
-| `day` (default) | 09:00 and 21:00: it plans its day and closes it. |
-| `patrol` | 09:00, 13:00, 17:00 and 21:00. |
-| `steady` | 09:00 and 21:00, and about once an hour while its list has open entries. |
+| **A day of its own** `day` (default) | 09:00 and 21:00: it plans its day and closes it. |
+| **Rounds** `patrol` | 09:00, 13:00, 17:00 and 21:00. |
+| **One thing after another** `steady` | 09:00 and 21:00, and about once an hour while its list has open entries. |
 
 It also wakes when
 
 - a session it started, or chose to watch, ends its turn, fails or asks something;
-- an entry of its list is due, or a time it chose itself;
+- an entry of its list is due, or a time it chose itself. Say when in your own words: once, daily, on
+  weekdays, every Monday and Thursday, on the 5th or on the last day of each month;
 - you put something on its list: about a minute later, once for several entries. While it
   rests, it reads them when the rest is over;
 - a creature writes to it. Every creature sees your Gems in `group_status` and
@@ -92,7 +107,9 @@ and then at the usual times.
 lets it sleep until the next morning. When you say it in the morning, before its first wake,
 it sleeps through that day too.
 
-Wakes that found nothing are one line in the diary, which opens to each of them. A wake that
+An entry of the diary tells what is new since the one before; the one of Sunday evening looks
+back at the week. What still waits for your decision stands above the diary, and a click opens
+the card. Wakes that found nothing are one line of their day, which opens to each of them. A wake that
 ran commands belongs there only when no commit, branch or file of the projects is newer than
 the wake.
 
@@ -208,6 +225,12 @@ each Gems that had it gets one of KT's pictures. Live2D models cannot be used ye
 
 ## How it tells you
 
+Too much, or the wrong things? Say so in its chat: "nothing about the blog, only money and
+discounts". It keeps that, for messages, cards and diary.
+
+One matter is one message, also when it is a card that waits for your yes: a new version of a
+card you have not answered yet takes the place of the old one without a second message.
+
 What a Gems found out always stands in its diary. While KT is open or in the tray, a
 result also rings as a notification of the app on every device that allows them; a
 click opens the Gems. A phone gets them [while KT is closed there](use-from-outside.md#notifications-while-kt-is-closed)
@@ -269,6 +292,10 @@ Messages that come close together get one answer. In a place that is `mine` your
 waits until nothing has come for 2 seconds, and longer while you are typing; a group is
 collected for 10 seconds. The app shows that it is typing from the moment it starts
 to work; in a group only when somebody has spoken to it.
+
+In a place that is `mine` you see the answer while it is written. Discord shows a message that
+grows without ringing; the complete answer takes its place and rings. Telegram and QQ can do this
+in the private chat only. `--typing off` turns it off together with the sign that it is typing.
 
 What you write while KT is off is read when it starts. When the model is away, the bot
 says so once and answers as soon as it is back. Pictures it makes come with its
@@ -349,6 +376,9 @@ Places, who is heard and `kt gems chat` work as in Discord. What differs:
   where that is switched on: in a private chat you do that in the profile of the bot
   (**允许主动发消息**), in a group its owner or an admin opens the bot in the list of members on
   a phone (**机器人主动在群聊内发言**).
+- **One message still arrives in a private chat when it is not.** QQ takes one on the day of
+  your last words, one until the third day after, one until the seventh and one until the
+  thirtieth. When there is more, that message says so.
 - **What cannot be sent waits in KT.** The settings of your Gems and `kt gems chat` say how
   many messages wait and why, and your Gems knows it. They go out in one message after the
   next message there, or as soon as it is switched on; what is older than ten minutes says
@@ -357,7 +387,8 @@ Places, who is heard and `kt gems chat` work as in Discord. What differs:
   read all of them, at the same place on a phone.
 - What you write while KT is off is not kept by QQ: write it again.
 - Pictures and stickers appear as pictures, videos up to 30 MB as videos, everything else up
-  to 200 MB as a file. Voice messages come with the words QQ has understood. A bot cannot put
+  to 200 MB as a file. Voice messages come with the words QQ has understood, and as sound for a
+  model that hears. A bot cannot put
   reactions on messages in QQ.
 - A bot has one reader. Use one that no other program uses.
 
@@ -394,6 +425,12 @@ Places, who is heard and `kt gems chat` work as in Discord. What differs:
 A Gems is a folder `gems/<id>/` next to your sessions: `gem.json` (description,
 settings, state), its list, its results and its diary. Its conversation is an
 ordinary session, which History shows with the mark of the Gems. `kt gems remove` deletes the folder and leaves every session and what is in `changes`.
+
+When two KT run on one computer, for example the app and `kt serve`, each Gems lives in the
+one that had it first. Only that one wakes it, connects its chat apps and tells you things. The
+other shows it as living in another KT, and lets it live, with everything it had, within a minute
+after the first one ended. Its session, like every other one that is open in the first, is
+listed there as **open in another KT**.
 
 When the file of its conversation cannot be opened, because another program holds it or the
 drive is away or full, the wake fails, says why and is tried again. Only when the file is

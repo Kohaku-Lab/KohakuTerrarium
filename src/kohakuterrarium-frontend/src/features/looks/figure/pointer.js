@@ -5,7 +5,7 @@ import { stir } from "@/features/looks/figure/clock"
 const TAP_MS = 300
 const TAP_PX = 10
 const CONTROLS =
-  "a, button, input, textarea, select, summary, label, [role=button], [role=tab], [role=menuitem], [contenteditable=true]"
+  "a, button, input, textarea, select, summary, label, [role=button], [role=tab], [role=menuitem], [contenteditable=true], :has(> .kt-row-button)"
 const tapped = new Set()
 let down = null
 

@@ -46,6 +46,10 @@ export function useDriveText() {
     change,
     goesOn,
     word,
+    /** What a registration of the server is called; those of packages keep their name. */
+    kind: (value) => word("kind", value),
+    /** Why it has its status: KT's own reasons in words, those of a creature as it gave them. */
+    cause: (value) => word("cause", value),
     status: (value) => word("status", value),
     standing: (record) => word("status", standingOf(record)),
     availability: (value) => word("availability", value),

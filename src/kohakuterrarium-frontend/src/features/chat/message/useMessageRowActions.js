@@ -172,6 +172,9 @@ export function useMessageRowActions({ props, chat, messageTab, writeClipboard, 
     return _copyAndShow(wholeAnswer())
   }
 
+  /** Whether the answer has words; one of tool calls alone has nothing to copy. */
+  const hasAnswerText = computed(() => wholeAnswer().trim() !== "")
+
   /** What the answer that ends at this row says, or the row alone when its place is not known. */
   function wholeAnswer() {
     const rows = chat?.messagesByTab?.[messageTab.value]
@@ -497,6 +500,7 @@ export function useMessageRowActions({ props, chat, messageTab, writeClipboard, 
     copied,
     copyMessage,
     copyAssistantText,
+    hasAnswerText,
     wholeAnswer,
     startEdit,
     cancelEdit,

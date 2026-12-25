@@ -69,10 +69,10 @@ import ChatEmptyHero from "@/features/session/chat/ChatEmptyHero.vue"
 import ConversationStrip from "@/features/session/chat/ConversationStrip.vue"
 import TurnChanges from "@/features/session/chat/TurnChanges.vue"
 import TurnNotices from "@/features/session/chat/TurnNotices.vue"
+import { endedTurns } from "@/features/chat/column/endedTurns"
 import { useConversation } from "@/features/chat/column/useConversation"
 import { AFTER_REFUSAL } from "@/features/chat/message/row/refusal"
 import ChatTranscript from "@/features/chat/column/ChatTranscript.vue"
-import { perMessage, placesIn } from "@/features/chat/transcript/places"
 import ConversationError from "@/features/chat/column/ConversationError.vue"
 import JumpToLatest from "@/features/chat/column/JumpToLatest.vue"
 import { addReference } from "@/features/canvas/pointing/fileReference"
@@ -89,7 +89,6 @@ import { carriesFile, droppedFile, handedOverAs } from "@/features/session/model
 import { useSpokenChat } from "@/features/session/chat/useSpokenChat"
 import { useQuiet } from "@/features/chat/column/useQuiet"
 import { SenderFiles, fileScope, provideConversationFiles, withSenderFiles } from "@/features/session/model/files/conversationFiles"
-import { keptTurns } from "@/features/session/model/changes/changesOf"
 import { provideChanges } from "@/features/session/model/changes/provideChanges"
 import { creatureOfTab, creatureState, creatureStatus } from "@/features/session/model/creatures"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
@@ -97,7 +96,6 @@ import { useV2T } from "@/features/session/model/v2Strings"
 import { baseName } from "@/features/history/list/historyRows"
 import { useFirstMessage } from "@/features/shell/newSession/firstMessage"
 import TurnFiles from "@/features/session/touch/files/TurnFiles.vue"
-import { endsTurn } from "@/features/session/touch/files/changes"
 import WaitsBelow from "@/features/session/touch/ask/WaitsBelow.vue"
 import { approvalOf } from "@/features/shell/waiting/approval"
 import { holdsTurn, isOpenPrompt } from "@/features/questions/open"
@@ -134,6 +132,8 @@ const props = defineProps({
   fewRows: { type: Boolean, default: false },
   narrow: { type: Boolean, default: false },
   strip: { type: Boolean, default: true },
+  // Whether the beginning of the conversation names the folder it works in.
+  place: { type: Boolean, default: true },
   // Size of the figure on the composer in px, 0 for none; by itself one for the width of the page.
   figureSize: { type: Number, default: undefined },
   // The place whose text size it has (`platform/textSize/places.js`).
@@ -169,7 +169,7 @@ useStickerMarks(() => (keptBy.value?.kind === "gem" ? { look: creature.value?.lo
 const room = provideRoom({ ctx, tabKey, touch: useDensity().isCompact, lands: !props.tab })
 const creature = computed(() => creatureOfTab(ctx.instance.value, tabKey.value, chat._rootSourceName))
 // Nobody gives the rest of the messages of a creature that left; the composer says that it did.
-const conversation = useConversation({ chat, tabKey, instanceId, positions: column.scrollPositions, roomBelow: toRef(props, "roomBelow"), fewRows: props.fewRows, gone: () => composer.gone.value, folder: () => baseName(creature.value?.pwd) })
+const conversation = useConversation({ chat, tabKey, instanceId, positions: column.scrollPositions, roomBelow: toRef(props, "roomBelow"), fewRows: props.fewRows, gone: () => composer.gone.value, folder: () => (props.place ? baseName(creature.value?.pwd) : "") })
 const { viewport, empty } = conversation
 const movePending = computed(() => chat.isWorkspaceMovePending?.(instanceId.value) ?? false)
 const composer = useComposerSend({ chat, tabKey, instance: ctx.instance, attachments: composerFiles(chat, () => tabKey.value), filesOf: (tab) => composerFiles(chat, () => tab), movePending, pages: commandPages(ctx, tabKey), answering: room.answering, viewing: ctx.viewing, named: useNamedFiles(ctx, tabKey), onSent: () => viewport.followAfterSend() })
@@ -287,13 +287,7 @@ provide(
 )
 provide(AFTER_REFUSAL, { model: () => openModel(ctx, tabKey.value), compact: () => composer.compact() })
 
-const placeOf = placesIn(viewport.messages)
-const turnAt = keptTurns()
-const turnEndedBy = perMessage((message) => {
-  const messages = viewport.messages.value
-  const at = placeOf(message)
-  return endsTurn(messages, at, viewport.processing.value) ? turnAt(messages, at) : null
-})
+const turnEndedBy = endedTurns(viewport.messages, () => viewport.processing.value)
 
 function draw(drawn, message) {
   // One line stands for all that are answered there.

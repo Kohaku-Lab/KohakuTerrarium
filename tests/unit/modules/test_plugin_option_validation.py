@@ -170,6 +170,13 @@ class TestList:
         with pytest.raises(PluginOptionError, match="must be a list"):
             validate_plugin_options("p", {"k": "no"}, {"k": {"type": "list"}})
 
+    def test_a_text_in_a_list_may_be_as_long_as_the_option_says(self):
+        spec = {"type": "list", "item_type": "string", "max_length": 400}
+        long = {"k": ["a" * 400]}
+        assert validate_plugin_options("p", long, {"k": spec}) == long
+        with pytest.raises(PluginOptionError):
+            validate_plugin_options("p", {"k": ["a" * 401]}, {"k": spec})
+
     def test_max_items(self):
         with pytest.raises(PluginOptionError, match="exceeds max length"):
             validate_plugin_options(

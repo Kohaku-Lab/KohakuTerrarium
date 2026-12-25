@@ -19,6 +19,13 @@ def provider_type(request):
     return request.param
 
 
+def sent_by(call):
+    """The options of a socket without the way of this computer to the service."""
+    options = dict(call["websocket_connection_options"])
+    assert options.pop("proxy") is None and options.pop("ssl").check_hostname
+    return options
+
+
 def session_for(provider):
     if isinstance(provider, CodexOAuthProvider):
         return provider._ws_session_for_turn({})
@@ -84,10 +91,10 @@ async def test_default_options_use_provider_timeout(
             raising=False,
         )
         session_for(provider)._connect_factory()
-        assert calls[0]["websocket_connection_options"] == {
+        assert sent_by(calls[0]) == {
             "max_size": None,
             "compression": "deflate",
-            "open_timeout": 300.0,
+            "open_timeout": 20.0,
             "ping_timeout": 300.0,
         }
         assert calls[0]["max_retries"] == 0
@@ -141,20 +148,20 @@ async def test_options_are_copied_and_preserved_by_clone(
         )
         expected = {
             "max_size": None,
-            "open_timeout": 37.0,
+            "open_timeout": 20.0,
             "ping_timeout": 37.0,
             **options,
         }
         session = session_for(provider)
         session._connect_factory()
-        assert calls[-1]["websocket_connection_options"] == expected
+        assert sent_by(calls[-1]) == expected
         calls[-1]["websocket_connection_options"]["max_size"] = 1
         options["max_size"] = False
         session._connect_factory()
-        assert calls[-1]["websocket_connection_options"] == expected
+        assert sent_by(calls[-1]) == expected
         clone = provider.with_model("other")
         session_for(clone)._connect_factory()
-        assert calls[-1]["websocket_connection_options"] == expected
+        assert sent_by(calls[-1]) == expected
     finally:
         await provider.close()
 
@@ -186,10 +193,10 @@ async def test_options_survive_client_rebuild(provider_type, monkeypatch):
             raising=False,
         )
         session_for(provider)._connect_factory()
-        assert calls[0]["websocket_connection_options"] == {
+        assert sent_by(calls[0]) == {
             "max_size": None,
             "compression": "deflate",
-            "open_timeout": 37.0,
+            "open_timeout": 20.0,
             "ping_timeout": None,
         }
     finally:

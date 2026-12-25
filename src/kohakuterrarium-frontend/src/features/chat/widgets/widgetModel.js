@@ -41,7 +41,7 @@ export function isOpenQuestion(message) {
   )
 }
 
-/** The widget of a legacy UI event; `awayAt` names the machine it waits for, `machine` another one it comes from. */
+/** The widget of a legacy UI event; `awayAt` names the machine that gets its answer later, `machine` another one it comes from. */
 export function widgetFromLegacyMessage(message, awayAt = "", machine = "") {
   const resolution = {
     replied: message.replied === true,
@@ -55,8 +55,9 @@ export function widgetFromLegacyMessage(message, awayAt = "", machine = "") {
     // How a question of `ask` ended that was not answered: `settled` or `replaced`.
     ended: message.ended || "",
     awayAt: message.interactive === true ? awayAt : "",
-    // Whether the answer given here has yet to be sent.
+    // Whether the answer given here has yet to be sent, and the machine the server holds it for.
     waits: message.answerWaits === true,
+    waitsFor: message.answerWaitsFor || "",
   }
   return {
     id: message.eventId,

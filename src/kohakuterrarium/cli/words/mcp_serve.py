@@ -55,14 +55,14 @@ WORDS: dict[str, tuple[str, ...]] = {
         "KT 自己的页面也开着这个地址，agent 可能连到其中任何一个；要停掉另一个，请到“设置 > 手机与远程”按关闭。",
         "KT のページもこのアドレスを開いているため、エージェントはどちらにもつながる可能性があります。もう一方を止めるには、「設定 > スマホとリモート」で閉じてください。",
         "KT 자체 페이지도 이 주소를 열어 두어 에이전트가 둘 중 어느 쪽에든 닿을 수 있습니다. 다른 쪽을 멈추려면 설정 > 휴대폰과 원격에서 닫기를 누르세요.",
-        "Die Seite von KT hat diese Adresse auch offen, ein Agent kann also bei beiden landen; um die andere zu beenden, schließe sie unter Einstellungen > Handy und Fernzugriff.",
+        "Die Seite von KT hat diese Adresse auch offen, ein Agent kann also bei beiden landen; um die andere zu beenden, schließe sie unter Einstellungen > Handy & Fernzugriff.",
     ),
     "KT's own page has this address open too, and ngrok leads it to only one of the two; to stop the other one, press Close under Settings > Phone and remote.": (
         "KT 自己的頁面也開著這個位址，而 ngrok 只會連到其中一個；要停掉另一個，請到「設定 > 手機與遠端」按關閉。",
         "KT 自己的页面也开着这个地址，而 ngrok 只会连到其中一个；要停掉另一个，请到“设置 > 手机与远程”按关闭。",
         "KT のページもこのアドレスを開いていて、ngrok はどちらか一方にしかつなぎません。もう一方を止めるには、「設定 > スマホとリモート」で閉じてください。",
         "KT 자체 페이지도 이 주소를 열어 두었고 ngrok은 둘 중 하나로만 연결합니다. 다른 쪽을 멈추려면 설정 > 휴대폰과 원격에서 닫기를 누르세요.",
-        "Die Seite von KT hat diese Adresse auch offen, und ngrok führt nur zu einer von beiden; um die andere zu beenden, schließe sie unter Einstellungen > Handy und Fernzugriff.",
+        "Die Seite von KT hat diese Adresse auch offen, und ngrok führt nur zu einer von beiden; um die andere zu beenden, schließe sie unter Einstellungen > Handy & Fernzugriff.",
     ),
     "There is no URL in this mode. In ChatGPT, choose Tunnel under Connection and this tunnel:": (
         "這個方式沒有 URL。請在 ChatGPT 的 Connection 選 Tunnel，再選這個通道：",
@@ -86,8 +86,8 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Für diesen Computer gibt es kein cloudflared; wähle einen anderen Weg: kt mcp-serve setup",
     ),
     "cloudflared was not downloaded: {reason}": (
-        "沒有下載 cloudflared：{reason}",
-        "没有下载 cloudflared：{reason}",
+        "無法下載 cloudflared：{reason}",
+        "无法下载 cloudflared：{reason}",
         "cloudflared をダウンロードできませんでした：{reason}",
         "cloudflared를 내려받지 못했습니다: {reason}",
         "cloudflared wurde nicht heruntergeladen: {reason}",
@@ -226,8 +226,8 @@ WORDS: dict[str, tuple[str, ...]] = {
         "startet",
     ),
     "stopping": (
-        "停止中",
-        "停止中",
+        "正在停止",
+        "正在停止",
         "停止処理中",
         "멈추는 중",
         "wird beendet",

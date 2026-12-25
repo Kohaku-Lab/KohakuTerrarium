@@ -71,6 +71,15 @@ def acquire_writer_lock(path: str) -> FileLock:
     return lock
 
 
+def is_open_elsewhere(path: str | Path) -> bool:
+    """Whether another process has the session at ``path`` open (requires blocking)."""
+    lock = FileLock(f"{path}.lock")
+    try:
+        return lock.is_taken() and lock.read_holder_pid() != os.getpid()
+    except OSError:
+        return False
+
+
 def release_writer_lock(lock: "FileLock | None") -> None:
     """Release ``lock`` if present. Tolerates ``None`` (read-only opens)."""
     if lock is not None:

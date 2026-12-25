@@ -76,6 +76,7 @@ function askPlace(message) {
 
 function renderMessage(message, context) {
   const row = h(ChatMessage, {
+    key: "row",
     message,
     prevMessage: context.previousMessage,
     isFirst: context.isFirst,
@@ -86,7 +87,8 @@ function renderMessage(message, context) {
   })
   const drawn = props.draw(row, message, context)
   const details = message._historyDetails || []
-  if (!details.length && !Array.isArray(drawn)) return drawn
+  // An answer has its box from the start: what comes below it at the end draws nothing of it anew.
+  if (!details.length && !Array.isArray(drawn) && message.role !== "assistant") return drawn
   return h("div", { class: "flex flex-col" }, [...details.map(detailButton), ...[drawn].flat()])
 }
 </script>

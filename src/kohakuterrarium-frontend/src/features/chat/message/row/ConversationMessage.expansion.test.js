@@ -29,10 +29,10 @@ describe("ConversationMessage idless tool expansion", () => {
 
     const batch = wrapper.get(".kt-conversation-part.is-tool-batch")
     expect(batch.text()).toContain("3 tool calls")
-    await batch.get("[role='button']").trigger("click")
+    await batch.get("[aria-expanded]").trigger("click")
 
     // Row 0 is the batch header; rows 1..3 are the tool headers.
-    await wrapper.findAll(".kt-conversation-part.is-tool-batch [role='button']")[1].trigger("click")
+    await wrapper.findAll(".kt-conversation-part.is-tool-batch [aria-expanded]")[1].trigger("click")
 
     const blocks = wrapper.findAllComponents(ToolCallBlock)
     expect(blocks.map((block) => block.props("expanded"))).toEqual([true, false, false])
@@ -62,12 +62,12 @@ describe("ConversationMessage idless tool expansion", () => {
     const batches = wrapper.findAll(".kt-conversation-part.is-tool-batch")
     expect(batches).toHaveLength(2)
 
-    await batches[0].get("[role='button']").trigger("click")
+    await batches[0].get("[aria-expanded]").trigger("click")
 
     const refreshed = wrapper.findAll(".kt-conversation-part.is-tool-batch")
     // Only the clicked batch expands its three tool rows; the other stays shut.
-    expect(refreshed[0].findAll("[role='button']")).toHaveLength(4)
-    expect(refreshed[1].findAll("[role='button']")).toHaveLength(1)
+    expect(refreshed[0].findAll("[aria-expanded]")).toHaveLength(4)
+    expect(refreshed[1].findAll("[aria-expanded]")).toHaveLength(1)
     expect(
       wrapper.findAllComponents(ToolCallBlock).map((block) => block.props("expanded")),
     ).toEqual([false, false, false])

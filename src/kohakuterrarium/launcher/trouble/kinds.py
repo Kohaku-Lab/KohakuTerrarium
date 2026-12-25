@@ -7,6 +7,12 @@ from collections.abc import Iterator
 from kohakuterrarium.launcher._lock import LockBusy
 from kohakuterrarium.launcher.downloader import DownloadError
 from kohakuterrarium.launcher.feeds import FeedError
+from kohakuterrarium.launcher.outside.told import (
+    PROXY,
+    PROXY_SIGN_IN,
+    UNTRUSTED,
+    way_of,
+)
 from kohakuterrarium.launcher.package_install import SITE, PackageInstall
 from kohakuterrarium.launcher.paths import runtime_dir
 from kohakuterrarium.launcher.trouble import words
@@ -15,6 +21,12 @@ _FULL = {errno.ENOSPC, errno.EDQUOT}
 _REFUSED = {errno.EACCES, errno.EPERM, errno.EROFS}
 # Windows: a file another program has open is refused too
 _IN_USE = {32, 33}
+
+_IN_THE_WAY = {
+    PROXY_SIGN_IN: words.PROXY_SIGN_IN,
+    PROXY: words.PROXY_REFUSED,
+    UNTRUSTED: words.NOT_TRUSTED,
+}
 
 # troubles of the computer: another way to get a release meets them as well
 OF_THE_COMPUTER = (words.DISK_FULL, words.NOT_WRITABLE)
@@ -32,7 +44,8 @@ def trouble_of(error: BaseException) -> str:
         if isinstance(cause, LockBusy):
             return words.BUSY
         if isinstance(cause, urllib.error.URLError):
-            return words.NO_DOWNLOAD
+            way = way_of(cause)
+            return _IN_THE_WAY.get(way.kind if way else "", words.NO_DOWNLOAD)
         if isinstance(cause, OSError):
             if cause.errno in _FULL:
                 return words.DISK_FULL

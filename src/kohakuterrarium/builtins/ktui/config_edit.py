@@ -38,6 +38,7 @@ from kohakuterrarium.llm.profiles.resolve import (
     save_backend,
     save_profile,
 )
+from kohakuterrarium.llm.profiles.takes import takes_of, takes_word, takes_words
 from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset
 from kohakuterrarium.llm.recovery.outage import LIMITS, OutagePolicy
 from kohakuterrarium.mcp.entry.pasted import Blank
@@ -524,6 +525,14 @@ class ConfigEdit:
                     "value": preset.service_tier if preset else "",
                     "hint": "default / priority / flex",
                 },
+                {
+                    "name": "takes",
+                    "label": say("Takes beside text"),
+                    "control": "select",
+                    "options": takes_words(preset.takes if preset else None),
+                    "value": takes_word(preset.takes if preset else None),
+                    "hint": say("auto: KT finds out"),
+                },
             ],
             _check_model,
         )
@@ -541,6 +550,7 @@ class ConfigEdit:
             model=values["model"].strip(),
             provider=to,
             max_context=int(values["max_context"]),
+            takes=takes_of(values["takes"]),
             **given,
         )
         if backends[to].backend_type != "openai":

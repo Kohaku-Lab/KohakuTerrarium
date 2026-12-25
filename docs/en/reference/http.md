@@ -162,7 +162,7 @@ stands for `/api/sessions/wiring/{session_id}/creatures/{creature_id}`.
 | `GET {topology}/channels` | The channels of the session. `attendance` lists who joined and left each, oldest first: `{creature_id, name, ts, joined}`. |
 | `POST {topology}/channels` | Add one. Body: [`ChannelAdd`](#channeladd). |
 | `GET \| PATCH \| DELETE {topology}/channels/{channel}` | Read one; change its `description` or `closed`; remove it. Removing or cutting may split the session in two. |
-| `POST {topology}/channels/{channel}/rename` | Rename it: `{name}`, on every machine of the team. 409 `machine_away` while one of them is away, `name_taken` for a name of another channel or creature. |
+| `POST {topology}/channels/{channel}/rename` | Rename it: `{name}`, on every machine of the team; one that is away does it when it is back. 409 `name_taken` for a name of another channel or creature. |
 | `POST {topology}/channels/{channel}/send` | Send a message. Body: [`ChannelSend`](#channelsend). Returns `{"message_id", "status": "sent"}`. `held_for` names machines that are away and get it when they are back, `not_delivered_to` those it did not reach. |
 | `POST {topology}/creatures/{creature_id}/wire` | Let a creature listen to a channel or send on it. Body: [`WireChannel`](#wirechannel). |
 | `DELETE {topology}/creatures/{creature_id}/wire` | Take that back, with the same body. |
@@ -182,9 +182,12 @@ streams; these routes do not.
 | Method + path | Purpose |
 |---|---|
 | `POST {creature}/chat` | Send a message and wait for the whole answer. Body: [`AgentChat`](#agentchat). Returns `{"response"}`. |
-| `POST {creature}/input` | Hand in a message without waiting for the answer: `{content, event_id, branch_view?}`. `waiting` in the answer is set when the creature's machine is away. |
-| `GET {creature}/input`, `GET /api/sessions/{session_id}/input` | The messages that wait for a machine, of one creature or of the session. |
+| `POST /api/sessions/{session_id}/task` | Give one task to the creature a user would talk to, and wait until it and its team have done it. Answers with lines of JSON: `news`, `ping`, and last `done` with `answer` and `status`. Closing the connection takes the task back. |
+| `POST {creature}/input` | Hand in a message without waiting for the answer: `{content, event_id, branch_view?, answers?}`. `answers` are the `ui_reply` and `widget_msg` frames given before the message, which count before it. `waiting` in the answer is set when the creature's machine is away. |
+| `POST {creature}/input/answers` | Hand in answers to questions without a message, also while the creature's machine is away: `{answers}`, the same frames. `waiting` lists those that wait for the machine: `{event_id, action_id, values, machine, ...}`. |
+| `GET {creature}/input`, `GET /api/sessions/{session_id}/input` | What waits for a machine, of one creature or of the session: `inputs` are the messages, `answers` those that were given to questions. |
 | `DELETE {creature}/input/{event_id}` | Withdraw one. `withdrawn` is false when it is on its way. |
+| `DELETE {creature}/input/answers/{event_id}` | Take back the answer to the question `event_id` that waits. |
 | `POST {creature}/command` | Run a [slash command](builtins.md#user-commands). Body: [`SlashCommand`](#slashcommand). |
 | `GET {creature}/command-inventory` | The commands and skills this creature has, their descriptions also in other languages (`description_i18n`). |
 | `POST {creature}/interrupt` | Stop the current turn; the creature stays. With `{"send_now": true}` the turn makes way for a message of the user, and the model is told which requests were cut off; with the `event_id` of a queued message instead of `true`, that one is sent alone and the others stay queued. Returns `{"status": "interrupted"}`. |
@@ -329,7 +332,9 @@ Side effects: the index is rebuilt on first request or after 30 seconds.
 
 Each row also has `"project": {"id", "name", "above"}` (the session's project, see
 [Projects](#projects)) or `null`, and `"kept_by": {"kind": "gem", "id"}` for
-the session a [Gems](../guides/gems.md) lives in, else `null`. Under multi-user auth
+the session a [Gems](../guides/gems.md) lives in, else `null`. A session in which Studio raises a
+creature has `"studio": {"creature", "folder", "part", "now"}`: `part` is `trial` or
+`keeper`, and `now` says that Studio goes on with it; other rows have `null`. Under multi-user auth
 the list reads the calling user's session folder only.
 
 The answer to a `search` has `unread`: in how many sessions what was said is not read yet;
@@ -371,8 +376,9 @@ Copy a session up to one place into a new one.
 - Body: `at_turn` with `agent` (default: the primary creature) and `branch` (the version of
   the turn, when it has several), or `at_event_id`; optional `name` and `mutate`
   (`{"kind", "args"}`).
-- Response: `{"session_id", "fork_point", "path", "name"}`; the new session is opened by `name`.
-- Status codes: `200`, `400` (no such place), `404`, `409` (a job runs across that place).
+- Response: `{"session_id", "fork_point", "path", "name", "on_node"}`; the new session is opened by
+  `name`, on the machine `on_node` (empty for this one).
+- Status codes: `201`, `400` (no such place), `404`, `409` (a job runs across that place).
 
 ### `GET /api/sessions/open`
 
@@ -637,8 +643,9 @@ is gone, while this one has no kept notes; `POST .../memory/take-over` with
 `{"texts": [...]}`, each like a note.
 
 `PUT` takes `{"name", "text", "base", "where"}` and returns the notes; a note of
-the session saved with `"where": "team"` or `"kept"` moves there; `text: null`
-deletes the note. With `base`, the `change_id` you edited (`""` for a new
+the session saved with `"where": "team"` or `"kept"` moves there, and one of these saved
+with `"where": "session"` and its own `change_id` as `base` moves into the session;
+`text: null` deletes the note. With `base`, the `change_id` you edited (`""` for a new
 note), a note that changed since is left as it is and comes back in `conflict`;
 without it the text is saved in any case. `stale` (`[{"words", "name", "where"}]`)
 names the other notes that still say what the new text replaced. A name that cannot be used is a 400.
@@ -659,6 +666,7 @@ privileged), `first` and `ratio` the rule of the line. `null` is unlimited.
 | `POST /api/sessions/topology/{session_id}/channels/{channel}/send` | Send a message: body `content`, `sender` (default `"human"`) and `reply_to`, the id of the message it answers. With `message_id`, the id it shall have, a message that is sent again counts once. Returns `message_id`, with `held_for` / `not_delivered_to` naming machines that do not have it. |
 | `GET /api/sessions/rooms` | Per running session and channel: the `last` message, how many are `new` to the user from `first_new` on, and how many `decisions` there are. |
 | `POST /api/sessions/rooms/{session_id}/{channel}/read` | The user has read up to `message_id`; without it, everything. |
+| `POST /api/sessions/rooms/{session_id}/{channel}/stop` | Stop all members at once. What they told each other until then waits for the next message that is not a teammate's. |
 | `GET /api/sessions/rooms/{session_id}/{channel}/decisions` | The messages that settled something, newest first. `PUT` or `DELETE` on `…/decisions/{message_id}` sets or takes the mark. |
 | `GET /api/sessions/rooms/{session_id}/{channel}/find?q=` | The newest messages with every word of `q` in them or their sender; at most `limit`. |
 | `GET /api/sessions/{session_id}/creatures/ch:{channel}/history` | A page of the channel's messages; `around=<message_id>` gives the page that shows that message. A message that answers another has `reply_to` and `quote` (`sender`, `sender_id` and the first 120 characters). |
@@ -837,6 +845,7 @@ logged in gets 401.
 | `GET /api/gems` | All Gems of the account: state, next wake, open entries, new results, and `ringing` (`id`, `at`, `text`), the unread results whose time to ring has come. |
 | `POST /api/gems` | Set one up: `name`, `purpose`, `looks_after`, `creature`, `model`, `look`, `settings`. It wakes at once. |
 | `GET /api/gems/options` | Rhythms, accepted time forms and the default settings. |
+| `GET /api/gems/options/month?model=&gem=` | What each rhythm uses in a month with `model`: `rhythms` has `tokens` and `usd` (null with a `subscription` or without a known price). `measured`: by what the Gems `gem` used in its last days, else a guess. |
 | `GET \| PATCH \| DELETE /api/gems/{gem_id}` | Read with all settings, change what is given, or remove. Sessions stay. |
 | `POST /api/gems/{gem_id}/open` | Load its session; returns `session_id` and `creature_id` to talk to. |
 | `GET /api/gems/{gem_id}/used` | `days`, `tokens` and the cost of the last seven days: its own session and those it started. |
@@ -1247,11 +1256,12 @@ deleted (`400`).
 
 #### `GET /api/settings/profiles`
 
-`{"profiles": [...]}` with fields `name, model, provider, backend_type, base_url, api_key_env, max_context, max_output, temperature, reasoning_effort, service_tier, extra_body`.
+`{"profiles": [...]}` with fields `name, model, provider, backend_type, base_url, api_key_env, max_context, max_output, temperature, reasoning_effort, service_tier, extra_body, takes`.
 
 #### `POST /api/settings/profiles`
 
-- Body: `ProfileRequest`.
+- Body: `ProfileRequest`. `takes` is a list of `image`, `audio` and `video`, what the model gets
+  beside text; `null`: KT finds out. Left out, it stays as it is.
 - Response: `{"status": "saved", "name"}`.
 
 #### `DELETE /api/settings/profiles/{provider}/{name}`
@@ -1275,6 +1285,17 @@ Response: `{"status": "deleted", "name"}`.
 
 - Body: `DefaultModelRequest` (`name`; empty for the creature's own model).
 - Response: `{"status": "set", "compact_model"}`.
+
+#### `GET /api/settings/compact-idle`
+
+`{"tokens", "default"}`: from how many tokens on idle conversations are compacted, `0` for
+never, and the number that the switch on the page sets.
+
+#### `PUT /api/settings/compact-idle`
+
+- Body: `{"tokens": 150000}`; `0` turns it off.
+- Response: as from `GET`.
+- 400 for what is no whole number from 0 on.
 
 #### `GET /api/settings/models`
 
@@ -1490,7 +1511,10 @@ From the server:
 - First the messages the channels already had (`history: true`), then an `activity`
   with `activity_type: "session_info"` for each creature: model, context size,
   tokens, `capabilities`, what waits, and `given`: what the model gets of files: `pictures`
-  (whether it sees them), `whole_text`, `lines`, `line_chars` (up to so many bytes,
+  (whether it sees them), `sound`, `video` (whether it gets the recording itself), `frames`
+  (whether it gets pictures from a video), `converts` (whether every kind of recording can be
+  opened; else `formats`, `played_bytes`: the sounds beside WAV and MP3 that it gets as they are, up to
+  that size, and `converter_mb`: what to download for the rest, 0 where there is nothing), `whole_text`, `lines`, `line_chars` (up to so many bytes,
   lines and characters in a line it gets all of a text) and
   `read_bytes` (above it only the place of a file is told).
 - `user_input`: a message, also of another client. `input_queued`: it waits
@@ -1896,6 +1920,7 @@ and `ts` (Unix seconds).
     `cached_tokens`, `reasoning_tokens` (only when the provider reports
     it), `round`, `summary`, `messages_compacted`, `notes_chars` (how many characters
     at the end of `summary` are the notes of the memory),
+    `because` (`idle` for a compaction while the creature was idle),
     `session_id`, `model`, `agent_name`, `max_context`,
     `compact_threshold`, `error_type`, `error`, `messages_cleared`,
     `background`, `subagent`, `tool`, `interrupted`, `final_state`

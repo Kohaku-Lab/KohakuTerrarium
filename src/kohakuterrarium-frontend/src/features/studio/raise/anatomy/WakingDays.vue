@@ -1,6 +1,6 @@
 <template>
   <div class="basis-full flex flex-col gap-2">
-    <div v-for="kind in shown" :key="kind" class="flex flex-wrap gap-1.5" role="group" :aria-label="t(`raise.at.${kind}`)">
+    <div v-for="kind in shown" :key="kind" class="flex flex-wrap gap-1.5 [@media(pointer:coarse)]:gap-3" role="group" :aria-label="t(`raise.at.${kind}`)">
       <button v-for="day in KINDS[kind].days" :key="day" type="button" class="kt-choice min-w-9 justify-center" :aria-pressed="modelValue.includes(day)" :disabled="modelValue.length === 1 && modelValue[0] === day" :title="modelValue.length === 1 && modelValue[0] === day ? t('raise.at.oneDay') : undefined" :data-test="`raise-day-${day}`" @click="toggle(day)">{{ label(day) }}</button>
     </div>
     <p v-if="modelValue.some((day) => day > 28)" class="m-0 kt-text-caption text-warm-500" data-test="raise-days-short">{{ t("raise.at.short") }}</p>

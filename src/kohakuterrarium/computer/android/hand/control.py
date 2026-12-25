@@ -1,19 +1,14 @@
 """One open connection to the control server that runs in a phone."""
 
 import asyncio
-import random
 from contextlib import suppress
 
 from kohakuterrarium.computer.android.hand import messages
-from kohakuterrarium.computer.android.hand.program import IN_PHONE, VERSION
+from kohakuterrarium.computer.android.hand.server import started
 from kohakuterrarium.computer.android.phone.adb import Phone
 from kohakuterrarium.computer.errors import ScreenError, ScreenLostError
 
-OPTIONS = (
-    "video=false audio=false control=true tunnel_forward=true cleanup=false "
-    "clipboard_autosync=false send_device_meta=false"
-)
-START_S = 15.0
+OPTIONS = "video=false audio=false control=true clipboard_autosync=false"
 ANSWER_S = 5.0
 
 
@@ -37,25 +32,8 @@ class Control:
 
     @classmethod
     async def start(cls, phone: Phone) -> "Control":
-        """Start the server, which lies in the phone already, and connect to it."""
-        number = f"{random.getrandbits(31):08x}"
-        command = (
-            f"CLASSPATH={IN_PHONE} exec app_process / "
-            f"com.genymobile.scrcpy.Server {VERSION} scid={number} {OPTIONS}"
-        )
-        said, program = await phone.server.open(phone.serial, f"exec:{command} 2>&1")
-        until = asyncio.get_running_loop().time() + START_S
-        service = f"localabstract:scrcpy_{number}"
-        while True:
-            with suppress(ScreenError, OSError, EOFError):
-                reader, writer = await phone.server.open(phone.serial, service)
-                # one byte says that the server itself has answered
-                await reader.readexactly(1)
-                return cls(program, reader, writer)
-            if said.at_eof() or asyncio.get_running_loop().time() > until:
-                program.close()
-                raise ScreenError("the control of the phone did not start")
-            await asyncio.sleep(0.05)
+        """Start the server and connect to it."""
+        return cls(*await started(phone, OPTIONS))
 
     @property
     def alive(self) -> bool:

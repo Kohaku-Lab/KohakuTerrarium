@@ -4,7 +4,9 @@
  * One module-level cell, remembered per browser.
  */
 
-import { ref } from "vue"
+import { computed, ref } from "vue"
+
+import { useShellKind } from "@/platform/device/useShellKind"
 
 export const APP_MODES = ["terrarium", "studio"]
 const KEY = "kt.appMode"
@@ -31,7 +33,13 @@ export function setAppMode(next) {
 }
 
 export function useAppMode() {
-  return { appMode: mode, setAppMode }
+  const { hasStudio } = useShellKind()
+  return {
+    appMode: mode,
+    setAppMode,
+    /** Whether Studio is on the screen; the shell of a phone shows the lab in either mode. */
+    inStudio: computed(() => mode.value === "studio" && hasStudio.value),
+  }
 }
 
 export function _resetAppModeForTests() {

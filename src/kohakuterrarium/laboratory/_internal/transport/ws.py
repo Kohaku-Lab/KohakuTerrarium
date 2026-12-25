@@ -17,6 +17,7 @@ from websockets.exceptions import (
     InvalidURI,
 )
 
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.laboratory._internal.transport.base import (
     Connection,
     ConnectionClosed,
@@ -25,6 +26,8 @@ from kohakuterrarium.laboratory._internal.transport.base import (
 )
 from kohakuterrarium.utils.clock import awake
 from kohakuterrarium.utils.logging import get_logger
+
+to_socket = deferred("kohakuterrarium.utils.outside.sockets:to_socket")
 
 _log = get_logger(__name__)
 
@@ -271,6 +274,7 @@ class WebSocketTransport:
                 create_connection=_HeardByClient,
                 ping_interval=PING_SECONDS,
                 ping_timeout=None,
+                **await to_socket(addr),
             )
         except (OSError, InvalidURI, InvalidHandshake) as exc:
             _log.debug("ws connect failed", addr=addr, error=str(exc))

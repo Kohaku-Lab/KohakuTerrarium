@@ -5,6 +5,8 @@
 
 import { reactive, toRaw } from "vue"
 
+import { placesOfParts } from "@/features/chat/store/continuedRows"
+
 /** Whether two plain values say the same. Anything but plain objects and arrays is compared as itself. */
 export function sameValue(one, other) {
   const a = toRaw(one)
@@ -28,30 +30,46 @@ export function sameValue(one, other) {
   )
 }
 
-/** Write what `fresh` says into `kept`, which keeps what `fresh` does not name. */
-function writeChanged(kept, fresh) {
+/** Write what `fresh` says into `kept`, which keeps what `fresh` does not name, unless `only` that is to stay. */
+function writeChanged(kept, fresh, { only = false } = {}) {
   const before = toRaw(kept)
+  if (only) for (const key of Object.keys(before)) if (!(key in fresh)) delete kept[key]
   for (const key of Object.keys(fresh)) {
     if (!Object.hasOwn(before, key) || !sameValue(before[key], fresh[key])) kept[key] = fresh[key]
   }
 }
 
-/** Make the row `kept` say what `fresh` says; its parts are kept by their id. */
-export function updateRow(kept, fresh) {
+/** The parts of `fresh`, each as the object of `had` it goes on with, known by its id or its place. */
+function keptParts(had, fresh, live) {
+  const byId = new Map()
+  for (const part of had) if (part?.id != null) byId.set(part.id, part)
+  const places = placesOfParts(had)
+  const byPlace = new Map(had.map((part, at) => [places[at], part]))
+  const used = new Set()
+  return placesOfParts(fresh).map((place, at) => {
+    const part = fresh[at]
+    const before = (part?.id != null && byId.get(part.id)) || byPlace.get(place)
+    if (!part || !before || before === toRaw(part) || before.type !== part.type || used.has(before))
+      return part
+    used.add(before)
+    const { id } = before
+    const said = id === part.id ? part : { ...part, id, loggedId: part.id }
+    if (id == null) delete said.id
+    writeChanged(reactive(before), said, { only: live })
+    return before
+  })
+}
+
+/**
+ * Make the row `kept` say what `fresh` says. A part keeps the id it is drawn under;
+ * `loggedId` is the one the log gives it. Of a `live` row only what the log says stays.
+ */
+export function updateRow(kept, fresh, { live = false } = {}) {
   const parts = Array.isArray(fresh.parts) ? fresh.parts : null
   // Read past the proxy, which only a write has to go through.
   const had = toRaw(toRaw(kept).parts)
-  if (parts && Array.isArray(had)) {
-    const byId = new Map()
-    for (const part of had.map(toRaw)) if (part?.id != null) byId.set(part.id, part)
-    parts.forEach((part, at) => {
-      const before = part?.id != null ? byId.get(part.id) : undefined
-      if (!before || before === toRaw(part)) return
-      writeChanged(reactive(before), part)
-      parts[at] = before
-    })
-  }
+  if (parts && Array.isArray(had)) fresh.parts = keptParts(had.map(toRaw), parts, live)
   // Output shown before the log held any belongs to the live stream, which adds it again.
   if (!parts) delete kept.parts
-  writeChanged(kept, fresh)
+  writeChanged(kept, fresh, { only: live })
 }

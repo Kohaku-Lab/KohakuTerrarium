@@ -35,6 +35,8 @@ export default {
     "machine.messageLost": "Not delivered to {machines}: nobody there hears this channel any more.",
     "machine.rerunThen": "{machine} is away. This can be saved and rerun once it is back.",
     "machine.composer": "Message… {machine} gets it once it is back",
+    "machine.clockAhead": "Its clock is {time} ahead. The lists here are corrected.",
+    "machine.clockBehind": "Its clock is {time} behind. The lists here are corrected.",
     "machine.waitsFor": "waits for {machine} since {time}",
     "machine.waitsForHint":
       "Arrives once {machine} is back. The server keeps it until then, also over a restart.",
@@ -121,6 +123,8 @@ export default {
     "machine.messageLost": "沒有送到 {machines}：那裡已經沒有生物在聽這個頻道。",
     "machine.rerunThen": "{machine} 不在線，它回來後才能儲存並重新執行。",
     "machine.composer": "輸入訊息… {machine} 回來後會收到",
+    "machine.clockAhead": "它的時鐘快了 {time}，這裡的列表已經校正。",
+    "machine.clockBehind": "它的時鐘慢了 {time}，這裡的列表已經校正。",
     "machine.waitsFor": "{time} 起等待 {machine}",
     "machine.waitsForHint": "{machine} 回來後就會送達。伺服器會一直保留，重新啟動也不會遺失。",
     "machine.undelivered": "未送達",
@@ -204,6 +208,8 @@ export default {
     "machine.messageLost": "没有送到 {machines}：那里已经没有生物在听这个频道。",
     "machine.rerunThen": "{machine} 不在线，它回来后才能保存并重新运行。",
     "machine.composer": "输入消息… {machine} 回来后会收到",
+    "machine.clockAhead": "它的时钟快了 {time}，这里的列表已经校正。",
+    "machine.clockBehind": "它的时钟慢了 {time}，这里的列表已经校正。",
     "machine.waitsFor": "{time} 起等待 {machine}",
     "machine.waitsForHint": "{machine} 回来后就会送达。服务器会一直保留，重新启动也不会丢失。",
     "machine.undelivered": "未送达",
@@ -293,6 +299,8 @@ export default {
       "{machines} には届きませんでした。このチャンネルを聞いているクリーチャーがもういません。",
     "machine.rerunThen": "{machine} は接続されていません。戻ると、保存して再実行できます。",
     "machine.composer": "メッセージを入力… {machine} が戻ると届きます",
+    "machine.clockAhead": "時計が {time} 進んでいます。ここの一覧では補正しています。",
+    "machine.clockBehind": "時計が {time} 遅れています。ここの一覧では補正しています。",
     "machine.waitsFor": "{time} から {machine} を待っています",
     "machine.waitsForHint":
       "{machine} が戻ると届きます。それまでサーバーが保持し、再起動しても残ります。",
@@ -388,6 +396,8 @@ export default {
     "machine.rerunThen":
       "{machine}이(가) 연결되어 있지 않습니다. 다시 연결되면 저장하고 다시 실행할 수 있습니다.",
     "machine.composer": "메시지 입력… {machine}이(가) 돌아오면 전달됩니다",
+    "machine.clockAhead": "시계가 {time} 빠릅니다. 이곳의 목록은 보정되어 있습니다.",
+    "machine.clockBehind": "시계가 {time} 느립니다. 이곳의 목록은 보정되어 있습니다.",
     "machine.waitsFor": "{time}부터 {machine} 대기 중",
     "machine.waitsForHint":
       "{machine}이(가) 돌아오면 전달됩니다. 그때까지 서버가 보관하며 다시 시작해도 남아 있습니다.",
@@ -483,6 +493,8 @@ export default {
     "machine.rerunThen":
       "{machine} ist nicht da. Speichern und erneut ausführen geht, sobald sie wieder da ist.",
     "machine.composer": "Nachricht… {machine} erhält sie nach der Rückkehr",
+    "machine.clockAhead": "Die Uhr geht {time} vor. Die Listen hier sind berichtigt.",
+    "machine.clockBehind": "Die Uhr geht {time} nach. Die Listen hier sind berichtigt.",
     "machine.waitsFor": "wartet seit {time} auf {machine}",
     "machine.waitsForHint":
       "Kommt an, sobald {machine} zurück ist. Der Server bewahrt sie bis dahin auf, auch über einen Neustart hinweg.",

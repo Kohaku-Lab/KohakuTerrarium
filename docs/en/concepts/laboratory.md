@@ -325,6 +325,10 @@ At the moment the worker attaches the store, it also installs a
    before the session counts as sent, because a resume reads it from
    the mirror. A value over 8 MiB, or one that is no plain data, stays
    on the worker, and its log says so.
+   The conversation as the model reads it goes the same way (types
+   `conversation` and `conversation_piece`; a row up to 48 MiB). A
+   session that goes on elsewhere sends the same system prompt and
+   messages again, so the provider's cache of them still applies.
    The Drives beside the session file go the same way, row by row
    (types `drives` and `drives_piece`). So the Drives can be read while
    the machine is away, and they are there wherever the session is
@@ -540,7 +544,8 @@ session after every change, and a resume rebuilds from it. See
 | Cluster of 3+ workers | ⚠ untested (same mechanism, just more members) |
 | Cluster with multiple creatures per worker | ⚠ untested but should work; each worker's resume rebuilds its own graph independently |
 | Per-creature `on_node` inside a recipe file | ❌ not supported: recipe schema has no node field. Compose manually via individual `add_creature(on_node=…)` + `service.connect` |
-| Resume while a target worker is offline | ❌ returns 404 with the missing worker's name; reconnect it or name another worker |
+| Resume a team while a machine of it is away | ✅ the others resume, its creatures join once it is back |
+| Resume on a worker that is named in the request and is offline | ❌ returns 404 with the missing worker's name; reconnect it or name another worker |
 
 ## Identity: local-first
 
