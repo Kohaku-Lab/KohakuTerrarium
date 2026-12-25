@@ -14,6 +14,7 @@ from kohakuterrarium.session.migrations import (
     latest_readable_version,
 )
 from kohakuterrarium.session.output.text_buffer import record_cut_off_texts
+from kohakuterrarium.session.own.resuming import is_unread
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.repair.mend import mend_if_broken
@@ -104,6 +105,8 @@ def preflight_legacy_workspace(
         )
     saved_pwd = meta.get("pwd")
     pwd = pwd_override or saved_pwd
+    if not pwd_override and is_unread(path, meta):
+        return str(pwd)
     if not (pwd and os.path.isdir(pwd)):
         source = "override" if pwd_override else "saved"
         raise SessionNotResumableError(

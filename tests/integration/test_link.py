@@ -88,6 +88,14 @@ async def _woken_by_its_hook(agent: Machine, presence, say) -> None:
     code, said = await ends(await agent.hook("SessionStart", "talk-1"))
     assert code == 2 and "third" in said
 
+    # `claude -p` goes on with its work only after a hook has ended.
+    agent.env["CLAUDE_CODE_ENTRYPOINT"] = "sdk-cli"
+    assert await ends(await agent.hook("PostToolUse", "talk-1")) == (0, "")
+    await say(json={"message": "fourth"})
+    code, said = await ends(await agent.hook("PostToolUse", "talk-1"))
+    assert code == 2 and "fourth" in said
+    del agent.env["CLAUDE_CODE_ENTRYPOINT"]
+
 
 class TestLink:
     async def test_an_outside_agent_visits_a_session(

@@ -77,6 +77,8 @@ class CommandResult:
     data: Any = None
     consumed: bool = True
     success: bool = True
+    # Under which the server tells all who watch of it.
+    answer_id: str = ""
 
 
 class _Running:
@@ -197,6 +199,7 @@ class RemoteAgent:
         self.llm_name = str(info.get("llm_name", "") or "")
         self.access: dict[str, Any] = _access(info)
         self.config_notes = _config_notes(info)
+        self.standing = list(info.get("standing") or [])
         self.pwd = str(info.get("pwd", "") or "")
         self._running = bool(info.get("running", True))
         self.processing = in_turn(info)
@@ -234,6 +237,7 @@ class RemoteAgent:
         self.llm_name = str(info.get("llm_name", "") or self.llm_name)
         self.access = _access(info)
         self.config_notes = _config_notes(info)
+        self.standing = list(info.get("standing") or [])
         self.pwd = str(info.get("pwd", "") or self.pwd)
         self.executor._working_dir = self.pwd
         self._running = bool(info.get("running", self._running))
@@ -562,6 +566,7 @@ class RemoteAgent:
             error=body.get("error") or None,
             data=body.get("data"),
             success=bool(body.get("success", True)),
+            answer_id=str(body.get("answer_id") or ""),
         )
 
     async def _switch_model(self, selector: str) -> CommandResult:

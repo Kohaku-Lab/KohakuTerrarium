@@ -12,6 +12,7 @@ Renders to ANSI text via ``to_ansi(width)`` so the prompt_toolkit
 
 import time
 from io import StringIO
+from typing import Any
 
 from rich.console import Console, Group, RenderableType
 from rich.panel import Panel
@@ -31,6 +32,7 @@ from kohakuterrarium.builtins.cli_rich.theme import (
     THINKING_LABEL,
     spinner_frame,
 )
+from kohakuterrarium.builtins.command_words.silence import silence_line, silence_of
 from kohakuterrarium.builtins.ktui.words import say
 
 
@@ -66,6 +68,8 @@ class LiveRegion:
         self._active_started_at: float = 0.0
         # Since when nothing works because a model's service is silent.
         self._held_since: float | None = None
+        # The creature's own request that a service has not begun to answer.
+        self._silence: dict[str, Any] | None = None
         self._sa_child_counter = 0
         # Injected inputs remain visible here until acknowledged by the agent.
         self._queued_inputs: list[str] = []
@@ -383,6 +387,12 @@ class LiveRegion:
             return say("generating")
         return say("thinking")
 
+    def show_silence(self, told: list[dict[str, Any]]) -> None:
+        """Take the requests that a service has not begun to answer."""
+        self._silence = silence_of(told)
+        for job_id, block in self.tool_blocks.items():
+            block.silence = silence_of(told, job_id)
+
     def _render_activity_line(self) -> RenderableType:
         """Render the turn-wide activity pulse and elapsed time."""
         now = time.monotonic()
@@ -390,12 +400,13 @@ class LiveRegion:
         started = self._active_started_at or until
         elapsed = max(0.0, until - started)
         frame = spinner_frame(now)
-        label = self._activity_label()
+        silence = self._silence
+        label = silence_line(silence) if silence else self._activity_label()
         line = Text()
         line.append(f"{frame} ", style="bold magenta")
         line.append(f"{THINKING_LABEL}…", style=COLOR_AI)
         line.append(f"  {label}", style="dim")
-        if elapsed >= 1.0:
+        if elapsed >= 1.0 and not silence:
             line.append(f"  ({elapsed:.0f}s)", style="dim")
         return line
 

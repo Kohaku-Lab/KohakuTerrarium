@@ -54,6 +54,7 @@ from kohakuterrarium.builtins.ktui.room.lines import called
 from kohakuterrarium.builtins.ktui.sessions import Sessions
 from kohakuterrarium.builtins.ktui.setup.setup import Setup
 from kohakuterrarium.builtins.ktui.splits import Splits
+from kohakuterrarium.builtins.ktui.standing import Standing
 from kohakuterrarium.builtins.ktui.starting import Starting
 from kohakuterrarium.builtins.ktui.sign_in import SignIn
 from kohakuterrarium.builtins.ktui.tool_bodies import MediaPlace
@@ -153,6 +154,7 @@ class KtuiShell(ShellInput):
         self.sign_in = SignIn(self)
         self.guests = Guests(self)
         self.splits = Splits(self)
+        self.standing = Standing(self)
         # the session /resume chose: the launcher resumes it after this one ends
         self.next_session: str | None = None
         # this session, when it goes on in the KT server after this
@@ -333,9 +335,13 @@ class KtuiShell(ShellInput):
         self.refresh()
 
     async def _tick(self) -> None:
-        """Full screen: the chrome's clocks and log tail move once a second."""
+        """Once a second: what stands over the creatures and the times on screen; in full
+        screen the chrome's clocks and log tail too."""
         while True:
+            self.standing.look()
             await asyncio.sleep(1.0)
+            for entry in self.entries.values():
+                entry.view.time_passes()
             if self.mode == "fullscreen":
                 self.refresh()
 

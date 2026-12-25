@@ -16,6 +16,7 @@ from kohakuterrarium.session.building import (
 )
 from kohakuterrarium.session.files import is_session_file_name
 from kohakuterrarium.session.migrations.v4.copying import copy_database
+from kohakuterrarium.session.own.seals import forget, look_first
 from kohakuterrarium.session.repair.check import looks_broken
 from kohakuterrarium.session.repair.mend import finish_mended
 from kohakuterrarium.session.repair.salvage import salvage
@@ -66,6 +67,7 @@ def import_session_file(source: Path, session_dir: Path) -> str:
     if source.parent == session_dir.resolve():
         return normalize_session_stem(source)
 
+    look_first()
     session_dir.mkdir(parents=True, exist_ok=True)
     name = _free_name(normalize_session_stem(source), session_dir)
     target = session_dir / f"{name}{SESSION_SUFFIX}"
@@ -78,6 +80,7 @@ def import_session_file(source: Path, session_dir: Path) -> str:
         fold_in(building)
         copy_artifacts(source, target, Path(f"{building}.artifacts"))
         place(building, target)
+    forget(target)
     return name
 
 

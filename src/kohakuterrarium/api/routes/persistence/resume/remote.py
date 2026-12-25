@@ -16,6 +16,7 @@ from kohakuterrarium.session.machines.holder import (
     given_to,
 )
 from kohakuterrarium.session.machines.told import note_told, restore_marks
+from kohakuterrarium.session.own.resuming import is_unread, unread_folders
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.held import check_in_use
 from kohakuterrarium.session.resume.target import current_file
@@ -184,12 +185,17 @@ async def worker_workspace_preflight(
             },
         )
     raw_manifest = meta.get(MANIFEST_KEY)
+    if raw_manifest is None and not pwd_override:
+        if await asyncio.to_thread(is_unread, path, meta):
+            return {"legacy": True, "ready": True, "members": [], "gaps": []}
+    unread = await asyncio.to_thread(unread_folders, path, meta)
     body = (
         {
             "manifest": raw_manifest,
             "workspace_overrides": replacements,
             "pwd_override": pwd_override,
             "closed_members": closed_members or [],
+            "unread": sorted(unread),
         }
         if raw_manifest is not None
         else {"legacy_pwd": meta.get("pwd"), "pwd_override": pwd_override}

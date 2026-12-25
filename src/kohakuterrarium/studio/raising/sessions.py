@@ -8,10 +8,15 @@ from typing import Any
 from weakref import WeakKeyDictionary
 
 from kohakuterrarium.builtins.plugins.permgate.ordered import ORDERED
+from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.core.jobs.job import WAITS_FOR_USER
-from kohakuterrarium.errors import ConflictError, InvalidRequestError
+from kohakuterrarium.core.trigger_manager import CLOCK_RESTS
+from kohakuterrarium.errors import ConflictError, InvalidRequestError, KTError
 from kohakuterrarium.session.files import lasting_path
+from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.target import current_file
+from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.catalog.before_start import clock_times
 from kohakuterrarium.studio.editors.creature_files import state_of_files
 from kohakuterrarium.studio.editors.workspace.fs import LocalWorkspace
 from kohakuterrarium.studio.manage.afar.rows import live_exchanges
@@ -163,6 +168,7 @@ class Raising:
                 # Whether that is the folder Studio made for it.
                 "apart": place.records.is_work_folder(works_in),
                 "fault": self._fault(place, files),
+                "wakes": await self._wakes(record),
             },
             "keeper": _facts(self.live(record.keeper), record.keeper),
             # Another one for every state the keeper changed; "" when nothing differs,
@@ -177,6 +183,26 @@ class Raising:
             "earlier": any(one.offered and one.state != files for one in known),
             "compared": self._compared(place),
         }
+
+    async def _wakes(self, record: Raised) -> list[dict[str, Any]]:
+        """The timers and schedules of the creature with the time each is due, the first
+        one first; none of them wakes the trial by itself."""
+        if (trial := self.live(record.trial)) is not None:
+            times = trial.agent.trigger_manager.clock_times()
+        else:
+            times = await asyncio.to_thread(_written_times, self.folder)
+        rows = sorted(times.items(), key=lambda one: one[1])
+        return [{"id": trigger_id, "at": at} for trigger_id, at in rows]
+
+    async def wake(self, trigger_id: str) -> None:
+        """Send the trial what that timer or schedule sends when it is due."""
+        trial = await self.open(TRIAL)
+        try:
+            trial.agent.trigger_manager.fire(trigger_id)
+        except KeyError as exc:
+            raise InvalidRequestError(
+                f"The creature on trial has no timer or schedule {trigger_id!r}"
+            ) from exc
 
     def _compared(self, place: _Place) -> dict[str, Any] | None:
         """The two generations that are compared, or None."""
@@ -250,6 +276,7 @@ class Raising:
         await asyncio.to_thread(keep, path, self.mark())
         if kind == TRIAL:
             files = await asyncio.to_thread(state_of_files, self.folder)
+            await asyncio.to_thread(_mark_clock, current_file(path), True)
             await reread_saved(current_file(path), str(self.folder))
             record.taken = files
         session = await resume_session(self.service, current_file(path))
@@ -271,6 +298,7 @@ class Raising:
             pwd=str(pwd),
             watched=True,
             comes_back=False,
+            clock_rests=kind == TRIAL,
         )
         store = self.engine._session_stores[session.session_id]
         await mark_started(store, STUDIO, str(self.folder), kind)
@@ -545,6 +573,9 @@ class Raising:
         elif path:
             ended = stopped_mark(end_conversation=True)
             await asyncio.to_thread(mark_copies, [current_file(path)], ended)
+        if path:
+            # Whoever goes on with it from History has a session like any other.
+            await asyncio.to_thread(_mark_clock, current_file(path), False)
 
     async def _unload(self, path: str) -> None:
         creature = self.live(path)
@@ -594,6 +625,27 @@ class Raising:
 
 def _exists(path: str) -> bool:
     return current_file(path).exists()
+
+
+def _mark_clock(file: Path, rests: bool) -> None:
+    """Write into a session that is not loaded whether its clock rests, unless it says so."""
+    if not file.exists():
+        return
+    if bool(read_session_meta(file, keys=(CLOCK_RESTS,)).get(CLOCK_RESTS)) == rests:
+        return
+    store = SessionStore(file, writer_lock=True)
+    try:
+        store.meta[CLOCK_RESTS] = rests
+    finally:
+        store.close(update_status=False)
+
+
+def _written_times(folder: Path) -> dict[str, float]:
+    """The times in the files of a creature; none while they cannot be read."""
+    try:
+        return clock_times(load_agent_config(folder))
+    except KTError:
+        return {}
 
 
 def _facts(creature: Any, path: str) -> dict[str, Any]:

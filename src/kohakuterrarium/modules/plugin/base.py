@@ -480,6 +480,8 @@ class BasePlugin(UIOwnerMixin):
     inherit_fork_policy: bool = False
     # Whether the user is told of every call that went on because its check failed.
     guards_calls: bool = False
+    # Whether a call is refused then, and does not go on.
+    refuses_unchecked: bool = False
     # Whether it starts programs or runs code; None is unknown outside KohakuTerrarium.
     runs_code: bool | None = None
     # Whether a parent's default plugins give each sub-agent an instance of its own.
@@ -526,6 +528,10 @@ class BasePlugin(UIOwnerMixin):
                 )
         # Runtime option mutation is validated before derived state is refreshed.
         self.options: dict[str, Any] = {}
+        # Why a guard cannot check anything at all, set by whoever made it.
+        self.fault: Exception | None = None
+        # Keeps for the user that this guard failed, and gives the error that refuses.
+        self.report_failure: Callable[..., PluginBlockError] | None = None
 
     def fork_tool_policy(self) -> Callable[..., Any]:
         """Return a validation-only pre-tool hook for one sub-agent run.

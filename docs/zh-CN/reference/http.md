@@ -113,7 +113,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `POST /api/sessions/active/{session_id}/creatures/{creature_id}/rename` | 重命名生物：`{name}`。 |
 | `POST /api/sessions/active/{session_id}/creatures/{creature_id}/look` | 替生物换形象：`{look}`，KT 内置形象的 id，或 `GET /api/looks` 里的一个。没有这个形象时返回 400，并列出有哪些。 |
 | `POST /api/sessions/active/{session_id}/recipes` | 把一份配方加到运行中的会话：`{config_path}`。 |
-| `GET /api/sessions/restore-state` | 服务器重新启动后恢复了哪些会话，哪些没有成功。`rows` 中带有 `failed`（原因）的没能恢复；属于其他机器的还有 `node_id`、生物的 `names` 和 `again_at`。 |
+| `GET /api/sessions/restore-state` | 服务器重新启动后恢复了哪些会话，哪些没有成功。`rows` 中带有 `failed`（原因；`said` 是页面各语言的说法）的没能恢复，`title` 是会话的名字；属于其他机器的还有 `node_id`、生物的 `names` 和 `again_at`。 |
 | `POST /api/sessions/restore-state/retry`、`POST /api/sessions/restore-state/dismiss` | 再试一次其中一个，或不再列出它：`{path}`。 |
 
 会话的内容是 `{"session_id", "name", "生物", "频道", "created_at", "config_path", "pwd",
@@ -656,6 +656,8 @@ job 不存在时返回 404。
 ### `POST /api/sessions/{session_id}/creatures/{creature_id}/outage`
 
 结束生物对模型服务的等待。Body `{"stop": bool}`：`false`（默认）立刻再问一次，`true` 不再尝试。Response：`{"waited": bool}`，没有在等时为 `false`。等待期间，生物的 `turn` 带有 `"outage": {"service", "at", "try", "of", "who"}`：下次尝试的时间、第几次、总共几次（0：没有上限），以及在等的子代理，没有则为空字符串。`waits_since`（或 null）与 `waited_s` 说明轮次里有多少时间不是在工作。聊天 socket 以 `service_outage` frame 发送同样的内容，等待结束时为 `null`。
+
+服务收到请求 20 秒还没有开始回答，不算这种等待。聊天 socket 在列表有变时以 `service_silence` frame 发送 `"silence": [{"service", "waits_since", "how", "job"}]`，全部都有回答后为空列表；`session_info` 也带有它。`how` 是 `silent`、`works`（服务有送来动静）或 `thinks`；`job` 是提问的子代理的 job id，生物自己的请求则为空字符串。
 
 ## Gems
 

@@ -21,6 +21,7 @@ from kohakuterrarium.api.routes.persistence.resume.limits import (
 from kohakuterrarium.api.routes.persistence.resume.rest import wait_for_the_rest
 from kohakuterrarium.api.work_folders import WorkFolders
 from kohakuterrarium.errors import SessionNotResumableError
+from kohakuterrarium.session.own.resuming import is_unread, unread_folders
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.images import MissingResumeImagesError
 from kohakuterrarium.session.store.workspace_move import read_resume_workspace_meta
@@ -70,17 +71,21 @@ async def preflight_here(
     except WorkspaceResumeError as exc:
         raise _workspace_error(exc, 409) from exc
     if preflight is None:
-        saved_pwd = (await read_local_preflight(reader, path)).get("pwd")
-        return ask_for_legacy_folder(_legacy(saved_pwd, chosen.pwd), chosen)
+        meta = await read_local_preflight(reader, path)
+        unread = not chosen.pwd and await asyncio.to_thread(is_unread, path, meta)
+        found = _legacy(meta.get("pwd"), chosen.pwd, unread=unread)
+        return ask_for_legacy_folder(found, chosen)
     replacements = chosen.overrides
     if chosen.pwd is not None:
         replacements = {member.creature_id: chosen.pwd for member in preflight.members}
     if replacements or chosen.closed:
-        raw_manifest = (await read_local_preflight(reader, path)).get(MANIFEST_KEY)
+        meta = await read_local_preflight(reader, path)
+        unread = await asyncio.to_thread(unread_folders, path, meta)
+        raw_manifest = meta.get(MANIFEST_KEY)
         assert isinstance(raw_manifest, dict)
         manifest = parse_manifest(raw_manifest)
         if not replacements:
-            preflight = preflight_workspace_resume(manifest, chosen.closed)
+            preflight = preflight_workspace_resume(manifest, chosen.closed, unread)
             return {"legacy": False, **preflight_to_dict(preflight)}
         try:
             plan = plan_workspace_resume(
@@ -88,17 +93,20 @@ async def preflight_here(
                 replacements,
                 allow_valid_targets=chosen.pwd is not None,
                 closed_members=chosen.closed,
+                unread=unread,
             )
         except WorkspaceResumeError as exc:
             raise _workspace_error(exc, 422) from exc
-        preflight = preflight_workspace_resume(plan.manifest)
+        preflight = preflight_workspace_resume(plan.manifest, unread=unread)
     return {"legacy": False, **preflight_to_dict(preflight)}
 
 
-def _legacy(saved_pwd: str | None, chosen_pwd: str | None) -> dict[str, Any]:
+def _legacy(
+    saved_pwd: str | None, chosen_pwd: str | None, *, unread: bool = False
+) -> dict[str, Any]:
     """The preflight of a session saved without a manifest."""
     folder = chosen_pwd or saved_pwd
-    ready = bool(folder and Path(folder).is_dir())
+    ready = unread or bool(folder and Path(folder).is_dir())
     gap = {
         "gap_id": "legacy",
         "saved_pwd": saved_pwd,

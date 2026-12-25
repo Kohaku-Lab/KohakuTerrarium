@@ -52,6 +52,13 @@ async def work_in(service: Any, *, at: dict[str, str], folder: str) -> dict[str,
     return await raising.look()
 
 
+@node_op("raising.wake")
+async def wake(service: Any, *, at: dict[str, str], trigger: str) -> dict[str, Any]:
+    raising = Raising(service, **at)
+    await raising.wake(trigger)
+    return await raising.look()
+
+
 @node_op("raising.give")
 async def give(service: Any, *, at: dict[str, str], values: dict[str, str]) -> dict:
     raising = Raising(service, **at)
@@ -140,5 +147,6 @@ __all__ = [
     "restore",
     "say_to_both",
     "start_over",
+    "wake",
     "work_in",
 ]

@@ -52,6 +52,18 @@ const marked = (w) =>
     .findAll("[data-test^='raise-change-']")
     .map((one) => one.attributes("data-test").slice("raise-change-".length))
 
+describe("the times of a trial", () => {
+  it("wakes it by a press where they stand, in the column and in the open part", async () => {
+    const { w } = await open()
+    expect(w.find("[data-test='raise-wakes']").exists()).toBe(false)
+    await w.setProps({ wakes: [{ id: "schedule_builtin", at: 1766512646 }] })
+    await w.get("[data-test='raise-row-wakes'] [data-test^='raise-wake-']").trigger("click")
+    await w.setProps({ part: "wakes" })
+    await w.get("[data-test^='raise-wake-']").trigger("click")
+    expect(w.emitted("wake")).toEqual([["schedule_builtin"], ["schedule_builtin"]])
+  })
+})
+
 describe("what the keeper changed, beside the talk", () => {
   it("is marked, compared, and gone from the files and the marks once taken back", async () => {
     const { w } = await open()

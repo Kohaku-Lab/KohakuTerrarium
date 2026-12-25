@@ -21,6 +21,7 @@ from typing import Any
 from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.builtins.outputs.none import NoneOutput, leave_terminal
 from kohakuterrarium.core.agent import Agent
+from kohakuterrarium.core.agent.standing import standing_of
 from kohakuterrarium.core.agent.turn.startup_output import startup_work_running
 from kohakuterrarium.core.config.load import (
     AgentConfig,
@@ -48,6 +49,7 @@ from kohakuterrarium.packages.walk import package_snapshot
 from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.modules.output.router.turn import TurnObserver, utc_now
 from kohakuterrarium.session.history.inbound import RESTARTED
+from kohakuterrarium.session.own.resuming import sifted_config
 from kohakuterrarium.terrarium.child_model import names_own_model
 from kohakuterrarium.terrarium.config import CreatureConfig
 from kohakuterrarium.terrarium.channels.channels import restore_listen_triggers
@@ -978,6 +980,7 @@ class Creature:
                 {"text": note, "said": in_all_languages(note), "of_recipe": True}
                 for note in self.recipe_notes
             ],
+            "standing": standing_of(agent),
             "capabilities": creature_capabilities(agent),
             **({"guest": agent.presence()} if is_guest(agent) else {}),
             **selection_status(agent),
@@ -1204,6 +1207,7 @@ def _build_creature_from_config(
         raise TypeError(
             f"build_creature: unsupported config type {type(config).__name__!r}"
         )
+    agent_config, left_out = sifted_config(agent_config)
     agent_config = _with_terrarium_plugin_defaults(agent_config)
     if llm is None and fallback_llm and not names_own_model(agent_config):
         # Not picked for it: what its config writes about the model still counts.
@@ -1227,6 +1231,7 @@ def _build_creature_from_config(
         tools=tools,
         plugins=plugins,
     )
+    agent.left_out = left_out or agent.left_out
     if io == "hosted":
         leave_terminal(agent.output_router)
     # An input that fails to load falls back to the terminal.

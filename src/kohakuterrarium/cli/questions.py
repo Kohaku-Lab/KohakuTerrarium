@@ -9,7 +9,13 @@ from kohakuterrarium.builtins.prompt_line import prompt_line
 from kohakuterrarium.cli.words import say
 from kohakuterrarium.modules.output.base import BaseOutputModule
 from kohakuterrarium.modules.output.event import OutputEvent, UIReply
-from kohakuterrarium.modules.output.questions.model import SUBMIT, in_full
+from kohakuterrarium.modules.output.questions.model import (
+    NO,
+    SUBMIT,
+    YES,
+    how_to_answer,
+    in_full,
+)
 from kohakuterrarium.terrarium.events import EventFilter, EventKind
 from kohakuterrarium.utils.deferred import deferred
 
@@ -18,7 +24,7 @@ if TYPE_CHECKING:
     from kohakuterrarium.terrarium.engine.engine import Terrarium
 
 said_options = deferred("kohakuterrarium.builtins.ktui.questions:said_options")
-say_question = deferred("kohakuterrarium.builtins.ktui.words:say")
+say_question = deferred("kohakuterrarium.builtins.plain_words:say")
 said_prompt = deferred("kohakuterrarium.builtins.ktui.questions:said_prompt")
 
 _ASKS = ("confirm", "selection", "ask_text", "card")
@@ -29,8 +35,9 @@ class TypedAnswers:
     """Puts the questions of every creature of ``engine`` one after the other to the person
     who talks to ``focus``, whose terminal input it is.
 
-    What the ``focus`` puts with ``ask`` is not among them: its output shows it, and a
-    message answers it.
+    What the ``focus`` puts with ``ask`` is not among them: its output shows it and how
+    to answer. Typing just that answers the one card that is open; other words are a
+    message.
     """
 
     def __init__(self, engine: "Terrarium", focus: "Creature") -> None:
@@ -97,7 +104,7 @@ class TypedAnswers:
                 one.leave()
             return False
         if not self._waiting:
-            return False
+            return self._typed_for_card(line)
         question = self._waiting[0]
         answer = question.read(line)
         if answer is None:
@@ -107,6 +114,17 @@ class TypedAnswers:
         self._waiting.pop(0)
         question.reply(*answer)
         self._next()
+        return True
+
+    def _typed_for_card(self, line: str) -> bool:
+        """Answer the only open card of the ``focus`` with ``line``, if it says just that."""
+        router = self._focus.agent.output_router
+        cards = router.widgets.questions.open()
+        said = _said_to_card(cards[0].spec, line) if len(cards) == 1 else None
+        if said is None:
+            return False
+        action, values = said
+        router.submit_reply(UIReply(cards[0].id, action, values))
         return True
 
     def _next(self) -> None:
@@ -122,6 +140,19 @@ class TypedAnswers:
         prompt_line.leave()
         print(question.text(question.creature.name if named else ""))
         prompt_line.show("? ")
+
+
+def _said_to_card(spec: dict[str, Any], line: str) -> tuple[str, dict[str, Any]] | None:
+    """The action and values of an answer that is only yes, no or one of the options."""
+    said = line.strip().casefold().rstrip(".)!。！")
+    for option in spec.get("options") or ():
+        if said in (str(option["id"]), str(option["label"]).casefold()):
+            return SUBMIT, {"selected": str(option["id"])}
+    if said in ("no", say_question("no")):
+        return NO, {}
+    if spec.get("takes_yes") and said in ("yes", say_question("yes")):
+        return YES, {}
+    return None
 
 
 class _Question:
@@ -158,6 +189,8 @@ class _Question:
         if self._stays and self._options:
             several = "Type a number from 1 to {n}; Enter alone: {answer}"
             return say(several, n=len(self._options), answer=say("no answer"))
+        if self._stays and self._payload.get("takes_yes"):
+            return how_to_answer(self._payload, say_question)
         if self._event.type == "ask_text":
             return say(
                 "Type the answer; Enter alone: {answer}", answer=self._no_words()
@@ -175,11 +208,6 @@ class _Question:
     def _no_words(self) -> str:
         return str(self._payload.get("default") or "") or say("no answer")
 
-    def leave(self) -> None:
-        """Answer it for somebody who left: no."""
-        offered = [one.get("id") for one in self._options]
-        self.reply("deny" if "deny" in offered else "cancel")
-
     def _default(self) -> str | None:
         default = self._payload.get("default")
         return default if isinstance(default, str) else None
@@ -187,7 +215,8 @@ class _Question:
     def read(self, line: str) -> tuple[str, dict[str, Any]] | None:
         """The action and the values that ``line`` means; None when it means none."""
         if self._stays:
-            return (SUBMIT, {"text": line}) if line else ("cancel", {})
+            words = (SUBMIT, {"text": line}) if line else ("cancel", {})
+            return _said_to_card(self._payload, line) or words
         if self._event.type == "ask_text":
             text = line or str(self._payload.get("default") or "")
             return ("submit", {"text": text}) if text else ("cancel", {})
@@ -219,9 +248,10 @@ class _Question:
         return meant if meant in ids else None
 
     def leave(self) -> None:
-        """Nobody is left who answers: a question of ``ask`` stays open in the session."""
+        """Nobody is left who answers: that is no; one of ``ask`` stays open in the session."""
         if not self._stays:
-            self.reply("cancel")
+            offered = [one.get("id") for one in self._options]
+            self.reply("deny" if "deny" in offered else "cancel")
 
     def reply(self, action: str, values: dict[str, Any] | None = None) -> None:
         said = UIReply(event_id=self.id, action_id=action, values=values or {})

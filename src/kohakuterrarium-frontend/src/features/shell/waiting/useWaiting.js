@@ -6,10 +6,10 @@ import {
   askedId,
   driveKey,
   openCount,
-  shownWho,
   waiterKey,
   waitingItems,
 } from "@/features/shell/waiting/model"
+import { shownWho } from "@/features/shell/waiting/shownWho"
 import {
   askingTargets,
   followedScopes,

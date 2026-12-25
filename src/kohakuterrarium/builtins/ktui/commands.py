@@ -24,6 +24,7 @@ from kohakuterrarium.builtins.ktui.servers import (
     someone_works,
     stop_session,
 )
+from kohakuterrarium.builtins.ktui.standing import has_left_out
 from kohakuterrarium.builtins.ktui.stickers import send_sticker
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.modules.user_command.base import parse_slash_command
@@ -90,6 +91,10 @@ LOCAL_COMMANDS = [
         "desc": "agents outside KT (Claude Code, Codex, …): who is here; invite one, take one out",
     },
     {"name": "gems", "desc": "a creature that looks after your whole KT by itself"},
+    {
+        "name": "parts",
+        "desc": "what was left out of this session from elsewhere, and use it",
+    },
     {"name": "rename", "args": "<title>", "desc": "title this session"},
     {
         "name": "export",
@@ -138,11 +143,14 @@ def command_list(
     """The most used commands, then the rest of ktui's, then the creature's; ``also`` has the
     other names of each. ``/stop``, ``/give`` and ``/logout`` are ktui's only for a session in a server
     (``remote``), one of the creature's that is also called like one of ktui's is not listed
-    again, ``/focus`` is for more than one creature (not ``alone``), and ``/find`` for a
-    ``channel`` on screen."""
+    again, ``/focus`` is for more than one creature (not ``alone``), ``/find`` for a
+    ``channel`` on screen, and ``/parts`` for a session that something was left out of.
+    """
     left_out = {"focus"} if alone else set()
     if not channel:
         left_out.add("find")
+    if not has_left_out(entry.agent):
+        left_out.add("parts")
     if not remote:
         left_out |= {"stop", "give", "logout"}
     listed = [
@@ -314,6 +322,9 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
         case "older":
             await shell.messages.load_older(entry, everything=args.strip() == "all")
             return
+        case "parts":
+            await shell.standing.open()
+            return
         case "rename":
             await shell.sessions.rename(args)
             return
@@ -363,11 +374,13 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
     elif result is None:
         view.render("error", say("unknown command: /{name}", name=name))
     elif getattr(result, "error", None):
-        view.render("error", said_reason(str(result.error)))
+        if view.takes_answer(getattr(result, "answer_id", "")):
+            view.render("error", said_reason(str(result.error)))
     elif result.output and result.consumed:
         if name in ("branch", "br") and args.strip():
             shell.messages.branch_selected(entry)
-        view.render("markdown_notice", f"/{name}", str(result.output), False)
+        if view.takes_answer(getattr(result, "answer_id", "")):
+            view.render("markdown_notice", f"/{name}", str(result.output), False)
     elif result.output:
         shell.send(entry, str(result.output), typed=text)
     view.usage.model = model_id(entry.agent) or view.usage.model
