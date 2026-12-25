@@ -11,7 +11,7 @@ from typing import Any
 import kohakuterrarium.studio.persistence.viewer.diff as _diff
 from kohakuterrarium.session.errors import SessionViewClosedError
 from kohakuterrarium.session.history.records import history_detail
-from kohakuterrarium.session.machines import TEAM_KEY
+from kohakuterrarium.session.machines.holder import TEAM_KEY
 from kohakuterrarium.session.readonly.live import read_beside
 from kohakuterrarium.studio.node.sessions.open_store import require_open_store
 from kohakuterrarium.studio.persistence.history import (

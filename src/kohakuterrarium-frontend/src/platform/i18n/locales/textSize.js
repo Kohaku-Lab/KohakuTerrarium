@@ -68,7 +68,7 @@ export default {
     "textSize.larger": "크게",
     "textSize.usual": "기본 크기로",
     "textSize.keys": "Ctrl + 마우스 휠, 또는 Ctrl과 +, -, 0",
-    "textSize.places": "곳별 글자 크기",
+    "textSize.places": "위치별 글자 크기",
     "textSize.placesHint": "이 기기에만 적용됩니다. 읽는 곳 위쪽의 버튼으로도 바꿀 수 있습니다.",
     "textSize.place.chat": "채팅",
     "textSize.place.graphChat": "그래프 안의 채팅",
@@ -83,7 +83,7 @@ export default {
     "textSize.larger": "Größer",
     "textSize.usual": "Übliche Größe",
     "textSize.keys": "Strg + Mausrad oder Strg mit +, - und 0",
-    "textSize.places": "Textgröße jeder Stelle",
+    "textSize.places": "Textgröße je Bereich",
     "textSize.placesHint":
       "Auf diesem Gerät. Du kannst sie auch dort ändern, wo du liest, mit dem Knopf oben im Bereich.",
     "textSize.place.chat": "Chat",

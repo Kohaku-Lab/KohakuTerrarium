@@ -28,7 +28,7 @@ export default {
     "overlays.pet.title": "宠物",
     "overlays.pet.type": "宠物类型",
     "overlays.pet.show": "显示宠物",
-    "overlays.pet.hint": "同时只显示一个宠物。切换会替换当前宠物；关闭后，刷新或重启仍保持隐藏。",
+    "overlays.pet.hint": "同时只显示一只宠物，切换时会换掉当前的宠物。关闭后，重启仍保持隐藏。",
     "overlays.pet.unavailable": "请选择可用的宠物",
   },
   "zh-TW": {
@@ -43,8 +43,7 @@ export default {
     "overlays.pet.title": "寵物",
     "overlays.pet.type": "寵物類型",
     "overlays.pet.show": "顯示寵物",
-    "overlays.pet.hint":
-      "同時只顯示一個寵物。切換會替換目前的寵物；關閉後，重新整理或重啟仍保持隱藏。",
+    "overlays.pet.hint": "同時只顯示一隻寵物，切換時會換掉目前的寵物。關閉後，重新啟動仍保持隱藏。",
     "overlays.pet.unavailable": "請選擇可用的寵物",
   },
   ja: {

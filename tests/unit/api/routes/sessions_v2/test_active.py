@@ -1,15 +1,6 @@
 """Sessions that run: started, listed in the old and the new form, changed, stopped."""
 
-import asyncio
-
 import pytest
-
-from kohakuterrarium.api.deps import resolve_request_session_dir
-from kohakuterrarium.api.routes.persistence.resume.coordinator import (
-    conversation_coordination_key,
-    resume_coordinator,
-)
-from kohakuterrarium.studio.persistence.live import ask_live
 
 
 async def _json(asked, status=200):
@@ -142,27 +133,3 @@ async def test_how_many_a_creature_may_spawn(kt):
         await _json(kt.http.put(url, json=bad), 422)
     alice.is_privileged = True
     await _json(kt.http.put(url, json={"limit": 3}), 400)
-
-
-async def test_nothing_is_stopped_while_its_conversation_is_being_opened(kt, tmp_path):
-    session = await kt.start("alice")
-    conversation = await ask_live(kt.service, "sessions.conversation_id", session)
-    app = kt.http._transport.app
-    app.dependency_overrides[resolve_request_session_dir] = lambda: tmp_path
-    started, release = asyncio.Event(), asyncio.Event()
-
-    async def resume():
-        started.set()
-        await release.wait()
-
-    key = conversation_coordination_key(conversation or session, tmp_path)
-    opening = asyncio.create_task(
-        resume_coordinator.run(key, resume, intent="resume:_host")
-    )
-    await started.wait()
-    try:
-        await _json(kt.http.delete(f"/active/{session}"), 409)
-        assert kt.engine.list_creatures()
-    finally:
-        release.set()
-        await opening

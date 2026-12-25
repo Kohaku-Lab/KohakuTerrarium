@@ -1,5 +1,8 @@
 """``studio/chat/delivery.py``: every message arrives once and in order."""
 
+import json
+import time
+
 import pytest
 
 from kohakuterrarium.modules.chat_app.base import (
@@ -136,7 +139,7 @@ async def test_a_refusal_is_shown_and_goes_away(dm, chat):
     }
     dm.door.say("two", source="2")
     await _all_sent(dm)
-    assert _bot(chat) == ["Ruby: one", "Ruby: two"]
+    assert _bot(chat) == ["Ruby: one\n\ntwo"]
     assert dm.door.problem_of(place) is None
 
 
@@ -166,3 +169,66 @@ async def test_only_one_part_of_a_long_text_rings(dm, chat):
     dm.door.say("\n\n".join(["p " * 60] * 3), source="1")
     await _all_sent(dm)
     assert [m.quiet for m in chat.sent.values()] == [True, True, False]
+
+
+CLOSED = {"key": "window", "values": {"app": "Fake"}}
+
+
+async def test_what_waited_goes_out_together(dm, chat):
+    """An app may take only a few messages once somebody has written again."""
+    chat.troubles = [NotNow("Only after you wrote.", **CLOSED)] * 4
+    dm.door.say("one", source="1")
+    place = dm.door.record.places[0]
+    outcome = await dm.door.outcome(place)
+    assert "waits in KT" in outcome and "Only after you wrote." in outcome
+    dm.door.say("two", source="2")
+    dm.door.say("", source="3", files=[__file__])
+    dm.door.say("three", source="4")
+    await until(lambda: not chat.troubles or len(chat.troubles) < 3)
+    why = {"text": "Only after you wrote.", **CLOSED}
+    shown = dm.door.show()[0]["places"][0]
+    assert (shown["problem"], shown["waits"]) == (None, {"count": 4, "why": why})
+    chat.troubles = []
+    chat.opens("dm")
+    await _all_sent(dm)
+    assert _bot(chat) == ["Ruby: one\n\ntwo", "Ruby: ", "Ruby: three"]
+    assert dm.door.show()[0]["places"][0]["waits"] is None
+    assert await dm.door.outcome(place) == ""
+
+
+async def test_what_waited_outlives_kt_and_says_when_it_was_written(dm, chat):
+    chat.troubles = [NotNow()]
+    dm.door.say("old news", source="1")
+    await dm.door.outcome(dm.door.record.places[0])
+    await dm.leave()
+    outbox = dm.folder / "outbox.jsonl"
+    rows = [json.loads(line) for line in outbox.read_text("utf-8").splitlines()]
+    rows[-1]["at"] -= 7200
+    outbox.write_text("".join(json.dumps(row) + "\n" for row in rows), "utf-8")
+    await dm.enter()
+    dm.door.say("fresh", source="2")
+    await _all_sent(dm)
+    written = time.strftime("%m-%d %H:%M", time.localtime(rows[-1]["at"]))
+    assert _bot(chat) == [f"Ruby: [{written}] old news\n\nfresh"]
+
+
+async def test_one_of_several_is_refused_alone(dm, chat):
+    chat.troubles = [NotNow()]
+    dm.door.say("one", source="1")
+    place = dm.door.record.places[0]
+    await dm.door.outcome(place)
+    chat.troubles = [MessageRefused("no"), None, MessageRefused("never")]
+    dm.door.say("two", source="2")
+    assert await dm.door.outcome(place) == "dm did not take it: never"
+    await _all_sent(dm)
+    assert _bot(chat)[0] == "Ruby: one" and "two" not in str(_bot(chat))
+
+
+async def test_the_last_words_from_there_go_along(dm, chat):
+    """For an app in which an answer has to name what it answers."""
+    asked = dm.write("dm", "ann", "and?")
+    await until(lambda: len(dm.listener.heard) == 2)
+    dm.door.say("yes", source="1")
+    await _all_sent(dm)
+    sent = chat.sent[chat.messages["dm"][-1].id]
+    assert sent.last == asked.id and abs(sent.last_at - time.time()) < 60

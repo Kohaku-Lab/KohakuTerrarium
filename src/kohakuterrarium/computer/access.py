@@ -23,8 +23,11 @@ class ComputerAccess(Protocol):
         """The ids of the places chosen for this creature."""
         ...
 
-    def session(self, place: str = "") -> "ComputerSession":
+    def session(self, place: str = "", programs: Any = None) -> "ComputerSession":
         """The session in ``place``, the first chosen one when empty.
+
+        ``programs`` is the ``subprocess_runner`` of the call, whose rules hold for the
+        programs there; without one it is that of the creature.
 
         Raises a ``ComputerError`` when the creature may not work there.
         """

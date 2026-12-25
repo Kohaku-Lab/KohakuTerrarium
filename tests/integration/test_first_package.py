@@ -101,6 +101,7 @@ async def test_the_tutorial_works_as_it_is_written(package, language):
     assert manifest_notes(package) == []
     report = validate.creature(CLERK, llm_binding=ScriptedLLM(["ok"]))
     assert "reserve" in report.tools and not report.warnings
+    assert "order_limit" in report.plugins and "sandbox" not in report.plugins
 
     results, notes, _ = await _reserve(3, 2)
     assert "At most 2" in results[0] and "Reserved 2 x fern." in results[1]
@@ -316,6 +317,24 @@ def test_the_check_names_every_fault_with_its_line(package, monkeypatch, capsys)
         _change(package, name, wrong, right)
     monkeypatch.chdir(package)
     assert _named_lines(kt("validate"), package) == []
+
+
+def test_a_tool_that_is_gone_is_told_to_who_lists_it(package, tmp_path):
+    """Not to who inherits it from the package of somebody else."""
+    _change(package, CONFIG, "\ntools:\n", "\ntools:\n  - show_card\n")
+    heir = tmp_path / "heir"
+    heir.mkdir()
+    own = f"name: heir\nbase_config: '{CLERK}'\n"
+
+    def warnings(creature: str | Path) -> str:
+        model = ScriptedLLM(["ok"])
+        return " ".join(validate.creature(creature, llm_binding=model).warnings)
+
+    (heir / "config.yaml").write_text(own, "utf-8")
+    assert "show_card" in warnings(CLERK)
+    assert "show_card" not in warnings(heir)
+    (heir / "config.yaml").write_text(own + "tools: [show_card]\n", "utf-8")
+    assert "show_card" in warnings(heir)
 
 
 @pytest.mark.parametrize("wrong", UNUSABLE)

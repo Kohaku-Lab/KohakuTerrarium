@@ -45,6 +45,8 @@ Hook 抛出异常，或返回的类型和表格所列不同，就算失败：结
 
 没有预设配置的客户端可能只提供模型名称。对于外部生物，即使外部运行器尚未确认切换，此属性也会反映 KT 当前的选择。若运行器拒绝切换，再次读取时会得到还原后的选择。
 
+`context.room` 是同一个模型的上下文。少于 100,000 个 Token 时 `room.small` 为真，`room.tokens` 是大小（不知道时为 0），`room.of(limit)` 是你自己的上限按比例缩小后的值。会在提示里加入很多内容的插件应该照着它做。
+
 ---
 
 ## 插件可以向生物要什么
@@ -123,6 +125,7 @@ Hook 抛出异常，或返回的类型和表格所列不同，就算失败：结
 | Hook | 签名 | 触发时机 | 返回语义 |
 |---|---|---|---|
 | `contribute_tools` | `def contribute_tools() -> list[BaseTool]` | 每个插件实例一次：构建 Agent 时，或插件被加入、启用或加载时。 | 插件启用期间工具保持注册，停用或取消注册时移除。名称已被使用时抛出 `PluginToolConflictError`。 |
+| `contribute_subagents` | `def contribute_subagents(folders: list[Path]) -> list[SubAgentConfig]` | 构建 Agent 时、工作文件夹改变时，以及每次问模型之前（这时在线程里）。 | 只要有返回而且插件启用，这些子代理就存在。`folders` 是项目的文件夹，仓库根目录在最前、工作文件夹在最后；`project_subagents: false` 时是空的。名称相同时，配置里和 `.kt/subagents` 的子代理优先；Agent 没有的工具会略过。 |
 
 ---
 
@@ -159,6 +162,8 @@ false）、`success` 与 `error`。被取消的调用不会通知。有外部新
 
 运行时会在每次子代理的工具调用时，于子代理自己的参数转换之后，依父代理当下启用且适用的插件检查。检查可以是同步或异步。改动参数、改写返回值与未预期的异常都会阻断该次调用：继承来的检查只负责授权，不负责转换。异步批准还在等待时，如果适用的父代理策略或其选项改变，该次调用会以要求重试的错误被阻断，不会依过时的批准运行。父代理的预算计算、上下文 hook 与生命周期 hook 不会继承。
 
+负责检查的插件可以设 `guards_calls = True`，`sandbox` 与 `permgate` 都设了：生物自己的调用在 `pre_tool_execute` 抛出 `PluginBlockError` 以外的异常时会继续，而每一次这样的调用，用户都会读到它没有经过检查。子代理的调用这时会被拒绝。
+
 内置的 `sandbox` 与 `permgate` 采用这个机制。`permgate` 遵守父代理当下的策略，“这个会话都允许”对整个会话有效：父代理、子代理，以及同一张图里的其他生物。
 
 `copied_to_subagents = False`（默认 `True`）让父代理 `default_plugins` 里的插件不在每个子代理中再建一份。`permgate` 设了它，因为只有父代理有可以提问的输出。
@@ -176,7 +181,7 @@ false）、`success` 与 `error`。被取消的调用不会通知。有外部新
 | Hook | 签名 | 触发时机 |
 |---|---|---|
 | `on_agent_start` | `async on_agent_start() -> None` | `agent.start()` 完成。 |
-| `on_agent_stop` | `async on_agent_stop() -> None` | `agent.stop()` 开始；后台子代理已经结束。 |
+| `on_agent_stop` | `async on_agent_stop() -> None` | `agent.stop()` 已经结束正在进行的回合（它的 `on_turn_end` 在此之前）和后台子代理。接着是 `on_unload`。 |
 | `on_event` | `async on_event(event: TriggerEvent) -> None` | 任何事件被注入控制器。 |
 | `on_turn_end` | `async on_turn_end(event: TriggerEvent, interrupted: bool) -> None` | `event` 开始的轮次已结束，在发送 `processing_end` 之前。用户提前中断时 `interrupted` 为 true。 |
 | `on_interrupt` | `async on_interrupt() -> None` | 用户中断 Agent。 |

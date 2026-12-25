@@ -12,6 +12,7 @@ from kohakuterrarium.mcp.client import (
     MCPClientManager,
     MCPServerConfig,
 )
+from kohakuterrarium.mcp.connect.guard import ServerGuard
 from kohakuterrarium.mcp.listing import (
     MAX_SERVER_INSTRUCTIONS_CHARS,
     MAX_SERVER_NAME_CHARS,
@@ -76,6 +77,13 @@ def make_mcp_manager(agent: Any) -> None:
     with under(limits_of(agent)):
         agent._mcp_manager = MCPClientManager()
     agent._mcp_manager.folder = lambda: _working_folder(agent)
+    agent._mcp_manager.guard = lambda: ServerGuard(_services(agent))
+
+
+def _services(agent: Any) -> dict[str, Any]:
+    """What the plugins of ``agent`` offer now, also before they are loaded."""
+    plugins = getattr(agent, "plugins", None)
+    return plugins.collect_runtime_services(None) if plugins is not None else {}
 
 
 def _working_folder(agent: Any) -> Path | None:

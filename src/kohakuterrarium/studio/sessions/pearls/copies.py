@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.laboratory.delivery.shelf import host_line
-from kohakuterrarium.session.machines import HOST_NODE
+from kohakuterrarium.session.machines.holder import HOST_NODE
 from kohakuterrarium.session.pearls.deletion import (
     follow_deletion,
     record_hidden,

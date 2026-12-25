@@ -28,9 +28,10 @@ export function timeUnderDay(value, now = new Date()) {
 
 /**
  * Rows under Today, Yesterday and Earlier, in their order: `[{ id, title, rows }]`; all under
- * one heading when they are sorted by how well they fit a search.
+ * one heading when they are sorted by how well they fit a search. With
+ * `pinnedFirst` the pinned ones that `rows` begins with stand under their own.
  */
-export function daySections(rows, sort, t, now = new Date()) {
+export function daySections(rows, sort, t, now = new Date(), pinnedFirst = false) {
   if (sort === "relevance") {
     const best = rows.map((row) => ({ row, when: whenLabel(row.lastActive, t, now) }))
     return best.length ? [{ id: "best", title: t("history.bestMatch"), rows: best }] : []
@@ -41,7 +42,14 @@ export function daySections(rows, sort, t, now = new Date()) {
     earlier: "history.earlier",
   }
   const found = new Map()
-  for (const row of rows) {
+  const rest = rows.findIndex((row) => !row.pinned)
+  const pinned = !pinnedFirst ? 0 : rest < 0 ? rows.length : rest
+  if (pinned) {
+    const first = rows.slice(0, pinned)
+    const under = first.map((row) => ({ row, when: whenLabel(momentOf(row, sort), t, now) }))
+    found.set("pinned", { id: "pinned", title: t("marks.pinned"), rows: under })
+  }
+  for (const row of rows.slice(pinned)) {
     const days = daysAgo(momentOf(row, sort), now)
     const id = days === 0 ? "today" : days === 1 ? "yesterday" : "earlier"
     if (!found.has(id)) found.set(id, { id, title: t(names[id]), rows: [] })

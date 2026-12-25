@@ -21,4 +21,7 @@ class Listening:
         self.note(window)
         if self._api.listens(window) or window not in self._last:
             return True
-        return self._api.let_listen(window, self._last[window])
+        # a program may hand the keys on to a part of its own choice
+        return self._api.let_listen(window, self._last[window]) or bool(
+            self._api.listens(window)
+        )

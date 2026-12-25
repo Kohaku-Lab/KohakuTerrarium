@@ -8,6 +8,7 @@ from kohakuterrarium.errors import ConflictError, InvalidRequestError, NotFoundE
 from kohakuterrarium.studio.editors.utils_paths import free_name, sanitize_name
 from kohakuterrarium.studio.editors.workspace.fs import LocalWorkspace
 from kohakuterrarium.studio.editors.yaml.creature import save_creature_file
+from kohakuterrarium.studio.manage.afar.rows import live_exchanges
 from kohakuterrarium.studio.persistence.known_as import title_in
 from kohakuterrarium.studio.persistence.viewer.export import build_export
 from kohakuterrarium.studio.raising.record import studio_folder
@@ -118,7 +119,8 @@ async def creature_from(
     """Make a creature of the workspace from one that runs.
 
     It descends from the config that one was started with, and has what was changed
-    in the session on top. ``conversation`` is a file with what was said.
+    in the session on top. ``conversation`` is a file with what was said, "" when that
+    is nothing.
     """
     store, manifest = _session(service, session_id)
     item = next((c for c in manifest.creatures if c.creature_id == creature_id), None)
@@ -152,6 +154,8 @@ async def creature_from(
         return name
 
     name = await asyncio.to_thread(write)
+    if not live_exchanges(service.engine.get_creature(creature_id), 1, 1):
+        return {"name": name, "conversation": ""}
     said = studio_folder(default_session_dir(service.engine)) / "conversations"
     file = said / f"{name}.md"
     _type, text = await store.run(build_export, store, session_id, "md", item.name)

@@ -7,7 +7,7 @@
       </button>
     </div>
 
-    <button v-if="graph" type="button" class="kt-v2-canvas kt-v2-line block w-[calc(100%-1.75rem)] h-[132px] mx-3.5 mt-3 border rounded-xl px-2 active:bg-warm-200/60 dark:active:bg-warm-800" :aria-label="vt('tab.graph')" data-test="inside-graph" @click="ctx.setTab('graph')"><LabMiniGraph :session="graph" :width="330" /></button>
+    <button v-if="graph" type="button" class="kt-v2-canvas kt-v2-line block w-[calc(100%-1.75rem)] h-[132px] mx-3.5 mt-3 border rounded-xl px-2 active:bg-warm-200/60 dark:active:bg-warm-800" aria-hidden="true" tabindex="-1" data-test="inside-graph" @click="ctx.setTab('graph')"><LabMiniGraph :session="graph" :width="330" /></button>
 
     <div :class="HEAD">
       <h3 :class="CAP">{{ t("touch.session.creatures") }} {{ pending ? ctx.instance.value.creature_count : creatures.length }}</h3>
@@ -15,7 +15,7 @@
     </div>
     <p v-if="pending" class="px-4 py-3 text-[15px] text-warm-600 dark:text-warm-400" role="status" data-test="inside-loading">{{ t("touch.session.loading") }}</p>
     <div v-for="row in creatures" :key="row.key" class="kt-v2-line flex items-center border-b" :class="row.active ? 'bg-iolite/8' : ''">
-      <button type="button" :class="ROW" :aria-current="row.active ? 'true' : undefined" :data-test="`inside-creature-${row.name}`" @click="show(row)">
+      <button type="button" :class="ROW" :aria-current="row.active ? 'true' : undefined" :aria-label="heardAs(row)" :data-test="`inside-creature-${row.name}`" @click="show(row)">
         <span class="w-5 shrink-0 flex justify-center">
           <span v-if="row.waits" class="i-carbon-warning-alt text-amber" />
           <CreatureMark v-else :state="creatureState(row.status, row.busy)" />
@@ -38,7 +38,7 @@
       <button type="button" :class="ADD" :aria-label="`${t('touch.session.add')}: ${t('touch.session.channels')}`" data-test="inside-add-channel" @click="ctx.openAdd('channel')"><span class="i-carbon-add" />{{ t("touch.session.add") }}</button>
     </div>
     <div v-for="row in channels" :key="row.key" class="kt-v2-line flex border-b" :class="row.active ? 'bg-iolite/8' : ''">
-      <button type="button" :class="ROW" :aria-current="row.active ? 'true' : undefined" :data-test="`inside-channel-${row.name}`" @click="show(row)">
+      <button type="button" :class="ROW" :aria-current="row.active ? 'true' : undefined" :aria-label="heardAs(row)" :data-test="`inside-channel-${row.name}`" @click="show(row)">
         <span class="w-5 shrink-0 text-center font-semibold text-aquamarine-shadow dark:text-aquamarine-light">#</span>
         <span class="flex-1 min-w-0">
           <span class="block truncate text-[15.5px] leading-[21px] text-warm-800 dark:text-warm-100">{{ row.name }}</span>
@@ -71,6 +71,7 @@
 import { computed, onBeforeUnmount, onMounted } from "vue"
 
 import AppSheet from "@/design/sheet/AppSheet.vue"
+import { rowWords } from "@/design/stateWords"
 import CreatureMark from "@/design/CreatureMark.vue"
 import GuestMark from "@/design/GuestMark.vue"
 import TextSizeSteps from "@/design/textSize/TextSizeSteps.vue"
@@ -156,6 +157,7 @@ function doing(row) {
   return [job?.name || t(row.busy ? "touch.session.busy" : "touch.session.idle"), row.detail].filter(Boolean).join(" · ")
 }
 
+const heardAs = (row) => rowWords({ ...row, beside: row.kind === "channel" ? row.detail : doing(row) }, { unread: row.unread, t })
 function show(row) {
   chat.openTab(row.key)
   ctx.setTab("chat")

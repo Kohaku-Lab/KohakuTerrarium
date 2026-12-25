@@ -1,4 +1,5 @@
-//! System notifications with buttons: the click comes back to the page as an event.
+//! System notifications that can be clicked and taken away: the click, on a button or on the
+//! notification itself, comes back to the page as an event.
 
 use serde_json::Value;
 use tauri::AppHandle;
@@ -11,7 +12,7 @@ pub const ACTION_EVENT: &str = "kt:desktop-notification-action";
 const MAX_ACTIONS: usize = 3;
 const MAX_LABEL: usize = 40;
 const MAX_ID: usize = 100;
-const MAX_TOKEN: usize = 100;
+const MAX_TOKEN: usize = 64;
 
 /// One button of a notification.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -58,35 +59,24 @@ pub fn choice_script(token: &str, id: Option<&str>) -> String {
 }
 
 #[cfg(windows)]
-fn show(app: &AppHandle, title: &str, body: &str, actions: &[Action], token: &str) -> bool {
-    use tauri::Manager;
-    use tauri_winrt_notification::Toast;
-
-    let handle = app.clone();
-    let reply = token.to_string();
-    let mut toast = Toast::new(&app.config().identifier)
-        .title(title)
-        .text1(body)
-        .on_activated(move |pressed| {
-            crate::window::focus(&handle);
-            if let Some(main) = handle.get_webview_window("main") {
-                let _ = main.eval(choice_script(&reply, pressed.as_deref()));
-            }
-            Ok(())
-        });
-    for action in actions {
-        toast = toast.add_button(&action.label, &action.id);
-    }
-    toast.show().is_ok()
-}
+mod toast;
 
 #[cfg(not(windows))]
-fn show(_app: &AppHandle, _title: &str, _body: &str, _actions: &[Action], _token: &str) -> bool {
-    false
+mod toast {
+    use super::{Action, AppHandle};
+
+    pub fn show(_: &AppHandle, _: &str, _: &str, _: &[Action], _: &str) -> bool {
+        false
+    }
+
+    pub fn hide(_: &AppHandle, _: &str) -> bool {
+        false
+    }
 }
 
-/// Show `[title, body, [{ id, label }], token]`; the pressed button comes back as a page event
-/// carrying `token`. `false` when the system has no notification buttons or the arguments are bad.
+/// Show `[title, body, [{ id, label }], token]`; a click, also on none of the buttons, comes back
+/// as a page event carrying `token`. `false` when the system tells of no clicks or the arguments
+/// are bad.
 #[tauri::command]
 pub fn show_action_notification(app: AppHandle, args: Args) -> bool {
     let (Some(title), Some(body), Some(token)) = (
@@ -101,10 +91,16 @@ pub fn show_action_notification(app: AppHandle, args: Args) -> bool {
         .and_then(|values| values.get(2))
         .map(actions_of)
         .unwrap_or_default();
-    if actions.is_empty() || token.is_empty() || token.chars().count() > MAX_TOKEN {
+    if token.is_empty() || token.chars().count() > MAX_TOKEN {
         return false;
     }
-    show(&app, title, body, &actions, token)
+    toast::show(&app, title, body, &actions, token)
+}
+
+/// Take the notification `[token]` away, from the screen and from the list of the system.
+#[tauri::command]
+pub fn hide_action_notification(app: AppHandle, args: Args) -> bool {
+    string_arg(&args, 0).is_some_and(|token| toast::hide(&app, token))
 }
 
 #[cfg(test)]

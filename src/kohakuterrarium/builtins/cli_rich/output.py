@@ -420,7 +420,8 @@ class RichCLIOutput(BaseOutputModule):
                 error_text = said_subagent_error(error_text)
             else:
                 error_text = said_service_error(error_text, job_id.rsplit("_", 1)[0])
-            self.app.on_tool_error(job_id=job_id, error=error_text)
+            output = metadata.get("output_preview") or metadata.get("output") or ""
+            self.app.on_tool_error(job_id=job_id, error=error_text, output=str(output))
             return
 
         if activity_type == "token_usage":

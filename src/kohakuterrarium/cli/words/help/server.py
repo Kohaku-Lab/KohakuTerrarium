@@ -32,7 +32,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "Start it whenever you log in (off by default)": (
         "登入電腦時自動啟動（預設關閉）",
         "登录电脑时自动启动（默认关闭）",
-        "ログインのたびに開始（既定はオフ）",
+        "ログインのたびに起動（既定はオフ）",
         "로그인할 때마다 시작(기본값: 끔)",
         "Bei jeder Anmeldung am Computer starten (Standard: aus)",
     ),
@@ -40,8 +40,8 @@ WORDS: dict[str, tuple[str, ...]] = {
         "用手機使用這台電腦的 KT（掃 QR code 配對）",
         "用手机使用这台电脑的 KT（扫二维码配对）",
         "このコンピューターの KT をスマートフォンから使う（QR コードでペアリング）",
-        "휴대폰에서 이 컴퓨터의 KT 사용(QR 코드로 연결)",
-        "Das KT dieses Computers vom Handy nutzen (mit QR-Code verbinden)",
+        "휴대폰에서 이 컴퓨터의 KT 사용(QR 코드로 페어링)",
+        "Das KT dieses Computers vom Handy nutzen (mit QR-Code koppeln)",
     ),
     "Show its log": (
         "顯示它的日誌",
@@ -54,21 +54,21 @@ WORDS: dict[str, tuple[str, ...]] = {
         "standalone（預設），或 lab-host：可以接上其他機器",
         "standalone（默认），或 lab-host：可以接上其他机器",
         "standalone（既定）、または lab-host：ほかのマシンが参加できる",
-        "standalone(기본값) 또는 lab-host: 다른 머신이 참여할 수 있음",
+        "standalone(기본값) 또는 lab-host: 다른 컴퓨터가 참여할 수 있음",
         "standalone (Standard) oder lab-host: andere Maschinen können dazukommen",
     ),
     "lab-host: the address and port machines connect to (default 127.0.0.1:8100)": (
         "lab-host：機器連線的位址和連接埠（預設 127.0.0.1:8100）",
         "lab-host：机器连接的地址和端口（默认 127.0.0.1:8100）",
-        "lab-host：マシンがつなぐアドレスとポート（既定 127.0.0.1:8100）",
-        "lab-host: 머신이 연결할 주소와 포트(기본값 127.0.0.1:8100)",
+        "lab-host：マシンが接続するアドレスとポート（既定 127.0.0.1:8100）",
+        "lab-host: 다른 컴퓨터가 연결할 주소와 포트(기본값 127.0.0.1:8100)",
         "lab-host: Adresse und Port für die Maschinen (Standard 127.0.0.1:8100)",
     ),
     "lab-host: the token machines need (default: one the host makes and shows)": (
-        "lab-host：機器需要的 權杖（預設：主機自己產生並顯示）",
-        "lab-host：机器需要的 令牌（默认：主机自己生成并显示）",
+        "lab-host：機器需要的權杖（預設：主機自己產生並顯示）",
+        "lab-host：机器需要的令牌（默认：主机自己生成并显示）",
         "lab-host：マシンに必要なトークン（既定：ホストが作って表示）",
-        "lab-host: 머신에 필요한 토큰(기본값: 호스트가 만들어 표시)",
+        "lab-host: 다른 컴퓨터에 필요한 토큰(기본값: 호스트가 만들어 표시)",
         "lab-host: das Token für die Maschinen (Standard: eins, das der Host erzeugt und zeigt)",
     ),
     "The folder for keys, logins, settings and sessions (KT_CONFIG_DIR; default ~/.kohakuterrarium)": (
@@ -104,7 +104,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "在这个终端运行，不放到后台（Ctrl+C 停止）",
         "バックグラウンドではなくこのターミナルで動かす（Ctrl+C で停止）",
         "백그라운드가 아니라 이 터미널에서 실행(Ctrl+C로 중지)",
-        "In diesem Terminal laufen statt im Hintergrund (Strg+C beendet)",
+        "In diesem Terminal laufen statt im Hintergrund (Ctrl+C beendet)",
     ),
     "Seconds it may take to save its sessions before it is ended (default 30)": (
         "最多給它幾秒儲存工作階段，之後直接結束（預設 30）",
@@ -130,14 +130,14 @@ WORDS: dict[str, tuple[str, ...]] = {
     "Show the address and the paired devices": (
         "顯示位址和已配對的裝置",
         "显示地址和已配对的设备",
-        "アドレスとペアリング済みの端末を表示",
-        "주소와 연결된 기기 표시",
-        "Die Adresse und die verbundenen Geräte zeigen",
+        "アドレスとペアリング済みのデバイスを表示",
+        "주소와 페어링한 기기 표시",
+        "Die Adresse und die gekoppelten Geräte zeigen",
     ),
     "Close it; no other device gets in": (
         "關閉；其他裝置都連不進來",
         "关闭；其他设备都连不进来",
-        "閉じる。ほかの端末からは入れなくなります",
+        "閉じる。ほかのデバイスからは入れなくなります",
         "닫기. 다른 기기는 들어올 수 없습니다",
         "Schließen; kein anderes Gerät kommt mehr hinein",
     ),
@@ -153,7 +153,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "让另一个网站的页面用代码使用这个 KT",
         "別のサイトのページからこの KT をコードで使えるようにする",
         "다른 사이트의 페이지가 코드로 이 KT를 쓰게 하기",
-        "Einer Seite einer anderen Website dieses KT mit einem Code erlauben",
+        "Einer anderen Website mit einem Code erlauben, dieses KT zu nutzen",
     ),
     "Let your own tunnel or proxy reach KT without a login": (
         "讓你自己的通道或反向代理不用登入就能連到 KT",
@@ -172,9 +172,9 @@ WORDS: dict[str, tuple[str, ...]] = {
     "Remove a paired device": (
         "移除已配對的裝置",
         "移除已配对的设备",
-        "ペアリング済みの端末を削除",
-        "연결된 기기 제거",
-        "Ein verbundenes Gerät entfernen",
+        "ペアリング済みのデバイスを削除",
+        "페어링한 기기 제거",
+        "Ein gekoppeltes Gerät entfernen",
     ),
     "its address, for example https://kt.example.com: adds a link and QR code": (
         "它的網址，例如 https://kt.example.com：會多一個連結和 QR code",
@@ -184,8 +184,8 @@ WORDS: dict[str, tuple[str, ...]] = {
         "ihre Adresse, zum Beispiel https://kt.example.com: ergänzt Link und QR-Code",
     ),
     "its id, as shown by status": (
-        "它的代號，status 會顯示",
-        "它的代号，status 会显示",
+        "它的 ID，status 會顯示",
+        "它的 ID，status 会显示",
         "その ID（status に表示されます）",
         "그 ID(status에 표시됨)",
         "seine Kennung, wie status sie zeigt",
@@ -193,11 +193,11 @@ WORDS: dict[str, tuple[str, ...]] = {
     "Start the lab-host in foreground. This is the single backend the frontend talks to; workers connect to it via `kt client` / `kt lab-client`.  For daemon-style start/stop/status, use `kt serve start/stop/status --mode lab-host` directly.": (
         "在前景啟動主機。網頁只和它說話，其他機器用 `kt client` / `kt lab-client` 連上它。要在背景執行，用 `kt serve start --mode lab-host`。",
         "在前台启动主机。网页只和它说话，其他机器用 `kt client` / `kt lab-client` 连上它。要在后台运行，用 `kt serve start --mode lab-host`。",
-        "ホストを前面で起動します。Web ページはこれとだけ話し、ほかのマシンは `kt client` / `kt lab-client` でつながります。バックグラウンドで動かすには `kt serve start --mode lab-host` を使います。",
-        "호스트를 포그라운드에서 시작합니다. 웹 페이지는 이것과만 통신하고, 다른 머신은 `kt client` / `kt lab-client`로 연결합니다. 백그라운드로 실행하려면 `kt serve start --mode lab-host`를 쓰세요.",
+        "ホストをフォアグラウンドで起動します。ウェブページはこれとだけ話し、ほかのマシンは `kt client` / `kt lab-client` でつながります。バックグラウンドで動かすには `kt serve start --mode lab-host` を使います。",
+        "호스트를 포그라운드에서 시작합니다. 웹 페이지는 이것과만 통신하고, 워커는 `kt client` / `kt lab-client`로 연결합니다. 백그라운드로 실행하려면 `kt serve start --mode lab-host`를 쓰세요.",
         "Den Host im Vordergrund starten. Die Webseite spricht nur mit ihm, andere Maschinen verbinden sich mit `kt client` / `kt lab-client`. Im Hintergrund läuft er mit `kt serve start --mode lab-host`.",
     ),
-    "Connect to a lab-host as a worker. Hosts creatures the controller schedules onto this node. Outbound-only — does NOT expose ports.": (
+    "Connect to a lab-host as a worker and run the creatures it sends here. Only connects outward; opens no ports.": (
         "以工作機器的身分連到主機，執行主機交給它的生物。只往外連線，不開放任何連接埠。",
         "以工作机器的身份连到主机，运行主机交给它的生物。只往外连接，不开放任何端口。",
         "ワーカーとしてホストに接続し、ホストが任せたクリーチャーを動かします。外向きの接続だけで、ポートは開きません。",
@@ -207,7 +207,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "--client: a worker that starts when you log in. Linux with sudo: install, uninstall, or inspect systemd units of the whole computer for the lab host, lab clients, or the all-in-one setup.": (
         "--client：登入時就啟動的工作機器。Linux 加上 sudo：安裝、移除或查看整台電腦的 systemd 服務（主機、工作機器或全部一起）。",
         "--client：登录时就启动的工作机器。Linux 加上 sudo：安装、移除或查看整台电脑的 systemd 服务（主机、工作机器或全部一起）。",
-        "--client: ログイン時に始まるワーカー。Linux で sudo を使うと、コンピューター全体の systemd ユニット（ホスト、ワーカー、一体型）を入れる、外す、確認することができます。",
+        "--client：ログイン時に始まるワーカー。Linux で sudo を使うと、コンピューター全体の systemd ユニット（ホスト、ワーカー、一体型）のインストール、削除、確認ができます。",
         "--client: 로그인할 때 시작하는 워커. Linux에서 sudo로: 컴퓨터 전체의 systemd 유닛(호스트, 워커, 일체형)을 설치, 제거, 확인합니다.",
         "--client: ein Worker, der beim Anmelden startet. Linux mit sudo: systemd-Units des ganzen Computers für Host, Worker oder alles in einem installieren, entfernen oder ansehen.",
     ),

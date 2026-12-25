@@ -61,8 +61,9 @@ def test_its_tools_know_no_clock_and_change_nothing_of_a_gems():
     ours = {spec["name"]: spec for spec in tools()}
     theirs = {spec["name"]: spec for spec in Manage.tools()}
     assert set(ours) == set(theirs)
-    assert "wake" not in ours["kt_work"]["parameters"]["properties"]
-    assert "wake" in theirs["kt_work"]["parameters"]["properties"]
+    for word in ("wake", "figure"):
+        assert word not in ours["kt_work"]["parameters"]["properties"]
+        assert word in theirs["kt_work"]["parameters"]["properties"]
     # `info` is a tool inside KT; here the table of actions comes along.
     assert "info(" not in str(ours)
     assert "remove_creature" in str(ours["kt_change"]["parameters"]["properties"])

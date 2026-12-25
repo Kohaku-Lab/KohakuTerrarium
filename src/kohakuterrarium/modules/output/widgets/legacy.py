@@ -257,6 +257,7 @@ class LegacyWidgetsMixin:
             action_id=reply.action_id,
             values=reply.values,
             by=reply.user,
+            input_id=reply.input_id,
         )
         self.closed_interactions[reply.event_id] = reply
         if question is not None:
@@ -327,6 +328,7 @@ class LegacyWidgetsMixin:
         action_id: str | None = None,
         values: dict[str, Any] | None = None,
         by: str | None = None,
+        input_id: str = "",
     ) -> None:
         """Tell every output, once and synchronously, that an interaction is over.
 
@@ -337,8 +339,9 @@ class LegacyWidgetsMixin:
 
         Outputs with ``on_widget_close`` get a ``widget_close`` event; the
         others get ``on_supersede(event_id)``. The ``widget_close`` payload
-        carries the chosen action, the values given with it and, as ``by``,
-        who answered in the user's place.
+        carries the chosen action, the values given with it, as ``by`` who
+        answered in the user's place and as ``input_id`` the message that was
+        taken for the answer.
         """
         if event_id in self.closed_interactions:
             return
@@ -357,6 +360,8 @@ class LegacyWidgetsMixin:
             payload["values"] = dict(values)
         if by:
             payload["by"] = by
+        if input_id:
+            payload["input_id"] = input_id
         widget = OutputEvent(
             type="widget_close", id=event_id, update_target=event_id, payload=payload
         )

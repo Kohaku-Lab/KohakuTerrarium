@@ -6,11 +6,17 @@ from collections.abc import Sequence
 from typing import Any
 
 from kohakuterrarium.session.pearls.words import closest, passage
-from kohakuterrarium.studio.persistence.session_index.said.table import SaidHit
+from kohakuterrarium.session.search.query import searched_words, typing_expressions
+from kohakuterrarium.studio.persistence.session_index.said.table import (
+    SaidHit,
+    SaidTable,
+)
 
 # What a list shows of a session, and how much of a longer text.
 _CALLED = ("title", "summary", "terrarium_name", "config_path", "pwd", "name")
 _LINE = 200
+# For so many sessions a list of a terminal shows the place.
+_PLACES = 100
 
 
 def place_of(
@@ -37,10 +43,26 @@ def place_of(
     }
 
 
+def places_with(table: SaidTable, query: str, among: Sequence[str]) -> dict[str, str]:
+    """The files of ``among`` that have each word of ``query``, with the part that has most.
+
+    After the first ones that part is "": a list shows it for so many only.
+    """
+    found = [table.hits(word) for word in typing_expressions(query)]
+    words, parts = searched_words(query), {}
+    for name in among if found else ():
+        if not all(name in one for one in found):
+            continue
+        hits = [SaidHit(table, one[name][1], True) for one in found]
+        part = place_of({}, hits, words)["text"] if len(parts) < _PLACES else ""
+        parts[name] = part
+    return parts
+
+
 def _shown(row: dict[str, Any]) -> str:
     said = [str(row.get(key) or "")[:_LINE] for key in ("preview", "last_user")]
     called = [str(row.get(key) or "") for key in _CALLED]
     return "\n".join([*said, *called, *(row.get("agents") or [])]).casefold()
 
 
-__all__ = ["place_of"]
+__all__ = ["place_of", "places_with"]

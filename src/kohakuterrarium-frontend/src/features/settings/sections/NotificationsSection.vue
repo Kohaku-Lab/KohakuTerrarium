@@ -7,10 +7,11 @@
           <el-switch v-else-if="permissionMode === 'switch'" data-system-notifications :model-value="attentionPrefs.state.systemNotifications" @change="setAttentionPreference('systemNotifications', $event)" />
         </SettingsRow>
         <template v-if="notificationsAvailable">
-          <SettingsRow v-for="item in notificationAttentionSettings" :key="item.key" class="!pl-8" :data-attention-setting="item.key" :title="t(item.label)" :hint="item.hint && t(item.hint)" inline>
+          <SettingsRow v-for="item in notificationAttentionSettings" :key="item.key" class="!pl-8" :data-attention-setting="item.key" :title="t(item.label)" inline>
             <el-switch :model-value="attentionPrefs.state[item.key]" @change="setAttentionPreference(item.key, $event)" />
           </SettingsRow>
         </template>
+        <PushRows :allow="grantNotificationPermission" />
         <SettingsRow v-if="desktopSurface" data-place="window-attention" data-attention-setting="desktopAttention" :title="t('settings.prefs.desktopAttention')" :hint="t('settings.prefs.desktopAttentionHint')" inline>
           <el-switch :model-value="attentionPrefs.state.desktopAttention" @change="setAttentionPreference('desktopAttention', $event)" />
         </SettingsRow>
@@ -47,10 +48,12 @@
 import { computed } from "vue"
 
 import SectionShell from "@/features/session/settings/SectionShell.vue"
+import PushRows from "@/features/settings/sections/PushRows.vue"
 import SettingsFold from "@/features/settings/layout/SettingsFold.vue"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
 import KButton from "@/design/ActionButton.vue"
+import { push, switchPushOff } from "@/features/attention/push/push"
 import { requestAttentionAudioUnlock } from "@/features/attention/store/useAttentionEffects"
 import { useNotificationAccess } from "@/features/attention/store/useNotificationAccess"
 import { useAttentionPrefs } from "@/features/attention/store/attentionPrefs"
@@ -70,7 +73,7 @@ const inAppAttentionSettings = [
 const notificationAttentionSettings = [
   { key: "notifyWaiting", label: "settings.prefs.notifyWaiting" },
   { key: "notifyCompletion", label: "settings.prefs.notifyCompletion" },
-  { key: "notificationPreview", label: "settings.prefs.notificationPreview", hint: "settings.prefs.notificationPreviewHint" },
+  { key: "notificationPreview", label: "settings.prefs.notificationPreview" },
 ]
 const soundAttentionSettings = [
   { key: "soundWaiting", label: "settings.prefs.soundWaiting" },
@@ -90,6 +93,7 @@ const permissionTone = computed(() => ({ denied: "error", unsupported: "error", 
 function setAttentionPreference(key, value) {
   attentionPrefs.set(key, value)
   if (key === "attentionSound" && value) requestAttentionAudioUnlock()
+  if (key === "systemNotifications" && !value && push.on) switchPushOff()
 }
 
 function setInAppIndicators(value) {

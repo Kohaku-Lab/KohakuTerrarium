@@ -3,6 +3,7 @@
 import { shallowRef } from "vue"
 
 import { quoteLines } from "@/features/canvas/pointing/fileReference"
+import { ownAction } from "@/features/editor/editorLife"
 
 const SETTLES_MS = 120
 
@@ -76,7 +77,7 @@ export function useLineMark({ onMark = () => {}, onAsk, label }) {
     editor.addContentWidget(widget)
     editor.onDidChangeCursorSelection(({ selection }) => read(selection))
     if (!onAsk) return
-    editor.addAction({
+    ownAction(editor, {
       id: "kt.askAbout",
       label,
       keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyI],

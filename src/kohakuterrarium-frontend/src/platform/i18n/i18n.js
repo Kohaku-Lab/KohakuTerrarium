@@ -1,7 +1,7 @@
 import { computed } from "vue"
 
 import { useLocaleStore } from "@/platform/i18n/locale"
-import { loadLaterTexts, messages, textsComplete } from "@/platform/i18n/locales"
+import { hasText, loadAllTexts, messages, textsComplete } from "@/platform/i18n/locales"
 
 /** `text` with `{name}` replaced by the value of that name. */
 export function interpolate(text, params = {}) {
@@ -12,7 +12,7 @@ function resolveMessage(locale, key) {
   const table = messages[locale] || messages.en
   const message = table[key]
   // Reading whether they are complete draws the text again once they are.
-  if (message == null && !textsComplete()) loadLaterTexts().catch(() => {})
+  if (message == null && !textsComplete()) loadAllTexts().catch(() => {})
   return message ?? messages.en[key]
 }
 
@@ -24,13 +24,15 @@ export function translate(locale, key, params = {}) {
 }
 
 /** The words of `key` a user may type, in `locale` and in English; "" for a key without a text. */
-export const wordsOf = (locale, key) =>
-  [...new Set([locale, "en"])].flatMap((one) => messages[one]?.[key] ?? []).join(" ")
+export function wordsOf(locale, key) {
+  if (!textsComplete()) loadAllTexts().catch(() => {})
+  return [...new Set([locale, "en"])].flatMap((one) => messages[one]?.[key] ?? []).join(" ")
+}
 
 /** The text of a "clear the way" 409 `code`, or null for one without a text. */
 export function conflictCodeText(locale, code) {
   const key = `chat.conflict.${code}`
-  return key in messages.en ? translate(locale, key) : null
+  return hasText(key) ? translate(locale, key) : null
 }
 
 export function translateStatusValue(locale, value, fallback = value) {
@@ -77,7 +79,8 @@ export function useI18n() {
       translateStarterText(localeStore.locale, kind, id, field, fallback),
     driveRegistrationDescription: (kind, fallback = "") =>
       translateDriveRegistrationDescription(localeStore.locale, kind, fallback),
-    slashDescription: (entry) =>
+    /** The description of `entry`, in the language of the page where it has one. */
+    describe: (entry) =>
       translateDescription(localeStore.locale, entry?.description_i18n, entry?.description || ""),
     localeStore,
   }

@@ -15,8 +15,8 @@ concerns stay at the top level.
 | `conversation/`       | `conversation` (`Conversation`: message list, truncation, system prompt), `elide`, `old_pictures`, `sanitize`, `snapshot`, `branch`, `continuation`, `media`, `source`, `locator`, `settled_identity`, `settled_refresh`, `context_snapshot`, `pinned` |
 | `compact/`            | `manager` (`CompactManager`: when a compaction begins, and the one that runs), `round` (one from start to end), `window`, `splice`, `writing`; see `compact/README.md` |
 | `config/`             | `load` (`load_agent_config` / `build_agent_config`), `types` (`AgentConfig`, …), `merge`, `serde`, `resolve` |
-| `jobs/`               | `executor` (background tool runner), `job` (`JobStore`, `JobState`), `label`, `backgroundify` (`BackgroundifyHandle`: direct→background promotion) |
-| `tools/`              | `dispatch` (pre-dispatch policy), `output` (normalization), `gate`, `native_validation`, `provider_tools`, `execution_context` |
+| `jobs/`               | `executor` (background tool runner), `job` (`JobStore`, `JobState`), `ending` (how a call ended, for everybody who hears of it), `label`, `backgroundify` (`BackgroundifyHandle`: direct→background promotion) |
+| `tools/`              | `settle` (arguments as the tool takes them), `dispatch` (pre-dispatch policy), `results` (what the model and the plugins hear of ended calls), `output` (normalization), `gate`, `native_validation`, `provider_tools`, `execution_context`; see `tools/README.md` |
 | `given/`              | `part` (what a model gets of a file), `files` (pictures and files kept with the session), `reader` (`GivenFiles`: puts them into a request), `unseen` (pictures for a model that sees none) |
 | `known_files/`        | `record` (`KnownFiles`: files a conversation named, also after compaction), `reading` (paths in text), `handover` (the line about files below a task or message) |
 | `ways.py`             | By which way a message came, told to the creature when it changes                                        |

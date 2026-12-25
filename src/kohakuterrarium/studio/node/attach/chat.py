@@ -28,6 +28,7 @@ from kohakuterrarium.studio.node.attach.input_ops import (
     _process_input,
     _resolve_target,
     addressed_name,
+    answers_before,
 )
 from kohakuterrarium.studio.node.attach.widget_frames import (
     WIDGET_CLIENT_FRAMES,
@@ -35,7 +36,7 @@ from kohakuterrarium.studio.node.attach.widget_frames import (
     handle_widget_frame,
 )
 from kohakuterrarium.studio.node.find import find_addressed
-from kohakuterrarium.studio.node.sessions.reloading import reloaded
+from kohakuterrarium.studio.node.sessions.changing.reloading import reloaded
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.creature.kept_inputs import (
     KeptInput,
@@ -387,27 +388,25 @@ class ChatConnection:
         kind = data.get("type")
         if kind == "input":
             self._handle_input(data)
-        elif kind == "ui_reply":
-            _handle_ui_reply(
-                data, self._engine, self._creature, self._session_id, self._sink
-            )
-        elif kind in WIDGET_CLIENT_FRAMES:
-            outputs = {id(agent): module for agent, module in self._siblings.values()}
-            _handle_widget_frame(
-                data,
-                kind,
-                self._engine,
-                self._creature,
-                self._session_id,
-                {id(self._agent): self._output, **outputs},
-                self._sink,
-            )
+        elif kind == "ui_reply" or kind in WIDGET_CLIENT_FRAMES:
+            self._handle_answer(data, self._sink)
         elif kind in ("input_edit", "input_cancel"):
             _handle_pending_op(
                 data, kind, self._engine, self._creature, self._session_id, self._sink
             )
         elif kind == "input_send":
             self._send_unsent(data)
+
+    def _handle_answer(self, data: dict[str, Any], sink: FrameSink) -> None:
+        """Act on an answer to a question or on what a widget says."""
+        place = self._engine, self._creature, self._session_id
+        kind = data["type"]
+        if kind == "ui_reply":
+            _handle_ui_reply(data, *place, sink)
+            return
+        outputs = {id(agent): module for agent, module in self._siblings.values()}
+        outputs[id(self._agent)] = self._output
+        _handle_widget_frame(data, kind, *place, outputs, sink)
 
     def _refuse(self, source: str, text: str, **fields: Any) -> None:
         self._sink.put_nowait(
@@ -430,6 +429,8 @@ class ChatConnection:
             self._confirm(sent_as)
             return
         with _taken.taking(key):
+            for answer in answers_before(data):
+                self._handle_answer(answer, NoClient())
             if not self._take_input(data):
                 self._confirm(sent_as)
 

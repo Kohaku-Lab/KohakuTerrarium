@@ -26,7 +26,7 @@ async def send_sticker(shell: Any, words: str) -> None:
     if words:
         one = stickers.fitting(words)
         if one is None:
-            shell.app.notify(say("no sticker fits these words"), "info")
+            shell.app.notify(say("no sticker matches these words"), "info")
             return
         shell.send(entry, one.token(language))
         return

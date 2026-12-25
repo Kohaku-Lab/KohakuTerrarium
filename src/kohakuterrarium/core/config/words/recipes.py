@@ -32,8 +32,8 @@ WORDS: dict[str, tuple[str, ...]] = {
     "`parent` leads in a circle: {names}": (
         "`parent` 繞成了一圈：{names}",
         "`parent` 绕成了一圈：{names}",
-        "`parent` が循環しています: {names}",
-        "`parent`가 서로 돌고 돕니다: {names}",
+        "`parent` が循環しています：{names}",
+        "`parent`가 순환합니다: {names}",
         "`parent` läuft im Kreis: {names}",
     ),
     "The output of '{name}' is wired to '{target}', and no creature of the team has that name": (
@@ -67,13 +67,13 @@ WORDS: dict[str, tuple[str, ...]] = {
     "Terrarium recipe contains duplicate logical creature name(s): {names}. Logical creature names must be unique within one recipe.": (
         "這份配方裡有好幾隻生物同名：{names}。同一份配方裡，每隻生物的名稱都要不同。",
         "这份配方里有好几只生物同名：{names}。同一份配方里，每只生物的名称都要不同。",
-        "このレシピには同じ名前のクリーチャーが複数あります: {names}。一つのレシピの中では、名前はすべて違っていなければなりません。",
+        "このレシピには同じ名前のクリーチャーが複数あります：{names}。一つのレシピの中では、名前はすべて違っていなければなりません。",
         "이 레시피에 이름이 같은 크리처가 여럿 있습니다: {names}. 한 레시피 안에서는 이름이 모두 달라야 합니다.",
         "Mehrere Kreaturen des Rezepts heißen gleich: {names}. In einem Rezept braucht jede ihren eigenen Namen.",
     ),
     "Terrarium recipe cannot declare both a root section and a regular creature named 'root'": (
-        "這份配方有 `root:`，就不能再有一個名叫 'root' 的生物",
-        "这份配方有 `root:`，就不能再有一个名叫 'root' 的生物",
+        "這份配方有 `root:`，就不能再有一隻名叫 'root' 的生物",
+        "这份配方有 `root:`，就不能再有一只名叫 'root' 的生物",
         "このレシピには `root:` があるので、'root' という名前のクリーチャーはほかに置けません",
         "이 레시피에는 `root:`가 있으므로 이름이 'root'인 크리처를 따로 둘 수 없습니다",
         "Das Rezept hat `root:`, also darf keine andere Kreatur 'root' heißen",
@@ -81,7 +81,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "Terrarium recipe contains duplicate creature name alias(es): {names}. Display and configured names must be unique within one graph.": (
         "團隊裡有好幾隻生物用到同一個名稱：{names}。每隻生物的名稱都要不同。",
         "团队里有好几只生物用到同一个名称：{names}。每只生物的名称都要不同。",
-        "チームの複数のクリーチャーが同じ名前を使っています: {names}。名前はすべて違っていなければなりません。",
+        "チームの複数のクリーチャーが同じ名前を使っています：{names}。名前はすべて違っていなければなりません。",
         "팀의 여러 크리처가 같은 이름을 씁니다: {names}. 이름은 모두 달라야 합니다.",
         "Mehrere Kreaturen des Teams haben denselben Namen: {names}. Jede braucht ihren eigenen.",
     ),

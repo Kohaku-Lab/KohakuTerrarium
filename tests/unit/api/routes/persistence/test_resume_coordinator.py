@@ -244,3 +244,20 @@ async def test_finished_operation_is_forgotten_after_the_retention_window():
     # A window already over, whatever the clock's resolution.
     coordinator.RETAIN_SECONDS = -1.0
     assert coordinator.find(flight.operation) is None
+
+
+@pytest.mark.asyncio
+async def test_an_end_does_not_wait_for_a_resume_but_a_resume_for_the_end():
+    coordinator = ResumeCoordinator()
+    release = asyncio.Event()
+
+    async def hangs():
+        await release.wait()
+
+    coordinator.start("session-a", hangs, intent="resume")
+    ending = coordinator.start("session-a", hangs, intent="end", ends=True)
+    assert coordinator.start("session-a", hangs, intent="end", ends=True) is ending
+    with pytest.raises(RuntimeError, match="conflicting resume request"):
+        coordinator.start("session-a", hangs, intent="resume")
+    release.set()
+    await ending.task

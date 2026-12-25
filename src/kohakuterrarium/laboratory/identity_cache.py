@@ -108,6 +108,10 @@ class IdentityCache:
         body = await self._request("get_compact_model", {})
         return str(body.get("model") or "")
 
+    async def get_session_summary(self) -> dict[str, Any]:
+        """How the host has sessions summarized now."""
+        return await self._request("get_session_summary", {})
+
     async def get_default_model(self) -> str:
         """The host's default model now, ``""`` without one."""
         body = await self._request("get_default_model", {})

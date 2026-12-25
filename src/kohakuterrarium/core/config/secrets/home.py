@@ -6,9 +6,11 @@ name ends with a seal of what the secret is for: elsewhere it brings nothing bac
 """
 
 import hashlib
+import json
+import re
 import secrets
 import threading
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -34,14 +36,17 @@ pack_agent_config = deferred("kohakuterrarium.core.config.serde:pack_agent_confi
 _stored_keys = deferred("kohakuterrarium.llm.profiles.api_keys:stored_keys")
 _stored_key = deferred("kohakuterrarium.llm.profiles.api_keys:stored_key")
 _save_api_key = deferred("kohakuterrarium.llm.profiles.api_keys:save_api_key")
+_keys_stamp = deferred("kohakuterrarium.llm.profiles.api_keys:keys_stamp")
 
 # How the key store calls the secrets of sessions.
 KEPT = "session-key:"
+_NAMES = re.compile(re.escape(KEPT) + r"[0-9a-f]+\.[0-9a-f]+")
 _REMEMBERED = 4096
 
 _lock = threading.Lock()
-# What was decided for a secret of a config, so that each save decides the same.
-_decided: dict[tuple[str, str, str, str], str | None] = {}
+# What was decided for a secret of a config, so that each save decides the same: its
+# name, and how the key store was when it had it.
+_decided: dict[tuple[str, str, str, str], tuple[str | None, Any]] = {}
 
 
 def _seal(config: Any, place: Place) -> str:
@@ -68,6 +73,15 @@ def _kept_as(text: str, seal: str) -> str | None:
     return name
 
 
+def _keep_known(name: str, text: str) -> None:
+    """Store a secret again that somebody took out of the key store meanwhile."""
+    try:
+        if not _stored_key(name):
+            _save_api_key(name, text)
+    except Exception as exc:
+        logger.warning("secret of a session not kept again", error=str(exc))
+
+
 def hidden_config(config: Any, *, file_wins: bool = False) -> Any:
     """A packed creature config with its secrets kept elsewhere.
 
@@ -84,7 +98,12 @@ def hidden_config(config: Any, *, file_wins: bool = False) -> Any:
         seal = _seal(config, place)
         known = (str(config_path()), source, seal, text)
         if known in _decided:
-            return _decided[known]
+            name, seen = _decided[known]
+            if name is None or seen == (now := _keys_stamp()):
+                return name
+            _decided[known] = name, now
+            _keep_known(name, text)
+            return name
         if not read:
             read.append(file_config(source))
         written = at_place(read[0], place)
@@ -94,7 +113,7 @@ def hidden_config(config: Any, *, file_wins: bool = False) -> Any:
             name = _kept_as(text, seal)
         if len(_decided) >= _REMEMBERED:
             _decided.clear()
-        _decided[known] = name
+        _decided[known] = name, _keys_stamp()
         return name
 
     return _hidden(config, keep)
@@ -185,6 +204,32 @@ def _kept_secret(name: str, seal: str) -> str | None:
     return (_stored_key(name) or None) if _is_sealed(name, seal) else None
 
 
+def kept_names() -> set[str]:
+    """The names of all secrets of sessions in the key store."""
+    return {name for name in _stored_keys() if name.startswith(KEPT)}
+
+
+def named_in(rows: Any) -> frozenset[str]:
+    """The names of secrets in the marks of saved ``rows``."""
+    return frozenset(_NAMES.findall(json.dumps(rows, default=str)))
+
+
+def drop_kept(names: Collection[str]) -> dict[str, str]:
+    """Take secrets of sessions out of the key store; returns them."""
+    with _lock:
+        dropped = {name: _stored_key(name) for name in names}
+        for name in dropped:
+            _save_api_key(name, "")
+    return dropped
+
+
+def keep_again(name: str, text: str) -> None:
+    """Put a secret back that :func:`drop_kept` took."""
+    with _lock:
+        if text and not _stored_key(name):
+            _save_api_key(name, text)
+
+
 def name_of(marked: str) -> str:
     """The name in a mark, empty when it has none."""
     return (read_mark(marked) or ("", None))[1] or ""
@@ -192,10 +237,14 @@ def name_of(marked: str) -> str:
 
 __all__ = [
     "KEPT",
+    "drop_kept",
     "file_config",
     "filled_config",
     "filled_options",
     "hidden_config",
     "hidden_options",
+    "keep_again",
+    "kept_names",
     "name_of",
+    "named_in",
 ]

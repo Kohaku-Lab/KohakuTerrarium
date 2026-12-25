@@ -18,18 +18,18 @@ export default {
     "connect.install": "Install {program} on the computer KT runs on.",
     "connect.install.open": "How to install it",
     "connect.signIn": "Sign in: run this in a terminal on that computer.",
-    "connect.look": "Then look again.",
+    "connect.look": "Then check again.",
     "connect.send":
       "KT asks for the models, then sends one short request. It saves only what answered.",
-    "connect.models": "Pick the model to begin with. Every session can take another one.",
+    "connect.models": "Pick the model to begin with. Each session can use another one.",
     "connect.problem":
-      "Not yet: the text says why, and the first button is the likeliest way out. Nothing was saved.",
+      "Not yet: the text says why, and the first button usually solves it. Nothing was saved.",
     "connect.done": "A model answered and is connected. Go on below.",
     "connect.done.program":
       "{program} is connected. In a session, the name of the model below the message field opens its models.",
     "connect.codex.way": "This uses your ChatGPT subscription. No key is needed.",
     "connect.codex.page":
-      "Open the page, sign in to ChatGPT and agree. If a code stands here, enter it there. KT then goes on by itself.",
+      "Open the page, sign in to ChatGPT and agree. If a code is shown here, enter it there. KT then continues by itself.",
     "connect.program.way":
       "KT works with your own {program} and its subscription. It never sees that login.",
     "connect.program.install":
@@ -39,7 +39,7 @@ export default {
     "connect.program.again":
       "Now choose it. KT installs its package and asks {program} whether you are signed in.",
     "connect.openrouter.way":
-      "One key of OpenRouter opens the models of many companies. You pay for what you use.",
+      "One OpenRouter key gives you the models of many companies. You pay for what you use.",
     "connect.openrouter.page":
       "Sign in there, create a key and copy it at once: it is shown only this one time. Most models need some credit on the account.",
     "connect.openrouter.key": "Paste the key here. It begins with sk-or-.",
@@ -79,7 +79,7 @@ export default {
     "connect.codex.way": "這會使用你的 ChatGPT 訂閱，不需要金鑰。",
     "connect.codex.page":
       "打開頁面，登入 ChatGPT 並同意。如果這裡顯示代碼，就在那個頁面輸入。之後 KT 會自己繼續。",
-    "connect.program.way": "KT 會使用你自己的 {program} 和它的訂閱，但看不到那個登入。",
+    "connect.program.way": "KT 會使用你自己的 {program} 和它的訂閱，但看不到你的登入資料。",
     "connect.program.install": "執行 KT 的電腦上要有 {program}。這個頁面說明怎麼安裝。",
     "connect.program.command": "複製這行指令，在那台電腦的終端機執行並登入。",
     "connect.program.look": "登入好了嗎？讓 KT 再找一次。",
@@ -120,7 +120,7 @@ export default {
     "connect.codex.way": "这会使用你的 ChatGPT 订阅，不需要密钥。",
     "connect.codex.page":
       "打开页面，登录 ChatGPT 并同意。如果这里显示代码，就在那个页面输入。之后 KT 会自己继续。",
-    "connect.program.way": "KT 会使用你自己的 {program} 和它的订阅，但看不到那个登录。",
+    "connect.program.way": "KT 会使用你自己的 {program} 和它的订阅，但看不到你的登录信息。",
     "connect.program.install": "运行 KT 的电脑上要有 {program}。这个页面说明怎么安装。",
     "connect.program.command": "复制这行命令，在那台电脑的终端运行并登录。",
     "connect.program.look": "登录好了吗？让 KT 再找一次。",
@@ -149,17 +149,17 @@ export default {
     "connect.have.openrouter": "OpenRouter、または 1 つのキーで多くのモデルを使いたい",
     "connect.have.own": "別のプロバイダー、または自分のサーバー",
     "connect.key.optional": "キーが不要なサーバーなら空のままにします。",
-    "connect.key.where": "キーがまだない場合は、ここで作れます:",
+    "connect.key.where": "キーがまだない場合は、ここで作れます：",
     "connect.install": "KT が動いているコンピューターに {program} をインストールします。",
     "connect.install.open": "インストール方法を見る",
-    "connect.signIn": "ログイン: そのコンピューターのターミナルで実行します。",
+    "connect.signIn": "ログイン：そのコンピューターのターミナルで実行します。",
     "connect.look": "そのあと、もう一度探します。",
     "connect.send":
       "KT がモデルを問い合わせ、短いリクエストを 1 回送ります。応答があったものだけを保存します。",
     "connect.models": "最初に使うモデルを選びます。セッションごとに変えられます。",
     "connect.problem":
-      "まだつながっていません。理由は文章にあり、たいていは最初のボタンで解決します。まだ何も保存していません。",
-    "connect.done": "モデルが応答し、接続できました。下から続けてください。",
+      "まだ接続できていません。表示された理由を確認してください。たいていは最初のボタンで解決します。何も保存していません。",
+    "connect.done": "モデルが応答し、接続できました。続きは下にあります。",
     "connect.done.program":
       "{program} に接続しました。セッションでは、入力欄の下のモデル名からモデルを選べます。",
     "connect.codex.way": "ChatGPT のサブスクリプションを使います。キーは要りません。",
@@ -205,11 +205,12 @@ export default {
     "connect.install": "KT가 실행되는 컴퓨터에 {program} 프로그램을 설치합니다.",
     "connect.install.open": "설치 방법 보기",
     "connect.signIn": "로그인: 그 컴퓨터의 터미널에서 실행하세요.",
-    "connect.look": "그런 다음 다시 찾습니다.",
-    "connect.send": "KT가 모델 목록을 묻고 짧은 요청을 하나 보냅니다. 답한 것만 저장합니다.",
+    "connect.look": "그런 다음 다시 찾아보세요.",
+    "connect.send":
+      "KT가 모델 목록을 요청한 뒤 짧은 요청을 하나 보냅니다. 응답한 모델만 저장합니다.",
     "connect.models": "처음 쓸 모델을 고르세요. 세션마다 바꿀 수 있습니다.",
     "connect.problem":
-      "아직 안 됐습니다. 글에 이유가 있고, 대개 첫 번째 버튼으로 해결됩니다. 아무것도 저장되지 않았습니다.",
+      "아직 연결되지 않았습니다. 안내 문구에 이유가 나와 있으며, 대개 첫 번째 버튼으로 해결됩니다. 아무것도 저장되지 않았습니다.",
     "connect.done": "모델이 답했고 연결되었습니다. 아래에서 계속하세요.",
     "connect.done.program":
       "{program} 연결이 끝났습니다. 세션에서 입력란 아래의 모델 이름을 누르면 모델을 고를 수 있습니다.",
@@ -221,11 +222,11 @@ export default {
     "connect.program.install":
       "KT가 실행되는 컴퓨터에 {program} 프로그램이 있어야 합니다. 이 페이지에 설치 방법이 있습니다.",
     "connect.program.command": "이것을 복사해 그 컴퓨터의 터미널에서 실행하고 로그인하세요.",
-    "connect.program.look": "로그인했나요? KT가 다시 찾게 하세요.",
+    "connect.program.look": "로그인했나요? 그러면 KT에서 다시 찾아보세요.",
     "connect.program.again":
       "이제 선택하세요. KT가 패키지를 설치하고 로그인했는지 {program}에 물어봅니다.",
     "connect.openrouter.way":
-      "OpenRouter 키 하나로 여러 회사의 모델을 쓸 수 있습니다. 쓴 만큼 냅니다.",
+      "OpenRouter 키 하나로 여러 회사의 모델을 쓸 수 있습니다. 사용한 만큼 비용을 냅니다.",
     "connect.openrouter.page":
       "로그인해 키를 만들고 바로 복사하세요. 키는 이번 한 번만 표시됩니다. 대부분의 모델은 계정에 잔액이 있어야 합니다.",
     "connect.openrouter.key": "여기에 키를 붙여넣으세요. sk-or-로 시작합니다.",
@@ -260,7 +261,7 @@ export default {
       "KT fragt nach den Modellen und schickt dann eine kurze Anfrage. Gespeichert wird nur, was geantwortet hat.",
     "connect.models": "Wähle das Modell für den Anfang. Jede Sitzung kann ein anderes nehmen.",
     "connect.problem":
-      "Noch nicht: Der Text sagt, warum, und meistens hilft die erste Schaltfläche. Gespeichert wurde nichts.",
+      "Noch nicht: Der Text sagt, warum, und meistens hilft der erste Knopf. Gespeichert wurde nichts.",
     "connect.done": "Ein Modell hat geantwortet und ist verbunden. Unten geht es weiter.",
     "connect.done.program":
       "{program} ist verbunden. In einer Sitzung öffnet der Modellname unter dem Eingabefeld die Modelle.",

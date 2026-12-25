@@ -1,5 +1,6 @@
 """The keys in the configs of a team, while its session is saved, given away and opened."""
 
+import asyncio
 import json
 import os
 import shutil
@@ -8,16 +9,25 @@ from pathlib import Path
 import pytest
 from kohakuvault import KVault
 
+from kohakuterrarium.core.config.secrets.home import kept_names
 from kohakuterrarium.core.config.types import AgentConfig, ToolConfigItem
+from kohakuterrarium.errors import ConflictError
+from kohakuterrarium.llm.profiles.api_keys import stored_key
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.readonly.view import SessionReadView
 from kohakuterrarium.session.resume.target import resolve_resume_path
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.identity.api_keys import set_key
+from kohakuterrarium.studio.node.sessions.letting_go import let_go
 from kohakuterrarium.studio.persistence.raw_file import raw_file
-from kohakuterrarium.terrarium import Terrarium
+from kohakuterrarium.studio.persistence.store import delete_session_files
+from kohakuterrarium.studio.sessions.lifecycle import start_creature
+from kohakuterrarium.studio.sessions.live import live_sessions
+from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM
 from tests.helpers.old_sessions import start_in_old_format
+from tests.helpers.slow_start import SlowCreature
+from tests.helpers.waiting import wait_until
 
 # Each secret of the team, as it must never be in a file that leaves this computer.
 IN_FILE = "Key-From-Config-File"
@@ -178,6 +188,77 @@ async def test_a_session_travels_without_the_keys_of_its_team(tmp_path, monkeypa
     expected = nothing | {"tool": "Their-Own-Key", "file": "Their-Notes-Key"}
     assert await _opened(theirs, tmp_path) == expected
     assert await _opened(theirs, tmp_path) == expected
+
+
+def _break(path: Path) -> None:
+    data = bytearray(path.read_bytes())
+    data[:100] = bytes(100)
+    path.write_bytes(data)
+
+
+def _at_work(path: Path) -> None:
+    live_sessions().add(
+        path, session_id="other", session_dir=str(path.parent), boot_id="now"
+    )
+
+
+@pytest.mark.parametrize(
+    ("place", "change"),
+    [
+        ("sessions", None),
+        ("sessions", _break),
+        ("config/users/7/sessions", None),
+        ("config/resume/0123", None),
+        ("anywhere", _at_work),
+    ],
+)
+async def test_a_key_goes_with_the_last_session_that_needs_it(
+    tmp_path, monkeypatch, place, change
+):
+    """a session and its copy: the first one is deleted, then the copy → the same team
+    starts anew."""
+    monkeypatch.setenv("NOTES_KEY", IN_FILE)
+    monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "config"))
+    monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "sessions"))
+    set_key("openai", "Key-Of-The-User")
+    path = await _saved_team(tmp_path)
+    names = kept_names()
+    assert {stored_key(name) for name in names} == {*HERE.values()} - {IN_FILE}
+    copy = tmp_path / place / "copy.kohakutr"
+    copy.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy(path, copy)
+    if change is not None:
+        change(copy)
+
+    assert delete_session_files(path.stem, path.parent)
+    assert kept_names() == names
+    assert delete_session_files(copy.stem, copy.parent)
+    assert kept_names() == set() and stored_key("openai") == "Key-Of-The-User"
+
+    assert await _opened(await _saved_team(tmp_path), tmp_path) == HERE
+
+
+async def test_a_start_that_is_taken_back_leaves_no_key(tmp_path, monkeypatch):
+    monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "sessions"))
+    snail = SlowCreature(tmp_path / "snail", "snail")
+    config = _bob()
+    config.plugins = [
+        {
+            "name": "slow",
+            "type": "custom",
+            "module": str(snail.folder / "slow.py"),
+            "class": "Slow",
+        }
+    ]
+    async with Terrarium(session_dir=str(tmp_path / "sessions")) as engine:
+        service = LocalTerrariumService(engine)
+        starting = asyncio.create_task(start_creature(service, config=config))
+        await wait_until(snail.is_halfway, what="the start")
+        assert kept_names()
+        await let_go(service, [*(tmp_path / "sessions").glob("*.kohakutr")])
+        with pytest.raises(ConflictError, match="deleted"):
+            await starting
+    assert kept_names() == set()
 
 
 def _as_earlier_kt_wrote_it(path: Path) -> None:

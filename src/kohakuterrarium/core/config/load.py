@@ -72,6 +72,7 @@ from kohakuterrarium.utils.env_interp import (
 )
 from kohakuterrarium.utils.limits import current_limits, is_open, require_open
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.tool_names import REMOVED_TOOLS
 
 logger = get_logger(__name__)
 
@@ -205,12 +206,34 @@ def config_folders(agent_path: str | Path) -> list[Path]:
 # It is re-exported above as `_merge_configs` so existing imports keep working.
 
 
+def _without_removed_tools(tools: list[Any]) -> list[Any]:
+    """The entries of ``tools:`` without the built-in ones that KT had once."""
+
+    def is_there(entry: Any) -> bool:
+        entry = {"name": entry} if isinstance(entry, str) else entry
+        return (
+            not isinstance(entry, dict)
+            or entry.get("name") not in REMOVED_TOOLS
+            or entry.get("type", "builtin") != "builtin"
+        )
+
+    return [entry for entry in tools if is_there(entry)]
+
+
+def _is_of_another_package(ref: str | None, heir: Path) -> bool:
+    """Whether ``ref`` is in an installed package and the folder ``heir`` is not in it."""
+    if ref is None or ref.startswith("@/"):
+        return False
+    return ref.split("/")[0] != (package_ref(heir) or "").split("/")[0]
+
+
 def _load_base_config_data(
     base_path: Path, heirs: tuple[Path, ...] = ()
 ) -> dict[str, Any] | None:
     """Load raw config data from a base config directory.
 
-    ``heirs`` are the folders that inherit from it, the creature's own first.
+    ``heirs`` are the folders that inherit from it, the creature's own first. A
+    tool that KT had once is not inherited from another package.
     """
     config_file = _find_config_file(base_path)
     if config_file is None:
@@ -246,6 +269,9 @@ def _load_base_config_data(
 
     ancestor_refs = list(data.get("_package_config_refs", []))
     own_ref = package_ref(base_path)
+    if heirs and _is_of_another_package(own_ref, heirs[-1]):
+        if isinstance(tools := data.get("tools"), list):
+            data["tools"] = _without_removed_tools(tools)
     data["_package_config_refs"] = ([own_ref] if own_ref else []) + [
         ref for ref in ancestor_refs if ref != own_ref
     ]
@@ -628,6 +654,7 @@ def _construct_agent_config(
         tools=[_parse_tool_config(t) for t in config_data.get("tools") or []],
         subagents=[parse_subagent_config(s) for s in _listed(config_data, "subagents")],
         fork_enabled=config_data.get("fork_enabled", True),
+        project_subagents=config_data.get("project_subagents", True),
         output=_parse_output_config(config_data.get("output")),
         compact=config_data.get("compact"),
         startup_trigger=config_data.get("startup_trigger"),

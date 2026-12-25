@@ -63,7 +63,8 @@ export function useLeaving() {
   async function makeCreature(session, creature) {
     try {
       const made = await raiseAPI.creatureFrom(session, creature)
-      leaveForKeeper(made.name, t("shell.leave.fromTalk", { file: made.conversation }))
+      if (made.conversation)
+        leaveForKeeper(made.name, t("shell.leave.fromTalk", { file: made.conversation }))
       if (ws.root === made.root) await ws.refresh()
       else await openWorkspace(made.root)
       goStudio({ view: "creature", name: made.name })

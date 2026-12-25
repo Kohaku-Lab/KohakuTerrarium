@@ -11,7 +11,8 @@ both ``AgentConfig`` (file path or object) and ``CreatureConfig``
 
 import asyncio
 import os
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
+from contextlib import contextmanager
 from copy import copy
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -38,10 +39,11 @@ from kohakuterrarium.core.token_ledger import (
     token_snapshot,
 )
 from kohakuterrarium.core.turn import AgentEventStream, ReplyCapture, TurnResult
-from kohakuterrarium.errors import AgentNotRunningError
+from kohakuterrarium.errors import AgentNotRunningError, EndedMeanwhileError
 from kohakuterrarium.external.access import creature_capabilities, selection_status
 from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.llm.profiles.resolve import _login_provider_for
+from kohakuterrarium.packages.installed.at_fault import package_in
 from kohakuterrarium.packages.walk import package_snapshot
 from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.modules.output.router.turn import TurnObserver, utc_now
@@ -95,13 +97,14 @@ async def _inject_with_capture(agent: Any, message: Any, reply: ReplyCapture) ->
 
 @dataclass(frozen=True)
 class CutOff:
-    """What tells a creature to go on; ``on_sent`` runs once it was told."""
+    """What tells a creature to go on; clients show ``shown`` when it says more."""
 
     text: str
-    on_sent: Callable[[], Awaitable[None]] | None = None
+    shown: str = ""
 
     def event(self) -> TriggerEvent:
-        return go_on_event(RESTARTED, self.text, "the server restarted")
+        detail = "the server restarted"
+        return go_on_event(RESTARTED, self.text, detail, shown=self.shown)
 
 
 @dataclass
@@ -176,6 +179,9 @@ class Creature:
     _running: bool = False
     _stop_requested: bool = True
     _lifecycle_lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False)
+    # The start that is under way, and for each stop that is, whether it was requested.
+    _starting: "asyncio.Future[None] | None" = field(default=None, repr=False)
+    _stops: list[bool] = field(default_factory=list, repr=False)
     _chat_handler_installed: bool = False
     # Background task driving the agent's configured input module.
     # Spawned in ``start`` and reaped in ``stop`` — see ``start`` for
@@ -281,12 +287,15 @@ class Creature:
         if self.on_turn is not None:
             self.on_turn(self, False)
 
-    def go_on(self) -> bool:
-        """Have it go on with what was cut off; whether there was something."""
+    def go_on(self, unless: Callable[[], Awaitable[bool]] | None = None) -> bool:
+        """Have it go on with what was cut off; whether there was something.
+
+        When ``unless`` comes true its work comes back to it in another way.
+        """
         cut_off, self.cut_off = self.cut_off, None
         observer = self._turn_observer
         if cut_off is not None:
-            told = self._tell_to_go_on(cut_off.event(), cut_off.on_sent)
+            told = self._tell_to_go_on(cut_off.event(), unless)
         elif observer is not None and observer.service_failed:
             observer.service_failed = False
             told = self._tell_to_go_on(service_back_event())
@@ -298,15 +307,15 @@ class Creature:
     async def _tell_to_go_on(
         self,
         event: TriggerEvent,
-        on_sent: Callable[[], Awaitable[None]] | None = None,
+        unless: Callable[[], Awaitable[bool]] | None = None,
     ) -> None:
         try:
             await self.wait_restoration_ready()
+            if unless is not None and await unless():
+                return
             if not self.agent.is_running:
                 raise AgentNotRunningError(f"{self.name!r} is not running")
             await self.agent.inject_event(event)
-            if on_sent is not None:
-                await on_sent()
         except Exception as exc:
             logger.warning(
                 "a creature was not told to go on", creature=self.name, error=str(exc)
@@ -333,6 +342,9 @@ class Creature:
         skip the spawn (they're presumed to drive their own loop).
         """
         async with self._lifecycle_lock:
+            if self._stops:
+                self._gave_way()
+                return
             # It may have reached a limit of its own a moment ago.
             ended = getattr(self.agent, "ended_itself", False)
             if self._running and not ended:
@@ -343,6 +355,7 @@ class Creature:
                 return
             self._ensure_chat_pipe()
             self._restoration_state = RESTORATION_RESTORING
+            gave_way = False
             try:
                 restore_listen_triggers(self)
                 if self._turn_observer is None:
@@ -350,10 +363,9 @@ class Creature:
                     if isinstance(router, OutputRouter):
                         self._turn_observer = TurnObserver(self._turn_changed)
                         router.add_secondary(self._turn_observer)
-                if ended:
-                    await self.agent.stop()
-                    await self._reap_input_task()
-                await self.agent.start()
+                gave_way = not await self._start_to_end(ended)
+                if gave_way:
+                    raise EndedMeanwhileError("stopped", f"Creature {self.name!r}")
             except BaseException:
                 self._restoration_state = RESTORATION_ADDED
                 try:
@@ -366,6 +378,9 @@ class Creature:
                         error=str(cleanup_error),
                         exc_info=True,
                     )
+                if gave_way:
+                    self._gave_way()
+                    return
                 raise
             self._running = True
             self._ever_started = True
@@ -387,6 +402,47 @@ class Creature:
                 creature_id=self.creature_id,
                 creature_name=self.name,
             )
+
+    async def _start_to_end(self, ended: bool) -> bool:
+        """Start the agent; False when a stop ended that."""
+        start = self._starting = asyncio.ensure_future(self._start_agent(ended))
+        try:
+            await asyncio.wait({start})
+        except asyncio.CancelledError:
+            start.cancel()
+            await asyncio.wait({start})
+            raise
+        finally:
+            self._starting = None
+        if start.cancelled() and self._stops:
+            return False
+        start.result()
+        return True
+
+    @contextmanager
+    def kept_stopped(self) -> Iterator[None]:
+        """Until this is over, every start gives way as to a stop that was requested."""
+        self._stops.append(True)
+        try:
+            yield
+        finally:
+            self._stops.remove(True)
+
+    async def _start_agent(self, ended: bool) -> None:
+        if ended:
+            await self.agent.stop()
+            await self._reap_input_task()
+        await self.agent.start()
+
+    def _gave_way(self) -> None:
+        """A start ends for a stop: well when the creature stays, stopped."""
+        if not all(self._stops):
+            raise EndedMeanwhileError("stopped", f"Creature {self.name!r}")
+
+    @property
+    def is_starting(self) -> bool:
+        """Whether a start is under way, which a stop ends."""
+        return self._starting is not None
 
     def _ensure_restoration_event(self) -> "asyncio.Event":
         if self._restoration_ready_event is None:
@@ -462,9 +518,21 @@ class Creature:
         self._running = False
 
     async def stop(self, *, requested: bool = True) -> None:
-        """Stop the underlying agent and close the chat pipe."""
+        """Stop the underlying agent and close the chat pipe; a start ends for it.
+
+        Who started it gets :class:`EndedMeanwhileError` unless this is ``requested``.
+        """
         if requested:
             self._stop_requested = True
+        self._stops.append(requested)
+        if self._starting is not None:
+            self._starting.cancel()
+        try:
+            await self._stop()
+        finally:
+            self._stops.remove(requested)
+
+    async def _stop(self) -> None:
         async with self._lifecycle_lock:
             if not self._running and self._input_task is None:
                 return
@@ -878,7 +946,11 @@ class Creature:
             "recipe_root_id": self.recipe_root_id,
             # what its config says and KT cannot use, in the languages of the page
             "config_notes": [
-                {"text": note, "said": in_all_languages(note)}
+                {
+                    "text": note,
+                    "said": in_all_languages(note),
+                    "package": package_in(note),
+                }
                 for note in getattr(agent, "config_notes", ())
             ]
             + [

@@ -106,6 +106,14 @@ FAMILIES: list[tuple[tuple[str, ...], dict[str, str]]] = [
         },
     ),
     (
+        ("/api/push",),
+        {
+            "en": "Notifications while KT is closed",
+            "zh-TW": "KT 關著時的通知",
+            "zh-CN": "KT 关着时的通知",
+        },
+    ),
+    (
         ("/api/nodes", "/api/node", "/api/lab"),
         {"en": "Machines", "zh-TW": "機器", "zh-CN": "机器"},
     ),

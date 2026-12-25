@@ -973,10 +973,21 @@ async def _drive_journey(
             ),
             timeout=OP_TIMEOUT,
         )
+        # Written before the page knows: it sends that again once it came back.
+        early = {"type": "input", "content": "hi", "event_id": "early"}
+        answers = []
         try:
-            await asyncio.wait_for(page.wait_closed(), OP_TIMEOUT)
-        except asyncio.TimeoutError:
+            await page.send(json.dumps({**early, "target": b_name}))
+            async with asyncio.timeout(OP_TIMEOUT):
+                async for frame in page:
+                    answers.append(json.loads(frame))
+        except (asyncio.TimeoutError, ConnectionClosed):
             pass
+    bugs.check(
+        "9 what is written to the part that has just come is not refused",
+        not [one for one in answers if one.get("type") == "error"],
+        str(answers),
+    )
     bugs.check(
         "9 an open chat is told that the session got a part on another machine",
         (page.close_code, page.close_reason) == (1012, "team changed"),

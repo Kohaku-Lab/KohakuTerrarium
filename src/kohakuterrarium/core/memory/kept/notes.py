@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.core.memory.kept.earlier import Past
 from kohakuterrarium.core.memory.kept.folder import KeptFolder
 from kohakuterrarium.core.memory.kept.former import FormerProject, former_projects
 from kohakuterrarium.core.memory.kept.place import Place, place_of
@@ -37,6 +38,7 @@ class KeptNotes(SharedNotes):
         super().__init__(agent, notes)
         self._host = host
         self._current: dict[str, NoteChange] = {}
+        self._past: dict[str, Past] = {}
         self._placed_for: tuple[Path, str | None] | None = None
         self._folder: KeptFolder | None = None
         self.place: Place | None = None
@@ -50,6 +52,10 @@ class KeptNotes(SharedNotes):
 
     def get(self, name: str) -> NoteChange | None:
         return self._current.get(name)
+
+    def past(self) -> dict[str, Past]:
+        """What notes said before, by name, as last read; deleted ones too."""
+        return dict(self._past)
 
     def unread(self) -> list[str]:
         """Files in the folder that could not be read as notes."""
@@ -85,6 +91,7 @@ class KeptNotes(SharedNotes):
             try:
                 folder = await self._place()
                 self._current = await asyncio.to_thread(folder.notes)
+                self._past = await asyncio.to_thread(folder.earlier)
             except (OSError, ValueError) as e:
                 logger.warning("Kept notes not read", error=str(e))
                 return
@@ -115,6 +122,7 @@ class KeptNotes(SharedNotes):
             folder = await self._place()
             try:
                 change = await asyncio.to_thread(folder.change, name, make)
+                self._past = await asyncio.to_thread(folder.earlier)
             except NoteConflict as conflict:
                 self._take(conflict.current)
                 self.mark_read(conflict.current, by)

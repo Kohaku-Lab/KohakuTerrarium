@@ -48,10 +48,4 @@ class SubAgentResult:
         }
 
 
-def run_facts(result: Any = None) -> dict[str, Any]:
-    """The facts of ``result``; empty ones for a call that ended without a run."""
-    known = result if isinstance(result, SubAgentResult) else SubAgentResult()
-    return known.facts()
-
-
-__all__ = ["SubAgentResult", "run_facts"]
+__all__ = ["SubAgentResult"]

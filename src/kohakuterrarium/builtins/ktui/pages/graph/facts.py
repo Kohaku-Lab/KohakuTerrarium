@@ -18,7 +18,7 @@ from kohakuterrarium.builtins.ktui.spent import money
 from kohakuterrarium.builtins.ktui.words import many, say
 from kohakuterrarium.core.memory.model import SESSION
 from kohakuterrarium.llm.cost import add_cost, no_cost
-from kohakuterrarium.session.machines import HOST_NODE
+from kohakuterrarium.session.machines.holder import HOST_NODE
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell

@@ -24,7 +24,7 @@ import httpx
 import psutil
 import pytest
 import uvicorn
-from kohakutui import App
+from kohakutui import App as KohakuApp
 from rich.cells import cell_len
 
 from kohakuterrarium.api.app import create_app
@@ -106,6 +106,16 @@ KEPT_IN_SERVER = {
     kept.PROCESS: {"process": "separate"},
     kept.LOGS: {"keep_days": 21},
 }
+
+
+class App(KohakuApp):
+    """A terminal; the newest one says in a timeout what stood on it."""
+
+    newest: "App | None" = None
+
+    def __init__(self, **given) -> None:
+        super().__init__(**given)
+        App.newest = self
 
 
 class _EchoTool(BaseTool):
@@ -495,10 +505,10 @@ async def _speak_another_language(shell: KtuiShell, app: App) -> None:
             "Arbeit",
             "Nachricht an",
             "esc zurück",
-            "Werkzeug bash erlauben?",
+            "Darf sie einen Befehl ausführen?",
             "Ablehnen",
         ),
-        ("語言", "auto", "工作", "傳訊息給", "esc 返回", "允許工具 bash？", "拒絕"),
+        ("語言", "auto", "工作", "傳訊息給", "esc 返回", "允許它執行指令？", "拒絕"),
     ):
         for number, page in enumerate(("graph", "work", "debug", "settings"), 2):
             app.inject({"key": f"alt+{number}"})
@@ -755,7 +765,8 @@ async def _until(
     deadline = time.monotonic() + budget
     while not predicate():
         if time.monotonic() > deadline:
-            raise AssertionError(f"timed out waiting for {what}")
+            shown = App.newest.history()[-60:] if App.newest else []
+            raise AssertionError("\n".join([f"timed out waiting for {what}", *shown]))
         await asyncio.sleep(0.02)
 
 
@@ -947,7 +958,7 @@ async def _lessons(monkeypatch, tmp_path) -> None:
         await _type(app, script("en").send["list"])
         await _until(lambda: shell.interactions.count == 2, "the question again")
         app.inject({"key": "alt+j"})
-        await _until(lambda: "Allow tool: write?" in screen(), "the next one")
+        await _until(lambda: "Allow it to write list.md?" in screen(), "the next one")
         await _settled()
         app.inject({"key": "f2"})
         await _until(lambda: "Allow once" in screen(), "the answers")
@@ -1255,6 +1266,8 @@ class TestKtuiWorkflow:
                 '<steps items={["Pick", "Ship"]} current={1}/>\n'
                 "</ui>\n\nThat's all.",
                 match="ui please",
+                chunk_size=10,
+                delay_per_chunk=0.03,
             ),
             ScriptEntry(
                 'Pick a size.\n\n<ui title="Plan">\n<state seats={8}/>\n'
@@ -1571,7 +1584,7 @@ class TestKtuiWorkflow:
             reply = await asyncio.wait_for(answer, 10)
             assert reply.action_id == "allow_once"
             await _until(
-                lambda: "Allow tool: edit?" in screen(), "the second announced"
+                lambda: "Allow it to change a.md?" in screen(), "the second announced"
             )
             assert "path: a.md" in screen() and "+ added" in screen(), "what changes"
             assert "kept 3" not in screen()
@@ -1586,10 +1599,13 @@ class TestKtuiWorkflow:
             await _until(lambda: "needs you · solo" in screen(), "the palette")
             assert "fix 2 files" not in screen(), "in place of the input"
             waits = [line for line in app.screen() if "needs you" in line]
-            assert ["edit?" in waits[0], "glob?" in waits[1]] == [True, True], waits
+            assert ["change a.md?" in waits[0], "glob?" in waits[1]] == [
+                True,
+                True,
+            ], waits
             app.inject({"key": "enter"})
             await _until(lambda: "› ✗  Deny" in screen(), "the oldest one's dialog")
-            assert "Allow tool: edit?" in screen()
+            assert "Allow it to change a.md?" in screen()
             assert not second.done() and not third.done()
             # from a dialog too: it closes unanswered
             app.inject({"key": "ctrl+k"})
@@ -2666,21 +2682,48 @@ class TestKtuiWorkflow:
             await _until(lambda: not shell.palette.covers, "the chat again")
             assert not run.done() and shell.next_creature is None
 
-            # /resume: a session is found by words said in it, and takes this one's place
+            # /resume: a session is found by what was said in the middle of it, and shows
+            # where; one that another terminal has open says so, else it takes this one's place
             sessions = tmp_path / "sessions"
             monkeypatch.setenv("KT_SESSION_DIR", str(sessions))
-            store = SessionStore(sessions / "earlier.kohakutr")
-            store.init_meta("earlier", "agent", "x", str(tmp_path), ["coder"])
-            said = [("user", "the limiter bug"), ("assistant", "it is in window.py")]
-            store.save_conversation("coder", [dict(role=r, content=c) for r, c in said])
-            store.close()
+            held = {}
+            for name, place in (("earlier", "window.py"), ("open", "a walrus")):
+                store = SessionStore(sessions / f"{name}.kohakutr", writer_lock=True)
+                store.init_meta(name, "agent", "x", str(tmp_path), ["coder"])
+                talk = [f"the {name} limiter", f"it is in {place}", "thanks", "gladly"]
+                roles = ["user", "assistant"] * 2
+                store.save_conversation(
+                    "coder", [dict(role=r, content=c) for r, c in zip(roles, talk)]
+                )
+                for role, content in zip(roles, talk):
+                    kind = "user_input" if role == "user" else "text"
+                    store.append_event("coder", kind, {"content": content})
+                held[name] = store
+            held["earlier"].close()
             await _type(app, "/resume")
             await _until(
-                lambda: "the limiter bug" in "\n".join(app.screen()),
+                lambda: "the earlier limiter" in "\n".join(app.screen()),
                 "the saved session",
             )
+            app.inject({"text": "walrus"})
+            await _until(
+                lambda: "it is in a walrus" in "\n".join(app.screen()), "the place"
+            )
+            assert "the earlier limiter" not in "\n".join(app.screen())
+            app.inject({"key": "enter"})
+            await _until(
+                lambda: "open in another window" in "\n".join(app.screen()), "why not"
+            )
+            assert not run.done() and shell.next_session is None
+            held["open"].close()
+            await _type(app, "/resume")
+            await _until(
+                lambda: "the earlier limiter" in "\n".join(app.screen()), "the list"
+            )
             app.inject({"text": "window"})
-            await asyncio.sleep(0.2)
+            await _until(
+                lambda: "it is in window.py" in "\n".join(app.screen()), "the place"
+            )
             app.inject({"key": "enter"})
             await asyncio.wait_for(run, 10)
             assert shell.next_session == str(sessions / "earlier.kohakutr")

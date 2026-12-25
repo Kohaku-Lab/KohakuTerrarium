@@ -10,7 +10,11 @@ from kohakuterrarium.builtins.ktui.pages.work.detail import Detail, when
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.core.memory.model import KEPT, SESSION, TEAM, USER
 from kohakuterrarium.core.memory.render import author_name
-from kohakuterrarium.terrarium.creature.memory import agent_change_memory, agent_memory
+from kohakuterrarium.terrarium.creature.memory import (
+    agent_change_memory,
+    agent_earlier,
+    agent_memory,
+)
 from kohakuterrarium.utils.secrets import MASKED
 
 if TYPE_CHECKING:
@@ -38,6 +42,12 @@ def notes_in(entry: "Entry") -> list[dict[str, Any]]:
     return memory_in(entry)["notes"]
 
 
+def day_of(note: dict[str, Any]) -> str:
+    """The day of a note's last change; empty for today and when nobody knows it."""
+    at = datetime.fromtimestamp(note["at"])
+    return f"{at:%m-%d}" if note["at"] and at.date() != datetime.now().date() else ""
+
+
 def _who(note: dict[str, Any]) -> str:
     """Who wrote it, for the person at the terminal; empty for the creature."""
     if note["by"] == USER:
@@ -46,6 +56,28 @@ def _who(note: dict[str, Any]) -> str:
     if kind == "subagent":
         return say("sub-agent {name}", name=name)
     return say(author_name(note["by"]))
+
+
+def _said_when(note: dict[str, Any]) -> str:
+    """When a former text was written, and by whom if not by the creature."""
+    at = when(datetime.fromtimestamp(note["at"])) if note["at"] else ""
+    return " ".join(filter(None, (at, _who(note))))
+
+
+def _differs(text: str, now: str) -> str:
+    """In one line, the lines of a former text that the note ``now`` does not have."""
+    left = set(now.splitlines())
+    lines = [line for line in text.splitlines() if line.strip() and line not in left]
+    return one_line(" / ".join(lines) or text, 100)
+
+
+def still_said(stale: list[dict[str, Any]]) -> str:
+    """Which other notes still say what a change replaced."""
+    first = stale[0]["words"]
+    names = [one["name"] for one in stale if one["words"] == first]
+    return say(
+        "'{words}' still stands in: {notes}", words=first, notes=", ".join(names)
+    )
 
 
 def _changed(note: dict[str, Any]) -> str:
@@ -74,6 +106,11 @@ class Memory:
         items = [
             {"label": say("edit"), "value": "edit"},
             *(
+                [{"label": say("what it said before"), "value": "earlier"}]
+                if (self.find(cid, name, kind) or {}).get("earlier")
+                else []
+            ),
+            *(
                 {"label": say(label), "value": place}
                 for place, (label, _) in MOVES.items()
                 if place != kind and memory_in(self.shell.entries[cid])[place]
@@ -83,19 +120,45 @@ class Memory:
         picked = await self.shell.panel(Picker(items=items, title=one_line(name, 60)))
         if picked == "edit":
             await self.edit(cid, name, kind)
+        elif picked == "earlier":
+            await self.earlier(cid, name, kind)
         elif picked and (note := self.find(cid, name, kind)) is not None:
             gone = picked == "delete"
             text, where = (None, note["where"]) if gone else (note["text"], picked)
             await self._write(cid, note, text, where)
 
-    async def edit(self, cid: str, name: str, kind: str = "note") -> None:
+    async def earlier(self, cid: str, name: str, kind: str = "note") -> None:
+        """Choose a former text of a note, to look at and to save again."""
+        agent = self.shell.entries[cid].agent
+        where = SESSION if kind == "note" else kind
+        if getattr(agent, "remote_memory", None) is not None:
+            texts = await agent.earlier_texts(name, where)
+        else:
+            texts = await agent_earlier(agent, name, where)
+        now = (self.find(cid, name, kind) or {"text": ""})["text"]
+        items = [
+            {"label": f"{_said_when(one)}  {_differs(one['text'], now)}", "value": n}
+            for n, one in enumerate(texts)
+        ]
+        if not items:
+            said = say("nothing is known of what it said before")
+            self.shell.app.notify(said, "info")
+            return
+        title = say("what {name} said before", name=one_line(name, 60))
+        picked = await self.shell.panel(Picker(items=items, title=title))
+        if picked is not None:
+            await self.edit(cid, name, kind, texts[picked]["text"])
+
+    async def edit(
+        self, cid: str, name: str, kind: str = "note", draft: str | None = None
+    ) -> None:
         note = self.find(cid, name, kind)
         if note is None:
             return
         text = await self.shell.panel(
             Prompt(
                 question=say("Note {name}", name=name),
-                value=note["text"],
+                value=note["text"] if draft is None else draft,
                 multiline=True,
             )
         )
@@ -111,10 +174,12 @@ class Memory:
         note_place = seen["where"] if seen is not None else where
         while seen is not None:
             change = {"name": seen["name"], "text": text, "base": seen["change_id"]}
-            newer = await self._change(cid, {**change, "where": where})
-            if newer is None:
+            answer = await self._change(cid, {**change, "where": where})
+            if (newer := answer.get("conflict")) is None:
                 done = say("note saved") if where == note_place else MOVES[where][1]
                 notify(say(say("note deleted") if text is None else done), "success")
+                if stale := answer.get("stale"):
+                    notify(still_said(stale), "info")
                 return
             question = _changed(newer)
             mine = say("delete it anyway") if text is None else say("save mine")
@@ -125,11 +190,11 @@ class Memory:
             picked = await self.shell.panel(Picker(items=items, title=question))
             seen = newer if picked == "mine" else None
 
-    async def _change(self, cid: str, change: dict[str, Any]) -> dict | None:
+    async def _change(self, cid: str, change: dict[str, Any]) -> dict[str, Any]:
         agent = self.shell.entries[cid].agent
         if getattr(agent, "remote_memory", None) is not None:
             return await agent.change_note(change)
-        return (await agent_change_memory(agent, **change))["conflict"]
+        return await agent_change_memory(agent, **change)
 
 
 class NoteDetail(Detail):

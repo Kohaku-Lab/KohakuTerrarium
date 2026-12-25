@@ -7,20 +7,12 @@
  */
 
 import { LANGUAGES } from "@/platform/i18n/languages"
+import { OWN, spoken } from "@/platform/i18n/spoken"
 import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
 
-const TRADITIONAL = /^zh-(?:hant|tw|hk|mo)\b/i
-const OWN = "kt.locale.browser"
-
 /** The first of `tags` the interface has, or "". */
-export function spokenLocale(tags = navigator.languages || [navigator.language]) {
-  for (const tag of tags) {
-    if (/^zh\b/i.test(tag)) return TRADITIONAL.test(tag) ? "zh-TW" : "zh-CN"
-    const [primary] = tag.toLowerCase().split("-")
-    if (LANGUAGES.includes(primary)) return primary
-  }
-  return ""
-}
+export const spokenLocale = (tags = navigator.languages || [navigator.language]) =>
+  spoken(tags, LANGUAGES)
 
 /** Remember the language of a browser in which nothing of KT is stored yet. */
 export function meetBrowser() {

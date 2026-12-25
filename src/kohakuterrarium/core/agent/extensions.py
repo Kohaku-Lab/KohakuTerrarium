@@ -40,11 +40,8 @@ class AgentExtensionsMixin:
 
         The plugin joins the manager (created on demand), its hooks
         apply to the live controller, and — when the agent is already
-        running — its ``on_load`` fires immediately (plugins registered
-        after ``start()`` used to never receive it).  The aggregated
-        system prompt is recomputed so a plugin's ``get_prompt_content``
-        contribution enters the live prompt at once (it previously only
-        appeared on the next unrelated refresh).
+        running — its ``on_load`` fires immediately.  The prompt is composed
+        again, so what the plugin's ``get_prompt_content`` returns is in it.
         """
         check_plugins([plugin])
         if self.plugins is None:
@@ -80,7 +77,7 @@ class AgentExtensionsMixin:
 
     def add_subagent(self, config: Any) -> None:
         """Register a :class:`SubAgentConfig`; the model can call it next turn."""
-        self.subagent_manager.register(config)
+        self.subagent_manager.register(config, origin=RUNTIME_ORIGIN)
         self.refresh_system_prompt()
         logger.info(
             "Sub-agent added at runtime",

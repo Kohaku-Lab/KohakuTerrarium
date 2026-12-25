@@ -1,10 +1,10 @@
 import { flushPromises, mount } from "@vue/test-utils"
-import axios from "axios"
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
 import AdminTokenModal from "@/features/accounts/auth/AdminTokenModal.vue"
 import LoginPromptModal from "@/features/accounts/auth/LoginPromptModal.vue"
+import http from "@/platform/api/client"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { stubServers } from "@/platform/hosts/testing/fakeServers"
@@ -41,7 +41,7 @@ it("lets the waiting request go on after the login, and says when it is wrong", 
   open(LoginPromptModal)
   await enter("login-username", "ann")
   await enter("login-password", "x")
-  const post = vi.spyOn(axios, "post").mockRejectedValueOnce({ response: { status: 401 } })
+  const post = vi.spyOn(http, "post").mockRejectedValueOnce({ response: { status: 401 } })
   await submit()
   expect(at("login-error").textContent).toContain("not right")
   post.mockResolvedValueOnce({ data: { user: { username: "ann" } } })
@@ -57,7 +57,7 @@ it("holds only the name with too many wrong passwords back, for as long as the s
   await enter("login-password", "x")
   const refused = (status, detail) => ({ response: { status, data: { detail } } })
   const post = vi
-    .spyOn(axios, "post")
+    .spyOn(http, "post")
     .mockRejectedValueOnce(refused(401, { error: "invalid_credentials", wait_seconds: 5 }))
     .mockRejectedValueOnce(refused(429, { error: "login_wait", wait_seconds: 30 }))
   await submit()
@@ -111,9 +111,7 @@ it("opens on the new account of an invitation link, without asking for the code"
   expect(at("login-invitation")).toBeNull()
   await enter("login-username", "bob")
   await enter("login-password", "x")
-  const post = vi
-    .spyOn(axios, "post")
-    .mockResolvedValueOnce({ data: { user: { username: "bob" } } })
+  const post = vi.spyOn(http, "post").mockResolvedValueOnce({ data: { user: { username: "bob" } } })
   await submit()
   expect(post.mock.calls[0][0]).toContain("/api/auth/register")
   expect(post.mock.calls[0][1]).toMatchObject({ username: "bob", invitation_token: "code" })

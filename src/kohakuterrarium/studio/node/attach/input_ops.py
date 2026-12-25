@@ -29,6 +29,20 @@ CONFIRMS_INPUT = "confirm"
 INPUT_TAKEN = "input_taken"
 # In an input frame of a client that does not need its pictures and files sent back.
 KNOWS_CONTENT = "knows_content"
+# In an input frame: the answers to questions that its sender gave before it and that
+# the machine is not known to have.
+ANSWERS = "answers"
+ANSWER_KINDS = frozenset({"ui_reply", "widget_msg"})
+
+
+def answers_before(frame: dict[str, Any]) -> list[dict[str, Any]]:
+    """The answers an input frame carries, in the order they were given."""
+    given = frame.get(ANSWERS)
+    return [
+        one
+        for one in (given if isinstance(given, list) else ())
+        if isinstance(one, dict) and one.get("type") in ANSWER_KINDS
+    ]
 
 
 def _normalize_input_content(data: dict[str, Any]) -> str | list[dict[str, Any]]:

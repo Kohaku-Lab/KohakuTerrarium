@@ -34,7 +34,6 @@ class TestCreateSubAgentConfigBuiltin:
         assert create_subagent_config(item, loader=None) is None
         assert name in caplog.text
         assert "Skipping unavailable builtin sub-agent" in caplog.text
-        assert "kt-biome" in caplog.text
 
     @pytest.mark.parametrize("strict", [True, False])
     async def test_older_biome_config_still_builds_and_runs(

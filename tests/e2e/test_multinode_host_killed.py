@@ -258,6 +258,9 @@ def test_a_team_is_whole_again_after_its_machines_were_ended(tmp_path):
         assert answer["already_running"] and "absent" not in answer
         assert titles(server) == [called]
         they_hear_each_other(server)
+        # The lists call them so too, also now that something was said.
+        in_lists = lambda: [one["title"] for one in server.get("/api/sessions/open")]
+        wait_until_sync(lambda: in_lists() == [called], what=f"{called} in the lists")
 
     with serve() as server, join():
         wait_until_sync(

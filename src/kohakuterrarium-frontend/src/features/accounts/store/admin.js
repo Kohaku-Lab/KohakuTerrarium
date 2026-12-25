@@ -6,7 +6,7 @@ import { useHostsStore } from "@/platform/hosts/hosts"
 /**
  * Admin-portal state — users / invitations / host+admin token status.
  *
- * Every action rides ``authApi`` (the shared per-host axios instance),
+ * Every action rides ``authApi`` (the shared per-host client),
  * so the calls carry the active host's L2/L3/L4 headers automatically.
  * The backend gates all of these on the caller's admin ROLE
  * (``_require_admin`` on the current user) — there is no separate admin

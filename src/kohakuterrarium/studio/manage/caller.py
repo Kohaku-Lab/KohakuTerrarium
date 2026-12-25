@@ -96,8 +96,8 @@ class Book(Protocol):
         False when what it does next is no news to this manager.
         """
 
-    def unfollow(self, session: "SessionView") -> None:
-        """Hear nothing more from it; the caller itself has stopped it."""
+    def unfollow(self, session: "SessionView", *, ends: bool = False) -> None:
+        """Hear nothing more from it; ``ends``: the caller itself stops the session."""
 
     def saw(self, session: "SessionView", creatures: list[str]) -> None:
         """It has just read the last answers of these creatures of a session."""
