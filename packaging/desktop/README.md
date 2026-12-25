@@ -27,6 +27,18 @@ Windows and macOS. The `desktop-shell` CI job runs Rust checks and tests, not a
 packaged WebView smoke test; packaged startup and failure recovery need separate
 platform validation.
 
+### The first start
+
+The first start after an installation, and the first after an update that brings a newer
+release, unpacks `bundled-release/` into `runtime/versions/`. The archive is read once while
+eight threads write its files, because an antivirus looks at each file as it is closed. The
+release brings its bytecode, and so do `python/` and `bootstrap/`: to compile a module at its
+first use takes longer than to unpack its bytecode, and an app in a folder its user may not
+write to would compile at every start. The price is a larger download, about a quarter more.
+
+The bar shows how much of the archive is read, and then how many of the modules of a server
+are loaded.
+
 ## Layout
 
 | Path | Purpose |
@@ -231,10 +243,10 @@ The texts of those questions are in `src-tauri/Info.plist`.
 
 ### The signature after installation
 
-A file added to a signed app breaks its signature. Therefore the macOS build ships the
-bytecode of every module (`compile_bytecode` in `stage_runtime.py`), and packages install
-their Python dependencies into `runtime/package-deps/` instead of the app. `pip install` run
-by hand with the app's own interpreter still writes into the app.
+A file added to a signed app breaks its signature. Therefore the app ships the bytecode of
+every module (`compile_bytecode` in `stage_runtime.py`), and packages install their Python
+dependencies into `runtime/package-deps/` instead of the app. `pip install` run by hand with
+the app's own interpreter still writes into the app.
 
 ### Trying it
 

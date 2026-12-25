@@ -32,7 +32,8 @@ import {
   waitLine,
 } from "./approval"
 import { isPatient } from "@/features/questions/model"
-import { askedAt, creaturesOf, openCount, shownWho, waitingItems } from "./model"
+import { askedAt, openCount, waitingItems } from "./model"
+import { creaturesOf, shownWho } from "./shownWho"
 import { isOpenPrompt } from "../../questions/open"
 import PromptTitle from "./PromptTitle.vue"
 import WaitingPill from "./WaitingPill.vue"
@@ -225,6 +226,20 @@ describe("what waits", () => {
     expect(item.who).toBe("keeper")
     expect(waitLine(item, "", (key) => key)).toBe("tea-friend · Which tea?")
     expect(waitLine(item, "tea-friend", (key) => key)).toBe("Which tea?")
+  })
+
+  it("says which generation asks when two of one creature are compared", () => {
+    const at = new Date().toISOString()
+    const side = (id, now) => ({
+      ...row(id, ["tea-friend"]),
+      asks: [{ creature: "tea-friend", tool: "", text: "How strong?" }],
+      called: { "tea-friend": "tea-friend" },
+      generation: { id, at, by: "keeper", why: "Rather a fish", now },
+    })
+    const items = waitingItems({ targets: [], rows: [side("g4", true), side("g5", false)], chatOf })
+    const lines = items.map((item) => waitLine(item, "", (key) => key))
+    expect(lines).toContain("tea-friend · raise.compare.now · Rather a fish · How strong?")
+    expect(new Set(lines).size).toBe(2)
   })
 
   it("has the newest first of those nobody stands still for", () => {

@@ -120,6 +120,8 @@ Attached to a server, the last line also says how much waits in its other sessio
 title of the terminal counts everything. The Work page lists it under **needs you in other
 sessions**. `F2` with nothing left to answer here, or `enter` on one there, goes on in that
 session with the question open. There `ctrl+k` and **Back to …** lead to the session you came from.
+A question about a creature that is being made in Studio stands there by the name of that creature, and `F2` asks it
+right here, a folder too; the rest of the making is on the page.
 
 After your answer the oldest question that a creature stands still for opens by itself, again on declining, and says which
 one it is, such as `2 of 3`. What you press in its first 0.3 seconds counts for nothing. A question
@@ -196,6 +198,7 @@ Besides the [commands every interface has](../reference/builtins.md#user-command
 | `/new` | Start another creature or a team in a session of its own. |
 | `/resume` | Go on with another saved session, found by its title or by what was said in it; the row shows the place. Attached to a server these are the sessions of that server, with those of its other machines. |
 | `/rename <title>`, `/export [md\|html\|jsonl] [path]` | Title the session; write the conversation to a file. |
+| `/parts` | In [a session from elsewhere](sessions.md#a-session-from-elsewhere): what was left out of it, and use it. |
 | `/give [name]` | Attached to a server with accounts: give another account [a copy of this session](give-a-copy.md). |
 | `/older`, `/copy` | Load older turns (`/older all`: all of them, so that `ctrl+f` finds them too), or older messages of the channel shown; copy the last reply. |
 | `/find` | On a channel: what was decided in it; type to find messages. |

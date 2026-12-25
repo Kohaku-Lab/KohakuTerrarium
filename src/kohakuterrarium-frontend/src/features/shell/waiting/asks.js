@@ -1,7 +1,7 @@
 /** The questions of one session, as its page shows them. Pure functions. */
 
 import { approvalOf } from "@/features/shell/waiting/approval"
-import { creaturesOf } from "@/features/shell/waiting/model"
+import { creaturesOf } from "@/features/shell/waiting/shownWho"
 
 /** Of everything that waits, what waits in this session. */
 export const asksOf = (items, sessionId, scope) =>

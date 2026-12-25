@@ -29,7 +29,8 @@ import PromptTitle from "@/features/shell/waiting/PromptTitle.vue"
 import SinceAsked from "@/features/shell/waiting/SinceAsked.vue"
 import { askOf, deedOf } from "@/features/shell/waiting/approval"
 import { isPatient } from "@/features/questions/model"
-import { askedAt, openCount, shownWho } from "@/features/shell/waiting/model"
+import { askedAt, openCount } from "@/features/shell/waiting/model"
+import { shownWho } from "@/features/shell/waiting/shownWho"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** One waiting question as a row: who asks for what, since when, and the start of it, or its session when only who waits is known; "+2" says how many more the same creature asks. `now` is what became of its work, see `useSinceAsked`. With `beside` a control stands next to it, in the place of the arrow. */

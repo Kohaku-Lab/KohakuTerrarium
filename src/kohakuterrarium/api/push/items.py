@@ -14,6 +14,8 @@ from kohakuterrarium.api.routes.persistence.lists.cut_off import noted_in
 from kohakuterrarium.modules.output.widgets.question import summarize_question
 
 WAITS, ENDED, TOLD, GIVEN = "waits", "ended", "told", "given"
+# Stands in ``Item.side`` for the word that a device has for it.
+NOW = "{now}"
 # Begins the row of an agent outside KT, and of a Gems.
 OUTSIDE, GEMS = "symbiont:", "gem:"
 # How a turn ends that its user stopped, which is no news to them.
@@ -35,8 +37,9 @@ class Item:
     restart cut something off, ``since`` the time from which a result
     may be told; 0 where the list does not say it, and ``at`` when a turn ended.
     ``place``: where a tap leads, as the page names its places, if not to the session.
-    ``called``: the name to show for ``who``, if it is another one. ``here``: whether its session runs in
-    this server, and is not only read from its file.
+    ``called``: the name to show for ``who``, if it is another one; ``side``: which of two
+    compared generations of it asks. ``here``: whether its session runs in this server,
+    and is not only read from its file.
     """
 
     id: str
@@ -56,6 +59,7 @@ class Item:
     saved: str = ""
     place: tuple[str, ...] = ()
     called: str = ""
+    side: str = ""
 
 
 @dataclass(frozen=True)
@@ -87,6 +91,17 @@ def _names(row: dict[str, Any]) -> tuple[str, ...]:
 def _called(row: dict[str, Any], who: str) -> str:
     """By which other name the user knows the creature ``who`` of a session."""
     return str((row.get("called") or {}).get(who) or "")
+
+
+def _side(row: dict[str, Any]) -> str:
+    """The generation that speaks in a session, ``{now}`` for the one the creature is now,
+    and what the user had asked for; "" but in a comparison."""
+    one = row.get("generation")
+    if not one:
+        return ""
+    made = datetime.fromisoformat(one["at"]).astimezone().strftime("%H:%M")
+    why = " ".join(str(one["why"]).split())
+    return " · ".join(part for part in (NOW if one["now"] else made, why) if part)
 
 
 def _questions(row: dict[str, Any]) -> Iterable[dict[str, Any]]:
@@ -156,6 +171,7 @@ def _asked_turn(row: dict[str, Any], before: str) -> tuple[str, Item | None]:
         session=_name_of(row),
         who=str(turn.get("creature") or ""),
         called=_called(row, str(turn.get("creature") or "")),
+        side=_side(row),
         how=state,
         at=datetime.fromisoformat(turn["ended_at"]).timestamp(),
         saved=str(row.get("saved_name") or ""),
@@ -180,6 +196,7 @@ def read_items(rows: list[dict[str, Any]], asked: dict[str, str]) -> Read:
                 session=_name_of(row),
                 who=str(one.get("creature") or ""),
                 called=_called(row, str(one.get("creature") or "")),
+                side=_side(row),
                 tool=str(one.get("tool") or ""),
                 text=str(one.get("text") or ""),
                 here=bool(row.get("is_live")),
@@ -308,6 +325,7 @@ __all__ = [
     "ENDED",
     "GEMS",
     "GIVEN",
+    "NOW",
     "OUTSIDE",
     "STOPPED_BY_USER",
     "TOLD",

@@ -1,15 +1,8 @@
 /**
- * How a recent saved session reads in the lab and on a phone: what it was about
- * (its summary) first; a name only where the user gave one. Without a summary what was
- * said first leads, and below a name stands `row.asked`. Takes a `historyRow` and is pure.
+ * What stands below the label of a saved session in the lab and on a phone: its summary
+ * where the user gave it a name, else what was asked in it, "" when the label says it.
+ * Takes a `historyRow` and is pure.
  */
-
-/** The row's headline: the summary, else the session's label. */
-export function recentHeadline(row) {
-  return row.summary || row.label
-}
-
-/** The title the user gave the session, when the headline is its summary; else "". */
-export function recentTitle(row) {
-  return row.summary && row.labelFrom === "title" ? row.label : ""
+export function recentUnder(row) {
+  return (row.line === row.summary && row.summary) || row.asked
 }

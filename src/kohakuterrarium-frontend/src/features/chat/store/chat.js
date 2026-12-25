@@ -2532,6 +2532,8 @@ const _chatStoreOptions = {
     modelRecoveryByTab: {},
     // Tab -> the wait for a model's service that does not answer, `{service, at, try, of, who}`.
     outageByTab: {},
+    // Tab -> its requests that a service has not begun to answer, `[{service, waits_since, how, job}]`.
+    silenceByTab: {},
     toolArgsProgressByTab: {},
     // Tab -> what a tool call writes for the user to see, see `tools/toolDraft.js`.
     toolDraftByTab: {},
@@ -3061,6 +3063,7 @@ const _chatStoreOptions = {
       this.processingByTab = {}
       this.modelRecoveryByTab = {}
       this.outageByTab = {}
+      this.silenceByTab = {}
       this.toolArgsProgressByTab = {}
       this.toolDraftByTab = {}
       this._branchResyncPendingByTab = {}
@@ -3681,6 +3684,7 @@ const _chatStoreOptions = {
         this._chatHeard = false
         this.modelRecoveryByTab = {}
         this.outageByTab = {}
+        this.silenceByTab = {}
         // The follow-up marker only describes frames on this connection.
         this._queuedFollowUpByTab = {}
         this.toolArgsProgressByTab = {}
@@ -4035,6 +4039,10 @@ const _chatStoreOptions = {
       if (data.type === "model_recovery") return
       if (data.type === "service_outage") {
         if (source) this._updateOutage(source, data.outage)
+        return
+      }
+      if (data.type === "service_silence") {
+        if (source) this.silenceByTab[source] = data.silence || []
         return
       }
       if (data.type === "tool_args_progress") {
@@ -4632,6 +4640,7 @@ const _chatStoreOptions = {
       if (at === "session_info") {
         if (Array.isArray(data.waiting)) this._applyWaiting(source, data.waiting)
         if ("outage" in data) this._updateOutage(source, data.outage)
+        if (Array.isArray(data.silence)) this.silenceByTab[source] = data.silence
         if (Object.prototype.hasOwnProperty.call(data, "model_recovery")) {
           if (data.model_recovery) {
             this._updateModelRecovery(source, { ...data.model_recovery, type: "model_recovery" })
@@ -7430,6 +7439,7 @@ const _chatStoreOptions = {
       this.eventsByTab = {}
       this.modelRecoveryByTab = {}
       this.outageByTab = {}
+      this.silenceByTab = {}
       this.toolArgsProgressByTab = {}
       this.toolDraftByTab = {}
       this._localCommandResultsByTab = {}
@@ -7483,6 +7493,7 @@ const _chatStoreOptions = {
       this._browsedBranchByTab = {}
       this.modelRecoveryByTab = {}
       this.outageByTab = {}
+      this.silenceByTab = {}
       this.toolArgsProgressByTab = {}
       this.toolDraftByTab = {}
       this.branchOperationErrorByTab = {}

@@ -1,6 +1,6 @@
 /**
  * The running sessions the lab shows, from the shared live graph feed:
- * sessions, which carried channel traffic lately, what each is about (`digests`: its summary
+ * sessions, which carried channel traffic lately, what each is about (`digests`: the name the user gave it, its summary
  * and when it was last active, by session id) and how many creatures work. The session a Gem lives in
  * is left out. `early` is the same without channels and wires, from the open conversations, for a
  * page that lists them before the graph is there. Holds the feed while the calling component lives.
@@ -50,7 +50,11 @@ export function useLabBench() {
     Object.fromEntries(
       conversations.liveRows.map((row) => [
         row.runtime_id,
-        { summary: plainLine(row.summary), lastActive: row.last_active },
+        {
+          title: (row.title || "").trim(),
+          summary: plainLine(row.summary),
+          lastActive: row.last_active,
+        },
       ]),
     ),
   )

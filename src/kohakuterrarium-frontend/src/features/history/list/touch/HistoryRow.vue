@@ -4,15 +4,15 @@
       <span v-if="choosing" class="shrink-0 w-5 text-xl" :class="chosen ? 'i-carbon-checkbox-checked-filled text-iolite dark:text-iolite-light' : 'i-carbon-checkbox text-warm-500'" />
       <SessionJar v-else :creatures="creatures" :waiting="waits" />
       <span class="flex-1 min-w-0">
-        <span class="text-[15.5px] leading-[21px] text-warm-800 dark:text-warm-100 line-clamp-2 [overflow-wrap:anywhere]" data-test="history-headline"><span v-if="row.pinned" class="i-carbon-pin-filled align-[-2px] mr-1.5 text-[13px] text-warm-500" role="img" :aria-label="t('marks.pinned')" data-test="history-pinned" />{{ headline }}</span>
+        <span class="text-[15.5px] leading-[21px] text-warm-800 dark:text-warm-100 line-clamp-2 [overflow-wrap:anywhere]" data-test="history-headline"><span v-if="row.pinned" class="i-carbon-pin-filled align-[-2px] mr-1.5 text-[13px] text-warm-500" role="img" :aria-label="t('marks.pinned')" data-test="history-pinned" />{{ row.label }}</span>
         <span v-if="row.damage" class="block text-[13px] leading-[18px]" :class="row.damage === 'unreadable' ? 'text-coral-shadow dark:text-coral-light' : 'text-amber-shadow dark:text-amber-light'" data-test="history-damage"><span class="i-carbon-warning-alt align-[-2px] mr-1.5" />{{ t(`history.damage.${row.damage}`) }}</span>
         <SaidHere v-else-if="row.said" class="text-[13px] leading-[18px] text-warm-600 dark:text-warm-400 line-clamp-2" :text="row.said" :search="search" />
-        <span v-else-if="row.asked" class="block truncate text-[13px] leading-[18px] text-warm-600 dark:text-warm-400" data-test="history-asked">{{ row.asked }}</span>
+        <span v-else-if="under" class="block truncate text-[13px] leading-[18px] text-warm-600 dark:text-warm-400" data-test="history-asked">{{ under }}</span>
         <span class="flex flex-wrap-reverse mt-px overflow-hidden text-[13px] leading-[18px] text-warm-600 dark:text-warm-400" data-test="history-under">
           <span v-if="stands" class="max-w-full truncate mr-3.5">
             <template v-if="resuming"><span class="i-carbon-circle-dash animate-spin text-aquamarine align-[-2px] mr-1.5" />{{ resumeLabel(t, row.key) }}</template>
             <template v-else-if="asks.length"
-              ><span class="i-carbon-warning-alt text-amber align-[-2px] mr-1.5" /><span class="sr-only">{{ t("touch.ask.waits") }}: </span><span class="font-medium text-amber-shadow dark:text-amber-light" data-test="history-waits">{{ waitLine(asks[0], recentTitle(row) || headline, t) }}</span>
+              ><span class="i-carbon-warning-alt text-amber align-[-2px] mr-1.5" /><span class="sr-only">{{ t("touch.ask.waits") }}: </span><span class="font-medium text-amber-shadow dark:text-amber-light" data-test="history-waits">{{ waitLine(asks[0], row.label, t) }}</span>
             </template>
             <template v-else-if="standing"
               ><span v-if="standing.icon" :class="standing.icon" class="text-warm-500 align-[-2px] mr-1.5" /><span v-else :class="standing.dot" class="inline-block w-1.5 h-1.5 rounded-full align-[2px] mr-1.5" /><span class="inline-block align-bottom first-letter:uppercase" :class="[standing.words, standing.words ? 'font-medium' : '']" :data-test="`history-status-${standing.id}`">{{ standing.text ? t(standing.text) : statusText(row, t) }}</span>
@@ -29,7 +29,7 @@
         <span v-if="resuming && resumeNote(t, row.key)" class="block text-[13px] leading-[18px] text-warm-600 dark:text-warm-400" role="status" data-test="history-resume-note">{{ resumeNote(t, row.key) }}</span>
       </span>
     </button>
-    <button v-if="!choosing" type="button" class="shrink-0 w-12 h-11 flex items-center justify-center border-0 bg-transparent text-warm-500 active:text-iolite" :aria-label="t('history.actionsOf', { name: headline })" aria-haspopup="dialog" :data-control="`history.more:${row.key}`" data-test="history-more" @click="$emit('more')"><span class="i-carbon-overflow-menu-horizontal text-lg" /></button>
+    <button v-if="!choosing" type="button" class="shrink-0 w-12 h-11 flex items-center justify-center border-0 bg-transparent text-warm-500 active:text-iolite" :aria-label="t('history.actionsOf', { name: row.label })" aria-haspopup="dialog" :data-control="`history.more:${row.key}`" data-test="history-more" @click="$emit('more')"><span class="i-carbon-overflow-menu-horizontal text-lg" /></button>
   </div>
 </template>
 
@@ -40,7 +40,7 @@ import { machineText } from "@/features/history/list/historyRows"
 import SaidHere from "@/features/history/list/SaidHere.vue"
 import { statusText } from "@/features/history/list/statusText"
 import { creaturesOf, standingOf } from "@/features/history/list/touch/rowParts"
-import { recentHeadline, recentTitle } from "@/features/lab/model/recentRow"
+import { recentUnder } from "@/features/lab/model/recentRow"
 import SessionJar from "@/features/lab/touch/SessionJar.vue"
 import { waitLine } from "@/features/shell/waiting/approval"
 import { waitersOf } from "@/features/shell/waiting/asks"
@@ -69,14 +69,14 @@ const props = defineProps({
 const emit = defineEmits(["open", "more"])
 
 const { t } = useI18n()
-const headline = computed(() => recentHeadline(props.row))
+const under = computed(() => recentUnder(props.row))
 const creatures = computed(() => creaturesOf(props.row))
 const waits = computed(() => waitersOf(props.asks))
 const standing = computed(() => (props.row.damage ? null : standingOf(props.row)))
 const stands = computed(() => props.resuming || props.asks.length > 0 || Boolean(standing.value))
 const parts = computed(() => {
   const { keptFrom, startedBy, givenBy, gemId, studio, projectName, pwdName, hidden } = props.row
-  return [hidden && t("marks.hidden"), props.when, machineText(props.row, t), keptFrom && t("machine.copy.chip", { machine: keptFrom }), gemId && "Gems", studio && t(`history.studio.${studio.part}`, { name: studio.creature }), startedBy && t("symbionts.startedBy", { name: startedBy }), givenBy && t("give.from", { name: givenBy }), recentTitle(props.row), projectName ? props.project && projectName : pwdName].filter(Boolean)
+  return [hidden && t("marks.hidden"), props.when, machineText(props.row, t), keptFrom && t("machine.copy.chip", { machine: keptFrom }), gemId && "Gems", studio && t(`history.studio.${studio.part}`, { name: studio.creature }), startedBy && t("symbionts.startedBy", { name: startedBy }), givenBy && t("give.from", { name: givenBy }), projectName ? props.project && projectName : pwdName].filter(Boolean)
 })
 
 let held = false

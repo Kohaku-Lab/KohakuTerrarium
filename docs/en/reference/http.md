@@ -145,7 +145,7 @@ or a recipe. `{creature_id}` accepts a creature's id or its name.
 | `POST /api/sessions/active/{session_id}/creatures/{creature_id}/rename` | Rename a creature: `{name}`. |
 | `POST /api/sessions/active/{session_id}/creatures/{creature_id}/look` | Show a creature with another picture: `{look}`, the id of a look of KT or one of `GET /api/looks`. 400 names those there are. |
 | `POST /api/sessions/active/{session_id}/recipes` | Apply a recipe to the running session: `{config_path}`. |
-| `GET /api/sessions/restore-state` | What the server brought back after a restart, and what it could not. A row of `rows` with `failed`, the reason, did not come back; one of another machine has `node_id`, the `names` of its creatures and `again_at` as well. |
+| `GET /api/sessions/restore-state` | What the server brought back after a restart, and what it could not. A row of `rows` with `failed`, the reason (`said`: in the languages of the page), did not come back, `title` names its session; one of another machine has `node_id`, the `names` of its creatures and `again_at` as well. |
 | `POST /api/sessions/restore-state/retry`, `POST /api/sessions/restore-state/dismiss` | Try one of those sessions again, or stop listing it: `{path}`. |
 
 A session is `{"session_id", "name", "creatures", "channels", "created_at",
@@ -404,7 +404,8 @@ the file, creature or channel of a call where there is one. It is the oldest ope
 question of that creature; `count` is how many it has. A question of a creature whose machine is
 away has that machine in `away_at`; its answer waits here until the machine is back.
 A row that Studio keeps (`kept_by.kind` is `studio`) has `called`, the name to show for who
-speaks there: `{"keeper": "tea-friend"}`.
+speaks there: `{"keeper": "tea-friend"}`. One of a comparison has `generation` as well, the
+generation of the creature that speaks: `{"id", "at", "by", "why", "now"}`.
 
 With `?since=<mark>` the answer is `{"mark", "whole", "rows", "gone"}`: the rows that
 changed since the answer with that `mark`, and the `id` of each that is gone. For an empty
@@ -848,6 +849,12 @@ End the wait of a creature whose model's service does not answer. Body `{"stop":
 how many there are (0: no end) and the sub-agent that waits, or an empty text. `waits_since`
 (or null) and `waited_s` say how much of the turn was no work. The chat socket sends the
 same as a `service_outage` frame, with `null` when the wait is over.
+
+A request that a service has had for 20 seconds without beginning to answer is no such wait. The
+chat socket tells it as a `service_silence` frame, `"silence": [{"service", "waits_since", "how",
+"job"}]`, whenever that list changes, empty once all have an answer; `session_info` carries it too.
+`how` is `silent`, `works` (the service sends signs of life) or `thinks`; `job` is the job id of
+the sub-agent that asks, or an empty text for the creature itself.
 
 ## Gems
 

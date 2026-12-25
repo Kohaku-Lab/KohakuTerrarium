@@ -48,13 +48,13 @@
       <p v-if="!settled || (!saved.length && !recent.rows.value.length)" class="m-0 px-4 pb-4 text-[13px] text-warm-500 tabular-nums [text-wrap:balance]">{{ recent.loading.value || !settled ? line : recent.error.value ? t("sessions.failedTitle") : recent.away?.value ? t("marks.count", { n: recent.away.value }) : t("sessions.noSaved") }}</p>
       <div v-for="r in settled ? saved : []" :key="r.key" class="kt-v2-line min-h-14 flex items-center border-b" :data-test="`lab-saved-${r.key}`">
         <button type="button" class="flex-1 min-w-0 min-h-14 pl-4 pr-2 py-2 text-left active:bg-warm-200/60 dark:active:bg-warm-800" @click="recent.view(r)">
-          <span class="text-[15.5px] leading-[21px] text-warm-800 dark:text-warm-100 line-clamp-2 break-words" data-test="lab-saved-headline">{{ recentHeadline(r) }}</span>
+          <span class="text-[15.5px] leading-[21px] text-warm-800 dark:text-warm-100 line-clamp-2 break-words" data-test="lab-saved-headline">{{ r.label }}</span>
           <span v-if="r.damage" class="block text-[13px] leading-[18px]" :class="r.damage === 'unreadable' ? 'text-coral-shadow dark:text-coral-light' : 'text-amber-shadow dark:text-amber-light'" data-test="lab-saved-damage">{{ t(`history.damage.${r.damage}`) }}</span>
-          <span v-else-if="r.asked" class="block truncate text-[13px] leading-[18px] text-warm-600 dark:text-warm-400" data-test="lab-saved-asked">{{ r.asked }}</span>
+          <span v-else-if="recentUnder(r)" class="block truncate text-[13px] leading-[18px] text-warm-600 dark:text-warm-400" data-test="lab-saved-asked">{{ recentUnder(r) }}</span>
           <span class="block truncate text-[13px] leading-[18px] text-warm-600 dark:text-warm-400">{{ savedLine(r) }}</span>
           <span v-if="recent.resuming.value === r.key && resumeNote(t, r.key)" class="block text-[13px] leading-[18px] text-warm-600 dark:text-warm-400" role="status" data-test="lab-resume-note">{{ resumeNote(t, r.key) }}</span>
         </button>
-        <button v-if="r.damage !== 'unreadable'" type="button" class="shrink-0 min-h-11 px-4 text-sm whitespace-nowrap text-iolite dark:text-iolite-light" :class="recent.resuming.value && recent.resuming.value !== r.key ? 'opacity-50' : ''" :disabled="!!recent.resuming.value" :aria-label="`${t('common.resume')}: ${recentHeadline(r)}`" data-test="lab-resume" @click="recent.resume(r)">{{ recent.resuming.value === r.key ? resumeLabel(t, recent.resuming.value) : t("common.resume") }}</button>
+        <button v-if="r.damage !== 'unreadable'" type="button" class="shrink-0 min-h-11 px-4 text-sm whitespace-nowrap text-iolite dark:text-iolite-light" :class="recent.resuming.value && recent.resuming.value !== r.key ? 'opacity-50' : ''" :disabled="!!recent.resuming.value" :aria-label="`${t('common.resume')}: ${r.label}`" data-test="lab-resume" @click="recent.resume(r)">{{ recent.resuming.value === r.key ? resumeLabel(t, recent.resuming.value) : t("common.resume") }}</button>
       </div>
       <button v-if="settled && (recent.rows.value.length || recent.away?.value)" type="button" class="kt-v2-line w-full min-h-14 flex items-center gap-3 px-4 border-x-0 border-t-0 border-b text-left active:bg-warm-200/60 dark:active:bg-warm-800" data-test="lab-all" @click="openHistory('')">
         <span class="i-carbon-recently-viewed text-[17px] text-warm-500 shrink-0" />
@@ -90,7 +90,7 @@ import SitePopover from "@/features/cluster/SitePopover.vue"
 import NewerPackagesLine from "@/features/catalog/newer/NewerPackagesLine.vue"
 import LabRestoreBanner from "@/features/lab/LabRestoreBanner.vue"
 import { useUsedOrder } from "@/features/lab/composables/useUsedOrder"
-import { recentHeadline, recentTitle } from "@/features/lab/model/recentRow"
+import { recentUnder } from "@/features/lab/model/recentRow"
 import AwayRows from "@/features/lab/touch/AwayRows.vue"
 import { LabCostLine } from "@/features/lab/cost/lazyCostLine"
 import LabCap from "@/features/lab/touch/LabCap.vue"
@@ -186,12 +186,12 @@ const extensionGroups = computed(() => [...railGroups.entries()].map(([id, group
 /** Every saved session, or those of one project. */
 const openHistory = (project) => go({ kind: "saved-sessions", id: "saved-sessions", project })
 
-/** Under a saved session: its title, its machine when that is another one, where it stands or comes from, and when it was last active. */
+/** Under a saved session: its machine when that is another one, where it stands or comes from, and when it was last active. */
 function savedLine(r) {
   const waits = r.notBack?.length || ["away", "coming"].includes(r.status)
   const state = r.status === "elsewhere" ? statusText(r, t) : waits ? t(standingOf(r).text) : ""
   const origin = r.keptFrom ? t("machine.copy.chip", { machine: r.keptFrom }) : ""
-  return [recentTitle(r), machineText(r, t), state, origin, whenLabel(r.lastActive, t)].filter(Boolean).join(" · ")
+  return [machineText(r, t), state, origin, whenLabel(r.lastActive, t)].filter(Boolean).join(" · ")
 }
 
 /** A long call is read here; anything else is answered where it was asked. */

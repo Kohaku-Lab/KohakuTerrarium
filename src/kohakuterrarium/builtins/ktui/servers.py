@@ -357,10 +357,16 @@ async def _rows(url: str, path: str) -> list[dict]:
 _CALLED = ("title", "summary", "preview")
 
 
+def said_below(row: dict[str, Any]) -> str:
+    """The summary, where the lists call the session by the name the user gave it."""
+    given, about = (str(row.get(key) or "").strip() for key in ("title", "summary"))
+    return about if given and about != given else ""
+
+
 async def _with_names(url: str) -> list[dict]:
     """The running sessions, each with the name of its file as ``saved_name``, what it is
-    called as ``shown``, how much waits for the user in it as ``to_decide`` and
-    whether KT keeps it for itself (``kept``)."""
+    called as ``shown``, what stands below that as ``about``, how much waits for the user
+    in it as ``to_decide`` and whether KT keeps it for itself (``kept``)."""
     running, opened = await asyncio.gather(
         running_sessions(url), _rows(url, "/api/sessions/open")
     )
@@ -371,6 +377,7 @@ async def _with_names(url: str) -> list[dict]:
             "url": url,
             "saved_name": row.get("saved_name") or "",
             "shown": next(filter(None, map(row.get, _CALLED)), ""),
+            "about": said_below(row),
             "to_decide": row.get("to_decide") or 0,
             "kept": bool(row.get("kept_by")),
         }

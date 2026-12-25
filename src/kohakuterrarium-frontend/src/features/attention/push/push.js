@@ -73,6 +73,7 @@ const WORDS = {
   givenSession: "give.got.session",
   givenPearl: "give.got.pearl",
   answered: "attention.push.answered",
+  now: "raise.compare.now",
   testTitle: "attention.push.testTitle",
   testBody: "attention.push.testBody",
 }

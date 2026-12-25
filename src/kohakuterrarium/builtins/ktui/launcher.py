@@ -110,7 +110,7 @@ def _running_items(sessions: list[dict]) -> list[dict]:
         given = str(s.get("name") or "")
         called = one_line(s.get("shown") or given, 60)
         kind = given if given not in (called, names) else ""
-        about = (asks, kind, names or "—", where)
+        about = (asks, one_line(s.get("about"), 40), kind, names or "—", where)
         items.append(
             {
                 "label": called or s["session_id"],

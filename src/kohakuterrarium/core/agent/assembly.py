@@ -16,6 +16,7 @@ from kohakuterrarium.core.agent.history.clear_way import AgentClearWayMixin
 from kohakuterrarium.core.agent.history.compact import AgentCompactMixin
 from kohakuterrarium.core.agent.history.messages import AgentMessagesMixin
 from kohakuterrarium.core.agent.lifecycle import AgentLifecycleMixin
+from kohakuterrarium.core.agent.left_out import LeftOut
 from kohakuterrarium.core.agent.missing_keys import MissingKeys
 from kohakuterrarium.core.agent.model import AgentModelMixin
 from kohakuterrarium.core.agent.observability import (
@@ -204,6 +205,7 @@ class Agent(
         self.plugins: Any = None  # PluginManager | None
         attach_session_helpers(self)
         self.missing_keys = MissingKeys()
+        self.left_out = LeftOut()
 
         init_branch_state(self)
         self._init_slips_state()

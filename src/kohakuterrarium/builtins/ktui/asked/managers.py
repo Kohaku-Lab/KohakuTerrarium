@@ -30,6 +30,9 @@ class Asker:
     """One of them where the queue expects the view of a creature: it has no conversation
     here, so what is told of it goes into the one on screen."""
 
+    # Its name is always said: it is none of those on screen.
+    is_outside = True
+
     def __init__(self, shell: "KtuiShell", name: str) -> None:
         self.shell = shell
         self.name = name

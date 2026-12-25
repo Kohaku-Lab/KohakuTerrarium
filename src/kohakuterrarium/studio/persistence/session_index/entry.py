@@ -387,6 +387,12 @@ class SessionIndexEntry:
         said = (self.title, self.summary, self.preview)
         return next((text for text in said if text.strip()), "")
 
+    @property
+    def below(self) -> str:
+        """The summary, where a list calls the session by the name the user gave it."""
+        given, about = self.title.strip(), self.summary.strip()
+        return about if given and about != given else ""
+
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> "SessionIndexEntry":
         """Recreate an entry from a stored row.

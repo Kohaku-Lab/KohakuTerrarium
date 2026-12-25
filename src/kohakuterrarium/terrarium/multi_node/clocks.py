@@ -45,6 +45,8 @@ def goes_on_here(told: dict[str, Any], ahead: float) -> dict[str, Any]:
     here = {}
     if told.get("outage"):
         here["outage"] = times_here(told["outage"], ahead, is_to_come=True)
+    if told.get("silence"):
+        here["silence"] = times_here(told["silence"], ahead)
     for key in ("returns_at", *(("at",) if told.get("news") == "returns" else ())):
         if told.get(key):
             here[key] = by_clock_here(told[key], ahead, is_to_come=True)

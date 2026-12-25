@@ -74,21 +74,14 @@ class Starting:
             body["pwd"] = str(Path.cwd())
         await self.in_server(f"/api/sessions/active/{kind}", body)
 
-    async def in_server(
-        self,
-        path: str,
-        body: dict[str, Any] | None = None,
-        creature: str = "",
-        question: str = "",
-    ) -> None:
-        """Show the session that the server answers ``path`` with, ``creature`` in it and its
-        ``question``; this one goes on there."""
-        if session_id := await self.opened(path, body):
-            self.shell.leave_for(Next(session_id, creature, "", question))
+    async def in_server(self, path: str, body: dict[str, Any]) -> None:
+        """Show the session that the server answers ``path`` with; this one goes on there."""
+        if session_id := await self.session_of(path, body):
+            self.shell.leave_for(Next(session_id))
 
-    async def opened(self, path: str, body: dict[str, Any] | None = None) -> str:
-        """The session that the server answers ``path`` with; "" once the user was told why
-        there is none."""
+    async def session_of(self, path: str, body: dict[str, Any] | None = None) -> str:
+        """The id of the session that the server answers ``path`` with; empty, and said why,
+        when it does not start."""
         shell = self.shell
         shell.app.notify(say("the server starts it…"), "info")
         try:

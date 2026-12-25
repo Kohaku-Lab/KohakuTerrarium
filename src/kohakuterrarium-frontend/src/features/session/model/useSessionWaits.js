@@ -6,7 +6,7 @@
 import { computed } from "vue"
 
 import { asksOf } from "@/features/shell/waiting/asks"
-import { creaturesOf } from "@/features/shell/waiting/model"
+import { creaturesOf } from "@/features/shell/waiting/shownWho"
 import { useWaiting } from "@/features/shell/waiting/useWaiting"
 
 export function useSessionWaits(ctx) {

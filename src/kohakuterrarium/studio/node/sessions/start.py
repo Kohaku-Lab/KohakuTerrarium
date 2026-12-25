@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.core.config.serde import unpack_agent_config
+from kohakuterrarium.core.trigger_manager import CLOCK_RESTS
 from kohakuterrarium.llm.profiles.resolve import choose_login_of
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.open import open_owned_store
@@ -61,10 +62,12 @@ async def start_creature(
     name: str | None = None,
     watched: bool = False,
     comes_back: bool = True,
+    clock_rests: bool = False,
 ) -> Session:
     """Start a session of one creature; a failed start leaves nothing behind.
 
     ``comes_back`` as in :func:`~kohakuterrarium.studio.sessions.live.starting.as_start`.
+    With ``clock_rests`` its timers and schedules wake nobody in this session.
     """
     _live.track(service.engine)
     return await _live.as_start(
@@ -77,6 +80,7 @@ async def start_creature(
             pwd=pwd,
             name=name,
             watched=watched,
+            clock_rests=clock_rests,
         ),
         partial(_take_back, service),
         comes_back=comes_back,
@@ -92,6 +96,7 @@ async def _start_creature(
     pwd: str | None,
     name: str | None,
     watched: bool,
+    clock_rests: bool,
 ) -> Session:
     source = config_path or config
     if source is None:
@@ -123,6 +128,9 @@ async def _start_creature(
             persist_session_name(
                 service, creature.graph_id, creature.name, chosen=False
             )
+        if clock_rests:
+            store = engine._session_stores[creature.graph_id]
+            await store.run(store.meta.__setitem__, CLOCK_RESTS, True)
         await engine.settle(cid)
         await engine.start(cid)
     except BaseException:

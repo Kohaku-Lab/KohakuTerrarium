@@ -9,7 +9,6 @@ import { isPatient } from "@/features/questions/model"
 import { creatureNameFor } from "@/features/session/model/creatureKeys"
 import { otherMachine } from "@/features/session/model/creatures"
 import { isOpenPrompt } from "@/features/questions/open"
-import { nameList } from "@/platform/i18n/nameList"
 
 /** When `item` was asked, or null when nobody says. */
 export function askedAt({ message, asked }) {
@@ -18,17 +17,6 @@ export function askedAt({ message, asked }) {
 }
 
 const machineOf = (row, who) => otherMachine(row.creatures?.find((one) => one.name === who))
-
-/** Every creature that `item` is about: of what a restart cut off there may be several. */
-export const creaturesOf = (item) => item.cutOff?.creatures || [item.who]
-
-const NAMES_SHOWN = 3
-
-/** The name to show for who asks: of a session of Studio the creature it is about. */
-export function shownWho(item) {
-  const names = item.cutOff?.names
-  return names ? nameList(names, NAMES_SHOWN) : item.called || item.who
-}
 
 /** The key of a drive that stopped, among all that waits. */
 export const driveKey = (id) => `drive:${id}`
@@ -72,7 +60,8 @@ export const openCount = (items) =>
  * Questions whose creature goes on come last, the newest first, also those of sessions
  * that do not run: such an item has its `row`. After them the drives that stopped and
  * need the user. What a restart cut off comes before those: one item for each session, with
- * its creatures as `cutOff`. One whose row has another name for who asks has that as `called`.
+ * its creatures as `cutOff`. One whose row has another name for who asks has that as `called`,
+ * and one of a comparison in Studio the `generation` that asks.
  */
 export function waitingItems({
   targets,
@@ -137,13 +126,14 @@ export function waitingItems({
   const cut = rows.flatMap((row) => cutOffs(row, settledAt))
   const time = (item) => askedAt(item)?.valueOf() || 0
   const patient = open.filter(isPatient).sort((a, b) => time(b) - time(a))
-  const called = new Map(rows.map((row) => [row.runtime_id || row.saved_name, row.called]))
   const held = open.filter((item) => !isPatient(item))
+  const kept = new Map(rows.map((row) => [row.runtime_id || row.saved_name, row]))
   return [...held, ...cut, ...patient, ...stopped].map((item) => {
-    const names = called.get(item.sessionId)
-    if (item.cutOff) return withNames(item, names)
-    const name = names?.[item.who]
-    return name ? { ...item, called: name } : item
+    const { called, generation } = kept.get(item.sessionId) || {}
+    if (item.cutOff) return withNames(item, called)
+    const name = called?.[item.who]
+    if (!name && !generation) return item
+    return { ...item, ...(name && { called: name }), ...(generation && { generation }) }
   })
 }
 
