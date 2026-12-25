@@ -226,6 +226,34 @@ def test_a_config_with_a_plugin_that_is_gone_starts_and_says_what_to_use(
     assert package["plugins"] == get_extension_modules("pots", "plugins") == []
 
 
+@pytest.mark.parametrize(
+    "written, is_told",
+    [
+        ({"options": {"budget": 5.0}}, True),
+        ({"options": {"budget": 0}}, False),
+        ({"options": {"budget": 5.0}, "enabled": False}, False),
+    ],
+)
+def test_a_limit_that_no_longer_holds_is_told_first_and_with_its_value(
+    written, is_told
+):
+    folder = packages_dir() / "pots"
+    folder.mkdir(parents=True)
+    (folder / "kohaku.yaml").write_text(
+        "name: pots\nplugins:\n  - {name: old_jar, gone: true}\n"
+        "  - {name: old_purse, gone: true, limits: {budget: budget.turn_budget.hard}}\n",
+        encoding="utf-8",
+    )
+    notes = []
+    with noting(notes):
+        init_plugins([{"name": "old_jar"}, {"name": "old_purse", **written}])
+    assert len(notes) == 2
+    assert ("`budget: 5.0`" in notes[0]) is is_told
+    assert ("`turn_budget: {hard: 5.0}`" in translated(notes[0], "de")) is is_told
+    assert "old_purse" in notes[0 if is_told else 1]
+    assert translated(notes[0], "de") != notes[0]
+
+
 class TestLoadOneStrict:
     """E4: a config-listed plugin that fails to load raises under
     strict instead of being silently dropped (a vanished sandbox /
