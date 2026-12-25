@@ -43,7 +43,7 @@
     <div ref="stage" class="app-frame-stage">
       <div v-if="loadError" class="app-frame-notice text-coral" data-test="app-frame-load-error">{{ t("app.loadError", { error: loadError }) }}</div>
       <div v-else-if="srcdoc === null" class="app-frame-notice text-warm-400">{{ t("app.loading") }}</div>
-      <iframe v-else :key="frameKey" ref="frame" class="app-frame-iframe" :title="appTitle" :sandbox="SANDBOX" referrerpolicy="no-referrer" :srcdoc="srcdoc" :style="frameStyle" data-test="app-frame-iframe" @load="askForPlace" @mouseenter="bridge.setHovering(true)" @mouseleave="bridge.setHovering(false)" @focus="bridge.noteInteraction()" />
+      <iframe v-else :key="frameKey" ref="frame" class="app-frame-iframe" :title="appTitle" :sandbox="inPhone ? PHONE_SANDBOX : SANDBOX" referrerpolicy="no-referrer" :srcdoc="srcdoc" :style="frameStyle" data-test="app-frame-iframe" @load="askForPlace" @mouseenter="bridge.setHovering(true)" @mouseleave="bridge.setHovering(false)" @focus="bridge.noteInteraction()" />
     </div>
     <el-dialog v-model="sourceOpen" :title="t('app.sourceTitle', { title: appTitle })" width="min(860px, 94vw)" append-to-body data-test="app-frame-source-dialog">
       <pre class="app-frame-source">{{ sourceHtml }}</pre>
@@ -58,13 +58,13 @@ import { ElDialog } from "element-plus"
 import api from "@/platform/api/api"
 import { inEditor, tellEditor } from "@/platform/desktop/vscode/editor"
 import { inPhoneApp } from "@/platform/device/phoneApp"
-import { openExternal } from "@/platform/links/openLinks"
+import { isBackendResourceUrl, isExternalUrl, openBackendResource, openExternal } from "@/platform/links/openLinks"
 import { useWindowBack } from "@/platform/navigation/windowBack"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useMediaResolver } from "@/features/markdown/media/mediaResolver"
 
 import { createAppBridge, NEEDS_CLICK, NOT_SENT } from "./appBridge.js"
-import { SANDBOX, buildSrcdoc, buildTabPage, cleanHosts, readTheme } from "./appDocument.js"
+import { PHONE_SANDBOX, SANDBOX, buildSrcdoc, buildTabPage, cleanHosts, readTheme } from "./appDocument.js"
 import { gemsReady } from "./page/gems/gems.js"
 import { usePageHostsStore } from "./page/pageHosts.js"
 import { createPagePictures, readable } from "./page/pagePictures.js"
@@ -211,8 +211,17 @@ const bridge = createAppBridge({
   onPointed: (place) => {
     if (props.pointing) emit("pointed", place)
   },
-  openLink: openExternal,
+  openLink,
 })
+
+// In the app of a phone an address of KT itself opens in this very page, or is saved: only the user does that.
+function openLink(url) {
+  if (inPhone && !isExternalUrl(url)) {
+    if (!bridge.recentlyUsed()) return
+    if (isBackendResourceUrl(url)) return openBackendResource(url)
+  }
+  openExternal(url)
+}
 
 function showFailure(failure) {
   const known = failures.value.some((one) => one.message === failure.message && one.line === failure.line)

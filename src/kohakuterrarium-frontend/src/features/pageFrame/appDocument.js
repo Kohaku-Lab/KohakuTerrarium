@@ -18,6 +18,8 @@ const HOST_RE = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{
 
 /** What the frame of an app may do. */
 export const SANDBOX = "allow-scripts allow-forms allow-downloads"
+/** The same in the KT app of a phone, which saves the files of a frame itself. */
+export const PHONE_SANDBOX = "allow-scripts allow-forms"
 
 /** Keep only bare host names; anything else could widen the policy. */
 export function cleanHosts(hosts) {
@@ -248,7 +250,9 @@ export function buildSrcdoc({
     `<meta charset="utf-8">`,
     `<style>${themeCss(theme)}</style>`,
     ...(resting ? [`<script>(function(){${OWN_NAMES}(${restPage})(window)})();</script>`] : []),
-    ...(inPhone ? [`<script>(function(){${OWN_NAMES}(${savesToPhone})(window)})();</script>`] : []),
+    ...(inPhone
+      ? [`<script>(function(){${OWN_NAMES}(${savesToPhone})(window,true)})();</script>`]
+      : []),
     ...(pointable ? [`<script>${pointerScript()}</script>`] : []),
     ...(bridge
       ? [
