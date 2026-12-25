@@ -568,7 +568,7 @@ export default {
   "chat.file.outside": "這個檔案在生物的工作資料夾之外，因此不顯示。",
   "chat.file.missing": "找不到這個檔案（可能已移動或刪除）。",
   "chat.file.directory": "這是資料夾，不是檔案。",
-  "chat.file.denied": "無法讀取這個檔案。",
+  "chat.file.denied": "無法讀取這個檔案，請檢查檔案權限。",
   "chat.file.tooLarge": "檔案太大，無法在這裡顯示。",
   "chat.file.binary": "這不是文字檔。",
   "chat.file.notImage": "這個檔案不是可顯示的圖片。",
@@ -1015,7 +1015,7 @@ export default {
   "settings.desktop.keepAwakeAc": "生物工作且接上電源時",
   "hud.open": "顯示 {name}",
   "hud.empty": "沒有正在執行的對話。",
-  "hud.failed": "無法連線到後端。",
+  "hud.failed": "無法連線到後端，請確認 KT 還在執行。",
   "settings.desktop.notifyActionsTitle": "在通知裡直接允許或拒絕",
   "settings.desktop.notifyActionsHint":
     "系統通知上會有按鈕，不必打開視窗就能允許或拒絕工具。上面只有「允許」和「拒絕」兩種選擇。",

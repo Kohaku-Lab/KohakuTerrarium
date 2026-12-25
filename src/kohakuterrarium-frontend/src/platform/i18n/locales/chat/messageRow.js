@@ -302,7 +302,7 @@ export default {
     "chat.fileNote.recordingLeftOut":
       "{service} 拒絕了 {count} 段錄音或影片，所以生物略過它們，繼續做下去。",
     "chat.fileNote.recordingLeftOutBy":
-      "{service} 拒絕了 {count} 段錄音或影片，所以sub-agent {agent} 略過它們，繼續做下去。",
+      "{service} 拒絕了 {count} 段錄音或影片，所以 sub-agent {agent} 略過它們，繼續做下去。",
     "chat.fileNote.recordingLeftOutSide":
       "{service} 拒絕了 {count} 段錄音或影片，所以「順便問」略過它們，繼續做下去。",
     "chat.fileNote.littleRoom":
@@ -374,7 +374,7 @@ export default {
     "chat.stopped.cost_reached_team":
       "已達 ${limit} 的金額上限：花了 ${used}，這隻生物自己 ${own}，它開出來的 ${team}（{who}）",
     "chat.fileNote.limitAbove":
-      "{name} 和它底下的生物共用的 ${limit} 金額上限到了。你讓 {name} 多用一些，這隻生物就會繼續。",
+      "{name} 和它開出來的生物共用的 ${limit} 金額上限到了。你讓 {name} 多用一些，這隻生物就會繼續。",
     "chat.stopped.cost_reached": "已達 ${limit} 的金額上限：包含 sub-agent 和 /btw，花了 ${used}",
     "chat.stopped.goOn": "再加 ${more} 繼續",
     "chat.row.moreAllowed": "你提高了上限，生物會接著做下去。",

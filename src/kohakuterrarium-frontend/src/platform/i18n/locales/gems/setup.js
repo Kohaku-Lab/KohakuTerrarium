@@ -79,7 +79,7 @@ export default {
     "gems.setup.steps": "步驟",
     "gems.setup.step1": "它是誰",
     "gems.setup.step1About":
-      "Gems 會自己醒來，每天至少一次，找些有用的事來做。常常找不到，那它就不出聲。也可以問它 KT 怎麼用，或叫它幫你改設定。",
+      "Gems 會自己醒來，每天至少一次，找些有用的事來做；沒什麼事時，它不會吵你。也可以問它 KT 怎麼用，或叫它幫你改設定。",
     "gems.setup.step2": "它做什麼",
     "gems.setup.reach":
       "這個 KT 的每段對話和每個專案它都看得到，以後新增的也是。這台電腦上任何地方的檔案，它都能讀。",

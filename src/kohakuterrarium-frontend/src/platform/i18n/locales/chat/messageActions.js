@@ -76,7 +76,7 @@ export default {
     "chat.conflict.paused": "這段對話已暫停。",
     "chat.conflict.not_running": "這段對話沒有在執行。",
     "chat.editUnsupportedParts": "這則訊息裡有還不支援的內容，不能編輯。原本的歷史沒有改動。",
-    "chat.copyFailed": "複製失敗，剪貼簿無法使用。",
+    "chat.copyFailed": "複製失敗，剪貼簿無法使用。請選取文字後手動複製。",
     "chat.stopFailed": "無法停止：{error}",
     "chat.promoteFailed": "無法移到背景：{error}",
     "settings.listNotLoaded": "無法載入清單：{error}",

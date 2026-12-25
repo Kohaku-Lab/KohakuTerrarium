@@ -267,7 +267,7 @@ export default {
     "sessionViewer.trace.timeline.hint": "拖曳選取區間 · 滾輪縮放 · 右鍵拖曳平移 · 按兩下重設",
     "sessionViewer.trace.timeline.minimapHint": "整段對話的全貌 · 點選或拖曳可移動放大的範圍",
     "sessionViewer.trace.timeline.truncated": "僅最近",
-    "sessionViewer.trace.timeline.truncatedHint": "事件比時間軸放得下的多，只顯示最近的。",
+    "sessionViewer.trace.timeline.truncatedHint": "事件太多，這裡只顯示最近的。",
     "sessionViewer.trace.timeline.events": "{n} 個事件",
     "sessionViewer.trace.timeline.focusTurns": "選取了 {n} 輪",
     "sessionViewer.trace.timeline.clearFocus": "取消選取的區間",

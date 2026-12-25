@@ -209,7 +209,7 @@ export default {
     "remote.setup.again": "重新設定：移除這個網址",
     "remote.setup.againDevices": "重新設定：移除這個網址和它的 {n} 台裝置",
     "remote.setup.login.hint":
-      "在瀏覽器登入 Cloudflare，並選擇你的網域。登入資料會存在你的使用者資料夾底下的 .cloudflared 資料夾。",
+      "在瀏覽器登入 Cloudflare，並選擇你的網域。登入資料會存在你使用者資料夾裡的 .cloudflared 資料夾。",
     "remote.setup.login.link": "沒有出現瀏覽器視窗？",
     "remote.setup.login.page": "開啟登入頁面",
     "remote.setup.login.do": "登入",

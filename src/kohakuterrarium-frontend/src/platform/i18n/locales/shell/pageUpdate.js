@@ -24,7 +24,7 @@ export default {
     "update.reloadAnyway": "仍要重新載入",
     "update.stay": "返回",
     "update.partOld": "這個部分需要新版本",
-    "update.partFailed": "無法載入這個部分",
+    "update.partFailed": "無法載入這個部分，請重新載入頁面。",
     "update.unsaved.attachments": "附件",
     "update.unsaved.messageEdit": "正在編輯的訊息",
     "update.unsaved.files": "已修改的檔案",

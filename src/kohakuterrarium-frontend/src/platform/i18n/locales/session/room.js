@@ -75,7 +75,7 @@ export default {
     "room.dropReply": "不回覆了",
     "room.copy": "複製文字",
     "room.copied": "已複製",
-    "room.copyFailed": "無法複製文字",
+    "room.copyFailed": "無法複製，請選取文字後手動複製。",
     "room.openChat": "開啟 {name} 的聊天",
     "room.jump": "跳到那則訊息",
     "room.finding": "正在找那則訊息…",

@@ -172,7 +172,7 @@ export default {
     "pearl.savedAs": "已存成 {path}",
     "pearl.copy": "複製內容",
     "pearl.copied": "已複製",
-    "pearl.copyFailed": "無法複製。",
+    "pearl.copyFailed": "無法複製，請選取文字後手動複製。",
     "pearl.fullscreen": "全螢幕",
     "pearl.newTab": "在新分頁開啟",
     "pearl.reload": "重新載入",

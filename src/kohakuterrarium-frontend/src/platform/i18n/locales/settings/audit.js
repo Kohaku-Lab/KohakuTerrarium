@@ -131,7 +131,7 @@ export default {
     "audit.accounts.full.title": "除了管理員，還有 {count} 個帳號能在這裡做所有事",
     "audit.accounts.full.meaning":
       "它們能執行指令，實際上讀得到這台電腦上的所有內容。受限的帳號只碰得到你指定的資料夾。",
-    "audit.accounts.unsaved_logins.title": "硬碟滿了：{count} 個登入沒有存下來",
+    "audit.accounts.unsaved_logins.title": "硬碟滿了：有 {count} 個登入狀態沒存下來",
     "audit.accounts.unsaved_logins.meaning":
       "它們在 KohakuTerrarium 停止前都有效，之後這些人要重新登入。清出一些空間，它們就會自動存下來。",
     "audit.level.note": "只是讓你知道",

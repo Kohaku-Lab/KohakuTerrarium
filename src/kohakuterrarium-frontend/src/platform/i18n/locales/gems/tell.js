@@ -84,7 +84,7 @@ export default {
   },
   "zh-TW": {
     "gems.setup.step3": "它怎麼告訴你",
-    "gems.setup.step3About": "做出結果才會找你，什麼都沒找到就不出聲。",
+    "gems.setup.step3About": "有結果才會找你，沒什麼事時不會吵你。",
     "gems.tell.where": "結果出現在哪裡",
     "gems.tell.diary": "它的日記",
     "gems.tell.always": "一定會寫",
