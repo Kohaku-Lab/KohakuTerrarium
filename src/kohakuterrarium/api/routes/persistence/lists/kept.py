@@ -79,6 +79,35 @@ def raised_now(session_dir: str | Path, *, but: Collection[str] = ()) -> dict[st
     }
 
 
+def call_by_creature(session_dir: str | Path, rows: list[dict[str, Any]]) -> None:
+    """Call the sessions that Studio keeps by the creature each is about.
+
+    ``kept_by`` gets the folder the creature has now, ``called`` says by which name to
+    show the one that speaks there, be it the keeper or the creature itself, and the
+    session is called so too unless it was given a title.
+    """
+    own = [row for row in rows if (row["kept_by"] or {}).get("kind") == STUDIO]
+    if not own:
+        return
+    records = Records.at(session_dir)
+    folders = {
+        normalize_session_stem(Path(path)): folder
+        for path, folder in records.sessions().items()
+    }
+    for row in own:
+        folder = folders.get(row["saved_name"]) or row["kept_by"]["id"]
+        if not folder:
+            continue
+        raised = records.now(folder)
+        row["kept_by"] = {**row["kept_by"], "id": raised.folder}
+        names = [str(one["name"]) for one in row["creatures"]]
+        leads = [one["name"] for one in row["creatures"] if one.get("is_privileged")]
+        speaks = next(iter(leads or names), "")
+        row["called"] = {speaks: raised.called} if speaks else {}
+        if row["title"] in ("", *names):
+            row["title"] = raised.called
+
+
 def raised_in(made: dict[str, str] | None, now: str | None) -> dict[str, Any] | None:
     """The creature Studio raised in a session: ``creature``, ``folder``, ``part``, ``now``.
 
@@ -91,4 +120,4 @@ def raised_in(made: dict[str, str] | None, now: str | None) -> dict[str, Any] | 
     return {"creature": name, "folder": folder, "part": part, "now": bool(now)}
 
 
-__all__ = ["kept_names", "raised_in", "raised_now"]
+__all__ = ["call_by_creature", "kept_names", "raised_in", "raised_now"]

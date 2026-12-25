@@ -36,6 +36,10 @@ tags:
 指的是它的标签页开着，或者一个显示它的对话的页面用 `useShowsSession`（`waiting/shownBeside.js`）说了出来；Studio 的饲育员、
 试用和比较的左右两边都是这样。这种会话的那一行会带到 Studio 里那个生物的页面。
 
+Studio 的会话以它所做的生物称呼，不叫饲养者：服务器把名字写进那一行的 `called`（`{"keeper": "tea-friend"}`）和
+`title`（`lists/kept.py` 的 `call_by_creature`），生物还没有名字时用愿望的第一行。`who` 和 `creature` 仍是会话里的名称；
+画面各处显示 `shownWho(item)`，通知用 `Item.called`。
+
 | 位置 | 读什么 | 何时出现 | 何时消失 |
 |---|---|---|---|
 | 聊天里的卡片 | 聊天的 socket：`widget`、`widget_close` | 提问时；重新加载后从记录的事件来 | 留着，并写明是怎么结束的 |

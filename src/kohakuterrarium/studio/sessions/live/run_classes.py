@@ -26,6 +26,7 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.node.attach.input_ops import put_back
 from kohakuterrarium.terrarium.creature.host import CutOff
 from kohakuterrarium.terrarium.creature.naming import record_key
+from kohakuterrarium.terrarium.spawn.cut_off import tell_creator
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -324,7 +325,8 @@ async def apply_run_classes(
     that one goes to its receivers. ``inputs`` are given to their
     creatures either way; without ``send_inputs``, or in a stopped creature, they wait for
     the user to send them. A creature whose last turn failed, or that asked and stood
-    still, is still told so.
+    still, is still told so. The creator of one whose first task stands still is told
+    with whatever it reads next.
     """
     stopped: list[str] = []
     interrupted: list[str] = []
@@ -387,6 +389,10 @@ async def apply_run_classes(
             elif verdict == INTERRUPTED and store is not None:
                 await store.run(run_state.leave_to_user, store, key)
         await put_back(creature, waiting, send=send_inputs)
+    for creature_id in list(graph.creature_ids if graph else ()):
+        creature = engine._creatures.get(creature_id)
+        if creature is not None and creature.cut_off is not None:
+            await tell_creator(engine, creature)
     if store is not None:
         await store.run(run_state.settle_owed, store)
     return {"stopped": stopped, "interrupted": interrupted, "killed": killed}

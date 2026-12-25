@@ -107,8 +107,8 @@ const raised = (name, step = "") => `/raise/creatures/${encodeURIComponent(name)
 
 /** The two conversations of a creature that is raised (`trial`, `keeper`), and what a session leaves. */
 export const raiseAPI = {
-  /** Make an empty creature for the keeper to fill: `{name}`. */
-  begin: () => run(http.post("/raise/creatures")),
+  /** Make an empty creature for the keeper to fill, known by its `wish` until it has a name: `{name}`. */
+  begin: (wish = "") => run(http.post("/raise/creatures", { wish })),
   /** Which creatures wait for the user or are at work: `{name: "asks" | "busy"}`. */
   marks: () => run(http.get("/raise/creatures")),
   /** `{files, needs, trial, keeper, earlier, compared}`, or `{moved_to}` after it got another name. */
