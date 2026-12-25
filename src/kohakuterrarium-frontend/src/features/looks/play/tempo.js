@@ -13,7 +13,7 @@
  * All times are ms on one clock that the caller reads.
  */
 
-import { MOVES } from "@/features/looks/play/moves"
+import { MOVES, breathAt, breathGoesOn } from "@/features/looks/play/moves"
 
 const SECOND = 1000
 const STRONG_AGAIN = [20 * SECOND, 40 * SECOND]
@@ -50,7 +50,8 @@ const timesOf = (steps) => steps.reduce((sum, { ms }) => sum + ms, 0)
  * `loops` by name as `{ms: [...]}`, with `again: [last, first]` when after the frame `last`
  * the hands may go on with `first`; one of a single frame is an act, which breathes.
  * `acts` say of each such act its `mood`: "glad", "sorry" or "idle". `nature` are the
- * moves she makes when idle. `ready(name)` says whether the picture of a loop is here;
+ * moves she makes when idle; `breath` are the ms of a breath while she does nothing else,
+ * which needs no place, 0 for none. `ready(name)` says whether the picture of a loop is here;
  * `may(name, greeted)` asks for a place among those that move at once and `done()`
  * gives it back; `greets` are the loops that answer a greeting.
  */
@@ -59,6 +60,7 @@ export function createTempo(
   {
     acts = {},
     nature = [],
+    breath = 0,
     random = Math.random,
     ready = () => true,
     may = () => true,
@@ -89,6 +91,13 @@ export function createTempo(
   let began = 0
   let held = ""
 
+  // Two who stand side by side do not breathe as one.
+  const early = breath && random() * breath
+  /** What is shown of `action`, or of the still picture, by one who only breathes. */
+  const resting = (now, action = "") =>
+    action || breath
+      ? { action, move: "", frame: 0, pose: breath ? breathAt(now + early, breath) : "" }
+      : null
   const sleeps = () => situation === "sleep" || (situation === "idle" && held === "sleep")
   const still = (move) => MOVES[move].map(([pose, ms]) => ({ frame: 0, ms, pose }))
   const breathing = (times) => Array.from({ length: times }, () => still("breath")).flat()
@@ -260,7 +269,7 @@ export function createTempo(
       }
     },
 
-    /** What is shown at `now`: the frame of a loop, or the still picture (`action` is "") in a pose. */
+    /** What is shown at `now`: the frame of a loop, or the still picture (`action` is "") in a pose; null for nothing but that. */
     at(now) {
       if (playing) {
         const through = (now - playing.from) * playing.speed
@@ -280,7 +289,7 @@ export function createTempo(
         working = false
         // One without a place still shows what it holds or that it sleeps.
         const name = what && (what.holds || sleeps()) ? what.name : ""
-        return name ? { action: name, move: "", frame: 0, pose: "" } : null
+        return resting(now, name)
       }
       begin(what, now)
       const [{ frame, pose }] = playing.steps
@@ -289,13 +298,14 @@ export function createTempo(
 
     /** When `at` may give something else after `now`, as long as nobody greets or wants anything. */
     next(now) {
-      const pause = quiet && now < quiet + PAUSE ? quiet + PAUSE : Infinity
+      let pause = quiet && now < quiet + PAUSE ? quiet + PAUSE : Infinity
       if (playing) {
         const through = (now - playing.from) * playing.speed
         let sum = 0
         for (const { ms } of playing.steps) if (sum <= through) sum += ms
         return Math.min(pause, playing.from + sum / playing.speed)
       }
+      if (breath) pause = Math.min(pause, now + breathGoesOn(now + early))
       if (refused) return Math.min(pause, (Math.floor(now / TURN) + 1) * TURN)
       const from = answer && ["idle", "fail"].includes(situation) ? answer.from : rest
       return Math.min(pause, from > now ? from : now + LATER)
