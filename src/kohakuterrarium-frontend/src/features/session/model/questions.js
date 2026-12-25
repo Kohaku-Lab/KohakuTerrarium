@@ -4,18 +4,24 @@ import { nextTick, onMounted, watch } from "vue"
 
 import { withQuestionsBeside } from "@/features/chat/store/questions"
 import { pearlKey } from "@/features/canvas/store/pearls"
-import { allShown, versionsOf } from "@/features/questions/model"
-import { holdsTurn } from "@/features/questions/open"
+import { allShown, isAsked, versionsOf } from "@/features/questions/model"
+import { holdsTurn, isOpenPrompt } from "@/features/questions/open"
 import { provideQuestionHost } from "@/features/questions/questionHost"
 import { wantedQuestions as wanted } from "@/features/questions/wanted"
 
+const tabsOf = (chat) =>
+  new Set([...Object.keys(chat.messagesByTab), ...Object.keys(chat.questionsBesideByTab)])
+
+/** The questions of `ask` in the session that wait and can be answered now, the oldest first. */
+export const openQuestions = (chat) =>
+  [...tabsOf(chat)]
+    .filter((tab) => !chat.machineAwayAt(tab))
+    .flatMap((tab) => withQuestionsBeside(chat, tab))
+    .filter((one) => isAsked(one) && isOpenPrompt(one))
+
 /** `{tab, message, versions}` of the question version `id`, or null. */
 export function findQuestion(chat, id) {
-  const tabs = new Set([
-    ...Object.keys(chat.messagesByTab),
-    ...Object.keys(chat.questionsBesideByTab),
-  ])
-  for (const tab of tabs) {
+  for (const tab of tabsOf(chat)) {
     const messages = withQuestionsBeside(chat, tab)
     const message = messages.find((one) => one.eventId === id && one.payload?.question_id)
     if (message)

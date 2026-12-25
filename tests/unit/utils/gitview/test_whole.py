@@ -1,6 +1,8 @@
 """Unit tests for the patch a person decides on: it is all of a branch, and is found again
 in the branch it went into, however it got there."""
 
+import os
+
 import pytest
 
 from kohakuterrarium.utils.gitview import what_became, whole_diff
@@ -41,6 +43,22 @@ def test_the_patch_makes_the_branch_out_of_where_it_left_main(tree, packed):
     # Two names compare commits, whatever lies about in the folder.
     _, committed = whole_diff(str(tree.root), "main", "feat/lamp")
     assert b"+dim" in committed and b"new.txt" not in committed
+
+
+def test_a_change_of_the_same_size_in_the_same_moment_is_in_the_patch(tree):
+    # Git knows such a file only by reading it, which the time of its index makes it do.
+    tree.git("config", "core.trustctime", "false")
+    tree.commit(**{"prices.json": "12\n"})
+    index = tree.root / ".git/index"
+    at = (index.stat().st_mtime_ns // 10**9 - 60) * 10**9
+    os.utime(tree.root / "prices.json", ns=(at, at))
+    tree.git("update-index", "--refresh")
+    tree.write("prices.json", "13\n")
+    tree.write("beside.txt", "nobody added me\n")
+    for path in (tree.root / "prices.json", index):
+        os.utime(path, ns=(at, at))
+    _, patch = whole_diff(str(tree.root), "main")
+    assert b"+13" in patch and b"beside.txt" in patch
 
 
 @pytest.mark.parametrize("name", ["nope", "--output=stolen", "main;x", "../HEAD"])

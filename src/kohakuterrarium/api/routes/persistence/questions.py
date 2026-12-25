@@ -18,6 +18,7 @@ from kohakuterrarium.api.routes.persistence.saved_parts import (
 from kohakuterrarium.api.routes.persistence.summary_edit import change_session
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
+from kohakuterrarium.studio.node.sessions.news import tell_asked
 from kohakuterrarium.studio.persistence.live import ask_live, written_elsewhere
 from kohakuterrarium.studio.sessions.questions import decline_saved, since_asked_at
 from kohakuterrarium.terrarium.service.service import TerrariumService
@@ -71,4 +72,6 @@ async def decline_question(
             lambda: ask_live(service, operation, session_name, question=question),
             lambda store: decline_saved(store, question),
         )
+    # A session that sleeps has no engine to tell of it.
+    tell_asked(service)
     return {"declined": question}
