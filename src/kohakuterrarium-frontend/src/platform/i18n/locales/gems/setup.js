@@ -151,12 +151,12 @@ export default {
     "gems.setup.steps": "步骤",
     "gems.setup.step1": "它是谁",
     "gems.setup.step1About":
-      "Gems 会自己醒来，每天至少一次，找有用的事，然后去做。常常找不到，那它就不说话。也可以问它 KT 怎么用，或叫它帮你改设置。",
+      "Gems 会自己醒来，每天至少一次，找有用的事去做。常常什么也找不到，那它就不出声。也可以问它 KT 怎么用，或让它帮你改设置。",
     "gems.setup.step2": "它做什么",
     "gems.setup.reach":
-      "这个 KT 的每个会话和项目它都看得到，以后新增的也是。这台电脑上任何地方的文件，它都能读。",
+      "这个 KT 里的每个聊天和项目它都看得到，以后新增的也是。这台电脑上任何位置的文件，它都能读。",
     "gems.setup.reachAccount":
-      "你账号里的每个会话和项目它都看得到，以后新增的也是。你的账号能打开的文件，它都能读。",
+      "你账号里的每个聊天和项目它都看得到，以后新增的也是。你的账号能打开的文件，它都能读。",
     "gems.setup.name": "名字",
     "gems.setup.creature": "以哪只生物为底",
     "gems.setup.ownCreature": "KT 内置的生物",
@@ -189,7 +189,7 @@ export default {
     "gems.setup.ideasHint": "你交代的事，它都直接改。",
     "gems.setup.ideasKept": "它自己想到的修改会另外放，不动你的文件。你交代的事，它直接改。",
     "gems.setup.rhythm": "节奏",
-    "gems.rhythm.patrol": "巡逻",
+    "gems.rhythm.patrol": "巡查",
     "gems.rhythm.patrolAbout": "固定时间看一圈，有事就做。",
     "gems.rhythm.day": "有自己的一天",
     "gems.rhythm.dayAbout": "早上看一圈，挑一两件事。中间自己定时间，晚上收尾。",
@@ -217,7 +217,7 @@ export default {
     "gems.setup.startHint": "它会马上醒来看一圈。这些以后都能改。",
     "gems.settings.saveHint": "从它下次醒来起生效。",
     "gems.settings.remove": "移除 {name}",
-    "gems.settings.removeHint": "它的日记和清单会删掉，会话都会留着。",
+    "gems.settings.removeHint": "它的日记和清单会删掉，聊天都会留着。",
   },
   ja: {
     "gems.setup.steps": "ステップ",

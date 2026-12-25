@@ -214,7 +214,7 @@ WORDS = {
     ),
     "delete the provider and its {n} models too": (
         "供應商和它的 {n} 個模型一併刪除",
-        "供应商和它的 {n} 个模型一并删除",
+        "删除供应商和它的 {n} 个模型",
         "プロバイダーとモデル {n} 件を削除",
         "제공자와 모델 {n}개 모두 삭제",
         "Anbieter und seine {n} Modelle löschen",
@@ -263,7 +263,7 @@ WORDS = {
     ),
     "The model of child creatures ({name})": (
         "子生物的模型（{name}）",
-        "子生物的模型（{name}）",
+        "帮手生物的模型（{name}）",
         "子クリーチャーのモデル（{name}）",
         "자식 크리처의 모델({name})",
         "Das Modell der Kind-Kreaturen ({name})",
@@ -277,7 +277,7 @@ WORDS = {
     ),
     "The model of the session summaries": (
         "工作階段摘要的模型",
-        "会话摘要的模型",
+        "聊天摘要的模型",
         "セッションの要約のモデル",
         "세션 요약의 모델",
         "Das Modell der Sitzungszusammenfassungen",
@@ -625,7 +625,7 @@ WORDS = {
     "Headers": ("標頭", "标头", "ヘッダー", "헤더", "Header"),
     "the working folder if empty": (
         "留空就用工作資料夾",
-        "留空就用工作文件夹",
+        "留空就用工作目录",
         "空なら作業フォルダー",
         "비우면 작업 폴더",
         "leer: der Arbeitsordner",
@@ -824,7 +824,7 @@ WORDS = {
     ),
     "Use a code": (
         "使用代碼",
-        "使用代码",
+        "使用验证码",
         "コードを使う",
         "코드 사용",
         "Einen Code benutzen",
@@ -859,7 +859,7 @@ WORDS = {
     ),
     "Continue only if you started this sign-in in KohakuTerrarium. If a website or another person gave you this code, cancel.": (
         "只有在你自己從 KohakuTerrarium 開始這次登入時才繼續。如果這個代碼是某個網站或別人給你的，請取消。",
-        "只有在你自己从 KohakuTerrarium 开始这次登录时才继续。如果这个代码是某个网站或别人给你的，请取消。",
+        "只有在这次登录是你自己从 KohakuTerrarium 发起时才继续。如果这个验证码是某个网站或别人给你的，请取消。",
         "KohakuTerrarium で自分が始めたログインの場合だけ続けてください。このコードをウェブサイトや他の人から渡された場合は、キャンセルしてください。",
         "KohakuTerrarium에서 직접 시작한 로그인일 때만 계속하세요. 웹사이트나 다른 사람에게서 받은 코드라면 취소하세요.",
         "Mach nur weiter, wenn du diese Anmeldung selbst in KohakuTerrarium begonnen hast. Hast du den Code von einer Website oder einer anderen Person, brich ab.",

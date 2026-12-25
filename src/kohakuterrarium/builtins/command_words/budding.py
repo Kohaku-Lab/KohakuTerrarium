@@ -4,7 +4,7 @@
 WORDS: dict[str, tuple[str, ...]] = {
     "Let this creature become two: the second goes on with the same past": (
         "讓這隻生物分化成兩隻：第二隻帶著同樣的過去往下走",
-        "让这只生物分化成两只：第二只带着同样的过去往下走",
+        "让这只生物分化成两只：第二只带着同样的过去继续",
         "このクリーチャーを 2 つに分ける：2 つ目は同じ過去を持って進みます",
         "이 크리처를 둘로 나누기: 둘째는 같은 과거를 가지고 이어 갑니다",
         "Diese Kreatur wird zu zweien: Die zweite macht mit derselben Vergangenheit weiter",
@@ -18,7 +18,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "{name} is an agent outside KohakuTerrarium. Its conversation is not here, so it cannot become two.": (
         "{name} 是 KohakuTerrarium 外面的 agent。它的對話不在這裡，所以不能分化。",
-        "{name} 是 KohakuTerrarium 外面的 agent。它的对话不在这里，所以不能分化。",
+        "{name} 是 KohakuTerrarium 外部的 Agent。它的对话不在这里，所以不能分化。",
         "{name} は KohakuTerrarium の外のエージェントです。会話がここにないので、2 つに分けられません。",
         "{name}은(는) KohakuTerrarium 밖의 에이전트입니다. 대화가 여기에 없어서 둘로 나눌 수 없습니다.",
         "{name} ist ein Agent außerhalb von KohakuTerrarium. Das Gespräch liegt nicht hier, deshalb kann er nicht zu zweien werden.",
@@ -32,7 +32,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "{name} has no saved session, so it cannot become two.": (
         "{name} 沒有儲存的工作階段，所以不能分化。",
-        "{name} 没有保存的会话，所以不能分化。",
+        "{name} 没有保存聊天记录，所以不能分化。",
         "{name} には保存されたセッションがないので、2 つに分けられません。",
         "{name}에는 저장된 세션이 없어서 둘로 나눌 수 없습니다.",
         "{name} hat keine gespeicherte Sitzung und kann deshalb nicht zu zweien werden.",
@@ -46,7 +46,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Both work in {folder} and change the same files.": (
         "兩隻都在 {folder} 工作，會改到同一批檔案。",
-        "两只都在 {folder} 工作，会改到同一批文件。",
+        "两只都在 {folder} 里工作，会改到同一批文件。",
         "どちらも {folder} で作業し、同じファイルを変更します。",
         "둘 다 {folder}에서 작업하며 같은 파일을 바꿉니다.",
         "Beide arbeiten in {folder} und ändern dieselben Dateien.",

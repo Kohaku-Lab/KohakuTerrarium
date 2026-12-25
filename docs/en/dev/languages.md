@@ -47,13 +47,13 @@ those of Taiwan and of the mainland, not one text converted.
 | English | zh-TW | zh-CN |
 | --- | --- | --- |
 | creature, team | 生物、團隊 | 生物、团队 |
-| session | 工作階段 | 会话 |
+| session | 工作階段 | 聊天（硬盘上的：聊天记录） |
 | Pearl | 珍珠 | 珍珠 |
-| Drive | 驅力 | 驱力 |
-| Symbiont, outside agent | 共生者、外面的 agent | 共生者、外面的 Agent |
-| channel, wire | 頻道、接線 | 频道、接线 |
+| Drive | 驅力 | Drive |
+| Symbiont, outside agent | 共生者、外面的 agent | 共生者、外部 Agent |
+| channel, wire | 頻道、接線 | 频道、输出转发 |
 | graph | 關係圖 | 关系图 |
-| to spawn | 衍生 | 派生 |
+| to spawn | 衍生 | 创建帮手 |
 | to become two, bud, to give back | 分化、芽體、收回 | 分化、芽体、收回 |
 | branch of a conversation | 分支 | 分支 |
 | turn | 輪 | 轮 |
@@ -64,11 +64,11 @@ those of Taiwan and of the mainland, not one text converted.
 | notification | 通知 | 通知 |
 | sticker | 貼圖 | 贴纸 |
 | provider | 供應商 | 供应商 |
-| machine, worker | 機器、工作機器 | 机器、工作机器 |
-| away | 不在線 | 不在线 |
+| machine, worker | 機器、工作機器 | 机器、worker |
+| away | 不在線 | 离线 |
 | library, marketplace | 資源庫、市集 | 资源库、市场 |
 | tunnel | 通道 | 隧道 |
-| token (access) | 權杖 | 令牌 |
+| token (access) | 權杖 | Token |
 | key (of a provider) | 金鑰 | 密钥 |
 | sub-agent, trigger, recipe | 子代理、觸發器、配方 | 子代理、触发器、配方 |
 | to compact | 壓縮 | 压缩 |

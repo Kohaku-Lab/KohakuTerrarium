@@ -7,8 +7,8 @@ export default {
   },
   "zh-CN": {
     "request.status": "服务器返回了错误 {status}。",
-    "request.noAnswer": "连接不到服务器。",
-    "request.late": "服务器太久没有回应。",
+    "request.noAnswer": "连不上服务器。",
+    "request.late": "服务器太久没有响应。",
   },
   "zh-TW": {
     "request.status": "伺服器回傳了錯誤 {status}。",

@@ -83,7 +83,7 @@ export default {
     "debug.clear": "清除",
     "debug.count": "{shown} / {total}",
     "debug.empty": "没有匹配的项目",
-    "debug.none.events": "这个会话暂无消息。",
+    "debug.none.events": "这个聊天还没有消息。",
     "debug.none.logsOwn": "还没有你的生物的日志。服务器的日志只给管理员看。",
     "debug.none.logs": "暂无日志。",
     "debug.none.trace": "此对话暂无工具或子代理调用。",

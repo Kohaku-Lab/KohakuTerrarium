@@ -73,7 +73,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "the start of worker {name} at login": (
         "登入時啟動工作機器 {name} 的設定",
-        "登录时启动工作机器 {name} 的设置",
+        "登录时启动 worker {name} 的设置",
         "ログイン時のワーカー {name} の起動",
         "로그인할 때 워커 {name}을(를) 시작하는 설정",
         "der Start des Workers {name} bei der Anmeldung",
@@ -164,21 +164,21 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "all sessions, settings, keys and packages: {folder}": (
         "所有工作階段、設定、金鑰和套件：{folder}",
-        "所有会话、设置、密钥和包：{folder}",
+        "所有聊天记录、设置、密钥和包：{folder}",
         "すべてのセッション、設定、キー、パッケージ: {folder}",
         "모든 세션, 설정, 키, 패키지: {folder}",
         "alle Sitzungen, Einstellungen, Schlüssel und Pakete: {folder}",
     ),
     "sessions, settings, keys and packages: {folder}": (
         "工作階段、設定、金鑰和套件：{folder}",
-        "会话、设置、密钥和包：{folder}",
+        "聊天记录、设置、密钥和包：{folder}",
         "セッション、設定、キー、パッケージ: {folder}",
         "세션, 설정, 키, 패키지: {folder}",
         "Sitzungen, Einstellungen, Schlüssel und Pakete: {folder}",
     ),
     "saved sessions: {folder}": (
         "已儲存的工作階段：{folder}",
-        "已保存的会话：{folder}",
+        "已保存的聊天记录：{folder}",
         "保存済みのセッション: {folder}",
         "저장된 세션: {folder}",
         "gespeicherte Sitzungen: {folder}",

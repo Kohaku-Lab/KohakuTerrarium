@@ -31,7 +31,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Agents elsewhere can use this computer": (
         "外面的 agent 能使用這台電腦",
-        "外面的 Agent 能使用这台电脑",
+        "外部 Agent 能使用这台电脑",
         "外部のエージェントがこのコンピューターを使えます",
         "외부 에이전트가 이 컴퓨터를 사용할 수 있습니다",
         "Agenten von außen können diesen Computer benutzen",
@@ -87,7 +87,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Requests from the internet and from websites are answered without a login": (
         "來自網際網路和其他網站的請求不用登入就會得到回應",
-        "来自互联网和其他网站的请求不用登录就会得到回应",
+        "来自互联网和其他网站的请求不用登录就会得到响应",
         "インターネットやほかのサイトからのリクエストにログインなしで応答します",
         "인터넷과 다른 웹사이트에서 온 요청에 로그인 없이 응답합니다",
         "Anfragen aus dem Internet und von Websites werden ohne Anmeldung beantwortet",
@@ -101,14 +101,14 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "This computer is not asked for the server token": (
         "這台電腦不用伺服器權杖",
-        "这台电脑不用服务器令牌",
+        "这台电脑不需要服务器 Token",
         "このコンピューターではサーバートークンを求めません",
         "이 컴퓨터에는 서버 토큰을 요구하지 않습니다",
         "Dieser Computer wird nicht nach dem Server-Token gefragt",
     ),
     "Requests from this computer are answered without it, also those from a website open in a browser here. Other computers need the token.": (
         "從這台電腦發出的請求不用權杖就會得到回應，在這裡的瀏覽器裡開著的網站也一樣。別的電腦需要權杖。",
-        "从这台电脑发出的请求不用令牌就会得到回应，在这里的浏览器里开着的网站也一样。别的电脑需要令牌。",
+        "从这台电脑发出的请求不用 Token 就会得到响应，在这里浏览器里开着的网站发的请求也一样。别的电脑需要 Token。",
         "このコンピューターからのリクエストには、ここのブラウザーで開いているサイトのものも含めて、トークンなしで応答します。ほかのコンピューターにはトークンが必要です。",
         "이 컴퓨터에서 온 요청에는 토큰 없이 응답하며, 여기 브라우저에 열린 웹사이트의 요청도 마찬가지입니다. 다른 컴퓨터에는 토큰이 필요합니다.",
         "Anfragen von diesem Computer werden ohne Token beantwortet, auch die einer Website, die hier in einem Browser offen ist. Andere Computer brauchen das Token.",
@@ -122,7 +122,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "It is the website that was refused last since KohakuTerrarium started. If it is yours, allow it with a code under Phone and remote.": (
         "這是 KohakuTerrarium 啟動後最近一次被拒絕的網站。如果是你自己的，請在「手機與遠端」用代碼允許它。",
-        "这是 KohakuTerrarium 启动后最近一次被拒绝的网站。如果是你自己的，请在“手机与远程”用代码允许它。",
+        "这是 KohakuTerrarium 启动后最近一次被拒绝的网站。如果是你自己的，请在“手机与远程”用配对码允许它。",
         "KohakuTerrarium の起動後、最後に拒否されたサイトです。自分のサイトなら「スマホとリモート」でコードを使って許可してください。",
         "KohakuTerrarium이 시작된 뒤 마지막으로 거부된 사이트입니다. 내 사이트라면 ‘휴대폰과 원격’에서 코드로 허용하세요.",
         "Es ist die Website, die seit dem Start von KohakuTerrarium zuletzt abgelehnt wurde. Ist es deine, erlaube sie unter „Handy & Fernzugriff“ mit einem Code.",
@@ -164,14 +164,14 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Others on the network between can read what is sent: the laboratory token, conversations and model logins. This does not matter inside a VPN.": (
         "中間網路上的其他人讀得到傳輸的內容：實驗室的權杖、對話和模型登入資訊。在 VPN 裡則沒有影響。",
-        "中间网络上的其他人能读到传输的内容：实验室的令牌、对话和模型登录信息。在 VPN 里则没有影响。",
+        "途经网络上的其他人能读到传输的内容：实验室的 Token、对话和模型的登录信息。在 VPN 里则没有影响。",
         "途中のネットワークにいる人が、laboratory のトークン、会話、モデルのログイン情報など、送られる内容を読めます。VPN の中であれば問題ありません。",
         "중간 네트워크에 있는 다른 사람이 랩 토큰, 대화, 모델 로그인 정보 등 전송되는 내용을 읽을 수 있습니다. VPN 안에서는 문제가 되지 않습니다.",
         "Andere im Netz dazwischen können mitlesen, was gesendet wird: das Laboratory-Token, Gespräche und Modell-Anmeldungen. In einem VPN spielt das keine Rolle.",
     ),
     "New sessions do not ask before creatures change something": (
         "新的工作階段裡，生物改東西之前不會先問",
-        "新的会话里，生物改动东西之前不会先问",
+        "新聊天里，生物改东西前不会先问",
         "新しいセッションでは、クリーチャーが変更の前に確認しません",
         "새 세션에서 크리처가 바꾸기 전에 묻지 않습니다",
         "Neue Sitzungen fragen nicht, bevor Kreaturen etwas ändern",
@@ -206,7 +206,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "In these sessions the tool is no longer asked about.": (
         "在這些工作階段裡，使用這個工具時不會再問你。",
-        "在这些会话里，使用这个工具时不会再问你。",
+        "在这些聊天里，使用这个工具时不会再问你。",
         "これらのセッションでは、このツールについて確認しなくなっています。",
         "이 세션들에서는 이 도구에 대해 더 이상 묻지 않습니다.",
         "In diesen Sitzungen wird zu dem Werkzeug nicht mehr gefragt.",
@@ -241,14 +241,14 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "The sandbox does not hold back commands on this computer": (
         "沙盒在這台電腦上管不住指令",
-        "沙盒在这台电脑上管不住命令",
+        "这台电脑上，沙箱限制不了命令",
         "このコンピューターでは、サンドボックスがコマンドを制限できません",
         "이 컴퓨터에서는 샌드박스가 명령을 제한하지 못합니다",
         "Die Sandbox hält auf diesem Computer keine Befehle zurück",
     ),
     "Only macOS and newer Linux can confine a command. Here the sandbox checks the file and web tools, but not what a shell command does.": (
         "只有 macOS 和較新的 Linux 能限制一個指令。在這裡，沙盒會檢查檔案和網頁工具，但管不到 shell 指令做的事。",
-        "只有 macOS 和较新的 Linux 能限制一个命令。在这里，沙盒会检查文件和网页工具，但管不到 shell 命令做的事。",
+        "只有 macOS 和较新的 Linux 能限制命令。在这里，沙箱会检查文件和网页工具，但管不到 shell 命令做的事。",
         "コマンドを閉じ込められるのは macOS と新しい Linux だけです。ここではファイルとウェブのツールは確認しますが、シェルコマンドの動作までは確認しません。",
         "명령을 가둘 수 있는 것은 macOS와 최신 Linux뿐입니다. 여기서는 파일과 웹 도구는 확인하지만 셸 명령이 하는 일은 확인하지 못합니다.",
         "Nur macOS und neuere Linux-Versionen können einen Befehl einsperren. Hier prüft die Sandbox die Datei- und Webwerkzeuge, aber nicht, was ein Shell-Befehl tut.",

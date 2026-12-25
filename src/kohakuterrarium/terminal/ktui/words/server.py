@@ -36,7 +36,7 @@ ANSWERS: dict[str, tuple[str, ...]] = {
     ),
     "A turn is still running. Stop it, or wait until it has ended.": (
         "它還在回應。先停止它，或等它結束。",
-        "它还在回应。先停止它，或等它结束。",
+        "它还在回复。先停止它，或等它结束。",
         "まだ応答中です。停止するか、終わるまで待ってください。",
         "아직 응답 중입니다. 멈추거나 끝날 때까지 기다리세요.",
         "Es antwortet noch. Halte es an, oder warte, bis es fertig ist.",
@@ -96,7 +96,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     **ANSWERS,
     "the server answered {code}": (
         "伺服器回答 {code}",
-        "服务器回答 {code}",
+        "服务器返回 {code}",
         "サーバーの応答は {code} でした",
         "서버가 {code}(으)로 답했습니다",
         "der Server hat mit {code} geantwortet",
@@ -110,7 +110,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "{url} no longer accepts the earlier host token": (
         "{url} 不再接受之前的主機權杖",
-        "{url} 不再接受之前的主机令牌",
+        "{url} 不再接受之前的主机 Token",
         "{url} は以前のホストトークンを受け付けなくなりました",
         "{url}이(가) 이전 호스트 토큰을 더 이상 받지 않습니다",
         "{url} nimmt das bisherige Host-Token nicht mehr an",

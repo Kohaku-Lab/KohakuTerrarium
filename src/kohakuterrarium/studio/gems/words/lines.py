@@ -187,7 +187,7 @@ WORDS = {
     ),
     "Removed. Its sessions are still in the history.": (
         "已移除。它的工作階段還在歷史裡。",
-        "已移除。它的会话还在历史里。",
+        "已移除。它开过的聊天还在历史里。",
         "削除しました。セッションは履歴に残っています。",
         "제거했습니다. 세션은 기록에 남아 있습니다.",
         "Entfernt. Seine Sitzungen stehen noch im Verlauf.",

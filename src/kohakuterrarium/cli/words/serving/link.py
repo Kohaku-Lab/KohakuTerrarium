@@ -10,14 +10,14 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Work in this team: KT starts it as a creature": (
         "在這個團隊裡工作：由 KT 啟動，當一隻生物",
-        "在这个团队里工作：由 KT 启动，当一只生物",
+        "在这个团队里工作：由 KT 启动，作为一只生物",
         "このチームで働く：KT がクリーチャーとして起動する",
         "이 팀에서 일하기: KT가 크리처로 시작",
         "In diesem Team arbeiten: KT startet es als Kreatur",
     ),
     "Come into this session from its own window": (
         "從它自己的視窗進這個工作階段",
-        "从它自己的窗口进这个会话",
+        "从它自己的窗口加入这个聊天",
         "自分のウィンドウからこのセッションに入る",
         "자기 창에서 이 세션으로 들어오기",
         "Aus seinem eigenen Fenster in diese Sitzung kommen",
@@ -45,14 +45,14 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "{name} works in the session now ({model}).": (
         "{name} 現在在這個工作階段裡工作（{model}）。",
-        "{name} 现在在这个会话里工作（{model}）。",
+        "{name} 现在在这个聊天里工作（{model}）。",
         "{name} がセッションで働き始めました（{model}）。",
         "{name}이(가) 이제 세션에서 일합니다({model}).",
         "{name} arbeitet jetzt in der Sitzung ({model}).",
     ),
     "No session was open: {name} works in a new one ({model}). Open it: {command}": (
         "沒有開著的工作階段：{name} 在新的裡面工作（{model}）。打開：{command}",
-        "没有打开的会话：{name} 在新的里面工作（{model}）。打开：{command}",
+        "没有打开的聊天：{name} 在一个新聊天里工作（{model}）。打开：{command}",
         "開いているセッションがなかったので、{name} は新しいセッションで働きます（{model}）。開く：{command}",
         "열린 세션이 없어 {name}이(가) 새 세션에서 일합니다({model}). 열기: {command}",
         "Es war keine Sitzung offen: {name} arbeitet in einer neuen ({model}). Öffnen: {command}",
@@ -66,7 +66,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "KT does not answer at {url} ({reason}).": (
         "KT 在 {url} 沒有回應（{reason}）。",
-        "KT 在 {url} 没有回应（{reason}）。",
+        "KT 在 {url} 没有响应（{reason}）。",
         "{url} の KT から返事がありません（{reason}）。",
         "{url}의 KT가 응답하지 않습니다({reason}).",
         "KT antwortet unter {url} nicht ({reason}).",
@@ -80,14 +80,14 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "No session is open.": (
         "沒有開著的工作階段。",
-        "没有打开的会话。",
+        "没有打开的聊天。",
         "開いているセッションがありません。",
         "열린 세션이 없습니다.",
         "Es ist keine Sitzung offen.",
     ),
     "Say which session with --session:": (
         "用 --session 指定工作階段：",
-        "用 --session 指定会话：",
+        "用 --session 指定聊天：",
         "--session でセッションを指定してください：",
         "--session으로 세션을 지정하세요:",
         "Nenne die Sitzung mit --session:",
@@ -136,7 +136,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "away": (
         "不在",
-        "不在",
+        "离线",
         "不在",
         "자리에 없음",
         "getrennt",
@@ -150,7 +150,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "not listening since {since}": (
         "從 {since} 起沒在聽",
-        "从 {since} 起没在听",
+        "从 {since} 起没在接收",
         "{since} から待機していません",
         "{since}부터 듣고 있지 않음",
         "hört seit {since} nicht zu",

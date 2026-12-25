@@ -276,7 +276,7 @@ WORDS = {
     ),
     "Reopen session windows": (
         "重新開啟工作階段視窗",
-        "重新打开会话窗口",
+        "重新打开聊天窗口",
         "セッションのウィンドウを開き直す",
         "세션 창 다시 열기",
         "Sitzungsfenster wieder öffnen",
@@ -304,7 +304,7 @@ WORDS = {
     ),
     "How many creatures a creature may add": (
         "生物能衍生多少生物",
-        "生物能派生多少生物",
+        "生物能创建多少帮手",
         "クリーチャーが増やせるクリーチャーの数",
         "크리처가 늘릴 수 있는 크리처 수",
         "Wie viele Kreaturen eine Kreatur dazuholen darf",
@@ -458,7 +458,7 @@ WORDS = {
     ),
     "Nightly": (
         "每夜版",
-        "每夜版",
+        "Nightly 版",
         "ナイトリー",
         "나이틀리",
         "Nightly",

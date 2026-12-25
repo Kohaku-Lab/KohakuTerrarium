@@ -134,7 +134,7 @@ export default {
     "switcher.loadingModels": "正在加载模型…",
     "switcher.noModel": "没有模型",
     "switcher.awayModel": "暂时看不到模型",
-    "switcher.dialog": "更换模型",
+    "switcher.dialog": "切换模型",
     "switcher.search": "搜索模型或供应商…",
     "switcher.refresh": "刷新",
     "switcher.refreshFrom": "从 {provider} 刷新模型",
@@ -165,7 +165,7 @@ export default {
     "switcher.contextOver":
       "超过模型已知的上下文窗口（{size}）。仍可切换，但供应商可能拒绝过长的请求。",
     "switcher.contextWindow": "模型的上下文窗口：{size}。",
-    "switcher.contextHint": "当前是模型的默认值；输入长度，就能为这个会话另外设置。",
+    "switcher.contextHint": "现在是模型的默认值；填一个长度，就能为这个聊天单独设置。",
     "switcher.contextHintNew": "模型的默认值；输入长度，让新的生物用别的值开始。",
     "switcher.alsoForNew": "新的生物也用它",
     "switcher.savedForNew": "新的生物会用 {model}",

@@ -283,7 +283,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "No answer from the machine {name}.": (
         "機器 {name} 沒有回應。",
-        "机器 {name} 没有回应。",
+        "机器 {name} 没有响应。",
         "マシン {name} から返事がありません。",
         "컴퓨터 {name}에서 응답이 없습니다.",
         "Keine Antwort von der Maschine {name}.",

@@ -124,7 +124,7 @@ WORDS = {
     "left": ("已離開", "已离开", "退出済み", "나간 크리처", "gegangen"),
     "this session keeps no record of {name}": (
         "這個工作階段沒有 {name} 的紀錄",
-        "这个会话没有 {name} 的记录",
+        "这个聊天没有 {name} 的记录",
         "このセッションには {name} の記録がありません",
         "이 세션에는 {name}의 기록이 없습니다",
         "diese Sitzung hat keine Aufzeichnung von {name}",
@@ -517,12 +517,12 @@ WORDS = {
     "◯ interrupted": ("◯ 已中斷", "◯ 已中断", "◯ 中断", "◯ 중단됨", "◯ unterbrochen"),
     "⟳ drive turn": (
         "⟳ 驅力的一輪",
-        "⟳ 驱力的一轮",
+        "⟳ Drive 的一轮",
         "⟳ ドライブのターン",
         "⟳ 드라이브 턴",
         "⟳ Runde des Drive",
     ),
-    "drive": ("驅力", "驱力", "ドライブ", "드라이브", "Drive"),
+    "drive": ("驅力", "Drive", "ドライブ", "드라이브", "Drive"),
     "model recovered · {detail}": (
         "模型已恢復 · {detail}",
         "模型已恢复 · {detail}",
@@ -540,7 +540,7 @@ WORDS = {
     ),
     "compacting context · round {round_num} · you can keep chatting": (
         "正在壓縮上下文 · 第 {round_num} 次 · 可以繼續對話",
-        "正在压缩上下文 · 第 {round_num} 次 · 可以继续对话",
+        "正在压缩上下文 · 第 {round_num} 次 · 可以继续聊",
         "コンテキストを圧縮しています · {round_num} 回目 · 会話は続けられます",
         "컨텍스트 압축 중 · {round_num}회차 · 대화를 계속할 수 있습니다",
         "Kontext wird verdichtet (Nr. {round_num}) · du kannst weiterschreiben",
@@ -759,14 +759,14 @@ WORDS = {
     # a machine that is away
     "this session runs on {machine}": (
         "這個工作階段在 {machine} 上執行",
-        "这个会话在 {machine} 上运行",
+        "这个聊天在 {machine} 上运行",
         "このセッションは {machine} で動いています",
         "이 세션은 {machine}에서 실행됩니다",
         "diese Sitzung läuft auf {machine}",
     ),
     "the session is there again when it is back": (
         "它回來後，這個工作階段就會再出現",
-        "它回来后，这个会话就会再出现",
+        "它回来后，这个聊天就会再出现",
         "戻りしだい、このセッションも戻ります",
         "돌아오면 이 세션도 다시 나타납니다",
         "die Sitzung ist wieder da, sobald die Maschine zurück ist",
@@ -803,14 +803,14 @@ WORDS = {
     ),
     "away {left}": (
         "不在線 {left}",
-        "不在线 {left}",
+        "离线 {left}",
         "未接続 {left}",
         "연결 끊김 {left}",
         "getrennt {left}",
     ),
     "away since {left}": (
         "{left} 起不在線",
-        "{left} 起不在线",
+        "{left} 起离线",
         "{left} から未接続",
         "{left}부터 연결 끊김",
         "getrennt seit {left}",
@@ -845,7 +845,7 @@ WORDS = {
     ),
     "{machine} is away": (
         "{machine} 不在線",
-        "{machine} 不在线",
+        "{machine} 离线",
         "{machine} は未接続",
         "{machine} 연결 끊김",
         "{machine} ist nicht verbunden",
@@ -880,14 +880,14 @@ WORDS = {
     ),
     "the server does not list its sessions": (
         "伺服器沒有列出它的工作階段",
-        "服务器没有列出它的会话",
+        "服务器没有列出它的聊天",
         "サーバーからセッションの一覧を取得できません",
         "서버에서 세션 목록을 받지 못했습니다",
         "der Server zeigt seine Sitzungen nicht",
     ),
     "as of {left}; {machine} is away": (
         "{left} 的狀態；{machine} 不在線",
-        "{left} 的状态；{machine} 不在线",
+        "{left} 的状态；{machine} 离线",
         "{left} 時点。{machine} は未接続",
         "{left} 기준; {machine} 연결 끊김",
         "Stand {left}; {machine} ist nicht verbunden",
@@ -903,14 +903,14 @@ WORDS = {
     ),
     "{everyone} now lives in a session of its own · @{name} opens it": (
         "{everyone} 現在在自己的工作階段裡 · @{name} 開啟",
-        "{everyone} 现在在自己的会话里 · @{name} 打开",
+        "{everyone} 现在单独成了一个聊天 · @{name} 打开",
         "{everyone} は別のセッションに移りました · @{name} で開く",
         "{everyone}은(는) 이제 별도의 세션에 있습니다 · @{name}(으)로 열기",
         "{everyone} lebt jetzt in einer eigenen Sitzung · @{name} öffnet sie",
     ),
     "{everyone} now live in a session of their own · @{name} opens it": (
         "{everyone} 現在在自己的工作階段裡 · @{name} 開啟",
-        "{everyone} 现在在自己的会话里 · @{name} 打开",
+        "{everyone} 现在单独成了一个聊天 · @{name} 打开",
         "{everyone} は別のセッションに移りました · @{name} で開く",
         "{everyone}은(는) 이제 별도의 세션에 있습니다 · @{name}(으)로 열기",
         "{everyone} leben jetzt in einer eigenen Sitzung · @{name} öffnet sie",
@@ -956,7 +956,7 @@ WORDS = {
     ),
     "no answer from the server for {seconds} s": (
         "伺服器已經 {seconds} 秒沒有回應",
-        "服务器已经 {seconds} 秒没有回应",
+        "服务器已经 {seconds} 秒没有响应",
         "サーバーから {seconds} 秒間応答がありません",
         "서버가 {seconds}초 동안 응답하지 않음",
         "seit {seconds} s keine Antwort vom Server",
@@ -1019,14 +1019,14 @@ WORDS = {
     ),
     "not sent: the server does not answer": (
         "沒有送出：伺服器沒有回應",
-        "没有发出：服务器没有回应",
+        "没有发出：服务器没有响应",
         "送信していません：サーバーが応答しません",
         "보내지 않음: 서버가 응답하지 않습니다",
         "nicht gesendet: der Server antwortet nicht",
     ),
     "no answer in time": (
         "逾時沒有回應",
-        "超时没有回应",
+        "超时没有响应",
         "時間内に応答がありません",
         "제시간에 응답이 없음",
         "keine rechtzeitige Antwort",
@@ -1054,7 +1054,7 @@ WORDS = {
     ),
     "{url} asks for its host token: KT_HOST_TOKEN": (
         "{url} 需要主機權杖：KT_HOST_TOKEN",
-        "{url} 需要主机令牌：KT_HOST_TOKEN",
+        "{url} 需要主机 Token：KT_HOST_TOKEN",
         "{url} にはホストトークンが必要です：KT_HOST_TOKEN",
         "{url}에는 호스트 토큰이 필요합니다: KT_HOST_TOKEN",
         "{url} verlangt sein Host-Token: KT_HOST_TOKEN",
@@ -1068,14 +1068,14 @@ WORDS = {
     ),
     "Host token of {url}": (
         "{url} 的主機權杖",
-        "{url} 的主机令牌",
+        "{url} 的主机 Token",
         "{url} のホストトークン",
         "{url}의 호스트 토큰",
         "Host-Token von {url}",
     ),
     "this is not its host token": (
         "這不是它的主機權杖",
-        "这不是它的主机令牌",
+        "这不是它的主机 Token",
         "ホストトークンが違います",
         "호스트 토큰이 아닙니다",
         "das ist nicht sein Host-Token",
@@ -1117,14 +1117,14 @@ WORDS = {
     ),
     "session {session_id} has no creatures": (
         "工作階段 {session_id} 沒有生物",
-        "会话 {session_id} 没有生物",
+        "聊天 {session_id} 没有生物",
         "セッション {session_id} にクリーチャーがいません",
         "세션 {session_id}에 크리처가 없습니다",
         "Sitzung {session_id} hat keine Kreaturen",
     ),
     "the session has no creatures left": (
         "工作階段裡已經沒有生物",
-        "会话里已经没有生物",
+        "聊天里已经没有生物",
         "セッションにクリーチャーが残っていません",
         "세션에 남은 크리처가 없습니다",
         "in der Sitzung ist keine Kreatur mehr",
@@ -1209,7 +1209,7 @@ WORDS = {
     ),
     "add the creature {what}": (
         "加入生物 {what}",
-        "加入生物 {what}",
+        "添加生物 {what}",
         "クリーチャー {what} の追加",
         "크리처 {what} 추가",
         "die Kreatur {what} hinzufügen",
@@ -1286,7 +1286,7 @@ WORDS = {
     ),
     "Always allow {tool} in this session": (
         "這個工作階段都允許 {tool}",
-        "这个会话都允许 {tool}",
+        "这个聊天里一律允许 {tool}",
         "このセッションでは {tool} を常に許可",
         "이 세션에서 {tool} 항상 허용",
         "{tool} in dieser Sitzung immer erlauben",
@@ -1300,7 +1300,7 @@ WORDS = {
     ),
     "adding creatures": (
         "加入生物",
-        "加入生物",
+        "添加生物",
         "クリーチャーの追加",
         "크리처 추가",
         "Hinzufügen von Kreaturen",
@@ -1350,7 +1350,7 @@ WORDS = {
         "깨어남: {why}",
         "aufgewacht: {why}",
     ),
-    "session": ("工作階段", "会话", "セッション", "세션", "Sitzung"),
+    "session": ("工作階段", "聊天", "セッション", "세션", "Sitzung"),
     "Back to {name}": (
         "回到 {name}",
         "回到 {name}",
@@ -1360,7 +1360,7 @@ WORDS = {
     ),
     "the session you came from": (
         "你剛才所在的工作階段",
-        "你刚才所在的会话",
+        "你刚才所在的聊天",
         "さっきまでいたセッション",
         "방금 있던 세션",
         "die Sitzung, aus der du kommst",

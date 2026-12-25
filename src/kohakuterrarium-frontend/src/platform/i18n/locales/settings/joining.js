@@ -135,7 +135,7 @@ export default {
       "KT 是用 --mode lab-host 启动的，在不加这个选项重新启动之前都会开着。到时开关会再出现。",
     "joining.running": ({ creatures, machines }) =>
       creatures
-        ? `别的机器上现在有 ${creatures} 只生物。关掉后它们会在那边继续，那些机器在这里显示为不在线。`
+        ? `别的机器上现在有 ${creatures} 只生物。关掉后它们会在那边继续，那些机器在这里显示为离线。`
         : `已连上 ${machines} 台机器，上面没有生物在运行。`,
     "joining.place.home": "在我家的网络里（推荐）",
     "joining.place.home.found": "KT 会自动查找地址，现在是 {address}。",

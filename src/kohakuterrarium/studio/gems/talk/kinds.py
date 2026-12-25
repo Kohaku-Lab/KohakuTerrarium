@@ -173,21 +173,21 @@ WORDS = {
     ),
     "A session finished: {text}": (
         "工作階段做完了：{text}",
-        "会话做完了：{text}",
+        "聊天做完了：{text}",
         "セッションの完了：{text}",
         "세션이 끝남: {text}",
         "Eine Sitzung ist fertig: {text}",
     ),
     "A session failed: {text}": (
         "工作階段失敗了：{text}",
-        "会话失败了：{text}",
+        "聊天失败了：{text}",
         "セッションの失敗：{text}",
         "세션 실패: {text}",
         "Eine Sitzung ist fehlgeschlagen: {text}",
     ),
     "A session has a question: {text}": (
         "工作階段有問題要問：{text}",
-        "会话有问题要问：{text}",
+        "聊天里有问题要问：{text}",
         "セッションからの質問：{text}",
         "세션의 질문: {text}",
         "Eine Sitzung hat eine Frage: {text}",
@@ -236,7 +236,7 @@ WORDS = {
     ),
     "KT stopped or restarted in the middle of it": (
         "KT 在中途停止或重新啟動了",
-        "KT 在中途停止或重新启动了",
+        "KT 中途停止或重启了",
         "途中で KT が停止または再起動しました",
         "도중에 KT가 멈추거나 다시 시작되었습니다",
         "KT wurde mittendrin beendet oder neu gestartet",
@@ -285,7 +285,7 @@ WORDS = {
     ),
     "what answers at the address of its model is not a model service": (
         "它的模型網址上回應的不是模型服務",
-        "它的模型地址上回应的不是模型服务",
+        "它的模型地址上响应的不是模型服务",
         "モデルのアドレスで応答したのはモデルのサービスではありません",
         "모델 주소에서 응답한 것은 모델 서비스가 아닙니다",
         "unter der Adresse seines Modells antwortet kein Modelldienst",
@@ -313,7 +313,7 @@ WORDS = {
     ),
     "its turn was stopped from outside": (
         "那一輪從外面被停掉了",
-        "那一轮从外面被停掉了",
+        "那一轮被外部停掉了",
         "外からターンが止められました",
         "외부에서 턴이 중지되었습니다",
         "seine Runde wurde von außen angehalten",

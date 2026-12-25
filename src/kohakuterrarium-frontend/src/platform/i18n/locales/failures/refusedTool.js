@@ -96,7 +96,7 @@ export default {
     "chat.refusedTool.mcpStarting":
       "第一次启动时可能还在下载。过一会儿再试，或到 MCP 设置给它更多秒数。",
     "chat.refusedTool.mcpAddress": "确认它正在运行，并到 MCP 设置检查它的地址。",
-    "chat.refusedTool.mcpSignIn": "到 MCP 设置填入有效的令牌。",
+    "chat.refusedTool.mcpSignIn": "到 MCP 设置填入有效的 Token。",
     "chat.refusedTool.reason": "原因：{said}",
     "chat.refusedTool.askHost": "这只有管理这个 KT 的人能改。",
     "chat.refusedTool.openMcp": "打开 MCP 设置",

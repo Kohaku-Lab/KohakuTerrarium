@@ -212,7 +212,7 @@ _WORDS = {
     ),
     TITLES["starting"]: (
         "{service} 還沒有回應",
-        "{service} 还没有回应",
+        "{service} 还没有响应",
         "{service} はまだ応答していません",
         "{service}이(가) 아직 응답하지 않았습니다",
         "{service} hat noch nicht geantwortet",
@@ -226,7 +226,7 @@ _WORDS = {
     ),
     TITLES["no_server"]: (
         "{service} 的網址上回應的不是 MCP 伺服器",
-        "{service} 的地址上回应的不是 MCP 服务器",
+        "{service} 的地址上响应的不是 MCP 服务器",
         "{service} のアドレスで応答したのは MCP サーバーではありません",
         "{service} 주소에서 응답한 것은 MCP 서버가 아닙니다",
         "Unter der Adresse von {service} antwortet kein MCP-Server",
@@ -338,7 +338,7 @@ _WORDS = {
     ),
     _MCP_SIGN_IN: (
         "到 MCP 設定填入有效的權杖。",
-        "到 MCP 设置填入有效的令牌。",
+        "到 MCP 设置填入有效的 Token。",
         "MCP の設定で有効なトークンを入れてください。",
         "MCP 설정에 올바른 토큰을 넣으세요.",
         "Gib ihm in den MCP-Einstellungen ein gültiges Token.",

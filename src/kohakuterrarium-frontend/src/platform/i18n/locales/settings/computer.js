@@ -438,7 +438,7 @@ export default {
     "browser.logins.empty.confirm": "要忘记所有登录，以及网站存在这里的所有数据吗？",
     "computer.places.title": "生物在哪里工作",
     "computer.places.hint":
-      "生物在这里有屏幕，用鼠标和键盘操作程序。开启的地方所有生物都能用。开了好几个时，平常用最先开的那个。",
+      "生物在这些屏幕上用鼠标和键盘操作程序。开启的地方所有生物都能用。开了好几个时，默认用最先开的那个。",
     "computer.place.linux.docker.hint":
       "每只生物在容器里有自己的桌面，与你的文件分开。需要 Docker。",
     "computer.place.linux.wsl.hint":
@@ -460,7 +460,7 @@ export default {
       "你要求时，生物才会用你的窗口；你在里面工作时它会等。有你的窗口的程序，它绝不会退出。",
     "computer.mac.fact.sound":
       "macOS 14.2 及以上，生物听得到它打开的程序播放的声音。你也在用的程序，它听不到。第一次使用时，macOS 可能会问你是否允许。",
-    "computer.mac.fact.unsaved": "有内容还没保存的窗口，在会话停止后会留着，并且问你。",
+    "computer.mac.fact.unsaved": "有内容还没保存的窗口，在聊天停止后会留着，并且问你。",
     "computer.mac.allow": "macOS 要你允许 {app}：在“系统设置”>“隐私与安全性”里有两个开关。",
     "computer.mac.accessibility": "辅助功能",
     "computer.mac.accessibility.for": "用来点击、按键和菜单",
@@ -477,7 +477,7 @@ export default {
     "computer.background.fact.yours": "你开口时，生物才会用你的窗口；你在那里操作时它会等。",
     "computer.background.fact.sound":
       "生物听得到自己的程序播放的声音，Microsoft Store 的应用也可以。你也在用的程序，它听不到。",
-    "computer.background.fact.unsaved": "会话停止时，有内容还没保存的程序会继续开着。",
+    "computer.background.fact.unsaved": "聊天停止时，有内容还没保存的程序会继续开着。",
     "computer.seat.facts": "需要知道的事",
     "computer.seat.fact.account":
       "它没有与你隔离：用的是你的 Windows 账号，生物能访问你的文件、你的程序和你登录过的网站。想要隔离的地方，请用 Linux 桌面。",
@@ -539,7 +539,7 @@ export default {
     "computer.reason.system_older":
       "可以用，但少了较新的部分，例如更准的文字读取。重新安装就会补上；WSL 里正在运行的桌面会先结束，文件会留着。",
     "computer.reason.runtime_missing":
-      "可以用，但生物在那里读不到文字：缺少 Microsoft 的 Visual C++ 运行库。请从 Microsoft 下载安装，再重新启动会话。",
+      "可以用，但生物在那里读不到文字：缺少 Microsoft 的 Visual C++ 运行库。请从 Microsoft 下载安装，再重新开一个聊天。",
     "computer.runtime.get": "到 Microsoft 下载",
     "computer.reason.words_missing":
       "可以用，但生物在那里还读不到文字。重新安装就能读，约需 {size} GB。",
@@ -577,12 +577,11 @@ export default {
     "computer.new.network": "网络",
     "computer.new.network.hint": "桌面上的程序可以联网。",
     "computer.new.project_folder": "项目文件夹",
-    "computer.new.project_folder.hint":
-      "桌面上看得到会话的工作文件夹，在那里修改会直接改到真正的文件。",
+    "computer.new.project_folder.hint": "桌面上能看到聊天的工作目录，在那里修改会直接改到原文件。",
     "computer.desks.title": "保留中的桌面",
     "computer.desks.hint": "桌面会一直保留里面的程序和文件，直到删除为止。",
     "computer.desks.running": "运行中",
-    "computer.desks.unknown": "会话 {id}",
+    "computer.desks.unknown": "聊天 {id}",
     "computer.desks.confirm": "要删除这个桌面和里面的文件吗？",
   },
   ja: {

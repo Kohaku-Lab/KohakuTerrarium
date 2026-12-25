@@ -150,7 +150,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "{version} opens your conversations as it left them. What was said and done since is there again once you return to {current}.": (
         "{version} 會照它當時留下的樣子打開你的對話。之後說過和做過的，回到 {current} 時就會再出現。",
-        "{version} 会照它当时留下的样子打开你的对话。之后说过和做过的，回到 {current} 时就会再出现。",
+        "{version} 会按它当时留下的样子打开你的聊天。之后说过、做过的内容，回到 {current} 后会重新出现。",
         "{version} では、会話はこのバージョンで最後に使ったときの状態で開きます。その後の内容は {current} に戻すとまた表示されます。",
         "{version}에서는 대화가 그 버전에서 마지막으로 쓴 상태로 열립니다. 그 뒤의 내용은 {current}(으)로 돌아오면 다시 나타납니다.",
         "{version} öffnet deine Gespräche so, wie es sie verlassen hat. Was seitdem gesagt und getan wurde, ist wieder da, sobald du zu {current} zurückkehrst.",
@@ -220,14 +220,14 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "--add and --channel do not go with --daemon. Add creatures and channels on the page Graph once it is open.": (
         "--add 和 --channel 不能和 --daemon 一起用。開啟後，請在 Graph 頁加入生物和頻道。",
-        "--add 和 --channel 不能和 --daemon 一起用。打开后，请在 Graph 页加入生物和频道。",
+        "--add 和 --channel 不能和 --daemon 一起用。打开后，请在“关系图”页添加生物和频道。",
         "--add と --channel は --daemon と一緒には使えません。開いた後、Graph ページでクリーチャーとチャンネルを追加してください。",
         "--add와 --channel은 --daemon과 함께 쓸 수 없습니다. 연 뒤 Graph 페이지에서 크리처와 채널을 추가하세요.",
         "--add und --channel gehen nicht mit --daemon. Füge Kreaturen und Kanäle auf der Seite Graph hinzu, sobald sie offen ist.",
     ),
     "The KT server runs {running}, and this is {installed}. It changes over once its sessions have ended.": (
         "KT 伺服器執行的是 {running}，這裡是 {installed}。等它的工作階段都結束後就會換過來。",
-        "KT 服务器运行的是 {running}，这里是 {installed}。等它的会话都结束后就会换过来。",
+        "KT 服务器运行的是 {running}，这里是 {installed}。等它的聊天都结束后就会换过来。",
         "KT サーバーは {running}、ここは {installed} です。サーバーのセッションがすべて終わると切り替わります。",
         "KT 서버는 {running}, 여기는 {installed}입니다. 서버의 세션이 끝나면 바뀝니다.",
         "Der KT-Server läuft mit {running}, hier ist {installed}. Er wechselt, sobald seine Sitzungen beendet sind.",
@@ -248,7 +248,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "The KT server does not answer. Its log: {path}": (
         "KT 伺服器沒有回應。日誌：{path}",
-        "KT 服务器没有回应。日志：{path}",
+        "KT 服务器没有响应。日志：{path}",
         "KT サーバーが応答しません。ログ：{path}",
         "KT 서버가 응답하지 않습니다. 로그: {path}",
         "Der KT-Server antwortet nicht. Sein Protokoll: {path}",
@@ -269,7 +269,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Neither a folder nor a session file (.kohakutr): {paths}": (
         "不是資料夾，也不是工作階段檔案（.kohakutr）：{paths}",
-        "不是文件夹，也不是会话文件（.kohakutr）：{paths}",
+        "不是文件夹，也不是记录文件（.kohakutr）：{paths}",
         "フォルダーでもセッションファイル（.kohakutr）でもありません：{paths}",
         "폴더도 세션 파일(.kohakutr)도 아닙니다: {paths}",
         "Weder ein Ordner noch eine Sitzungsdatei (.kohakutr): {paths}",
@@ -283,7 +283,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "There is no creature {name} in this session.": (
         "這個工作階段沒有生物 {name}。",
-        "这个会话没有生物 {name}。",
+        "这个聊天里没有生物 {name}。",
         "このセッションにクリーチャー {name} はいません。",
         "이 세션에 크리처 {name}이(가) 없습니다.",
         "In dieser Sitzung gibt es keine Kreatur {name}.",

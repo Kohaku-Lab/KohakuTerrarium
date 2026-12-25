@@ -67,8 +67,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     NO_RELEASE: (
         "這裡安裝的 KohakuTerrarium 無法執行。請從 {site} 重新安裝；"
         "工作階段、設定和套件都會保留。",
-        "这里安装的 KohakuTerrarium 无法运行。请从 {site} 重新安装；"
-        "会话、设置和包都会保留。",
+        "这里安装的 KohakuTerrarium 无法运行。请从 {site} 重新安装；聊天记录、设置和包都会保留。",
         "ここに入っている KohakuTerrarium は起動できません。{site} から"
         "入れ直してください。セッション、設定、パッケージは残ります。",
         "여기에 설치된 KohakuTerrarium을 실행할 수 없습니다. {site}에서 다시 "

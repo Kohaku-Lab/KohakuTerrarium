@@ -15,8 +15,8 @@ export default {
     "split.close": "關閉",
   },
   "zh-CN": {
-    "split.one": "{names} 现在自成一个会话",
-    "split.some": "{names} 现在自成一个会话",
+    "split.one": "{names} 现在单独成了一个聊天",
+    "split.some": "{names} 现在单独成了一个聊天",
     "split.more": "另外 {n} 只",
     "split.open": "打开",
     "split.close": "关闭",

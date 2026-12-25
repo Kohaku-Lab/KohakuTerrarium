@@ -57,7 +57,7 @@ WORDS = {
     "goes ahead": ("直接做", "直接做", "そのまま進む", "바로 진행", "macht einfach"),
     "chosen in this conversation": (
         "在這個對話選的",
-        "在这个对话选的",
+        "在这个对话里选的",
         "この会話で選択",
         "이 대화에서 선택함",
         "in diesem Gespräch gewählt",
@@ -86,7 +86,7 @@ WORDS = {
     # the groups
     "This session": (
         "這個工作階段",
-        "这个会话",
+        "这个聊天",
         "このセッション",
         "이 세션",
         "Diese Sitzung",
@@ -192,7 +192,7 @@ WORDS = {
     ),
     "Spawned creatures": (
         "衍生的生物",
-        "派生的生物",
+        "帮手生物",
         "生成されたクリーチャー",
         "생성된 크리처",
         "Erzeugte Kreaturen",
@@ -240,7 +240,7 @@ WORDS = {
     "Cost": ("費用", "费用", "コスト", "비용", "Kosten"),
     "This session, by the price lists of the models' makers.": (
         "這個工作階段，依模型供應商的價目表計算。",
-        "这个会话，按模型供应商的价目表计算。",
+        "这个聊天，按模型供应商的价目表计算。",
         "このセッションの分。モデルの提供元の価格表に基づきます。",
         "이 세션의 비용. 모델 제조사의 가격표에 따릅니다.",
         "Diese Sitzung, nach den Preislisten der Modellhersteller.",
@@ -619,7 +619,7 @@ WORDS = {
     ),
     "the terminal title follows what the session does": (
         "終端機的標題會顯示工作階段在做什麼",
-        "终端的标题会显示会话在做什么",
+        "终端的标题会显示聊天在做什么",
         "ターミナルのタイトルがセッションの状態に合わせて変わります",
         "터미널 제목이 세션 상태를 따릅니다",
         "der Titel des Terminals zeigt, was die Sitzung tut",
@@ -670,14 +670,14 @@ WORDS = {
     ),
     "Session model": (
         "工作階段的模型",
-        "会话的模型",
+        "聊天的模型",
         "セッションのモデル",
         "세션 모델",
         "Modell der Sitzung",
     ),
     "for new sessions": (
         "給新的工作階段",
-        "给新的会话",
+        "给新聊天",
         "新しいセッション用",
         "새 세션용",
         "für neue Sitzungen",
@@ -720,7 +720,7 @@ WORDS = {
     ),
     "creatures ask before they change something, in new sessions": (
         "在新的工作階段裡，生物改東西之前會先問",
-        "在新的会话里，生物改动东西之前会先问",
+        "新聊天里，生物改东西之前会先问",
         "新しいセッションでは、クリーチャーが変更の前に確認します",
         "새 세션에서는 크리처가 바꾸기 전에 묻습니다",
         "in neuen Sitzungen fragen Kreaturen, bevor sie etwas ändern",
@@ -875,7 +875,7 @@ WORDS = {
     ),
     "from {tokens} tokens on": (
         "從 {tokens} 個 token 起",
-        "从 {tokens} 个 token 起",
+        "从 {tokens} 个 Token 起",
         "{tokens} トークンから",
         "{tokens} 토큰부터",
         "ab {tokens} Tokens",
@@ -939,7 +939,7 @@ WORDS = {
     "Again after": ("每隔", "每隔", "更新の間隔", "갱신 간격", "Erneut nach"),
     "Ask before changes": (
         "更動前先詢問",
-        "更改前先询问",
+        "改东西前先问我",
         "変更の前に確認する",
         "변경 전에 묻기",
         "Vor Änderungen fragen",
@@ -990,7 +990,7 @@ WORDS = {
     ),
     "Settings of this computer. The session runs in the KT of another one.": (
         "這台電腦的設定。這個工作階段在另一台電腦的 KT 裡執行。",
-        "这台电脑的设置。这个会话在另一台电脑的 KT 里运行。",
+        "这台电脑的设置。这个聊天在另一台电脑的 KT 里运行。",
         "このコンピューターの設定です。セッションは別のコンピューターの KT で動いています。",
         "이 컴퓨터의 설정입니다. 이 세션은 다른 컴퓨터의 KT에서 실행됩니다.",
         "Von diesem Computer. Die Sitzung läuft im KT eines anderen.",
@@ -998,15 +998,15 @@ WORDS = {
     "Pictures": ("圖片", "图片", "画像", "이미지", "Bilder"),
     "Session summaries": (
         "工作階段摘要",
-        "会话摘要",
+        "聊天摘要",
         "セッションの要約",
         "세션 요약",
         "Sitzungszusammenfassungen",
     ),
-    "Setup": ("設定導覽", "设置导览", "セットアップ", "초기 설정", "Einrichtung"),
+    "Setup": ("設定導覽", "新手引导", "セットアップ", "초기 설정", "Einrichtung"),
     "Setup, its process and files, and what only the page can set.": (
         "設定導覽、程序與檔案，以及只能在網頁上改的設定。",
-        "设置导览、进程与文件，以及只能在网页上改的设置。",
+        "新手引导、进程与文件，以及只能在网页上改的设置。",
         "セットアップ、プロセスとファイル、ページでしか変えられない設定。",
         "초기 설정, 프로세스와 파일, 그리고 페이지에서만 바꿀 수 있는 설정.",
         "Einrichtung, Prozess und Dateien, und was nur die Seite einstellen kann.",
@@ -1035,7 +1035,7 @@ WORDS = {
     ),
     "When {name} does not answer": (
         "{name} 沒有回應時",
-        "{name} 没有回应时",
+        "{name} 没有响应时",
         "{name} が応答しないとき",
         "{name}이(가) 응답하지 않을 때",
         "Wenn {name} nicht antwortet",
@@ -1101,7 +1101,7 @@ WORDS = {
     "never ask": ("都不問", "都不问", "確認しない", "묻지 않음", "fragen nie"),
     "provider/model; empty: the session's own": (
         "provider/model；留空就用工作階段自己的",
-        "provider/model；留空就用会话自己的",
+        "provider/model；留空就用聊天自己的",
         "provider/model；空欄ならセッションのモデル",
         "provider/model; 비우면 세션의 모델",
         "provider/model; leer: das der Sitzung",
@@ -1115,7 +1115,7 @@ WORDS = {
     ),
     "session summaries: {how}": (
         "工作階段摘要：{how}",
-        "会话摘要：{how}",
+        "聊天摘要：{how}",
         "セッションの要約：{how}",
         "세션 요약: {how}",
         "Sitzungszusammenfassungen: {how}",
@@ -1144,7 +1144,7 @@ WORDS = {
     "turns": ("輪", "轮", "ターン", "턴", "Runden"),
     "when it does not answer…": (
         "沒有回應時…",
-        "没有回应时…",
+        "没有响应时…",
         "応答しないとき…",
         "응답하지 않을 때…",
         "wenn er nicht antwortet…",

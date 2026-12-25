@@ -101,7 +101,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "The account gets its own work folder and the folders named here, and no commands. Its running creatures stop": (
         "這個帳號只能用自己的工作資料夾和這裡列出的資料夾，不能執行指令。它執行中的生物會停止",
-        "这个账号只能用自己的工作文件夹和这里列出的文件夹，不能执行命令。它运行中的生物会停止",
+        "这个账号只能用自己的工作目录和这里列出的文件夹，不能执行命令。它运行中的生物会停止",
         "自分の作業フォルダーとここで指定したフォルダーだけを使え、コマンドは使えません。動作中のクリーチャーは止まります",
         "자기 작업 폴더와 여기 적은 폴더만 쓸 수 있고 명령은 쓸 수 없습니다. 실행 중인 크리처는 멈춥니다",
         "Das Konto hat seinen eigenen Arbeitsordner und die hier genannten Ordner, aber keine Befehle. Seine laufenden Kreaturen halten an",
@@ -129,7 +129,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Delete an account; its folder with the sessions stays": (
         "刪除帳號；它放工作階段的資料夾會留著",
-        "删除账号；它放会话的文件夹会留着",
+        "删除账号；它存聊天记录的文件夹会留着",
         "アカウントを削除。セッションのフォルダーは残ります",
         "계정 삭제. 세션이 든 폴더는 남습니다",
         "Ein Konto löschen; sein Ordner mit den Sitzungen bleibt",
@@ -185,7 +185,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Move the settings of the page, the projects and the sessions": (
         "搬移頁面的設定、專案和工作階段",
-        "搬移页面的设置、项目和会话",
+        "搬移页面的设置、项目和聊天记录",
         "ページの設定、プロジェクト、セッションを移す",
         "페이지 설정, 프로젝트, 세션 옮기기",
         "Die Einstellungen der Seite, die Projekte und die Sitzungen verschieben",
@@ -206,7 +206,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Own work folder and the folders named with --folder, no commands. Without it the account is trusted: everything works, and in effect it can read everything on this machine": (
         "只能用自己的工作資料夾和 --folder 列出的資料夾，不能執行指令。不加的話就是受信任的帳號：什麼都能用，等於能讀這台機器上的一切",
-        "只能用自己的工作文件夹和 --folder 列出的文件夹，不能执行命令。不加的话就是受信任的账号：什么都能用，等于能读这台机器上的一切",
+        "只能用自己的工作目录和 --folder 列出的文件夹，不能执行命令。不加的话就是受信任的账号：什么都能用，等于能读这台机器上的一切",
         "自分の作業フォルダーと --folder のフォルダーだけを使え、コマンドは使えません。付けないと信頼されたアカウントになり、事実上このマシンのすべてを読めます",
         "자기 작업 폴더와 --folder로 적은 폴더만 쓰고 명령은 쓸 수 없습니다. 없으면 신뢰하는 계정이 되어 사실상 이 컴퓨터의 모든 것을 읽을 수 있습니다",
         "Nur der eigene Arbeitsordner und die mit --folder genannten, keine Befehle. Ohne die Option gilt das Konto als vertraut: Alles geht, und es kann praktisch alles auf dieser Maschine lesen",

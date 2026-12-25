@@ -32,7 +32,7 @@ export default {
     "notifications.which": "显示哪些标记",
     "behaviour.restart": "重新启动",
     "files.where": "文件位置",
-    "files.where.sessions": "会话",
+    "files.where.sessions": "聊天记录",
     "files.where.packages": "包",
     "files.where.logs": "日志",
     "files.where.home": "设置与其他所有文件",

@@ -66,14 +66,14 @@ WORDS = {
     ),
     "Go with ↑↓←→ to where a creature meets the channel. s: whether it sends there, l: whether it listens.": (
         "用 ↑↓←→ 移到生物和頻道交會的地方。s：它能不能在那裡說話，l：它聽不聽。",
-        "用 ↑↓←→ 移到生物和频道交会的地方。s：它能不能在那里说话，l：它听不听。",
+        "用 ↑↓←→ 移到生物和频道交会的地方。s：它能不能在那里发言，l：它收不收听。",
         "↑↓←→ でクリーチャーとチャンネルが交わる所へ。s は書くかどうか、l は聞くかどうかです。",
         "↑↓←→로 크리처와 채널이 만나는 곳으로 가세요. s: 거기에 쓰는지, l: 듣는지.",
         "Geh mit ↑↓←→ dorthin, wo Kreatur und Kanal sich treffen. s: ob sie dort schreibt, l: ob sie mitliest.",
     ),
     "enter on the name of the channel opens it. Write there, and all who listen read it.": (
         "在頻道名字上按 enter 打開它。在裡面寫，有在聽的都看得到。",
-        "在频道名字上按 enter 打开它。在里面写，有在听的都看得到。",
+        "在频道名字上按 enter 打开它。在里面写，收听它的都看得到。",
         "チャンネル名で enter を押すと開きます。そこに書くと、聞いている全員が読みます。",
         "채널 이름에서 enter로 엽니다. 거기에 쓰면 듣는 모두가 읽습니다.",
         "enter auf dem Namen des Kanals öffnet ihn. Schreib dort, und alle, die mitlesen, sehen es.",

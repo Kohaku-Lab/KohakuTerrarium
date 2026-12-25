@@ -3,7 +3,7 @@
 WORDS: dict[str, tuple[str, ...]] = {
     "resumed session": (
         "繼續的工作階段",
-        "继续的会话",
+        "继续的聊天",
         "再開したセッション",
         "이어서 연 세션",
         "fortgesetzte Sitzung",

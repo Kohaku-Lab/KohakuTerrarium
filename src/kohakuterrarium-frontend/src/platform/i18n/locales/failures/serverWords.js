@@ -57,7 +57,7 @@ export default {
     "studio.starters.creatures.blank.summary": "不带工具的生物。给它设定性格和用途，之后再加模块。",
     "studio.starters.creatures.coder.label": "在文件夹里干活",
     "studio.starters.creatures.coder.summary":
-      "在工作文件夹里读取、编辑和运行文件，还带一个负责探索的助手。",
+      "在工作目录里读取、编辑和运行文件，还带一个负责摸清代码的助手。",
     "studio.starters.creatures.researcher.label": "上网调研",
     "studio.starters.creatures.researcher.summary": "搜索并阅读网页，然后写出带来源的调研结果。",
     "studio.starters.inputs.blank.label": "逐行读取文件",
@@ -87,9 +87,9 @@ export default {
     "studio.starters.tools.long_job.label": "运行长任务",
     "studio.starters.tools.long_job.summary": "在后台运行；生物继续工作，任务结束时会收到通知。",
     "studio.starters.tools.web_api.label": "调用 Web API",
-    "studio.starters.tools.web_api.summary": "通过 HTTP 请求一个 URL，把回应内容交给模型。",
+    "studio.starters.tools.web_api.summary": "通过 HTTP 请求一个 URL，把返回内容交给模型。",
     "studio.starters.tools.workspace_file.label": "操作工作区",
-    "studio.starters.tools.workspace_file.summary": "拿到生物的上下文，路径按它的工作文件夹解析。",
+    "studio.starters.tools.workspace_file.summary": "拿到生物的上下文，路径按它的工作目录解析。",
     "studio.starters.triggers.blank.label": "定时唤醒",
     "studio.starters.triggers.blank.summary":
       "每隔几秒用它的提示词唤醒生物；在选项里设置 interval。",

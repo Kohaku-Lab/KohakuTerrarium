@@ -129,14 +129,14 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Invalid sandbox {axis} value {given}; expected one of: {known}": (
         "沙盒的 {axis} 不能是 {given}，只能是其中之一：{known}",
-        "沙盒的 {axis} 不能是 {given}，只能是其中之一：{known}",
+        "沙箱的 {axis} 不能是 {given}，只能是其中之一：{known}",
         "サンドボックスの {axis} に {given} は使えません。使えるもの：{known}",
         "샌드박스의 {axis}에는 {given}을(를) 쓸 수 없습니다. 가능한 값: {known}",
         "{axis} der Sandbox kann nicht {given} sein; möglich sind: {known}",
     ),
     "Unknown sandbox profile {given}; expected one of: {known}": (
         "沙盒沒有設定檔 {given}，只能是其中之一：{known}",
-        "沙盒没有配置 {given}，只能是其中之一：{known}",
+        "没有 {given} 这个沙箱配置，只能是其中之一：{known}",
         "サンドボックスのプロファイル {given} はありません。使えるもの：{known}",
         "샌드박스 프로필 {given}은(는) 없습니다. 가능한 값: {known}",
         "Die Sandbox hat kein Profil {given}; möglich sind: {known}",

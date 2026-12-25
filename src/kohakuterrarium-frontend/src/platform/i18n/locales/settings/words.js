@@ -61,14 +61,14 @@ export default {
     "settings.words.mcp": "服务器 工具",
     "settings.words.modules": "工具 插件 搜索",
     "settings.words.runtime":
-      "询问 一直问 允许 许可 权限 打开的文件 摘要 驱力 数量 上限 频道 消息 回合 重启 卡住 生物运行 重新启动 重开",
+      "询问 一直问 允许 许可 权限 打开的文件 摘要 Drive 驱力 数量 上限 频道 消息 回合 轮 重启 卡住 生物运行 重新启动 重开",
     "settings.words.computer": "桌面 鼠标 键盘 浏览器 屏幕",
-    "settings.words.account": "登录 密码 用户 家人 分享 别人",
+    "settings.words.account": "登录 密码 用户 账号 账户 家人 分享 别人",
     "settings.words.sites": "机器 电脑 集群 节点 站点",
     "settings.words.software": "更新 升级 版本 关于 诊断 坏了 问题 日志 软件 日志文件",
     "settings.words.setup": "教程 导览 演示 说明 新手 怎么用 练习",
     "settings.words.storage":
-      "文件 路径 文件夹 在哪 磁盘 空间 删除 图片 配置 日志 存储 文件在哪 我的文件 日志文件 备份",
+      "文件 路径 文件夹 在哪 磁盘 空间 删除 图片 配置 日志 存储 聊天记录 文件在哪 我的文件 日志文件 备份",
     "settings.words.audit": "安全 权限 允许 检查 风险",
   },
   ja: {

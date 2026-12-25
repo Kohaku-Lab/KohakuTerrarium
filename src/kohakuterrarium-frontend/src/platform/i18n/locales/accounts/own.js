@@ -57,15 +57,15 @@ export default {
     "accountLogins.endNamed": "结束：{name}",
     "accountLogins.ended": "这个登录已经结束。",
     "accountLogins.unknown": "未知设备",
-    "accountLogins.program": "{name}（从别的地址或 app 使用 KT）",
+    "accountLogins.program": "{name}（从别的地址或应用使用 KT）",
     "accountLogins.used": "上次使用：{time}",
     "accountLogins.password":
-      "换新密码会结束其他所有浏览器的登录。API 令牌和 app 会保留，直到你结束它们。",
+      "改密码会退出其他所有浏览器里的登录。API Token 和应用仍然有效，直到你结束它们。",
     "accountLogins.passwordDone": ({ n }) =>
       n ? `已更改密码，并结束了另外 ${n} 个登录。` : "已更改密码。你没有在其他地方登录。",
     "accountLogins.passwordLeft": ({ n }) =>
-      `还有 ${n} 个 app 或 API 令牌可以进来。不要的，请在下面结束。`,
-    "accountLogins.drafts": "退出登录时，你输入但没有发送的内容会从这个浏览器移除。",
+      `还有 ${n} 个应用或 API Token 能进来。不想留的，在下面结束。`,
+    "accountLogins.drafts": "退出登录时，你打了字但没发送的内容会从这个浏览器里删掉。",
     "contact.title": "可以问谁",
     "contact.hint":
       "用你自己的话写一行，例如名字和联系方式。它会出现在登录页，以及 KT 说需要管理员的地方。打开页面的人都看得到。",

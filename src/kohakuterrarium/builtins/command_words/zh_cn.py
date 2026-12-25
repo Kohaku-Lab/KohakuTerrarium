@@ -2,24 +2,24 @@
 
 WORDS = {
     # The end of a session
-    "Session saved. To resume:": "会话已保存。要接着做：",
-    'Session "{title}" saved. To resume:': "会话“{title}”已保存。要接着做：",
+    "Session saved. To resume:": "聊天已保存。要接着聊：",
+    'Session "{title}" saved. To resume:': "聊天“{title}”已保存。要接着聊：",
     # Shared
     "{n} message": "{n} 条消息",
     "{n} messages": "{n} 条消息",
     "Usage: {line}": "用法：{line}",
     "Unknown command: /{name}": "没有这个命令：/{name}",
     "Your account is limited on this server and cannot run /{name}.": (
-        "你的账号在这台服务器上受到限制，不能执行 /{name}。"
+        "你的账号在这台服务器上受限，不能执行 /{name}。"
     ),
     "There is no creature here.": "这里没有可用的生物。",
     "no creature here": "这里没有可用的生物",
     "no focused creature": "没有选中生物",
     "No creature selected": "没有选中生物",
     "unknown creature: {name}": "没有这只生物：{name}",
-    "There is no creature here, or no saved session.": "这里没有生物，或没有保存的会话。",
+    "There is no creature here, or no saved session.": "这里没有生物，或没有保存的聊天。",
     "Failed to parse arguments: {error}": "无法解析参数：{error}",
-    "Working directory: {path}": "工作文件夹：{path}",
+    "Working directory: {path}": "工作目录：{path}",
     "enabled": "已启用",
     "disabled": "已停用",
     "running": "运行中",
@@ -29,26 +29,26 @@ WORDS = {
     "status": "状态",
     # What each command does
     "List or switch the live branch of a turn (regen / edit alternatives)": (
-        "某一轮有好几个版本时，列出或切换（由 regen / edit 产生）"
+        "某一轮有多个版本时，列出或切换（由 regen / edit 产生）"
     ),
     "List channels the focused creature participates in": "列出当前这只生物参与的频道",
     "Clear conversation context (history preserved in session)": (
-        "清除对话上下文（聊天记录仍保留在会话中）"
+        "清除对话上下文（聊天记录仍保留）"
     ),
     "Compact conversation context now": "立即压缩对话上下文",
     "Inspect + manage Drive records (list/show/create/pause/…)": (
-        "查看并管理驱力（list/show/create/pause/…）"
+        "查看和管理 Drive（list/show/create/pause/…）"
     ),
     "Edit a past user message and re-run from it": "编辑之前的用户消息并从该处重新运行",
     "List process environment variables (credential keys redacted). Optional substring filter: /env [<filter>]": (
         "列出环境变量（密钥之类的会隐去）。只看名称里有某些字的：/env [<filter>]"
     ),
-    "Exit the session": "退出会话",
-    "Fork the current session into a new file": "将当前会话分支到新文件",
+    "Exit the session": "退出聊天",
+    "Fork the current session into a new file": "把当前聊天分支到新文件",
     "Show available commands": "显示可用命令",
     "List running jobs for the focused creature": "列出当前这只生物正在运行的任务",
     "Show or change the memory: [name] | set <name> <text> | share <name> | keep <name> | here <name> | delete <name> | before <name> | back <name> [number] | clear | from <project>": (
-        "显示或修改记忆：[名称] | set <名称> <内容> | share <名称> | keep <名称> | here <名称> | delete <名称> | before <名称> | back <名称> [编号] | clear | from <项目>"
+        "查看或修改记忆：[名称] | set <名称> <内容> | share <名称> | keep <名称> | here <名称> | delete <名称> | before <名称> | back <名称> [编号] | clear | from <项目>"
     ),
     "<name>": "<名称>",
     "<text>": "<内容>",
@@ -68,25 +68,25 @@ WORDS = {
     ),
     "List / enable / disable / show procedural skills": "列出 / 启用 / 停用 / 查看流程性技能",
     "Spawn a new creature from a recipe (privileged focus only)": (
-        "从配方派生新的生物（当前这只要有特权）"
+        "按配方创建新生物（当前这只要有特权）"
     ),
     "Start a stopped creature": "启动已停止的生物",
-    "Show the status of the creature and its session": "显示生物与会话的状态",
+    "Show the status of the creature and its session": "显示生物和聊天的状态",
     "Stop the focused (or named) creature": "停止当前这只（或指定名称的）生物",
     "Show the creature's current effective system prompt (read-only).": (
         "显示生物当前生效的系统提示词（只读）。"
     ),
     "View or override provider-native tool options for this session (e.g. /tool_options <tool> <option>=<value>)": (
-        "查看或覆盖本会话的供应商原生工具选项（例如 /tool_options <tool> <option>=<value>）"
+        "查看或覆盖这个聊天的供应商原生工具选项（例如 /tool_options <tool> <option>=<value>）"
     ),
     "Show what wakes the creature, or tell it something at set times: every 30m <text> | hourly 15 <text> | daily 09:00 <text> | remove <number>": "列出唤醒生物的东西，或在固定时间告诉它一件事：every 30m <内容> | hourly 15 <内容> | daily 09:00 <内容> | remove <编号>",
     "Messages that were not sent: list, send [NUMBER] or drop [NUMBER]": (
         "未发送的消息：列出、send [NUMBER] 发送或 drop [NUMBER] 丢弃"
     ),
     "Show or switch the creature's working directory: /workspace [<path>]": (
-        "显示或切换生物的工作文件夹：/workspace [<path>]"
+        "显示或切换生物的工作目录：/workspace [<path>]"
     ),
-    "Manage drives with a goal (set/show/list/pause/…)": "管理有目标的驱力（set/show/list/pause/…）",
+    "Manage drives with a goal (set/show/list/pause/…)": "管理带目标的 Drive（set/show/list/pause/…）",
     "Desktops of the creatures: list, reset, delete <id>": (
         "生物使用的桌面：list、reset、delete <id>"
     ),
@@ -134,8 +134,8 @@ WORDS = {
     "Ask something beside the conversation; --continue QUESTION, --more, --open and --stop go on with the newest one": "在对话旁边另外问一件事；--continue 问题、--more、--open、--stop 都接着最新的那一段",
     '"{title}" is asked beside the conversation. /btw --open shows it.': "已在旁边问了“{title}”。用 /btw --open 查看。",
     '"{title}" goes on beside the conversation.': "“{title}”在旁边继续。",
-    "Asked here, the newest first; every command also takes one of the IDs:": "在这里问过的，最新的在前；每个指令也可以接其中一个编号：",
-    "Nothing was asked with /btw here yet": "这里还没有用 /btw 问过",
+    "Asked here, the newest first; every command also takes one of the IDs:": "在这里问过的，最新的在前；每个命令也可以接其中一个编号：",
+    "Nothing was asked with /btw here yet": "这里还没用 /btw 问过问题",
     "{command} allows more and takes the question up again.": "{command} 会放宽上限，并接着回答这个问题。",
     "Context forks and /btw are disabled (fork_enabled: false)": "上下文分支和 /btw 已停用（fork_enabled: false）",
     "The fork sub-agent is unavailable": "没有 fork 这个子代理",
@@ -157,7 +157,7 @@ WORDS = {
     # /clear, /compact, /status
     "Clear {messages}?": "要清除 {messages}吗？",
     "Clear {messages} from conversation context?\nChat history will be preserved in the session log.": (
-        "要从对话上下文清除 {messages}吗？\n聊天记录会保留在会话中。"
+        "要从对话上下文清除 {messages}吗？\n聊天记录仍会保留。"
     ),
     "Conversation cleared ({messages} removed from context).": (
         "对话已清除（从上下文移除 {messages}）。"
@@ -192,12 +192,12 @@ WORDS = {
     "No environment variables visible.": "没有可见的环境变量。",
     "Environment ({n} vars):": "环境变量（{n} 个）：",
     "There is no terminal to leave here. The session runs on the server and goes on when you close this page; stop it from the session list.": (
-        "这里不是终端，没有什么要离开。会话在服务器上运行，关掉这个页面也会继续；要停止请到会话列表。"
+        "这里不是终端，没什么可退出的。聊天在服务器上运行，关掉这个页面也会继续；要停止请到聊天列表。"
     ),
-    "Exiting session.": "正在退出会话。",
-    "Are you sure you want to exit this session?": "确定要退出这个会话吗？",
-    "The working folder of this creature cannot be switched.": "这只生物不能切换工作文件夹。",
-    "Working directory → {path}": "工作文件夹 → {path}",
+    "Exiting session.": "正在退出聊天。",
+    "Are you sure you want to exit this session?": "确定要退出这个聊天吗？",
+    "The working folder of this creature cannot be switched.": "这只生物不能切换工作目录。",
+    "Working directory → {path}": "工作目录 → {path}",
     "The settings overlay needs a terminal. Here, open the Settings page of the app.": (
         "设置面板需要终端。在这里请打开应用的设置页。"
     ),
@@ -242,7 +242,7 @@ WORDS = {
     "TUI shortcuts:": "TUI 快捷键：",
     "Open module manager": "打开模块管理",
     "Open model picker": "打开模型选择",
-    "Open Drive panel": "打开驱力面板",
+    "Open Drive panel": "打开 Drive 面板",
     "Interrupt, or close a modal": "中断，或关闭对话框",
     "Rich CLI model picker (opens on `/model` with no args):": (
         "Rich CLI 模型选择（输入不带参数的 `/model` 打开）："
@@ -279,10 +279,10 @@ WORDS = {
     "Deleted team note '{name}'": "已删除团队笔记“{name}”",
     "Saved kept note '{name}'": "已保存长期笔记“{name}”",
     "Deleted kept note '{name}'": "已删除长期笔记“{name}”",
-    "'{name}' is kept: later sessions have it too": "“{name}”会长期保留：之后的会话也有",
-    "'{name}' is only in this session now": "“{name}”现在只在这个会话里",
+    "'{name}' is kept: later sessions have it too": "“{name}”会长期保留：以后的聊天也能用",
+    "'{name}' is only in this session now": "“{name}”现在只在这个聊天里",
     "'{name}' is a team note: every creature of the graph has it": (
-        "“{name}”成为团队笔记：同一关系图里的每只生物都有"
+        "“{name}”已成为团队笔记：团队里的每只生物都有"
     ),
     "Deleted {n} note": "已删除 {n} 条笔记",
     "Deleted {n} notes": "已删除 {n} 条笔记",
@@ -300,7 +300,7 @@ WORDS = {
     "Current model: {name}": "当前模型：{name}",
     "Available models:": "可用的模型：",
     "{count} more. To list all: {command}": "另有 {count} 个。全部列出：{command}",
-    "No models with API keys configured.": "没有已设置 API 密钥的模型。",
+    "No models with API keys configured.": "没有设置了 API 密钥的模型。",
     "Run: {command}": "请运行：{command}",
     "Switch: /model <provider>/<name>  (e.g. /model codex/gpt-6.2-sol, /model openai/gpt-6.2-sol@reasoning=high)": (
         "切换：/model <provider>/<name>（例如 /model codex/gpt-6.2-sol、/model openai/gpt-6.2-sol@reasoning=high）"
@@ -410,9 +410,9 @@ WORDS = {
     "Allowed tools": "允许的工具",
     "(empty body)": "（没有内容）",
     # /spawn, /start, /stop, /triggers
-    "/spawn requires a privileged focused creature": "/spawn 只能在有特权的生物上使用",
-    "spawn failed: {error}": "无法派生：{error}",
-    "Spawned {name}": "已派生 {name}",
+    "/spawn requires a privileged focused creature": "/spawn 只能在特权生物上使用",
+    "spawn failed: {error}": "无法创建：{error}",
+    "Spawned {name}": "已创建 {name}",
     "{name} is already running": "{name} 已在运行",
     "start failed: {error}": "无法启动：{error}",
     "Started {name}": "已启动 {name}",
@@ -476,15 +476,15 @@ WORDS = {
     ),
     "Confirm with {command}": "用 {command} 确认",
     # /drives and /goal
-    "Drive": "驱力",
-    "Drives": "驱力",
-    "Drive created": "已创建驱力",
-    "Drive woken": "已唤醒驱力",
-    "Drive paused": "已暂停驱力",
-    "Drive resumed": "已恢复驱力",
-    "Drive cancelled": "已取消驱力",
-    "No drives in this graph.": "这个关系图里没有驱力。",
-    "no such drive: {name}": "没有这个驱力：{name}",
+    "Drive": "Drive",
+    "Drives": "Drives",
+    "Drive created": "Drive 已创建",
+    "Drive woken": "Drive 已唤醒",
+    "Drive paused": "Drive 已暂停",
+    "Drive resumed": "Drive 已继续",
+    "Drive cancelled": "Drive 已取消",
+    "No drives in this graph.": "这个团队里没有 Drive。",
+    "no such drive: {name}": "没有这个 Drive：{name}",
     "recorded progress on {name}": "已记录 {name} 的进度",
     "/drives needs a running terrarium; there is none here": (
         "/drives 需要运行中的生态瓶，这里没有"
@@ -496,12 +496,12 @@ WORDS = {
     "--{name} must be an integer, got {value!r}": "--{name} 必须是整数，写的是 {value!r}",
     "--{name} must be valid JSON: {error}": "--{name} 必须是有效的 JSON：{error}",
     "--{name} must be a JSON object": "--{name} 必须是 JSON 对象",
-    "registration unavailable: {error}": "这种驱力没有启用：{error}",
+    "registration unavailable: {error}": "这种 Drive 没有启用：{error}",
     "conflict: {error}; run /drives show <id> to refetch the revision": (
         "冲突：{error}；用 /drives show <id> 重新获取版本"
     ),
     "permission denied: {error}": "没有权限：{error}",
-    "drive error: {error}": "驱力出错：{error}",
+    "drive error: {error}": "Drive 出错：{error}",
     "title": "标题",
     "last change": "最近更改",
     "revision": "版本",
@@ -514,16 +514,16 @@ WORDS = {
     "objective": "目标",
     "autonomy": "自主程度",
     "completion": "完成方式",
-    "Drive completed": "驱力已完成",
-    "Drive assigned to {name}": "驱力已交给 {name}",
-    "No live drives with a goal in this graph.": "这个关系图里没有进行中、有目标的驱力。",
-    "No live drive with a goal for this creature.": "这只生物没有进行中、有目标的驱力。",
-    "list shows live drives with a goal in the graph; show <id> can display finished ones too; actions without an id select an eligible live drive on the focused creature; resume wakes a manual drive for its next turn, and resume <id> starts a cancelled one again": "list 列出关系图中进行中、有目标的驱力；show <id> 也能看已结束的；没有给 id 时，会选当前这只生物身上适用的驱力；resume 让手动的驱力再进行一轮，resume <id> 会重新开始已取消的驱力",
+    "Drive completed": "Drive 已完成",
+    "Drive assigned to {name}": "Drive 已交给 {name}",
+    "No live drives with a goal in this graph.": "这个团队里没有进行中、带目标的 Drive。",
+    "No live drive with a goal for this creature.": "这只生物没有进行中、带目标的 Drive。",
+    "list shows live drives with a goal in the graph; show <id> can display finished ones too; actions without an id select an eligible live drive on the focused creature; resume wakes a manual drive for its next turn, and resume <id> starts a cancelled one again": "list 列出团队中进行中、带目标的 Drive；show <id> 也能看已结束的；没给 id 时，会选当前这只生物身上适用的 Drive；resume 让手动的 Drive 再进行一轮，resume <id> 会重新开始已取消的 Drive",
     "/goal needs a running terrarium; there is none here": (
         "/goal 需要运行中的生态瓶，这里没有"
     ),
     "/goal has no focused creature to act on": "/goal 没有可以操作的生物",
-    "only the user can use /goal": "/goal 只能由用户执行",
+    "only the user can use /goal": "只有用户能用 /goal",
     "note: {text}": "附注：{text}",
     "autonomy=manual: one turn now; /goal resume wakes the next": (
         "autonomy=manual：现在进行一轮，用 /goal resume 进行下一轮"
@@ -532,15 +532,15 @@ WORDS = {
         "会自己一直做到达成为止；用 /goal pause 暂停"
     ),
     "(+{n} more)": "（还有 {n} 个）",
-    "{n} other live drive stays assigned here: {drives}; pause or cancel it with /goal pause|cancel <id>": "这里还有 {n} 个进行中的驱力：{drives}；可用 /goal pause|cancel <id> 暂停或取消",
-    "{n} other live drives stay assigned here: {drives}; pause or cancel them with /goal pause|cancel <id>": "这里还有 {n} 个进行中的驱力：{drives}；可用 /goal pause|cancel <id> 暂停或取消",
-    "drive {name} has no goal (kind={kind!r}); use /drives for it": "驱力 {name} 没有目标（kind={kind!r}），请用 /drives",
-    "cannot {action} drive {name}: status is {status}; eligible statuses: {allowed}": "不能对驱力 {name} 执行 {action}：状态是 {status}，可用的状态：{allowed}",
-    "no drive eligible to {action} (statuses: {allowed}; give an id)": "没有可以 {action} 的驱力（状态：{allowed}；请给 id）",
+    "{n} other live drive stays assigned here: {drives}; pause or cancel it with /goal pause|cancel <id>": "这里还有 {n} 个进行中的 Drive：{drives}；可用 /goal pause|cancel <id> 暂停或取消",
+    "{n} other live drives stay assigned here: {drives}; pause or cancel them with /goal pause|cancel <id>": "这里还有 {n} 个进行中的 Drive：{drives}；可用 /goal pause|cancel <id> 暂停或取消",
+    "drive {name} has no goal (kind={kind!r}); use /drives for it": "Drive {name} 没有目标（kind={kind!r}），请用 /drives",
+    "cannot {action} drive {name}: status is {status}; eligible statuses: {allowed}": "不能对 Drive {name} 执行 {action}：状态是 {status}，可以执行的状态：{allowed}",
+    "no drive eligible to {action} (statuses: {allowed}; give an id)": "没有可以 {action} 的 Drive（状态：{allowed}；请给出 id）",
     "completion rejected: {error}": "无法标为完成：{error}",
     "invalid goal: {error}": "目标无效：{error}",
-    "drives with a goal are not enabled on this terrarium; enable them in Drive settings": "这个生态瓶没有启用有目标的驱力，请到驱力设置启用",
-    "at the drive limit: {error}; pause or cancel a live drive (/goal list, then /goal pause|cancel <id>) before setting another": "驱力数量已满：{error}；先暂停或取消一个（/goal list，再 /goal pause|cancel <id>）",
+    "drives with a goal are not enabled on this terrarium; enable them in Drive settings": "这个生态瓶没有启用带目标的 Drive，请到 Drive 设置里启用",
+    "at the drive limit: {error}; pause or cancel a live drive (/goal list, then /goal pause|cancel <id>) before setting another": "Drive 数量已满：{error}；先暂停或取消一个（/goal list，再 /goal pause|cancel <id>）",
     "conflict: {error}; refresh and retry": "冲突：{error}；请刷新再试",
     "Started by {who}": "由{who}开始",
     "Resumed by {who}": "由{who}继续",
@@ -586,32 +586,32 @@ WORDS = {
     "There is no desktop {name!r}.": "没有 {name!r} 这个桌面。",
     "{name} is deleted.": "已删除 {name}。",
     "size unknown": "大小未知",
-    "session {id}": "会话 {id}",
+    "session {id}": "聊天 {id}",
     "No model is connected": "还没有连接模型",
     "Model profile not found: {name}. Did you mean {names}?": (
         "没有叫“{name}”的模型。是不是 {names}？"
     ),
     "Model profile not found: {name}": "没有叫“{name}”的模型。",
-    "The service of the model cannot be reached": "连不上模型的服务",
+    "The service of the model cannot be reached": "连不上模型服务",
     "Connect one with {command}, then send the message again. The conversation is kept.": (
         "先用 {command} 连接模型，再把消息发一次。对话都还在。"
     ),
     # While a service has a request and has not begun to answer
     "The service of {service} has the request and has not begun to answer": (
-        "{service} 的服务收到了请求，还没有开始回答"
+        "{service} 已收到请求，还没开始回答"
     ),
     "The service of {service} is at work and has not begun to answer": (
-        "{service} 的服务正在处理，还没有开始回答"
+        "{service} 正在处理，还没开始回答"
     ),
     "The model of {service} is thinking and has not begun to answer": (
-        "{service} 的模型正在思考，还没有开始回答"
+        "{service} 的模型正在思考，还没开始回答"
     ),
     "The service of {service} did not answer and is asked again, try {n} of {of}": (
-        "{service} 的服务没有回答，正在再问一次（第 {n} 次，最多 {of} 次）"
+        "{service} 没有响应，正在重试（第 {n} 次，最多 {of} 次）"
     ),
     # While the service of a model does not answer
-    "The service of {service} does not answer.": "{service} 的服务没有回应。",
-    "The service of {service} does not answer {who}.": "{service} 的服务没有回应 {who}。",
+    "The service of {service} does not answer.": "{service} 没有响应。",
+    "The service of {service} does not answer {who}.": "{who} 等不到 {service} 的响应。",
     "Trying again at {time} ({nth} of {of}).": "{time} 再试一次（第 {nth} 次，共 {of} 次）。",
     "Trying again at {time} (try {nth}).": "{time} 再试一次（第 {nth} 次）。",
     "The conversation could not be compacted; it is unchanged": "对话无法压缩，内容没有变动",

@@ -3,14 +3,14 @@
 WORDS: dict[str, tuple[str, ...]] = {
     "Talk to a creature in the terminal. Without one you choose from a list; `resume` goes on with a saved session.": (
         "在終端機裡和生物對話。不指定生物就從清單選；`resume` 繼續已儲存的工作階段。",
-        "在终端里和生物对话。不指定生物就从列表选；`resume` 继续已保存的会话。",
+        "在终端里和生物对话。不指定生物就从列表选；`resume` 继续已保存的聊天。",
         "ターミナルでクリーチャーと話します。指定しなければ一覧から選びます。`resume` で保存済みのセッションを続けます。",
         "터미널에서 크리처와 대화합니다. 지정하지 않으면 목록에서 고릅니다. `resume`은 저장된 세션을 이어 갑니다.",
         "Im Terminal mit einer Kreatur sprechen. Ohne Angabe wählst du aus einer Liste; `resume` setzt eine gespeicherte Sitzung fort.",
     ),
     "Go on with a saved session.": (
         "繼續已儲存的工作階段。",
-        "继续已保存的会话。",
+        "继续已保存的聊天。",
         "保存済みのセッションを続けます。",
         "저장된 세션을 이어 갑니다.",
         "Eine gespeicherte Sitzung fortsetzen.",
@@ -66,14 +66,14 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Save the session in this file (default: a new one in %(folder)s)": (
         "把工作階段存到這個檔案（預設：在 %(folder)s 建立新檔）",
-        "把会话保存到这个文件（默认：在 %(folder)s 新建）",
+        "把聊天保存到这个文件（默认：在 %(folder)s 新建）",
         "セッションをこのファイルに保存（既定：%(folder)s に新規作成）",
         "세션을 이 파일에 저장(기본값: %(folder)s에 새로 만듦)",
         "Die Sitzung in dieser Datei speichern (Standard: eine neue in %(folder)s)",
     ),
     "Do not save the session": (
         "不儲存這個工作階段",
-        "不保存这个会话",
+        "不保存这个聊天",
         "セッションを保存しない",
         "세션을 저장하지 않음",
         "Die Sitzung nicht speichern",
@@ -94,7 +94,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Run the creature on this input and exit once its background jobs have reported back. The reply is printed to stdout, logs and notes to stderr. Exit code: 0 done, 1 the run failed, 124 timed out, 130 interrupted. When the model's service does not answer the run fails; to have it wait instead: kt config provider outage NAME on.": (
         "把這段話交給生物，等它和背景工作都做完就結束。回答在標準輸出，日誌和提示在標準錯誤。結束碼：0 完成、1 失敗、124 逾時、130 被中斷。模型的服務沒有回應時會失敗；要改成等待：kt config provider outage NAME on。",
-        "把这段话交给生物，等它和后台任务都做完就结束。回答在标准输出，日志和提示在标准错误。退出码：0 完成、1 失败、124 超时、130 被中断。模型的服务没有回应时会失败；要改成等待：kt config provider outage NAME on。",
+        "把这段话交给生物，等它和后台任务都做完就结束。回答在标准输出，日志和提示在标准错误。退出码：0 完成、1 失败、124 超时、130 被中断。模型的服务没有响应时会失败；要改成等待：kt config provider outage NAME on。",
         "この入力をクリーチャーに渡し、バックグラウンドのジョブまで終わったら終了します。回答は標準出力、ログと注記は標準エラーに出ます。終了コード：0 完了、1 失敗、124 時間切れ、130 中断。モデルのサービスが応答しないと失敗します。待たせるには：kt config provider outage NAME on",
         "이 입력을 크리처에게 주고 백그라운드 작업까지 끝나면 종료합니다. 답은 표준 출력, 로그와 안내는 표준 오류로 나옵니다. 종료 코드: 0 완료, 1 실패, 124 시간 초과, 130 중단. 모델 서비스가 응답하지 않으면 실패합니다. 기다리게 하려면: kt config provider outage NAME on",
         "Der Kreatur diese Eingabe geben und enden, sobald auch ihre Hintergrundaufgaben fertig sind. Die Antwort steht in stdout, Protokoll und Hinweise in stderr. Exit-Code: 0 fertig, 1 fehlgeschlagen, 124 Zeit abgelaufen, 130 unterbrochen. Antwortet der Dienst des Modells nicht, schlägt der Lauf fehl; damit er wartet: kt config provider outage NAME on",
@@ -108,7 +108,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Print the answer of the task as JSON: with its exit code, error, session, model, questions, tools, tokens and seconds.": (
         "把任務的回答印成 JSON，附上結束碼、錯誤、工作階段、模型、問題、工具、token 和秒數。",
-        "把任务的回答打印成 JSON，附上退出码、错误、会话、模型、问题、工具、token 和秒数。",
+        "把任务的回答打印成 JSON，附上退出码、错误、聊天、模型、问题、工具、Token 和秒数。",
         "タスクの答えを JSON で出力します。終了コード、エラー、セッション、モデル、質問、ツール、トークン、秒数も含みます。",
         "작업의 답을 JSON으로 출력합니다. 종료 코드, 오류, 세션, 모델, 질문, 도구, 토큰, 초도 담깁니다.",
         "Die Antwort der Aufgabe als JSON ausgeben: mit Exit-Code, Fehler, Sitzung, Modell, Fragen, Werkzeugen, Tokens und Sekunden.",
@@ -136,21 +136,21 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Start one more creature in the same session, like the first one. May be repeated.": (
         "在同一個工作階段再啟動一隻生物，寫法和第一隻相同。可以重複使用。",
-        "在同一个会话再启动一只生物，写法和第一只相同。可以重复使用。",
+        "在同一个聊天里再启动一只生物，写法和第一只相同。可以重复使用。",
         "同じセッションにクリーチャーをもう 1 体、最初のものと同じように加えます。繰り返し指定できます。",
         "같은 세션에 크리처를 하나 더, 첫 번째와 똑같이 시작합니다. 반복할 수 있습니다.",
         "In derselben Sitzung eine weitere Kreatur starten, wie die erste. Mehrfach möglich.",
     ),
     "Make a channel in which all creatures of the session read and write. May be repeated.": (
         "建立一個頻道，工作階段裡所有生物都能讀寫。可以重複使用。",
-        "建立一个频道，会话里所有生物都能读写。可以重复使用。",
+        "建立一个频道，聊天里所有生物都能读写。可以重复使用。",
         "セッションのすべてのクリーチャーが読み書きするチャンネルを作ります。繰り返し指定できます。",
         "세션의 모든 크리처가 읽고 쓰는 채널을 만듭니다. 반복할 수 있습니다.",
         "Einen Kanal anlegen, in dem alle Kreaturen der Sitzung lesen und schreiben. Mehrfach möglich.",
     ),
     "Title, name or path of the session; without it the recent ones are listed": (
         "工作階段的標題、名稱或路徑；不寫就列出最近的",
-        "会话的标题、名称或路径；不写就列出最近的",
+        "聊天的标题、名称或路径；不写就列出最近的",
         "セッションのタイトル、名前、またはパス。省略すると最近のものを一覧表示",
         "세션의 제목, 이름 또는 경로. 생략하면 최근 세션을 보여 줌",
         "Titel, Name oder Pfad der Sitzung; ohne Angabe kommt die Liste der letzten",
@@ -171,21 +171,21 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Also use what only the file of a session from elsewhere names: programs, code, addresses and folders; from then on it is used": (
         "也使用只有外來工作階段的檔案提到的東西：程式、程式碼、位址和資料夾；之後都會使用",
-        "也使用只有外来会话的文件提到的东西：程序、代码、地址和文件夹；之后都会使用",
+        "只有外来聊天的文件提到的东西也一起使用：程序、代码、地址和文件夹；之后都会使用",
         "ほかから来たセッションのファイルだけが挙げているもの（プログラム、コード、アドレス、フォルダー）も使います。その後も使い続けます",
         "다른 곳에서 온 세션의 파일에만 적힌 프로그램, 코드, 주소, 폴더도 사용합니다. 이후에도 계속 사용합니다",
         "Auch verwenden, was nur die Datei einer Sitzung von woanders nennt: Programme, Code, Adressen und Ordner; ab dann wird es verwendet",
     ),
     "Go on on this computer with a session that another machine has (default: it goes on there, through the running KT)": (
         "在這台電腦上繼續另一台機器上的工作階段（預設：透過執行中的 KT 在那台機器上繼續）",
-        "在这台电脑上继续另一台机器上的会话（默认：通过运行中的 KT 在那台机器上继续）",
+        "在这台电脑上接着做另一台机器上的聊天（默认：通过运行中的 KT 在那台机器上继续）",
         "別のマシンにあるセッションをこのコンピューターで続けます（既定：動いている KT を通してそのマシンで続けます）",
         "다른 컴퓨터에 있는 세션을 이 컴퓨터에서 이어 갑니다(기본값: 실행 중인 KT를 통해 그 컴퓨터에서 이어 감)",
         "Eine Sitzung, die auf einer anderen Maschine liegt, auf diesem Computer fortsetzen (Standard: sie geht dort weiter, über das laufende KT)",
     ),
     "Resume the most recent session": (
         "繼續最近的工作階段",
-        "继续最近的会话",
+        "继续最近的聊天",
         "いちばん新しいセッションを再開",
         "가장 최근 세션 재개",
         "Die letzte Sitzung fortsetzen",
@@ -199,7 +199,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Name or id of the running session; without it you choose": (
         "執行中工作階段的名稱或 ID；不寫就讓你選",
-        "运行中会话的名称或 ID；不写就让你选",
+        "运行中聊天的名称或 ID；不写就让你选",
         "動いているセッションの名前か ID。省略すると選べます",
         "실행 중인 세션의 이름이나 ID. 생략하면 고릅니다",
         "Name oder Kennung der laufenden Sitzung; ohne Angabe wählst du",
@@ -214,7 +214,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "Address of a KT server whose sessions are shown too; with --daemon the one that "
     "runs the session": (
         "另一個 KT 伺服器的位址，它的工作階段也會列出來；加上 --daemon 時，工作階段在那裡執行",
-        "另一个 KT 服务器的地址，它的会话也会列出来；加上 --daemon 时，会话在那里运行",
+        "另一个 KT 服务器的地址，它的聊天也会列出来；加上 --daemon 时，聊天在那里运行",
         "一覧にセッションを加える KT サーバーのアドレス。--daemon と一緒なら、セッションを動かすサーバー",
         "세션을 함께 보여 줄 KT 서버의 주소. --daemon과 함께 쓰면 세션을 실행할 서버",
         "Adresse eines KT-Servers, dessen Sitzungen auch gezeigt werden; mit --daemon "

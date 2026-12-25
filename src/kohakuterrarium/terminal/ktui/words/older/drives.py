@@ -3,21 +3,21 @@
 WORDS: dict[str, tuple[str, ...]] = {
     "The drives and their settings": (
         "驅力和它們的設定",
-        "驱力和它们的设置",
+        "Drive 和它们的设置",
         "ドライブとその設定",
         "드라이브와 그 설정",
         "Die Drives und ihre Einstellungen",
     ),
     "Choose a drive.": (
         "選一個驅力。",
-        "选一个驱力。",
+        "选一个 Drive。",
         "ドライブを選んでください。",
         "드라이브를 고르세요.",
         "Wähle einen Drive.",
     ),
     "There is no other creature in this graph.": (
         "這個關係圖裡沒有別的生物。",
-        "这个关系图里没有别的生物。",
+        "这个团队里没有别的生物。",
         "このグラフにほかのクリーチャーはいません。",
         "이 그래프에는 다른 크리처가 없습니다.",
         "In diesem Graphen gibt es keine andere Kreatur.",
@@ -101,14 +101,14 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "There are as many drives as allowed ({error}); pause or cancel one first.": (
         "驅力已達上限（{error}）；請先暫停或取消一個。",
-        "驱力已达上限（{error}）；请先暂停或取消一个。",
+        "Drive 已达上限（{error}）；请先暂停或取消一个。",
         "ドライブが上限に達しています（{error}）。先に 1 つ一時停止するか取り消してください。",
         "드라이브가 한도에 이르렀습니다({error}). 먼저 하나를 일시 중지하거나 취소하세요.",
         "Es gibt so viele Drives wie erlaubt ({error}); pausiere oder beende erst einen.",
     ),
     "{action}: not possible for this drive now": (
         "{action}：這個驅力現在做不到",
-        "{action}：这个驱力现在做不到",
+        "{action}：这个 Drive 现在做不到",
         "{action}: このドライブでは今できません",
         "{action}: 이 드라이브에서는 지금 할 수 없습니다",
         "{action}: bei diesem Drive jetzt nicht möglich",
@@ -122,7 +122,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "whole graph": (
         "整個關係圖",
-        "整个关系图",
+        "整个团队",
         "グラフ全体",
         "그래프 전체",
         "ganzer Graph",
@@ -164,7 +164,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Kinds of drives": (
         "驅力的種類",
-        "驱力的种类",
+        "Drive 种类",
         "ドライブの種類",
         "드라이브의 종류",
         "Arten von Drives",
@@ -278,14 +278,14 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "waiting turns per graph, at most": (
         "每個關係圖等待中的輪次，最多",
-        "每个关系图等待中的轮次，最多",
+        "每个团队等待中的轮次，最多",
         "グラフごとの待機ターン、最大",
         "그래프당 대기 턴, 최대",
         "wartende Runden je Graph, höchstens",
     ),
     "turns in a row for a drive, at most": (
         "一個驅力連續的輪次，最多",
-        "一个驱力连续的轮次，最多",
+        "一个 Drive 连续的轮次，最多",
         "ドライブの連続ターン、最大",
         "드라이브의 연속 턴, 최대",
         "Runden eines Drive am Stück, höchstens",
@@ -320,7 +320,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "persistent": (
         "隨工作階段保存",
-        "随会话保存",
+        "随聊天保存",
         "セッションと一緒に保存",
         "세션과 함께 저장",
         "mit der Sitzung gespeichert",

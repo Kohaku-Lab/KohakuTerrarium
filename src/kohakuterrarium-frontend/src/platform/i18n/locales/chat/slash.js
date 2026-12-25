@@ -21,7 +21,7 @@ export default {
     "chat.slash.opens": "在应用中打开",
     "chat.slash.group.used": "最常用",
     "chat.slash.group.talk": "对话",
-    "chat.slash.group.session": "会话",
+    "chat.slash.group.session": "聊天",
     "chat.slash.group.setup": "设置",
     "chat.slash.group.more": "来自扩展",
   },

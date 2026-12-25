@@ -126,7 +126,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "the token is kept in {path}": (
         "權杖存在 {path}",
-        "令牌保存在 {path}",
+        "Token 保存在 {path}",
         "トークンの保存先: {path}",
         "토큰이 저장된 곳: {path}",
         "das Token liegt in {path}",
@@ -148,7 +148,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "The creatures answer again.": (
         "生物又有回應了。",
-        "生物又有回应了。",
+        "生物又有响应了。",
         "クリーチャーが再び応答しています。",
         "크리처가 다시 응답합니다.",
         "Die Kreaturen antworten wieder.",
@@ -162,7 +162,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "KT saves the sessions and ends…": (
         "KT 正在儲存工作階段，然後結束…",
-        "KT 正在保存会话，然后结束…",
+        "KT 正在保存聊天记录，然后结束…",
         "KT はセッションを保存して終了します…",
         "KT가 세션을 저장하고 끝냅니다…",
         "KT speichert die Sitzungen und endet…",

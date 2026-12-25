@@ -18,7 +18,7 @@ export default {
     "settings.logs.title": "日志文件",
     "settings.logs.keep": "几天后删除",
     "settings.logs.hint":
-      "KohakuTerrarium 会删除自己的旧日志文件，从最后一行算起。不会动到会话。0 表示全部保留。",
+      "KohakuTerrarium 会删除自己的旧日志文件，从文件最后一行算起。不会动聊天记录。0 表示全部保留。",
     "settings.logs.all": "所有日志文件都会保留",
   },
   ja: {
