@@ -194,7 +194,7 @@ kt ui @kt-biome/terrariums/swe_team
 - 自动收听团队里的所有频道。
 - 接收 `report_to_root` 频道，其他每只生物都接好了能在里面发言。
 - 和每只特权生物一样，能在团队的任何频道发言，不用写 `can_send`。
-- 能对整个团队使用[组工具](../concepts/glossary.md#group-tools--组工具)。其他成员有同样的工具，只能用在自己那支队伍上。
+- 能对整个团队使用[团队工具](../concepts/glossary.md#group-tools--组工具)。其他成员有同样的工具，只能用在自己那支队伍上。
 - 提示词里会自动多一段生成的团队现状：现在有哪些生物和频道、谁收听谁发言、输出转发给了谁；团队结构一变就更新。
 - 在 TUI/CLI 模式下运行生态瓶时，面向用户的就是它。
 
@@ -237,7 +237,7 @@ async with Terrarium() as engine:
 
 接频道、群组消息、输出转发这类操作，只在调用者当前所在的逻辑团队里找目标。最好用运行时的生物 ID；显示名或配置名只有在这个团队里唯一时才接受；有歧义、已经过期、或属于别的团队的目标一律拒绝。这些操作从不顺手把不相连的团队合并起来：先用确切的两端调用 `connect()`。
 
-团队里的生物也能做同样的改动，用组工具：`group_add_node`、`group_remove_node`、`group_control_node`、`group_channel`、`group_wire`。普通生物用它们改自己那支队伍，特权生物改整个团队。团队能长多大有上限，见[特权生物](../concepts/multi-agent/privileged-node.md#团队可以长多大)。
+团队里的生物也能做同样的改动，用团队工具：`group_add_node`、`group_remove_node`、`group_control_node`、`group_channel`、`group_wire`。普通生物用它们改自己那支队伍，特权生物改整个团队。团队能长多大有上限，见[特权生物](../concepts/multi-agent/privileged-node.md#团队可以长多大)。
 
 新成员需要知道团队里某只生物已经知道的东西时，让那只生物[分化成两只](become-two.md)。
 

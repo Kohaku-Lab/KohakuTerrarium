@@ -390,7 +390,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 
 对话的元数据和可查看的目标。
 
-- 响应：`{"session_name", "meta", "summary", "preview", "targets"}`，`targets` 里有 agent 名、`"root"` 和 `"ch:<channel>"`。`summary` 是对话的摘要，`preview` 是既没名字也没摘要的对话里最先说的那句话。
+- 响应：`{"session_name", "meta", "summary", "preview", "targets"}`，`targets` 里有 Agent 名、`"root"` 和 `"ch:<channel>"`。`summary` 是对话的摘要，`preview` 是既没名字也没摘要的对话里最先说的那句话。
 
 ### `GET /api/sessions/{session_name}/history/{target}`
 
@@ -410,13 +410,13 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `q` | str | 必填 | 查询内容。 |
 | `mode` | `auto\|fts\|semantic\|hybrid` | `auto` | 搜索方式。 |
 | `k` | int | `10` | 最多返回几条。 |
-| `agent` | str | （无） | 按 agent 过滤。 |
+| `agent` | str | （无） | 按 Agent 过滤。 |
 | `type` | str，可重复 | （无） | 只要这些类型的事件：`user`、`text`、`tool_call`、`tool_result`、`trigger`、`channel`、`subagent`。其他值返回 `400`。 |
 | `tool` | str | （无） | 只要这个工具的调用和结果。 |
 
 响应：`{"session_name", "query", "mode", "k", "count", "results", "warning"?}`。`warning` 说明这次为什么只按关键词搜。每条结果是 `{content, round, block, agent, block_type, score, ts, tool_name, channel}`。
 
-副作用：还没建索引的事件会被建上索引（重复执行没有影响）；agent 在运行时用它现成的 embedder，否则按配置加载。
+副作用：还没建索引的事件会被建上索引（重复执行没有影响）；Agent 在运行时用它现成的 embedder，否则按配置加载。
 
 ### `WS /ws/sessions/{session_name}/search/build`
 
@@ -690,7 +690,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 
 ## Drive 记录
 
-[Drive 运行时](../concepts/multi-agent/drive.md)的记录。一个*对话*就是一个生态瓶里的团队，所以 `{session_id}` 是操作所针对的 graph id。操作者身份从已认证的请求里得出（单租户的调用方算 operator 控制台；L4 用户以自己的身份操作，`admin` 角色会提升团队权限），从不取自请求体。列表行会抹掉 `spec`/`evidence`；只有有权限的调用方才拿得到详情。只有目标生态瓶带着 Drive 运行时构建时，这些端点才存在。
+[Drive 运行时](../concepts/multi-agent/drive.md)的记录。一个*对话*就是一个生态瓶里的团队，所以 `{session_id}` 是操作所针对的团队 id。操作者身份从已认证的请求里得出（单租户的调用方算 operator 控制台；L4 用户以自己的身份操作，`admin` 角色会提升团队权限），从不取自请求体。列表行会抹掉 `spec`/`evidence`；只有有权限的调用方才拿得到详情。只有目标生态瓶带着 Drive 运行时构建时，这些端点才存在。
 
 | 方法 + 路径 | 用途 |
 |---|---|
@@ -1188,7 +1188,7 @@ KT 过多少天删掉[自己的日志文件](configuration.md#日志文件-logsj
 
 ### `WS /ws/files/{agent_id}`
 
-监听某个 agent 工作目录的文件变化。
+监听某个 Agent 工作目录的文件变化。
 
 服务器发送：
 
@@ -1492,7 +1492,7 @@ KT 过多少天删掉[自己的日志文件](configuration.md#日志文件-logsj
 
 ## 事件类型
 
-事件会持久化到 `SessionStore`，并通过 WebSocket 流式发送。每个事件带 `type`、`source`（来源的 agent 或生物名）和 `ts`（Unix 秒）。
+事件会持久化到 `SessionStore`，并通过 WebSocket 流式发送。每个事件带 `type`、`source`（来源的 Agent 或生物名）和 `ts`（Unix 秒）。
 
 - `text`：流式文本片段。
   - `content: str`。

@@ -1,6 +1,6 @@
 ---
 title: 多台机器怎么连在一起（Laboratory）
-summary: KohakuTerrarium 怎么跨多台机器运行：基于 WebSocket 的传输、自定义的数据包格式，以及怎么让 Studio 和 Terrarium 把远程节点当本地节点用。
+summary: KohakuTerrarium 怎么跨多台机器运行：基于 WebSocket 的传输、自定义的数据包格式，以及怎么让 Studio 和生态瓶把远程节点当本地节点用。
 tags:
   - concepts
   - laboratory
@@ -137,7 +137,7 @@ header 是 msgpack（小、schema 灵活、快）。payload 是任意字节，�
 | `HELLO` / `WELCOME` / `HEARTBEAT` | 连接的生命周期 |
 | `CONTROL` | 框架内部用（subscribe、register_creature、…） |
 
-Studio 和 Terrarium 走网络做的事，几乎都是 **APP** envelope。APP 带着命名空间（比如 `terrarium.runtime`、`studio.identity`、`terrarium.session.sync`）、type（命名空间里的动词）和一个 msgpack body。两端按命名空间注册*扩展处理器*，双方只需要在这张分发表上对得上。
+Studio 和生态瓶走网络做的事，几乎都是 **APP** envelope。APP 带着命名空间（比如 `terrarium.runtime`、`studio.identity`、`terrarium.session.sync`）、type（命名空间里的动词）和一个 msgpack body。两端按命名空间注册*扩展处理器*，双方只需要在这张分发表上对得上。
 
 请求的命名空间或 type 接收方没有，接收方会马上答复，调用方拿到 `ServiceNotAvailableError`（HTTP 502）。这个答复不会被记住：处理器哪怕下一刻才注册，下一个请求就能用上。没有 request id 的消息永远收不到答复。
 
@@ -149,13 +149,15 @@ Studio 和 Terrarium 走网络做的事，几乎都是 **APP** envelope。APP �
 
 Studio 从不知道一只生物是跑在本进程里，还是在远程机器上。`TerrariumService` Protocol（`src/kohakuterrarium/terrarium/service/service.py`）提供 `add_creature`、`list_creatures`、`chat`、`connect` 这些方法，有三个实现：
 
-- `LocalTerrariumService`：直接调用本进程里的 Terrarium。
+- `LocalTerrariumService`：直接调用本进程里的生态瓶。
 - `RemoteTerrariumService`：把参数打包成 `terrarium.runtime` 上的一个 APP 请求，发出去，再解开响应。每台连上的 worker 一个实例。
 - `MultiNodeTerrariumService`：这台电脑一个 `LocalTerrariumService`，每台 worker 一个 `RemoteTerrariumService`。针对某只生物的操作按 `creature_id → home_node` 注册表路由，全局操作分发给所有节点。
 
 在服务器上，Studio 拿到的永远是这个组合实现。原来调用 `engine.add_creature(...)` 的 Studio 方法，现在调用 `service.add_creature(..., on_node="worker-1")`。那一跳网络就看不见了。
 
-## 透明化目标 2：Terrarium 只看到一个引擎
+<a id="透明化目标-2terrarium-只看到一个引擎"></a>
+
+## 透明化目标 2：生态瓶只看到一个引擎
 
 频道和团队拓扑也共用一个命名空间。worker-1 上的生物调用 `send_channel("ch1", "hello")`，每个收听者都应该收到（包括 worker-2 上的），就像两只生物在同一个进程里一样。Lab 靠两个机制做到：
 
@@ -173,7 +175,7 @@ Studio 从不知道一只生物是跑在本进程里，还是在远程机器上�
 
 帮手要放到别处时，主机先检查整张图的规则和上限，给它占一个位置，再让那个节点启动它。帮手会带上生物文件夹、模型选择和创建者的插件规则；包则必须那边已经装好。帮手有自己的引擎图，主机把这张图和创建者的连起来，所以不用频道，两者也是一个团队。受限账号只能点名那些有文件夹对它开放的 worker。
 
-其他组工具和 Drive 工具作用于整张图。节点只知道自己那一部分，所以要问主机（`terrarium.group`）：主机收齐其他节点的部分，按单节点时的同一套规则判断，再让各节点执行自己那一份。主机只替某个节点自己运行的生物回答它。整张图都在一个节点上时，只有启动生物之前才问主机，因为别的节点上可能正有一只在启动。
+其他团队工具和 Drive 工具作用于整张图。节点只知道自己那一部分，所以要问主机（`terrarium.group`）：主机收齐其他节点的部分，按单节点时的同一套规则判断，再让各节点执行自己那一份。主机只替某个节点自己运行的生物回答它。整张图都在一个节点上时，只有启动生物之前才问主机，因为别的节点上可能正有一只在启动。
 
 `/fork` 不管在哪里输入，也会问主机（`studio.fork`）。主机手上有每一部分的副本，所以复制的是整个团队，新对话放在主机这台电脑上。全部都在主机上的对话，就地复制。
 
@@ -340,7 +342,7 @@ user -> host Studio / API Settings (target node selected)
      -> worker-side settings adapter reads/writes that worker's config home
 ```
 
-包是按节点安装的，所以*可用*的注册项每个节点不一样：设置界面必须去拉目标 worker 的目录，不能想当然用主机的。应用一项改动时，请求路由到那台 worker，worker 要么重新配置正在运行的 Terrarium，要么返回 `restart_required`。主机从不直接改 worker 的文件，也不会假装主机上装的注册代码在远端也有。
+包是按节点安装的，所以*可用*的注册项每个节点不一样：设置界面必须去拉目标 worker 的目录，不能想当然用主机的。应用一项改动时，请求路由到那台 worker，worker 要么重新配置正在运行的生态瓶，要么返回 `restart_required`。主机从不直接改 worker 的文件，也不会假装主机上装的注册代码在远端也有。
 
 Lab 设计里的两条不变量在这里照样成立：
 
@@ -359,7 +361,7 @@ Lab 设计里的两条不变量在这里照样成立：
 用户在控制台里打开一个对话，看到的是**一个**聊天、**一份**生物列表，哪怕集群横跨三台 worker。合并发生在两处：
 
 - **列表**（`studio.sessions.cluster_fold`）。已保存对话列表、活动对话列表、运行时图快照，都把同一集群的成员并到主 sid 下（成员 sid 里字典序最小的那个是主 sid），某个成员的 worker 离线时也一样。前端永远不会把一个集群看成 N 个对话。
-- **操作**（聊天 WebSocket、频道、记忆、组工具）。针对某只生物的定位走 `_home` 注册表，所以就算调用方用名字指生物，`chat` 和 `inject_input` 也能找对 worker。
+- **操作**（聊天 WebSocket、频道、记忆、团队工具）。针对某只生物的定位走 `_home` 注册表，所以就算调用方用名字指生物，`chat` 和 `inject_input` 也能找对 worker。
 
 ## 术语速查
 

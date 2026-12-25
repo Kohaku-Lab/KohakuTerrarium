@@ -63,7 +63,7 @@ Python 门面是 `kohakuterrarium.Studio`。HTTP API、网页界面、`kt` 命�
 
 当用户或 UI 在管理一个团队时，Studio 把它叫作**对话**（session）。对话句柄带着：
 
-- `session_id`：就是 graph id；`name`：列表里显示的名字；
+- `session_id`：就是团队 id；`name`：列表里显示的名字；
 - `has_root`：有没有哪只生物是团队的 root；
 - 给 UI 标签页和单只生物操作用的生物摘要；
 - Studio 关心的元数据，比如配置路径、工作目录和创建时间。
@@ -127,13 +127,13 @@ async with Studio() as studio:
     print(session.session_id)
 ```
 
-也可以运行网页界面，它在同一套 Studio / Terrarium 概念之上挂载 FastAPI 路由和 WebSocket 端点：
+也可以运行网页界面，它在同一套 Studio / 生态瓶概念之上挂载 FastAPI 路由和 WebSocket 端点：
 
 ```bash
 kt web
 ```
 
-两条路是同一个道理：Studio 管理对话，Terrarium 运行生物。
+两条路是同一个道理：Studio 管理对话，生态瓶运行生物。
 
 ## 该用哪一层
 

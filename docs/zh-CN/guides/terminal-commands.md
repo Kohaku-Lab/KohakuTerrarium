@@ -128,7 +128,7 @@ kt ui --daemon @kt-biome/creatures/general
 kt attach --url https://kt.example.org
 ```
 
-打开另一台电脑上某个 KT 里的对话。那个 KT 要求 host token 或账号时，ktui 会向你要，并把登录信息和你的 API 密钥一起存在本机。要清掉它：在 ktui 里用 `/logout`，或运行 `kt attach --forget --url https://kt.example.org`。服务器不再认这份登录信息时，ktui 会删掉它、告诉你，然后重新问。
+打开另一台电脑上某个 KT 里的对话。那个 KT 要求主机 Token 或账号时，ktui 会向你要，并把登录信息和你的 API 密钥一起存在本机。要清掉它：在 ktui 里用 `/logout`，或运行 `kt attach --forget --url https://kt.example.org`。服务器不再认这份登录信息时，ktui 会删掉它、告诉你，然后重新问。
 
 生物是在服务器那台电脑上干活的，所以 `@` 补全的是那边的文件，`!` 命令也在那边、在生物的工作目录里执行，命令那一行会写明是哪台电脑。没有执行命令权限的账号会收到提示。`/attach`、粘贴的路径和 `alt+v` 取的则是你面前这台电脑上的文件，ktui 会随消息一起传过去。
 

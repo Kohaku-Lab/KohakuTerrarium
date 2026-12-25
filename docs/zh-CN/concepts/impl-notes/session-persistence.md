@@ -157,7 +157,7 @@ SQLite 提交时会把动过的页整页写出，所以写多少，取决于提�
 
 三条互相独立的路径让条目跟磁盘上的文件同步，单靠哪一条都不是必需的：
 
-1. **推送钩子**（`studio/persistence/session_index/hooks.py`）。API 服务器自己持有某个 `SessionStore` 时，`SessionIndexHook` 订阅它的事件流，按防抖节奏（每 20 个事件或 5 秒，先到先算）重新写入条目。写事件和更新索引的是同一个存储实例，所以没有滞后。
+1. **推送 hook**（`studio/persistence/session_index/hooks.py`）。API 服务器自己持有某个 `SessionStore` 时，`SessionIndexHook` 订阅它的事件流，按防抖节奏（每 20 个事件或 5 秒，先到先算）重新写入条目。写事件和更新索引的是同一个存储实例，所以没有滞后。
 
 2. **拉取对账**（`studio/persistence/session_index/reconcile.py`）。遍历记录目录，给每个文件取指纹，只打开 `(mtime, size)` 和已存条目不同（或还没有条目）的文件，重读它们的 meta 和预览。删掉的文件从索引里去掉。API 的 `?refresh=true` 走的就是这条兜底路径。`?full_rescan=true` 强制重读所有文件；手工改过磁盘上的 `.kohakutr` 后用它。
 

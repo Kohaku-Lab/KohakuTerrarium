@@ -143,7 +143,7 @@ terrarium:
 - **分工明确的专家团队。** 两只 `swe` 生物通过 `tasks` / `review` / `feedback` 这套频道拓扑协作，reviewer 角色靠提示词指定。
 - **面向用户的特权生物。** 见[特权生物](privileged-node.md)。用户只和一个 Agent 说话，由它来编排整个团队。
 - **用输出转发做确定性的流水线边。** 在生物配置里声明：它一轮结束的输出自动流向下一阶段，不指望 LLM 记得调用 `send_channel`。
-- **热插拔专家。** 对话进行中直接加新生物，不用重启，现有频道会接上它。可以在 `Terrarium` 上用代码调用，图里的生物也可以通过[组工具](../glossary.md#group-tools--组工具)（`group_add_node`、`group_channel`、`group_wire`、…）来做。
+- **热插拔专家。** 对话进行中直接加新生物，不用重启，现有频道会接上它。可以在 `Terrarium` 上用代码调用，图里的生物也可以通过[团队工具](../glossary.md#group-tools--组工具)（`group_add_node`、`group_channel`、`group_wire`、…）来做。
 - **不打扰地旁观。** 用 `EventFilter` 订阅引擎事件流；频道消息和拓扑、生命周期、工具事件一起流过来，不会和任何消费者抢。
 
 ## 输出转发和频道一起用
@@ -171,8 +171,8 @@ terrarium:
 ## 另见
 
 - [多只生物](README.md)：纵向和横向。
-- [特权生物](privileged-node.md)：每张图里带组工具的那只生物；配方里的 `root:` 关键字把一只生物提升为特权生物。
-- [动态图](dynamic-graph.md)：自动合并/拆分，以及图内的组工具接口。
+- [特权生物](privileged-node.md)：每张图里带团队工具的那只生物；配方里的 `root:` 关键字把一只生物提升为特权生物。
+- [动态图](dynamic-graph.md)：自动合并/拆分，以及图内的团队工具接口。
 - [团队与对话记录](../impl-notes/graph-and-sessions.md)：合并/拆分记账是怎么实现的。
 - [频道](../modules/channel.md)：组成生态瓶的基本件。
 - [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)：生态瓶往哪里走。

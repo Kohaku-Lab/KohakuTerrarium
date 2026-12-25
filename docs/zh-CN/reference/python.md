@@ -1,6 +1,6 @@
 ---
 title: Python API
-summary: kohakuterrarium 公开的 Python 接口：错误类型、Agent、轮次结果、Terrarium 引擎、Creature、对话记录、包、browser、compose、validate 和 testing。
+summary: kohakuterrarium 公开的 Python 接口：错误类型、Agent、轮次结果、生态瓶引擎、Creature、对话记录、包、browser、compose、validate 和 testing。
 tags:
   - reference
   - python
@@ -256,7 +256,9 @@ async with await kt.Agent.build("@kt-biome/creatures/general", io="headless") as
 
 ---
 
-## Terrarium 引擎
+<a id="terrarium-引擎"></a>
+
+## 生态瓶引擎
 
 模块：`kohakuterrarium.terrarium.engine.engine`（以 `kohakuterrarium.Terrarium` 重导出）。多 Agent 运行时引擎。进程里运行的所有生物都由它托管；单独一个 Agent 就是只有一只生物的团队（代码里叫 graph）。
 
@@ -297,7 +299,7 @@ async with await kt.Agent.build("@kt-biome/creatures/general", io="headless") as
 - `await engine.update_channel(graph, name, *, description=None, closed=None) -> ChannelInfo`：`None` 表示该字段不变。关闭的频道，只有创建者那一方和特权生物能往里加成员。
 - `await engine.rename_channel(graph, old, new) -> str`
 - `await engine.remove_channel(graph, name) -> TopologyDelta`：可能触发自动拆分。
-- `await engine.connect(sender, receiver, *, channel=None) -> ConnectionResult`：跨团队连接会自动合并（环境取并集，session store 合并）。
+- `await engine.connect(sender, receiver, *, channel=None) -> ConnectionResult`：跨团队连接会自动合并（环境取并集，对话记录合并）。
 - `await engine.disconnect(sender, receiver, *, channel=None) -> DisconnectionResult`：接收方不再收听；没有别人收听这个频道时，发送方也离开它。可能触发自动拆分（两边各拿一份 store 副本）。
 - `engine.environment(graph) -> Environment`：团队实时环境的公开句柄（团队不存在时抛 `KeyError`）。
 - `engine.channel(graph, name)`：实时广播频道的句柄（或 `None`）：用 `await ch.send(ChannelMessage(...))` 给团队投入第一条消息，用 `ch.history` 观察往来内容。
