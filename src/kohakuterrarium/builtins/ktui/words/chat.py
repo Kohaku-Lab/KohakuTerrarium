@@ -1248,6 +1248,20 @@ WORDS = {
         "사용자가 중지했습니다.",
         "Von dir angehalten.",
     ),
+    "{name} said no to {tool}.": (
+        "{name} 沒有允許 {tool}。",
+        "{name} 没有允许 {tool}。",
+        "{name} が {tool} を許可しませんでした。",
+        "{name}님이 {tool}을(를) 허용하지 않았습니다.",
+        "{name} hat {tool} abgelehnt.",
+    ),
+    "Stopped by {name}.": (
+        "由 {name} 停止。",
+        "由 {name} 停止。",
+        "{name} が停止しました。",
+        "{name}님이 중지했습니다.",
+        "Von {name} angehalten.",
+    ),
     "Always allow {tool} in this session": (
         "這個工作階段都允許 {tool}",
         "这个会话都允许 {tool}",

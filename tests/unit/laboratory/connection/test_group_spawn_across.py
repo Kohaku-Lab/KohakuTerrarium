@@ -5,6 +5,7 @@ import json
 import threading
 from contextlib import asynccontextmanager
 from dataclasses import replace
+from functools import partial
 from pathlib import Path
 
 import pytest
@@ -19,6 +20,7 @@ from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.creature import model_names
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.graph.manifest import capture_manifest
+from kohakuterrarium.terrarium.graph.ownership import kin_elsewhere
 from kohakuterrarium.terrarium.multi_node.absent import expect_back
 from kohakuterrarium.terrarium.multi_node.group.joined import joined_context
 from kohakuterrarium.terrarium.multi_node.record import awaited_graphs
@@ -161,6 +163,37 @@ async def test_a_child_on_another_machine_is_part_of_the_team(scout):
         [drawn] = (await service.runtime_graph_snapshot())["graphs"]
         parents = {one["name"]: one["parent_creature_id"] for one in drawn["creatures"]}
         assert parents == {"lead": None, "scout": lead.creature_id}
+
+
+async def test_a_creator_hears_of_a_silent_end_over_machines(scout, monkeypatch):
+    """Fault: it heard nothing, or of an end while a machine still worked on the task."""
+    go_on = asyncio.Event()
+    answers = {"child": ["TOO EARLY", "ALL DONE"], "below": ["BELOW"]}
+
+    def speaks(creature, name):
+        async def chat(messages, **kwargs):
+            if name == "below":
+                await go_on.wait()
+            yield answers[name].pop(0)
+
+        monkeypatch.setattr(creature.agent.llm, "chat", chat)
+
+    async with lead_on_w1() as (_service, engines, lead):
+        child = await child_of(engines, lead, "w2", scout, name="child")
+        below = await child_of(engines, child, "w1", scout, name="below")
+        speaks(child, "child")
+        speaks(below, "below")
+        kin = partial(kin_elsewhere, engines["w2"], child.creature_id)
+        await wait_until(lambda: kin().get("has_team") and kin().get("creator"))
+        await use(child, GroupSendTool(), to="below", message="look below")
+        await wait_until(lambda: below.status == "busy")
+        await use(lead, GroupSendTool(), to="child", message="find the logs")
+        await wait_until(lambda: len(answers["child"]) == 1 and child.status == "idle")
+        go_on.set()
+        await wait_until(lambda: "ALL DONE" in read_by(lead), timeout=15)
+        assert "BELOW" in read_by(child)
+        assert read_by(lead).count("ended its first task") == 1
+        assert "TOO EARLY" not in read_by(lead)
 
 
 async def test_a_child_joins_channels_and_hears_the_team(scout):

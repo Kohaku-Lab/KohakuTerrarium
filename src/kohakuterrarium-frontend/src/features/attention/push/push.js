@@ -25,6 +25,7 @@ export const push = reactive({
   on: false,
   ended: true,
   told: true,
+  given: true,
   busy: false,
   failed: "",
   devices: [],
@@ -45,7 +46,13 @@ export function whyNoPush() {
   return Notification.permission === "denied" ? "denied" : ""
 }
 
-const HOLDERS = { target: "{target}", summary: "{summary}", tool: "{tool}", n: "{n}" }
+const HOLDERS = {
+  target: "{target}",
+  summary: "{summary}",
+  tool: "{tool}",
+  n: "{n}",
+  name: "{name}",
+}
 /** Where `public/notices-sw.js` finds it. */
 const RENEWAL = "/kt-push-renewal"
 
@@ -61,6 +68,8 @@ const WORDS = {
   stoppedBody: "attention.push.stoppedBody",
   toldBody: "attention.push.toldBody",
   toldMore: "attention.push.toldMore",
+  givenSession: "give.got.session",
+  givenPearl: "give.got.pearl",
   answered: "attention.push.answered",
   testTitle: "attention.push.testTitle",
   testBody: "attention.push.testBody",
@@ -108,12 +117,13 @@ export const thisDevice = () => push.devices.find((one) => one.id === keptPush()
 async function register(key, was = keptPush()?.id || "") {
   const { state } = useAttentionPrefs()
   const { endpoint, keys } = (await subscribed(key)).toJSON()
-  const { ended, told } = push
-  const wants = { waiting: state.notifyWaiting, ended, told, preview: state.notificationPreview }
-  const given = { key, words: await words(), ...wants }
-  const device = await pushAPI.put({ endpoint, keys, ...given, was })
-  keepPush({ id: device.id, ended, told, works: !device.trouble })
-  await keepForWorker({ ...given, was: device.id })
+  const { ended, told, given } = push
+  const chosen = { ended, told, given }
+  const wants = { waiting: state.notifyWaiting, ...chosen, preview: state.notificationPreview }
+  const body = { key, words: await words(), ...wants }
+  const device = await pushAPI.put({ endpoint, keys, ...body, was })
+  keepPush({ id: device.id, ...chosen, works: !device.trouble })
+  await keepForWorker({ ...body, was: device.id })
 }
 
 /** Leave the worker what it renews a subscription with that the browser changes while KT is closed. */
@@ -131,8 +141,8 @@ async function newestId(kept) {
 }
 
 function takeWishes() {
-  push.ended = keptPush()?.ended ?? push.ended
-  push.told = keptPush()?.told ?? push.told
+  const kept = keptPush()
+  for (const what of ["ended", "told", "given"]) push[what] = kept?.[what] ?? push[what]
 }
 
 /** What the server knows of the devices of this account. */
@@ -182,7 +192,7 @@ async function leave() {
 
 export const switchPushOff = () => working(leave)
 
-/** Whether it tells of `what`: `ended` for a turn the user asked for, `told` for a result of a Gems. */
+/** Whether it tells of `what`: `ended` for a turn the user asked for, `told` for a result of a Gems, `given` for a copy that somebody gave. */
 export async function choose(what, on) {
   push[what] = on
   await working(async () => register((await pushAPI.read()).key))

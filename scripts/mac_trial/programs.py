@@ -269,6 +269,9 @@ class Trial:
 
     async def hears(self):
         """What a program of the creature plays, and not what one of the user plays."""
+        command = ["/usr/sbin/system_profiler", "SPAudioDataType"]
+        devices = subprocess.run(command, capture_output=True, text=True).stdout
+        (self.report.folder / "sound-devices.txt").write_text(devices, encoding="utf-8")
         for name, tone in (("creature", 440), ("user", 1000)):
             _write_tone(self.folder / f"{name}.wav", tone)
         users = subprocess.Popen(["/usr/bin/afplay", self.folder / "user.wav"])
@@ -276,22 +279,28 @@ class Trial:
             code = f"afplay {self.folder / 'creature.wav'} >/dev/null 2>&1 &"
             await self.do("run", code=code)
             await asyncio.sleep(1)
-            live = await self.screen.hear()
-            pieces = [await live.next() for _ in range(5)]
-            await live.close()
-            recording = await self.screen.listen(2)
-            while left := await recording.left():
-                await asyncio.sleep(left)
-            heard = await recording.end()
+            pieces, heard = await asyncio.wait_for(self._hear(), 120)
+        except Exception as exc:
+            raise AssertionError(f"{type(exc).__name__}: {exc}\n{devices}") from exc
         finally:
             users.kill()
         (self.report.folder / "heard.wav").write_bytes(heard.wav)
         with wave.open(io.BytesIO(heard.wav)) as file:
             sound = array("h", file.readframes(file.getnframes()))[::2]
         loud = {tone: _loudness(sound, tone) for tone in (440, 1000)}
-        assert loud[440] > 1000 and loud[440] > 20 * loud[1000], loud
-        assert any(map(any, pieces)), "nothing was heard live"
-        return {"seconds": heard.seconds, "loudness": loud}
+        assert loud[440] > 1000 and loud[440] > 20 * loud[1000], (loud, devices)
+        assert any(map(any, pieces)), ("nothing was heard live", devices)
+        return {"seconds": heard.seconds, "loudness": loud, "devices": devices}
+
+    async def _hear(self):
+        """Some live pieces, and then a recording of two seconds."""
+        live = await self.screen.hear()
+        pieces = [await live.next() for _ in range(5)]
+        await live.close()
+        recording = await self.screen.listen(2)
+        while left := await recording.left():
+            await asyncio.sleep(left)
+        return pieces, await recording.end()
 
     async def small_window(self):
         code = f"exec {sys.executable} {HERE / 'small_window.py'} {self.log} &\nsleep 6"
@@ -541,13 +550,14 @@ class Trial:
                 self.scrolls,
                 self.reads,
             ),
-            *(self.hears, self.pinyin_in_a_native_field, self.back_to_plain),
+            *(self.pinyin_in_a_native_field, self.back_to_plain),
             *(self.menu_under_the_pointer, self.live, self.dialog),
             *(self.opens_from_a_dialog, self.saves_a_new_document),
             *(self.small_window, self.tk_is_told_apart, self.website),
             *(self.mouse_in_a_page, self.pinyin_in_a_page, self.back_to_plain),
             *(self.users_window, self.waits_for_the_user),
-            *(self.quits_nothing_of_the_user, self.calculator, self.ktui, self.ends),
+            *(self.quits_nothing_of_the_user, self.calculator),
+            *(self.hears, self.ktui, self.ends),
         ):
             await self.check(does.__name__.replace("_", " "), does)
         self.report.facts["events"] = self.events()

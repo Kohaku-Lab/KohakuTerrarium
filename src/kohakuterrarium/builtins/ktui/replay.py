@@ -142,6 +142,11 @@ _GOES_ON = {
 _DRAW_SECONDS = 0.02
 
 
+def _user_of(event: dict) -> list[str]:
+    """The name of the person who was the user of ``event``, if that is not the reader."""
+    return [name] if (name := event.get(WRITTEN_BY)) else []
+
+
 def _is_line(widget: dict) -> bool:
     spec = widget.get("spec")
     drawn = widget.get("renderer") == RENDERER and isinstance(spec, dict)
@@ -207,8 +212,9 @@ class _Replay:
                 if content:
                     turn = turn if isinstance(turn, int) else None
                     pending_id = data.get("pending_id")
-                    by = [name] if (name := data.get(WRITTEN_BY)) else []
-                    view.render("user_message", content, pending_id, turn, *by)
+                    view.render(
+                        "user_message", content, pending_id, turn, *_user_of(data)
+                    )
                 for url, name in images_of(data.get("content")):
                     view.render("image", url, name)
             case "text" | "text_chunk":
@@ -245,7 +251,7 @@ class _Replay:
                 )
                 view.render("tool_start", call_id, name, detail, False)
                 ended = (name, output, ending.error, 0.0, args, ending.state)
-                view.render("tool_end", call_id, *ended)
+                view.render("tool_end", call_id, *ended, *_user_of(data))
                 for media, url, label in media_of(parts):
                     if media == "image":
                         view.render("image", url, label)
@@ -275,6 +281,7 @@ class _Replay:
                     str(data.get("output", "") or ""),
                     error,
                     child_stats(data),
+                    *_user_of(data),
                 )
             case "token_usage":
                 usage.add(data)
