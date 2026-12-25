@@ -13,7 +13,7 @@
  * All times are ms on one clock that the caller reads.
  */
 
-import { MOVES, breathAt, breathGoesOn } from "./moves"
+import { MOVES, breathAt, breathGoesOn } from "./moves.js"
 
 const SECOND = 1000
 const STRONG_AGAIN = [20 * SECOND, 40 * SECOND]
