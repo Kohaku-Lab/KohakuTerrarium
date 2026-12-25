@@ -342,7 +342,7 @@ onBeforeUnmount(() => {
 
 @supports (max-width: 65cqw) {
   .md-content img {
-    max-width: 65cqw;
+    max-width: min(100%, 65cqw);
     max-height: 50cqh;
   }
 }

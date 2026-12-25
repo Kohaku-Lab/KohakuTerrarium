@@ -363,7 +363,7 @@ Slash 指令位於 `src/kohakuterrarium/builtins/user_commands/`，作用於你�
 | `/branch [<turn> <branch_id>\|latest]` | `/br` | 列出一輪的分支或選擇其中一個。新訊息與恢復的工作階段都從所選的分支繼續。 |
 | `/fork [event_id] [--name name]` | | 把工作階段複製成新的 `.kohakutr` 檔案，目前這個不變。 |
 | `/btw <question>` | | 帶著對話的上下文問一個旁支問題。問題與回答都不會進入對話。 |
-| `/btw --continue\|--open\|--stop <job_id>` | | 繼續一個旁支問題（`--continue <job_id> <question>`）、再次顯示，或停止它。 |
+| `/btw --continue\|--more\|--open\|--stop <job_id>` | | 繼續一個旁支問題（`--continue <job_id> <question>`）、被費用上限停下後放寬上限並接著回答（`--more`）、再次顯示，或停止它。 |
 | `/memory [name]` | `/scratchpad`, `/pad` | 顯示或修改記憶：`set <name> <text>`、`share <name>`、`keep <name>`、`here <name>`（保留或團隊的筆記改為只留在這個工作階段）、`delete <name>`、`before <name>`（以前寫的內容）、`back <name> [number]`（重新存入以前的內容或已刪除的筆記）、`clear`、`from <project>`（資料夾改名前的筆記）。 |
 | `/plugin [list\|enable\|disable\|toggle] [name]` | `/plugins` | 列出或切換外掛。 |
 | `/module [list\|enable\|disable\|set\|edit\|reset] [name]` | `/modules`, `/mod` | 外掛與工具和它們的選項：列出、切換、修改。 |

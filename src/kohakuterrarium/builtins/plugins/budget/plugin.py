@@ -81,8 +81,8 @@ class BudgetPlugin(BasePlugin):
                 "default": None,
                 "placeholder": '{"soft": 4, "hard": 5}',
                 "doc": (
-                    "US dollars that the session costs, with its sub-agents and the "
-                    "creatures it spawned: {soft: N, hard: M}. At soft the creature is "
+                    "US dollars that the session costs, with its sub-agents, /btw and "
+                    "the creatures it spawned: {soft: N, hard: M}. At soft the creature is "
                     "reminded, at hard the turns of all of them end and the user can "
                     "let them go on. Tokens without a known price or paid by a "
                     "subscription are not counted."

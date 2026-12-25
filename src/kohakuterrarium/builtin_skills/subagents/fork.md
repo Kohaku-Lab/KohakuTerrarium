@@ -53,6 +53,7 @@ of arbitrary custom tool code.
 becomes parent LLM input, and completion does not wake the parent controller.
 
 - `/btw --continue JOB_ID QUESTION`: follow up after completion or stopping.
+- `/btw --more JOB_ID`: after the money limit stopped it, allow more and take up the open question.
 - `/btw --open JOB_ID`: reopen the transcript, hiding the inherited parent prefix.
 - `/btw --stop JOB_ID`: stop that side job only.
 

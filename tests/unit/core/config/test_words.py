@@ -108,6 +108,16 @@ def test_what_nobody_translated_stays_as_it_is():
         assert translated(text, "ja") == text and in_all_languages(text) == {}
 
 
+def test_where_a_lost_limit_is_set_now_is_said_in_the_language_of_the_rest():
+    said = translated(
+        "The limit `budget_usd: 5.0` does not hold any more: the package 'kt-biome' has "
+        "no plugin 'budget_guard' now. Set it in the plugin 'budget': "
+        "`cost_budget: {hard: 5.0}`",
+        "zh-TW",
+    )
+    assert "`cost_budget: {hard: 5.0}`" in said and "Set it" not in said
+
+
 def test_the_unknown_reason_inside_a_known_sentence_stays():
     said = translated("a.yaml: Failed to load plugin 'p' (m.C): boom: 5", "zh-TW")
     assert said.startswith("a.yaml: 無法載入外掛") and said.endswith("boom: 5")

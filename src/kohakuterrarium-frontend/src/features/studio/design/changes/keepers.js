@@ -1,7 +1,13 @@
 /** What of the keeper's changes is still there after the user went on by hand. */
 
 import { lineDiff } from "@/design/diff/lineDiff"
-import { KEYS, LISTS, wakersOf } from "@/features/studio/design/changes/units"
+import {
+  ELSEWHERE,
+  KEYS,
+  LISTS,
+  partOfFile,
+  wakersOf,
+} from "@/features/studio/design/changes/units"
 import { skillOf } from "@/features/studio/design/kinds"
 import { same } from "@/features/studio/raise/anatomy/draft"
 
@@ -13,9 +19,18 @@ const holds = (before, its, now) =>
   its.some((one) => !before.includes(one) && now.includes(one)) ||
   before.some((one) => !its.includes(one) && !now.includes(one))
 
+/** Whether `file`, which is neither config nor prompt, still has something of the keeper's. */
+function fileHolds(before, its, file) {
+  const [left, made] = [before.files?.[file], its.files[file]]
+  if (!left) return false
+  const unreadable = made.before == null && made.now == null
+  return unreadable || holds(...[left.before, made.now, left.now].map(linesOf))
+}
+
 /**
  * Whether the piece `id` still has something that the keeper's state `its` changed in
- * `before`; each is `{ config, prompts }`.
+ * `before`; each is `{ config, prompts }`. `files` of `its` has what the keeper changed in
+ * the others as `{ path: { before, now } }`, and that of `before` what they are now.
  */
 export function isStillThere(id, before, its, now) {
   const all = [before, its, now]
@@ -27,20 +42,25 @@ export function isStillThere(id, before, its, now) {
     kind === "skills" ? skillOf(file) === name : id === "who" && !skillOf(file),
   )
   if (mine.some((file) => holds(...all.map((one) => linesOf(one.prompts?.[file]))))) return true
+  const code = Object.keys(its.files || {}).filter(
+    (file) => partOfFile(file, [old, made, is]) === id,
+  )
+  if (code.some((file) => fileHolds(before, its, file))) return true
   if (KEYS[id])
     return KEYS[id].some((key) => !same(old[key], made[key]) && same(is[key], made[key]))
   if (id === "wakes")
     return holds(
       ...[old, made, is].map((one) => [...(one.triggers || []), ...wakersOf(one)].map(told)),
     )
-  if (kind === "skills") return mine.length === 0
+  if (kind === "skills") return mine.length + code.length === 0
   if (LISTS[kind]) {
     const [was, came, stays] = [old, made, is].map((one) =>
       told((one[LISTS[kind]] || []).find((entry) => (entry?.name || entry) === name)),
     )
-    return was === came || stays === came
+    return was === came ? code.length === 0 : stays === came
   }
-  return true
+  const others = Object.keys({ ...old, ...made }).filter((key) => !ELSEWHERE.includes(key))
+  return others.some((key) => !same(old[key], made[key]) && same(is[key], made[key]))
 }
 
 /** The text `now` without what `its` changed in `before`; what the user wrote since stays. */

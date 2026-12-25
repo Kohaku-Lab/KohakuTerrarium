@@ -128,6 +128,10 @@ it("continues a completed thread via command, preserves failed draft, and explic
   await flushPromises()
   expect(wrapper.text()).toContain("busy")
   expect(input.element.value).toBe("follow up")
+  terrariumAPI.getSubagentConversation.mockResolvedValue({
+    ...transcript,
+    meta: { ...transcript.meta, status: "running" },
+  })
   await input.trigger("keydown", { key: "Enter" })
   await flushPromises()
   expect(terrariumAPI.executeCreatureCommand).toHaveBeenLastCalledWith(

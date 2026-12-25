@@ -22,6 +22,7 @@ from kohakuterrarium.llm.profiles.resolve import (
     set_default_model,
 )
 from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset, LLMProfile
+from kohakuterrarium.studio.identity.llm.profiles import list_profiles_payload
 
 
 @pytest.fixture(autouse=True)
@@ -59,6 +60,23 @@ def test_no_edit_loses_what_else_is_in_the_file():
         "PROXY_KEY",
     )
     assert load_profiles().keys() == {("proxy", "worker")}
+
+
+def test_thinking_levels_are_listed_from_least_to_most():
+    written = ("high", "odd", "low", "max", "none")
+    save_backend(LLMBackend("proxy", "openai", "http://proxy/v1", "PROXY_KEY"))
+    groups = {
+        "reasoning": {name: {"extra_body.effort": name} for name in written},
+        "speed": {"quick": {"temperature": 1}, "calm": {"temperature": 0}},
+    }
+    save_profile(
+        LLMPreset(name="p", model="m", provider="proxy", variation_groups=groups)
+    )
+    for rows in (list_all(), list_profiles_payload()):
+        [row] = [one for one in rows if one["name"] == "p"]
+        shown = {name: list(made) for name, made in row["variation_groups"].items()}
+        assert shown["reasoning"] == ["none", "low", "high", "max", "odd"]
+        assert shown["speed"] == ["quick", "calm"]
 
 
 def test_what_cannot_be_saved_or_deleted():

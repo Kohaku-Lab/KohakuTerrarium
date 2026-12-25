@@ -50,6 +50,17 @@ export function sumUsage(records) {
   return { ...Object.fromEntries(tokens), cost: sumCosts(records.map((one) => one.cost)) }
 }
 
+/** What is left of the usage `whole` without its `part`. */
+export function usageWithout(whole, part) {
+  const less = (a, b) => Math.max(0, (a || 0) - (b || 0))
+  const tokens = ["prompt", "completion", "cached", "total"].map((name) => [
+    name,
+    less(whole[name], part[name]),
+  ])
+  const cost = COST_FIELDS.map((name) => [name, less(whole.cost?.[name], part.cost?.[name])])
+  return { ...Object.fromEntries(tokens), cost: Object.fromEntries(cost) }
+}
+
 /** Dollars that are to pay: a subscription pays the rest. */
 export const toPay = (cost) => Math.max(0, cost.cost_usd - cost.covered_usd)
 

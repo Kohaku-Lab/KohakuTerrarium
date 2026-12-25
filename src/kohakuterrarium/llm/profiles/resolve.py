@@ -51,6 +51,7 @@ from kohakuterrarium.llm.profiles.backends import (
     validate_backend_type,
     validate_persistable_backend_dialect,
 )
+from kohakuterrarium.llm.profiles.efforts import in_order
 from kohakuterrarium.llm.codex.auth import CodexTokens
 from kohakuterrarium.llm.grok.auth import GrokTokens
 from kohakuterrarium.llm.discovery.discovery import DiscoveredModel
@@ -1039,7 +1040,9 @@ def list_all() -> list[dict[str, Any]]:
             "effective_api_dialect": configured_api_dialect(
                 profile.backend_type, profile.selected_api_dialect, profile.base_url
             ),
-            "variation_groups": deepcopy(preset.variation_groups if preset else {}),
+            "variation_groups": deepcopy(
+                in_order(preset.variation_groups if preset else {})
+            ),
             "selected_variations": dict(profile.selected_variations or {}),
             "background": bool(preset and preset.background),
             "takes": profile.takes,

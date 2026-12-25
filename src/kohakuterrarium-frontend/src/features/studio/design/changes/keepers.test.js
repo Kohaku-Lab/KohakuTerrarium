@@ -24,6 +24,18 @@ it("does not call the user's own model or timer the keeper's", () => {
   expect(isStillThere("wakes", wakes(), wakes("16:00"), wakes("18:00"))).toBe(false)
 })
 
+it("does not call code of a tool the keeper's once that was taken back", () => {
+  const file = "tools/note.py"
+  const config = { tools: [{ name: "note", module: `./${file}` }] }
+  const its = { config, files: { [file]: { before: "a = 1", now: "a = 1\nb = 2" } } }
+  const shows = (now) => {
+    const before = { config, files: { [file]: { before: "a = 1", now } } }
+    return isStillThere("tools:note", before, its, { config })
+  }
+  expect(shows("a = 1\nb = 2\nc = 3")).toBe(true)
+  expect(shows("a = 1\nc = 3")).toBe(false)
+})
+
 it.each([
   ["everything where nobody wrote since", "one", "one\ntwo", "one\ntwo", "one"],
   [

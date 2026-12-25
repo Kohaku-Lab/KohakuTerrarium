@@ -6,7 +6,7 @@ import { defineComponent, h, ref } from "vue"
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }))
 vi.mock("@/platform/api/api", () => ({ default: api }))
 
-import { kept } from "./lessons"
+import { kept, showLesson } from "./lessons"
 import LessonQuestion from "./LessonQuestion.vue"
 import { useLesson } from "./useLesson"
 import { end, step } from "@/features/pointing/pointing"
@@ -77,6 +77,17 @@ it("waits while something goes on in the page", async () => {
   busy.value = false
   await vi.advanceTimersByTimeAsync(3000)
   expect(step.value?.control).toBe("graph.add-creature")
+})
+
+it.each([
+  [2, "", "session.add-channel"],
+  [1, "two", undefined],
+])("knows of a team that was never opened here: %i creatures", async (count, lacking, control) => {
+  const store = useInstancesStore()
+  store.list = [{ id: "s", creatures: [], creature_count: count }]
+  vi.spyOn(store, "fetchAll").mockResolvedValue()
+  expect(await showLesson("channels")).toBe(lacking)
+  expect(step.value?.control).toBe(control)
 })
 
 const question = () => page.find("[data-test=lesson-ask-studio]")
