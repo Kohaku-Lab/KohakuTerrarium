@@ -1430,7 +1430,6 @@ export default {
   "auth.account.newPassword": "新密碼",
   "auth.account.confirmPassword": "確認新密碼",
   "auth.account.passwordMismatch": "兩次輸入的新密碼不一致。",
-  "auth.account.passwordChanged": "已變更密碼。",
   "auth.account.passwordWrong": "目前的密碼不正確。",
   "auth.account.passwordFailed": "無法變更密碼：{error}",
   "auth.account.tokens": "API 權杖",

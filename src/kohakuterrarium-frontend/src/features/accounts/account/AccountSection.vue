@@ -20,16 +20,23 @@
       </el-button>
     </div>
 
+    <p v-if="unsent" class="kt-text-caption text-warm-500 -mt-2 px-1" data-test="logout-drafts">{{ t("accountLogins.drafts") }}</p>
+
     <!-- Change password -->
     <div class="kt-v2-card p-4 flex flex-col gap-2">
       <h4 class="kt-text-body font-medium text-warm-700 dark:text-warm-200">
         {{ t("auth.account.changePassword") }}
       </h4>
+      <p class="kt-text-caption text-warm-400">{{ t("accountLogins.password") }}</p>
       <div class="flex flex-col gap-2 max-w-sm">
         <input v-model="pw.current" type="password" autocomplete="current-password" class="input-field" :placeholder="t('auth.account.currentPassword')" />
         <input v-model="pw.next" type="password" autocomplete="new-password" class="input-field" :placeholder="t('auth.account.newPassword')" />
         <input v-model="pw.confirm" type="password" autocomplete="new-password" class="input-field" :placeholder="t('auth.account.confirmPassword')" @keydown.enter="onChangePassword" />
         <p v-if="pwError" class="kt-text-caption text-coral">{{ pwError }}</p>
+        <div v-if="changed" class="kt-text-caption text-warm-600 dark:text-warm-300" role="status" data-test="password-done">
+          <p>{{ t("accountLogins.passwordDone", { n: changed.ended }) }}</p>
+          <p v-if="changed.left.length">{{ t("accountLogins.passwordLeft", { n: changed.left.length }) }}</p>
+        </div>
         <div>
           <el-button size="small" type="primary" :loading="pwBusy" :disabled="!pwValid" @click="onChangePassword">
             {{ t("auth.account.changePassword") }}
@@ -37,6 +44,8 @@
         </div>
       </div>
     </div>
+
+    <LoginsCard ref="logins" />
 
     <!-- API tokens -->
     <div class="kt-v2-card p-4 flex flex-col gap-3">
@@ -100,11 +109,13 @@
 import { computed, ref } from "vue"
 import { ElButton, ElMessage, ElMessageBox, ElTag } from "element-plus"
 
+import LoginsCard from "@/features/accounts/account/LoginsCard.vue"
 import { copyText } from "@/platform/clipboard/clipboard"
 import { authApi } from "@/features/accounts/store/authApi"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useI18n } from "@/platform/i18n/i18n"
-import { reloadPage } from "@/platform/pageVersion/reloadPage"
+import { reloadAnyway } from "@/platform/pageVersion/unsavedWork"
+import { hasUnsentWork } from "@/platform/prefs/unsentWork"
 import "@/platform/i18n/accountsTexts"
 import { refusalText } from "@/features/accounts/refusal"
 import { dateText } from "@/platform/time/dateText"
@@ -113,28 +124,33 @@ const auth = useAuthStore()
 const { t } = useI18n()
 
 const user = computed(() => auth.currentUser)
+const unsent = hasUnsentWork()
 
 // ── Change password ────────────────────────────────────────────────
 const pw = ref({ current: "", next: "", confirm: "" })
 const pwError = ref("")
 const pwBusy = ref(false)
+/** What the last new password ended, and what it left. */
+const changed = ref(null)
+const logins = ref(null)
 const pwValid = computed(() => pw.value.current && pw.value.next && pw.value.confirm)
 
 async function onChangePassword() {
   if (!pwValid.value || pwBusy.value) return
   pwError.value = ""
+  changed.value = null
   if (pw.value.next !== pw.value.confirm) {
     pwError.value = t("auth.account.passwordMismatch")
     return
   }
   pwBusy.value = true
   try {
-    await authApi.changePassword({
+    changed.value = await authApi.changePassword({
       currentPassword: pw.value.current,
       newPassword: pw.value.next,
     })
     pw.value = { current: "", next: "", confirm: "" }
-    ElMessage.success(t("auth.account.passwordChanged"))
+    logins.value.load()
   } catch (e) {
     if (e?.response?.status === 401) {
       pwError.value = t("auth.account.passwordWrong")
@@ -200,8 +216,8 @@ async function onRevoke(tok) {
 
 async function onLogout() {
   await auth.logout()
-  // Where the server goes on without a login, nothing of the account stays on the page.
-  if (!auth.gate) reloadPage()
+  // Nothing of the account stays on the page.
+  reloadAnyway()
 }
 
 // ── helpers ────────────────────────────────────────────────────────
