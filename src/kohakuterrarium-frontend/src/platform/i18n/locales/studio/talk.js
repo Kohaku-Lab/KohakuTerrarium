@@ -3,7 +3,7 @@ export default {
   en: {
     "raise.wish": "Build a creature that does this: {wish}",
     "raise.talk.folderHint": "The folder it works in while you try it",
-    "raise.talk.folderApart": "A folder of its own",
+    "raise.talk.folderApart": "Trial folder",
     "raise.talk.asks": "Waits for you",
     "raise.talk.over": "Start over",
     "raise.talk.overHint": "Empties this conversation; the creature stays as it is",
@@ -25,7 +25,7 @@ export default {
   "zh-TW": {
     "raise.wish": "做一隻生物，讓它會這件事：{wish}",
     "raise.talk.folderHint": "試用時它工作的資料夾",
-    "raise.talk.folderApart": "自己的資料夾",
+    "raise.talk.folderApart": "試用資料夾",
     "raise.talk.asks": "在等你",
     "raise.talk.over": "重新開始",
     "raise.talk.overHint": "清空這段對話，生物本身不變",
@@ -46,7 +46,7 @@ export default {
   "zh-CN": {
     "raise.wish": "做一只生物，让它会这件事：{wish}",
     "raise.talk.folderHint": "试用时它工作的文件夹",
-    "raise.talk.folderApart": "自己的文件夹",
+    "raise.talk.folderApart": "试用文件夹",
     "raise.talk.asks": "在等你",
     "raise.talk.over": "重新开始",
     "raise.talk.overHint": "清空这段对话，生物本身不变",
@@ -67,7 +67,7 @@ export default {
   ja: {
     "raise.wish": "次のことをするクリーチャーを作ってください：{wish}",
     "raise.talk.folderHint": "試すときに作業するフォルダー",
-    "raise.talk.folderApart": "専用のフォルダー",
+    "raise.talk.folderApart": "お試し用フォルダー",
     "raise.talk.asks": "あなたを待っています",
     "raise.talk.over": "最初から",
     "raise.talk.overHint": "この会話を空にします。クリーチャーはそのままです",
@@ -89,7 +89,7 @@ export default {
   ko: {
     "raise.wish": "이 일을 하는 크리처를 만들어 주세요: {wish}",
     "raise.talk.folderHint": "써 볼 때 일하는 폴더",
-    "raise.talk.folderApart": "전용 폴더",
+    "raise.talk.folderApart": "시험용 폴더",
     "raise.talk.asks": "답을 기다립니다",
     "raise.talk.over": "처음부터",
     "raise.talk.overHint": "이 대화를 비웁니다. 크리처는 그대로입니다",
@@ -111,7 +111,7 @@ export default {
   de: {
     "raise.wish": "Bau eine Kreatur, die das tut: {wish}",
     "raise.talk.folderHint": "Der Ordner, in dem sie beim Ausprobieren arbeitet",
-    "raise.talk.folderApart": "Ein eigener Ordner",
+    "raise.talk.folderApart": "Ordner zum Ausprobieren",
     "raise.talk.asks": "Wartet auf dich",
     "raise.talk.over": "Neu beginnen",
     "raise.talk.overHint": "Leert dieses Gespräch; die Kreatur bleibt, wie sie ist",
