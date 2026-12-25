@@ -251,11 +251,13 @@ def _load_one(
         logger.info("Plugin left out", plugin_name=name, reason=str(e))
         return None
     except Exception as e:
-        unusable(
-            f"Failed to load plugin {name!r} ({module}.{class_name}): {e}", cause=e
-        )
+        note = f"Failed to load plugin {name!r} ({module}.{class_name}): {e}"
+        unusable(note, cause=e)
         logger.debug("Plugin failure", plugin_name=name, exc_info=True)
-        return _guard_that_fails(module, class_name, name, e) if configured else None
+        guard = _guard_that_fails(module, class_name, name, e) if configured else None
+        if guard is not None:
+            guard.fault_note = note
+        return guard
 
 
 def _guard_that_fails(

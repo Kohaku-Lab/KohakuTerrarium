@@ -47,4 +47,11 @@ def standing_of(agent: Any) -> list[dict[str, Any]]:
     return found
 
 
-__all__ = ["standing_of", "wire_guards"]
+def notes_to_tell(agent: Any) -> list[str]:
+    """What the config of ``agent`` says in vain, but for what a guard says of itself."""
+    plugins = getattr(agent, "plugins", None)
+    said = plugins.fault_notes() if plugins is not None else ()
+    return [one for one in getattr(agent, "config_notes", ()) if one not in said]
+
+
+__all__ = ["notes_to_tell", "standing_of", "wire_guards"]

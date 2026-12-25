@@ -123,9 +123,18 @@ async def test_the_start_tells_a_sandbox_that_cannot_be_made_once(tmp_path, caps
     config = {"name": "bob", "system_prompt": "You read.", "plugins": plugins}
     (bob / "config.yaml").write_text(json.dumps(config), encoding="utf-8")
     async with Terrarium(session_dir=str(tmp_path / "s"), pwd=str(tmp_path)) as engine:
-        await engine.add_creature(str(bob), llm=ScriptedLLM(["ok"]), strict=False)
+        creature = await engine.add_creature(
+            str(bob), llm=ScriptedLLM(["ok"]), strict=False
+        )
         tell_config_notes(engine.list_creatures())
         tell_guards(engine.list_creatures())
+        # The page and ktui show these notes beside the guard, or after its switch.
+        shown = [creature.get_status()["config_notes"]]
+        assert "nonsense" in str(creature.get_status()["standing"])
+        creature.agent.plugins.disable("sandbox")
+        shown.append(creature.get_status()["config_notes"])
+        assert ["nonsense" in str(notes) for notes in shown] == [False, False]
+        assert all("turn_bugdet" in str(notes) for notes in shown)
     said = capsys.readouterr().err
     assert said.count("nonsense") == 1 and "/plugin disable sandbox" in said
     # Another fault of the same config is still told.
