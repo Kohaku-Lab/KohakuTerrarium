@@ -1,6 +1,6 @@
 ---
 title: 第一个包
-summary: 一个文件夹，里面有一个工具、一个有设置的插件、一个技能，和一只用上它们的生物。安装、修改、再试一次。
+summary: 一个文件夹，装着一个工具、一个带设置的插件、一个技能，还有一只用到它们的生物。装上，改一改，再试。
 tags:
   - tutorials
   - package
@@ -9,11 +9,11 @@ tags:
 
 # 第一个包
 
-**问题：** 你的工具和插件在一只生物上能用了，现在想让别的生物、别的项目或别人也能用。把文件复制到每只生物旁边不是办法。
+**问题：** 你的工具和插件在一只生物上跑通了，现在别的生物、别的项目、别人也要用。把文件往每只生物旁边复制一份，这办法撑不住。
 
-**完成状态：** 一个包 `shopkit`，里面有一个工具、一个看着这个工具的调用并且有设置的插件、一个技能，和一只用上它们的生物。它已经安装好，你也知道改过之后要做什么。
+**做完之后：** 有了一个包 `shopkit`，里面是一个工具、一个盯着这个工具的调用并带一项设置的插件、一个技能，还有一只用到它们的生物。包已经装好，你也知道改完之后该做什么。
 
-**前置条件：** 已经连接模型（`kt setup`），也看过[第一个自定义工具](first-custom-tool.md)和[第一个插件](first-plugin.md)。
+**前提：** 已经连接了模型（`kt setup`），并且看过[第一个自定义工具](first-custom-tool.md)和[第一个插件](first-plugin.md)。
 
 ## 第 1 步：文件夹
 
@@ -33,11 +33,11 @@ shopkit/
   .gitignore
 ```
 
-`kt extension new shopkit` 会写出这些文件，内容和这里一模一样，并告诉你接下来怎么做。换一个名称，就用那个名称写出同样的包。继续往下读，看每个文件做什么，或者自己打一遍。
+`kt extension new shopkit` 会生成所有这些文件，内容和这里一字不差，并告诉你下一步怎么做。换个名字，生成的就是同样的包，只是叫那个名字。往下读能看到每个文件是干什么的，你也可以自己手敲。
 
-里层的 `shopkit/` 放 Python 代码。KT 直接从这里导入，不用以 pip 安装，也不需要 `__init__.py`。名称不要和其他 Python 库相同。
+里层的 `shopkit/` 放 Python 代码。KT 直接从这里导入，不用 pip 安装，也不需要 `__init__.py`。给它起个别的 Python 库没用过的名字。
 
-## 第 2 步：写明里面有什么
+## 第 2 步：写清楚里面有什么
 
 `shopkit/kohaku.yaml`：
 
@@ -64,7 +64,7 @@ skills:
     path: skills/plant-care
 ```
 
-`module` 是用点分开的 Python 名称，不是路径：`shopkit.tools.reserve` 就是文件 `shopkit/tools/reserve.py`。每只生物是 `creatures/` 下的一个文件夹。
+`module` 写的是点号分隔的 Python 名称，不是路径：`shopkit.tools.reserve` 指的是文件 `shopkit/tools/reserve.py`。`creatures/` 下每个文件夹是一只生物。
 
 ## 第 3 步：工具
 
@@ -96,11 +96,11 @@ class ReserveTool(BaseTool):
         return ToolResult(output=f"Reserved {quantity} x {item}.")
 ```
 
-要给模型读的放进 `output`，出错的原因放进 `error`。
+要让模型读到的内容放进 `output`，出了什么错放进 `error`。
 
-模型会等到结果出来才继续。要跑好几分钟的工具请设 `execution_mode = ExecutionMode.BACKGROUND`：轮次不等它，结果稍后以另一条消息送来。
+模型会等结果出来再往下走。要跑好几分钟的工具，改设 `execution_mode = ExecutionMode.BACKGROUND`：这一轮不等它，结果之后以另一条消息送到。
 
-没有设置的工具可以写成函数。参数取自类型注解，描述取自 docstring 首行；清单里的写法和类一样，`class: reserve`：
+没有设置项的工具可以直接写成函数。参数从类型注解里取，描述取 docstring 的第一行；清单里填它的名字，写法和填类名一样：`class: reserve`。
 
 ```python
 import kohakuterrarium as kt
@@ -146,13 +146,13 @@ class OrderLimit(BasePlugin):
         return None
 ```
 
-- `option_schema()` 描述有哪些设置。KT 会依照它检查每个值，网页也会在会话的**设置** → **工具与插件**里连同 `doc` 一起显示。
-- 配置里的 `options:` 会成为 `__init__` 的参数。`set_options` 检查这些值，再放进 `self.options`。
-- hook 每次调用时才读 `self.options`，所以生物运行中改的值，下一次调用就生效。
+- `option_schema()` 描述有哪些设置。KT 按它检查每个值，网页端会在对话的**设置** → **工具与插件**里列出这些设置和各自的 `doc`。
+- 配置里 `options:` 下的内容会作为 `__init__` 的参数传进来。`set_options` 检查它们，再放进 `self.options`。
+- hook 每次调用时都现读 `self.options`，所以生物运行中改了值，下一次调用就按新值来。
 
 ## 第 5 步：技能
 
-工具负责做事，技能说明事情怎么做。技能是一个放着 `SKILL.md` 的文件夹，这里是 `shopkit/skills/plant-care/`：
+工具负责做事，技能说明一件事该怎么做。技能就是一个放着 `SKILL.md` 的文件夹，这里是 `shopkit/skills/plant-care/`：
 
 `shopkit/skills/plant-care/SKILL.md`：
 
@@ -168,7 +168,7 @@ description: How our plants are kept alive. Use it when a customer asks about ca
 End with the offer to put plants aside.
 ```
 
-模型随时看得到的只有技能的名称和 `description`，所以什么时候该用要写在那里。其余内容需要时才会读。文件夹里的其他文件，例如表格或脚本，可以在正文里用相对于这个文件夹的路径提到。
+模型一直能看到的只有技能的名称和 `description`，所以什么时候该用它，要写在那里。其余内容等用到时才读。文件夹里的其他文件，比如表格或脚本，可以在正文里用相对这个文件夹的路径提到。
 
 ## 第 6 步：生物
 
@@ -193,9 +193,9 @@ skills:
   - plant-care
 ```
 
-`type: package` 的意思是：到已安装包的清单里找这个名称。没有写的话，工具只会在内置工具里找。
+`type: package` 的意思是：到已安装的包的清单里找这个名字。不写的话，工具只在内置工具里找。
 
-包的技能默认是关的，生物在 `skills:` 写上名称才会打开。
+包里的技能默认是关着的，生物在 `skills:` 下写了它的名字才打开。
 
 `shopkit/creatures/clerk/prompts/system.md`：
 
@@ -204,32 +204,32 @@ You are the clerk of a plant shop. Reserve what the customer asks for, and say
 plainly what could not be reserved.
 ```
 
-## 第 7 步：安装并试用
+## 第 7 步：安装并试一下
 
-在放着 `shopkit/` 的文件夹里：
+在放着 `shopkit/` 的那个文件夹里：
 
 ```bash
 kt validate ./shopkit
 kt install -e ./shopkit
 ```
 
-`kt validate` 会加载每个部分并构建生物，不需要模型，也不必先安装。每个错误一行，写出文件和行号。`-e` 直接使用这个文件夹，所以改了不用重新安装。
+`kt validate` 把每个部分都加载一遍，再把生物构建出来，不需要模型，也不需要先安装。每个错误占一行，带文件名和行号。`-e` 是原地使用这个文件夹，所以改完不用重装就生效。
 
 ```bash
 kt run @shopkit/creatures/clerk --task "Please reserve three ferns."
 ```
 
-生物用 3 调用 `reserve`，插件以 `At most 2 in one call.` 拒绝，模型会把这句话当成结果读到。它多半会分两次预订：这就是模型按照你的规则做事。
+生物用数量 3 调用 `reserve`，插件回一句 `At most 2 in one call.` 把它拒了，模型把这句话当成调用结果读到。它大概会分两次调用把三株订下来：模型就是这样在你给的规则里想办法。
 
-要在终端里对话：
+想在终端里对话：
 
 ```bash
 kt ui @shopkit/creatures/clerk
 ```
 
-在那里，KT 会在调用之前问“允许工具 reserve？”，选**允许一次**。在网页上，这只生物在**新会话**里。
+在终端里，KT 调用前会问“允许工具 reserve？”，选**允许一次**。在网页端，这只生物在**新对话**里。
 
-## 第 8 步：不用模型就能测试
+## 第 8 步：不用模型也能测
 
 `shopkit/tests/test_clerk.py`：
 
@@ -255,14 +255,14 @@ def test_two_are_reserved_and_three_are_refused():
     assert "At most 2 in one call." in asyncio.run(reserve(3))
 ```
 
-`ScriptedLLM` 代替模型：脚本写什么它就说什么，`calls` 是它要调用的工具。其他都是真的：由配置文件构建的生物、插件和工具。所以这个测试需要包已经安装；它不花钱，每次的结果也都一样。用安装 KT 的那个 Python 执行：
+`ScriptedLLM` 顶替模型：脚本写什么它就说什么，`calls` 也照做。其余都是真的：按配置构建的生物、插件、工具。所以这个测试要求包已经装好；它不花钱，每次结果都一样。用装了 KT 的那个 Python 来跑：
 
 ```bash
 python -m pip install pytest
 python -m pytest shopkit
 ```
 
-最后一个文件让 Git 不收 Python 在代码旁边写出的东西：
+最后一个文件让 Git 忽略 Python 在代码旁边生成的东西：
 
 `shopkit/.gitignore`：
 
@@ -271,44 +271,44 @@ __pycache__/
 *.pyc
 ```
 
-## 第 9 步：修改再试
+## 第 9 步：改了再试
 
-把配置改成 `most: 4`，再运行一次同样的命令。要重新启动什么，看你改了什么：
+把配置里的值改成 `most: 4`，再跑一次那条命令。哪些东西需要重新启动，看你改了什么：
 
-| 改了 | 从什么时候生效 |
+| 改了什么 | 从什么时候起生效 |
 |---|---|
-| `config.yaml`、提示词 | 下一个使用这只生物的会话 |
-| Python 代码、`kohaku.yaml` | KT 的进程下次启动：`kt run` 就是下一次命令；服务器用 `kt serve restart`；在 app，以及生物有自己进程的服务器，也可以用“设置”→**行为**→**重新启动生物** |
-| **工具与插件**里的设置 | 这个会话的下一次调用 |
+| `config.yaml`、提示词 | 用这只生物开的下一个对话 |
+| Python 代码、`kohaku.yaml` | KT 进程下次启动：用 `kt run` 就是下一条命令；服务器要 `kt serve restart`；在应用里，以及生物单独跑在自己进程里的服务器上，还可以点 设置 → **行为** → **重新启动生物** |
+| **工具与插件**里的设置 | 这个对话的下一次调用 |
 
-没有 `-e` 时，`kt install` 会复制一份：每次修改后都要重新安装。
+不带 `-e` 时，`kt install` 装的是一份副本：每次改完都要重装。
 
-## 出问题的时候
+## 出问题时
 
-`kt validate ./shopkit` 会指出问题，连同文件和行号。
+`kt validate ./shopkit` 会指出问题，连文件带行号。
 
-| 你看到 | 原因 |
+| 你看到的 | 是怎么回事 |
 |---|---|
-| `没有“reserve”这个内置工具；包 shopkit 有这个工具 …` | 少了 `type: package` |
-| `` … 里的 `reserve` 不是工具；`class` 要写 … `` | 清单的 `class` 写到别的东西，例如没有加 `@kohakuterrarium.tool` 的函数 |
-| `已安装的包都没有“reserv”这个工具；你是不是要写 reserve？` | 配置里的名称和清单的不同 |
-| `… 里没有 Python 模块 shopkit.tool` | 清单的 `module` 和文件夹对不上 |
-| `shopkit.tools.reserve 需要 Python 模块 rapidfuzz，但没有安装 …` | 少了一个库，见下文 |
-| `` 插件“order_limit”有个方法 `pre_tool_exec`，但 KT 没有这个钩子 … `` | hook 的名称写错了 |
-| `插件“order_limit”在 pre_tool_execute 出错，所以没有起作用：…` | hook 抛出了 `PluginBlockError` 以外的错误。那次调用照常运行，没有经过它 |
-| `` ReserveTool._execute 的 `output` 是 coroutine；少了一个 `await` `` | 工具里少了一个 `await` |
+| `没有“reserve”这个内置工具；包 shopkit 有这个工具 …` | 少写了 `type: package` |
+| `` … 里的 `reserve` 不是工具；`class` 要写 … `` | 清单里的 `class` 指到了别的东西，比如一个没加 `@kohakuterrarium.tool` 的函数 |
+| `已安装的包都没有“reserv”这个工具；你是不是要写 reserve？` | 配置里的名字和清单里的对不上 |
+| `… 里没有 Python 模块 shopkit.tool` | 清单里的 `module` 和文件夹对不上 |
+| `shopkit.tools.reserve 需要 Python 模块 rapidfuzz，但没有安装 …` | 缺一个库，见下文 |
+| `` 插件“order_limit”有个方法 `pre_tool_exec`，但 KT 没有这个 hook … `` | hook 的名字写错了 |
+| `插件“order_limit”在 pre_tool_execute 出错，所以没有起作用：…` | 你的 hook 抛出了 `PluginBlockError` 以外的异常。那次调用照常执行，相当于没经过它 |
+| `` ReserveTool._execute 的 `output` 是 coroutine；少了一个 `await` `` | 工具里漏了一个 `await` |
 
-终端和网页会用你选的语言显示这些句子。完整的 traceback 在 `~/.kohakuterrarium/logs/` 下最新的文件里；设了 `KT_LOG_STDERR=1`，日志也会出现在终端。
+完整的 traceback 在 `~/.kohakuterrarium/logs/` 下最新的那个文件里；设置 `KT_LOG_STDERR=1` 后，日志也会打到终端。
 
-代码导入的库要写在 `kohaku.yaml`，`kt install` 会连同包一起安装：
+代码里导入的第三方库要写进 `kohaku.yaml`，`kt install` 装包时会一起装上：
 
 ```yaml
 python_dependencies:
   - rapidfuzz>=3
 ```
 
-## 接下来
+## 接下来看什么
 
-- [包](../guides/packages.md)：清单能列出的所有东西，以及如何发布。
-- [插件](../guides/plugins.md#插件的设置)：更多种设置，以及所有 hook。
-- [以程序使用](../guides/programmatic-usage.md#放在你自己的网页服务后面)：把同一只生物放在你自己的网页服务后面。
+- [包](../guides/packages.md)：清单里能列的所有东西，以及怎么发布。
+- [插件](../guides/plugins.md#插件的设置)：更多类型的设置项，以及全部 hook。
+- [从 Python 使用](../guides/programmatic-usage.md#放在你自己的网页服务后面)：把同一只生物放到你自己的 Web 服务后面。

@@ -191,11 +191,11 @@ others can DM it via `send_channel`) and, if a root exists, a
   a graph with channels it listens to, a `ChannelTrigger` is added to
   its agent), plus the bodies of `connect_creatures` /
   `disconnect_creatures`.
-- `terrarium/root.py`: the `assign_root` helper. Given a creature
+- `terrarium/root.py`: the `assign_root_to` helper. Given a creature
   already in a graph, makes it the per-graph root: declares (or reuses)
   a `report_to_root` channel, wires every other creature in the graph
   to send on it, makes the root listen on every existing channel, and
-  flips `creature.is_root = True`. Pure channel + wiring; tool
+  sets `creature.is_privileged = True`. Pure channel + wiring; tool
   registration and user-IO mounting stay at higher layers. Use it any
   time you build a graph imperatively and want the normal "one-team,
   one-root" topology without going through a recipe file.

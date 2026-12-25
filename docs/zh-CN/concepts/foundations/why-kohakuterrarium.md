@@ -1,69 +1,84 @@
 ---
-title: 为什么是 KohakuTerrarium
-summary: 每个 Agent 产品都在重写同一层基底设施，于是有了这个偏向 framework 的响应。
+title: 为什么要做这个框架
+summary: 每个 Agent 产品都在把同一套底座重写一遍，所以我们把它做成了框架。
 tags:
   - concepts
   - foundations
   - philosophy
 ---
 
-# 为什么 KohakuTerrarium 存在
+<a id="为什么-kohakuterrarium-存在"></a>
 
-## 一个你大概已经观察到的现象
+# 为什么要做这个框架
 
-过去两年里，出现了非常多 Agent 产品：Claude Code、Codex、OpenClaw、Gemini CLI、Hermes Agent、OpenCode，还有很多很多。它们彼此都真的不一样：不同的工具界面、不同的控制器循环、不同的记忆策略、不同的多 Agent 设计。
+<a id="一个你大概已经观察到的现象"></a>
 
-但它们也都从零开始重做同一层基底：
+## 你大概也注意到了
 
-- 一个会从 LLM 串流并解析工具调用的控制器
-- 一层工具注册表与派发层
-- 处理 `/loop`、后台任务、idle check 的触发器系统
-- 一个为了上下文隔离而设计的子代理机制
-- 一个或多个互动界面的输入与输出 plumbing
-- 会话、持久化、恢复
-- 某种形式的多 Agent wiring
+这两年冒出来的 Agent 产品多得惊人：Claude Code、Codex、OpenClaw、Gemini CLI、Hermes Agent、OpenCode，还有很多。它们确实各不相同：工具集不一样，控制器循环不一样，记忆策略不一样，多 Agent 的想法也不一样。
 
-每个团队只要想尝试一种新的 Agent 形状，最后都得把这些东西再盖一次。这代表大量代码都花在重写，只为了走到真正有趣的部分：*新的设计本身*。
+可它们又都从零把同一套底座写了一遍：
 
-## 常见的逃法，以及它为什么会失败
+- 一个控制器，接模型的流式输出、解析工具调用
+- 工具注册表和分派层
+- 触发器系统，管 `/loop`、后台任务、空闲检查
+- 用来隔离上下文的子代理机制
+- 接一个或多个界面的输入输出管道
+- 对话记录、持久化、继续
+- 某种形式的多 Agent 连接
 
-最常见的响应是：“做一个够泛化的 Agent，让它处理所有情况。”但这条路会撞上悬崖：你涵盖的形状越多，就得加越多特例；特例越多，这个通用 Agent 就越脆弱。一年后有人又有了新想法，结果发现这个通用 Agent 装不进去，于是大家重新开始。
+哪个团队想试一种新的 Agent 形态，最后都得把这些再造一遍。一大堆代码重写一轮，只是为了走到真正有意思的地方：**新的设计**。
 
-把“通用”建立在单一产品上，是一次失败的优化。
+<a id="常见的逃法以及它为什么会失败"></a>
 
-## 真正的动作
+## 常见的出路，以及它为什么走不通
 
-让 **打造一只目的明确的 Agent 变得便宜**。
+通常的对策是“做一个足够通用的 Agent，什么情况都能应付”。这条路走着走着就会掉下悬崖：覆盖的形态越多，特例就越多，这个通用 Agent 也就越脆。一年后有人冒出个新点子，通用 Agent 装不下，于是又从头来过。
 
-如果每一种新的 Agent 形状，只需要一份配置文件、几个自定义模块，以及一个清楚的心智模型，这个领域就不会一直重造轮子。那层基底（每个 Agent 都需要，而且彼此几乎一样的部分）就可以集中留在同一个地方。真正新的部分，才是你自己去写的。
+想靠做出一个产品来实现通用，这条优化路线走不通。
 
-那层基底就是 KohakuTerrarium：一个 **给 Agents 用的 framework**，而不是另一个 Agent。
+<a id="真正的动作"></a>
 
-## 这里的「基底」是什么意思
+## 真正该做的
 
-给一份具体清单方便校准：
+让**为特定目的造一个 Agent 这件事变便宜**。
 
-- 一套统一的事件模型。用户输入、计时器触发、工具完成、频道消息，全都用同一种信封。
-- 六模块生物抽象。参见 [what-is-an-Agent](what-is-an-agent.md)。
-- 一层会话系统，同时负责运行时持久化与可搜索的知识库。
-- 一个多 Agent wiring 层（terrarium），它纯粹是结构性的，本身没有自己的 LLM。
-- Python-native 的组合方式：每个模块都是 Python class，每个 Agent 都是一个 async Python value。
-- 开箱即用的运行时界面（CLI、TUI、HTTP、WebSocket、desktop、daemon），让你不用自己写 transport code。
+如果每种新形态只要一份配置文件、几个自定义模块，加上一套清晰的思路，这个领域就不用反复造轮子了。底座（每个 Agent 都需要、而且几乎一模一样的那部分）留在一个地方维护，你只写真正新的部分。
 
-这些都是你在想试一种新 Agent 设计时，不会想重写的部分。
+这套底座就是 KohakuTerrarium。它是一个**做 Agent 的框架**，不是又一个 Agent。
 
-## KohakuTerrarium 不是
+<a id="这里的基底是什么意思"></a>
 
-- **不是 Agent 产品**。 你不会“执行 KohakuTerrarium”；你会执行一只用它建出来的生物。如果你想先试用现成生物，展示用的是 [`kt-biome`](https://github.com/Kohaku-Lab/kt-biome) 包。
-- **不是 workflow engine**。 这里没有任何地方假设你的 Agent 会照固定步骤序列前进。
-- **不是通用 LLM wrapper**。 它不打算变成那个样子。
+## “底座”具体指什么
 
-## 用一句话定位
+列个清单，好有个准数：
 
-> KohakuTerrarium 是一台拿来打造 Agents 的机器，让人们在每次想做新 Agent 时，不必都重新发明这台机器。
+- 一套统一的事件模型。用户输入、定时器触发、工具完成、频道消息，用的都是同一种信封。
+- 六个模块组成生物的抽象。见[什么是 Agent](what-is-an-agent.md)。
+- 一个记录层，既负责运行时持久化，也是可以搜索的知识库。
+- 多 Agent 运行时引擎（生态瓶）：承载生物，掌管频道关系图和拓扑记账，自己不跑任何模型。
+- 管理框架（Studio）：处理目录、身份、对话生命周期、持久化和编辑器，让每个界面、命令行和 API 共用同一份实现。
+- Python 原生的组合方式：每个模块是一个 Python 类，每个 Agent 是一个 async 的 Python 值。
+- 开箱即用的运行界面（CLI、TUI、HTTP、WebSocket、桌面、守护进程），传输层代码不用你写。
+
+想试一种新的 Agent 设计时，这些正是你不想重写的部分。
+
+<a id="kohakuterrarium-不是"></a>
+
+## KohakuTerrarium 不是什么
+
+- **它不是一个 Agent 产品。** 你不会去“运行 KohakuTerrarium”，你运行的是用它做出来的生物。想直接试现成的生物，看展示包 [`kt-biome`](https://github.com/Kohaku-Lab/kt-biome)。
+- **它不是工作流引擎。** 这里没有任何东西假定你的 Agent 按固定的步骤走。
+- **它不是通用的 LLM 封装库。** 也没打算做成那样。
+
+<a id="用一句话定位"></a>
+
+## 一句话说清定位
+
+> KohakuTerrarium 是造 Agent 的机器，省得大家每想要一个新 Agent，都要把这台机器重新发明一遍。
 
 ## 延伸阅读
 
-- [什么是 Agent](what-is-an-agent.md)：这个框架围绕的定义。
-- [边界](../boundaries.md)：什么情况 KT 适合，什么情况不适合。
-- [kt-biome](https://github.com/Kohaku-Lab/kt-biome)：展示用生物与插件包。
+- [什么是 Agent](what-is-an-agent.md)：整个框架围绕它展开的那个定义。
+- [适用范围](../boundaries.md)：什么时候适合用 KT，什么时候不适合。
+- [kt-biome](https://github.com/Kohaku-Lab/kt-biome)：展示用的生物和插件包。

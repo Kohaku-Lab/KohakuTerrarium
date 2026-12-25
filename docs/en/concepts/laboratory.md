@@ -437,8 +437,8 @@ Resume runs the same `engine.adopt_session(path)` it always has,
 but in multi-node mode, the path lives on the host and the engine
 lives on a worker. The host bridges that gap:
 
-1. The user picks a session in the "Saved" tab and clicks **Resume on
-   worker-1**. The frontend sends
+1. On the History page the user picks worker-1 under **Resume on** and resumes a
+   saved session. The frontend sends
    `POST /api/sessions/{sid}/resume {"on_node": "worker-1"}`.
 2. The route opens the mirror file, checkpoints any in-memory writes
    (`mirror.checkpoint(sid)` flushes the SQLite WAL), reads the raw
@@ -577,7 +577,7 @@ In Settings → Providers, the user picks **Manage on:** to choose
 which node's credential store they're editing. Saving a key with a
 worker selected sends the write via Lab APP to that worker's
 `StudioIdentityAdapter`, which persists into the worker's local
-file. Codex login is the same: clicking **Codex login** while a
+file. Codex login is the same: clicking **Log in** for Codex while a
 worker is selected runs the OAuth flow *on that worker*, so the
 browser opens on the worker's machine and the resulting token lives
 on the worker's disk.

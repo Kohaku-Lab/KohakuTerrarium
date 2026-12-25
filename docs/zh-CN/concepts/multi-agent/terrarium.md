@@ -1,48 +1,45 @@
 ---
-title: Terrarium
-summary: 横向接线层：频道处理选用流量、输出接线处理确定性边，再叠上热插拔与观察。
+title: 生态瓶（Terrarium）
+summary: 单只和多只生物团队的运行时引擎，讲频道、输出转发、热插拔、对话记录和可观测性。
 tags:
   - concepts
   - multi-agent
   - terrarium
 ---
 
-# Terrarium
+# 生态瓶（Terrarium）
 
 ## 它是什么
 
-**生态瓶** 是托管进程内所有运行中生物的运行时引擎。它自己不
-执行 LLM、也没有自己的推理循环，LLM 与推理都活在它所托管的生物
-里。它**真正拥有**的是*结构*：哪些生物共享一个连通分量、它们之间
-有哪些频道、每一轮结束的输出送往何处、哪个会话存储撑住哪个
-图，以及拓扑变更时跟着走的记账。每个进程一个引擎；同一个引擎里可以共
-存多个互不相连的图。
+**生态瓶**（terrarium）是一个运行时引擎，进程里所有运行中的生物都住在里面。它自己不跑
+LLM，也没有推理循环，LLM 和推理都在它托管的生物里。它真正管的是*结构*：哪些生物在同一
+个连通分量里、它们之间有哪些频道、每一轮结束的输出送到哪里、哪份记录存储对应哪张图，
+以及拓扑一变要跟着做的记账。每个进程一个引擎，里面可以同时存在多张互不相连的图。
 
-独立 Agent 是引擎里的 **只有一只生物的图**。多生物团队则是用频道连起来
-的**连通图**。你以前称为“生态瓶”的设定档，现在是一份 **recipe**：
-“加这些生物、宣告这些频道、接这些边”的序列，由引擎执行。引擎
-本身始终存在；recipe 只是把它填满。
+单独一个 Agent，在引擎里是一张**只有一只生物的图**。多生物团队是一张用频道连起来的
+**连通图**。你以前叫“terrarium”的配置文件，现在是一份**配方**：一串“加这些生物、声明
+这些频道、连这些边”的指令，由引擎执行。引擎一直都在，配方只是往里面填东西。
 
 引擎做这些事：
 
-1. **生物 CRUD**：加、移除、列出、检视。
-2. **Channel CRUD**：宣告、连接生物、断开。
-3. **输出接线**：轮次结束的事件送进指定目标。
-4. **生命周期**：start、stop、shutdown。
-5. **拓扑记账**：连通性变化时图的自动分裂 / 自动合并。
-6. **会话合并 / 分裂**，跟著拓扑记账走。
-7. **可观测性**：一切可观察的事都进 `EngineEvent` stream。
+1. **生物的增删查**：添加、移除、列出、查看。
+2. **频道的增删改**：声明、连接生物、断开。
+3. **输出转发**：把一轮结束事件送给指定目标。
+4. **生命周期**：启动、停止、关停。
+5. **拓扑记账**：连通性变了，自动拆分 / 合并图。
+6. **对话记录合并 / 拆分**，和拓扑记账同步。
+7. **可观测性**：一切能观察的事都走 `EngineEvent` 事件流。
 
-这就是它全部的契约。它一概不涉及 LLM；它做的全是引擎为内部生物代
-劳的、确定性的结构性工作。
+它的职责就这些。没有一项涉及 LLM，全是引擎替里面的生物做的确定性结构工作。
 
-### 心智模型：单一团队、单一 Root
+### 心智模型：一个团队，一个 root
 
-入门时（多数用户后续也维持这个画面），你会从一支团队加上一只面向用户的 Root 生物看起：
+一开始（大多数用户之后也一直是）脑子里的画面是：一个团队，前面站着一只面向用户的
+root 生物：
 
 ```
   +---------+       +---------------------------+
-  |  User   |<----->|     特权节点              |
+  |  User   |<----->|     Privileged node       |
   +---------+       |   (group tools, TUI)      |
                     +---------------------------+
                           |               ^
@@ -50,21 +47,22 @@ tags:
                           v               |
                     +---------------------------+
                     |     Terrarium engine      |
-                    |  (拓扑、频道、session、    |
-                    |   no LLM)                 |
+                    |  (topology, channels,     |
+                    |   sessions, no LLM)       |
                     +-------+----------+--------+
                     |  swe  | reviewer |  ....  |
                     +-------+----------+--------+
 ```
 
-这是 **per-graph 视角**：一只特权节点和它所管理的团队并存于同一张图，
-引擎在底下持有频道与拓扑。这是框架原生提供、也是大多数 recipe 编码的
-样子。如果你只需要这些，看到这就够了；本节剩下的是当你超出单一团队
-画面后才需要的引擎细节。
+这是**单张图的视角**：root 生物和它管的团队在一起，引擎在下面托着频道和拓扑。框架原生
+提供的就是这个，大多数配方写的也是这个。如果你只需要这些，看到这里就够了；本节剩下的
+内容是引擎内部细节，等单团队不够用了再看。
 
-### 引擎全貌：执行所有 graph 的 runtime
+### 引擎全貌：承载所有图的运行时
 
-引擎是进程层级的 host。一个进程一个引擎。引擎里可以同时存在任意多张图（你的团队、你临时拉起来快速对话的独立 Agent、没有同侪的监控生物），每张都是独立的 connected component。拓扑不是冻结的；频道可以在运行时跨图拉起来（造成图合并），也可以拆掉（可能让图分裂回去）。
+引擎是整个进程的宿主，每个进程一个。里面可以同时有任意多张图（你的团队、随手开来聊两句
+的独立 Agent、一只没有同伴的监控生物），每张图各是一个连通分量。拓扑不是固定的：运行时
+可以在两张图之间拉一条频道，两张图就合并；也可以删掉频道，图可能又拆开。
 
 ```
               +-----------------------------------------+
@@ -81,28 +79,35 @@ tags:
 
          |  ^
          |  |  connect(scout, swe, channel="leads")
-         v  |  -> graph A 和 B 合并；environments 联集，
-            |     已 attach 的 session store 也合并。
+         v  |  -> graphs A and B merge into one;
+            |     environments union, attached
+            |     session stores merge.
             |
          |  |  disconnect(reviewer, tester, ...)
-         v  |  -> 若移除连结让 graph 断开，A 会分裂；
-            |     每一边都拿到 parent session 的副本。
+         v  |  -> if removing the link fragments
+            |     the graph, A splits; each side
+            |     gets a copy of the parent session.
 ```
 
-每一件可观察的事（文字片段、工具活动、频道消息、拓扑变更）都从同一个事件汇流排（`EngineEvent` + `EventFilter`）流出。无论你有一张图或十二张，都用一个 filter 订阅。上面那张 per-graph 的心智模型只是这个引擎的一种 **投影**。
+所有能观察到的事（文本块、工具活动、频道消息、拓扑变化）都从同一条事件总线
+（`EngineEvent` + `EventFilter`）出来。不管你有一张图还是十二张，订阅时只用一个过滤器。
+上面单张图的心智模型只是这个引擎的一种*投影*。
 
-超出单一团队场景之后，这个层次给你的：
+单团队之外，它还给你：
 
-- **一个进程多个会话**：服务端可以并排 host 上百个用户会话，不需要每张图都拉一个独立的运行时进程。
-- **运行时跨图重接线**：在两个独立 run 之间画一条频道就能合并它们；会话历史会自动合并。
-- **统一可观测性**：一个订阅 filter 涵盖所有事件。
-- **保留分层无知**：生物仍然不知道自己在引擎里。它只知道自己的 Agent、工具，和它所在图注入的 channel handle。
+- **一个进程多个对话**：服务器把很多用户的对话作为互相独立的图，并排放在一个运行时引擎里。
+- **运行时跨图改连接**：在两个独立运行的任务之间拉一条频道就把它们接起来，对话历史自动合并。
+- **统一的可观测性**：一个订阅过滤器覆盖全部。
+- **生物照样对外层无感**：生物还是不知道自己在引擎里，它只知道自己的 Agent、工具，和
+  所在图注入给它的频道句柄。
 
-## 为什么它存在
+## 为什么要有它
 
-当生物变得可携（一只生物能单独执行，同一份配置也能独立运作），你就需要一种方法把它们组合起来，同时又不强迫它们彼此知道对方的存在。生态瓶就是这个方法。
+生物能独立搬来搬去之后（一只生物自己就能跑，同一份配置单独用也行），就需要一种办法把
+它们组合起来，又不要求它们彼此认识。生态瓶就是这个办法。
 
-它维持的核心不变条件是：生物永远不知道自己在生态瓶里。它只知道要监听哪些频道名称、往哪些频道名称送消息，就这样而已。把它从生态瓶拿出来，它仍然可以作为独立生物执行。
+不变量是：生物永远不知道自己在生态瓶里。它按频道名收听，按频道名发言，仅此而已。从
+生态瓶里拿出来，它照样作为独立生物运行。
 
 ## 我们怎么定义它
 
@@ -111,86 +116,120 @@ tags:
 ```yaml
 terrarium:
   name: my-team
-  root:                         # 可选；面向用户的成员，有特权
+  root:                         # optional; the member you talk to, privileged
     base_config: "@kt-biome/creatures/general"
-    system_prompt_file: prompts/root.md   # 团队专用的委派提示词
+    system_prompt_file: prompts/root.md   # team-specific delegation prompt
   creatures:
     - name: swe
       base_config: "@kt-biome/creatures/swe"
-      output_wiring: [reviewer]           # 确定性边 → reviewer
+      output_wiring: [reviewer]           # deterministic edge → reviewer
       channels:
         listen:    [tasks, feedback]
         can_send:  [status]
     - name: reviewer
-      base_config: "@kt-biome/creatures/swe"   # reviewer 角色来自 prompt，而不是专用生物
+      base_config: "@kt-biome/creatures/swe"   # reviewer role via prompt, not a dedicated creature
       system_prompt_file: prompts/reviewer.md
       channels:
         listen:    [status]
-        can_send:  [feedback, status]     # 条件式：approve vs. revise 仍走频道
+        can_send:  [feedback, status]     # conditional: approve vs. revise stays on channels
   channels:
-    tasks:    "团队拉取的工作项"
-    feedback: "送回写者的审阅备注"
-    status:   "广播的状态 ping"
+    tasks:    "work items the team pulls from"
+    feedback: "review comments routed back to the writer"
+    status:   "broadcast status pings"
 ```
 
-所有频道都是广播：每个监听者都收到每一次 send。运行时会自动为每个
-生物建立一条频道（名称就是它自己的名字，方便其他成员通过
-`send_channel` 私讯它），而如果存在 root，还会建立一个
-`report_to_root` 频道（其他每只生物都被接线为可送往该频道）。
+所有频道都是广播：每个收听者收到每一条发言。运行时会给每只生物自动建一条频道（用它的
+名字命名，别人可以用 `send_channel` 私信它）；如果有 root，还会建一个 `report_to_root`
+频道，其他所有生物都能往里发言。
 
 ## 我们怎么实现它
 
-- `terrarium/engine/engine.py`：`Terrarium` 类。每个进程一个。拥有拓扑状态、运行中的生物、environment、挂著的会话存储、订阅者列表。是 async context manager (`async with Terrarium() as t:`)，并附 classmethod factory (`from_recipe`、`with_creature`、`resume`，最后一个尚未实现)。
-- `terrarium/graph/topology.py`：纯数据图模型 (`TopologyState`、
-  `GraphTopology`、`ChannelInfo`、`TopologyDelta`)。没有 live Agent 引
-  用；不需 asyncio 就能测。连通分量通过 BFS 在“生物 ↔ 频道”
-  二部图上算出；mutation 会返回一个 delta 描述 `merge` /
-  `split` / `nothing`。引擎在它上面叠 live state。
-- `terrarium/creature/host.py`：`Creature`，引擎对每只生物的 wrapper。把以前独立 Agent 与频道感知的两个面合成同一个类型。
-- `terrarium/recipe/loader.py`：走完一份 `TerrariumConfig` 套到引擎上：宣告频道、为每只生物加一条 direct channel、若有 root 加 `report_to_root`、接 listen / send 边、注入频道触发器、启动一切。
-- `terrarium/channels/channels.py`：频道注入 (当一只生物加入了一个有它要 listen 的频道的图，引擎会往它的 Agent 加一个 `ChannelTrigger`)，以及 `connect_creatures` / `disconnect_creatures` 的本体。
-- `terrarium/root.py`：`assign_root` 辅助函数。给一只已经在图里的生物，把它指定为该图的 Root：宣告（或重用）一个 `report_to_root` 频道、把图内每只其它生物接成在该频道上送消息、让 Root 在每个既有频道上 listen，并把 `creature.is_root = True` 翻起来。纯粹是频道 + wiring；工具注册和用户 IO 挂接留给上层处理。当你以 imperative 方式建图又想要传统“一团队一 Root”拓扑而不走 recipe 文件时使用。
-- `terrarium/session/coord.py`：会话合并 / 分裂策略。图合并时把两边旧 store 合成一份新的；图分裂时把 parent store 复制到两边。
-- `terrarium/events.py`：`EngineEvent` 分类，加 `EventFilter`、`ConnectionResult`、`DisconnectionResult`。
+- `terrarium/engine/engine.py`：`Terrarium` 类，每个进程一个。持有拓扑状态、活着的
+  生物、environment、挂上的记录存储和事件订阅者列表。支持异步上下文管理器
+  （`async with Terrarium() as t:`），还有几个类方法工厂（`from_recipe`、
+  `with_creature`、`resume`）。
+- `terrarium/graph/topology.py`：纯数据的图模型（`TopologyState`、`GraphTopology`、
+  `ChannelInfo`、`TopologyDelta`）。不引用任何活的 Agent，不用 asyncio 就能测。连通
+  分量是在“生物 ↔ 频道”二部图上做 BFS 算出来的；每次修改返回一个 delta，说明结果是
+  `merge`、`split` 还是 `nothing`。引擎在它上面叠加运行状态。
+- `terrarium/creature/host.py`：`Creature`，引擎给每只生物套的包装。把原来独立 Agent
+  和能感知频道的两套接口合成一个类型。
+- `terrarium/recipe/loader.py`：遍历一份 `TerrariumConfig` 应用到引擎上：声明频道、给
+  每只生物建直达频道、声明了 root 时建 `report_to_root`、连接收听/发言边、注入频道
+  触发器、启动所有东西。
+- `terrarium/channels/channels.py`：频道注入（生物加入一张图、图里有它收听的频道时，
+  给它的 Agent 加一个 `ChannelTrigger`），以及 `connect_creatures` /
+  `disconnect_creatures` 的实现。
+- `terrarium/root.py`：`assign_root_to` 辅助函数。拿一只已经在图里的生物，让它当这张图的
+  root：声明（或复用）`report_to_root` 频道，把图里其他生物都接上去往里发言，让 root
+  收听所有现有频道，再把 `creature.is_privileged = True` 打开。纯粹是频道和连接；工具注册和
+  用户 IO 挂载留在更高层。用代码命令式建图、又想要常规的“一个团队一个 root”拓扑、而
+  不走配方文件时，就用它。
+- `terrarium/session/coord.py`：对话记录的合并/拆分策略。图合并时，两份旧存储合成一份
+  新的；图拆分时，父存储给每一侧复制一份。
+- `terrarium/events.py`：`EngineEvent` 的分类，加上 `EventFilter`、`ConnectionResult`、
+  `DisconnectionResult`。
 
-新代码请直接用 `Terrarium`。顶层 re-export 是稳定的：`from kohakuterrarium import Terrarium, Creature, EngineEvent, EventFilter`。
+顶层的再导出是稳定的：
+`from kohakuterrarium import Terrarium, Creature, EngineEvent, EventFilter`。引擎之上
+面向用户的管理事务，用 [`Studio`](../studio.md)。
 
-## 因此你可以做什么
+## 于是你能做什么
 
-- **明确分工的专家团队**。 两只 `swe` 生物通过 `tasks` / `review` / `feedback` 频道拓扑协作，而 reviewer 角色则由提示词驱动。
-- **面向用户的特权节点**。 见 [特权节点](privileged-node.md)。它让用户只和一只 Agent 对话，再由那只 Agent 去编排整个团队。
-- **通过输出接线建立确定性的 pipeline 边**。 在生物配置里宣告它的轮次结束输出要自动流向下一阶段，不需要依赖 LLM 记得调用 `send_channel`。
-- **热插拔专家**。 不需重启，就能在会话中途加入新生物；现有频道会直接接上。可以通过命令式 API（`engine.add_creature`、`connect`、`disconnect`）使用，也可以由图中的生物通过[组工具](../glossary.md#group-tools--组工具)（`group_add_node`、`group_channel`、`group_wire`、…）调用。
-- **非破坏式监控**。 用 `EventFilter` 订阅引擎事件流：频道消息会和拓扑、生命周期、工具事件一起流过来，而不会与任何 consumer 竞争。
+- **分工明确的专家团队。** 两只 `swe` 生物通过 `tasks` / `review` / `feedback` 这套
+  频道拓扑协作，reviewer 角色靠提示词指定。
+- **面向用户的特权生物。** 见[特权生物](privileged-node.md)。用户只和一个 Agent 说话，
+  由它来编排整个团队。
+- **用输出转发做确定性的流水线边。** 在生物配置里声明：它一轮结束的输出自动流向下一
+  阶段，不指望 LLM 记得调用 `send_channel`。
+- **热插拔专家。** 对话进行中直接加新生物，不用重启，现有频道会接上它。可以在
+  `Terrarium` 上用代码调用，图里的生物也可以通过[组工具](../glossary.md#group-tools--组工具)
+  （`group_add_node`、`group_channel`、`group_wire`、…）来做。
+- **不打扰地旁观。** 用 `EventFilter` 订阅引擎事件流；频道消息和拓扑、生命周期、工具
+  事件一起流过来，不会和任何消费者抢。
 
-## 与频道并存的输出接线
+## 输出转发和频道一起用
 
-频道是原本的答案，而且现在仍然是正确答案，适合处理 **条件性与选用流量**：会批准*或*要求修改的 critic、任何人都可读的状态广播、群聊式侧通道。这些都依赖生物自己调用 `send_channel`。
+**条件性、可有可无的消息**，原来的答案还是频道，现在也依然正确：一个批准*或*打回的评审
+者、一条谁都能看的状态广播、一条群聊旁路。这些都靠生物自己调用 `send_channel`。
 
-输出接线则是另一条框架层级的路径：生物在配置里宣告 `output_wiring`，运行时就会在一轮结束时，把 `creature_output` TriggerEvent 直接送进目标的事件队列。没有频道、没有工具调用，这个事件走的是和其他触发器相同的路径。
+输出转发（output wiring）是框架层面的另一条路：生物在配置里声明 `output_wiring`，一轮
+结束时，运行时直接把一个 `creature_output` TriggerEvent 放进目标的事件队列。没有频道，
+没有工具调用：这个事件走的路和其他触发器一样。
 
-把接线用在 **确定性的 pipeline 边**（“下一步一定要交给 runner”）。把频道留给接线无法表达的条件式 / 广播 / 观察情境。两者可以在同一个生态瓶里自然组合，kt-biome 的 `deep_research` 与 `swe_team` 生态瓶正是这样做的。
+**确定性的流水线边**（“下一步永远是 runner”）用输出转发。输出转发表达不了的条件、
+广播、旁观场景，留给频道。两者在同一个生态瓶里配合得很好，kt-biome 的 `deep_research`
+和 `swe_team` 就是这么做的。
 
-接线的配置形状与混合模式，请见 [生态瓶指南](../../guides/terrariums.md#输出接线)。
+配置写法和混用模式见[生态瓶指南](../../guides/terrariums.md#输出转发)。
 
-## 说实话，我们的定位
+## 实话实说，现在做到哪
 
-我们把生态瓶视为横向多 Agent 的 **一种提议架构**，而不是已经完全定案的唯一答案。各个部件今天已经可以一起工作（接线 + 频道 + 热插拔 + 观察 + 对 root 的生命周期回报），而且 kt-biome 的生态瓶也把这整套从头到尾跑通了。我们仍在学习的是惯用法：什么时候该优先用接线、什么时候该用频道；要怎么在不手刻频道 plumbing 的前提下表达条件分支；要怎么让 UI 对接线活动的呈现能和频道流量并列。
+我们把生态瓶看作横向多 Agent 的一个**提议中的架构**，还没有完全定型。这些零件今天已经
+能一起工作（输出转发 + 频道 + 热插拔 + 旁观 + 给 root 的生命周期通知），kt-biome 的
+生态瓶也从头到尾跑通了它们。还在摸索的是惯用法：什么时候该用输出转发、什么时候该用
+频道；怎么不手写频道管线就表达条件分支；怎么让界面里转发活动和频道消息一样清楚。
 
-当工作流本质上就是多生物协作，而且你希望生物保持可携时，就用它。当任务比较自然地在一只生物内部拆解时，就用子代理（纵向）：对多数“我需要上下文隔离”的直觉来说，纵向通常更简单。两种都合理；框架不替你做决定。
+工作流确实需要多只生物、又希望生物保持可移植时，用它。任务天然在一只生物内部就能拆开
+时，用子代理（纵向）；大多数“我需要上下文隔离”的直觉，用纵向更简单。两种都是正路，
+框架不替你挑。
 
-至于我们正在探索的完整改进方向（UI 中接线事件的呈现、条件式接线、内容模式、接线热插拔），请参见 [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)。
+我们在探索的完整改进清单（界面里展示转发事件、条件转发、内容模式、转发的热插拔）见
+[ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)。
 
-## 不要被它框住
+## 别被它框住
 
-没有 root 的生态瓶是合理的（无头协作工作）。没有生物的 root，则是一只附带特殊工具的独立 Agent。一只生物在不同执行中，可以属于零个、一个或多个生态瓶；生态瓶不会污染生物本身。
+没有 root 的生态瓶是正当的（无人值守的协作任务）。没有其他生物的 root，就是一个带特殊
+工具的独立 Agent。一只生物在不同的运行里可以属于零个、一个或多个生态瓶；生态瓶不会
+“污染”生物。
 
 ## 另见
 
-- [多 Agent 概览](README.md)：纵向与横向。
-- [特权节点](privileged-node.md)：图中代表用户的特权生物。
-- [动态图](dynamic-graph.md)：自动合并 / 自动分裂与图内的组工具表面。
-- [图与会话](../impl-notes/graph-and-sessions.md)：
-  合并 / 分裂记账的实现细节。
-- [频道](../modules/channel.md)：生态瓶所由之构成的原语。
-- [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)：生态瓶接下来的方向。
+- [多只生物](README.md)：纵向和横向。
+- [特权生物](privileged-node.md)：每张图里带组工具的那只生物；配方里的 `root:` 关键字把
+  一只生物提升为特权生物。
+- [动态图](dynamic-graph.md)：自动合并/拆分，以及图内的组工具接口。
+- [团队与对话记录](../impl-notes/graph-and-sessions.md)：合并/拆分记账是怎么实现的。
+- [频道](../modules/channel.md)：组成生态瓶的基本件。
+- [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)：生态瓶
+  往哪里走。

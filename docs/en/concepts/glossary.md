@@ -318,8 +318,8 @@ discovers their tools, and surfaces them to the LLM through meta-tools
 
 The background process that summarises old conversation turns when the
 context is getting full. Non-blocking: the controller keeps running
-while the summariser works, and the swap happens atomically between
-turns. Full: [non-blocking compaction](impl-notes/non-blocking-compaction.md).
+while the summariser works, and the swap happens atomically, without waiting
+for the turn to end. Full: [non-blocking compaction](impl-notes/non-blocking-compaction.md).
 
 ## Laboratory (Lab)
 

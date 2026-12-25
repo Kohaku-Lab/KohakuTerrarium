@@ -33,12 +33,12 @@ FAMILIES: list[tuple[tuple[str, ...], dict[str, str]]] = [
         {
             "en": "Running sessions",
             "zh-TW": "執行中的對話",
-            "zh-CN": "运行中的会话",
+            "zh-CN": "运行中的对话",
         },
     ),
     (
         ("/api/sessions/topology", "/api/sessions/wiring"),
-        {"en": "Channels and wires", "zh-TW": "頻道與接線", "zh-CN": "频道与接线"},
+        {"en": "Channels and wires", "zh-TW": "頻道與接線", "zh-CN": "频道与输出转发"},
     ),
     (
         (
@@ -61,12 +61,12 @@ FAMILIES: list[tuple[tuple[str, ...], dict[str, str]]] = [
         {
             "en": "Guests of a session",
             "zh-TW": "對話的訪客",
-            "zh-CN": "会话的访客",
+            "zh-CN": "对话的访客",
         },
     ),
     (
         ("/api/sessions",),
-        {"en": "Saved sessions", "zh-TW": "存下的對話", "zh-CN": "已保存的会话"},
+        {"en": "Saved sessions", "zh-TW": "存下的對話", "zh-CN": "已保存的对话"},
     ),
     (
         ("/api/given",),
@@ -81,7 +81,7 @@ FAMILIES: list[tuple[tuple[str, ...], dict[str, str]]] = [
     (("/api/stickers",), {"en": "Stickers", "zh-TW": "貼圖", "zh-CN": "贴纸"}),
     (("/api/symbionts",), {"en": "Symbionts", "zh-TW": "共生者", "zh-CN": "共生者"}),
     (("/api/files",), {"en": "Files", "zh-TW": "檔案", "zh-CN": "文件"}),
-    (("/api/jobs",), {"en": "Long work", "zh-TW": "長時間工作", "zh-CN": "长时间工作"}),
+    (("/api/jobs",), {"en": "Long work", "zh-TW": "長時間工作", "zh-CN": "耗时任务"}),
     (
         ("/api/catalog", "/api/registry/extensions"),
         {
@@ -103,10 +103,10 @@ FAMILIES: list[tuple[tuple[str, ...], dict[str, str]]] = [
         ("/api/setup", "/api/programs"),
         {"en": "Setup", "zh-TW": "首次設定", "zh-CN": "首次设置"},
     ),
-    (("/api/audit",), {"en": "What is open", "zh-TW": "檢查", "zh-CN": "检查"}),
+    (("/api/audit",), {"en": "What is open", "zh-TW": "檢查", "zh-CN": "安全检查"}),
     (
         ("/api/auth",),
-        {"en": "Accounts and tokens", "zh-TW": "帳號與 token", "zh-CN": "账户与令牌"},
+        {"en": "Accounts and tokens", "zh-TW": "帳號與 token", "zh-CN": "账号与 Token"},
     ),
     (
         ("/api/remote-access",),
@@ -130,14 +130,14 @@ FAMILIES: list[tuple[tuple[str, ...], dict[str, str]]] = [
     ),
     (
         ("/api/app",),
-        {"en": "The installation", "zh-TW": "這份安裝", "zh-CN": "这份安装"},
+        {"en": "The installation", "zh-TW": "這份安裝", "zh-CN": "当前安装"},
     ),
     (
         ("/api/extensions",),
         {
             "en": "Interfaces of packages",
             "zh-TW": "套件的介面",
-            "zh-CN": "包的界面",
+            "zh-CN": "包提供的界面",
         },
     ),
     (
@@ -151,13 +151,13 @@ FAMILIES: list[tuple[tuple[str, ...], dict[str, str]]] = [
         {
             "en": "Health, numbers, graph",
             "zh-TW": "健康狀態、數字、關係圖",
-            "zh-CN": "健康状态、数字、关系图",
+            "zh-CN": "健康检查、指标、关系图",
         },
     ),
     (("/ws",), {"en": "WebSockets", "zh-TW": "WebSocket", "zh-CN": "WebSocket"}),
     (
         ("/api/configs", "/api/registry", "/api/studio", "/api/persistence"),
-        {"en": "Second addresses", "zh-TW": "第二個位址", "zh-CN": "第二个地址"},
+        {"en": "Second addresses", "zh-TW": "第二個位址", "zh-CN": "别名地址"},
     ),
 ]
 
@@ -199,7 +199,7 @@ tags:
 """,
     "zh-CN": """---
 title: HTTP 路由
-summary: 服务器的每个路由、用途，以及它接受的字段。
+summary: 服务器的全部路由：各自做什么，接收哪些字段。
 tags:
   - reference
   - http
@@ -208,10 +208,11 @@ tags:
 
 # HTTP 路由
 
-服务器会响应的每个地址。如何使用、返回的内容、聊天协议与约定，见 [HTTP API](http.md)。
+服务器能响应的地址全在这里。怎么用、返回什么、聊天协议和各种约定，见 [HTTP API](http.md)。
 
-本页由 `scripts/http_routes.py` 从服务器自己的 schema 生成，说明文字保持英文；要修改时，请改路由的 docstring，
-不要改这个文件。**Takes** 是查询参数（写在 `?` 之后）与 JSON 内容的字段；`*` 表示必填。运行中的服务器在 `/docs` 显示类型。
+这一页是 `scripts/http_routes.py` 根据服务器自己的 schema 生成的，所以表里的说明是英文原文。要改说明，就改路由的
+docstring，别直接改这个文件。**Takes** 一栏列出查询参数（`?` 后面的部分）和 JSON 请求体的字段，带 `*` 的必填。
+字段的类型，打开运行中服务器的 `/docs` 查看。
 """,
 }
 

@@ -37,7 +37,7 @@ contributes the tools; nothing about it is built into the framework core.
 | Sign in to websites, forget the logins | the same place | | |
 | Switch it on for a running creature, change its options | The session's **Settings** → **Tools & Plugins** → **Plugins** → **Computer and browser** → **Browser** | `/plugin` → **Computer and browser** | |
 | Default for every new session | Settings → **Tools & Plugins** → **Plugins** → **Computer and browser** → **Browser** | | |
-| Part of a creature | **Studio** → the creature → **Habits** | | `plugins:` in its config |
+| Part of a creature | **Studio** → the creature → **Plugins** | | `plugins:` in its config |
 | Watch it, work in it | **Screen** at the bottom right of the chat, or the screen button on a card | | |
 
 ## Open it
