@@ -20,33 +20,31 @@ class TimerTrigger(BaseTrigger):
 
     setup_tool_name = "add_timer"
     setup_description = (
-        "Install a timer that wakes the agent every N seconds with a custom prompt."
+        "Wake yourself every N seconds with a prompt of yours. Use it to look at "
+        "something again and again. Not for a time of day - use add_schedule."
     )
     setup_param_schema = {
         "type": "object",
         "properties": {
             "interval": {
                 "type": "number",
-                "description": "Seconds between fires (must be > 0).",
+                "description": "Seconds between two times, above 0",
             },
             "prompt": {
                 "type": "string",
-                "description": "Prompt injected when the timer fires.",
+                "description": "What you are told each time",
             },
             "immediate": {
                 "type": "boolean",
-                "description": "If true, fire once right after install before waiting.",
+                "description": "Also at once (default false)",
                 "default": False,
             },
         },
         "required": ["interval", "prompt"],
     }
     setup_full_doc = (
-        "Installs a TimerTrigger. The agent will be woken every `interval` "
-        "seconds with the given `prompt` injected as a user_input-style event. "
-        "Set `immediate: true` to fire once immediately on install as well. "
-        "The tool returns the installed trigger id — stash it in scratchpad "
-        "if you may need to stop_task it later."
+        "You get a message `[Trigger <id> fired]` with your `prompt` every `interval` "
+        "seconds, also when nobody writes to you, until `delete_trigger` ends it."
     )
 
     def to_resume_dict(self) -> dict[str, Any]:

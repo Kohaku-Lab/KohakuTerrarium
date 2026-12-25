@@ -16,7 +16,7 @@ import sys
 import time
 
 from kohakuterrarium.cli.words import reason, say
-from kohakuterrarium.cli.words.layout import cells
+from kohakuterrarium.cli.words.layout import facts, table
 from kohakuterrarium.packages.marketplace import marketplace
 from kohakuterrarium.packages.marketplace.types import (
     MarketplaceError,
@@ -28,25 +28,19 @@ from kohakuterrarium.utils.secrets import hide_logins
 
 def _render_table(rows: list[dict[str, str]], cols: list[str]) -> None:
     """Plain-text aligned-column table.  ``cols`` is the column order."""
-    if not rows:
-        return
-    lines = [{c: say(c) for c in cols}, *rows]
-    widths = {c: max(cells(line.get(c, "")) for line in lines) for c in cols}
-    lines.insert(1, {c: "-" * widths[c] for c in cols})
-    for line in lines:
-        shown = (line.get(c, "") for c in cols)
-        padded = (s + " " * (w - cells(s)) for s, w in zip(shown, widths.values()))
-        print("  ".join(padded).rstrip())
+    lines = ([row.get(col, "") for col in cols] for row in rows)
+    print("\n".join(table(map(say, cols), lines)))
 
 
 def list_sources_cli(args) -> int:  # noqa: ARG001 — kept for dispatcher signature
     """``kt marketplace list`` — show configured sources, in lookup order."""
     sources = marketplace.list_sources()
     if not sources:
-        print("No marketplace sources configured.")
+        print(say("There is no source."))
         return 0
+    default = marketplace.DEFAULT_SOURCE_URL
     for i, src in enumerate(sources, 1):
-        tag = "  (default)" if src.url == marketplace.DEFAULT_SOURCE_URL else ""
+        tag = f"  ({say('default')})" if src.url == default else ""
         print(f"{i}. [{src.alias}] {hide_logins(src.url)}{tag}")
     return 0
 
@@ -56,27 +50,31 @@ def add_source_cli(args) -> int:
     try:
         added = marketplace.add_source(args.url, alias=args.alias)
     except ValueError as exc:
-        print(f"Error: {exc}", file=sys.stderr)
+        print(say("Error: {error}", error=reason(exc)), file=sys.stderr)
         return 1
     sources = marketplace.list_sources()
-    print(f"Added source [{added.alias}] {hide_logins(added.url)}")
-    print(f"({len(sources)} source{'s' if len(sources) != 1 else ''} now configured.)")
+    shown = f"[{added.alias}] {hide_logins(added.url)}"
+    print(say("Added: {source}", source=shown))
+    print(say("Sources now: {count}", count=len(sources)))
     return 0
 
 
 def remove_source_cli(args) -> int:
     """``kt marketplace remove <url-or-alias>``."""
     if marketplace.remove_source(args.target):
-        print(f"Removed source: {hide_logins(args.target)}")
+        print(say("Removed: {source}", source=hide_logins(args.target)))
         return 0
-    print(f"No source matches {hide_logins(args.target)!r}", file=sys.stderr)
+    unknown = "There is no source {name}. All of them: {command}"
+    named = {"name": hide_logins(args.target), "command": "kt marketplace list"}
+    print(say(unknown, **named), file=sys.stderr)
     return 1
 
 
 def reset_sources_cli(args) -> int:  # noqa: ARG001
     """``kt marketplace reset`` — restore the built-in default list."""
     marketplace.reset_sources()
-    print("Marketplace sources reset to default (TerrariumMarket).")
+    only = "Only the source that KT comes with is left: TerrariumMarket."
+    print(say(only))
     return 0
 
 
@@ -168,7 +166,7 @@ def info_cli(args) -> int:
     try:
         entry, version = marketplace.resolve_sync(spec)
     except MarketplaceError as exc:
-        print(f"Error: {exc}", file=sys.stderr)
+        print(say("Error: {error}", error=reason(exc)), file=sys.stderr)
         return 1
 
     # Preserve an explicit source alias so the install hint cannot resolve to a
@@ -178,28 +176,31 @@ def info_cli(args) -> int:
 
     print(f"{entry.name}")
     print("-" * (len(entry.name) + 2))
-    print(f"  description: {entry.description}")
-    print(f"  author:      {entry.author}")
-    print(f"  license:     {entry.license}")
-    print(f"  framework:   {entry.framework}")
-    print(f"  homepage:    {entry.homepage or hide_logins(entry.repo)}")
-    print(f"  source:      [{entry.source_alias}] {entry.source_url}")
-    print(f"  tags:        {', '.join(entry.tags)}")
-    print()
-    print(f"  resolved:    {version.tag} (released {version.released})")
     constraint = version.framework or entry.framework
-    if note := marketplace.untried_note(entry.name, version.tag, constraint):
-        print(f"  note:        {note}")
-    if version.notes:
-        print(f"  notes:       {version.notes}")
+    dated = "{version}, of {date}"
+    rows = (
+        ("description", entry.description),
+        ("author", entry.author),
+        ("license", entry.license),
+        ("made for KT", entry.framework),
+        ("website", entry.homepage or hide_logins(entry.repo)),
+        ("source", f"[{entry.source_alias}] {hide_logins(entry.source_url)}"),
+        ("tags", ", ".join(entry.tags)),
+        (
+            "would be installed",
+            say(dated, version=version.tag, date=version.released),
+        ),
+        ("note", marketplace.untried_note(entry.name, version.tag, constraint)),
+        ("what is new", version.notes),
+    )
+    print("\n".join(facts((say(name), value) for name, value in rows)))
     print()
-    print("  Versions:")
+    print(f"  {say('versions')}:")
     for v in entry.versions:
-        tag_str = v.tag.ljust(14)
-        flag = " [yanked]" if v.yanked else ""
-        print(f"    {tag_str}{v.released}{flag}")
+        flag = f"  [{say('withdrawn')}]" if v.yanked else ""
+        print(f"    {v.tag:<14}{v.released}{flag}")
     print()
-    print(f"  Install: kt install {install_spec}")
+    print(say("Install it: {command}", command=f"kt install {install_spec}"))
     return 0
 
 
@@ -256,5 +257,5 @@ def marketplace_cli(args) -> int:
         case "info":
             return info_cli(args)
         case _:
-            print(f"Unknown marketplace subcommand: {sub}", file=sys.stderr)
+            print(say("There is no command '{name}' here.", name=sub), file=sys.stderr)
             return 2

@@ -1858,7 +1858,7 @@ class TestSessionIntegration:
             await switched.start()
             await switched.run("call echo while it is off")
             refusal = str(switch_llm.call_log[1])
-            assert "Tool 'echo' is turned off for this agent" in refusal
+            assert "The user turned 'echo' off" in refusal
             assert "echoed: while off" not in refusal
             assert switched.set_tool_enabled("echo", True) is True
             assert switched_store.state["plain:disabled_tools"] == "[]"

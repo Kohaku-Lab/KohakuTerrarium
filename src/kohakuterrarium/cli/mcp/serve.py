@@ -10,6 +10,8 @@ from kohakuterrarium.cli.program_download import (
     show_progress,
     tell_download,
 )
+from kohakuterrarium.cli.words import reason, say
+from kohakuterrarium.cli.words.layout import facts
 from kohakuterrarium.mcp_server.endpoint import EndpointStore
 from kohakuterrarium.mcp_server.management import manage
 from kohakuterrarium.mcp_server.migration import migrate
@@ -67,10 +69,11 @@ _SHARED_NGROK = (
 def _how_to_connect(record) -> str:
     """What the client is given: the private URL, or the tunnel to choose."""
     if record.tunnel == "openai":
-        return (
-            "No URL in this mode. In ChatGPT, choose Tunnel under Connection and this "
-            f"tunnel:\n{record.openai_tunnel_id}"
+        tunnel = (
+            "There is no URL in this mode. In ChatGPT, choose Tunnel under Connection "
+            "and this tunnel:"
         )
+        return f"{say(tunnel)}\n{record.openai_tunnel_id}"
     if record.url is None:
         raise ValueError(
             "There is no address yet; every start gives a new one. See kt mcp-serve status"
@@ -93,7 +96,8 @@ def _fetch_program(store: EndpointStore, *, quiet: bool) -> None:
     try:
         program.download((lambda _done, _size: None) if quiet else show_progress)
     except ProgramError as exc:
-        raise RuntimeError(f"cloudflared was not downloaded: {exc.reason}") from exc
+        failed = "cloudflared was not downloaded: {reason}"
+        raise RuntimeError(say(failed, reason=reason(exc.reason))) from exc
     finally:
         if not quiet:
             print()
@@ -110,7 +114,8 @@ def _get_ready_to_open(store: EndpointStore, args) -> None:
         return
     _fetch_program(store, quiet=args.json)
     if not args.json:
-        print("Opening a temporary address; this can take a minute ...", flush=True)
+        opening = "Opening a temporary address; this can take a minute ..."
+        print(say(opening), flush=True)
 
 
 def _print_connection(store: EndpointStore, *, replaced: bool) -> None:
@@ -119,10 +124,10 @@ def _print_connection(store: EndpointStore, *, replaced: bool) -> None:
     if record.url is None:
         print(_how_to_connect(record))
         return
-    print("Connection URL (keep private): " + record.url)
+    print(say("URL for the connection, keep it private: {url}", url=record.url))
     if record.tunnel == "cloudflare_quick":
-        print(_REPLACE if replaced else _IN_CHATGPT)
-        print(_TEMPORARY)
+        print(say(_REPLACE if replaced else _IN_CHATGPT))
+        print(say(_TEMPORARY))
 
 
 def _register_current_folder(store: EndpointStore) -> str | None:
@@ -135,7 +140,7 @@ def _register_current_folder(store: EndpointStore) -> str | None:
     identity = Path(workspace_identity(here))
     entries = store.registry.read()
     if identity in (Path(workspace_identity(Path.home())), Path(identity.anchor)):
-        return None if entries else _NO_WORKSPACE
+        return None if entries else say(_NO_WORKSPACE)
     if any(identity.is_relative_to(entry.path) for entry in entries.values()):
         return None
     base = re.sub(r"[^A-Za-z0-9_.-]+", "-", here.name).strip("-_.")[:60] or "workspace"
@@ -145,8 +150,70 @@ def _register_current_folder(store: EndpointStore) -> str | None:
     try:
         manage(store, "add", name=name, path=here)
     except (RuntimeError, ValueError, OSError) as exc:
-        return f"This folder was not registered as a workspace: {exc}"
-    return f"This folder is now the workspace {name}."
+        failed = "This folder was not registered as a workspace: {reason}"
+        return say(failed, reason=reason(exc))
+    return say("This folder is now the workspace {name}.", name=name)
+
+
+def _print_rotated(store: EndpointStore) -> None:
+    print(say("The secret part of the URL is a new one. The server stays stopped."))
+    print(f"  {say('settings in')}: {store.home_dir}")
+    commands = {"start": "kt mcp-serve start", "url": "kt mcp-serve url"}
+    then = (
+        "Start it with {start}. ChatGPT needs no change."
+        if store.load().tunnel == "openai"
+        else "Start it with {start}, see the new URL with {url}, and put it into your "
+        "MCP clients."
+    )
+    print(say(then, **commands))
+
+
+def _print_state(result: dict) -> None:
+    """How the server is and what it runs with, a line each."""
+    management = result.get("management") or {}
+    setups = [
+        settings
+        and say("{way}; port: {port}", way=way_in(settings), port=settings["port"])
+        for settings in (result.get("active"), result.get("configured"))
+    ]
+    rows = (
+        ("MCP server", say(result["state"])),
+        ("reachable on this computer", _yes(result.get("local_ready"))),
+        ("reachable from outside", _yes(result.get("public_ready"))),
+        ("workspaces", say(management.get("state") or "")),
+        ("runs with", setups[0]),
+        ("set up", setups[1]),
+        ("settings in", result["home_dir"]),
+    )
+    print("\n".join(facts(((say(name), value) for name, value in rows), indent="")))
+    if management.get("error"):
+        print(reason(management["error"]))
+
+
+def _yes(whether: object) -> str:
+    return say("yes" if whether else "no")
+
+
+def _print_hints(command: str, result: dict) -> None:
+    """What there is to do about the state of the server."""
+    if not result.get("active") and not result.get("configured"):
+        nothing = "Nothing is set up; kt mcp-serve start opens a temporary address."
+        print(say(nothing))
+    if command == "status" and result.get("address_changed"):
+        print(say(_REPLACE), say("See it with: {command}", command="kt mcp-serve url"))
+    if result.get("restart_required"):
+        waiting = "Changed settings that wait for a restart ({command}):"
+        print(say(waiting, command="kt mcp-serve restart"))
+        for key, change in result["pending_changes"].items():
+            print(f"  {key}: {change['running']} -> {change['configured']}")
+    if result.get("address_shared"):
+        print(say(_SHARED_NGROK if result["tunnel"] == "ngrok" else _SHARED))
+    starts = command in {"start", "restart"}
+    if starts and result.get("local_ready") and not result.get("public_ready"):
+        openai = result["tunnel"] == "openai"
+        print(say(_NOT_CONNECTED if openai else _NOT_REACHED))
+    if result.get("error"):
+        print(reason(result["error"]))
 
 
 def mcp_serve_cli(args) -> int:
@@ -176,7 +243,10 @@ def mcp_serve_cli(args) -> int:
             )
             if command == "migrate" and not args.json:
                 print(
-                    "New endpoint credentials created. Start the endpoint and register its new URL in your MCP client."
+                    say(
+                        "Moved. The connection has a new URL: start the server and give "
+                        "the URL to your MCP client."
+                    )
                 )
             return 0
         if command == "url":
@@ -199,51 +269,13 @@ def mcp_serve_cli(args) -> int:
         if args.json:
             print(json.dumps(result, ensure_ascii=False))
         elif command == "rotate":
-            print("MCP secret rotated; endpoint remains stopped.")
-            print(f"Configuration environment: {result['home_dir']}")
-            if store.load().tunnel != "openai":
-                print(
-                    "Use 'kt mcp-serve start' to start and 'kt mcp-serve url' to copy "
-                    "the new URL (use the same --home-dir). Update your MCP clients."
-                )
-            else:
-                print("Use 'kt mcp-serve start' to start. ChatGPT needs no change.")
+            _print_rotated(store)
         else:
-            print(
-                f"MCP: {result['state']}; local={result.get('local_ready', False)}; public={result.get('public_ready', False)}"
-            )
-            print(f"Configuration environment: {result['home_dir']}")
+            _print_state(result)
             if folder_note:
                 print(folder_note)
-            management = result.get("management")
-            if management:
-                print(f"Management: {management['state']}")
-                if management.get("error"):
-                    print(management["error"])
-            for label, settings in (
-                ("Running", result.get("active")),
-                ("Configured", result.get("configured")),
-            ):
-                if settings:
-                    print(f"{label}: {way_in(settings)}; port: {settings['port']}")
-            if not result.get("active") and not result.get("configured"):
-                print(
-                    "Nothing is set up; kt mcp-serve start opens a temporary address."
-                )
-            if command == "status" and result.get("address_changed"):
-                print(_REPLACE + " See it with: kt mcp-serve url")
-            if result.get("restart_required"):
-                print("Pending setup settings; stop and start to apply:")
-                for key, change in result["pending_changes"].items():
-                    print(f"  {key}: {change['running']!r} -> {change['configured']!r}")
-            if result.get("address_shared"):
-                print(_SHARED_NGROK if result["tunnel"] == "ngrok" else _SHARED)
+            _print_hints(command, result)
             starts = command in {"start", "restart"}
-            if starts and result.get("local_ready") and not result.get("public_ready"):
-                openai = result["tunnel"] == "openai"
-                print(_NOT_CONNECTED if openai else _NOT_REACHED)
-            if result.get("error"):
-                print(result["error"])
             if starts and result.get("public_ready"):
                 _print_connection(
                     store,
@@ -260,5 +292,5 @@ def mcp_serve_cli(args) -> int:
         if getattr(args, "json", False):
             print(json.dumps({"error": str(exc)}, ensure_ascii=False))
         else:
-            print(f"MCP: {exc}")
+            print(say("Error: {error}", error=reason(exc)))
         return 1

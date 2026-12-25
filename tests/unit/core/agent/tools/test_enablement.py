@@ -22,8 +22,8 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.testing.llm import ScriptedLLM
 
 REFUSAL = (
-    "Tool 'probe' is turned off for this agent. Use another tool, "
-    "or turn it on with /module enable probe."
+    "The user turned 'probe' off. Use another tool, or ask the user to turn it on "
+    "with /module enable probe."
 )
 
 

@@ -773,18 +773,11 @@ class TestCommandsIntegration:
         await _run_turn(agent, "show me the jobs")
         asst = _assistant_text(agent)
 
-        # read_job rendered the completed job's exact output + exit code.
-        assert "## job_done_1 - OK" in asst
-        assert "line-zero\nline-one\nline-two\nline-three" in asst
-
-        # --lines 2 --offset 1 sliced the output to lines 1..2 only.
-        assert "line-one\nline-two" in asst
-        # The sliced render dropped line-zero and line-three from that block.
+        # read_job gives the whole output, and a part of it with --lines / --offset.
+        assert "## job_done_1 - OK\nline-zero\nline-one\nline-two\nline-three" in asst
         assert "## job_done_1 - OK\nline-one\nline-two\n" in asst
-
-        # The errored job rendered the error branch.
-        assert "## job_errored_3 - ERROR" in asst
-        assert "Error: boom: the job blew up" in asst
+        # A failed job says what went wrong.
+        assert "## job_errored_3 - ERROR\nError: boom: the job blew up" in asst
 
         # The running job → "still running" status string, not an error.
         assert "[Job job_running_2 is still running:" in asst

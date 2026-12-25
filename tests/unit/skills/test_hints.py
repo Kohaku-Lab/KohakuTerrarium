@@ -23,7 +23,7 @@ from kohakuterrarium.testing.llm import ScriptedLLM
 def configure_skills(agent, tmp_path):
     (tmp_path / "example.py").write_text("pass\n")
     agent.skills = SkillRegistry()
-    skill = Skill("inspect", "Inspect Python files", "Instructions", paths=["*.py"])
+    skill = Skill("inspect", "Python files", "Instructions", paths=["*.py"])
     agent.skills.add(skill)
     agent.skill_path_scanner = SkillPathScanner()
     return skill
@@ -50,18 +50,18 @@ async def test_a_hint_is_read_once_and_again_only_when_it_changed(agent):
         return str(agent.llm.last_messages[-1]["content"])
 
     await agent.run("first")
-    assert "**inspect**" in newest() and newest().endswith("first")
+    assert "`inspect` (*.py)" in newest() and newest().endswith("first")
     await agent.run("second")
     assert newest() == "second"
-    agent.skills.get("inspect").description = "Changed guidance"
+    agent.skills.get("inspect").paths = ["*.py", "*.pyi"]
     await agent.run("third")
-    assert "Changed guidance" in newest()
+    assert "*.pyi" in newest()
     agent.skills.disable("inspect")
     await agent.run("fourth")
     assert newest() == "fourth"
     # A hint that waits goes when nothing matches any more.
     agent.skills.enable("inspect")
-    agent.skills.get("inspect").description = "Waiting guidance"
+    agent.skills.get("inspect").paths = ["*.py", "*.md"]
     inject_skill_path_hint(agent)
     agent.skills.disable("inspect")
     await agent.run("fifth")
@@ -72,14 +72,14 @@ async def test_background_work_brings_no_hint_and_a_user_beside_it_does(agent):
     background = TriggerEvent(type="tool_complete", content="done")
     await agent._begin_batch([background])
     await agent._process_event(TriggerEvent(type="trigger", content="Background"))
-    assert "## Skill Context" not in str(agent.llm.last_messages)
+    assert "[Skills for files" not in str(agent.llm.last_messages)
     await agent.run("A user")
-    assert "## Skill Context" in str(agent.llm.last_messages)
+    assert "[Skills for files" in str(agent.llm.last_messages)
     # What was cleared away can be told again.
     result = await ClearCommand().execute("--force", UserCommandContext(agent=agent))
     assert result.error is None
     await agent.run("Another")
-    assert "## Skill Context" in str(agent.llm.last_messages[-1])
+    assert "[Skills for files" in str(agent.llm.last_messages[-1])
 
 
 class _Connection:
@@ -138,7 +138,7 @@ class _InspectTool(BaseTool):
 
     async def _execute(self, args, **kwargs):
         self.calls += 1
-        self.skill.description = "Changed between tool calls"
+        self.skill.paths = ["*.py", "*.txt"]
         return ToolResult(output="Result", exit_code=0)
 
 
@@ -164,7 +164,7 @@ async def test_native_tool_continuations_keep_hint_and_send_only_delta(tmp_path)
         assert tool.calls == 2
         assert len(connection.sent) == 3
         hint = connection.sent[0]["input"][0]
-        assert "Inspect Python files" in str(hint)
+        assert "`inspect` (*.py)" in str(hint)
         for n, request in enumerate(connection.sent[1:], 1):
             assert request.get("previous_response_id") == f"response_{n}"
             assert [item["type"] for item in request["input"]] == [
@@ -174,10 +174,10 @@ async def test_native_tool_continuations_keep_hint_and_send_only_delta(tmp_path)
         # Changed guidance comes with the next message, which is all that is sent.
         await agent.run("Follow up")
         assert connection.sent[3]["previous_response_id"] == "response_3"
-        assert "Changed between tool calls" in str(connection.sent[3]["input"])
+        assert "`inspect` (*.py, *.txt)" in str(connection.sent[3]["input"])
         await agent.run("Unchanged guidance")
         assert connection.sent[4]["previous_response_id"] == "response_4"
-        assert "## Skill Context" not in str(connection.sent[4]["input"])
+        assert "[Skills for files" not in str(connection.sent[4]["input"])
     finally:
         await agent.stop()
         await provider.close()
@@ -219,7 +219,7 @@ async def test_next_user_refreshes_hint_after_error_or_cancellation(tmp_path, ca
         first = await asyncio.wait_for(turn, 2)
         assert first.status == ("interrupted" if cancel else "error")
         assert (await agent.run("Next user")).text == "Done"
-        assert "## Skill Context" not in str(llm.last_messages[-1])
+        assert "[Skills for files" not in str(llm.last_messages[-1])
     finally:
         llm.release.set()
         await agent.stop()

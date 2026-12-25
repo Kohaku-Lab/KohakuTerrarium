@@ -26,6 +26,7 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from kohakuterrarium.cli.words import say
 from kohakuterrarium.launcher.terminal import TERMINAL_ENV
 from kohakuterrarium.utils.interpreter import (
     bundled_runtime,
@@ -64,7 +65,7 @@ class ShimItem:
     dest: Path
     source: Path | None = None
     content: str | None = None
-    reason: str = ""
+    missing: Path | None = None
 
 
 @dataclass
@@ -186,7 +187,10 @@ def build_plan(
             )
             for name, sub in SHIM_SUBCOMMANDS.items()
         ]
-        note = "Wrappers run the launcher on its interpreter (desktop app or terminal install)."
+        note = say(
+            "The commands start KT with its own Python (desktop app or terminal "
+            "install)."
+        )
         return ShimPlan(MODE_RUNTIME, target_dir, system, items, on_path, note)
 
     if bundle:
@@ -199,7 +203,7 @@ def build_plan(
             )
             for name, sub in SHIM_SUBCOMMANDS.items()
         ]
-        note = "Desktop bundle: wrappers forward to the app's bundled runtime."
+        note = say("The commands lead to the desktop app.")
         return ShimPlan(MODE_BUNDLE, target_dir, system, items, on_path, note)
 
     if system == "Windows":
@@ -209,7 +213,10 @@ def build_plan(
             system,
             [],
             on_path,
-            "On Windows, install for the terminal with: pipx install kohakuterrarium",
+            say(
+                "On Windows, install for the terminal with: {command}",
+                command="pipx install kohakuterrarium",
+            ),
         )
 
     items = []
@@ -230,7 +237,7 @@ def build_plan(
                     name=name,
                     action="skip",
                     dest=_dest_for(target_dir, name, system),
-                    reason=f"no console script at {source}",
+                    missing=source,
                 )
             )
     return ShimPlan(MODE_CONSOLE, target_dir, system, items, on_path, "")
@@ -245,30 +252,31 @@ def apply_plan(plan: ShimPlan) -> list[str]:
     plan.target_dir.mkdir(parents=True, exist_ok=True)
     for item in plan.items:
         if item.action == "skip":
-            messages.append(f"skip {item.name}: {item.reason}")
+            left_out = "{name} is left out: {path} is not there"
+            messages.append(say(left_out, name=item.name, path=item.missing))
             continue
         # Replacement is intentional only for shims we own, so reinstalling
         # repairs stale targets without deleting an unrelated user command.
         if item.dest.is_symlink() or item.dest.exists():
             if not is_ours(item.dest):
                 messages.append(
-                    f"skip {item.name}: {item.dest} is not a kohakuterrarium shim"
+                    say("{path} stays: it is not a command of KT", path=item.dest)
                 )
                 continue
             try:
                 item.dest.unlink()
             except OSError as exc:
-                messages.append(
-                    f"FAILED {item.name}: cannot replace {item.dest} ({exc})"
-                )
+                failed = "{path} could not be replaced: {reason}"
+                messages.append(say(failed, path=item.dest, reason=exc))
                 continue
         if item.action == "symlink" and item.source is not None:
             os.symlink(item.source, item.dest)
-            messages.append(f"linked {item.dest} -> {item.source}")
+            leads = "{path} leads to {target}"
+            messages.append(say(leads, path=item.dest, target=item.source))
         elif item.action == "wrapper" and item.content is not None:
             item.dest.write_text(item.content, encoding="utf-8")
             os.chmod(item.dest, 0o755)
-            messages.append(f"wrote {item.dest}")
+            messages.append(say("{path} is written", path=item.dest))
     return messages
 
 

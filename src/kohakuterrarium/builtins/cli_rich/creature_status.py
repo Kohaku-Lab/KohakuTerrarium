@@ -13,6 +13,8 @@ State priorities (highest first, used by the roster at narrow widths):
 from dataclasses import dataclass
 from typing import Any, Literal
 
+from kohakuterrarium.builtins.ktui.words import say
+
 StatusState = Literal["working", "idle", "waiting", "stopped"]
 
 
@@ -86,7 +88,7 @@ def _question_summary(question: dict[str, Any]) -> str:
     """The tool that asks to run, or the question itself, in short."""
     asks = f"{question['tool']}: {question['text']}" if question["tool"] else ""
     text = asks or question["text"]
-    return _truncate(f"needs: {text}") if text else "needs input"
+    return _truncate(text) if text else say("a question for you")
 
 
 def derive_status(creature: Any) -> CreatureStatus:
@@ -94,14 +96,14 @@ def derive_status(creature: Any) -> CreatureStatus:
     cid = getattr(creature, "creature_id", "") or ""
     agent = getattr(creature, "agent", None)
     state: StatusState = "idle"
-    activity = "idle"
+    activity = say("idle")
     if not getattr(creature, "is_running", False):
-        state = activity = "stopped"
+        state, activity = "stopped", say("stopped")
     elif (question := _pending_question(agent)) is not None:
         state, activity = "waiting", _question_summary(question)
     elif _is_processing(agent):
         state = "working"
-        activity = _running_job_summary(agent) or "Generating response"
+        activity = _running_job_summary(agent) or say("generating")
     return CreatureStatus(
         creature_id=cid,
         name=getattr(creature, "name", "") or cid or "creature",

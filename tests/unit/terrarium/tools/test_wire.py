@@ -66,8 +66,8 @@ async def test_a_wire_that_ends_at_the_own_team_can_be_taken_off(engine):
 async def test_bad_calls_name_what_is_wrong(engine, monkeypatch):
     for args, reason in (
         ({"action": "add"}, "'to' is required"),
-        ({"action": "add", "to": "ghost"}, "not a creature in caller"),
-        ({"action": "add", "from": "ghost", "to": "kid"}, "not a creature in caller"),
+        ({"action": "add", "to": "ghost"}, "there is no creature"),
+        ({"action": "add", "from": "ghost", "to": "kid"}, "there is no creature"),
         ({"action": "remove"}, "'edge_id' is required"),
         ({"action": "burn"}, "unknown action"),
     ):
