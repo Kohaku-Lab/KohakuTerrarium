@@ -12,7 +12,7 @@ tags:
 ## 它是什麼
 
 **控制器 (controller)** 是生物的推理迴圈。它從佇列取出事件，要求
-LLM 回應，派發回傳的工具與子代理呼叫，收集結果，然後決定是否繼續
+LLM 回應，派發回傳的工具與 sub-agent 呼叫，收集結果，然後決定是否繼續
 迴圈。
 
 它*不是*「大腦」。大腦是 LLM。控制器是那層很薄的程式碼，負責讓
@@ -21,10 +21,10 @@ LLM 真的能在時間中持續工作。
 ## 為什麼它存在
 
 LLM 是無狀態的：你餵它訊息，它吐回更多訊息。agent 是有狀態的：它
-有正在執行的工具、被派生出的子代理、持續進來的事件、逐步累積的回
+有正在執行的工具、被派生出的 sub-agent、持續進來的事件、逐步累積的回
 合。總得有某個東西把兩者橋接起來。
 
-沒有控制器的話，一隻生物不是會坍縮成單次 LLM round-trip（聊天機器
+沒有控制器的話，一隻生物不是會坍縮成單次 LLM round-trip（聊天電腦
 人），就是每種 agent 設計都得自己寫一套膠水。控制器就是那個把
 「LLM + 迴圈 + 工具」變成可重用底層，而不是一次性拼裝膠水的關鍵零件。
 
@@ -35,12 +35,12 @@ LLM 是無狀態的：你餵它訊息，它吐回更多訊息。agent 是有狀�
 ```
 loop:
     events = 從佇列收集（可堆疊事件做 batch，遇到不可堆疊事件就中斷）
-    context = 從 events 建立這一回合的輸入
+    context = 從 events 建立這一輪的輸入
     stream = LLM.chat(messages + context)
     for chunk in stream:
         輸出文字 chunk
         派發解析出的 tool / sub-agent / framework-command 區塊
-    等待 direct-mode 工具與子代理完成
+    等待 direct-mode 工具與 sub-agent 完成
     把它們的結果作為新事件餵回去
     繼續迴圈或結束
 ```
@@ -62,7 +62,7 @@ loop:
 - **無論模型寫了什麼，歷史始終有效。** 沒有 id 或重複使用舊 id 的呼叫會得到新的
   id，不能用的名稱會被清理；參數不是 JSON 物件的呼叫不會執行，而是回傳錯誤。空的
   回答不會再送給模型。輪次被停止時，已經說出的內容會留在對話裡。
-  舊版本儲存的工作階段裡若有這樣的呼叫，送出時也同樣修正，檔案保持原樣。
+  舊版本存下的對話裡若有這樣的呼叫，送出時也同樣修正，檔案保持原樣。
 - **工具在串流中途派發。** 控制器不會等 LLM 整段說完才觸發工具。
   見 [串流剖析器](../impl-notes/stream-parser.md)。
 - **可以插手的地方。** 工具呼叫可以在 executor 看到之前改寫，回答可以在 LLM
@@ -76,7 +76,7 @@ loop:
 `OutputRouter` 的參照。
 
 控制器也有自己的指令表。內建的 `info`、`jobs`、`read_job`、`wait` 一直都在；套件與外掛
-可以再加，有程序性技能的生物會自動得到 `skill` 指令。
+可以再加，有 process 性 skill 的生物會自動得到 `skill` 指令。
 
 關鍵不變條件：
 
@@ -91,7 +91,7 @@ loop:
 
 ## 因此你可以做什麼
 
-- **在工作階段中途切換 LLM。** `/model` 使用者指令或 `switch_model`
+- **在對話中途切換 LLM。** `/model` 使用者指令或 `switch_model`
   API 會原地切換 LLM provider。控制器不在乎自己正在和哪個供應商
   對話。
 - **動態系統提示詞。** `update_system_prompt(...)` 追加或替換提示詞，從下一次
@@ -113,9 +113,9 @@ loop:
 `pre_tool_execute`、…）讓你能從外部重寫迴圈中的每一步，而不必碰
 `Controller` 類別本身。見 [外掛](plugin.md)。
 
-## 另見
+## 延伸閱讀
 
 - [組成一個 agent](../foundations/composing-an-agent.md)：控制器位在什麼位置。
 - [串流剖析器](../impl-notes/stream-parser.md)：為什麼工具會在 LLM 停下前就開始。
 - [提示詞聚合](../impl-notes/prompt-aggregation.md)：控制器實際在驅動的是哪一份提示詞。
-- [Python API：Agent, 控制器](../../reference/python.md)：簽名。
+- [Python API：agent, 控制器](../../reference/python.md)：簽名。

@@ -220,7 +220,8 @@ Change a message of the user and answer it, as a new branch. Body:
 - A refused change returns 409 with `detail: {"code", "message"}`.
 - The answer is that of `regenerate`, and the rules above hold there too.
   A creature whose `capabilities` say `history_edit: false`, such as an external
-  harness, can do neither.
+  harness, can do neither. `become_two: false` there says that it cannot
+  [become two](../guides/become-two.md).
 
 #### `POST {creature}/messages/{msg_idx}/rewind`
 

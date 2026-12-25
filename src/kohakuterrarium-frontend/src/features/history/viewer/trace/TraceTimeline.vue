@@ -63,6 +63,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
+import { holdPointer } from "@/design/dom/holdPointer"
 import { TIMELINE_LANES, TIMELINE_MODES, formatTimelineDuration, rasterizeTimelineGeometry, rasterizeTurnBoundaries, summarizeTimelineColumn } from "@/features/history/viewer/trace/traceTimeline"
 import { useI18n } from "@/platform/i18n/i18n"
 import { CLOCK_SECONDS, dateText } from "@/platform/time/dateText"
@@ -248,7 +249,7 @@ function minimapRecenter(event) {
 function onMinimapPointerDown(event) {
   if (!viewport.value) return
   minimapDragging.value = true
-  minimapEl.value?.setPointerCapture?.(event.pointerId)
+  holdPointer(event)
   minimapRecenter(event)
 }
 
@@ -392,7 +393,7 @@ function onPointerDown(event) {
   if (event.button === 2) {
     panState = { anchorClientX: event.clientX, anchorStart: domain.value.start, moved: false }
     panning.value = true
-    trackEl.value?.setPointerCapture?.(event.pointerId)
+    holdPointer(event)
     return
   }
   if (event.button !== 0) return
@@ -400,7 +401,7 @@ function onPointerDown(event) {
   dragState = { anchorTime: t2, anchorClientX: event.clientX }
   dragStateActive.value = true
   updateSelectionPreview({ start: t2, end: t2 })
-  trackEl.value?.setPointerCapture?.(event.pointerId)
+  holdPointer(event)
 }
 
 function onPointerMove(event) {

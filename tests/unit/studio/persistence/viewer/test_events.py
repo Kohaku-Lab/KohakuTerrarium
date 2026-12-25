@@ -70,6 +70,8 @@ class TestBuildEventsPayload:
             store.init_meta("sess", "agent", "/p", "/w", ["alice"])
             for index in range(401):
                 store.append_event("alice", "x", {"ts": index}, turn_index=index)
+            # A commit reads the rows it writes.
+            store.flush()
             expected = store.get_events("alice")
             assert len(_page(store, limit=1)["events"]) == 1
             reads = _count_event_reads(monkeypatch, store)

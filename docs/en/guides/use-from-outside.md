@@ -224,7 +224,7 @@ computer: read and change files, and run commands. Everything is under
    internet. The home network is not offered, because a sign-in needs an encrypted address.
 3. Press **Open**. The address appears, with the steps for ChatGPT, Claude and others.
 4. The agent opens a page with a number. The computer shows the same number and asks; press
-   **Allow**. This happens once per agent.
+   **Same number, allow**. This happens once per agent.
 
 For 15 minutes after **Open** or **Show the steps** the question opens by itself. Later it is a
 row on the same page. An agent that asks waits for ten minutes.

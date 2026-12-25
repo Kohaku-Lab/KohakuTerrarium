@@ -53,6 +53,7 @@ from kohakuterrarium.llm.profiles.access import selectable_entries
 from kohakuterrarium.llm.profiles.resolve import list_all as list_all_presets
 from kohakuterrarium.llm.room import room_of
 from kohakuterrarium.modules.user_command.base import parse_slash_command
+from kohakuterrarium.modules.user_command.offered import offered_to
 from kohakuterrarium.session.command_answers import keep_answer, told_by_events
 from kohakuterrarium.terminal.ktui.words import say
 from kohakuterrarium.terminal.rich.app.drive import AppDriveMixin
@@ -646,9 +647,10 @@ class RichCLIApp(AppPickersMixin, AppOutputMixin, AppMultiCreatureMixin, AppDriv
     def _wire_command_registry(self) -> None:
         # The live registry includes package, constructor, and plugin commands.
         registry = self._agent_command_registry()
-        self.composer.set_command_registry(registry)
+        offered = offered_to(self.agent, registry)
+        self.composer.set_command_registry(offered)
         self.composer.set_command_context(agent=self.agent)
-        self.hint_bar.set_registry(registry)
+        self.hint_bar.set_registry(offered)
         self._command_registry = registry
         # Refresh command surfaces when plugins change the registry.
         self._command_registry_agents = [
@@ -693,8 +695,9 @@ class RichCLIApp(AppPickersMixin, AppOutputMixin, AppMultiCreatureMixin, AppDriv
         registry = dict(commands)
         self._command_registry = registry
         try:
-            self.composer.set_command_registry(registry)
-            self.hint_bar.set_registry(registry)
+            offered = offered_to(self.agent, registry)
+            self.composer.set_command_registry(offered)
+            self.hint_bar.set_registry(offered)
         except Exception:  # pragma: no cover - command refresh is best-effort UI wiring
             pass
         self._invalidate()

@@ -30,7 +30,7 @@ WORDS = {
         "하위 에이전트",
         "Sub-Agenten",
     ),
-    "jobs": ("job", "任务", "ジョブ", "작업", "Aufgaben"),
+    "jobs": ("工作", "任务", "ジョブ", "작업", "Aufgaben"),
     "approvals": ("等你同意", "等你确认", "承認待ち", "승인 대기", "Freigaben"),
     "tool calls": (
         "次工具呼叫",

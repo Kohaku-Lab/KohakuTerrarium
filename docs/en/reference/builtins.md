@@ -41,7 +41,7 @@ file that holds everything (`max_output` sets another size). Direct execution.
 - `run_in_background=true` starts a server or a long command: after about three
   seconds the turn goes on with what it printed so far, its output file and its
   job id. `python` does the same.
-- The `bash`, `write`, `edit`, `multi_edit` and `notebook_edit` calls of one answer
+- The `bash`, `write`, `edit`, `multi_edit`, `notebook_edit` and `browser_*` calls of one answer
   run in the order they are written; the wait takes nothing from a `timeout`, and
   the page and the terminal UI show "waiting for" with the job meanwhile. What runs
   in the background holds back no other call.

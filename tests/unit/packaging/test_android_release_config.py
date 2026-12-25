@@ -1,6 +1,7 @@
 """Facts of the Android build that are written down twice."""
 
 import re
+import shutil
 import tomllib
 
 from kohakuterrarium.hosting.ending import PHONE_REQUESTS_SECONDS
@@ -59,3 +60,22 @@ def test_a_destroyed_activity_takes_no_late_callback():
     for handler in ("probeHandler", "mainHandler"):
         assert f"{handler}.removeCallbacksAndMessages(null)" in destroy
     assert "destroyed || isDestroyed() || webView == null" in load
+
+
+def test_a_trial_shares_nothing_with_the_installed_app(tmp_path):
+    """With one of these left, the trial would replace KT or take its links."""
+    trial = load_script("packaging/android/trial.py")
+    shutil.copy(ROOT / "pyproject.toml", tmp_path)
+    words = "packaging/android/template/app/src/main/res"
+    shutil.copytree(ROOT / words, tmp_path / words)
+    trial.rename(tmp_path)
+
+    text = (tmp_path / "pyproject.toml").read_text(encoding="utf-8")
+    made = tomllib.loads(text)["tool"]["briefcase"]
+    assert made["bundle"] != PROJECT["tool"]["briefcase"]["bundle"]
+    app = made["app"]["kohakuterrarium"]
+    assert app["formal_name"] != APP["formal_name"]
+    links = "android_manifest_activity_extra_content"
+    assert app["android"][links] != APP["android"][links]
+    # Everything else is the app as it is released.
+    assert app["android"]["android_abis"] == APP["android"]["android_abis"]

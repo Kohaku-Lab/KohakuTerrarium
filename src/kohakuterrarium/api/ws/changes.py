@@ -107,7 +107,7 @@ from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.look import Look, one_look
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.timing.found_at import reading
+from kohakuterrarium.utils.timing.found_at import moment, reading
 
 newer_stamp = deferred("kohakuterrarium.packages.installed.newer:stamp")
 stamp_of = deferred("kohakuterrarium.studio.sessions.pearls.reading:stamp_of")
@@ -556,10 +556,11 @@ async def _fingerprint(caller: Caller, name: str, look: Look) -> tuple[str, bool
 class Found:
     """What a reading of a kind found: its fingerprint, and what the kind was made of
     then, see :class:`Marks`. That is None unless the fingerprint surely stands for it,
-    and the next beat reads again."""
+    and the next beat reads again. From ``again_at`` on it is read again anyway."""
 
     stamp: str
     made_of: tuple[Any, ...] | None
+    again_at: float = math.inf
 
 
 class Watch:
@@ -680,13 +681,13 @@ class Watch:
         made_of = await marks.of(_split(name)[0].of)
         known = self._seen.get(name)
         if not read and made_of is not None and known is not None:
-            if made_of == known.made_of:
+            if made_of == known.made_of and moment() < known.again_at:
                 return known
         with reading() as this:
             stamp, stays = await _fingerprint(caller, name, look)
         # What was found earlier may lack what moved the marks.
         is_of_then = stays and this.as_of >= marks.made_at
-        return Found(stamp, made_of if is_of_then else None)
+        return Found(stamp, made_of if is_of_then else None, this.again_at)
 
     async def settle(self) -> tuple[bool, list[str]]:
         """Take the finished readings: whether a kind joined, and the kinds that changed."""

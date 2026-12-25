@@ -1,86 +1,73 @@
 ---
-title: 串流剖析器
-summary: 以状态机将 LLM 输出解析为文字、工具调用、子代理派送与 framework commands。
+title: 流式解析器
+summary: 用状态机把模型输出解析成文字、工具调用、子代理分派和框架命令。
 tags:
   - concepts
   - impl-notes
   - parser
 ---
 
-# 串流剖析器
+<a id="串流剖析器"></a>
+
+# 流式解析器
 
 ## 这要解决的问题
 
-当 LLM 在串流中途输出一个工具调用时，框架应该在什么时候开始执行它？
+模型在流式输出中途发出一个工具调用，框架应该什么时候开始执行？
 
-有两种选择：
+有两个选择：
 
-1. **等到轮次结束**。 收集所有工具调用；一次批次派送；取得结果；
-  然后可能再进行一次 LLM 调用。
-2. **区块一关闭就立刻派送**。 每个工具都会与 LLM 其余输出并行执行；
-  到 LLM 讲完时，有些工具可能已经完成。
+1. **等这一轮结束。** 把工具调用收齐，一批发出去，拿结果，可能再调一次模型。
+2. **调用的那一块一闭合就发出去。** 每个工具和模型后续的输出并行执行；等模型说完，有些工具已经跑完了。
 
-方案 2 的响应速度显着更好（尤其是在长串流轮次且包含多个工具调用时），
-而这正是框架采用的做法。
+第二种响应快得多，尤其是输出很长、又带好几个工具调用的轮次。框架用的就是它。
 
-## 曾考虑的方案
+<a id="曾考虑的方案"></a>
 
-- **轮次后派送**。 较简单，但浪费了串流窗口；工具只能排在 LLM 后面。
-- **推测式派送**。 在 LLM 串流时就开始跑工具；如果后来发现区块不完整
-  再取消。错误风险太高。
-- **在区块关闭时，以确定性的状态机派送**。 这就是我们实际的做法。
-  仅在文字区块完成解析时启动工具；绝不对部分输入执行。
+## 考虑过的方案
 
-## 我们实际怎么做
+- **轮次结束后再分派。** 简单，但白白浪费了流式输出的这段时间，工具只能排在模型后面。
+- **投机分派。** 模型还在输出时就开跑，发现这一块不完整再取消。太容易出错。
+- **块闭合时，由确定性的状态机分派。** 实际采用的做法：这段文本一解析完就启动工具，绝不拿残缺的输入去执行。
 
-LLM 输出的串流会逐块送入 parser 状态机。Parser 会依照目前配置的
-`tool_format`，追踪三种嵌套区块：
+<a id="我们实际怎么做"></a>
 
-- **工具调用**：例如在 bracket 格式中是
-  `[/bash]@@command=ls\n[bash/]`；在 XML 中是 `<bash command="ls"></bash>`；
-  在 native 中则是 LLM provider 自己的 function-calling envelope。
-- **子代理派送**：使用相同的格式家族，只是改用 Agent tag。
-- **Framework commands**：`info`、`jobs`、`wait`
-  （以及在 parser 的 DEFAULT_COMMANDS 集合中的 `read_job`）。
-  这些和工具调用共享相同的 bracket/XML 框架。关于格式如何配置，
-  请参阅 [modules/tool 的 formats 一节](../modules/tool.md) 与
-  [插件](../modules/plugin.md)。
+## 实际怎么做
 
-当一个区块关闭时，parser 会在其输出 generator 上发出事件。
-控制器接着做出反应：
+模型的输出流被一块一块喂给解析器状态机。解析器按当前配置的 `tool_format`，跟踪三种嵌套的块：
 
-- `TextEvent` → 串流到输出。
-- `ToolCallEvent` → `Executor.submit_from_event(event, is_direct=True)`
-  → `asyncio.create_task(tool.execute(...))`。立即返回。
-- `SubAgentCallEvent` → 类似处理，但走 `SubAgentManager.spawn`。
-- `CommandEvent` → 直接就地执行（读取 job 输出、加载文件等）；
-  这些操作很快且具确定性。
+- **工具调用**：比如方括号格式是 `[/bash]@@command=ls\n[bash/]`，XML 格式是 `<bash command="ls"></bash>`，默认的 native 格式则是模型供应商自己的 function calling 结构。
+- **子代理分派**：同一套格式，只是用 agent 标签。
+- **框架命令**：`info`、`jobs`、`wait`（以及解析器 `DEFAULT_COMMANDS` 集合里的 `read_job`）。它们和工具调用用同样的方括号 / XML 外壳。格式怎么配置，见[工具模块](../modules/tool.md)里讲格式的部分和[插件模块](../modules/plugin.md)。
 
-在串流结束时，控制器会等待所有在串流期间启动的 `direct` jobs，
-将其结果收集为 `tool_complete` 事件，并在下一轮回馈给 LLM。
+一个块闭合时，解析器从它的输出生成器发出一个事件，控制器据此行动：
 
-## 维持不变的条件
+- `TextEvent` → 流式送到输出。
+- `ToolCallEvent` → `Executor.submit_from_event(event, is_direct=True)` → `asyncio.create_task(tool.execute(...))`。立即返回。
+- `SubAgentCallEvent` → 类似，走 `SubAgentManager.spawn`。
+- `CommandEvent` → 就地执行（读任务输出、加载文档等）；这些操作很快，结果是确定的。
 
-- **每个已关闭区块只派送一次**。 部分区块绝不执行。
-- **同一轮中的多个工具会并行执行**。 对它们的 tasks 做 `gather`，
-  而不是依序执行。
-- **LLM 串流不会被工具执行阻塞**。 LLM 持续输出；工具在旁并行执行。
-- **背景工具不会让轮次维持开启**。 被标记为 background 的工具，
-  会先以 job id 作为占位结果返回；控制器继续前进；真正结果会在之后
-  以事件形式送达。
+流结束时，控制器等待流式期间启动的所有 `direct` 任务，把结果收集成 `tool_complete` 事件，下一轮喂回给模型。
+
+<a id="维持不变的条件"></a>
+
+## 始终成立的保证
+
+- **每个闭合的块只分派一次。** 不完整的块永远不会执行。
+- **同一轮里的多个工具并行执行。** 对它们的任务做 `gather`，不是一个接一个跑。不支持并发的工具（`bash`、`edit`、`write`）按回答里写的顺序执行。
+- **工具执行不阻塞模型的流式输出。** 模型接着说，工具在旁边跑。
+- **后台工具不会拖住这一轮。** 标记为后台的工具先返回任务 ID 占位，控制器继续往下走，结果以后作为事件送达。
 
 ## 代码中的位置
 
-- `src/kohakuterrarium/parsing/`：parser 状态机；每种 tool-format
-  变体（bracket、XML、native）各有一个模块。
-- `src/kohakuterrarium/core/controller/controller.py`：消费 parser 事件。
-- `src/kohakuterrarium/core/jobs/executor.py`：把工具执行包成 tasks。
-- `src/kohakuterrarium/core/agent/tools/dispatch.py`：submit-from-event 路径，
-  将 parser 输出接到 executor。
+- `src/kohakuterrarium/parsing/`：解析器状态机和几种工具调用格式。
+- `src/kohakuterrarium/core/controller/controller.py`：消费解析器事件。
+- `src/kohakuterrarium/core/jobs/executor.py`：把工具执行包成任务。
+- `src/kohakuterrarium/core/agent/tools/dispatch.py`：`submit_from_event` 这条路径，把解析器输出接到执行器上。
 
-## 另请参阅
+<a id="另请参阅"></a>
 
-- [Composing an Agent](../foundations/composing-an-agent.md)：从轮次层级
-  理解本页所放大的流程。
-- [工具](../modules/tool.md)：执行模式（direct / background /
-  stateful）。
+## 另见
+
+- [组合一个 Agent](../foundations/composing-an-agent.md)：整个轮次的全景，本页放大的就是其中一段。
+- [工具](../modules/tool.md)：执行模式（direct / background / stateful）。

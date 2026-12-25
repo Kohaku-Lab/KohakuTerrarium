@@ -46,7 +46,7 @@ framework: ">=3.0,<4.0"
 
 ## 步驟 3：給它一個位址
 
-在 GitHub 上建立一個空的公開儲存庫，然後：
+在 GitHub 上建立一個空的公開 repository，然後：
 
 ```bash
 cd plant-shop
@@ -79,7 +79,7 @@ git push origin main --tags
 
 ## 步驟 5：上架到市集
 
-上架之後，它會出現在**資源庫** → **瀏覽**，只要 `kt install @plant-shop` 就能安裝。市集 [TerrariumMarket](https://github.com/Kohaku-Lab/TerrariumMarket) 是 GitHub 上的一份清單；套件還是放在你自己的儲存庫，而且必須是 GitHub 上公開的儲存庫。
+上架之後，它會出現在**資源庫** → **瀏覽**，只要 `kt install @plant-shop` 就能安裝。市集 [TerrariumMarket](https://github.com/Kohaku-Lab/TerrariumMarket) 是 GitHub 上的一份清單；套件還是放在你自己的 repository，而且必須是 GitHub 上公開的 repository。
 
 1. Fork TerrariumMarket。
 2. 加上 `entries/plant-shop/entry.yaml`：
