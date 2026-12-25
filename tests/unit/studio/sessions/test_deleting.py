@@ -286,11 +286,13 @@ async def test_a_worker_keeps_the_pictures_that_a_fork_here_may_show(
         source = SessionStore(str(mirror))
         source.fork(str(one.sessions / "again.kohakutr"), at_event_id=1).close()
         source.close(update_status=False)
-        # The same when only the worker has the files.
-        shutil.move(artifacts_folder(mirror), tmp_path / "aside")
+        # The same when only the worker has the file. Its folder stays, for what the
+        # worker still sends.
+        picture = artifacts_folder(mirror) / PICTURE
+        shutil.move(picture, tmp_path / "aside.png")
         about = (await one.http.get(f"/sessions/{sid}/deletion")).json()
         assert (about["files"], about["shown_elsewhere"]) == (1, True)
-        shutil.move(tmp_path / "aside", artifacts_folder(mirror))
+        shutil.copy(tmp_path / "aside.png", picture)
         answer = await one.http.delete(f"/sessions/{sid}?artifacts=true")
         assert answer.json()["artifacts"] == "kept"
         assert not there.exists() and not mirror.exists()

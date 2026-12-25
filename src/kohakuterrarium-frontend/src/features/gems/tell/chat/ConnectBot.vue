@@ -7,8 +7,8 @@
     <p v-if="app.catches_up === false" class="m-0" :class="HINT" data-test="gem-chat-missed">{{ t("gems.chat.missed", { app: app.title }) }}</p>
     <div class="flex items-center gap-2 max-md:flex-wrap">
       <template v-for="(part, i) in parts" :key="part">
-        <SecretInput v-if="i === parts.length - 1" v-model="said[i]" v-bind="field(part, i)" />
-        <input v-else v-model="said[i]" type="text" autocomplete="off" spellcheck="false" v-bind="field(part, i)" />
+        <SecretInput v-if="i === parts.length - 1" v-model="said[i]" v-bind="field(part, i)" :data-control="i ? undefined : 'chat.token'" />
+        <input v-else v-model="said[i]" type="text" autocomplete="off" spellcheck="false" v-bind="field(part, i)" :data-control="i ? undefined : 'chat.token'" />
       </template>
       <button type="submit" class="h-9 px-4 rounded-lg kt-text-body font-medium bg-iolite text-white hover:bg-iolite-shadow disabled:opacity-50" :disabled="!token || busy" data-control="chat.connect" data-test="gem-chat-send">{{ t(busy ? "gems.chat.connecting" : "gems.chat.connect") }}</button>
     </div>
@@ -46,7 +46,6 @@ const field = (part, i) => ({
   class: [FIELD, { "max-md:basis-full": parts.value.length > 1 }],
   placeholder: part,
   "aria-label": part,
-  "data-control": i ? undefined : "chat.token",
   "data-test": i ? `gem-chat-token-${i}` : "gem-chat-token",
 })
 const token = computed(() =>

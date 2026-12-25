@@ -1,7 +1,10 @@
 import { mount } from "@vue/test-utils"
-import { expect, it } from "vitest"
+import { beforeEach, expect, it } from "vitest"
+import { createPinia, setActivePinia } from "pinia"
 
 import SecretInput from "@/design/text/SecretInput.vue"
+
+beforeEach(() => setActivePinia(createPinia()))
 
 it.each([false, true])(
   "is never a password to the browser, whatever its look (%s)",

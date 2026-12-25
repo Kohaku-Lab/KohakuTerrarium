@@ -1,0 +1,34 @@
+"""The program ``kt-link`` as one file, for a machine that has no KT."""
+
+import re
+from pathlib import Path
+
+_CLIENT = Path(__file__).with_name("client")
+_ABOUT = """\
+# kt-link: take part in a KohakuTerrarium session, or manage all, from outside.
+# It needs only Python: python kt-link.py join CODE --at URL
+"""
+_FROM_A_PART = re.compile(
+    r"^from kohakuterrarium\.link\.client\.(\w+) import (?:\([^)]*\)|.*)\n",
+    re.MULTILINE,
+)
+
+
+def one_file() -> str:
+    """The parts of ``client/`` one after the other; requires blocking."""
+    parts: dict[str, str] = {}
+    _add_part("__main__", parts)
+    return "\n\n".join([_ABOUT, *parts.values()])
+
+
+def _add_part(name: str, parts: dict[str, str]) -> None:
+    """Add a part to ``parts``, after those whose names it uses."""
+    if name in parts:
+        return
+    text = (_CLIENT / f"{name}.py").read_text(encoding="utf-8")
+    for used in _FROM_A_PART.findall(text):
+        _add_part(used, parts)
+    parts[name] = _FROM_A_PART.sub("", text)
+
+
+__all__ = ["one_file"]

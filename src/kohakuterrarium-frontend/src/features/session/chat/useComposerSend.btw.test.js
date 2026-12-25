@@ -48,7 +48,7 @@ it("sends while busy, isolates delayed results and discards responses from an ol
   expect(composer.processing.value).toBe(false)
   const pending = composer.send()
   await flushPromises()
-  expect(command).toHaveBeenCalledWith("graph", "root", "btw", "question")
+  expect(command).toHaveBeenCalledWith("graph", "root", "btw", "question", "")
   expect(chat.processingByTab.root).toBe(true)
   expect(chat.messagesByTab.root).toEqual([])
   expect(onSent).not.toHaveBeenCalled()

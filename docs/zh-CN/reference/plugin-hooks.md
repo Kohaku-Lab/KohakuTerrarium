@@ -177,7 +177,7 @@ false）、`success` 与 `error`。被取消的调用不会通知。有外部新
 
 用 `group_add_node` 衍生的生物有自己的插件。`options_for_child(configured, working_dir, *, active) -> dict | None` 返回它运行此插件时必须使用的选项，在它启动前应用并存进它的会话；`configured` 是子生物设置里的项目，`active` 表示该设置是否启用此插件。默认的 `None` 不传递任何设置。`sandbox` 与 `permgate` 实现了它。
 
-这是针对检查函数所理解的工具的授权约定，不是操作系统层级的沙箱，也不会自动限制任意的自定义工具代码。
+这是针对检查函数所理解的工具的授权约定，不是操作系统层级的沙盒，也不会自动限制任意的自定义工具代码。
 
 ---
 

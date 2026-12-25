@@ -146,6 +146,7 @@ my-pack/
 你的包以前有、现在没有的插件，把它的条目留在清单里，写上 `replaced_by: <现在该用的插件>`。设置里还写着它的生物照样启动，用户会读到该换成哪一个，各处的列表不再列出旧的。没有别的插件接替时改写 `gone: true`，用户读到的就是这个条目的 `description`，`description_i18n` 里有的话用他的语言：
 
 ```yaml
+# kohaku.yaml
 plugins:
   - name: old_jar
     module: my_pack.plugins.old_jar     # 设置里写的
