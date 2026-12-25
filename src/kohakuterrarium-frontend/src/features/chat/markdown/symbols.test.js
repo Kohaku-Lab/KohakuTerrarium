@@ -1,11 +1,11 @@
 import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it } from "vitest"
-import { defineComponent, h, ref } from "vue"
+import { defineComponent, h, ref, watch } from "vue"
 
 import { withoutSymbolParts } from "@/features/chat/message/symbolParts"
 import MarkdownRenderer from "./MarkdownRenderer.vue"
-import { provideSymbols } from "./symbols"
+import { provideSymbols, useSymbols } from "./symbols"
 
 const PICTURES = {
   ":cat:": "/p?key=cat",
@@ -48,6 +48,31 @@ describe("emoji of chat apps in a text", () => {
     pictures.value = PICTURES
     await flushPromises()
     expect(drawn()).toEqual(["/p?key=cat"])
+  })
+
+  it("does not tell the texts of the same pictures given again", async () => {
+    const pictures = ref({ ...PICTURES })
+    let told = 0
+    const Text = defineComponent({
+      setup() {
+        watch(useSymbols(), () => (told += 1))
+        return () => null
+      },
+    })
+    mount(
+      defineComponent({
+        setup() {
+          provideSymbols(pictures)
+          return () => h(Text)
+        },
+      }),
+    )
+    pictures.value = { ...PICTURES }
+    await flushPromises()
+    expect(told).toBe(0)
+    pictures.value = { ...PICTURES, ":cat:": "/p?key=another" }
+    await flushPromises()
+    expect(told).toBe(1)
   })
 
   it("shows emoji alone large", () => {

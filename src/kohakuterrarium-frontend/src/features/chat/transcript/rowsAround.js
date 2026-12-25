@@ -30,6 +30,8 @@ const KEPT_SLOW = { unitBudget: 125, messageLimit: 20 }
 const REST_MS = 600
 // Fewer rows than this are not worth a change.
 const WORTH = 20
+// How many rows leave in one frame, on each side.
+const LEAVING = 12
 
 /** The key of the row of `message`. */
 export const idOf = (message) => String(message?.id ?? message?.eventId ?? message?.clientId)
@@ -96,7 +98,10 @@ export function createRowsAround({ messages, rows, view, end, ahead, slow, moved
   let frame = null
   let waiting = null
   let resting = null
+  // The offset the view has while far rows leave it; null while none do.
+  let still = null
   function stop() {
+    still = null
     if (frame !== null) cancelAnimationFrame(frame)
     if (waiting !== null) notWhenIdle(waiting)
     clearTimeout(resting)
@@ -163,16 +168,34 @@ export function createRowsAround({ messages, rows, view, end, ahead, slow, moved
     const above = first - windowStart.value >= WORTH
     const below = windowEnd.value - last >= WORTH
     if ((!above && !below) || inUse(el, first, last)) return
-    const line = above ? captureReadingAnchor(el) : null
-    showRows(above ? first : windowStart.value, below ? last : windowEnd.value)
-    await nextTick()
-    if (view() !== el) return
-    if (line && restoreReadingAnchor(el, line)) moved(el)
-    follow()
+    const count = messages.value.length
+    still = el.scrollTop
+    // Each step looks first whether the reader went on: the event of a scroll comes later.
+    while (view() === el && el.scrollTop === still && messages.value.length === count) {
+      const start = above ? Math.min(first, windowStart.value + LEAVING) : windowStart.value
+      const end = below ? Math.max(last, windowEnd.value - LEAVING) : windowEnd.value
+      if (start === windowStart.value && end === windowEnd.value) {
+        still = null
+        return follow()
+      }
+      const line = above ? captureReadingAnchor(el) : null
+      showRows(start, end)
+      await nextTick()
+      if (view() !== el || still === null) break
+      if (line && restoreReadingAnchor(el, line)) moved(el)
+      still = el.scrollTop
+      await new Promise(requestAnimationFrame)
+    }
+    still = null
+    if (view() === el) resting ??= setTimeout(tidy, REST_MS)
   }
 
   /** The reader scrolled: look below, and tidy up once they rest. */
   function scrolled() {
+    if (still !== null) {
+      if (view()?.scrollTop === still) return
+      still = null
+    }
     follow()
     clearTimeout(resting)
     resting = setTimeout(tidy, REST_MS)

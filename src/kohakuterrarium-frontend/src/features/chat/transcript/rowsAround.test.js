@@ -170,6 +170,36 @@ it("keeps a reader far up at their row, with only the rows around it, and leads 
   wrapper.unmount()
 })
 
+it("takes far rows away a few in each frame, and stops when the reader goes on", async () => {
+  const { el, inView, pass, scroll, wrapper } = open()
+  await pass()
+  await scroll(-900, 40)
+  const row = inView()
+  const before = rows(el).length
+  const steps = []
+  /** One frame after the other until `done`, noting how many rows each took away. */
+  async function frames(done) {
+    for (let i = 0; i < 150 && !done(); i += 1) {
+      const had = rows(el).length
+      await pass(16)
+      steps.push(had - rows(el).length)
+    }
+  }
+  await frames(() => rows(el).length < before - 20)
+  expect(inView()).toBe(row)
+
+  await scroll(-10, 1)
+  const left = rows(el).length
+  await pass(300)
+  expect(rows(el).length).toBeGreaterThanOrEqual(left)
+
+  await frames(() => false)
+  expect(rows(el).length).toBeLessThan(left - 20)
+  expect(Math.max(...steps)).toBeLessThanOrEqual(24)
+  expect(inView()).toBe(row)
+  wrapper.unmount()
+})
+
 it("keeps few rows ready in one of many views, and has the others when they are read", async () => {
   const { chat, el, inView, message, mounted, pass, scroll, wrapper } = open({ fewRows: true })
   await pass()

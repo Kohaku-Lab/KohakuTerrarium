@@ -61,6 +61,10 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+async function pointAtRows() {
+  for (const row of wrapper.findAll("[data-message-key]")) await row.trigger("pointerenter")
+}
+
 it("draws the chat of the phone: messages, a tab for each creature and channel, and only copying", async () => {
   const chat = await read(["lead", "coder", "ch:tasks"])
   const tabs = () => wrapper.findAll("[role='tab']")
@@ -69,6 +73,7 @@ it("draws the chat of the phone: messages, a tab for each creature and channel, 
   expect(wrapper.text()).toContain("answer of lead")
   chat.messagesByTab.lead = withParts("lead")
   await flushPromises()
+  await pointAtRows()
   const actions = wrapper.findAll(".msg-action-btn").map((b) => b.attributes("aria-label"))
   expect(actions).toHaveLength(2)
   expect(actions.every((label) => label.startsWith("Copy"))).toBe(true)
@@ -155,6 +160,7 @@ it("offers no second answer on the desktop either", async () => {
   chat.messagesByTab.lead = withParts("lead")
   await flushPromises()
   expect(wrapper.text()).toContain("answer of lead")
+  await pointAtRows()
   expect(wrapper.findAll(".msg-action-btn")).toHaveLength(2)
 })
 

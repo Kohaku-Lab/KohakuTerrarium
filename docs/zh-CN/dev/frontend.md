@@ -86,6 +86,14 @@ src/kohakuterrarium-frontend/src/
 `features/chat/transcript/` 决定挂载哪些行、怎么跟着结尾、读到哪里，以及怎么加载较早的消息。某一处的行需要不同的样子时，传入
 `draw(row, message, context)`，不加开关。会话的输入框是 `features/session/chat/ChatComposer.vue`。
 
+往上滚动很长的对话时之所以流畅，是因为没有变化的行不会重画：
+
+- `keptRows` 在一行的消息、或 `draw` 读过的响应式数据变化之前，一直把同一个 vnode 交给 Vue。所以 `draw` 不要读整个列表；
+  一行需要从列表得知的事经过 `perMessage`（`transcript/places.js`），只有这条消息的答案变了才会通知这一行。
+- 只在指针下出现的部分（`useLaterParts`）等各行静止之后才画；指针或键盘到了那一行则立刻画。
+- 两帧之间只挂载一批行，慢的电脑一批更少；读者停下来时，离得远的行每帧离开几行。
+- 每一行自成一个布局范围（`.kt-conversation-row`），上方加入行时只会移动它。行里会盖住整页的部分要写进那条规则。
+
 ## 文件放哪里
 
 文件放在它所属主题的 feature 里。`design/` 放没有主题的部件，`platform/` 放每个 feature 都需要、但不认识任何 feature 的东西。

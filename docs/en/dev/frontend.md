@@ -97,6 +97,18 @@ drawn, loaded or scrolled is made there once.
 that needs a row of its own form passes `draw(row, message, context)` instead of a switch. The message box of a session is
 `features/session/chat/ChatComposer.vue`.
 
+Scrolling up a long conversation stays smooth because a row that did not change is not drawn again:
+
+- `keptRows` gives Vue the same vnode for a row until its message, or something reactive that `draw` read, changes. So
+  `draw` must not read the whole list; what a row needs from it goes through `perMessage` (`transcript/places.js`), which
+  tells the row only when the answer for its message changes.
+- What appears only under the pointer (`useLaterParts`) is drawn once the rows stand still, or at once under the pointer
+  and the keyboard.
+- One batch of rows is mounted between two frames, a smaller one on a slow computer; rows far from a reader who rests
+  leave a few in each frame.
+- A row is contained (`.kt-conversation-row`), so rows that come above it only move it. A part of a row that covers the
+  whole page has to be named in that rule.
+
 ## Where a file goes
 
 A file belongs to the feature whose subject it is about. `design/` takes what has no subject, `platform/` what every

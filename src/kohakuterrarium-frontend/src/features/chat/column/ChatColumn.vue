@@ -72,6 +72,7 @@ import TurnNotices from "@/features/session/chat/TurnNotices.vue"
 import { useConversation } from "@/features/chat/column/useConversation"
 import { AFTER_REFUSAL } from "@/features/chat/message/row/refusal"
 import ChatTranscript from "@/features/chat/column/ChatTranscript.vue"
+import { perMessage } from "@/features/chat/transcript/places"
 import ConversationError from "@/features/chat/column/ConversationError.vue"
 import JumpToLatest from "@/features/chat/column/JumpToLatest.vue"
 import { addReference } from "@/features/canvas/pointing/fileReference"
@@ -87,6 +88,7 @@ import { useFileDropHint } from "@/features/session/chat/useFileDropHint"
 import { carriesFile, droppedFile, handedOverAs } from "@/features/session/model/files/reference/fileDrag"
 import { useSpokenChat } from "@/features/session/chat/useSpokenChat"
 import { SenderFiles, fileScope, provideConversationFiles, withSenderFiles } from "@/features/session/model/files/conversationFiles"
+import { keptTurns } from "@/features/session/model/changes/changesOf"
 import { provideChanges } from "@/features/session/model/changes/provideChanges"
 import { creatureOfTab, creatureState, creatureStatus } from "@/features/session/model/creatures"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
@@ -279,13 +281,20 @@ provide(
 )
 provide(AFTER_REFUSAL, { model: () => openModel(ctx, tabKey.value), compact: () => composer.compact() })
 
-function draw(drawn, message, context) {
+const turnAt = keptTurns()
+const turnEndedBy = perMessage((message) => {
+  const messages = viewport.messages.value
+  const at = viewport.placeOf(message)
+  return endsTurn(messages, at, viewport.processing.value) ? turnAt(messages, at) : null
+})
+
+function draw(drawn, message) {
   // One line stands for all that are answered there.
   if (answeredBelow(message)) return message === waitingBelow.value.at(-1) ? h(WaitsBelow, { count: waitingBelow.value.length }) : h("span", { hidden: true })
   const row = withSenderFiles(message, drawn)
-  const messages = viewport.messages.value
-  if (!endsTurn(messages, context.absoluteIndex, viewport.processing.value)) return row
-  return [row, h(slots.above ? TurnFiles : TurnChanges, { class: "kt-below-answer", messages, index: context.absoluteIndex, creature: writer() })]
+  const turn = turnEndedBy(message)
+  if (!turn) return row
+  return [row, h(slots.above ? TurnFiles : TurnChanges, { class: "kt-below-answer", messages: turn, index: turn.length - 1, creature: writer() })]
 }
 
 const {

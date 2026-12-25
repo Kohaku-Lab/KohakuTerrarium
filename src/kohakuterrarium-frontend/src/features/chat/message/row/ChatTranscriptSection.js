@@ -3,6 +3,8 @@ import { Fragment, cloneVNode, defineComponent, h } from "vue"
 import "./chat-transcript-section.css"
 import { endsAnswer } from "@/features/chat/message/answers.js"
 import { provideDecisions } from "@/features/chat/tools/decisions.js"
+import { keptRows } from "./keptRows"
+import { provideLaterParts } from "./laterParts"
 import { provideMessageEditDrafts } from "./messageEditDrafts"
 import {
   inboundGrouper,
@@ -18,13 +20,12 @@ function objectKey(message) {
   return objectKeys.get(message)
 }
 
-function explicitKey(message) {
-  const explicit = message?.id ?? message?.eventId ?? message?.clientId
-  return explicit == null ? null : `message:id:${typeof explicit}:${String(explicit)}`
-}
+const idOf = (message) => message?.id ?? message?.eventId ?? message?.clientId
+const explicitKey = (id) => (id == null ? null : `message:id:${typeof id}:${String(id)}`)
 
 function messageKey(
   message,
+  explicit,
   absoluteIndex,
   previousKeys,
   reservedKeys,
@@ -35,7 +36,6 @@ function messageKey(
   const previous = isObject ? previousKeys.get(message) : null
   if (previous && !usedKeys.has(previous)) return previous
 
-  const explicit = explicitKey(message)
   if (
     explicit &&
     !duplicateExplicitKeys.has(explicit) &&
@@ -106,6 +106,13 @@ export default defineComponent({
       (message) =>
       (actionId, values = {}) =>
         emit("reply", { message, actionId, values })
+    const { moved } = provideLaterParts()
+    const rows = keptRows((key, message, { explicit, ...context }) =>
+      cloneVNode(props.renderMessage(message, { ...context, reply: reply(message) }), {
+        key,
+        "data-message-key": explicit == null ? key : String(explicit),
+      }),
+    )
 
     // Every state takes the same height, so a change of state moves no message.
     const renderTop = (showEarlier) => {
@@ -227,9 +234,10 @@ export default defineComponent({
           ),
         )
       }
+      const ids = props.messages.map(idOf)
+      const explicitKeys = ids.map(explicitKey)
       const explicitCounts = new Map()
-      for (const message of props.messages) {
-        const explicit = explicitKey(message)
+      for (const explicit of explicitKeys) {
         if (explicit) explicitCounts.set(explicit, (explicitCounts.get(explicit) || 0) + 1)
       }
       const duplicateExplicitKeys = new Set(
@@ -246,9 +254,9 @@ export default defineComponent({
       const nextKeys = new WeakMap()
       const rowKeys = props.messages.map((message, index) => {
         const absoluteIndex = props.messageOffset + index
-        const explicit = message?.id ?? message?.eventId ?? message?.clientId
         const key = messageKey(
           message,
+          explicitKeys[index],
           absoluteIndex,
           previousKeys,
           reservedKeys,
@@ -257,7 +265,7 @@ export default defineComponent({
         )
         usedKeys.add(key)
         if (message && typeof message === "object") nextKeys.set(message, key)
-        return { key, explicit }
+        return { key, explicit: ids[index] }
       })
       for (const [start, end] of inboundRuns(props.messages, inboundOf)) {
         const inToolRow = isDecision(props.messages[start])
@@ -276,19 +284,18 @@ export default defineComponent({
         const message =
           end - start > 1 ? groupOf(props.messages.slice(start, end)) : props.messages[start]
         const absoluteIndex = props.messageOffset + end - 1
-        const rendered = props.renderMessage(message, {
-          index: end - 1,
-          absoluteIndex,
-          previousMessage: start > 0 ? props.messages[start - 1] : props.previousMessage,
-          isFirst: props.messageOffset + start === 0,
-          endsAnswer: endsAnswer(props.messages, end - 1),
-          isLastAssistant: message?.role === "assistant" && absoluteIndex === totalCount - 1,
-          reply: reply(message),
-        })
         const { key, explicit } = rowKeys[start]
-        const dataMessageKey = explicit == null ? key : String(explicit)
-        content.push(cloneVNode(rendered, { key, "data-message-key": dataMessageKey }))
+        content.push(
+          rows.row(key, message, {
+            explicit,
+            previousMessage: start > 0 ? props.messages[start - 1] : props.previousMessage,
+            isFirst: props.messageOffset + start === 0,
+            endsAnswer: endsAnswer(props.messages, end - 1),
+            isLastAssistant: message?.role === "assistant" && absoluteIndex === totalCount - 1,
+          }),
+        )
       }
+      rows.drawn()
       previousKeys = nextKeys
       if (props.processing) {
         content.push(
@@ -338,7 +345,10 @@ export default defineComponent({
           {
             ref: setViewport,
             class: "kt-transcript-viewport",
-            onScroll: (event) => emit("scroll", event),
+            onScroll: (event) => {
+              moved()
+              emit("scroll", event)
+            },
             onWheel: (event) => emit("wheel", event),
             onKeydown: (event) => emit("keydown", event),
             onTouchstart: (event) => emit("touchstart", event),

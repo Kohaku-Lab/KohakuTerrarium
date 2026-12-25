@@ -54,6 +54,47 @@ describe("captureReadingAnchor", () => {
   })
 })
 
+describe("captureReadingAnchor in a long conversation", () => {
+  const ROW = 200
+  const open = (scrolled) => {
+    const { viewport, messages } = transcript(
+      Array.from({ length: 200 }, (_, i) => [100 + i * (ROW + 20) - scrolled, ROW]),
+    )
+    box(viewport.firstChild, 100 - scrolled, 200 * (ROW + 20)).style.flexDirection = "column"
+    // Marks without a height stand between the rows.
+    for (const { message } of messages) message.before(box(document.createElement("span"), 0, 0))
+    let measured = 0
+    for (const child of viewport.firstChild.children) {
+      const measure = child.getBoundingClientRect
+      const next = child.nextElementSibling
+      child.getBoundingClientRect = () => {
+        measured += 1
+        const at = child.localName === "span" ? next.firstChild.getBoundingClientRect().top : null
+        return at === null ? measure() : { top: at, bottom: at, height: 0, left: 0, width: 0 }
+      }
+    }
+    return { anchor: captureReadingAnchor(viewport), messages, measured: () => measured }
+  }
+
+  it.each([
+    [0, 0, 0, 0],
+    [50, 0, 0.25, 0],
+    [210, 1, 0, 10],
+    [22100, 100, 0.5, 0],
+    [43780, 199, 0, 0],
+  ])(
+    "scrolled by %i it is row %i, found without measuring all",
+    (scrolled, at, fraction, below) => {
+      const { anchor, messages, measured } = open(scrolled)
+      const { message, paragraph } = messages[at]
+      expect([message, paragraph]).toContain(anchor.element)
+      expect(anchor.fraction).toBeCloseTo(fraction)
+      expect(anchor.below).toBe(below)
+      expect(measured()).toBeLessThan(30)
+    },
+  )
+})
+
 describe("restoreReadingAnchor", () => {
   it("scrolls so the same fraction of the anchored line is at the top again", () => {
     const { viewport, messages } = transcript([[-100, 400]])

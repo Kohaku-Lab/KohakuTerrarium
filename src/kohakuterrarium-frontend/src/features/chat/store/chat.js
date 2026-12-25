@@ -1,6 +1,7 @@
 import { ElMessage } from "element-plus"
 import { getCurrentInstance, markRaw, shallowReactive, toRaw, watch } from "vue"
 import { snapshotContent } from "@/features/chat/message/contentSnapshot"
+import { sameValue, updateRow } from "@/features/chat/store/history/sameRow"
 import { extractReasoning, mergeReasoningSegments } from "@/features/chat/message/chatReasoning"
 import {
   endLeftOpen,
@@ -697,29 +698,6 @@ function _extendRowUpward(row, fresh) {
   if (parts.length) row.parts = [...parts, ...rest]
   const keys = new Set([...(fresh._historyKeys || []), ...(row._historyKeys || [])])
   if (keys.size) row._historyKeys = [...keys]
-}
-
-/** Reuse the previous message object (and matching per-part objects)
- * when a rebuild produces a message with the same id, so ChatMessage
- * props keep their identity across resyncs and Vue can skip whole
- * re-renders of unchanged messages. */
-function _mergeMessageInPlace(oldMsg, freshMsg) {
-  const freshParts = Array.isArray(freshMsg.parts) ? freshMsg.parts : null
-  if (freshParts && Array.isArray(oldMsg.parts)) {
-    const partById = new Map()
-    for (const p of oldMsg.parts) if (p?.id != null) partById.set(p.id, p)
-    for (let i = 0; i < freshParts.length; i++) {
-      const fp = freshParts[i]
-      const op = fp?.id != null ? partById.get(fp.id) : undefined
-      if (op && op !== fp) {
-        Object.assign(op, fp)
-        freshParts[i] = op
-      }
-    }
-  }
-  // Output shown before the log held any belongs to the live stream, which adds it again.
-  if (!freshParts) delete oldMsg.parts
-  Object.assign(oldMsg, freshMsg)
 }
 
 /** The last row of the conversation itself; the answer to a command splits no reply. */
@@ -6588,7 +6566,7 @@ const _chatStoreOptions = {
           const fresh = next[i]
           const old = fresh?.id != null ? byId.get(fresh.id) : undefined
           if (old && old !== fresh) {
-            _mergeMessageInPlace(old, fresh)
+            updateRow(old, fresh)
             next[i] = old
           }
         }
@@ -7561,7 +7539,8 @@ const _chatStoreOptions = {
           .map((record) => record._history_key),
       )
       for (const message of this.messagesByTab[tab] || []) {
-        message._historyDetails = (message._historyKeys || []).filter((key) => previews.has(key))
+        const details = (message._historyKeys || []).filter((key) => previews.has(key))
+        if (!sameValue(message._historyDetails, details)) message._historyDetails = details
       }
     },
 

@@ -6,18 +6,31 @@
 
 import { cssZoom } from "@/platform/textSize/cssZoom"
 
-function boxChildren(element) {
-  const view = element.ownerDocument?.defaultView
-  return Array.from(element.children).filter(
-    (child) => view?.getComputedStyle(child).display !== "inline",
-  )
+const styleOf = (element) => element.ownerDocument?.defaultView?.getComputedStyle(element)
+
+/** Which child of a list whose children stand below each other is the first to end below `y`. */
+function firstBelow(children, y) {
+  let from = 0
+  let to = children.length
+  while (from < to) {
+    const middle = (from + to) >> 1
+    if (children[middle].getBoundingClientRect().bottom > y) to = middle
+    else from = middle + 1
+  }
+  return from
 }
+
+// From this many children on it is worth asking whether they stand below each other.
+const MANY = 16
 
 /** The deepest block holding the line at `y`, or the first block below it when `y` is in a gap. */
 function blockAt(parent, y) {
-  for (const child of boxChildren(parent)) {
+  const children = [...parent.children]
+  const isList = children.length >= MANY && styleOf(parent)?.flexDirection === "column"
+  for (const child of children.slice(isList ? firstBelow(children, y) : 0)) {
     const rect = child.getBoundingClientRect()
-    if (!rect.height) continue
+    if (!rect.height || (rect.top <= y && rect.bottom <= y)) continue
+    if (styleOf(child)?.display === "inline") continue
     if (rect.top > y) return { element: child, rect }
     if (rect.bottom > y) return blockAt(child, y) ?? { element: child, rect }
   }
