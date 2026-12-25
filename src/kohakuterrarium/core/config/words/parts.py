@@ -314,12 +314,12 @@ WORDS: dict[str, tuple[str, ...]] = {
         "금액 한도 ${limit}에 도달했습니다: 하위 에이전트를 포함해 ${used}를 사용했습니다",
         "Die Geldgrenze von ${limit} ist erreicht: ${used} verbraucht, mit Subagenten",
     ),
-    "the money limit of ${limit} is reached: ${used} used, ${own} by itself and ${team} by the creatures it spawned": (
-        "已達 ${limit} 的金額上限：已用了 ${used}，自己 ${own}，它生出的生物${team}",
-        "已达 ${limit} 的金额上限：已用了 ${used}，自己 ${own}，它生出的生物${team}",
-        "金額の上限 ${limit} に達しました：${used} を使いました。自分で ${own}、生み出したクリーチャーが ${team}",
-        "금액 한도 ${limit}에 도달했습니다: ${used} 사용, 자신이 ${own}, 생성한 크리처가 ${team}",
-        "Die Geldgrenze von ${limit} ist erreicht: ${used} verbraucht, davon ${own} selbst und ${team} von den Kreaturen, die es gestartet hat",
+    "the money limit of ${limit} is reached: ${used} used, ${own} by itself and ${team} by the creatures it spawned ({who})": (
+        "已達 ${limit} 的金額上限：已用了 ${used}，自己 ${own}，它生出的生物 ${team}（{who}）",
+        "已达 ${limit} 的金额上限：已用了 ${used}，自己 ${own}，它生出的生物 ${team}（{who}）",
+        "金額の上限 ${limit} に達しました：${used} を使いました。自分で ${own}、生み出したクリーチャーが ${team}（{who}）",
+        "금액 한도 ${limit}에 도달했습니다: ${used} 사용, 자신이 ${own}, 생성한 크리처가 ${team}({who})",
+        "Die Geldgrenze von ${limit} ist erreicht: ${used} verbraucht, davon ${own} selbst und ${team} von den Kreaturen, die es gestartet hat ({who})",
     ),
     "the money limit of ${limit} of {name} is reached": (
         "已達 {name} 的 ${limit} 金額上限",

@@ -374,11 +374,13 @@ privileged one, which has a count of its own. What a removed creature cost stays
 of them reads in its system prompt whose limit it works under.
 
 At the hard number the turns end before the next request, that of a running sub-agent too. The creature with the limit
-says once what was spent, by itself and by the others; the others have a line that names it, and their creators are not
+says once what was spent, by itself and by the others, with the names of those who spent the most; the others have a line that names it, and their creators are not
 told that they failed. The user can go on: the button below the line, `alt+m` in ktui or `/more`
 raises both numbers by `hard`, as often as it takes to be above what is spent, and has everybody go on whom the limit
 held. A limit that one of them has itself is raised with it when it is reached too. That is kept with the session until
 `cost_budget` changes. Every new message is stopped the same way until then.
+In a forked session the count begins at zero, for the creature and its team, and what was allowed beyond the limit is
+not taken over.
 
 ### State
 

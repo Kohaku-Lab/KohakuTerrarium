@@ -5,6 +5,8 @@ import pytest
 from kohakuterrarium.errors import TurnError
 from kohakuterrarium.external import harness as harness_module
 from kohakuterrarium.external.harness import HARNESS_STATE_SUFFIX
+from kohakuterrarium.modules.plugin.base import BasePlugin
+from kohakuterrarium.modules.plugin.calls import StopTurn
 from kohakuterrarium.testing.external import ScriptedExternalCreature
 
 from tests.unit.external.conftest import build
@@ -165,3 +167,37 @@ async def test_a_failing_state_write_or_close_breaks_neither_turn_nor_stop(
         assert (await creature.run("x")).text == "echo: x"
     assert out.processing_ends == 1
     assert creature.calls == ["open", "close"] and not creature.is_running
+
+
+class Limit(BasePlugin):
+    name = "limit"
+    reached = False
+
+    async def on_request(self):
+        return StopTurn("the limit is reached") if self.reached else None
+
+
+async def test_what_a_limit_kept_from_the_harness_waits_in_the_session(store):
+    """It must be told after a restart of KT too, once, and not in a fork cut before it."""
+    limit = Limit()
+
+    async def told(turn: int, message: str) -> list[str]:
+        creature, _ = _resumed(ScriptedExternalCreature, store, turn=turn)
+        creature.plugins.register(limit)
+        async with creature:
+            await creature.run(message)
+        return [one.text for one in creature.received[0]] if creature.received else []
+
+    limit.reached = True
+    assert await told(5, "count the crates") == []
+    limit.reached = False
+    said = await told(1, "another way")
+    assert len(said) == 1 and "another way" in said[0]
+
+    limit.reached = True
+    assert await told(5, "count the crates") == []
+    assert await told(6, "and the lids") == []
+    limit.reached = False
+    said = await told(7, "go on")
+    assert len(said) == 3 and "crates" in said[0] and "go on" in said[2]
+    assert "crates" not in str(await told(8, "and now?"))

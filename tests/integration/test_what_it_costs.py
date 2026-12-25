@@ -260,8 +260,10 @@ async def test_a_team_shares_the_limit_of_the_one_that_spawned_it(
 
         # What is removed was paid all the same.
         await engine.remove_creature(cid.creature_id)
-        team = paid_usd(await ann.agent.team_money.cost())
-        assert team == pytest.approx(2 * one, rel=0.1)
+        team = {n: paid_usd(c) for n, c in await ann.agent.team_money.costs()}
+        assert team == {name: pytest.approx(one, rel=0.1) for name in ("ben", "cid")}
+        said = (await ann.agent.run("and now?")).error
+        assert re.search(r"it spawned \((ben|cid) \$[\d.]+, (ben|cid) \$", str(said))
         [file] = [ann.agent.session_store.path]
 
     before = len(bill.calls)
@@ -276,6 +278,22 @@ async def test_a_team_shares_the_limit_of_the_one_that_spawned_it(
             await wait_until(lambda: not team[name].is_processing, timeout=20)
             said = str(team[name].controller.conversation.to_messages())
             assert "beyond it" in said
+        # A fork has all of them too, and none of what they spent.
+        store, copy = team["ann"].session_store, str(tmp_path / "copy.kohakutr")
+        cut = {"at_event_id": store.global_max_event_id, "moment": float("inf")}
+        await store.run(lambda: store.fork(copy, **cut).close())
+
+    before = len(bill.calls)
+    async with Terrarium(session_dir=str(sessions)) as engine:
+        await engine.adopt_session(copy)
+        team = {one.name: one.agent for one in engine.list_creatures()}
+        assert paid_usd(await team["ann"].whole_cost()) == 0
+        assert not team["ann"].allow_more()
+        assert (await team["ann"].run("and here?")).ok
+        assert (await team["ben"].run("and here?")).ok
+        assert (await team["ben"].run("and there?")).ok
+        assert (await team["ann"].run("and then?")).status == "stopped"
+        assert len(bill.calls) == before + 3
 
 
 def _service() -> FastAPI:

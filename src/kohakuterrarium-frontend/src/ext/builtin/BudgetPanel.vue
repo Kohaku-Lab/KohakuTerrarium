@@ -31,7 +31,7 @@ const team = computed(() => owner.state.value?.team || 0)
 
 function ownAndTeam({ used }) {
   const [own, below] = [Math.max(0, used - team.value), team.value].map((v) => dollars(v))
-  return t("budget.ownAndTeam", { own, team: below })
+  return t("budget.ownAndTeam", { own, team: below, who: owner.state.value.who })
 }
 
 const dollars = (value) => value.toFixed(value && value < 0.1 ? 4 : 2)

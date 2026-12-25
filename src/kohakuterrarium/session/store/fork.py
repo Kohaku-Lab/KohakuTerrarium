@@ -517,6 +517,7 @@ def _fill_child(
         key = f"{agent}:{CACHE_KEY}"
         dest.state[key] = source.state.get(key) or parent_session_id
     cut.say_usage(dest)
+    cut.begin_count(dest)
     cut.copy_channels(dest)
     _copy_table(source.subagents, dest.subagents)
     _copy_table(source.jobs, dest.jobs)

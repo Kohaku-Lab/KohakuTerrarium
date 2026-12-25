@@ -16,7 +16,7 @@ from kohakuterrarium.builtins.plugins.budget.money import (
 )
 from kohakuterrarium.core.budget import AlarmState, BudgetAxis, BudgetSet
 from kohakuterrarium.core.conversation.slips import beside_newest
-from kohakuterrarium.core.money_limit import dollars, next_step, reached
+from kohakuterrarium.core.money_limit import dollars, next_step, reached, who_spent
 from kohakuterrarium.llm.cost import add_cost, no_cost, paid_usd
 from kohakuterrarium.modules.plugin.base import (
     BasePlugin,
@@ -26,13 +26,14 @@ from kohakuterrarium.modules.plugin.base import (
 from kohakuterrarium.modules.plugin.calls import StopTurn
 from kohakuterrarium.modules.plugin.option_validation import PluginOptionError
 from kohakuterrarium.session.file_note import MONEY_NOT_COUNTED
+from kohakuterrarium.session.store.records.plugin_state import NOT_IN_FORKS
 
 _UNITS = {"turn": "model calls", "walltime": "seconds", "tool_call": "tool calls"}
 _AXES = (*_UNITS, "cost")
 _OPTIONS = tuple(f"{name}_budget" for name in _AXES)
 _HARD = frozenset({AlarmState.HARD, AlarmState.CRASH})
 # The saved states: what the user allowed beyond the limit, and which notes were shown.
-_MORE, _TOLD = "cost_more", "cost_told"
+_MORE, _TOLD = f"{NOT_IN_FORKS}cost_more", "cost_told"
 
 
 class BudgetPlugin(BasePlugin):
@@ -111,9 +112,9 @@ class BudgetPlugin(BasePlugin):
         self._pending: list[tuple[str, AlarmState]] = []
         self._retained_axes: dict[str, BudgetAxis] = {}
         self._context: PluginContext | None = None
-        # What it cost with those below it, and the dollars of these alone.
+        # What it cost with those below it, the dollars of these alone, and their names.
         self._cost = no_cost()
-        self._team = 0.0
+        self._team, self._who = 0.0, ""
         # What the user allowed beyond the money limit ``_more_of``.
         self._more = 0.0
         self._more_of = _limits(self.options["cost_budget"])
@@ -181,6 +182,7 @@ class BudgetPlugin(BasePlugin):
             "hard_walled": budgets.is_hard_walled(),
             "uncounted": without_price(self._cost) if budgets.cost else [],
             "team": self._team if budgets.cost else 0.0,
+            "who": self._who if budgets.cost else "",
         }
 
     async def on_load(self, context: PluginContext) -> None:
@@ -205,7 +207,9 @@ class BudgetPlugin(BasePlugin):
         await self._count_money()
         self._tell_uncounted()
         axis = self._reached()
-        return reached(axis, self._more_of[1], self._team) if axis is not None else None
+        if axis is None:
+            return None
+        return reached(axis, self._more_of[1], self._team, self._who)
 
     async def on_turn_end(self, event: Any, interrupted: bool) -> None:
         await self._count_money()
@@ -241,10 +245,12 @@ class BudgetPlugin(BasePlugin):
     async def _count_money(self) -> None:
         if self._context is None or self._budgets is None or self._budgets.cost is None:
             return
-        team = await self._context.team_cost()
-        cost = await self._context.cost()
-        add_cost(cost, team)
-        self._cost, self._team = cost, paid_usd(team)
+        team = await self._context.team_costs()
+        self._cost = await self._context.cost()
+        for _name, cost in team:
+            add_cost(self._cost, cost)
+        paid = [(name, paid_usd(cost)) for name, cost in team]
+        self._team, self._who = sum(each for _name, each in paid), who_spent(paid)
         self._budgets.spend(paid_usd(self._cost))
         self._pending.extend(self._budgets.drain_alarms())
         self.ui_emit("state", self.ui_state())

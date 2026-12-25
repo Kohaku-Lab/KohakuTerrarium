@@ -102,16 +102,17 @@ plugins:
 `cost_budget` is what the creature may cost with everything it starts: its sub-agents, its compactions, and the
 creatures it spawned with those they spawned, also on another machine and also after the session is opened again. At the
 second number the turns of all of them end, and the creature with the limit says once what was spent, by itself and by
-the others. **Go on with $5.00 more** below that line allows as much again, and everybody takes up where they were;
+the others, with the names of those who spent the most. **Go on with $5.00 more** below that line allows as much again, and everybody takes up where they were;
 `alt+m` does it in ktui, `/more` in the other terminals and in chat apps. In the chat of a spawned creature a line says
 whose limit it waits for. What a removed creature cost still counts.
 
 Tokens of a model without a known price, and those a subscription pays for, are not counted. KT says so at the start of
 the session, in the plugin's settings and in its panel. Requests that are under way when the limit is reached are still
 paid, one for each creature at work, so the amount can be a little above it. Creatures on another machine hear of what
-the others spent every few seconds; while the machines do not reach each other, they count with what they last heard.
+the others spent every few seconds; while the machines do not reach each other, they count with what they last heard, and
+stop with the next request once they do again.
 
-A creature that you add yourself has a count of its own. A limit for everything is set at the provider, for example a
+A creature that you add yourself has a count of its own, and in a forked session every count begins at zero. A limit for everything is set at the provider, for example a
 monthly limit on the key.
 
 ## See also

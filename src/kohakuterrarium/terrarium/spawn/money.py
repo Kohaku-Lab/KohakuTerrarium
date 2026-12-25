@@ -37,6 +37,8 @@ _LOOK_SECONDS = 0.5
 
 # What one machine tells another of the money of a team.
 HELD, GONE, GO_ON = "held", "gone", "go_on"
+# The name of the creature above whose limit ended the last turn.
+HELD_BY = "held_by"
 
 
 @dataclass
@@ -193,7 +195,8 @@ class MoneyOfTeams:
             above = Team({**before, **here}).above(cid)
             heir = next((up for up in above if present.knows(up.creature_id)), None)
             if heir is not None and heir.creature_id in here:
-                _add_gone(self._engine._creatures[heir.creature_id], {cid: one.cost})
+                row = {**one.cost, "name": one.name}
+                _add_gone(self._engine._creatures[heir.creature_id], {cid: row})
 
     # ── a limit that is reached ──────────────────────────────────────
 
@@ -201,13 +204,12 @@ class MoneyOfTeams:
         """The end of the turn of ``creature`` when a limit above it is reached."""
         if creature.is_privileged or not creature.parent_creature_id:
             return None
-        creature.held_by = ""
         team = await self.team(creature)
         over = [one for one in team.above(creature.creature_id) if team.is_spent(one)]
+        _save(creature, HELD_BY, over[-1].name if over else "")
         if not over:
             return None
         top = over[-1]
-        creature.held_by = top.name
         self._tell(top.creature_id, HELD, creature, creature.creature_id)
         limit = dollars(top.limit["hard"])
         return StopTurn(
@@ -280,9 +282,9 @@ class MoneyOfTeams:
                 _add_gone(creature, value)
             case "go_on":
                 self._asked_at.clear()
+                waits = bool(value or _saved(creature).get(HELD_BY))
                 await agent.plugins.before_request()
-                raised = agent.plugins.allow_more()
-                if value or raised:
+                if agent.plugins.allow_more() or waits:
                     agent.go_on_beyond()
         return True
 
@@ -296,13 +298,13 @@ class MoneyOfTeams:
         finally:
             self._telling.discard(key)
 
-    async def spent(self, creature: "Creature") -> dict[str, float] | None:
+    async def spent(self, creature: "Creature") -> dict[str, Any] | None:
         """What stays with its creator when ``creature`` goes; None for one with a count
         of its own. A creator on another machine is told at once."""
         creator, link = creature.parent_creature_id, None
         if creature.is_privileged or not creator:
             return None
-        cost = await self.cost_of(creature)
+        cost = {**await self.cost_of(creature), "name": creature.name}
         if creator not in self._engine._creatures:
             link = getattr(self._engine, "_group_link", None)
         if link is not None:
@@ -313,7 +315,7 @@ class MoneyOfTeams:
         return cost
 
     def left(
-        self, creature: "Creature", heir: str | None, spent: dict[str, float] | None
+        self, creature: "Creature", heir: str | None, spent: dict[str, Any] | None
     ) -> None:
         """``creature`` was removed, and the ``heir`` of its children counts it."""
         above = self._engine._creatures.get(heir or "")
@@ -384,11 +386,13 @@ class MoneyOfOne:
     def __init__(self, teams: MoneyOfTeams, creature: "Creature") -> None:
         self._teams, self._creature = teams, creature
 
-    async def cost(self) -> dict[str, float]:
+    async def costs(self) -> list[tuple[str, dict[str, float]]]:
         team = await self._teams.team(self._creature)
-        total = team.cost_below(team.members[self._creature.creature_id])
-        add_cost(total, _cost_gone(self._creature))
-        return total
+        below = team.below(team.members[self._creature.creature_id])
+        gone = (_saved(self._creature).get(GONE) or {}).values()
+        return [(one.name, one.cost) for one in below] + [
+            (row["name"], cost_fields(row)) for row in gone
+        ]
 
     async def stopped(self) -> StopTurn | None:
         return await self._teams.stopped(self._creature)
@@ -397,7 +401,7 @@ class MoneyOfOne:
         return self._teams.allow_above(self._creature)
 
     def held_by(self) -> str:
-        return self._creature.held_by
+        return _saved(self._creature).get(HELD_BY) or ""
 
     def release(self) -> bool:
         return self._teams.release(self._creature)
@@ -413,8 +417,9 @@ def _row(creature: "Creature") -> str:
 
 
 def _saved(creature: "Creature") -> dict[str, Any]:
-    """What the session keeps: ``held``, those it holds back, ``gone``, what removed ones
-    cost by id, and ``elsewhere``, its relatives on other machines as last known."""
+    """What the session keeps: ``held``, those it holds back, ``held_by``, who holds it,
+    ``gone``, what removed ones cost by id, and ``elsewhere``, its relatives on other
+    machines as last known."""
     store = getattr(creature.agent, "session_store", None)
     if store is not None and creature.money_store is not store:
         saved = store.state.get(_row(creature))
@@ -443,12 +448,13 @@ def _cost_gone(creature: "Creature") -> dict[str, float]:
     return total
 
 
-def _add_gone(creature: "Creature", costs: Mapping[str, Mapping[str, float]]) -> None:
-    """Count those that are gone, by id, each once with the most it is known to cost."""
+def _add_gone(creature: "Creature", costs: Mapping[str, Mapping[str, Any]]) -> None:
+    """Count those that are gone, by id with their names, each once with the most it is
+    known to cost."""
     gone = dict(_saved(creature).get(GONE) or {})
     for cid, cost in costs.items():
         if paid_usd(cost) >= paid_usd(gone.get(cid) or no_cost()):
-            gone[cid] = cost_fields(cost)
+            gone[cid] = {**cost_fields(cost), "name": str(cost.get("name") or cid)}
     _save(creature, GONE, gone)
 
 

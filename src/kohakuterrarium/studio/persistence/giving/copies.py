@@ -19,6 +19,7 @@ from urllib.parse import unquote
 from kohakuterrarium.core.config.foreign.parts import folder_part
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.external.harness import HARNESS_STATE_SUFFIX
+from kohakuterrarium.external.unasked import UNASKED_SUFFIX
 from kohakuterrarium.session.building import (
     building_name,
     copy_artifacts,
@@ -361,7 +362,7 @@ def _change_state(store: Any, *, harmless: bool) -> None:
         if (
             name == EMBEDDING_KEY
             # An agent outside KT goes on with one conversation of its own.
-            or setting == HARNESS_STATE_SUFFIX
+            or setting in (HARNESS_STATE_SUFFIX, UNASKED_SUFFIX)
             or (harmless and setting not in _HARMLESS_ROWS and not is_team_row(name))
         ):
             store.state.delete(key)

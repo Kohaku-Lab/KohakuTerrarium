@@ -1,5 +1,6 @@
 """What a fork takes of the tables beside the events when later events stay behind."""
 
+import time
 from collections.abc import Iterable
 from typing import Any
 
@@ -15,6 +16,11 @@ from kohakuterrarium.session.vault.io import (
 )
 
 USAGE_KEY = ":token_usage"
+# What a creature had used before its session was forked, and until when; a limit does
+# not count it.
+USED_BEFORE_KEY = ":used_before"
+# What the team below a creature cost, and whom its limit holds.
+TEAM_MONEY_KEY = ":team_money"
 
 # After these the next request starts with a small context again.
 _EMPTIED = ("compact_complete", "context_cleared")
@@ -123,8 +129,22 @@ class Cut:
             if usage is not None:
                 dest.state[f"{agent}{USAGE_KEY}"] = usage
 
+    def begin_count(self, dest: SessionStoreLike) -> None:
+        """Note what each agent had used, so that its limit counts from here on."""
+        usage = {
+            key.removesuffix(USAGE_KEY): dest.state[key]
+            for key in map(key_text, scan_keys(dest.state))
+            if key.endswith(USAGE_KEY)
+        }
+        for agent in self.wrote | set(usage):
+            used = usage.get(agent)
+            before = dict(used) if isinstance(used, dict) else {}
+            dest.state[f"{agent}{USED_BEFORE_KEY}"] = {**before, "until": time.time()}
+
     def keeps_state(self, key: str) -> bool:
         """Whether a row of the state is as it was at the cut."""
+        if key.endswith((USED_BEFORE_KEY, TEAM_MONEY_KEY)):
+            return False
         return not (
             key.endswith(USAGE_KEY) and key.removesuffix(USAGE_KEY) in self._behind
         )

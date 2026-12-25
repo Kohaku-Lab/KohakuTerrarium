@@ -29,6 +29,7 @@ from kohakuterrarium.core.metrics_hook import metrics
 from kohakuterrarium.core.slips.model import Slip
 from kohakuterrarium.core.tools.output import render_content_text
 from kohakuterrarium.external.types import ExternalInput
+from kohakuterrarium.external.unasked import Unasked
 from kohakuterrarium.llm.message import (
     FilePart,
     ImagePart,
@@ -59,7 +60,7 @@ class ExternalTurnMixin:
         # Placed with a turn that failed or ended before the harness took it.
         self._unread_slips: list[Slip] = []
         # What a turn that a plugin stopped before it began was to say.
-        self._unasked: list[ExternalInput] = []
+        self._unasked: list[Unasked] = []
 
     def _external_input(self, event: TriggerEvent) -> ExternalInput | None:
         """Translate one KT event into harness input; ``None`` when it carries nothing."""
@@ -230,10 +231,15 @@ class ExternalTurnMixin:
             raise asyncio.CancelledError
         if not inputs or self._interrupt_requested:
             return
-        inputs, self._unasked = [*self._unasked, *inputs], []
+        turn = self._turn_index, self._branch_id
+        waiting = [one for one in self._unasked if one.is_current(*turn)]
         if await self._stopped_by_plugin():
-            self._unasked = inputs
+            # What came in front of the first input waits with it.
+            self._unread_slips = []
+            await self._keep_unasked([*waiting, *(Unasked(i, *turn) for i in inputs)])
             return
+        await self._keep_unasked([])
+        inputs = [*(one.item for one in waiting), *inputs]
         self._tell_new_conversation()
         self._external_turn_active = True
         if self.supports("steer"):

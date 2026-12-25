@@ -167,7 +167,7 @@ export default {
     "chat.stopped.budget.money":
       "The money limit of {count} is reached (session → Settings → Tools & Plugins → budget)",
     "chat.stopped.cost_reached_team":
-      "The money limit of ${limit} is reached: ${used} used, ${own} by this creature and ${team} by those it spawned",
+      "The money limit of ${limit} is reached: ${used} used, ${own} by this creature and ${team} by those it spawned ({who})",
     "chat.fileNote.limitAbove":
       "The money limit of ${limit} that {name} and the creatures below it share is reached. This creature goes on once you allow {name} more.",
     "chat.stopped.cost_reached":
@@ -346,7 +346,7 @@ export default {
     "chat.stopped.budget.money":
       "已達 {count} 的金額上限（工作階段的「設定」→ 工具與外掛 → budget）",
     "chat.stopped.cost_reached_team":
-      "已達 ${limit} 的金額上限：已用了 ${used}，這個生物自己 ${own}，它生出的 ${team}",
+      "已達 ${limit} 的金額上限：已用了 ${used}，這個生物自己 ${own}，它生出的 ${team}（{who}）",
     "chat.fileNote.limitAbove":
       "{name} 和它底下的生物共用的 ${limit} 金額上限已到。你讓 {name} 多用一些之後，這個生物就會繼續。",
     "chat.stopped.cost_reached": "已達 ${limit} 的金額上限：連同子代理已用了 ${used}",
@@ -519,7 +519,7 @@ export default {
       "运行时间已达上限 {count} 秒（会话的“设置”→ 工具与插件 → budget）",
     "chat.stopped.budget.money": "已达 {count} 的金额上限（会话的“设置”→ 工具与插件 → budget）",
     "chat.stopped.cost_reached_team":
-      "已达 ${limit} 的金额上限：已用了 ${used}，这个生物自己 ${own}，它生出的 ${team}",
+      "已达 ${limit} 的金额上限：已用了 ${used}，这个生物自己 ${own}，它生出的 ${team}（{who}）",
     "chat.fileNote.limitAbove":
       "{name} 和它下面的生物共用的 ${limit} 金额上限已到。你让 {name} 多用一些之后，这个生物就会继续。",
     "chat.stopped.cost_reached": "已达 ${limit} 的金额上限：连同子代理已用了 ${used}",
@@ -702,7 +702,7 @@ export default {
     "chat.stopped.budget.money":
       "金額の上限 {count} に達しました（セッションの「設定」→ ツールとプラグイン → budget）",
     "chat.stopped.cost_reached_team":
-      "金額の上限 ${limit} に達しました：${used} を使いました。このクリーチャーが ${own}、生み出したクリーチャーが ${team}",
+      "金額の上限 ${limit} に達しました：${used} を使いました。このクリーチャーが ${own}、生み出したクリーチャーが ${team}（{who}）",
     "chat.fileNote.limitAbove":
       "{name} とその下のクリーチャーが共有する金額の上限 ${limit} に達しました。{name} にもっと使うことを許すと、このクリーチャーは続けます。",
     "chat.stopped.cost_reached":
@@ -889,7 +889,7 @@ export default {
     "chat.stopped.budget.money":
       "금액 한도 {count}에 도달했습니다 (세션의 설정 → 도구 및 플러그인 → budget)",
     "chat.stopped.cost_reached_team":
-      "금액 한도 ${limit}에 도달했습니다: ${used} 사용, 이 크리처가 ${own}, 생성한 크리처가 ${team}",
+      "금액 한도 ${limit}에 도달했습니다: ${used} 사용, 이 크리처가 ${own}, 생성한 크리처가 ${team}({who})",
     "chat.fileNote.limitAbove":
       "{name}와(과) 그 아래 크리처가 함께 쓰는 금액 한도 ${limit}에 도달했습니다. {name}에게 더 허용하면 이 크리처도 계속합니다.",
     "chat.stopped.cost_reached":
@@ -1084,7 +1084,7 @@ export default {
     "chat.stopped.budget.money":
       "Die Geldgrenze von {count} ist erreicht (Sitzung → Einstellungen → Werkzeuge & Plugins → budget)",
     "chat.stopped.cost_reached_team":
-      "Die Geldgrenze von ${limit} ist erreicht: ${used} verbraucht, ${own} von dieser Kreatur und ${team} von denen, die sie gestartet hat",
+      "Die Geldgrenze von ${limit} ist erreicht: ${used} verbraucht, ${own} von dieser Kreatur und ${team} von denen, die sie gestartet hat ({who})",
     "chat.fileNote.limitAbove":
       "Die Geldgrenze von ${limit}, die {name} und die Kreaturen darunter teilen, ist erreicht. Diese Kreatur macht weiter, sobald du {name} mehr erlaubst.",
     "chat.stopped.cost_reached":
