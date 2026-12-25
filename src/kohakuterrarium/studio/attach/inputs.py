@@ -86,6 +86,8 @@ class TypedInputs:
     ) -> None:
         """Pass on a frame of the client to the machine of ``stream``."""
         kind = frame.get("type")
+        if settings := getattr(self._service, "host_settings", None):
+            settings.heed(stream.node, frame)
         asked = frame.get(CONFIRMS_INPUT) if kind == "input" else None
         if self._messages is None or not stream.setup.get(CONFIRMS_INPUT):
             if asked:
