@@ -1,6 +1,5 @@
 /** Whether this browser gets notifications while KT is closed, by host and account. */
 
-import { inSight } from "@/platform/device/pageInSight"
 import { accountKey } from "@/platform/hosts/accountKey"
 
 const KEY = "kt.push"
@@ -29,6 +28,6 @@ export function pushTells(kind) {
   const kept = keptPush()
   if (!kept?.works) return false
   // What a Gems tells is shown here too while the page is in front, where nothing is sent.
-  if (kind === "told") return kept.told !== false && !inSight.value
+  if (kind === "told") return kept.told !== false && !document.hasFocus()
   return kind === "waiting-input" || (kind === "completed" && kept.ended)
 }

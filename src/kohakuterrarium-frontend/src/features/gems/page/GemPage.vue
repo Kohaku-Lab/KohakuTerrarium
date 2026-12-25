@@ -15,12 +15,12 @@
           <button type="button" class="h-9 px-3.5 rounded-lg bg-iolite text-white hover:bg-iolite-shadow flex items-center justify-center gap-1.5 kt-text-body font-medium whitespace-nowrap tight:flex-auto disabled:opacity-50" :disabled="node.isStopped" data-test="gem-talk" @click="talk"><span class="i-carbon-chat shrink-0" />{{ t("gems.page.talk") }}</button>
         </div>
       </div>
-      <nav class="mt-2 flex" role="tablist">
+      <nav class="mt-2 flex" role="tablist" :aria-label="gem?.name || 'Gems'">
         <button v-for="one in views" :key="one" type="button" role="tab" :aria-selected="view === one" class="kt-v2-tab h-9 px-4 kt-text-body" :class="view === one ? 'kt-v2-tab--active text-warm-800 dark:text-warm-100 font-medium' : 'text-warm-600 dark:text-warm-400'" :data-control="{ settings: 'gem.settings' }[one]" :data-test="`gem-view-${one}`" @click="view = one">{{ t(`gems.page.${one}`) }}</button>
       </nav>
     </header>
     <div class="flex-1 min-h-0 flex">
-      <main :key="view" class="flex-1 min-w-0 overflow-y-auto overscroll-contain px-6 tight:px-4 py-5">
+      <div :key="view" data-test="gem-view" class="flex-1 min-w-0 overflow-y-auto overscroll-contain px-6 tight:px-4 py-5">
         <p v-if="error && !serverSilent && !node.isStopped" class="m-0 mb-3 kt-text-body text-coral-shadow dark:text-coral-light break-words" role="alert">{{ error }}</p>
         <p v-if="gem?.failures" class="m-0 mb-3 kt-text-body text-warm-700 dark:text-warm-200" data-test="gem-failed">
           <span class="i-carbon-warning-alt text-coral mr-1.5" />{{ t("gems.page.failed", { when: whenNext(gem.next_wake.at, t, locale.locale), error: troubleText(gem.trouble, t) }) }} <button v-if="auth.mayChangeHost && ['model', 'key', 'address'].includes(gem.trouble?.kind)" type="button" :class="LINK" data-test="gem-connect" @click="connectModel({ from: { kind: 'gem', id: `gem:${id}`, name: gem.name }, then: wake })">{{ t("gems.setup.connect") }}</button>
@@ -31,7 +31,7 @@
           <GemWork v-else-if="view === 'list'" :items="work" :soon="soon" v-on="onWork" />
           <GemSettings v-else-if="gem.settings" :gem="gem" :begin-chat="beginChat" @chat-begun="beginChat = false" @save="(draft) => act(gemsAPI.change(id, draft))" @remove="remove" />
         </template>
-      </main>
+      </div>
       <aside v-if="!oneColumn && gem && view === 'diary'" class="kt-v2-panel kt-v2-edge w-72 shrink-0 border-l overflow-y-auto px-4 py-5"><GemWork :items="work" :soon="soon" v-on="onWork" /></aside>
     </div>
   </div>

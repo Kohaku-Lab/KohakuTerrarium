@@ -1,5 +1,5 @@
 <template>
-  <div class="flex flex-wrap gap-1.5">
+  <div class="flex flex-wrap gap-1.5" role="group" :aria-label="label || null">
     <span v-if="!options.length" class="kt-text-caption text-warm-500 pt-1">{{ empty }}</span>
     <span v-for="o in options" :key="o" class="kt-choice !p-0 !gap-0">
       <button type="button" class="h-full px-2.5 flex items-center gap-1" :aria-pressed="modelValue.includes(o)" :data-test="`chip-${o}`" @click="$emit('update:modelValue', toggleIn(modelValue, o))">
@@ -19,6 +19,7 @@ import { toggleIn } from "@/features/session/model/add/addPlan"
 defineProps({
   options: { type: Array, required: true },
   modelValue: { type: Array, required: true },
+  label: { type: String, default: "" },
   prefix: { type: String, default: "" },
   marked: { type: Array, default: () => [] },
   markLabel: { type: String, default: "" },

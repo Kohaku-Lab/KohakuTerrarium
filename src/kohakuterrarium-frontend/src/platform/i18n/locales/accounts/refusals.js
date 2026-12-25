@@ -37,7 +37,7 @@ export default {
     "refusal.invitation_required": "在这里新建账号需要邀请。",
     "refusal.invitation_invalid": "这个邀请不正确、已过期或已被使用。",
     "refusal.has_admin": "已经有管理员了，请直接登录。",
-    "refusal.invitation_not_found_or_already_used": "这个邀请已被使用或撤销。",
+    "refusal.invitation_not_found_or_already_used": "这个邀请已被使用或吊销。",
     "refusal.registration_admin_only": "这里的新账号由管理员创建。",
     "refusal.multi_user_disabled": "这台服务器没有使用账号。",
     "refusal.accounts_given": "这个 KT 启动时设置了 KT_AUTH_MULTI_USER，由它决定有没有账号。",
@@ -83,7 +83,7 @@ export default {
     "refusal.invitation_required": "ここで新しいアカウントを作るには招待が必要です。",
     "refusal.invitation_invalid": "この招待は正しくないか、期限切れか、使用済みです。",
     "refusal.has_admin": "管理者はすでにいます。ログインしてください。",
-    "refusal.invitation_not_found_or_already_used": "この招待は使用済みか、取り消されています。",
+    "refusal.invitation_not_found_or_already_used": "この招待は使用済みか、無効になっています。",
     "refusal.registration_admin_only": "ここでは管理者が新しいアカウントを作ります。",
     "refusal.multi_user_disabled": "このサーバーはアカウントを使っていません。",
     "refusal.accounts_given":
@@ -109,18 +109,18 @@ export default {
     "refusal.invitation_required": "여기서 새 계정을 만들려면 초대가 필요합니다.",
     "refusal.invitation_invalid": "이 초대는 잘못되었거나, 만료되었거나, 이미 사용되었습니다.",
     "refusal.has_admin": "이미 관리자가 있습니다. 로그인하세요.",
-    "refusal.invitation_not_found_or_already_used": "이 초대는 이미 사용되었거나 취소되었습니다.",
+    "refusal.invitation_not_found_or_already_used": "이 초대는 이미 사용되었거나 무효화되었습니다.",
     "refusal.registration_admin_only": "여기서는 관리자가 새 계정을 만듭니다.",
     "refusal.multi_user_disabled": "이 서버는 계정을 쓰지 않습니다.",
     "refusal.accounts_given":
       "이 KT는 KT_AUTH_MULTI_USER와 함께 시작되었고, 계정을 쓸지는 그것이 정합니다.",
-    "refusal.accounts_already": "방금 다른 사람이 바꿨습니다. 페이지를 새로 고치세요.",
+    "refusal.accounts_already": "방금 다른 사람이 바꿨습니다. 페이지를 새로고침하세요.",
     "refusal.wrong_password":
       "비밀번호가 맞지 않습니다. 새 관리자를 만들려면 아직 쓰지 않은 이름을 고르세요.",
     "refusal.admin_only": "관리자만 할 수 있습니다.",
     "refusal.token_not_found": "이 토큰은 더 이상 없습니다.",
     "refusal.config_toml_unsupported_shape":
-      "이 config.toml을 쓰면 일부가 사라집니다. 모든 설정을 [section] 아래에 두고 다시 시도하세요.",
+      "KT가 이 config.toml에 저장하면 일부 내용이 사라집니다. 모든 설정을 [section] 아래에 두고 다시 시도하세요.",
   },
   de: {
     "refusal.account_off":
@@ -142,7 +142,7 @@ export default {
     "refusal.registration_admin_only": "Neue Konten legt hier der Administrator an.",
     "refusal.multi_user_disabled": "Dieser Server hat keine Konten.",
     "refusal.accounts_given":
-      "Dieses KT wurde mit KT_AUTH_MULTI_USER gestartet, und das entscheidet, ob es Konten gibt.",
+      "Dieses KT wurde mit KT_AUTH_MULTI_USER gestartet; das legt fest, ob es Konten gibt.",
     "refusal.accounts_already": "Das hat gerade jemand anders geändert. Lade die Seite neu.",
     "refusal.wrong_password":
       "Das Passwort stimmt nicht. Für einen neuen Administrator nimm einen Namen, den noch kein Konto hat.",

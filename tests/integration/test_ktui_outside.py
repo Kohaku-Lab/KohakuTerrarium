@@ -180,7 +180,7 @@ async def _versions(terminal: _Terminal, boss: Machine) -> None:
     assert code == 0, said
     question = re.search(r"q_[0-9a-f]{6}", said)[0]
     await terminal.shows("Take the lamp?", "Boss", "lamp.diff")
-    await terminal.answers("Say something to a line")
+    await terminal.answers("Comment on a line")
     await terminal.shows("Which line?", "+bright light")
     terminal.text("bright")
     await asyncio.sleep(0.2)

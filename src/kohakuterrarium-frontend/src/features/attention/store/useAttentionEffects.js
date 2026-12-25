@@ -20,7 +20,11 @@ import { useShellSettings } from "@/platform/desktop/useShellSettings"
 import { useAttentionPrefs } from "@/features/attention/store/attentionPrefs"
 import { useChatStore } from "@/features/chat/store/chat"
 import { showActionToast } from "@/features/attention/actionNotification"
-import { attentionTargetLabel, navigateToAttention } from "@/features/attention/attentionNavigation"
+import {
+  attentionTargetLabel,
+  navigateToAttention,
+  whoAsks,
+} from "@/features/attention/attentionNavigation"
 import {
   desktopCapabilities,
   hasDesktopHost,
@@ -153,6 +157,20 @@ export function useAttentionEffects() {
         ? t("attention.notify.completedBodySummary", { target, summary })
         : t("attention.notify.completedBody", { target })
     return { title, body }
+  }
+
+  const told = (event) => {
+    const { title, body } = notificationContent(event)
+    return event.kind === "told" ? [title, body].filter(Boolean).join(": ") : body
+  }
+
+  /** A question of the conversation on screen: what is asked, and the answers there are. */
+  function questionHere(event) {
+    const { prompt, options } = event.tool ? confirmWords(event, t) : { options: event.options }
+    const labels = event.choices?.length ? event.choices : (options || []).map(({ label }) => label)
+    if (event.takesYes) labels.push(t("question.yes"), t("question.no"))
+    const asked = t("said.asks", { name: whoAsks(event), text: prompt || event.summary || "" })
+    return labels.length ? `${asked}\n${t("said.answers", { list: labels.join(", ") })}` : asked
   }
 
   function show(event) {
@@ -300,8 +318,9 @@ export function useAttentionEffects() {
       notifyEditor(event)
     }
     if (!inactive && (asks || !isHeard(event.scope, event.tab))) {
-      const { title, body } = notificationContent(event)
-      say(event.kind === "told" ? [title, body].filter(Boolean).join(": ") : body, { urgent: asks })
+      say(asks && isHeard(event.scope, event.tab) ? questionHere(event) : told(event), {
+        urgent: asks,
+      })
     }
     playSound(event.kind)
   }

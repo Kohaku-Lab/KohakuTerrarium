@@ -59,7 +59,7 @@ class ClearCommand(BaseUserCommand):
     ) -> UserCommandResult:
         say = Say.to(context)
         if not context.agent:
-            return UserCommandResult(error=say("No agent context."))
+            return UserCommandResult(error=say("There is no creature here."))
 
         # Confirming frontends resubmit with ``--force`` to avoid a second prompt.
         if args.strip() == "--force":
