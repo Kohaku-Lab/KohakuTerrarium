@@ -19,7 +19,6 @@ import {
 import { BUILTIN_UI_PACKAGES } from "@/ext/builtin/index"
 import { closeOwnerSocket } from "@/ext/host/ownerSocket"
 import { enableRuntimeCompiler } from "@/ext/host/runtimeCompiler"
-import { buildFrameDocument } from "@/ext/host/frameDocument"
 import { SDK_VERSION, satisfiesRange } from "@/ext/sdk/version"
 import { installCommandShortcuts } from "@/ext/kinds/commands"
 import { createPackageStorage, createPackagePreferences } from "@/ext/host/hostServices"
@@ -124,6 +123,7 @@ export async function loadFrameDocument(pkg) {
     token = await assetToken(pkg, { force: true })
     html = await deps.fetchText(urlFor(token))
   }
+  const { buildFrameDocument } = await import("@/ext/host/frameDocument")
   const full = new URL(urlFor(token), globalThis.location?.href || "http://localhost/")
   return buildFrameDocument(html, { base: new URL(".", full).href, origin: full.origin })
 }
