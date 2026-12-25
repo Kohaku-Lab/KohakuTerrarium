@@ -237,7 +237,7 @@ def test_an_own_creature_goes_to_another_computer(tmp_path, browser):
         page.locator("[data-test=v2-tab-chat]").wait_for(timeout=SHOWN)
         page.locator("textarea:visible").last.fill("Three ferns.", timeout=SHOWN)
         page.keyboard.press("Enter")
-        page.get_by_role("button", name="Allow once").click(timeout=SHOWN)
+        page.get_by_role("button", name="Allow once", exact=True).click(timeout=SHOWN)
         page.get_by_text("Reserved.", exact=True).first.wait_for(timeout=SHOWN)
         click("open-in-studio")
         page.locator("[data-test=slot-open-reserve]").wait_for(timeout=SHOWN)

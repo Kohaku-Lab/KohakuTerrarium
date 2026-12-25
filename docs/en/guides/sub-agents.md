@@ -21,6 +21,8 @@ own substantial delegated work. The parent retains planning and decisions.
 |---|---|---|---|
 | Give a creature sub-agents | **Studio** → the creature → **What it can do** | | `subagents:` in its config |
 | Choose their model, prompt and limits | | | The entry under `subagents:` |
+| Give every creature that works in a project a sub-agent | | | [`.kt/subagents/NAME.md`](#sub-agents-of-a-project) in the project |
+| See them all, switch one off for a creature | **Settings** of the conversation → **Tools & Plugins** → **Sub-agents** | Settings → Tools; `/module disable NAME` | |
 | Watch or stop a running one | Its block in the chat | Work (`alt+3`) | |
 
 ## Files named in a task
@@ -248,6 +250,40 @@ Inline entries support `SubAgentConfig` fields such as prompts, tools,
 models, plugins, compaction, `max_turns`, and `timeout`. Runtime budget
 axes live under the budget plugin's `options`, not directly on `SubAgentConfig`.
 Use module-backed configs when an application needs shared Python definitions.
+
+## Sub-agents of a project
+
+A project can keep sub-agents in its folder. Every creature that works there has them, without a
+change to its config. Each is a file `.kt/subagents/NAME.md`:
+
+```markdown
+---
+description: Reviews a change for security. Use it before a release.
+tools: [read, grep, glob]
+---
+You review the change you are given. Name file and line of every finding.
+```
+
+| Setting | |
+|---|---|
+| `description` | needed: what it does and when to use it. The creature chooses by it |
+| `name` | otherwise the name of the file; letters, digits, `_` and `-` |
+| `tools` | otherwise `read`, `glob`, `grep` and `tree`. It gets those that the creature has too |
+| `model` | the name of a model in KT; otherwise the model of the creature |
+| `max_turns`, `timeout` | limits, otherwise none |
+| `can_modify` | whether the creature is told that it changes files; otherwise the tools decide |
+
+- The folders from the root of the repository to the working folder count, the nearest one first.
+- A new or changed file counts from the next request to the model, also in a running conversation.
+  When a creature moves to another folder, it gets the sub-agents of that one.
+- A sub-agent of the creature's own config goes before one of the project with the same name.
+- A file that cannot be used is left out; the creature and you are told why.
+- Such a file runs no code of its own, and the [policies of the parent](#the-parents-policies) hold
+  as for every sub-agent.
+
+`project_subagents: false` in a config leaves them out. The plugin `project_agents` of
+[kt-biome](https://github.com/Kohaku-Lab/kt-biome) also reads the agents that a project keeps for
+Claude Code (`.claude/agents`) and Codex (`.codex/agents`); its creature `general` has it on.
 
 ## The parent's policies
 

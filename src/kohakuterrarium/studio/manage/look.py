@@ -43,7 +43,10 @@ from kohakuterrarium.studio.persistence.projects import (
 )
 from kohakuterrarium.studio.persistence.projects.paths import normalize_node
 from kohakuterrarium.studio.persistence.session_index.only import Only
-from kohakuterrarium.studio.persistence.viewer.exchanges import build_exchanges_payload
+from kohakuterrarium.studio.persistence.viewer.exchanges import (
+    build_exchanges_payload,
+    with_times,
+)
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.terrarium.service.direct import Question
 
@@ -274,7 +277,8 @@ async def _session(book: Book, view: SessionView, rest: str, last: int) -> str:
         screens = ", ".join(member.screens)
         works = f"; its screen: {screens}" if screens else ""
         lines.append(f"\n{member.name}{place}: {creature_state(member)}{works}")
-        lines += _exchange_lines(member.exchanges(last)) + _made(await member.made())
+        said = await member.timed_exchanges(last)
+        lines += _exchange_lines(said) + _made(await member.made())
     book.saw(view, [one.name for one in wanted if not one.away])
     return "\n".join(lines)
 
@@ -355,7 +359,9 @@ def _exchanges(
         try:
             name = normalize_session_stem(path)
             payload = build_exchanges_payload(store, name, agent=agent, limit=last)
-            return payload, _made(newest_pearls(store, payload["agent"]))
+            agent = payload["agent"]
+            payload["exchanges"] = with_times(store, agent, payload["exchanges"])
+            return payload, _made(newest_pearls(store, agent))
         finally:
             store.close(update_status=False)
 
@@ -383,7 +389,8 @@ def _exchange_lines(exchanges: list[dict[str, Any]]) -> list[str]:
     lines = []
     for exchange in exchanges:
         by = f"{exchange['by'] or 'event'}: " if "by" in exchange else ""
-        lines.append(f"> {by}{cut(exchange['user'], EXCHANGE)}")
+        when = f"[{minute(at)}] " if (at := exchange.get("at")) else ""
+        lines.append(f"> {when}{by}{cut(exchange['user'], EXCHANGE)}")
         lines.append(exchange["reply"] or "(no answer yet)")
     return lines
 

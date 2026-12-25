@@ -805,7 +805,7 @@ class TestCommandsIntegration:
         assert "explore" in asst
 
         # [/wait] on an ALREADY-complete job returns its result immediately.
-        assert "## job_done_1 - DONE" in asst
+        assert "## job_done_1 - OK" in asst
         # [/wait] on an unknown id → clean command error.
         assert "[Command Error: Job not found: job_missing_xyz]" in asst
 
@@ -871,7 +871,7 @@ class TestCommandsIntegration:
             await wait_agent.stop()
         wait_asst = _assistant_text(wait_agent)
         # The poll loop saw the job flip to DONE and returned its result.
-        assert "## slow_job - DONE" in wait_asst
+        assert "## slow_job - OK" in wait_asst
         assert "slow job finished at last" in wait_asst
 
         # ─── parse_command_args + BaseCommand error handling ───

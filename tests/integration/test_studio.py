@@ -1306,9 +1306,9 @@ class TestStudioIntegration:
                 await asyncio.sleep(0.05)
             # Told beside the message, so that it stands in the log and not in the chat.
             nudges = [
-                e["content"]
+                str(e)
                 for e in history["events"]
-                if e["type"] == "slip" and "were killed" in str(e["content"])
+                if e["type"] == "slip" and "were killed" in str(e)
             ]
             assert len(nudges) == 1
             assert "tool `bash` (command=" in nudges[0]

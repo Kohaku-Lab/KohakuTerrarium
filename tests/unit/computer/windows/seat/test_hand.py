@@ -31,8 +31,7 @@ class FakeKeyboard:
 
     def __init__(self, devices) -> None:
         self._devices, self.takes_keys = devices, True
-        self.is_slow = self.in_the_way = False
-        self.goes_on = lambda: None
+        self.is_slow = False
 
     def __enter__(self):
         self._devices.said.append("letters")
@@ -45,11 +44,10 @@ class FakeKeyboard:
         self._devices.said.append("plain")
 
     def moved_on(self):
-        self.goes_on()
+        pass
 
     def stroke(self, char):
-        takes = self.takes_keys and not self.in_the_way and char.isascii()
-        return Key(char) if takes else None
+        return Key(char) if self.takes_keys and char.isascii() else None
 
 
 class FakeDevices:
@@ -75,6 +73,7 @@ class FakeDevices:
 
     def key(self, code, down):
         self.said.append((code, down))
+        self.arrives((code, down))
 
     def stroke(self, one):
         self.said.append(one)
@@ -212,7 +211,7 @@ def test_text_that_had_no_effect_is_told(seat):
     # nothing listens: a caret that blinks is not text
     devices.arrives = lambda what: program.paste("black", (0, 0, 2, 20))
     note = hand.do(do="type", text="abc", ms=0)["note"]["text"]
-    assert "nothing in the window" in note and "clipboard" not in note
+    assert note.startswith("typed, but nothing") and "clipboard" not in note
     # spaces alone show nothing in most fields
     assert hand.do(do="type", text="  \n", ms=0)["note"] is None
 
@@ -276,17 +275,12 @@ def test_a_shift_that_may_be_late_is_told(seat):
     assert note("aB", False) is None
 
 
-def test_nothing_is_typed_into_an_input_method_that_would_change_it(seat):
+def test_a_key_that_had_no_effect_is_told(seat):
     hand, _, devices, _ = seat
-    keyboard = devices.letters
-    keyboard.in_the_way = True
-    note = hand.do(do="type", text="print(1)", ms=0)["note"]["text"]
-    assert note.startswith("not typed:") and "Set-Clipboard" in note
-    assert devices.said == ["letters", "as before"]
-
-    # enter goes from a field for text to a part that reads keys
-    keyboard.in_the_way, keyboard.takes_keys = False, False
-    keyboard.goes_on = lambda: setattr(keyboard, "in_the_way", True)
-    note = hand.do(do="type", text="ab\ncd", ms=0)["note"]["text"]
-    assert "not typed from 'cd' on" in note
-    assert [one for one in devices.said if one in ("a", "b", "c", "d")] == ["a", "b"]
+    desk = Image.new("RGB", (1200, 800), "white")
+    hand._eyes = Eyes(devices, None, lambda box: desk.crop((0, 0, *box[2:])))
+    note = hand.do(do="key", keys="ctrl+s")["note"]["text"]
+    assert "ctrl+s" in note and "nothing" in note
+    # what opens beside the window in front, such as the start menu, counts too
+    devices.arrives = lambda what: desk.paste("black", (0, 700, 300, 800))
+    assert hand.do(do="key", keys="ctrl+s")["note"] is None
