@@ -29,6 +29,7 @@ from kohakuterrarium.core.tools.switch import (
     agent_tool_inventory,
     native_tool_inventory,
 )
+from kohakuterrarium.modules.plugin.listing import same_place
 from kohakuterrarium.utils.language import system_language
 from kohakuterrarium.utils.logging import get_logger
 
@@ -59,8 +60,7 @@ def _list_modules(agent: Any) -> list[dict[str, Any]]:
                     "options": entry.get("options", {}) or {},
                     "enabled": entry.get("enabled", True),
                     "priority": entry.get("priority"),
-                    "group": entry.get("group", ""),
-                    "group_order": entry.get("group_order", 0),
+                    **same_place(entry),
                 }
             )
     tools = [("tool", entry) for entry in agent_tool_inventory(agent)]

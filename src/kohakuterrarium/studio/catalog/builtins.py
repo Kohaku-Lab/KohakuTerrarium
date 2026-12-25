@@ -19,9 +19,9 @@ from kohakuterrarium.builtins.subagent_catalog import (
     list_builtin_subagents,
 )
 from kohakuterrarium.builtins.tool_catalog import get_builtin_tool, list_builtin_tools
+from kohakuterrarium.modules.plugin.listing import SAID, place_in_lists
 from kohakuterrarium.modules.trigger.universal import list_universal_trigger_classes
 from kohakuterrarium.packages.walk import get_package_modules, list_packages
-from kohakuterrarium.studio.catalog.catalog_sources import OF_AN_ENTRY
 from kohakuterrarium.studio.editors.codegen.module_class import (
     class_constants,
     class_description,
@@ -129,7 +129,7 @@ def _plugin_entries() -> tuple[dict, ...]:
                 "type": "builtin",
                 "module": None,
                 "class_name": None,
-                **class_constants(source, spec["class"], OF_AN_ENTRY),
+                **place_in_lists(class_constants(source, spec["class"], SAID)),
             }
         )
     return tuple(out)

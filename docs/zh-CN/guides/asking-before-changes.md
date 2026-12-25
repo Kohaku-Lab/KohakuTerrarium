@@ -17,8 +17,8 @@ tags:
 |---|---|---|---|
 | 整个 KT 都先问，或都不问 | 设置 → **行为** → **更改前先询问** | `ctrl+k` → **更改前先询问** | `kt setup --approvals ask` 或 `free` |
 | 回答问题 | 在聊天里 | `F2` | |
-| 选择哪些工具不需要回答 | 设置 → **工具与插件** → **插件** → `permgate` | | |
-| 为运行中的一只生物切换 | 会话的设置 → **工具与插件** → **插件** → `permgate` | `/plugin` → `permgate` | |
+| 选择会问哪些事、等多久、问题出现在哪里 | 设置 → **行为** → **更改前先询问** → **会问哪些事、怎么问** | | |
+| 为运行中的一只生物切换 | 在它的聊天输入 `/plugin enable permgate` 或 `disable` | 相同 | |
 | 写进生物自己的设置 | | | `plugins:` 底下的 [`permgate`](../reference/builtin-plugins.md#permgate) |
 
 ## 什么时候会问

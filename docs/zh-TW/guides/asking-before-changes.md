@@ -17,8 +17,8 @@ tags:
 |---|---|---|---|
 | 整個 KT 都先問，或都不問 | 設定 → **行為** → **更動前先詢問** | `ctrl+k` → **更動前先詢問** | `kt setup --approvals ask` 或 `free` |
 | 回答問題 | 在聊天裡 | `F2` | |
-| 選擇哪些工具不需要回答 | 設定 → **工具與外掛** → **外掛** → `permgate` | | |
-| 為執行中的一隻生物切換 | 工作階段的設定 → **工具與外掛** → **外掛** → `permgate` | `/plugin` → `permgate` | |
+| 選擇會問哪些事、等多久、問題出現在哪裡 | 設定 → **行為** → **更動前先詢問** → **會問哪些事、怎麼問** | | |
+| 為執行中的一隻生物切換 | 在它的聊天輸入 `/plugin enable permgate` 或 `disable` | 相同 | |
 | 寫進生物自己的設定 | | | `plugins:` 底下的 [`permgate`](../reference/builtin-plugins.md#permgate) |
 
 ## 什麼時候會問

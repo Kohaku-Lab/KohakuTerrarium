@@ -140,23 +140,31 @@ class ToolGuard(BasePlugin):
 - hook 里读 `self.options["most"]`，生物运行中改的值就会从下一次调用生效。由选项计算出来的东西放进 `refresh_options()`，每次修改后都会运行。
 - 配置里的值不对时，构建生物就会出错：`'most' must be an integer`。
 
-### 几个插件对用户是同一件事
+### 列表里怎么显示插件
 
-`group` 相同的插件，在列出或开关插件的每个地方都是一项，里面各有一个开关。KT 自己的 `computer` 与 `browser` 就是这样成为一项的。
+`listed` 决定插件在列出或开关插件的每个地方怎么出现：设置、聊天的右栏、Studio、手机、ktui 与 `/plugin`。
+
+| `listed` | 显示成 |
+|---|---|
+| `True`（默认） | 自己一项 |
+| 一个名称，例如 `"Weather"` | 写同一个名称的插件合成这个名称的一项，里面各有一个开关 |
+| `False` | 不显示：没有东西要用户决定的插件 |
 
 ```python
 class Forecast(BasePlugin):
     name = "forecast"
-    group = "Weather"
+    listed = "Weather"
     group_order = 1
     settings_at = "ext:my-weather/stations"
 ```
 
-- `group` 也是这一项的名称。`group_order` 决定开关的顺序，小的在前。
+- `group_order` 决定这一项里开关的顺序，小的在前。
 - `settings_at` 写设置页里有这个插件所需东西的那一节，KT 的或包加上的都可以，也可写成 `section/card`；这一项会有一个打开它的按钮。
-- 配置、`/plugin <name>` 和 API 仍然各用各的插件名称。
-- Studio 从 `kohaku.yaml` 里的条目列出包的插件：把这三个 key 也写在那里。
+- 不列出只是不显示。配置、`/plugin enable <name>`、`/module show <name>` 和 API 照样认得它；生物自己的配置写到的插件，Studio 都会显示。
+- 包可以在 `kohaku.yaml` 的条目写同样三个 key，以那里写的为准。那里有 `replaced_by` 的插件不会列出。
 - `standing()` 返回一个词，说明插件现在为它的生物做什么。KT 有对应文字时就会显示。
+
+KT 自己的插件里，`computer` 与 `browser` 是一项，`sandbox` 与 `budget` 各一项。`permgate`、`compact.auto`、`repeat_guard`、`goal`、`persistent`、`gems`、`ui.apps`、`ui.declarative` 与 `ui.view` 不列出。
 
 ### 插件的持久状态
 
