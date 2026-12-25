@@ -517,6 +517,10 @@ def test_a_typed_command_leaves_every_block_of_a_running_reply_whole(app, block)
         app.sync()
         return [row.rstrip() for row in app.screen() if row.strip()]
 
+    def parts(told: list[str]) -> list[str]:
+        """Without the command; a reply that goes on below it has its mark again."""
+        return [row.lstrip(" ●") for row in told if "jobs" not in row.lower()]
+
     reply = REPLY.format(block=block)
     whole = CreatureView(app, "a", "whole", ui=ui)
     whole.render("text", reply)
@@ -529,9 +533,17 @@ def test_a_typed_command_leaves_every_block_of_a_running_reply_whole(app, block)
         view.aside("markdown_notice", "/jobs", "No jobs run", False)
         view.render("text", reply[cut:])
         view.render("status_off")
-        told = [row for row in shown() if "jobs" not in row.lower()]
-        # what goes on in a cell of its own has the mark of a reply again
-        assert [r.lstrip(" ●") for r in told] == [r.lstrip(" ●") for r in rows], cut
+        assert parts(shown()) == parts(rows), cut
+        # and so it is when the session is read again
+        answer = {"command": "/jobs", "detail": "No jobs run"}
+        events = [
+            {"type": "text", "content": reply[:cut]},
+            {"type": "activity:command_result", **answer},
+            {"type": "text", "content": reply[cut:]},
+            {"type": "processing_end"},
+        ]
+        replay(CreatureView(app, "r", "read", ui=ui), events, dividers=False)
+        assert parts(shown()) == parts(rows), cut
 
 
 def test_an_older_reply_with_a_form_is_drawn_to_its_end(app):
