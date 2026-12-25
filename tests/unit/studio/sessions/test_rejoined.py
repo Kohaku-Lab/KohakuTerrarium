@@ -111,6 +111,7 @@ async def test_a_session_that_a_terminal_took_meanwhile_is_left_to_it():
         [("desk", _creature("lead_1", "g1"))], {"g1": {"path": "", "meta": {}}}
     )
     host.asks, host._host, host._retiring = [], host, {}
+    host._home = {}
 
     async def request(**ask):
         host.asks.append((ask["to_node"], ask["type"], ask["body"]["known"]))
