@@ -25,6 +25,7 @@ from kohakuterrarium.modules.tool.base import (
 from kohakuterrarium.llm.message import ImagePart
 from kohakuterrarium.modules.tool.media_policy import MediaPolicy
 from kohakuterrarium.utils.work_clock import waiting_for_person
+from tests.helpers.waiting import wait_until
 
 # ── tool fixtures ────────────────────────────────────────────────
 
@@ -669,10 +670,7 @@ class TestCallOrder:
         await ex.submit("b", {}, is_direct=True)
         await _settled()
         assert not tools["b"].starts
-        for _ in range(100):
-            if tools["b"].starts:
-                break
-            await asyncio.sleep(0.01)
+        await wait_until(lambda: tools["b"].starts, what="the next one")
         assert tools["b"].active == 1 and long.active == 1
 
     async def test_a_stop_of_one_call_keeps_the_order_of_the_others(self, calls):

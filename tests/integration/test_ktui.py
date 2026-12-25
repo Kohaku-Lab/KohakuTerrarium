@@ -797,6 +797,11 @@ def _words(app: App, words: tuple[str, ...]) -> list[str]:
     return [word for word in words if word in screen]
 
 
+def _shows(app: App, *parts: str) -> bool:
+    """Whether one row of the screen has all ``parts``."""
+    return any(all(part in row for part in parts) for row in app.screen())
+
+
 def _key_line(app: App) -> str:
     """The lowest row with text. Inline, rows below it stay empty after the row that says a
     turn runs is gone."""
@@ -2051,8 +2056,10 @@ class TestKtuiWorkflow:
             await _until(lambda: "type to filter" in _page_text(app), "the list")
             app.inject({"key": "enter"})
             await _until(lambda: not KtuiConfig.load().attention["title"], "changed")
+            await _until(lambda: _shows(app, "Window title", "off ·"), "the list, off")
             app.inject({"key": "enter"})
             await _until(lambda: KtuiConfig.load().attention["title"], "changed back")
+            await _until(lambda: _shows(app, "Window title", "on ·"), "the list, on")
             app.inject({"key": "esc"})
             await _until(lambda: "message solo" in _page_text(app), "the input again")
 
