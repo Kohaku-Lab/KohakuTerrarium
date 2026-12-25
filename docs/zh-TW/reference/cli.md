@@ -988,6 +988,7 @@ Web server 的存取權杖、使用者帳號與邀請。見[登入與權杖](../
 | `kt admin users grant <username>` / `kt admin users demote <username>` | 把使用者升為管理員，或把管理員降為使用者。 |
 | `kt admin users trust <username>` | 這個帳號什麼都能用。 |
 | `kt admin users limit <username> [--folder PATH]` | 限制為自己的工作資料夾和每個 `--folder`，不能執行指令。正在執行的生物會停止。 |
+| `kt admin users give <username> <session>` | 把這台電腦上[一個工作階段的副本](../guides/give-a-copy.md)送給帳號：檔案、名稱或標題都可以。 |
 | `kt admin users reset-password <username>` | 詢問兩次新密碼，並讓該使用者登出。工作階段都保留。 |
 | `kt admin users disable <username>` / `kt admin users enable <username>` | 停用時也會撤銷該使用者的登入。 |
 | `kt admin users delete <username> [--yes]` | 一併刪除該使用者的登入階段與 API 權杖。`--yes` 略過確認。 |

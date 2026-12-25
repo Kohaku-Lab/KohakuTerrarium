@@ -44,7 +44,7 @@ studio/
 │   ├── stop/                  marks of stopped sessions, stopping on other machines
 │   └── lifecycle.py  registry.py  topology.py  ...
 ├── persistence/               saved sessions: store, fork, history, resume, artifacts, viewer,
-│                              projects (working-folder groups)
+│                              projects (working-folder groups), giving (a copy for another person)
 ├── editors/                   creature / module / workspace editing
 │   ├── codegen/               common, init, io, pending, plugin, subagent, tool, trigger
 │   ├── workspace/             fs, manifest, wiring, package (parts of a workspace as a package)

@@ -1,6 +1,6 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
-import { giveSession } from "@/features/accounts/people/giveCopy"
+import { giveSession } from "@/features/accounts/giving/giveCopy"
 import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import { MARKS } from "@/features/history/list/markEntries"
@@ -354,7 +354,7 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
     if (command === "resume") return resume(row)
     if (command === "resumeInspector") return resume(row, "both")
     if (command === "delete") return remove(row)
-    if (command === "give") return giveSession(t, row.key)
+    if (command === "give") return giveSession(knownBy(row), row.key)
     if (command === "download") return downloadUrl(sessionAPI.fileUrl(row.key), "")
     if (command === "rename") {
       return relabel(renameSession(t, row.key, row.labelFrom === "title" ? row.label : ""))
