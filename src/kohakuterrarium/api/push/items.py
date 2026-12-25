@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from kohakuterrarium.modules.output.widgets.question import summarize_question
+from kohakuterrarium.session.run_state import STOP_AWAY
 
 WAITS, ENDED, TOLD = "waits", "ended", "told"
 # Begins the row of an agent outside KT, and of a Gems.
@@ -46,7 +47,8 @@ class Item:
 @dataclass(frozen=True)
 class Read:
     """One reading of the list: what waits and which turns ended, and the ids of the
-    sessions. ``unclear`` ones may have questions that were not read; ``asked`` is when a
+    sessions. ``unclear`` ones may have questions that were not read, as on a machine that is
+    away; ``asked`` is when a
     person last asked each for something, and of a Gems its result that rang last."""
 
     items: dict[str, Item]
@@ -134,7 +136,7 @@ def read_items(rows: list[dict[str, Any]], asked: dict[str, str]) -> Read:
                 text=str(one.get("text") or ""),
             )
         if not row.get("is_live") or row.get("turn") is None:
-            if row.get("is_live"):
+            if row.get("is_live") or row.get("stop_reason") == STOP_AWAY:
                 unclear.add(row_id)
             if row_id in asked:
                 now[row_id] = asked[row_id]

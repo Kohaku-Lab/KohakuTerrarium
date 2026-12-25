@@ -195,6 +195,8 @@ class MultiNodeTerrariumService(
         self._remotes: dict[str, TerrariumService] = {}
         # Called with the name of a worker that joined.
         self.on_remote: list[Callable[[str], None]] = []
+        # Called when a worker is gone, or has said after joining what it runs.
+        self.on_machines: list[Callable[[], None]] = []
         if self.local is not None:
             self._remotes[HOST_NODE] = self.local
         self.messages = MessagesToWorkers(
@@ -311,6 +313,7 @@ class MultiNodeTerrariumService(
             await self.list_creatures()
         except Exception:
             logger.debug("warm-cache list_creatures failed on %s", node_id)
+        self._tell_machines()
 
     def drop_remote(self, node_id: str) -> None:
         """Remove a client and purge every per-node cache.
@@ -326,6 +329,11 @@ class MultiNodeTerrariumService(
         self._drive_routes.purge_node(node_id)
         self._membership_epoch = getattr(self, "_membership_epoch", 0) + 1
         teams_changed(self)
+        self._tell_machines()
+
+    def _tell_machines(self) -> None:
+        for tell in tuple(self.on_machines):
+            tell()
 
     def connected_nodes(self) -> tuple[str, ...]:
         """The connected workers; this computer is not among them."""

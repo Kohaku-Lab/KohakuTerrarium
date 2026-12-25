@@ -5,7 +5,8 @@ The user does the same things with one session here and one on the desk: names i
 channel, writes its summary, lets an answer go on in a new session, moves it to another
 project, running and stopped. What the page then reads of both is the same. A creature on
 the desk is told of its channel like one here. Then the worker is ended: its session stays
-in the list as one that is away, and runs again once the worker does.
+in the list as one that is away, where nothing waits for the user, and runs again once the
+worker does, with its open question.
 """
 
 import json
@@ -19,7 +20,14 @@ from tests.helpers.waiting import wait_until_sync
 pytestmark = pytest.mark.timeout(300)
 
 TOKEN = "for-this-test"
-CONFIG = "name: bay\nsystem_prompt: You help.\ntools: [{name: read}]\n"
+CONFIG = (
+    "name: bay\nsystem_prompt: You help.\ntool_format: bracket\n"
+    "tools: [{name: read}, {name: ask}]\n"
+)
+SCRIPT = [
+    {"match": "ask me", "response": "[/ask]\n@@question=Which pier?\n[ask/]"},
+    {"response": "Noted."},
+]
 HERE, DESK = "_host", "desk"
 
 
@@ -134,7 +142,7 @@ def _one_life(session: Session) -> dict:
 
 
 def test_a_session_elsewhere_does_what_one_here_does(tmp_path):
-    host, desk = (Kt(tmp_path / name, ["Noted."] * 20) for name in ("host", "desk"))
+    host, desk = (Kt(tmp_path / name, SCRIPT) for name in ("host", "desk"))
     door = f"127.0.0.1:{free_port()}"
     lab = ("--mode", "lab-host", "--lab-token", TOKEN, "--lab-bind", door)
     join = ("--host", f"ws://{door}", "--token", TOKEN, "--name", DESK)
@@ -148,6 +156,8 @@ def test_a_session_elsewhere_does_what_one_here_does(tmp_path):
             wait_until_sync(is_there, what="the worker", timeout=60)
             far = Session(server, desk, DESK)
             assert _one_life(far) == _one_life(Session(server, host, HERE))
+            far.say("ask me")
+            wait_until_sync(lambda: far.row()["to_decide"] == 1, what="the question")
 
         # Its machine is gone: it stays where it was, and says why it does not run.
         wait_until_sync(lambda: not is_there(), what="the worker to be gone")
@@ -163,6 +173,7 @@ def test_a_session_elsewhere_does_what_one_here_does(tmp_path):
 
         wait_until_sync(is_away, what="the session as one that is away")
         assert waiting()["title"] == "Harbour plan"
+        assert (waiting()["to_decide"], waiting()["questions"]) == (0, [])
 
         with desk.start("lab-client", *join):
 
@@ -172,3 +183,5 @@ def test_a_session_elsewhere_does_what_one_here_does(tmp_path):
                 return row["is_live"]
 
             wait_until_sync(runs, what="the session to run again", timeout=60)
+            row = far.row() or waiting()
+            assert [one["text"] for one in row["questions"]] == ["Which pier?"]

@@ -32,6 +32,7 @@ from kohakuterrarium.api.routes.persistence.lists.worker_rows import judge_worke
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.laboratory.node.apart.keeper import NodeStoppedError
+from kohakuterrarium.session import run_state
 from kohakuterrarium.session.files import lasting_path, session_key
 from kohakuterrarium.session.resume.staged import sent_name
 from kohakuterrarium.session.store import SessionStore
@@ -656,7 +657,8 @@ async def _say_what_waits(
 ) -> None:
     """Judge the ``stop_reason`` of the rows that do not run as the saved list does.
 
-    One that did not come back gets ``return_failed`` too.
+    One that did not come back gets ``return_failed`` too, and one whose machine is away
+    has nothing for the user to decide.
     """
     waiting = [row for row in rows if not row["is_live"]]
     judged = [
@@ -674,6 +676,9 @@ async def _say_what_waits(
     for row, found in zip(waiting, judged):
         row["stop_reason"] = found["stop_reason"]
         row["return_failed"] = found.get("return_failed")
+        if row["stop_reason"] == run_state.STOP_AWAY:
+            # Nothing there can be answered or decided until its machine is back.
+            row["questions"], row["stopped_drives"] = [], []
 
 
 async def open_session_rows(
