@@ -3030,6 +3030,8 @@ const _chatStoreOptions = {
         }
         // Same instance, WS already up: live WS frames stream new events, so
         // only tabs that just changed owner reload history inside syncRoster.
+        // One that waits to be opened again has its session back by now.
+        this._comesBack?.now()
         return
       }
       if (this._instanceId !== instance.id || hostChanged) releaseRoster(this)

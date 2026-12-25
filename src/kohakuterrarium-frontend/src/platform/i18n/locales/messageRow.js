@@ -2,6 +2,8 @@
 export default {
   en: {
     "chat.row.folderMoved": "The working folder was changed from {from} to {to}",
+    "chat.row.folderThere":
+      "The messages above were made on {machine}, in {from}. The files changed there are not in {to}.",
     "chat.row.folderNow": "The working folder is now {to}",
     "chat.noModel.title": "No model is connected",
     "chat.noModel.text": "Connect one, then send the message again. The conversation is kept.",
@@ -176,6 +178,8 @@ export default {
   },
   "zh-TW": {
     "chat.row.folderMoved": "工作資料夾已從 {from} 改為 {to}",
+    "chat.row.folderThere":
+      "上面的訊息是在 {machine} 的 {from} 裡做的。在那裡改的檔案不在 {to} 裡。",
     "chat.row.folderNow": "工作資料夾現在是 {to}",
     "chat.noModel.title": "還沒有連接模型",
     "chat.noModel.text": "接上一個，再把訊息送一次。對話都還在。",
@@ -338,6 +342,8 @@ export default {
   },
   "zh-CN": {
     "chat.row.folderMoved": "工作文件夹已从 {from} 改为 {to}",
+    "chat.row.folderThere":
+      "上面的消息是在 {machine} 的 {from} 里做的。在那里改的文件不在 {to} 里。",
     "chat.row.folderNow": "工作文件夹现在是 {to}",
     "chat.noModel.title": "还没有连接模型",
     "chat.noModel.text": "接上一个，再把消息发一次。对话都还在。",
@@ -499,6 +505,8 @@ export default {
   },
   ja: {
     "chat.row.folderMoved": "作業フォルダーを {from} から {to} に変更しました",
+    "chat.row.folderThere":
+      "上のメッセージは {machine} の {from} で作られました。そこで変更したファイルは {to} にはありません。",
     "chat.row.folderNow": "作業フォルダーは {to} になりました",
     "chat.noModel.title": "モデルが接続されていません",
     "chat.noModel.text":
@@ -671,6 +679,8 @@ export default {
   },
   ko: {
     "chat.row.folderMoved": "작업 폴더를 {from}에서 {to}(으)로 바꿨습니다",
+    "chat.row.folderThere":
+      "위의 메시지는 {machine}의 {from}에서 만들어졌습니다. 거기서 바꾼 파일은 {to}에 없습니다.",
     "chat.row.folderNow": "이제 작업 폴더는 {to}입니다",
     "chat.noModel.title": "연결된 모델이 없습니다",
     "chat.noModel.text": "모델을 연결한 뒤 메시지를 다시 보내세요. 대화는 그대로 남아 있습니다.",
@@ -841,6 +851,8 @@ export default {
   },
   de: {
     "chat.row.folderMoved": "Der Arbeitsordner wurde von {from} zu {to} geändert",
+    "chat.row.folderThere":
+      "Die Nachrichten darüber entstanden auf {machine}, in {from}. Die dort geänderten Dateien liegen nicht in {to}.",
     "chat.row.folderNow": "Der Arbeitsordner ist jetzt {to}",
     "chat.noModel.title": "Kein Modell ist verbunden",
     "chat.noModel.text":
