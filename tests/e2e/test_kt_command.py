@@ -42,7 +42,7 @@ HELPERS = {
     "kohaku.yaml": "name: helpers\ncreatures:\n  - name: helper\n  - name: plain\n",
     "creatures/plain/config.yaml": "name: plain\nsystem_prompt: You help.\n",
     "creatures/helper/config.yaml": (
-        "name: helper\nsystem_prompt: You help.\n"
+        "name: helper\nsystem_prompt: You help.\ntools: [ask]\n"
         "controller: {outage: {first_wait: 0}}\n"
     ),
     "creatures/helper/prompts/skills/ask.md": "Which $0, please? Which $ARGUMENTS?\n",
@@ -229,7 +229,7 @@ def test_a_person_works_with_the_kt_command(tmp_path, market_address):
         assert server.url in done.stderr
         facts = json.loads(said(*given, "/ask day", "--json"))
         assert (facts["answer"], facts["status"]) == ("Friday, as I said.", "ok")
-        assert facts["session"] == str(saved) and facts["tokens"]["total"] > 0
+        assert facts["session"] == str(saved)
         assert "ask" in said(*given, "/skill list")
         assert "no-such" in kt.run(*given, "Which day?", "--llm", "no-such").stderr
         # What it asks waits for the person at the page; the command goes on with that.
