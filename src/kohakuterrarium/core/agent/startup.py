@@ -23,6 +23,7 @@ from kohakuterrarium.core.compact.manager import CompactManager
 from kohakuterrarium.core.config.check.wording import told_with
 from kohakuterrarium.core.controller.plugins import register_plugin_and_package_commands
 from kohakuterrarium.core.events import EventNotice
+from kohakuterrarium.core.token_ledger import ledger_for
 from kohakuterrarium.llm.client_slot import prepare_in_background
 from kohakuterrarium.llm.message import content_display_text
 from kohakuterrarium.modules.plugin.base import PluginContext
@@ -164,8 +165,10 @@ class AgentStartupMixin:
             }
             if extra:
                 meta.update(extra)
-            if activity_type == "token_update" and self._termination_checker:
-                self._termination_checker.count_job_tokens(sa_job_id, meta)
+            if activity_type == "token_update":
+                ledger_for(self).children.report(sa_job_id, meta)
+                if self._termination_checker:
+                    self._termination_checker.count_job_tokens(sa_job_id, meta)
             self.output_router.notify_activity(
                 f"subagent_{activity_type}",
                 f"[{sa_name}] [{tool_name}] {detail}",

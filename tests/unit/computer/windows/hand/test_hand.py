@@ -29,6 +29,7 @@ from tests.helpers.fake_windows import (
     FakeMenuCalls,
     FakePage,
     FakeScrolling,
+    FakeWindow,
     desk_of,
     own_ways,
 )
@@ -292,6 +293,18 @@ async def test_a_click_that_takes_the_pointer_gives_it_back_with_the_front(
     driver.on["click"] = and_the_user_moves_on
     await step(hand, do="click", x=60, y=40)
     assert api.pointer_at == (300, 300)
+
+
+async def test_what_a_program_of_tk_does_not_hear_is_told(hand, api, driver):
+    api.there[2].kind = "TkTopLevel"
+    api.there[21] = FakeWindow("press", (160, 90, 80, 20), kind="Button", part_of=2)
+    with pytest.raises(HandError, match="not clicked"):
+        await step(hand, do="click", x=70, y=45)
+    with pytest.raises(HandError, match="not dragged"):
+        await step(hand, do="drag", path=[[70, 150], [170, 150]])
+    assert driver.told == []
+    await step(hand, do="click", x=70, y=150)
+    assert [tool for tool, *_ in driver.told] == ["click"]
 
 
 async def test_a_shortcut_of_a_menu_goes_through_the_menu(hand, api, driver):

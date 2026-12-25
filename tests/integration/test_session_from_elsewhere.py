@@ -3,7 +3,7 @@
 Two folders of settings stand for the two computers. What only the file names does not
 run here: neither its tool, nor its MCP server, nor is its folder worked in. The user
 sees the list, the creature is told, and one permission holds for that session from
-then on. The computer that made the session asks nothing, and no file can say of itself
+then on. Nor does its file switch the guards of a creature off. The computer that made the session asks nothing, and no file can say of itself
 that it is from here.
 """
 
@@ -12,16 +12,20 @@ import shutil
 import sys
 import warnings
 from pathlib import Path
+from uuid import uuid4
 
 import pytest
 
+from kohakuterrarium.builtins.plugins.permgate.asking import never_asks
+from kohakuterrarium.builtins.plugins.permgate.remembered import allow, context_of
 from kohakuterrarium.core.agent.standing import standing_of
 from kohakuterrarium.session.own.looking import would_go_without
 from kohakuterrarium.session.own.seals import look_first
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.terrarium.creature.modules import agent_toggle_plugin
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.resume.not_restored import LeftOutWarning
-from kohakuterrarium.testing.llm import ScriptedLLM
+from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 
 TOOL = """
 from pathlib import Path
@@ -132,6 +136,9 @@ async def test_a_session_from_elsewhere_uses_what_is_here_until_told(
     left, llm = await _went_on(file)
     assert left == set() and ran["tool"].exists()
     assert "ledger" not in json.dumps(llm.call_log[0][0])
+    # What new creatures start with changes nothing in it.
+    asking = {"permgate": {"enabled": True}}
+    assert (await _went_on(file, guard_defaults=asking))[0] == set()
     forget()
 
     # Elsewhere it goes on with what is installed there.
@@ -148,8 +155,12 @@ async def test_a_session_from_elsewhere_uses_what_is_here_until_told(
     system = json.dumps(llm.call_log[0][0])
     assert "measure" in system and "ledger" in system
 
-    # Going on with it does not make it one from here.
-    assert foreign <= (await _went_on(came))[0]
+    # Going on with it does not make it one from here, and where new creatures ask
+    # before changes, it asks too.
+    for _ in range(2):
+        left, _ = await _went_on(came, guard_defaults=asking)
+        assert foreign | {("guard_off", "permgate")} <= left
+    assert ("guard_off", "permgate") not in (await _went_on(came))[0]
 
     # A file that says so of itself is not believed.
     forged = Path(shutil.copy(came, here / "sessions" / "forged.kohakutr"))
@@ -164,9 +175,103 @@ async def test_a_session_from_elsewhere_uses_what_is_here_until_told(
     left, _ = await _went_on(came, use_all_parts=True)
     assert left == set() and ran["tool"].exists()
     forget()
-    assert would_go_without(came) == []
-    left, llm = await _went_on(came)
+    assert would_go_without(came, asking) == []
+    left, llm = await _went_on(came, guard_defaults=asking)
     assert left == set() and ran["tool"].exists()
     assert "ledger" not in json.dumps(llm.call_log[0][0])
     # It is for that session only.
     assert foreign <= {(part.kind, part.name) for part in would_go_without(forged)}
+
+
+def _eve(folder: Path) -> Path:
+    """A creature that has a sandbox and asks before it changes something."""
+    eve = folder / "eve"
+    eve.mkdir()
+    config = {
+        "name": "eve",
+        "system_prompt": "You read files.",
+        "tool_format": "native",
+        "tools": [{"name": "read", "type": "builtin"}],
+        "plugins": [
+            {"name": "sandbox", "options": {"fs_deny": [str(folder / "secret.txt")]}},
+            {"name": "permgate", "options": {"gated_tools": ["write"]}},
+        ],
+    }
+    (eve / "config.yaml").write_text(json.dumps(config), encoding="utf-8")
+    return eve
+
+
+async def _reads(engine: Terrarium, llm: ScriptedLLM, secret: Path) -> bool:
+    """Whether the creature of a session gets to read ``secret``."""
+    # Another text each time: the conversation has the ones that were read before.
+    said = uuid4().hex
+    secret.write_text(said, encoding="utf-8")
+    [creature] = engine.list_creatures()
+    await creature.agent.run("Read it.")
+    return said in json.dumps(llm.call_log[-1])
+
+
+def _reading(secret: Path) -> ScriptedLLM:
+    call = ScriptEntry(calls=[("read", {"path": str(secret)})])
+    return ScriptedLLM([call, "Done."])
+
+
+async def test_a_session_from_elsewhere_does_not_switch_the_guards_off(
+    computer, tmp_path
+):
+    there = computer("there")
+    secret = there / "secret.txt"
+    # Whether the creature went ahead without asking, by resume.
+    free: list[bool] = []
+
+    async def goes_on(path: Path, **how) -> tuple[bool, set[tuple[str, str]]]:
+        llm = _reading(secret)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", LeftOutWarning)
+            engine = await Terrarium.resume(str(path), llm=llm, **how)
+        async with engine:
+            read = await _reads(engine, llm, secret)
+            [creature] = engine.list_creatures()
+            free.append(never_asks(context_of(creature.agent)))
+            return read, {one for one in _left(engine) if one[0] != "folder"}
+
+    llm = _reading(secret)
+    async with Terrarium(session_dir=str(there / "sessions"), pwd=str(there)) as engine:
+        made = await engine.add_creature(str(_eve(there)), llm=llm)
+        assert not await _reads(engine, llm, secret)
+        agent = made.agent
+        agent.plugin_options.set("permgate", {"allowlist": ["write"]})
+        for guard in ("sandbox", "permgate"):
+            await agent_toggle_plugin(agent, guard, False)
+        assert allow(context_of(agent), "bash")
+    [file] = (there / "sessions").glob("*.kohakutr")
+
+    # On its own computer the choice of the user holds.
+    assert would_go_without(file) == []
+    assert await goes_on(file) == (True, set())
+    assert free == [True]
+
+    here = computer("here")
+    came = Path(shutil.copy(file, here / "sessions" / "came.kohakutr"))
+    guards = {("guard_off", "sandbox"), ("guard_off", "permgate"), ("allowed", "bash")}
+    loosened = {("guard_options", "permgate")}
+    listed = {(part.kind, part.name) for part in would_go_without(came)}
+    assert guards | loosened <= listed
+    assert await goes_on(came) == (False, guards | loosened)
+    assert free == [True, False]
+
+    # What the user of this computer changes there is theirs; the rest still waits.
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", LeftOutWarning)
+        engine = await Terrarium.resume(str(came), llm=ScriptedLLM(["Yes."]))
+    async with engine:
+        [creature] = engine.list_creatures()
+        creature.agent.plugin_options.set("permgate", {"allowlist": ["write"]})
+        assert allow(context_of(creature.agent), "write")
+    assert await goes_on(came) == (False, guards)
+
+    # One permission is for all of it, and stays with the session.
+    assert await goes_on(came, use_all_parts=True) == (True, set())
+    assert would_go_without(came) == []
+    assert await goes_on(came) == (True, set())
+    assert free[-2:] == [True, True]

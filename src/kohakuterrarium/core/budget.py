@@ -82,6 +82,12 @@ class BudgetSet:
     turn: BudgetAxis | None = None
     walltime: BudgetAxis | None = None
     tool_call: BudgetAxis | None = None
+    cost: BudgetAxis | None = None
+
+    def spend(self, total: float) -> None:
+        """Take over what the session has cost so far, in dollars."""
+        if self.cost is not None and total > self.cost.used:
+            self.cost.consume(total - self.cost.used)
 
     def tick(
         self,
@@ -130,6 +136,7 @@ class BudgetSet:
                 ("turn", self.turn),
                 ("walltime", self.walltime),
                 ("tool_call", self.tool_call),
+                ("cost", self.cost),
             )
             if axis is not None
         }
@@ -137,7 +144,7 @@ class BudgetSet:
     def _axes(self) -> list[BudgetAxis]:
         return [
             axis
-            for axis in (self.turn, self.walltime, self.tool_call)
+            for axis in (self.turn, self.walltime, self.tool_call, self.cost)
             if axis is not None
         ]
 

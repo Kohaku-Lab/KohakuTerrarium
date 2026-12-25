@@ -76,6 +76,7 @@ class Keys:
             team=chrome.channel.name if on_channel and team_works else "",
             command=command.title if command else "",
             outage=not on_channel and bool(entry.view.outage),
+            more=not on_channel and entry.view.more,
             converter=not on_channel and shell.converter.is_wanted(entry),
             chats=len(chrome.conversations()),
             waiting=shell.interactions.count,

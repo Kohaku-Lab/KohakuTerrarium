@@ -11,6 +11,7 @@ from typing import Any
 
 from kohakuterrarium.core.config.foreign.installed import is_installed
 from kohakuterrarium.core.config.foreign.parts import (
+    HERE,
     Part,
     folder_part,
     option_parts,
@@ -30,14 +31,20 @@ class Known:
     """Whether a part of one session may be used.
 
     ``whole`` is a session of one's own in which nothing is asked for. ``fingerprints``
-    are the parts that are known, besides all that is installed.
+    are the parts that are known, besides all that is installed. ``guard_defaults`` are
+    what the user has new creatures start with, by plugin.
     """
 
     def __init__(
-        self, fingerprints: Collection[str] = (), *, whole: bool = False
+        self,
+        fingerprints: Collection[str] = (),
+        *,
+        whole: bool = False,
+        guard_defaults: Mapping[str, Any] | None = None,
     ) -> None:
         self.whole = whole
         self.fingerprints = frozenset(fingerprints)
+        self.guard_defaults = guard_defaults or {}
 
     def __call__(self, part: Part, entry: Any, folder: str) -> bool:
         if self.whole or part.fingerprint in self.fingerprints:
@@ -58,6 +65,7 @@ def known_in(
     *,
     also: Collection[str] = (),
     limited: bool = False,
+    guard_defaults: Mapping[str, Any] | None = None,
 ) -> Known:
     """What of the session at ``path`` is known here (blocking).
 
@@ -67,7 +75,8 @@ def known_in(
     if is_older(path):
         return EVERYTHING
     sealed = sealed_in(meta.get(OWN_PARTS), limited=limited)
-    return Known(sealed | _moved(meta, sealed) | set(also))
+    known = sealed | _moved(meta, sealed) | set(also)
+    return Known(known, guard_defaults=guard_defaults)
 
 
 def sealed_in(said: Any, *, limited: bool = False) -> set[str]:
@@ -121,6 +130,20 @@ def add_seals(
         return
     if seals := seals_with(meta.get(OWN_PARTS), fingerprints, limited=limited):
         meta[OWN_PARTS] = seals
+
+
+def is_from_here(store: Any) -> bool:
+    """Whether a session that is open began here, or was allowed all it names."""
+    limited = current_limits() is not None
+    return HERE.fingerprint in sealed_in(store.meta.get(OWN_PARTS), limited=limited)
+
+
+def comes_from_elsewhere(store: Any) -> None:
+    """Have a session count as one from elsewhere; what it is known to run stays."""
+    said = store.meta.get(OWN_PARTS)
+    if isinstance(said, Mapping) and HERE.fingerprint in said:
+        kept = {one: seals for one, seals in said.items() if one != HERE.fingerprint}
+        store.meta[OWN_PARTS] = kept
 
 
 def seals_with(
@@ -180,6 +203,8 @@ __all__ = [
     "Known",
     "OWN_PARTS",
     "add_seals",
+    "comes_from_elsewhere",
+    "is_from_here",
     "known_in",
     "may_search_with",
     "saved_parts",

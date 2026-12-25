@@ -15,6 +15,7 @@ from kohakutui.ui import Card, Node, Picker
 from kohakuterrarium.builtins.ktui.format import duration, one_line
 from kohakuterrarium.builtins.ktui.guests import guest_of
 from kohakuterrarium.builtins.ktui.pages.graph.picture import at_work, resting
+from kohakuterrarium.builtins.ktui.signs import ASKS
 from kohakuterrarium.builtins.ktui.trace import (
     Trace,
     board_detail,
@@ -137,7 +138,7 @@ class Board:
         for pending in shell.interactions.items:
             items.append(
                 {
-                    "label": f"! {pending.title}",
+                    "label": f"{ASKS} {pending.title}",
                     "detail": say("{name} · waiting for you", name=pending.view.name),
                     "value": f"ask:{pending.id}",
                     "group": say("approvals"),
@@ -177,10 +178,10 @@ class Board:
         if shell.interactions.one_in_sight:
             waiting = 0
         waiting += elsewhere.here
-        label = say("! {count} waiting · F2", count=waiting) if waiting else ""
+        label = say("? {count} waiting · F2", count=waiting) if waiting else ""
         if elsewhere.count:
             more = elsewhere.label()
-            label = f"{label} · {more}" if label else f"! {more}"
+            label = f"{label} · {more}" if label else f"{ASKS} {more}"
             if shell.interactions.current is None and not waiting:
                 label += " · F2"
         if label:

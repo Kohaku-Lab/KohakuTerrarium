@@ -17,7 +17,7 @@ from kohakuterrarium.builtins.command_words.standing import (
 )
 from kohakuterrarium.builtins.ktui.notices import KEYED, UNTIL_REPLACED, tell_about
 from kohakuterrarium.builtins.ktui.words import reason_of, say
-from kohakuterrarium.core.agent.left_out import parts_left_out
+from kohakuterrarium.core.agent.left_out import parts_to_allow
 from kohakuterrarium.core.agent.standing import standing_of
 from kohakuterrarium.session.own.parts import vouch
 from kohakuterrarium.utils.limits import limits_of
@@ -104,7 +104,7 @@ class Standing:
         store: Any = shell.focused.agent.session_store
         for entry in shell.entries.values():
             limited = limits_of(entry.agent) is not None
-            vouch(store, parts_left_out(entry.agent), limited=limited)
+            vouch(store, parts_to_allow(entry.agent), limited=limited)
         shell.next_session = str(store.path)
         shell.exit()
 

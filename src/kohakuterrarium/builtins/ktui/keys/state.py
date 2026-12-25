@@ -36,6 +36,8 @@ class KeyState:
     command: str = ""
     # the service of a model does not answer that creature or one of its sub-agents
     outage: bool = False
+    # a limit ended the last turn of that creature, and the user can let it go on
+    more: bool = False
     # a file here was not played, and what opens it can be downloaded
     converter: bool = False
     # conversations to switch between, approvals waiting, queued messages, active-row entries
