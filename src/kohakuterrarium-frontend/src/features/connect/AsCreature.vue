@@ -1,9 +1,9 @@
 <template>
-  <section class="flex flex-col gap-3" data-test="connect-programs">
+  <section ref="root" class="flex flex-col gap-3" data-test="connect-programs">
     <SitePicker :model-value="node" :label="t('programs.machine')" execution-target data-test="connect-machine" @update:model-value="node = $event" />
     <p v-if="loading && !rows.length" class="m-0 flex items-center gap-2 text-warm-500"><span class="i-carbon-circle-dash animate-spin" aria-hidden="true" />{{ t("programs.looking") }}</p>
     <div v-if="rows.length" class="kt-v2-card divide-y divide-[var(--v2-line)] overflow-hidden">
-      <div v-for="row in rows" :key="row.id" :data-test="`program-${row.id}`">
+      <div v-for="row in rows" :key="row.id" :data-program="row.id" :data-test="`program-${row.id}`">
         <button type="button" class="w-full min-h-14 px-4 py-3 flex items-start gap-3 border-none bg-transparent text-left hover:bg-warm-200/60 dark:hover:bg-warm-800/60" :aria-expanded="open === row.id" :data-control="`program.pick:${row.id}`" @click="pick(row)">
           <span class="i-carbon-terminal mt-0.5 shrink-0 kt-text-title text-iolite" aria-hidden="true" />
           <span class="flex-1 min-w-0">
@@ -48,7 +48,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, reactive, ref, watch } from "vue"
+import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from "vue"
 
 import { ERROR, HINT, INPUT, LINK, PRIMARY } from "@/features/accounts/hosts/fields/styles"
 import SitePicker from "@/features/cluster/SitePicker.vue"
@@ -94,6 +94,7 @@ const working = ref("")
 const problem = ref(null)
 const prepared = ref(null)
 const signing = ref(false)
+const root = ref(null)
 const busy = ref(false)
 // The steps that are left after one failed, and what the earlier ones made.
 const rest = ref(null)
@@ -259,4 +260,10 @@ watch(
   { immediate: true },
 )
 watch(locale, load)
+// What a press opened is in view.
+watch([open, problem, prepared], async () => {
+  await nextTick()
+  const row = root.value?.querySelector(`[data-program="${open.value}"]`)
+  row?.scrollIntoView?.({ block: "nearest" })
+})
 </script>

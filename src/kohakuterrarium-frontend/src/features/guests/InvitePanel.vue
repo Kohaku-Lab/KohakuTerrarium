@@ -19,7 +19,7 @@
       <button type="button" class="btn-primary shrink-0 px-3 py-1.5 max-sm:min-h-11" data-test="invite-talk" @click="show(joined)">{{ t("guests.talk") }}</button>
     </section>
 
-    <section v-if="made" class="flex flex-col gap-2 rounded-lg border border-solid border-iolite/40 p-3" data-test="invite-made">
+    <section v-if="made" ref="madeEl" class="flex flex-col gap-2 rounded-lg border border-solid border-iolite/40 p-3" data-test="invite-made">
       <div class="flex items-start gap-3">
         <p class="flex-1 min-w-0">{{ t("guests.give") }}</p>
         <button type="button" class="btn-primary shrink-0 flex items-center gap-1.5 kt-text-body px-3 py-1.5 max-sm:min-h-11" data-test="invite-copy" @click="copy"><span :class="copied ? 'i-carbon-checkmark' : 'i-carbon-copy'" />{{ t(copied ? "guests.copied" : "guests.copy") }}</button>
@@ -47,7 +47,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from "vue"
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from "vue"
 
 import GuestMark from "@/design/GuestMark.vue"
 import { symbiontsAPI } from "@/features/symbionts/api"
@@ -81,6 +81,7 @@ const hosts = useHostsStore()
 const radioName = useId()
 const tabs = useTabsStore()
 const picked = ref(KINDS[0].id)
+const madeEl = ref(null)
 const wholeKt = computed(() => !props.sessionId)
 const busy = ref(false)
 const error = ref("")
@@ -145,6 +146,7 @@ const invite = () =>
     const privileged = picked.value === "privileged"
     const at = address.value
     made.value = target.value ? await guestsAPI.invite(target.value, { privileged, at }) : await symbiontsAPI.invite({ at })
+    nextTick(() => madeEl.value?.scrollIntoView?.({ block: "nearest" }))
     copied.value = false
     joined.value = null
   })

@@ -5,6 +5,7 @@ one, take one out.
 """
 
 import asyncio
+from collections.abc import Awaitable
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
@@ -137,7 +138,7 @@ class Guests:
             verb, _, what = str(answer or "").partition(":")
             if what == "creature":
                 edits = shell.chrome.pages.graph.edits
-                edits.start(edits.add_creature(as_creature.ask))
+                edits.start(self._add(edits.add_creature(as_creature.ask)))
             elif what == "session" and not self.calls.here:
                 await offer_server(shell, title, NO_SERVER, "/invite")
             elif verb == "connect":
@@ -152,6 +153,14 @@ class Guests:
         except RemoteError as exc:
             logger.warning("guests not changed", error=str(exc))
             shell.app.notify(one_line(exc.detail, 120), "error")
+
+    async def _add(self, adding: Awaitable[str]) -> None:
+        """Shows the conversation of the creature that was added, if one is shown now."""
+        shell, name = self.shell, await adding
+        shell.sync_creatures()
+        ids = [cid for cid, entry in shell.entries.items() if entry.view.name == name]
+        if name and ids and shell.chrome.chatting:
+            shell.chrome.open(f"creature:{ids[-1]}")
 
     async def _listed(self) -> dict[str, Any]:
         """Who came in. A session that runs in ktui itself needs no server for a creature
