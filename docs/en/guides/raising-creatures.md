@@ -31,7 +31,8 @@ In [ktui](ktui.md), `/studio` lists your creatures. There you raise one, change 
 keeper, try it, rename it, start a session of it, or make one of the creature you are talking with. The
 parts and their files are on the page.
 
-Phones do not have Studio.
+On a phone and on a tablet held upright the design, the keeper and the try are three tabs at the
+bottom. A dot on one of them says that something changed there.
 
 ## Say what you want
 
