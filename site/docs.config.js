@@ -206,6 +206,7 @@ const pages = [
     "dev/internals.md",
     "dev/dependency-graph.md",
     "dev/frontend.md",
+    "dev/languages.md",
     "dev/testing.md",
   ],
 ]
