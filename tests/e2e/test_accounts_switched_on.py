@@ -853,6 +853,16 @@ def test_the_page_gives_everybody_an_account_while_kt_runs(tmp_path, browser, pr
         assert mira.http.post("/api/auth/accounts/off").status_code == 403
         _start(mira, kt, creature, "of mira")
         [made] = _kept(kt) - before
+        theirs = _page_of(browser, server, mira)
+        writing = theirs.locator("textarea:visible").last
+
+        def opens() -> None:
+            mine = _running(mira)["of mira"]["session_id"]
+            theirs.goto(f"{server.url}/?open=session/{mine}")
+            writing.wait_for(timeout=60_000)
+
+        opens()
+        writing.fill("not sent yet")
 
         page.locator("[data-control='people.off']").click()
         page.locator("[data-control='people.on']").wait_for(timeout=60_000)
@@ -861,6 +871,8 @@ def test_the_page_gives_everybody_an_account_while_kt_runs(tmp_path, browser, pr
         has_the_same(server, [])
         assert "of mira" not in _running(server)
         assert _kept(kt) == before | {made}
+        # The page of mira knows that nothing was deleted.
+        theirs.locator("[data-test='attach-retry']").wait_for(timeout=60_000)
 
     with kt.serve(*lab, port=port) as server:
         wait_until_sync(lambda: "first" in _running(server), what="first", timeout=60)
@@ -871,4 +883,6 @@ def test_the_page_gives_everybody_an_account_while_kt_runs(tmp_path, browser, pr
             what="the session of mira to come back with the accounts",
             timeout=60,
         )
+        opens()
+        assert writing.input_value() == "not sent yet"
         assert "Traceback" not in server.said()

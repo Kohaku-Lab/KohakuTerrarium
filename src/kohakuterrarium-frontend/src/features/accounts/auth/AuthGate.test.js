@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import AuthGate from "@/features/accounts/auth/AuthGate.vue"
 import { HOSTS_KEY, useHostsStore } from "@/platform/hosts/hosts"
 import { useAuthStore } from "@/platform/hosts/auth"
+import { SERVER_BACK } from "@/platform/pageVersion/pageVersion"
 import { stubServers } from "@/platform/hosts/testing/fakeServers"
 
 const reload = vi.fn()
@@ -46,6 +47,19 @@ it("leaves a page alone whose server wants nothing", async () => {
   expect(card().exists()).toBe(false)
   expect(page.text()).toBe("shell")
   expect(reload).not.toHaveBeenCalled()
+})
+
+it("asks again who is there once the server is back, as accounts may be off by then", async () => {
+  const servers = { "": { accounts: "required", users: { cookie: { id: 2, username: "ben" } } } }
+  stubServers(servers)
+  await open()
+  expect(useAuthStore().currentUser.username).toBe("ben")
+  servers[""] = {}
+  window.dispatchEvent(new Event(SERVER_BACK))
+  await flushPromises()
+  expect(useAuthStore().currentUser).toBe(null)
+  expect(useAuthStore().multiUserEnabled).toBe(false)
+  expect(card().exists()).toBe(false)
 })
 
 it("asks for the token at the start and loads the page again with the right one", async () => {
