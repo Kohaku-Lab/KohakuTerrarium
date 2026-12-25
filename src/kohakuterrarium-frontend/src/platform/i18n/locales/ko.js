@@ -1581,6 +1581,7 @@ export default {
   "lab.new.name": "이름",
   "lab.new.reroll": "다른 이름 뽑기",
   "lab.new.pwd": "작업 폴더",
+  "lab.new.wakes": "다음에 스스로 깨어나는 때: {when}. 그때 KT가 열려 있어야 합니다.",
   "lab.new.browse": "찾아보기…",
   "lab.new.config": "크리처",
   "lab.new.recipe": "팀",

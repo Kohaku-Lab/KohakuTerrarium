@@ -1182,6 +1182,11 @@ class TestModulesIntegration:
                 working_dir=agent.config.agent_path,
                 agent=agent,
             )
+            none = await sched_tool._execute(
+                {"daily_at": "09:00", "days": ["funday"], "prompt": "p"},
+                context=tool_ctx,
+            )
+            assert "'funday' is no day" in none.error
             missing = await sched_tool._execute({"every_minutes": 5}, context=tool_ctx)
             assert missing.exit_code == 1
             assert "Missing required arg(s)" in missing.error
@@ -1189,7 +1194,12 @@ class TestModulesIntegration:
             # A valid call through _execute installs a real trigger and
             # returns a confirmation carrying the trigger id.
             ok = await sched_tool._execute(
-                {"name": "explicit-id", "every_minutes": 10, "prompt": "ten-min tick"},
+                {
+                    "name": "explicit-id",
+                    "every_minutes": 10,
+                    "days": ["mon", "5"],
+                    "prompt": "ten-min tick",
+                },
                 context=tool_ctx,
             )
             assert ok.exit_code == 0
@@ -1197,6 +1207,7 @@ class TestModulesIntegration:
             assert "explicit-id" in ok.output
             installed2 = agent.trigger_manager._triggers["explicit-id"]
             assert isinstance(installed2, SchedulerTrigger)
+            assert installed2.days == ["mon", 5]
             # Re-using a trigger_id that's already registered → error result.
             dup = await sched_tool._execute(
                 {"name": "explicit-id", "every_minutes": 10, "prompt": "dup"},

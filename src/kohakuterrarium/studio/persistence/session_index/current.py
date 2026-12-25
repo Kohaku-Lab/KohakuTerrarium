@@ -16,6 +16,7 @@ from kohakuterrarium.studio.persistence.session_index.reconcile import (
 )
 from kohakuterrarium.studio.persistence.session_index.refresh import reconcile_guarded
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.moment import moment
 
 logger = get_logger(__name__)
 
@@ -62,6 +63,11 @@ class CurrentEntries:
         """The entry of ``file``; None when the file cannot be read."""
         row = self._rows.get(file.name)
         return SessionIndexEntry.from_dict(row) if row else read_entry_from_disk(file)
+
+    def last_active(self, file: Path) -> float | None:
+        """When the session in ``file`` was last talked to; None when it does not say."""
+        saved = self.of(file)
+        return moment(saved.last_active) if saved else None
 
     def alone(self, file: Path) -> bool:
         """Whether the index knows that ``file`` is a whole row of a list by itself."""

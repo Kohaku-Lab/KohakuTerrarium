@@ -248,11 +248,17 @@ class Terminal(Protocol):
         """The server closes its sessions, which may take some seconds."""
 
 
-class _PagesCutOff(logging.Filter):
-    """Makes no error of an end that does not wait for pages still open in a browser."""
+class _PagesGone(logging.Filter):
+    """Makes no error of a browser that went away, nor of an end that does not wait for
+    the pages still open in one."""
 
     def filter(self, record: logging.LogRecord) -> bool:
-        if str(record.msg).startswith("Cancel %s running task"):
+        said = str(record.msg)
+        kind = record.exc_info[0] if record.exc_info else None
+        gone = kind in (ConnectionResetError, ConnectionAbortedError)
+        if said.startswith("Cancel %s running task") or (
+            gone and "_call_connection_lost" in said
+        ):
             record.levelno, record.levelname = logging.INFO, "INFO"
         return True
 
@@ -472,9 +478,10 @@ def run_web_server(
             listening,
             ending,
         )
-        logging.getLogger("uvicorn.error").addFilter(_PagesCutOff())
-        if terminal is not None:
-            get_logger("uvicorn")
+        for name in ("uvicorn.error", "asyncio"):
+            logging.getLogger(name).addFilter(_PagesGone())
+            if terminal is not None:
+                get_logger(name.partition(".")[0])
         stop_event = _ends_when_asked(server) if state_path else None
         if idle_exit:
             threading.Thread(
