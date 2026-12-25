@@ -292,6 +292,8 @@ class WidgetService(LegacyWidgetsMixin):
         self._agent_ref: Callable[[], Any] | None = None
         self._restored_from: int | None = None
         self._tasks: set[asyncio.Task] = set()
+        # Sends the newest state of a client to the outputs, the session among them.
+        self.sending_state: asyncio.Task | None = None
         # The messages that came with an id, and what became of them.
         self._taken: dict[str, str] = {}
 
@@ -632,7 +634,7 @@ class WidgetService(LegacyWidgetsMixin):
         if not state_fits(merged):
             return "dropped"
         record.state = merged
-        self._schedule(
+        self.sending_state = self._schedule(
             self._router.emit_widget(
                 OutputEvent(
                     type="widget_state",
