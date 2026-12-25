@@ -269,6 +269,7 @@ class AgentEventLoopMixin:
             while self._interrupt_finalizers:
                 if any(env.withdrawn for env in run):
                     self._reject_run(run, status="interrupted")
+                    await self._tell_rest()
                     return
                 self._interrupt_fence_wakeup.clear()
                 await self._interrupt_fence_wakeup.wait()

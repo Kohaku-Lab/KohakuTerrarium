@@ -825,6 +825,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             self._tell_plugins,
             # A turn that is over in the session file has reached its receivers.
             self._emit_output_wiring,
+            self._tell_rest,
             self._tell_end,
             self._let_go_of_turn,
         ):

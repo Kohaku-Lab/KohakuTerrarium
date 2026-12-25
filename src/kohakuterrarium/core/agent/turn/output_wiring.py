@@ -9,6 +9,7 @@ race where a completed job's queued follow-up still owns the emission.
 """
 
 from dataclasses import dataclass
+from typing import Any
 
 from kohakuterrarium.core.agent.turn.startup_output import output_turn
 from kohakuterrarium.core.events import EventType, TriggerEvent
@@ -108,8 +109,6 @@ class AgentOutputWiringMixin:
         if resolver is None:
             return
         if ending.failure and me in failed:
-            self.turn_over = True
-            await resolver.rests()
             return
         failed = [one for one in failed if one != me] + [me] * bool(ending.failure)
         if self._has_unfinished_turn_bg_jobs():
@@ -157,11 +156,25 @@ class AgentOutputWiringMixin:
             if not by_hand:
                 worked = getattr(self, "_turn_worked", False)
                 await resolver.tell_creator(**turn, problem=note, worked=worked)
-            self.turn_over = True
-            await resolver.rests()
         except Exception as exc:
             logger.warning(
                 "Output wiring resolver raised - dropping emission",
+                source=self.config.name,
+                error=str(exc),
+                exc_info=True,
+            )
+
+    async def _tell_rest(self, *_turn: Any) -> None:
+        """Let those go on who wait for a word that this creature might still say."""
+        self.turn_over = True
+        resolver = getattr(self, "_wiring_resolver", None)
+        if resolver is None:
+            return
+        try:
+            await resolver.rests()
+        except Exception as exc:
+            logger.warning(
+                "The creators of waiting creatures were not told",
                 source=self.config.name,
                 error=str(exc),
                 exc_info=True,

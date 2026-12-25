@@ -11,6 +11,8 @@ from kohakuterrarium.studio.sessions.live.run_classes import (
     read_whole_run,
 )
 from kohakuterrarium.terrarium.engine.engine import Terrarium
+from kohakuterrarium.terrarium.guest.seat import take_seat
+from kohakuterrarium.terrarium.guest.talk import send
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from tests.helpers.waiting import wait_until
 
@@ -265,6 +267,34 @@ async def test_members_ask_each_other_and_the_lead_hears_the_end_of_each(
         assert "asks waits for keeps" not in heard
         assert "START NOW" in read_by(models["reports"])
         assert "RESULT of speaks" in read_by(models["between"])
+
+
+async def test_an_outside_agent_on_the_channel_does_not_hide_a_silent_end(
+    models, tmp_path
+):
+    opens = ("group_channel", {"action": "create", "channel": "pair"})
+    model = Reader(
+        [
+            ScriptEntry(match="open it", calls=[opens], usage=USED),
+            ScriptEntry(match="now right", calls=[spawn(tmp_path, "right", "pair")]),
+            ScriptEntry("fine", usage=USED),
+        ]
+    )
+    async with Terrarium(pwd=str(tmp_path)) as engine:
+        lead = await engine.add_creature(
+            lead_config(tmp_path), llm=model, is_privileged=True, io="headless"
+        )
+        await lead.run("open it")
+        guest = await take_seat(engine, lead.graph_id, guest_id="g", name="outside")
+        await send(engine, guest, "#pair", "hello from outside")
+        await wait_until(
+            lambda: "hello from outside" in read_by(model) and lead.status == "idle",
+            what="the word of the guest",
+        )
+        await lead.run("now right")
+        await wait_until(
+            lambda: "right did not care" in read_by(model), what="the silent end"
+        )
 
 
 async def test_what_the_user_or_a_wire_brings_is_not_told_again(models, tmp_path):
