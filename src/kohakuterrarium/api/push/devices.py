@@ -38,6 +38,8 @@ class PushDevice:
     renewed: float
     # Why the last message did not arrive; empty when it did.
     trouble: str = ""
+    # The server that let it in, by its ``SERVER_KEY``.
+    server: str = ""
     # Switched off by its user: kept so that its page does not switch it on again by itself.
     off: bool = False
 

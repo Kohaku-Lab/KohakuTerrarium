@@ -124,6 +124,18 @@ def test_a_paired_device_that_was_removed_and_another_host_token(service):
     assert asyncio.run(app.state.push.devices_of(None)) == []
 
 
+def test_a_server_with_another_host_token_leaves_the_devices_of_the_first(
+    service, monkeypatch
+):
+    let_in, other = create_app(), create_app()
+    other.state.auth_config = AuthConfig(host_token="another")
+    monkeypatch.setattr("kohakuterrarium.session.run_state.SERVER_KEY", "port:1")
+    one = switched_on(TestClient(let_in), "one")
+    monkeypatch.setattr("kohakuterrarium.session.run_state.SERVER_KEY", "port:2")
+    assert asyncio.run(other.state.push.devices_of(None)) == []
+    assert [d.id for d in asyncio.run(let_in.state.push.devices_of(None))] == [one]
+
+
 def test_dead_subscriptions_and_other_keys_are_dropped(service):
     client = TestClient(create_app())
     one = switched_on(client, "one")
