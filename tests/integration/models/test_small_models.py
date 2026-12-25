@@ -40,7 +40,7 @@ from tests.helpers.models.small_server import (
 
 pytestmark = pytest.mark.timeout(180)
 
-CREATURE = Path(__file__).parent.parent / "fixtures" / "creatures" / "budget_ref"
+CREATURE = Path(__file__).parents[2] / "fixtures" / "creatures" / "budget_ref"
 CODE = "4711"
 PLACE = r"All of it is in (\S+): read it in parts from line (\d+)"
 LINE = "def handler_{}(request, context):  # gives back the value of the key\n"
