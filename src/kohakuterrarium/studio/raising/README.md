@@ -21,7 +21,8 @@ raising/
 - Files that cannot be loaded leave the last good trial running; `look` tells the fault.
 - An input that arrives during the loading waits (`studio/node/sessions/changing/reloading.py`). A
   chat connection ends when its creature was replaced; the client connects again.
-- After the loading the model is told once that its prompt is another one now, because its
-  earlier answers in the conversation followed the old one.
+- After the loading the prompt is built anew and takes the place of the sent one.
+- What the user tried stands in front of their next message to the keeper, once
+  (`Raising.tried`, `keeper/keeping.py`).
 - The keeper asks before changes as every creature does. `try_creature` runs in the trial
   of the user and leaves it alone while it answers them.

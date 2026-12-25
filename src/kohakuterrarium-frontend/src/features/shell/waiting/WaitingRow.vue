@@ -23,7 +23,7 @@ import PathText from "@/design/PathText.vue"
 import { baseName } from "@/design/folders/paths"
 import { parseLocalPath } from "@/features/chat/markdown/localPaths"
 import { whenLabel } from "@/features/history/list/historyRows"
-import { useDriveText } from "@/features/drives/store/useDriveText"
+import { stopWords } from "@/features/drives/store/stopWords"
 import PromptTitle from "@/features/shell/waiting/PromptTitle.vue"
 import SinceAsked from "@/features/shell/waiting/SinceAsked.vue"
 import { askOf, deedOf } from "@/features/shell/waiting/approval"
@@ -33,7 +33,7 @@ import { useI18n } from "@/platform/i18n/i18n"
 /** One waiting question as a row: who asks for what, since when, and the start of it, or its session when only who waits is known; "+2" says how many more the same creature asks. `now` is what became of its work, see `useSinceAsked`. `beside` leaves room on a phone for a control next to it. */
 const props = defineProps({ item: { type: Object, required: true }, session: { type: String, default: "" }, now: { type: Object, default: null }, beside: Boolean })
 const { t } = useI18n()
-const { stoppedLine } = useDriveText()
+const { stoppedLine } = stopWords(t)
 const since = computed(() => whenLabel(askedAt(props.item), t))
 const more = computed(() => openCount([props.item]) - 1)
 const ask = computed(() => askOf(props.item))

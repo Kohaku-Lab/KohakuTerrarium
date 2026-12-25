@@ -270,7 +270,7 @@ All callbacks are fire-and-forget. Their return value is ignored.
 | Hook | Signature | Fired when |
 |---|---|---|
 | `on_agent_start` | `async on_agent_start() -> None` | `agent.start()` completed. |
-| `on_agent_stop` | `async on_agent_stop() -> None` | `agent.stop()` begins; its background sub-agents have ended. |
+| `on_agent_stop` | `async on_agent_stop() -> None` | `agent.stop()` has ended the running turn (its `on_turn_end` came before) and the background sub-agents. `on_unload` follows. |
 | `on_event` | `async on_event(event: TriggerEvent) -> None` | Any event is injected into the controller. |
 | `on_turn_end` | `async on_turn_end(event: TriggerEvent, interrupted: bool) -> None` | The turn `event` opened has finished, before `processing_end` is emitted. `interrupted` is true when the user cut it short. |
 | `on_interrupt` | `async on_interrupt() -> None` | The user interrupts the agent. |

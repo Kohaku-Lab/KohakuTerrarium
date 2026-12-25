@@ -11,12 +11,14 @@ from typing import Any
 from kohakuterrarium.builtins.tool_catalog import register_builtin
 from kohakuterrarium.core.config.mcp_shapes import words_of
 from kohakuterrarium.core.mcp_registry import load_global_mcp_servers
-from kohakuterrarium.errors import MCPError, MCPToolError
+from kohakuterrarium.errors import KTError, MCPConfigError, MCPError, MCPToolError
+from kohakuterrarium.llm.media.reference import file_reference_path
 from kohakuterrarium.mcp.client import (
     MCPClientManager,
     MCPServerConfig,
     start_seconds,
 )
+from kohakuterrarium.mcp.connect.guard import touches_of
 from kohakuterrarium.mcp.listing import (
     MAX_LINE_CHARS,
     clamp_line,
@@ -53,6 +55,14 @@ def _get_mcp_manager(context: Any) -> MCPClientManager:
         "MCP is not available. No MCP manager found on the agent. "
         "Configure mcp_servers in creature config to enable MCP."
     )
+
+
+def _server_touches(args: dict[str, Any], context: Any) -> list[tuple[str, Any]]:
+    """What a call to the server that ``args`` name reaches: its program or address."""
+    agent = getattr(context, "agent", None) if context else None
+    servers = getattr(getattr(agent, "_mcp_manager", None), "servers", None) or {}
+    info = servers.get(_str_arg(args.get("server")))
+    return touches_of(info.config if info is not None else None)
 
 
 def _refresh_mcp_prompt(context: Any) -> None:
@@ -416,6 +426,11 @@ class MCPCallTool(BaseTool):
             "required": ["server", "tool"],
         }
 
+    def touches(
+        self, args: dict[str, Any], context: Any = None
+    ) -> list[tuple[str, Any]]:
+        return _server_touches(args, context)
+
     async def _execute(self, args: dict[str, Any], **kwargs: Any) -> ToolResult:
         context = kwargs.get("context")
         try:
@@ -503,6 +518,11 @@ class MCPListResourcesTool(BaseTool):
             "required": ["server"],
         }
 
+    def touches(
+        self, args: dict[str, Any], context: Any = None
+    ) -> list[tuple[str, Any]]:
+        return _server_touches(args, context)
+
     async def _execute(self, args: dict[str, Any], **kwargs: Any) -> ToolResult:
         try:
             mgr = _get_mcp_manager(kwargs.get("context"))
@@ -574,6 +594,13 @@ class MCPReadResourceTool(BaseTool):
             },
             "required": ["server", "uri"],
         }
+
+    def touches(
+        self, args: dict[str, Any], context: Any = None
+    ) -> list[tuple[str, Any]]:
+        path = file_reference_path(_str_arg(args.get("uri")))
+        files = [("read", str(path))] if path is not None else []
+        return [*_server_touches(args, context), *files]
 
     async def _execute(self, args: dict[str, Any], **kwargs: Any) -> ToolResult:
         try:
@@ -668,74 +695,68 @@ class MCPConnectTool(BaseTool):
         except RuntimeError as e:
             return ToolResult(error=str(e))
 
-        name = args.get("name", "")
-        transport = args.get("transport", "")
-        command = args.get("command", "")
-        cmd_args = args.get("args", [])
-        url = args.get("url", "")
-        env = args.get("env", {})
-        headers = args.get("headers", {})
-        connect_timeout = args.get("connect_timeout", None)
-
-        if not name:
-            return ToolResult(error="Missing 'name' argument. Give this server a name.")
-        if not command and not url:
-            return await self._connect_registered(mgr, name, context)
-
-        if isinstance(cmd_args, str):
-            cmd_args = words_of(cmd_args)
-
-        if transport:
-            resolved_transport = str(transport)
-        elif command:
-            resolved_transport = "stdio"
-        else:
-            resolved_transport = "streamable_http"
-
         try:
-            timeout_value = (
-                float(connect_timeout) if connect_timeout not in (None, "") else None
-            )
-        except (TypeError, ValueError):
-            return ToolResult(error="'connect_timeout' must be a number if provided.")
-
-        try:
-            config = MCPServerConfig.from_entry(
-                {
-                    "name": name,
-                    "transport": resolved_transport,
-                    "command": command,
-                    "args": cmd_args,
-                    "env": env,
-                    "url": url,
-                    "headers": headers,
-                    "connect_timeout": timeout_value,
-                },
-                expand_env=False,
-            )
+            config = self._asked(args)
         except MCPError as e:
             return ToolResult(error=str(e))
         return await self._connect(mgr, config, context)
 
-    async def _connect_registered(
-        self, mgr: MCPClientManager, name: str, context: Any = None
-    ) -> ToolResult:
-        """Connect a server from the global registry by name."""
+    def touches(
+        self, args: dict[str, Any], context: Any = None
+    ) -> list[tuple[str, Any]]:
+        try:
+            return touches_of(self._asked(args))
+        except (KTError, ValueError):
+            return []
+
+    def _asked(self, args: dict[str, Any]) -> MCPServerConfig:
+        """The server a call defines, or names from the registry.
+
+        Raises :class:`MCPError` with what is wrong with the arguments.
+        """
+        name, transport = args.get("name", ""), args.get("transport", "")
+        command, url = args.get("command", ""), args.get("url", "")
+        cmd_args = args.get("args", [])
+        timeout = args.get("connect_timeout", None)
+        if not name:
+            raise MCPConfigError("Missing 'name' argument. Give this server a name.")
+        if not command and not url:
+            return self._registered(name)
+        if isinstance(cmd_args, str):
+            cmd_args = words_of(cmd_args)
+        try:
+            seconds = float(timeout) if timeout not in (None, "") else None
+        except (TypeError, ValueError):
+            raise MCPConfigError(
+                "'connect_timeout' must be a number if provided."
+            ) from None
+        return MCPServerConfig.from_entry(
+            {
+                "name": name,
+                "transport": str(transport or "")
+                or ("stdio" if command else "streamable_http"),
+                "command": command,
+                "args": cmd_args,
+                "env": args.get("env", {}),
+                "url": url,
+                "headers": args.get("headers", {}),
+                "connect_timeout": seconds,
+            },
+            expand_env=False,
+        )
+
+    @staticmethod
+    def _registered(name: str) -> MCPServerConfig:
+        """A server of the global registry."""
         entry = next(
             (s for s in load_global_mcp_servers() if s.get("name") == name), None
         )
         if entry is None:
-            return ToolResult(
-                error=(
-                    f"No registered MCP server named '{name}'. Provide either "
-                    "'command' (for stdio) or 'url' (for HTTP transports)."
-                )
+            raise MCPConfigError(
+                f"No registered MCP server named '{name}'. Provide either "
+                "'command' (for stdio) or 'url' (for HTTP transports)."
             )
-        try:
-            config = MCPServerConfig.from_entry(entry)
-        except MCPError as e:
-            return ToolResult(error=str(e))
-        return await self._connect(mgr, config, context)
+        return MCPServerConfig.from_entry(entry)
 
     async def _connect(
         self,

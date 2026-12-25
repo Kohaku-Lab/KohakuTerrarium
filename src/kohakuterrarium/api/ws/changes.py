@@ -127,7 +127,11 @@ async def _active_sessions(caller: Caller, _: str) -> Any:
 
 async def _open_sessions(caller: Caller, _: str) -> Any:
     kept = await refreshed_open_list(
-        caller.service(), caller.folders, caller.user_id, within=caller.within
+        caller.service(),
+        caller.folders,
+        caller.user_id,
+        app=caller.websocket.app,
+        within=caller.within,
     )
     return kept.mark
 

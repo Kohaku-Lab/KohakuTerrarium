@@ -98,9 +98,16 @@ git push origin main --tags
    ```
 
 3. 加上 `entries/plant-shop/README.md`，寫長一點的介紹。
-4. 開一個 pull request。檢查會自動執行，再由維護者合併。
+4. 用 Node.js 重新產生清單。它會把你的條目寫進 `registry.yaml`，沒有做的話，步驟 5 的檢查不會過：
 
-檢查會拿條目和你的儲存庫比對，所以：
+   ```bash
+   npm install
+   npm run build-index
+   ```
+
+5. 提交這三個檔案，開一個 pull request。檢查會自動看條目的格式，其他的由維護者看過再合併。
+
+條目要這樣寫：
 
 | 條目裡的 | 必須是 |
 |---|---|

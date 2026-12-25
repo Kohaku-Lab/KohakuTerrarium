@@ -20,6 +20,7 @@ import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { translate } from "@/platform/i18n/i18n"
+import { lastingWatch } from "@/platform/reactivity/lastingWatch"
 
 // A list fetched just before an answer can arrive just after it.
 const FETCH_MS = 1500
@@ -123,7 +124,7 @@ function create() {
   const asked = computed(() => list([]).map((item) => waiterKey(item.sessionId, item.who)))
 
   // An answered question leaves the server's list only at its next read.
-  watch(
+  lastingWatch(
     asked,
     (now, before) => {
       const gone = before.filter((key) => !now.includes(key))

@@ -34,6 +34,7 @@ _RETURNS: dict[str, tuple[type, ...]] = {
     "option_schema": (dict,),
     "get_options": (dict,),
     "standing": (str,),
+    "gaps": (list, tuple),
 }
 # The same by an attribute, where the type is of a layer above.
 _CARRIES = {

@@ -15,7 +15,10 @@ from kohakuterrarium.modules.plugin.usage import last_rows, record_row
 from kohakuterrarium.studio.identity.session_summary import SummarySettings
 from kohakuterrarium.studio.sessions.summary.hook import SummaryHook
 from kohakuterrarium.terrarium.creature.naming import record_key
-from kohakuterrarium.terrarium.session.observers import observe_session_stores
+from kohakuterrarium.terrarium.session.observers import (
+    announce_change,
+    observe_session_stores,
+)
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.logging import get_logger
 
@@ -99,7 +102,12 @@ def attach(engine: Any, store: Any) -> SummaryHook | None:
         for row in last_rows(ROLE, llm):
             record_row(agent, row)
 
-    hook = SummaryHook(store, loop=loop, llm_for=llm_for, count=count)
+    def written() -> None:
+        for graph_id, held in list(engine._session_stores.items()):
+            if held is store:
+                announce_change(engine, graph_id)
+
+    hook = SummaryHook(store, loop=loop, llm_for=llm_for, count=count, written=written)
     setattr(store, _HOOK_ATTR, hook)
     return hook
 

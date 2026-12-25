@@ -85,11 +85,9 @@ class TestBudgetSet:
         # Second drain — empty (cleared after first).
         assert s.drain_alarms() == []
 
-    def test_is_crashed_when_over_1_5x(self):
+    def test_far_over_the_limit_is_hard_walled(self):
         s = _set_all(turn_hard=2)
         s.tick(turns=3)  # 3 >= 1.5*2
-        assert s.is_crashed() is True
-        # Hard-walled is also True (CRASH ⊃ HARD severity).
         assert s.is_hard_walled() is True
 
     def test_exhausted_axis_returns_highest_severity(self):

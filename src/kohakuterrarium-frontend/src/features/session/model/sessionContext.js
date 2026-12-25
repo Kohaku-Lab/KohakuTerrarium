@@ -49,6 +49,7 @@ import { agentAPI, terrariumAPI } from "@/platform/api/api"
 import { besideEditor } from "@/platform/hosts/besideEditor"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
 import { markDirectOpen } from "@/features/settings/store/settingsNav"
+import { useClusterStore } from "@/features/cluster/store/cluster"
 import { chatViewState } from "@/features/chat/transcript/chatRenderWindow"
 import { askForLook, hasLook } from "@/features/looks/choose/asked"
 import { provideLookByName } from "@/features/looks/figure/lookByName"
@@ -164,13 +165,13 @@ export function createSessionV2({
     sessionId,
     canRenameChannel(channel) {
       const current = instance.value
-      const local = !current?.home_node || current.home_node === "_host"
+      const home = current?.home_node
+      const homes = [home, ...(current?.creatures || []).map((c) => c.home_node || home)]
       return (
         !!current &&
         current.state !== "paused" &&
         current.is_live !== false &&
-        local &&
-        (current.creatures || []).every((c) => !c.home_node || c.home_node === "_host") &&
+        !!useClusterStore().oneThere(homes) &&
         visibleChannels(current).some((c) => c.name === channel?.name)
       )
     },

@@ -31,12 +31,6 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-_CHANGED = (
-    "[Your system prompt and tools were changed after your last answer. Your earlier "
-    "answers were right by the old ones. From here on do as your system prompt says "
-    "now, also where they did otherwise, and do not speak of the change or of them.]"
-)
-
 
 def is_at_work(creature: Any) -> bool:
     """Whether a creature is in a turn or about to be, or something it started runs."""
@@ -110,21 +104,12 @@ async def reread_saved(path: Path, folder: str) -> None:
 
 
 def renew_prompts(engine: Any, session_id: str) -> None:
-    """Have the creatures of a session go on with the prompt their files give.
-
-    One that has answered before is told, else it goes on as its own answers show it.
-    """
+    """Have the creatures of a session go on with the prompt their files give."""
     for cid in engine.get_graph(session_id).creature_ids:
         agent = engine.get_creature(cid).agent
         renew = getattr(agent, "renew_system_prompt", None)
-        if renew is None:
-            continue
-        renew()
-        said = agent.controller.conversation.get_messages()
-        if any(message.role == "assistant" for message in said):
-            agent.add_slip(
-                _CHANGED, source="files", key="files", any_branch=True, lasting=True
-            )
+        if renew is not None:
+            renew()
 
 
 def as_written(manifest: GraphManifest | None, folder: str = "") -> GraphManifest:

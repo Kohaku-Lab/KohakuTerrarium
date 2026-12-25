@@ -32,6 +32,7 @@ from kohakuterrarium.session.resume.images import (
     MissingImagesPolicy,
     apply_resume_image_policy,
 )
+from kohakuterrarium.session.resume.kept import bring_up_to_date
 from kohakuterrarium.session.resume.target import (
     active_resume_graph,
     resolve_resume_path,
@@ -274,6 +275,8 @@ async def resume_into_engine(
         "missing_images": missing_images,
         "image_repair_confirmation": image_repair_confirmation,
     }
+    # It may change the team, which is read next.
+    await asyncio.to_thread(bring_up_to_date, path)
     meta = await asyncio.to_thread(read_session_meta, path)
     if meta.get(PENDING_KEY):
         await settle_stopped_path(path, settle_saved_move)

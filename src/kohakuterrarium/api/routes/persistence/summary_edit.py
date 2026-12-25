@@ -154,12 +154,17 @@ async def post_summary_refresh(
     service: TerrariumService = Depends(get_service),
     folders: SessionFolders = Depends(get_session_folders),
 ) -> dict[str, Any]:
-    record = await change_session(
-        service,
-        folders,
-        session_name,
-        lambda: ask_live(service, "sessions.refresh_summary", session_name),
-        regenerate,
-    )
+    path = await asyncio.to_thread(folders.exact, session_name)
+    there = path and await asyncio.to_thread(written_elsewhere, service, path)
+    if there and there.connected:
+        record = await there.ask(service, "sessions.refresh_summary")
+    else:
+        record = await change_session(
+            service,
+            folders,
+            session_name,
+            lambda: ask_live(service, "sessions.refresh_summary", session_name),
+            regenerate,
+        )
     failed = record.pop("failed", "")
     return {"summary": record, **({"failed": failed} if failed else {})}

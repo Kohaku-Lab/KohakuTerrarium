@@ -24,6 +24,8 @@ inspection, or per-page text plus rendered images for PDFs.
   otherwise, and refuse again if the file changed since you read it.
 - One call gives 2000 lines or about 25,000 tokens; the end of the output says
   which `offset` goes on. Images may have 20MB.
+- In the text of a PDF `|` separates the cells of a table; the page's picture
+  settles what is unclear.
 - PDFs over 20 pages require an explicit offset/limit range.
 - A path that is not there is answered with the files of that name.
 - Binary files are rejected; open them with a library through `python`.

@@ -192,7 +192,11 @@ class FakeSharedScreen(FakeScreen):
 
 class FakePlace:
     def __init__(
-        self, id: str = "fake.desk", shared: bool = False, with_user: bool = False
+        self,
+        id: str = "fake.desk",
+        shared: bool = False,
+        with_user: bool = False,
+        walled: bool = True,
     ) -> None:
         self.id = id
         self.features = Features(
@@ -200,10 +204,13 @@ class FakePlace:
             shared=shared,
             about="a desktop made of values",
             with_user=with_user,
+            walled=walled,
         )
         self.status = PlaceState(READY)
         self.desktops: dict[str, FakeDesktop] = {}
         self.asked: dict[str, Desk] = {}
+        # every desk as it was at the moment it was opened
+        self.opened: list[Desk] = []
         self.running: set[str] = set()
         self.screens: list[FakeScreen] = []
 
@@ -215,6 +222,7 @@ class FakePlace:
 
     async def open(self, desk: Desk) -> FakeScreen:
         name = self.desk_id(desk)
+        self.opened.append(desk)
         self.asked.setdefault(name, desk)
         desktop = self.desktops.setdefault(name, FakeDesktop())
         if desktop.lost:

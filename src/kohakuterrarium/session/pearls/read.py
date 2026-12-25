@@ -11,6 +11,7 @@ from kohakuterrarium.session.machines.holder import HIDDEN_PEARLS
 from kohakuterrarium.session.pearls.fold import fold_pearls, read_pearls
 from kohakuterrarium.session.pearls.record import (
     PICTURES,
+    is_by_others,
     is_deletion,
     own_file,
 )
@@ -95,19 +96,21 @@ def deletions(store: Any, agent: str) -> list[dict[str, Any]]:
     return list(found.values())
 
 
-def ever_deleted(store: Any) -> bool:
-    """Whether the file records that a pearl was deleted (requires blocking).
+def ever_by_others(store: Any) -> bool:
+    """Whether the file records a change of a pearl by another than its maker.
+
+    Requires blocking.
 
     Every event is read for it once, in a file that does not say so itself.
     """
-    noted = store.pearls_deleted()
+    noted = store.pearls_by_others()
     if noted is None:
         noted = any(
-            is_deletion(event)
+            is_by_others(event)
             for name in store.written_namespaces() or ()
             for event in _recorded(store, name, None, every=True)
         )
-        store.note_pearls_deleted(noted)
+        store.note_pearls_by_others(noted)
     return noted
 
 
