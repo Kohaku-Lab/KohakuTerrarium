@@ -19,6 +19,7 @@ from pathlib import Path
 from page import Page
 from parts import at as parts_at
 from parts import of_program
+from questions import answer_all
 from report import Report, only_on_a_runner, photograph
 
 from kohakuterrarium.computer.errors import (
@@ -148,6 +149,7 @@ class Trial:
             "session": api.session(front),
             "worked": api.worked_s(os.getpid()),
             "lineage": api.lineage(os.getpid()),
+            "asked": answer_all(),
             "editor": api.default_app(str(self.folder / "x.txt")),
             "browser": api.default_app("https://example.com"),
             "untouched": api.untouched_s(),
