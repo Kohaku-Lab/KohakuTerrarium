@@ -117,7 +117,7 @@ class Pending:
         """What the question is about: the whole command, file or card."""
         payload = self.event.payload or {}
         if self.spec is not None:
-            return brief(self.spec)
+            return brief(self.spec, self.remarks)
         said = str(payload.get("detail") or payload.get("body") or "").strip("\n")
         if self.event.type != "card":
             return said
