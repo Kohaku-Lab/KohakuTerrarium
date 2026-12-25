@@ -360,3 +360,25 @@ async def test_a_process_that_cannot_be_started_holds_nobody_up(monkeypatch, tro
 async def test_the_order_reaches_the_process_as_it_was():
     order = NodeOrder("s", port=5, token="t", why=AGAIN, left_out=("x",))
     assert NodeOrder.from_line(order.to_line()) == order
+
+
+async def test_a_process_that_hangs_is_restarted_only_when_asked(monkeypatch):
+    """Its turn does not begin again by itself: the same step would hold it up again."""
+    monkeypatch.setenv("KT_LOOP_END_SECONDS", "60")
+    world = _World(monkeypatch)
+    keeper = world.keeper
+    keeper.start()
+    await asyncio.wait_for(keeper.ready(), 5)
+    await wait_until(lambda: keeper.status.state == "ready")
+    world.laboratory.silence = 30
+    assert (keeper.status.state, keeper.status.hangs) == ("busy", False)
+    world.laboratory.silence = 75
+    assert (keeper.status.state, keeper.status.hangs) == ("busy", True)
+    assert len(world.started) == 1
+    restart = asyncio.create_task(keeper.restart())
+    await wait_until(lambda: len(world.started) == 2)
+    world.laboratory.silence = 0
+    await restart
+    await wait_until(lambda: keeper.status.state == "ready")
+    assert not keeper.status.hangs and world.started[-1].why == AFTER_CRASH
+    await keeper.stop()

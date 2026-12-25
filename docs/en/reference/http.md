@@ -851,6 +851,8 @@ Requests about creatures wait while their process starts, and get `503` while it
 `state` is `starting`, `ready`, `busy`, `restarting` or `stopped`, with `since` (seconds),
 `crashes`, `exit_code`, `left_out`, the sessions that were not opened again, and
 `next_try`, when KT starts a stopped one again (seconds since 1970, else `null`).
+`hangs` is true for a `busy` one that has not answered for 10 seconds longer than
+`KT_LOOP_END_SECONDS`; the page then offers a restart, which leaves its turns to the user.
 In both cases `disk_full` tells whether the disk of KT is full, so that it only reads.
 `WS /ws/changes` tells about it as the kind `node`.
 
