@@ -192,7 +192,7 @@ class BudgetPlugin(BasePlugin):
     # ── money ────────────────────────────────────────────────────────
 
     async def on_agent_start(self) -> None:
-        self._tell_uncounted()
+        self._tell_uncounted(again=True)
         await self._count_money()
 
     async def on_session_attach(self) -> None:
@@ -248,20 +248,20 @@ class BudgetPlugin(BasePlugin):
         if self._context is not None:
             self._context.set_state(_MORE, {"more": more, "of": self._more_of})
 
-    def _tell_uncounted(self) -> None:
-        """Say once in the session which money is not counted."""
+    def _tell_uncounted(self, again: bool = False) -> None:
+        """Say once in the session which money is not counted, for its model ``again``."""
         if self._context is None or self._budgets is None or self._budgets.cost is None:
             return
         model, why = self._context.uncounted
         notes = [[model, why]] if why else []
         known = {one[1] for one in (*self._told, *notes)}
         notes += [["", one] for one in without_price(self._cost) if one not in known]
-        fresh = [note for note in notes if note not in self._told]
+        fresh = [n for n in notes if n not in self._told or (again and n[0])]
         for model, why in fresh:
             note = {"kind": MONEY_NOT_COUNTED, "model": model, "why": why}
             self._context.tell_user(note)
         if fresh:
-            self._told += fresh
+            self._told += [note for note in fresh if note not in self._told]
             self._context.set_state(_TOLD, self._told)
 
     def get_prompt_content(self, context: PluginContext) -> str | None:  # noqa: ARG002
