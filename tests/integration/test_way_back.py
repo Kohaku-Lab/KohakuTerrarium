@@ -90,7 +90,7 @@ def _in_a_terminal(monkeypatch, answer: str) -> str:
 def _looked_at(client, tmp_path, **args) -> list[str]:
     """What a creature that manages KT is told by ``kt_look``, line by line."""
     service = LocalTerrariumService(Terrarium())
-    who = Caller("gem", "Ruby")
+    who = Caller("gem", "ruby", "Ruby")
     return client.portal.call(
         look, service, Reach(tmp_path), who, None, args
     ).text.splitlines()
