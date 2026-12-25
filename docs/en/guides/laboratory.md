@@ -696,14 +696,16 @@ again by itself. Until then the host remembers what it runs:
   meanwhile. Until each one runs, the page says that it is being resumed, and `returning`
   in `GET /api/lab/status` names it. A creature whose turn was cut off then waits for
   **Continue**, with what it had answered so far. If the
-  host was down too, as after a power cut, such a creature goes on by itself like
-  those of the host. One you had stopped stays stopped. `kt serve start --no-resume` turns both off.
+  host was started again too, such a creature goes on by itself like those of the
+  host, unless the worker had crashed or lost its power: then it waits for
+  **Continue** all the same. One you had stopped stays stopped. `kt serve start --no-resume` turns both off.
 - A session that does not come back says why: on the first page, in History, and for a
   creature of a team also on the graph and in its chat (`did not come back`). After a
   failure that may pass, such as a lost connection or a file that is still open, it is
   tried again after 5 and 15 seconds and 1, 3 and 10 minutes, and the page says when. A
   missing folder or a damaged file waits for you, as does what failed every time. `Retry`
-  brings it back at once, and a turn that was cut off then goes on. `Dismiss` leaves it as
+  brings it back at once; a turn that was cut off goes on or waits for **Continue** as
+  above. `Dismiss` leaves it as
   it is; you can still resume it from History. What you write to such a creature
   meanwhile waits for it.
 

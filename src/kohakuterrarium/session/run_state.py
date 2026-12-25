@@ -184,6 +184,12 @@ def restart_of(lifecycle: Mapping[str, Any]) -> str:
     return str(lifecycle.get("boot_id") or "") if ran else ""
 
 
+def ended_in_order(lifecycle: Mapping[str, Any]) -> bool:
+    """Whether whoever ran a session closed it as it ended, as for a restart; False after
+    a crash, a power cut or an end by force."""
+    return lifecycle.get("stop_reason") == STOP_SHUTDOWN
+
+
 def cut_off_in(record: Any, lifecycle: Mapping[str, Any]) -> dict[str, Any] | None:
     """What cut off the turn of a saved run ``record``: {id, at, noted}, ``crashed`` as
     :func:`leave_to_user` noted it.

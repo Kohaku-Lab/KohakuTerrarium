@@ -1681,8 +1681,8 @@ export default {
       : `${n} Sitzungen konnten nicht wiederhergestellt werden`,
   "lab.restore.killed": ({ n }) =>
     n === 1
-      ? "Der Neustart hat 1 Aufgabe abgebrochen; die Kreatur weiß Bescheid"
-      : `Der Neustart hat ${n} Aufgaben abgebrochen; die Kreaturen wissen Bescheid`,
+      ? "Der Neustart hat 1 Aufgabe abgebrochen; die Kreatur erfährt davon"
+      : `Der Neustart hat ${n} Aufgaben abgebrochen; die Kreaturen erfahren davon`,
   "lab.restore.retry": "Erneut versuchen",
   "lab.restore.dismiss": "Ausblenden",
   "lab.restore.retried": "Sitzung wiederhergestellt",

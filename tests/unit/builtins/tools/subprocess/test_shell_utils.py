@@ -9,15 +9,76 @@ import socket
 import subprocess
 import sys
 
+import psutil
 import pytest
 
 from kohakuterrarium.builtins.tools.subprocess import shell_utils
+from tests.helpers.waiting import wait_until_sync
+
+SLEEP = "import time; time.sleep(60)"
+# Starts a program and says its id; with "leave" it ends then, else it goes on too.
+COMMAND = f"""
+import subprocess, sys, time
+child = subprocess.Popen([sys.executable, "-c", {SLEEP!r}])
+print(child.pid, flush=True)
+time.sleep(0 if sys.argv[1] == "leave" else 60)
+"""
+# As KT does: one command has ended and left a program, one runs. Then it hangs.
+STARTER = f"""
+import asyncio, subprocess, sys, time
+from kohakuterrarium.builtins.tools.subprocess.shell_utils import start_process_tree
+
+async def main():
+    options = {{"stdout": subprocess.PIPE}}
+    for what in ("leave", "stay"):
+        process = await start_process_tree(sys.executable, "-c", {COMMAND!r}, what, **options)
+        print(int(await process.stdout.readline()), flush=True)
+        if what == "leave":
+            while process.returncode is None:
+                await asyncio.sleep(0.05)
+    print(process.pid, flush=True)
+    await asyncio.sleep(0.5)
+    print("ready", flush=True)
+    time.sleep(60)
+
+asyncio.run(main())
+"""
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="the consoles of Windows")
 def test_a_command_opens_no_window():
     flags = shell_utils.windows_process_kwargs()["creationflags"]
     assert flags & subprocess.CREATE_NO_WINDOW
+
+
+def _runs(process: psutil.Process) -> bool:
+    try:
+        return process.status() != psutil.STATUS_ZOMBIE
+    except psutil.NoSuchProcess:
+        return False
+
+
+def test_what_runs_when_kt_is_ended_by_force_ends_too_but_not_what_was_left():
+    kt = subprocess.Popen(
+        [sys.executable, "-c", STARTER], stdout=subprocess.PIPE, text=True
+    )
+    pids = [int(kt.stdout.readline()) for _ in range(3)]
+    left, child, command = every = [psutil.Process(pid) for pid in pids]
+    try:
+        assert kt.stdout.readline() == "ready\n"
+        psutil.Process(kt.pid).kill()
+        kt.wait(10)
+        wait_until_sync(
+            lambda: not (_runs(child) or _runs(command)),
+            what="the command and what it started to end",
+            timeout=15,
+        )
+        assert _runs(left)
+    finally:
+        kt.stdout.close()
+        for one in every:
+            with contextlib.suppress(psutil.NoSuchProcess):
+                one.kill()
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="process groups of POSIX")

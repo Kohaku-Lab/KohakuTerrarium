@@ -39,6 +39,7 @@ from kohakuterrarium.session.store.owners import add_owners
 from kohakuterrarium.session.machines.unanswered import note_unanswered
 from kohakuterrarium.studio.sessions.live.run_classes import (
     apply_run_classes,
+    left_in_order,
     read_killed_jobs,
     read_last_words,
     read_restart,
@@ -121,6 +122,16 @@ def _last_run(
     except Exception as exc:  # noqa: BLE001 - the session resumes without it
         logger.warning("last run of a session unreadable", error=str(exc))
         return {"classes": {}}
+
+
+def _closed_in_order(ran_in: Path | None) -> bool:
+    """Whether this program closed the session of the file ``ran_in`` as it ended; not
+    when that cannot be told. Requires blocking."""
+    try:
+        return ran_in is not None and left_in_order(current_file(ran_in))
+    except Exception as exc:  # noqa: BLE001 - its turns then wait for the user
+        logger.warning("the end of a session is not known", error=str(exc))
+        return False
 
 
 def _remove_staging(engine: Terrarium, path: Path) -> None:
@@ -646,7 +657,8 @@ class TerrariumSessionAdapter:
         """Run the session of ``local`` here, as ``body`` asks for it.
 
         Each creature is put back to what it was doing. What ended with this program goes
-        on by itself with ``goes_on``, else when the user says so.
+        on by itself with ``goes_on``, but not after a crash; else when the user says so.
+        What was typed and waited behind it is sent with ``goes_on`` in both cases.
         """
         if self._prepare_model is not None:
             for selector in dict.fromkeys(body.get("models") or ()):
@@ -656,6 +668,7 @@ class TerrariumSessionAdapter:
         attacher, cut = self._session_attacher, body.get("cut")
         ran_in = attacher.left_in(body.get("graph_id")) if attacher else None
         left = await asyncio.to_thread(_last_run, local, ran_in, cut)
+        in_order = await asyncio.to_thread(_closed_in_order, ran_in)
         ids = self._engine._recipe_identities
         try:
             with (
@@ -686,7 +699,7 @@ class TerrariumSessionAdapter:
             note_unanswered(store, machine=cut["machine"], waits=cut["waits"])
         goes_on = bool(body.get("goes_on")) and "jobs" in left
         await apply_run_classes(
-            self._engine, sid, **left, nudge=goes_on, send_inputs=goes_on
+            self._engine, sid, **left, nudge=goes_on and in_order, send_inputs=goes_on
         )
         meta = store.load_meta() if store is not None else {}
         creatures = [

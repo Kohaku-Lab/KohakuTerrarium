@@ -1611,7 +1611,7 @@ export default {
   "lab.history.openAll": "전체 기록",
   "lab.restore.restoring": "서버를 다시 시작한 뒤 세션 {n}개를 복원하는 중…",
   "lab.restore.failed": "세션 {n}개를 복원하지 못했습니다",
-  "lab.restore.killed": "다시 시작하면서 작업 {n}개가 중단되었습니다. 해당 크리처에게 알렸습니다",
+  "lab.restore.killed": "다시 시작하면서 작업 {n}개가 중단되었습니다. 해당 크리처에게 알려 줍니다",
   "lab.restore.retry": "다시 시도",
   "lab.restore.dismiss": "닫기",
   "lab.restore.retried": "세션을 복원했습니다",

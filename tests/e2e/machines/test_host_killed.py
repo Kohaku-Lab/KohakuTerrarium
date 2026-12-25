@@ -433,7 +433,8 @@ def test_who_is_away_is_the_same_after_the_host_was_ended(tmp_path):
 
     A page is told the same as before: who is away, where and since when. What was
     ended or removed meanwhile does not come back with the machine, the others do: one
-    in the middle of an answer goes on, a stopped one stays stopped.
+    in the middle of an answer does not begin it again, as its machine was killed, but
+    reads what was typed after it; a stopped one stays stopped.
     """
     host = Kt(tmp_path / "host", ["Noted."] * 40)
     long = {"match": "Tell me all", "response": "word " * 400, "delay_per_chunk": 0.5}
@@ -614,17 +615,14 @@ def test_who_is_away_is_the_same_after_the_host_was_ended(tmp_path):
                     what="what was typed to it",
                 )
                 assert team_of(server, tom).keys() == {"tom", "lea"}
-                # What was typed is read with the turn that goes on, or right after it.
+                # What was typed is answered; the answer that was cut off is not begun again.
                 wait_until_sync(
-                    lambda: all(
-                        one in str(said(server, solo))
-                        for one in ("Here is the rest.", "And then?")
-                    ),
-                    what="solo to go on",
+                    lambda: said(server, solo)[-2:] == ["And then?", "Noted."],
+                    what="solo to answer",
                     timeout=60,
                 )
                 heard = said(server, solo)
-                assert heard.count("Here is the rest.") == 1
+                assert "Here is the rest." not in str(heard)
                 assert str(heard).count("Tell me all") == 1
                 assert str(heard).count("And then?") == 1
                 for one in (solo, still):

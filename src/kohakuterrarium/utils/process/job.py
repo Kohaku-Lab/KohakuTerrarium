@@ -18,6 +18,7 @@ _MOST_PROCESSES = 4096
 _NEWS_PORT = 7
 _EXTENDED_LIMITS = 9
 _NEW_PROCESS = 6
+_ENDED = (7, 8)
 _FOREVER = 0xFFFFFFFF
 # The rights to take a process into a job, to end it, to resume it and to ask about it.
 _JOB_ACCESS = 0x0100 | 0x0001 | 0x0800 | 0x1000
@@ -141,7 +142,9 @@ class ProcessJob:
     """A command and everything it starts, at whatever moment.
 
     A program that asks to leave its job gets its wish, but leaves only an inner
-    job; the outer one keeps it. Forgetting the job ends nothing.
+    job; the outer one keeps it. Forgetting the job ends nothing. With
+    :meth:`end_with_us` all of it ends with this process, however that ends, for as
+    long as the command itself runs; what it leaves behind goes on.
     """
 
     def __init__(self) -> None:
@@ -151,8 +154,9 @@ class ProcessJob:
         except OSError:
             _kernel32().CloseHandle(self._handle)
             raise
+        self._command = 0
         weakref.finalize(self, _forget, self._handle, self._inner)
-        _tell_new_processes(self)
+        _tell_of_processes(self)
 
     def take(self, process: int) -> bool:
         """Take in the process with this handle; False when Windows refuses."""
@@ -160,6 +164,17 @@ class ProcessJob:
             return False
         self.let_leave(process)
         return True
+
+    def end_with_us(self, command: int) -> None:
+        """Have the job end with this process until the process ``command`` has ended."""
+        self._command = command
+        # Only this process has a handle, and the system closes it.
+        _set_limits(self._handle, _KILL_ON_CLOSE)
+
+    def ended(self, pid: int) -> None:
+        """Hear that a process of the job has ended."""
+        if pid == self._command:
+            _set_limits(self._handle, 0)
 
     def let_leave(self, process: int) -> None:
         """Put a process of the job (back) into the inner job; no other process."""
@@ -210,7 +225,7 @@ _told: weakref.WeakValueDictionary[int, ProcessJob] = weakref.WeakValueDictionar
 
 @functools.cache
 def _news_port() -> int:
-    """The port that hears of the new processes of every job."""
+    """The port that hears of the processes of every job."""
     port = _kernel32().CreateIoCompletionPort(wintypes.HANDLE(-1), None, 0, 1)
     if not port:
         raise ctypes.WinError(ctypes.get_last_error())
@@ -220,7 +235,7 @@ def _news_port() -> int:
     return port
 
 
-def _tell_new_processes(job: ProcessJob) -> None:
+def _tell_of_processes(job: ProcessJob) -> None:
     key = next(_keys)
     _told[key] = job
     news = _NewsPort(key, _news_port())
@@ -230,7 +245,7 @@ def _tell_new_processes(job: ProcessJob) -> None:
 
 
 def _hear_news(port: int) -> None:
-    """Put each new process of a job into its inner job, for as long as KT runs."""
+    """Take in what the jobs tell of their processes, for as long as KT runs."""
     wait = ctypes.WinDLL("kernel32").GetQueuedCompletionStatus
     take = _kernel32().GetQueuedCompletionStatus
     wait.argtypes = take.argtypes = (
@@ -240,14 +255,19 @@ def _hear_news(port: int) -> None:
     kind, key, pid = wintypes.DWORD(), ctypes.c_size_t(), ctypes.c_size_t()
     news = (ctypes.byref(kind), ctypes.byref(key), ctypes.byref(pid))
     while wait(port, *news, _FOREVER):
-        _let_leave(kind.value, key.value, pid.value)
+        _heed(kind.value, key.value, pid.value)
         # What has come meanwhile, without waiting for Python's lock again.
         while take(port, *news, 0):
-            _let_leave(kind.value, key.value, pid.value)
+            _heed(kind.value, key.value, pid.value)
 
 
-def _let_leave(kind: int, key: int, pid: int) -> None:
-    if kind != _NEW_PROCESS or (job := _told.get(key)) is None:
+def _heed(kind: int, key: int, pid: int) -> None:
+    """Put a new process of a job into its inner job, and tell the job of one that ended."""
+    if (job := _told.get(key)) is None:
+        return
+    if kind in _ENDED:
+        job.ended(pid)
+    if kind != _NEW_PROCESS:
         return
     process = _kernel32().OpenProcess(_JOB_ACCESS, False, pid)
     if process:
@@ -255,9 +275,10 @@ def _let_leave(kind: int, key: int, pid: int) -> None:
         _kernel32().CloseHandle(process)
 
 
-def resume_in_job(pid: int) -> ProcessJob | None:
+def resume_in_job(pid: int, *, ends_with_us: bool = False) -> ProcessJob | None:
     """Let the suspended process ``pid`` run, inside a job of its own.
 
+    ``ends_with_us``: see :meth:`ProcessJob.end_with_us`.
     ``None`` when Windows refuses the job; the process runs all the same.
 
     Raises:
@@ -272,6 +293,8 @@ def resume_in_job(pid: int) -> ProcessJob | None:
             job = ProcessJob()
             if not job.take(process):
                 job = None
+            elif ends_with_us:
+                job.end_with_us(pid)
         except OSError:
             job = None
         if _ntdll().NtResumeProcess(process):

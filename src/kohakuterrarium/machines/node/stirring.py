@@ -27,11 +27,12 @@ AFTER_SECONDS = 5.0
 # How often everything is read of which nobody told anything.
 SELDOM_SECONDS = 15.0
 
-# The requests that only read. One that is not named here may change something.
+# The requests that only read. One that is not named here may change something, as may
+# ``job_read``: its answer can be the end of a long operation.
 _READING = {
     "terrarium.events": {"start_subscribe", "cancel_stream"},
     "terrarium.files": {"list", "stat", "read"},
-    "terrarium.node": {"job_read", "job_list"},
+    "terrarium.node": {"job_list"},
     "terrarium.runtime": {
         "attach_policies",
         "channel_history",

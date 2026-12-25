@@ -78,7 +78,7 @@ Studio 的会话以它所做的生物称呼，不叫饲育员：服务器把名�
 - **KT 重启之后**，`ask` 的未回答问题会从会话里回来。许可属于被中断的那次调用，跟着它一起没了。
 - **“永不再问”**在一个进程里选了，节点进程一秒内会跟上（`studio/node/process.py`），每台工作机器也是（`studio/sessions/cluster/host_settings.py`）。
 
-- **被重启中断的轮次**（崩溃、更新、节点进程结束），只有 KT 不会自己接着做时才算在等。`cut_off` 每次重启一条，
+- **被重启中断的轮次**（崩溃、更新、节点进程结束），只有 KT 不会自己接着做时才算在等。正常结束之后会自己接着做，崩溃之后一律不会（`studio/sessions/live/run_classes.py` 的 `left_in_order`）。`cut_off` 每次重启一条，
   `{id, creatures, at, crashed}`：一个团队是一行，`id` 指的是那次重启，所以在每个会话里都一样。`crashed` 表示只有节点进程结束了，
   服务器还在；服务器当下就记在 live 列表里（`studio/sessions/live/after_start.py` 的 `crashed`），每一处于是写“运行生物的进程结束了”，
   而不是“KT 重启了”。通知按 id 来：一次重启一条，
