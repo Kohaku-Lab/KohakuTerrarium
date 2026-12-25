@@ -37,6 +37,7 @@ from kohakuterrarium.llm.profiles.backend_registry import (
 from kohakuterrarium.llm.profiles.types import LLMBackend
 from kohakuterrarium.llm.profiles.written import profile_text
 from kohakuterrarium.utils.config_dir import config_path
+from kohakuterrarium.utils.file.atomic import replace_file
 from kohakuterrarium.utils.file.computer import why_unreadable
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.file.parsed import ParsedFile
@@ -46,7 +47,6 @@ logger = get_logger(__name__)
 
 # Preserve the display constant while live I/O resolves the current config root.
 _SCHEMA_VERSION = 3
-_REPLACE_ATTEMPTS = 6
 _snapshot: ContextVar[tuple[dict[str, Any], bool] | None] = ContextVar(
     "profile_store_snapshot", default=None
 )
@@ -244,18 +244,7 @@ def write_profile_bytes(path: Path, content: bytes) -> None:
             stream.write(content)
             stream.flush()
             os.fsync(stream.fileno())
-        # Windows can refuse replacement while a reader still holds the destination.
-        for attempt in range(_REPLACE_ATTEMPTS):
-            try:
-                os.replace(staging, path)
-                break
-            except OSError as exc:
-                if (
-                    getattr(exc, "winerror", None) not in {5, 32, 33}
-                    or attempt + 1 == _REPLACE_ATTEMPTS
-                ):
-                    raise
-                time.sleep(0.025 * 2**attempt)
+        replace_file(staging, path)
     finally:
         Path(staging).unlink(missing_ok=True)
 

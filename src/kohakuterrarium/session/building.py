@@ -19,6 +19,7 @@ from kohakuterrarium.session.store.records.artifacts import (
 )
 from kohakuterrarium.session.vault.apart.process import connect_private
 from kohakuterrarium.session.vault.whole import require_whole
+from kohakuterrarium.utils.file.atomic import replace_file
 
 # Not a session file name, so listings and indexes skip a copy in progress.
 BUILDING_SUFFIX = ".migrating"
@@ -55,7 +56,7 @@ def place(copy: Path, target: Path) -> None:
     require_whole(copy)
     for leftover in (*_sidecars(copy), *_sidecars(target)):
         leftover.unlink(missing_ok=True)
-    os.replace(copy, target)
+    replace_file(copy, target)
 
 
 def discard(path: Path) -> None:
@@ -108,7 +109,7 @@ def copy_artifacts(
             here.mkdir(parents=True, exist_ok=True)
             for name in names:
                 if not (here / name).exists():
-                    os.replace(Path(folder) / name, here / name)
+                    replace_file(Path(folder) / name, here / name)
     finally:
         shutil.rmtree(building, ignore_errors=True)
 
