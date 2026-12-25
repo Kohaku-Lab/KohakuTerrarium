@@ -1,5 +1,7 @@
 """Unit tests for :mod:`kohakuterrarium.studio.sessions.rejoined`."""
 
+import asyncio
+
 from kohakuterrarium.studio.sessions import rejoined
 from kohakuterrarium.studio.sessions.registry import meta_for
 from kohakuterrarium.terrarium.multi_node.record import HostRecord
@@ -101,6 +103,29 @@ async def test_a_team_is_entered_under_its_own_name_with_its_leader():
         "sessions.live_facts",
         "sessions.bridges",
     ]
+
+
+async def test_a_session_that_a_terminal_took_meanwhile_is_left_to_it():
+    """The host would show the worker's side alone, and keep nothing of either."""
+    host = _Host(
+        [("desk", _creature("lead_1", "g1"))], {"g1": {"path": "", "meta": {}}}
+    )
+    host.asks, host._host, host._retiring = [], host, {}
+
+    async def request(**ask):
+        host.asks.append((ask["to_node"], ask["type"], ask["body"]["known"]))
+        return {}
+
+    host.request = request
+    await rejoined.learn_sessions(host, "desk")
+    assert list(meta_for(host)) == ["g1"]
+    # What `kt resume --here` writes into the file while the machine is away.
+    host._record.saved_owner = lambda _graph: "_host"
+    host._record.saved_ends = lambda _graph, _node: {"lead": 7}
+    await rejoined.learn_sessions(host, "desk")
+    await asyncio.gather(*host._retiring.values())
+    assert host.asks == [("desk", "set_aside", {"lead": 7})]
+    assert not meta_for(host)
 
 
 def _bridge(peer, peer_graph, channel, *, hears):

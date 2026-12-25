@@ -139,19 +139,19 @@ WORDS: dict[str, tuple[str, ...]] = {
         "\n중단됨",
         "\nUnterbrochen",
     ),
-    "The folder of this session is gone: {path}. Name another one with --pwd.": (
-        "這個工作階段的資料夾不見了：{path}。用 --pwd 指定另一個。",
-        "这个会话的文件夹不见了：{path}。用 --pwd 指定另一个。",
-        "このセッションのフォルダーがありません: {path}。--pwd で別のものを指定してください。",
-        "이 세션의 폴더가 없습니다: {path}. --pwd로 다른 폴더를 지정하세요.",
-        "Den Ordner dieser Sitzung gibt es nicht mehr: {path}. Nenne einen anderen mit --pwd.",
+    "The folder of this session is not on this computer: {path}. Name another one with --pwd.": (
+        "這台電腦上沒有這個工作階段的資料夾：{path}。用 --pwd 指定另一個。",
+        "这台电脑上没有这个会话的文件夹：{path}。用 --pwd 指定另一个。",
+        "このセッションのフォルダーはこのコンピューターにありません: {path}。--pwd で別のものを指定してください。",
+        "이 세션의 폴더가 이 컴퓨터에 없습니다: {path}. --pwd로 다른 폴더를 지정하세요.",
+        "Den Ordner dieser Sitzung gibt es auf diesem Computer nicht: {path}. Nenne einen anderen mit --pwd.",
     ),
-    "The folder of this session is gone: {path}": (
-        "這個工作階段的資料夾不見了：{path}",
-        "这个会话的文件夹不见了：{path}",
-        "このセッションのフォルダーがありません: {path}",
-        "이 세션의 폴더가 없습니다: {path}",
-        "Den Ordner dieser Sitzung gibt es nicht mehr: {path}",
+    "The folder of this session is not on this computer: {path}": (
+        "這台電腦上沒有這個工作階段的資料夾：{path}",
+        "这台电脑上没有这个会话的文件夹：{path}",
+        "このセッションのフォルダーはこのコンピューターにありません: {path}",
+        "이 세션의 폴더가 이 컴퓨터에 없습니다: {path}",
+        "Den Ordner dieser Sitzung gibt es auf diesem Computer nicht: {path}",
     ),
     "Go on in which folder? (Enter leaves) ": (
         "要在哪個資料夾繼續？（按 Enter 離開）",
