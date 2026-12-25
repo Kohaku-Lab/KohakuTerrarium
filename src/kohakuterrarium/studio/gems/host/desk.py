@@ -161,15 +161,25 @@ class Desk:
             if began:
                 self.loose_since = datetime.fromisoformat(began).timestamp()
 
-    async def around(self, since: float | None) -> tuple[str, str]:
+    async def around(self, since: float) -> tuple[str, str]:
         """What runs, and the sessions with something new after ``since``; empty if unknown."""
         caller = Caller("gem", self._gem.id, self._gem.name, home=self._home())
         try:
             with clock_of(zone_of(self._gem.settings.timezone)):
-                return await self._manage.glance(caller, since or 0)
+                return await self._manage.glance(caller, since)
         except Exception as exc:  # noqa: BLE001 - it can still look by itself
             logger.warning("What goes on in KT is not known", error=str(exc))
             return "", ""
+
+    async def changed(self, since: float) -> list[str]:
+        """What was committed and written in the projects after ``since``, line by line."""
+        try:
+            with clock_of(zone_of(self._gem.settings.timezone)):
+                changed = await self._manage.changed(self._gem.looks_after, since)
+                return changed.lines()
+        except Exception as exc:  # noqa: BLE001 - it can still look by itself
+            logger.warning("What changed in the projects is not known", error=str(exc))
+            return []
 
     def take_did(self) -> list[dict[str, Any]]:
         """What it did since the last entry of the diary; it counts as written down."""
@@ -178,12 +188,26 @@ class Desk:
 
     # The book
 
-    def ask(self, text: str) -> None:
+    def ask(self, text: str, version: str) -> None:
         """Ring with a question that stands in its own session; the chat apps get it too."""
-        self._ring(text, [])
+        self._ring(text, [], question=version)
         self._changed()
 
-    def _ring(self, text: str, files: list[str]) -> dict[str, Any]:
+    def is_over(self, result: dict[str, Any]) -> bool:
+        """Whether ``result`` tells of a question that waits for the user no more."""
+        if not result.get("question") or self.agent is None:
+            return False
+        listed = self.agent.output_router.widgets.questions.listed
+        return all(row["id"] != result["question"] for row in listed)
+
+    def note_answers(self) -> None:
+        """Count what rings, or will, for a question that is over as known."""
+        results = self._folder.results
+        for result in list(results):
+            if not result["opened"] and self.is_over(result):
+                results.opened(result["id"], now=self._now())
+
+    def _ring(self, text: str, files: list[str], question: str = "") -> dict[str, Any]:
         reasons = (self._gem.state.open_wake or {}).get("reasons", [])
         result = self._folder.results.add(
             text,
@@ -191,6 +215,7 @@ class Desk:
             settings=self._gem.settings,
             files=files,
             awaited=GIVEN in reasons or ASKED in reasons,
+            question=question,
         )
         self.places.told(result)
         return result

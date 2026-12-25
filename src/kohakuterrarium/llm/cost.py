@@ -78,7 +78,7 @@ def add_cost(total: dict[str, Any], part: Mapping[str, Any]) -> None:
 
 
 def _dollars(rates: Rates, usage: Mapping[str, Any], hour_cache: bool) -> float:
-    """Cached and cache-writing tokens are part of ``prompt_tokens``."""
+    """Cached, cache-writing and audio tokens are part of ``prompt_tokens``."""
     prompt = _count(usage, "prompt_tokens")
     cached = min(
         _count(usage, "cached_tokens", "cache_read_input_tokens"),
@@ -89,8 +89,11 @@ def _dollars(rates: Rates, usage: Mapping[str, Any], hour_cache: bool) -> float:
         prompt - cached,
     )
     write_rate = rates.cache_write_hour if hour_cache else rates.cache_write
+    fresh = prompt - cached - written
+    heard = min(_count(usage, "audio_tokens"), fresh)
     parts = (
-        (prompt - cached - written, rates.input),
+        (fresh - heard, rates.input),
+        (heard, rates.audio),
         (cached, rates.cached),
         (written, write_rate),
         (_count(usage, "completion_tokens"), rates.output),

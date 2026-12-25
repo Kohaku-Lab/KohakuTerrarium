@@ -42,6 +42,7 @@ from kohakuterrarium.api.auth.host_paths import (
     require_unlimited,
 )
 from kohakuterrarium.api.auth.kinds import split_folder
+from kohakuterrarium.api.auth.logins import begin_login
 from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.auth.open_sockets import CLOSE_CODE, OpenSockets
 from kohakuterrarium.api.auth.tokens import create_token
@@ -54,7 +55,6 @@ from kohakuterrarium.api.auth.users import (
     set_folders,
     set_kind,
     set_role,
-    touch_last_login,
 )
 from kohakuterrarium.api.boot_restore import folder_refusal, service_resolver
 from kohakuterrarium.api.deps import set_service
@@ -847,7 +847,7 @@ class TestSockets:
         changes = account_changes.account_changes(app)
         with connection() as conn:
             changes.learn(list_users(conn))
-            touch_last_login(conn, TESS)
+            begin_login(conn, TESS, expire_hours=1)
             assert not changes.compare(conn)
             assert ended == []
             set_folders(conn, ANN, [])

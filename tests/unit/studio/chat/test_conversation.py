@@ -7,6 +7,7 @@ from kohakuterrarium.studio.chat.conversation import (
     HasRead,
     Said,
     TurnOver,
+    growing_text,
     pictures_of,
     shown_text,
     user_words,
@@ -250,3 +251,40 @@ def test_the_new_answer_to_a_message_that_joined_goes_to_the_user():
     joined = ("user_input_injected", {"content": "and this", "pending_id": "k"})
     rows = [_user("hi"), *_carried(joined), START, *_round("Again."), END]
     assert _texts(Conversation().read(_events(*rows))) == ["hi", "Again."]
+
+
+GROWING = [
+    "See [the docs](https://x.org/a_(b)) and ![a cat](cat.png) there.\n\nDone [x].",
+    "Wave [sticker: Wave] back.\n- [ ] one\n- [x] two",
+    "First\n\n<ui>\n<callout>Look</callout>\n</ui>\n\nthen 3 < 4 and a <b>word</b>.",
+    'Before\n<callout>one</callout>\n<stat label="a" value="1"/>\nafter it',
+    "Words <ui><callout>late</callout></ui> go on.",
+    "```html\n<ui>\n  a[0] = [1\n</ui>\n```\nEnd.",
+]
+
+
+@pytest.mark.parametrize("text", GROWING)
+def test_what_is_shown_of_an_answer_stays_its_beginning(text):
+    """An app cannot take back what people have seen of an answer."""
+
+    def shown(words):
+        return pictures_of(words)[0].rstrip()
+
+    whole = shown(shown_text(text))
+    seen = [shown(growing_text(text[:end])) for end in range(len(text) + 1)]
+    assert [part for part in seen if not whole.startswith(part)] == []
+    assert seen[-1] == whole and len(set(seen)) > len(whole) / 3, "it does grow"
+
+
+def test_an_answer_that_is_being_written():
+    """Only for the user, in every round, and never beside a call."""
+    talk = Conversation()
+    assert talk.written("I look around.") == ""
+    talk.read(_events(_user("hi"), *_round("One moment.", call=True)))
+    assert talk.written("Here it") == "Here it"
+    talk.read(_events(("assistant_round_start", {}), ("text_chunk", {"content": "He"})))
+    assert talk.written("re it is") == "Here it is"
+    talk.read(_events(("tool_call", {"name": "x"})))
+    assert talk.written("more") == ""
+    talk.read(_events(("processing_end", {})))
+    assert talk.written("Now for me") == ""

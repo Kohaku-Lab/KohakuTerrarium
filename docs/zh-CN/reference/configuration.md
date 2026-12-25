@@ -450,7 +450,7 @@ subagents:
 各类型常见选项：
 
 - `timer`：`interval` (秒，默认 `60`)、`immediate` (bool，默认 `false`)。
-- `schedule`：`daily_at`（`"HH:MM"`，24 小时制）、`hourly_at`（第几分，`0` 到 `59`）、`every_minutes`（`1` 到 `1440`，从午夜算起）三者择一。
+- `schedule`：`daily_at`（`"HH:MM"`，24 小时制）、`hourly_at`（第几分，`0` 到 `59`）、`every_minutes`（`1` 到 `1440`，从午夜算起）三者择一。三种都可以加上 `days`（可选）：星期（`mon` 到 `sun`）、日期（`1` 到 `31`）和 `last` 的列表，列表里的每一天都触发；不写就是每天。当月没有的日期，算作当月最后一天。
 - `context`：上下文改变时触发，会等 `debounce_ms`（int，默认 `100`）毫秒没有新的变化才触发。
 - `channel`：`channel` (名称)、`filter_sender` (选用)。
 
@@ -988,6 +988,7 @@ presets:
     api_dialect: str           # 选用，没写时用 backend 的
     provider_native_tools: [str, ...]  # 选用，没写时用 backend 的
     background: true | false   # 选用，在生物旁边做事的小模型
+    takes: [image, audio, video]  # 选用，模型除了文字还收什么；没写就由 KT 判断
     context_window: int        # 选用，模型的窗口大小，只供显示
     context_aliases:           # 选用，给 @context=<name> 用的名称
       <name>: int

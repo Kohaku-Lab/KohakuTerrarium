@@ -180,14 +180,16 @@ describe("messages", () => {
     expect(toasts()[0]).toMatchObject({ level: "error", title: "Not sent: offline" })
   })
 
-  it("marks the first unread message once", () => {
+  it("marks the first unread message once", async () => {
     const { room, chat } = mountInRoom(null, {
       rows: rows(),
       chat: { firstUnreadByTab: { "ch:tasks": "m2" } },
     })
     expect(room.firstUnread.value).toBe("m2")
     chat.activeTab = "ann"
+    await flushPromises()
     chat.activeTab = "ch:tasks"
+    await flushPromises()
     expect(room.firstUnread.value).toBe("")
   })
 })

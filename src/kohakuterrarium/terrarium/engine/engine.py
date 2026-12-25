@@ -832,10 +832,15 @@ class Terrarium:
             )
         )
 
-    async def rename_channel(self, graph: GraphRef, old: str, new: str) -> str:
-        """Rename a local channel while retaining its live delivery queues."""
+    async def rename_channel(
+        self, graph: GraphRef, old: str, new: str, *, across: bool = False
+    ) -> str:
+        """Rename a local channel while retaining its live delivery queues.
+
+        ``across`` says that its other machines rename it too.
+        """
         gid = self._resolve_graph_id(graph)
-        name = rename_live_channel(self, gid, old, new)
+        name = rename_live_channel(self, gid, old, new, across=across)
         await _checkpoint.checkpoint(self, gid)
         return name
 
@@ -1067,6 +1072,7 @@ class Terrarium:
         strict: bool = True,
         start: bool = True,
         session: "bool | str | Path | SessionStore | None" = None,
+        session_name: str = "",
         creature_builder=None,
         created_ids: list[str] | None = None,
         io: str = "config",
@@ -1075,7 +1081,8 @@ class Terrarium:
     ) -> GraphTopology:
         """Apply a terrarium recipe into this engine.
 
-        ``session`` follows ``add_creature`` and creates one graph store.
+        ``session`` follows ``add_creature`` and creates one graph store, which is
+        called ``session_name`` from its first record on.
         ``created_ids`` collects only creatures added by this call.
         ``on_applied`` runs after the members are in place and before the
         checkpoint; if it raises, the whole application rolls back.
@@ -1091,6 +1098,7 @@ class Terrarium:
                 strict=strict,
                 start=start,
                 session=session,
+                session_name=session_name,
                 creature_builder=creature_builder,
                 created_ids=created_ids,
                 io=io,
@@ -1109,6 +1117,7 @@ class Terrarium:
         strict: bool,
         start: bool,
         session: "bool | str | Path | SessionStore | None",
+        session_name: str,
         creature_builder: Any,
         created_ids: list[str] | None,
         io: str,
@@ -1135,7 +1144,11 @@ class Terrarium:
         async def open_session(graph: GraphTopology) -> None:
             nonlocal minted
             minted = await _autosession.mint_for_recipe(
-                self, graph.graph_id, recipe=recipe, session=session
+                self,
+                graph.graph_id,
+                recipe=recipe,
+                session=session,
+                name=session_name,
             )
 
         kwargs["before_start"] = open_session

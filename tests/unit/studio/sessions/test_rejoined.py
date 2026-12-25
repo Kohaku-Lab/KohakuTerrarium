@@ -39,6 +39,7 @@ class _Host:
         self._cross_subs = {}
         self.silent = 0
         self.asked = []
+        self.team_names = None
 
     def connected_nodes(self):
         return tuple(self.nodes)

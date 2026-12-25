@@ -29,13 +29,14 @@ class Raised:
     heard: int = 0
     # The folder the trial works in.
     works_in: str = ""
-    # The state of its files when the user asked the keeper for something; it is
-    # ``before`` once a file changed.
+    # The state of its files when the user asked the keeper for something, and what
+    # they asked for; the state is ``before`` once a file changed.
     asked: str = ""
-    # The state of its files before the keeper last changed them, and the name of the
-    # file that has them.
+    asked_for: str = ""
+    # The state of its files before the keeper last changed them.
     before: str = ""
-    before_in: str = ""
+    # What the user went back from, which the keeper has not heard yet.
+    went_back: str = ""
     # The name its folder has now, once it was renamed.
     moved_to: str = ""
 
@@ -53,9 +54,10 @@ class Records:
         home = studio_folder(session_dir)
         saved = read_json(home / FILE)
         rows = saved.get("creatures") if isinstance(saved, dict) else None
-        names = {one.name for one in fields(Raised)}
+        kinds = {one.name: type(one.default) for one in fields(Raised)}
+        kinds["folder"] = str
         known = [
-            Raised(**{key: str(value) for key, value in row.items() if key in names})
+            Raised(**{key: kinds[key](row[key]) for key in kinds.keys() & row.keys()})
             for row in rows or []
             if isinstance(row, dict) and row.get("folder")
         ]
@@ -108,16 +110,9 @@ class Records:
         """
         others = [one for key, one in self._known.items() if key != _key(folder)]
         taken = {Path(one.works_in).name for one in others}
-        taken |= {Path(one.before_in).stem for one in others}
         mark = hashlib.sha256(_key(folder).encode()).hexdigest()[:8]
         name = f"{Path(folder).name}-{mark}"
         return self.home / "trials" / free_name(name, taken.__contains__)
-
-    def before_file(self, one: Raised) -> Path:
-        """Where its files are kept as they were; the same place under a new name."""
-        if not one.before_in:
-            one.before_in = f"{self.work_folder(one.folder).name}.json"
-        return self.home / "before" / one.before_in
 
     def is_work_folder(self, folder: str | Path) -> bool:
         """Whether ``folder`` is one that was made for a trial."""

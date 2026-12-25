@@ -99,6 +99,8 @@ def _coerce_value(plugin_name: str, key: str, value: Any, spec: dict[str, Any]) 
         if item_type is None:
             return list(value)
         item_spec = {"type": item_type}
+        if "max_length" in spec:
+            item_spec["max_length"] = spec["max_length"]
         return [
             _coerce_value(plugin_name, f"{key}[{i}]", item, item_spec)
             for i, item in enumerate(value)

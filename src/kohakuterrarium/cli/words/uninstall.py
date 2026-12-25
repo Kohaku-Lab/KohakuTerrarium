@@ -92,6 +92,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "크리처용 브라우저(Chromium)",
         "der Browser für Kreaturen (Chromium)",
     ),
+    "what opens sounds and videos (PyAV)": (
+        "用來開啟聲音和影片的元件（PyAV）",
+        "用来打开声音和视频的组件（PyAV）",
+        "音声と動画を開くためのもの（PyAV）",
+        "소리와 동영상을 여는 구성 요소(PyAV)",
+        "was Töne und Videos öffnet (PyAV)",
+    ),
     "cloudflared, for use from outside": (
         "cloudflared，從外面連進來用的",
         "cloudflared，从外面连进来用的",

@@ -24,7 +24,7 @@ from textual.widgets import (
 )
 
 from kohakuterrarium.builtins.ktui.words import reason_of, say
-from kohakuterrarium.builtins.module_words import ModuleWords
+from kohakuterrarium.builtins.module_words import ModuleWords, editor_kind
 from kohakuterrarium.core.agent.tools.options import agent_tool_inventory
 from kohakuterrarium.utils.language import system_language
 from kohakuterrarium.utils.logging import get_logger
@@ -51,6 +51,7 @@ def _list_modules(agent: Any) -> list[dict[str, Any]]:
                     "type": "plugin",
                     "name": entry["name"],
                     "description": entry.get("description", "") or "",
+                    "description_i18n": entry.get("description_i18n", {}),
                     "schema": entry.get("schema", {}) or {},
                     "options": entry.get("options", {}) or {},
                     "enabled": entry.get("enabled", True),
@@ -66,6 +67,7 @@ def _list_modules(agent: Any) -> list[dict[str, Any]]:
                 "type": "tool",
                 "name": entry["name"],
                 "description": entry.get("description", ""),
+                "description_i18n": entry.get("description_i18n", {}),
                 "schema": entry.get("option_schema", {}),
                 "options": entry.get("values", {}),
                 "enabled": None,
@@ -435,7 +437,7 @@ class ModuleEditModal(ModalScreen[bool]):
 
     def _compose_field(self, key: str, spec: dict[str, Any]):
         """Compose the label and editor for one schema entry."""
-        kind = spec.get("type", "string")
+        kind = editor_kind(spec)
         current = self._initial.get(key, spec.get("default"))
         words = self._words
         doc = words.option(key, "doc") or spec.get("doc") or ""
@@ -534,7 +536,7 @@ class ModuleEditModal(ModalScreen[bool]):
         out: dict[str, Any] = {}
         for key, spec in schema.items():
             spec = spec or {}
-            kind = spec.get("type", "string")
+            kind = editor_kind(spec)
             widget = self._widgets.get(key)
             if widget is None:
                 continue

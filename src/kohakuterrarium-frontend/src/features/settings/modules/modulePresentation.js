@@ -18,14 +18,21 @@ function wordsKey(module) {
   return `settings.moduleInfo.${strange ? "own" : module.type}.${module.name}`
 }
 
-export function moduleDescription(module, t) {
-  return translated(t, wordsKey(module), module.description || "")
+/** What a module does; `describe` finds the words of its package for the reader's language. */
+export function moduleDescription(module, t, describe) {
+  return translated(t, wordsKey(module), describe(module))
 }
 
 /** What a search looks through: the name, and the description in every loaded language. */
 export function moduleSearchText(module) {
   const key = wordsKey(module)
-  return [module.name, module.description, ...Object.values(messages).map((locale) => locale[key])]
+  const said = Object.values(module.description_i18n || {})
+  return [
+    module.name,
+    module.description,
+    ...said,
+    ...Object.values(messages).map((locale) => locale[key]),
+  ]
     .filter(Boolean)
     .join(" ")
 }

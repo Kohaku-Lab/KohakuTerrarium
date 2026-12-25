@@ -11,6 +11,7 @@ from typing import Any, NamedTuple
 
 from kohakuterrarium.utils.file.computer import is_cut_off, make_folder_in
 from kohakuterrarium.utils.file.hold import FileHold
+from kohakuterrarium.utils.file.share import journal_mode
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -152,7 +153,7 @@ class MessageShelf:
         # The node of an account may be made in another thread than it works in.
         db = sqlite3.connect(self.path, isolation_level=None, check_same_thread=False)
         try:
-            db.execute("PRAGMA journal_mode=WAL")
+            db.execute(f"PRAGMA journal_mode = {journal_mode(self.path)}")
             db.execute("PRAGMA synchronous=NORMAL")
             db.execute(_TABLE)
         except sqlite3.Error:

@@ -98,6 +98,7 @@ beside code. Long vowels are written (フォルダー, サーバー, ブラウ�
 | cancel (a dialog), take back (a Drive, an invitation) | キャンセル、取り消す |
 | working folder, workspace | 作業フォルダー、ワークスペース |
 | memory, note, history | メモリ、ノート、履歴 |
+| remark (on finished work) | 指摘 |
 | to compact, context | 圧縮、コンテキスト |
 | sub-agent, trigger, tool, plugin | サブエージェント、トリガー、ツール、プラグイン |
 | sticker, look | スタンプ、見た目 |

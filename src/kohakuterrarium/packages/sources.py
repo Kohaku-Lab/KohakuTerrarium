@@ -11,6 +11,8 @@ from urllib.parse import unquote, urlsplit
 from kohakuterrarium.errors import PackageError
 from kohakuterrarium.utils.deferred import deferred, deferred_module
 from kohakuterrarium.utils.fetching.errors import FetchError
+from kohakuterrarium.utils.outside.clients import client
+from kohakuterrarium.utils.outside.refused import unreached
 from kohakuterrarium.utils.refusal import Refusal
 from kohakuterrarium.utils.secrets import hide_logins
 
@@ -118,9 +120,10 @@ _HOLDS = ("creatures", "terrariums")
 def _download(address: str, target: Path) -> None:
     host = urlsplit(address).hostname or hide_logins(address)
     try:
-        with httpx.stream(
-            "GET", address, follow_redirects=True, timeout=httpx.Timeout(60, connect=20)
-        ) as answer:
+        with (
+            client(follow_redirects=True, timeout=60) as asking,
+            asking.stream("GET", address) as answer,
+        ):
             answer.raise_for_status()
             with target.open("wb") as file:
                 for chunk in answer.iter_bytes():
@@ -130,8 +133,7 @@ def _download(address: str, target: Path) -> None:
         said = "" if kind == "gone" else f"HTTP {error.response.status_code}"
         raise PackageError(Refusal(kind, host, said=said).plain()) from error
     except (httpx.HTTPError, httpx.InvalidURL) as error:
-        said = str(error) or type(error).__name__
-        raise PackageError(Refusal("unreached", host, said=said).plain()) from error
+        raise PackageError(unreached(error, address).plain()) from error
 
 
 __all__ = [

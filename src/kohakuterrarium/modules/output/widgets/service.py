@@ -152,9 +152,6 @@ class WidgetRegistry:
                 if not self._records[wid].consumers:
                     del self._records[wid]
 
-    def has_waiter(self) -> bool:
-        return bool(self.waiting())
-
     def waiting(self) -> list[WidgetRecord]:
         """The open widgets whose sender waits for one message, oldest first."""
         return [
@@ -314,11 +311,15 @@ class WidgetService(LegacyWidgetsMixin):
         """Whether a person can answer what these widgets ask."""
         return bool(getattr(self._router, "attended", False))
 
+    def open_asks(self) -> list[str]:
+        """The ids of all questions that something here waits on, the oldest first."""
+        replies = self.pending_replies.copy().items()
+        ids = [event_id for event_id, reply in replies if not reply.done()]
+        ids += [record.widget_id for record in self.registry.waiting()]
+        return list(dict.fromkeys(ids))
+
     def has_pending_reply(self) -> bool:
-        return (
-            any(not reply.done() for reply in self.pending_replies.copy().values())
-            or self.registry.has_waiter()
-        )
+        return bool(self.open_asks())
 
     def waited_for(self) -> set[str]:
         """The ids of the widgets that a tool or plugin here waits on."""
@@ -328,10 +329,7 @@ class WidgetService(LegacyWidgetsMixin):
     def pending_question(self) -> dict[str, Any] | None:
         """The oldest question that waits for the user, in short, with the
         ``count`` of all that wait, or ``None``."""
-        replies = self.pending_replies.copy().items()
-        ids = [event_id for event_id, reply in replies if not reply.done()]
-        ids += [record.widget_id for record in self.registry.waiting()]
-        ids = list(dict.fromkeys(ids))
+        ids = self.open_asks()
         for widget_id in ids:
             record = self.registry.get(widget_id)
             if record is not None:

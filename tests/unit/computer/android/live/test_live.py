@@ -14,6 +14,7 @@ from kohakuterrarium.computer.android.live import door as door_module
 from kohakuterrarium.computer.android.live import view as view_module
 from kohakuterrarium.computer.android.live.call import Call, CallError
 from kohakuterrarium.computer.android.live.door import Door, find_door
+from kohakuterrarium.computer.android.live.effect import PhoneEffect
 from kohakuterrarium.computer.android.live.messages import shot, wanted
 from kohakuterrarium.computer.android.live.view import PhoneView
 from kohakuterrarium.computer.places.protocol import Desk
@@ -69,6 +70,11 @@ def _frames(raw: bytes) -> list[bytes]:
         frames.append(raw[:size])
         raw = raw[size:]
     return frames
+
+
+def _opening() -> bytes:
+    """What the emulator answers before the first picture."""
+    return b"".join(frame for frame in _frames(PICTURE) if frame[3] != DATA)
 
 
 def _data_bytes(raw: bytes) -> int:
@@ -150,12 +156,28 @@ async def test_after_a_pause_a_fresh_picture_is_the_newest(view, emulator):
     assert blue > 200 and red < 50
 
 
+async def test_a_letter_in_the_stream_is_an_effect_and_a_caret_is_none(view, emulator):
+    async def whole():
+        raise AssertionError("the stream has the pictures")
+
+    seen = PhoneEffect(view, whole)
+    now = Image.new("RGB", SIZE, "white")
+    emulator.answer = _opening() + frame_of(now)
+    before = await seen.look((SIZE[0] * 2, SIZE[1] * 2))
+    step = {"do": "type", "text": "a"}
+    now.paste("black", (4, 4, 5, 20))
+    emulator.calls[0].write(frame_of(now))
+    assert not await seen.shows(step, before, 0.05)
+    now.paste("black", (4, 4, 12, 20))
+    emulator.calls[0].write(frame_of(now))
+    assert await seen.shows(step, before, 2.0)
+
+
 @pytest.mark.parametrize("turned, red_at", [(90, (2, 9)), (270, (37, 9))])
 async def test_a_turned_phone_stands_upright(view, emulator, turned, red_at):
     lying = Image.new("RGB", SIZE, "white")
     lying.paste("red", (0, 0, 18, 10))
-    before = [frame for frame in _frames(PICTURE) if frame[3] != DATA]
-    emulator.answer = b"".join(before) + frame_of(lying)
+    emulator.answer = _opening() + frame_of(lying)
     view.phone.rotation = turned
     image = await look(view, fit=(40, 40))
     assert image.size == (40, 18) and view.turned == turned

@@ -25,6 +25,7 @@ from kohakuterrarium.core.slips.model import (
 from kohakuterrarium.core.slips.saved import saved_rows, slip_row, slips_key
 from kohakuterrarium.core.viewing import VIEWING
 from kohakuterrarium.core.ways import WAY
+from kohakuterrarium.modules.plugin.repeats import Repeats
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -37,6 +38,7 @@ class AgentSlipsMixin:
         self._waiting_slips: list[Slip] = []
         # What the session holds of the waiting slips.
         self._saved_slips: list[dict[str, Any]] = []
+        self._slip_repeats = Repeats()
         # Sources of slips that the model no longer holds while the conversation
         # here still does.
         self.context_lost: set[str] = set()
@@ -171,6 +173,10 @@ class AgentSlipsMixin:
         placed += self.output_router.widgets.questions.reminders(
             lambda one: one in known or mentioned(messages, one)
         )
+        for source in self._slip_repeats.seen([(s.source, s.text) for s in waiting]):
+            plugin = self.plugins and self.plugins.get_plugin(source)
+            if plugin:
+                self.plugins.repeats_itself(plugin)
         for slip in placed:
             put_slip(messages[-1].role, messages[-1].metadata, slip)
             self._record_slip(slip)

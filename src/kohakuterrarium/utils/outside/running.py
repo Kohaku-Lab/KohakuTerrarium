@@ -1,0 +1,97 @@
+"""Run a program that goes outside, and end it when nobody answers there."""
+
+import os
+import signal
+import subprocess
+import tempfile
+from collections.abc import Callable
+from typing import Any
+
+from kohakuterrarium.launcher.outside.programs import program_environment
+from kohakuterrarium.launcher.outside.told import way_of
+from kohakuterrarium.launcher.outside.waiting import CONNECT_S
+from kohakuterrarium.utils.interpreter import python_command
+from kohakuterrarium.utils.outside.clients import client
+
+# A program that is through by then is not looked after.
+_PATIENCE_S = 10.0
+
+
+def run_outside(
+    command: list[str], url: str, elsewhere: Callable[[], bool], **given: Any
+) -> None:
+    """As ``subprocess.run`` with ``check``, but not in vain for minutes; blocks.
+
+    One that takes long is ended when nobody is reached at ``url``, and the ``stderr``
+    of the error says why. ``elsewhere`` tells whether the program's own settings lead
+    it to another address or through another proxy: then it is left alone.
+    """
+    # Into files: what the program started may hold a pipe open after its end.
+    with tempfile.TemporaryFile() as said, tempfile.TemporaryFile() as answer:
+        process = subprocess.Popen(command, stdout=answer, stderr=said, **given)
+        closed = ""
+        try:
+            process.wait(_PATIENCE_S)
+        except subprocess.TimeoutExpired:
+            closed = "" if elsewhere() else _closed(url)
+            if not closed:
+                process.wait()
+        finally:
+            _end(process, given.get("start_new_session", False))
+        said.seek(0)
+        stderr = said.read() + closed.encode()
+    if process.returncode or closed:
+        code = process.returncode or 1
+        raise subprocess.CalledProcessError(code, command, stderr=stderr)
+
+
+def _closed(url: str) -> str:
+    """Why nobody is reached at ``url``, or ``""``."""
+    try:
+        with client(timeout=CONNECT_S) as asking:
+            asking.head(url)
+    except Exception as error:  # Only a way that is closed is a reason.
+        if way := way_of(error):
+            return f"\nConnection to {way.host} failed: {way.said}"
+    return ""
+
+
+def _end(process: subprocess.Popen, with_children: bool) -> None:
+    if process.poll() is not None:
+        return
+    if with_children:
+        os.killpg(process.pid, signal.SIGTERM)
+    else:
+        process.terminate()
+    try:
+        process.wait(5)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.wait()
+
+
+def run_pip(*args: str) -> subprocess.CompletedProcess[str]:
+    """Run pip and return what it said; blocks."""
+    return subprocess.run(
+        [*python_command(), "-m", "pip", *args],
+        env=program_environment(hurried=True),
+        capture_output=True,
+        text=True,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    )
+
+
+def pip_is_set(*names: str) -> bool:
+    """Whether the user gave pip one of these settings, such as ``index-url``."""
+    return any(pip_setting(name) for name in names)
+
+
+def pip_setting(name: str) -> str:
+    """The value the user gave pip for ``name``, or ``""``; blocks."""
+    lines = run_pip("config", "list").stdout.splitlines()
+    values = (line.partition("=") for line in lines)
+    own = (value for key, _, value in values if key.rpartition(".")[2] == name)
+    return next(own, "").strip("'\"")
+
+
+__all__ = ["pip_is_set", "pip_setting", "run_outside", "run_pip"]

@@ -659,7 +659,10 @@ Common per-type options:
 
 - `timer`: `interval` (seconds, default `60`), `immediate` (bool, default `false`).
 - `schedule`: one of `daily_at` (`"HH:MM"`, 24 hours), `hourly_at` (minute, `0` to `59`)
-  and `every_minutes` (`1` to `1440`, counted from midnight).
+  and `every_minutes` (`1` to `1440`, counted from midnight). `days` (optional) with any of
+  them: a list of weekdays (`mon` to `sun`), days of the month (`1` to `31`) and `last`; it
+  fires on each day that is in the list, without `days` on every day. A day that a month does
+  not have is its last day.
 - `context`: `debounce_ms` (int, default `100`); a debounced context-update trigger.
 - `channel`: `channel` (name), `filter_sender` (optional).
 
@@ -1296,6 +1299,7 @@ presets:
     api_dialect: str           # optional; the backend's without it
     provider_native_tools: [str, ...]  # optional; the backend's without it
     background: true | false   # optional; the small model for work beside a creature
+    takes: [image, audio, video]  # optional; what the model gets beside text; without it KT finds out
     context_window: int        # optional; size of the model's window, only shown
     context_aliases:           # optional; names for @context=<name>
       <name>: int

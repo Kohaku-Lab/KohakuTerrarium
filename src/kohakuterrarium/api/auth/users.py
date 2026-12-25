@@ -223,14 +223,6 @@ def set_active(conn: sqlite3.Connection, user_id: int, is_active: bool) -> None:
     conn.commit()
 
 
-def touch_last_login(conn: sqlite3.Connection, user_id: int) -> None:
-    conn.execute(
-        "UPDATE users SET last_login_at = ? WHERE id = ?",
-        (_iso_now(), user_id),
-    )
-    conn.commit()
-
-
 def delete_user(conn: sqlite3.Connection, user_id: int) -> bool:
     """Returns True if a row was deleted, False if nothing matched."""
     cur = conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
@@ -263,7 +255,6 @@ __all__: Iterable[str] = (
     "set_kind",
     "set_password",
     "set_role",
-    "touch_last_login",
     "validate_username",
     "verify_user_password",
 )

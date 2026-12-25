@@ -29,7 +29,7 @@ from kohakuterrarium.llm.presets.store import load_presets
 from kohakuterrarium.llm.profiles.backend_registry import exclusive_to
 from kohakuterrarium.llm.profiles.backends import load_backends
 from kohakuterrarium.llm.profiles.context import fold_preset_fields
-from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset
+from kohakuterrarium.llm.profiles.types import TAKES, LLMBackend, LLMPreset
 from kohakuterrarium.llm.profiles.validation import check_preset
 from kohakuterrarium.llm.profiles.variations import (
     CONTEXT_SELECTION_KEY,
@@ -600,6 +600,10 @@ def draft_with_matches(
         limits["context_window"] = model.max_context
     fields |= {key: value for key, value in limits.items() if value}
     _add_speed_group(fields, model, backend, kind)
+    told = [kind for kind in TAKES if kind in getattr(model, "input_modalities", ())]
+    # Of pictures alone KT learns by itself; the rest is worth writing down.
+    if set(told) - {"image"} and "input_modalities" not in registry_fields:
+        fields["takes"] = told
     return (
         fold_preset_fields(fields | _package_fields(provider, model, fields)),
         matches,

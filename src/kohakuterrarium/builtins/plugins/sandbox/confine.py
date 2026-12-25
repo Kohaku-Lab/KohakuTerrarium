@@ -6,6 +6,7 @@ from pathlib import Path
 
 import kohakuterrarium.builtins.plugins.sandbox.landlock as landlock
 import kohakuterrarium.builtins.plugins.sandbox.seatbelt as seatbelt
+from kohakuterrarium.builtins.plugins.sandbox.roots import make_runner_caches
 from kohakuterrarium.modules.sandbox.profile import SandboxProfile
 
 SEATBELT = "seatbelt"
@@ -58,6 +59,7 @@ def confine_command(
     the network alone. ``own`` are the folders of the command itself. A command
     ``started_elsewhere`` needs no descriptors and starts once.
     """
+    make_runner_caches(profile, workspace)
     match backend:
         case "seatbelt":
             text = seatbelt.build_write_profile(

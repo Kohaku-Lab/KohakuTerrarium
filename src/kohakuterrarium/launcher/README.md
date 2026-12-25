@@ -18,6 +18,7 @@ It must run when the rest of KT does not. So nothing here imports from the rest 
 | `package_install.py`, `leave_app.py` | a KT from a package manager; what the Windows installer does before removing the app |
 | `paths.py`, `settings.py`, `runtime_info.py`, `log.py` | folders, settings, what the page shows of all this, the log |
 | `splash_window.py`, `splash_server.py`, `dpi.py` | the window while the app starts |
+| `outside/` | the way to the internet, for all of KT: which proxy (`proxies`, `pac`, `desktop`) and which certificates (`trust`), what stood in the way (`told`), what programs that KT starts have to know (`programs`), downloads with the standard library alone (`fetch`, `waiting`) |
 | `trouble/` | what a person reads when KT cannot start, in six languages |
 
 See `packaging/desktop/README.md` for the app around it.

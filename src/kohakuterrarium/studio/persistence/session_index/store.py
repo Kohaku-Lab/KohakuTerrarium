@@ -142,10 +142,12 @@ class SessionIndex:
     """Maintain session metadata and full-text search in a derived sidecar.
 
     The parent directory is created on first use. Schema drift discards the
-    sidecar because all indexed data can be reconstructed from session files.
+    sidecar because all indexed data can be reconstructed from session files, which
+    are in ``session_dir``, by default beside it.
     """
 
-    def __init__(self, sidecar_path: Path) -> None:
+    def __init__(self, sidecar_path: Path, session_dir: Path | None = None) -> None:
+        self.session_dir = session_dir or sidecar_path.parent
         # One entry update spans both native tables. Hook and reconcile
         # workers must not create competing FTS rows for the same filename.
         self._write_lock = RLock()
@@ -602,11 +604,11 @@ class SessionIndex:
     @property
     def folders(self) -> tuple[Path, ...]:
         """The session folder it lists, as the one part of a list of folders."""
-        return (Path(self._path).parent,)
+        return (self.session_dir,)
 
     def path_of(self, filename: str) -> Path:
         """Where a listed file lies: in the folder, or with those of other machines."""
-        folder = Path(self._path).parent
+        folder = self.session_dir
         here, mirrored = folder / filename, folder / MIRROR_FOLDER / filename
         return mirrored if mirrored.is_file() and not here.is_file() else here
 

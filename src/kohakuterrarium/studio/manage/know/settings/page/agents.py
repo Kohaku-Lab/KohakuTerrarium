@@ -98,6 +98,10 @@ async def _places(here: Here) -> list[str]:
         f"uses {program['uses'] or 'none'}, "
         f"logins to websites: {'kept' if browser['logins']['used'] else 'none'}"
     ]
+    media = await service.node_call("media.settings", {}, node=service.node_id)
+    lines.append(
+        f"opens sounds and videos: {media['status']}, uses {media['uses'] or 'none'}"
+    )
     for place in found["known"]:
         chosen = "chosen" if place["chosen"] else "not chosen"
         detail = f" ({place['detail']})" if place["detail"] else ""
@@ -169,7 +173,8 @@ ENTRIES = (
         "computer",
         "computer-places",
         "Whether creatures have a browser, where they work with mouse and keyboard at a "
-        "screen of their own, and what a new desktop reaches.",
+        "screen of their own, what a new desktop reaches, and what opens the sounds and "
+        "videos they are given.",
         _computer,
         "computer-use",
         more=_places,
@@ -186,8 +191,18 @@ ENTRIES = (
             "accessibility",
             "screen recording",
             "computer use",
+            "sound",
+            "audio",
+            "video",
+            "ffmpeg",
+            "converter",
         ),
-        cards=("computer-browser", "computer-new", "computer-desks"),
+        cards=(
+            "computer-browser",
+            "computer-new",
+            "computer-desks",
+            "computer-media",
+        ),
         write=system.COMPUTER,
     ),
 )

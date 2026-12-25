@@ -119,11 +119,7 @@ class _Studio:
         self.raising("/start-over", kind=kind)
 
     def said(self, kind: str) -> list[str]:
-        found = self.raising()[kind]
-        base = f"/sessions/{found['session_id']}/creatures/{found['creature_id']}"
-        events = self.ask("GET", f"{base}/history")["events"]
-        told = (e["message"] for e in events if e.get("type") == "assistant_message")
-        return [message["content"] for message in told if message.get("content")]
+        return _answers(self, self.raising()[kind])
 
     def asked_by(self, kind: str) -> dict[str, str]:
         """Who sent each message there: "" for the user."""
@@ -138,6 +134,13 @@ class _Studio:
         while not done():
             assert time.monotonic() < end
             time.sleep(0.02)
+
+
+def _answers(studio: "_Studio", side: dict[str, Any]) -> list[str]:
+    base = f"/sessions/{side['session_id']}/creatures/{side['creature_id']}"
+    events = studio.ask("GET", f"{base}/history")["events"]
+    told = (e["message"] for e in events if e.get("type") == "assistant_message")
+    return [message["content"] for message in told if message.get("content")]
 
 
 @pytest.fixture
@@ -363,7 +366,6 @@ def test_the_keeper_builds_a_creature(studio):
     studio.say("keeper", "Mend it")
     assert studio.raising()["trial"]["fault"] == studio.raising()["before"] == ""
     studio.raising("/start-over", kind="keeper")
-    assert not list((studio.root.parent / "studio" / "before").iterdir())
 
     # While the creature answers the user, the keeper does not take it away.
     trial = studio.raising()["trial"]
@@ -405,6 +407,84 @@ def test_the_keeper_builds_a_creature(studio):
     assert studio.raising()["trial"] == first["trial"]
 
 
+def test_two_generations_answer_side_by_side_and_one_is_kept(studio):
+    studio.name = studio.ask("POST", "/studio/raise/creatures", status=201)["name"]
+    prompt = f"creatures/{studio.name}/prompts/system.md"
+    path = f"/studio/raise/creatures/{studio.name}"
+    elder = studio.root / "creatures" / "elder"
+    elder.mkdir()
+    (elder / "config.yaml").write_text("name: elder\ntools: []\n", encoding="utf-8")
+
+    def built(text: str, **also: str) -> None:
+        """The keeper writes the prompt anew because the user asked for ``text``."""
+        calls = [("read", {"path": prompt}), ("write", {"path": prompt, **also})]
+        _Model.keeper += [*(ScriptEntry(calls=[one]) for one in calls)]
+        _Model.keeper.append(ScriptEntry("Done."))
+        studio.say("keeper", text)
+
+    assert studio.raising()["earlier"] is False
+    built("A bird", content="You are a bird.\n")
+    # An empty creature is nothing to compare with.
+    assert studio.raising()["earlier"] is False
+    config = {"base_config": "../elder", "description": "It sings."}
+    studio.save("You are a bird.\n", **config)
+    assert studio.say("trial", "Who are you?") == "You are a bird. (1)"
+    works_in = Path(studio.raising()["trial"]["works_in"])
+    (works_in / "notes.md").write_text("mine", encoding="utf-8")
+    built("Rather a fish", content="You are a fish.\n")
+    (studio.folder() / "extra.md").write_text("by hand", encoding="utf-8")
+
+    found = studio.ask("GET", f"{path}/generations")
+    assert found["said"] == ["Who are you?"]
+    told = [(one["by"], one["why"], one["now"]) for one in found["generations"]]
+    assert told == [
+        ("keeper", "Rather a fish", False),
+        ("hand", "", False),
+        ("keeper", "A bird", False),
+    ]
+    bird = found["generations"][1]["id"]
+
+    compared = studio.ask("POST", f"{path}/compare", left=bird)["compared"]
+    assert compared["copied"] and compared["works_in"] == str(works_in)
+    assert compared["sides"][0]["generation"] == bird
+    studio.ask("POST", f"{path}/compare/say", messages=["Who are you?", "Sure?"])
+
+    def said() -> list[list[str]]:
+        return [_answers(studio, side) for side in compared["sides"]]
+
+    studio.until(lambda: all(len(one) == 2 for one in said()))
+    assert said() == [
+        ["You are a bird. (1)", "You are a bird. (2)"],
+        ["You are a fish. (1)", "You are a fish. (2)"],
+    ]
+    # Each has the files of the trial for itself, and the trial is not touched.
+    for side in compared["sides"]:
+        at = f"/sessions/{side['session_id']}/creatures/{side['creature_id']}"
+        own = Path(studio.ask("GET", f"{at}/working-dir")["pwd"])
+        assert own != works_in and (own / "notes.md").read_text("utf-8") == "mine"
+    assert len(studio.said("trial")) == 1
+
+    kept = studio.ask("POST", f"{path}/generations/{bird}")
+    assert kept["compared"] is None and kept["trial"]["fault"] == ""
+    assert not (studio.folder() / "extra.md").exists()
+    assert studio.say("trial", "And now?").startswith("You are a bird.")
+    # What it was is not lost, and the keeper is told once.
+    rows = studio.ask("GET", f"{path}/generations")["generations"]
+    assert [one["by"] for one in rows][:3] == ["back", "hand", "keeper"]
+    assert rows[0]["now"] is True
+    studio.say("keeper", "Go on")
+    assert "went back to an earlier state" in _Model.read_by_keeper[-1]
+    studio.say("keeper", "Go on")
+    assert _Model.read_by_keeper[-1].count("went back to an earlier state") <= 1
+    studio.ask("POST", f"{path}/generations/{rows[1]['id']}")
+    assert (studio.folder() / "extra.md").read_text("utf-8") == "by hand"
+
+    # Leaving the comparison changes nothing.
+    studio.ask("POST", f"{path}/compare", left=bird)
+    assert studio.ask("DELETE", f"{path}/compare")["compared"] is None
+    assert (studio.folder() / "extra.md").exists()
+
+
 def test_the_keeper_builds_one_that_descends_and_wakes_by_itself(studio):
     parent = studio.root / "creatures" / "watcher"
     parent.mkdir(parents=True)
@@ -418,7 +498,11 @@ def test_the_keeper_builds_one_that_descends_and_wakes_by_itself(studio):
         "base_config": "../watcher",
         "tools": ["glob"],
         "triggers": [
-            {"type": "schedule", "options": {"daily_at": "09:00"}, "prompt": "Look."}
+            {
+                "type": "schedule",
+                "options": {"daily_at": "09:00", "days": [5]},
+                "prompt": "Look.",
+            }
         ],
     }
     path = f"creatures/{studio.name}/config.yaml"
@@ -445,7 +529,7 @@ def test_the_keeper_builds_one_that_descends_and_wakes_by_itself(studio):
     told = studio.ask("GET", url)
     assert told["description"] == config["description"]
     assert datetime.fromtimestamp(told["wakes_at"]).strftime("%H:%M") == "09:00"
-    assert 0 < told["wakes_at"] - time.time() <= 25 * 3600
+    assert 0 < told["wakes_at"] - time.time() <= 31 * 86400
     body = {"config_path": str(studio.folder()), "pwd": str(studio.root)}
     run = studio.ask("POST", "/sessions/active/agents", **body)
     place = f"/sessions/{run['session_id']}/creatures/{run['agent_id']}/triggers"
