@@ -73,6 +73,7 @@ const pages = [
     ],
     [
       "creatures",
+      "guides/raising-creatures.md",
       "guides/creatures.md",
       "guides/custom-modules.md",
       "guides/plugins.md",
@@ -110,6 +111,7 @@ const pages = [
       "guides/split-tabs.md",
       "guides/multi-chat.md",
       "guides/giving-files.md",
+      "guides/give-a-copy.md",
       "guides/stickers.md",
       "guides/canvas.md",
       "guides/proposals.md",
@@ -119,6 +121,7 @@ const pages = [
       "guides/desktop-app.md",
       "guides/vscode.md",
       "guides/package-managers.md",
+      "guides/company-networks.md",
       "guides/app-update.md",
     ],
     [
