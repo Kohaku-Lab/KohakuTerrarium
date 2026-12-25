@@ -57,7 +57,7 @@ export default {
     "give.send": "コピーを渡す",
     "give.done": "{name} にコピーを渡しました。",
     "give.nobody": "{name} というユーザー名の人はここにいません。",
-    "give.failed": "コピーを渡せませんでした: {error}",
+    "give.failed": "コピーを渡せませんでした：{error}",
     "give.noCreature":
       "このコピーには作ったクリーチャーが付いていないため、ページからクリーチャーへの送信は届きません。",
     "give.from": "{name} から",
@@ -80,15 +80,15 @@ export default {
   },
   de: {
     "give.action": "Kopie geben an…",
-    "give.pearl.title": "Eine Kopie dieser Pearl geben",
+    "give.pearl.title": "Eine Kopie dieser Perle geben",
     "give.pearl.message":
-      "An wen? Gib den Benutzernamen ein. Die Person bekommt sie, wie sie jetzt ist, ohne frühere Versionen und ohne das Gespräch.",
+      "An wen? Gib den Nutzernamen ein. Die Person bekommt sie, wie sie jetzt ist, ohne frühere Versionen und ohne das Gespräch.",
     "give.session.title": "Eine Kopie dieser Sitzung geben",
     "give.session.message":
-      "An wen? Gib den Benutzernamen ein. Die Person bekommt das ganze Gespräch mit Bildern und Dateien, wie es jetzt ist. Was sich später ändert, erreicht sie nicht.",
+      "An wen? Gib den Nutzernamen ein. Die Person bekommt das ganze Gespräch mit Bildern und Dateien, wie es jetzt ist. Was sich später ändert, erreicht sie nicht.",
     "give.send": "Kopie geben",
     "give.done": "{name} hat jetzt eine Kopie.",
-    "give.nobody": "Niemand hier hat den Benutzernamen {name}.",
+    "give.nobody": "Niemand hier hat den Nutzernamen {name}.",
     "give.failed": "Die Kopie wurde nicht übergeben: {error}",
     "give.noCreature":
       "Diese Kopie kam ohne ihre Kreatur: Was die Seite an sie sendet, kommt nirgends an.",

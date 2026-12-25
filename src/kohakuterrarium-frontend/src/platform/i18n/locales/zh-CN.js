@@ -1297,7 +1297,7 @@ export default {
     `${n} 只生物会与 ${name} 断开，历史仍保留在会话文件中。`,
   "graph.confirm.stopSession": ({ name }) => `停止会话 ${name}？`,
   "graph.confirm.stopSessionBody": ({ n }) =>
-    `还有生物正在工作。全部 ${n} 只生物都会停止，之后可以恢复。`,
+    `还有生物正在工作。全部 ${n} 只生物都会停止，之后可以继续。`,
   "graph.action.remove": "移除",
   "graph.action.stopSession": "停止会话",
   "graph.action.cancel": "取消",

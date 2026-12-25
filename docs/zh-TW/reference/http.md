@@ -1099,7 +1099,7 @@ KT 幾天後刪除[自己的日誌](configuration.md#記錄檔-logsjson)：`{"ke
 
 #### `GET /api/settings/ui-prefs`
 
-`{"values": {...}}`。`kt.everywhere` 記錄 Gems 或外部代理為使用者的每個瀏覽器設定了哪些值：鍵，以及設定的時間（毫秒）。
+`{"values": {...}}`。`kt.everywhere` 記錄 Gems 或外面的 agent 為使用者的每個瀏覽器設定了哪些值：鍵，以及設定的時間（毫秒）。
 
 #### `POST /api/settings/ui-prefs`
 
@@ -1282,7 +1282,7 @@ Response：`{"status": "removed", "name"}`。
 
 ### `WS /ws/page`
 
-打開著的頁面告訴該帳號的管理者（Gems、外部代理）使用者在哪裡，並顯示它們用 `kt_point` 指出的地方。不含使用者輸入的內容。
+打開著的頁面告訴該帳號的管理者（Gems、外面的 agent）使用者在哪裡，並顯示它們用 `kt_point` 指出的地方。不含使用者輸入的內容。
 
 - 送入：其中一項改變時 `{type: "here", place, layout, language, visible}`；
   `{type: "answer", ask, controls}` 或 `{type: "answer", ask, shown}`；使用者每走一步

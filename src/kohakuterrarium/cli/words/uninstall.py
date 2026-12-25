@@ -149,8 +149,8 @@ WORDS: dict[str, tuple[str, ...]] = {
         "der zweite Windows-Desktop",
     ),
     "{what}, desktops of creatures in it: {count}": (
-        "{what}，裡面有 {count} 個生物的桌面",
-        "{what}，里面有 {count} 个生物的桌面",
+        "{what}，裡面有 {count} 隻生物的桌面",
+        "{what}，里面有 {count} 只生物的桌面",
         "{what}（クリーチャーのデスクトップ {count} 個を含む）",
         "{what}(크리처의 데스크톱 {count}개 포함)",
         "{what}, Desktops von Kreaturen darin: {count}",

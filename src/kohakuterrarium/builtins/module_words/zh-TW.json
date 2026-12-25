@@ -72,7 +72,7 @@
   "settings.moduleInfo.plugin.sandbox.gap.mcp.doc": "它們讀了什麼、連到哪些主機，以及工具參數裡的路徑。已經在跑的伺服器沿用啟動時的規則。",
   "settings.moduleInfo.plugin.sandbox.gap.computer.label": "螢幕",
   "settings.moduleInfo.plugin.sandbox.gap.computer.doc": "在程式裡點擊和按鍵做了什麼，以及只允許部分主機時，程式實際連到哪裡。",
-  "settings.moduleInfo.plugin.sandbox.gap.harness.label": "外部代理的指令",
+  "settings.moduleInfo.plugin.sandbox.gap.harness.label": "外面的 agent 的指令",
   "settings.moduleInfo.plugin.sandbox.gap.harness.doc": "由它自己的程式執行：執行前會檢查，但寫到哪裡沒有系統層的限制。",
   "settings.moduleInfo.plugin.sandbox.gap.provider.label": "模型供應商的工具",
   "settings.moduleInfo.plugin.sandbox.gap.provider.doc": "它們在供應商的電腦上執行。",

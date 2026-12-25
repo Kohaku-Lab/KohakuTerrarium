@@ -4,7 +4,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "There is no source.": (
         "還沒有來源。",
         "还没有来源。",
-        "提供元がありません。",
+        "配布元がありません。",
         "출처가 없습니다.",
         "Es gibt keine Quelle.",
     ),
@@ -18,7 +18,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "Sources now: {count}": (
         "目前的來源：{count}",
         "目前的来源：{count}",
-        "今の提供元：{count}",
+        "今の配布元：{count}",
         "지금 출처: {count}",
         "Quellen jetzt: {count}",
     ),
@@ -32,14 +32,14 @@ WORDS: dict[str, tuple[str, ...]] = {
     "There is no source {name}. All of them: {command}": (
         "沒有來源 {name}。全部列出來：{command}",
         "没有来源 {name}。全部列出来：{command}",
-        "提供元 {name} はありません。一覧：{command}",
+        "配布元 {name} はありません。一覧：{command}",
         "출처 {name}이(가) 없습니다. 전체 목록: {command}",
         "Eine Quelle {name} gibt es nicht. Alle: {command}",
     ),
     "Only the source that KT comes with is left: TerrariumMarket.": (
         "只剩 KT 內建的來源：TerrariumMarket。",
         "只剩 KT 自带的来源：TerrariumMarket。",
-        "KT に最初からある提供元 TerrariumMarket だけに戻しました。",
+        "KT に最初からある配布元 TerrariumMarket だけに戻しました。",
         "KT에 기본으로 있는 출처 TerrariumMarket만 남았습니다.",
         "Nur die Quelle, mit der KT kommt, ist noch da: TerrariumMarket.",
     ),
@@ -67,7 +67,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "source": (
         "來源",
         "来源",
-        "提供元",
+        "配布元",
         "출처",
         "Quelle",
     ),
@@ -149,8 +149,8 @@ WORDS: dict[str, tuple[str, ...]] = {
         "KT ist ab dem nächsten Start wieder bei {version}.",
     ),
     "Would install {version}. Now: {current}, from {feed}, channel {channel}. Nothing was changed.": (
-        "會安裝 {version}。目前：{current}，來自 {feed}，頻道 {channel}。什麼都沒有改。",
-        "会安装 {version}。目前：{current}，来自 {feed}，频道 {channel}。什么都没有改。",
+        "會安裝 {version}。目前：{current}，來自 {feed}，更新管道 {channel}。什麼都沒有改。",
+        "会安装 {version}。目前：{current}，来自 {feed}，更新渠道 {channel}。什么都没有改。",
         "{version} を入れます。今：{current}（{feed}、チャンネル {channel}）。何も変更していません。",
         "{version}을(를) 설치하게 됩니다. 지금: {current}, {feed}, 채널 {channel}. 아무것도 바꾸지 않았습니다.",
         "Würde {version} installieren. Jetzt: {current}, aus {feed}, Kanal {channel}. Nichts wurde geändert.",
@@ -219,8 +219,8 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Oder mach deine eigene in {path}",
     ),
     "Choose a creature or a team": (
-        "選一個生物或團隊",
-        "选一个生物或团队",
+        "選一隻生物或一個團隊",
+        "选一只生物或一个团队",
         "クリーチャーかチームを選ぶ",
         "크리처나 팀 고르기",
         "Wähle eine Kreatur oder ein Team",
@@ -276,7 +276,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "type": (
         "打字",
-        "打字",
+        "输入",
         "入力",
         "입력",
         "tippen",
@@ -507,7 +507,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "not known": (
         "不明",
-        "不明",
+        "未知",
         "不明",
         "알 수 없음",
         "unbekannt",

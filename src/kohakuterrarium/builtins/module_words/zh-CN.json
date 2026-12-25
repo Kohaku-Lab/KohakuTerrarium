@@ -72,7 +72,7 @@
   "settings.moduleInfo.plugin.sandbox.gap.mcp.doc": "它们读了什么、连到哪些主机，以及工具参数里的路径。已经在运行的服务器沿用启动时的规则。",
   "settings.moduleInfo.plugin.sandbox.gap.computer.label": "屏幕",
   "settings.moduleInfo.plugin.sandbox.gap.computer.doc": "在程序里点击和按键做了什么，以及只允许部分主机时，程序实际连到哪里。",
-  "settings.moduleInfo.plugin.sandbox.gap.harness.label": "外部代理的命令",
+  "settings.moduleInfo.plugin.sandbox.gap.harness.label": "外面的 Agent 的命令",
   "settings.moduleInfo.plugin.sandbox.gap.harness.doc": "由它自己的程序运行：运行前会检查，但写到哪里没有系统层的限制。",
   "settings.moduleInfo.plugin.sandbox.gap.provider.label": "模型供应商的工具",
   "settings.moduleInfo.plugin.sandbox.gap.provider.doc": "它们在供应商的电脑上运行。",

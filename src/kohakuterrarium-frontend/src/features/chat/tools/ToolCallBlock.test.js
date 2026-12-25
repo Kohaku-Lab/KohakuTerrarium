@@ -532,8 +532,8 @@ describe("ToolCallBlock — sub-agent transcript renderer (UXI-05)", () => {
 
   it("expands a tool-call accordion to reveal the raw result (not markdown)", async () => {
     const { wrapper, getConv } = await openTranscript()
-    const grepHeader = wrapper.findAll('[role="button"]').find((el) => el.text().includes("grep"))
-    expect(grepHeader).toBeTruthy()
+    const grepHeader = wrapper.find('button[aria-expanded][aria-label*="grep"]')
+    expect(grepHeader.exists()).toBe(true)
     await grepHeader.trigger("click")
     await flushPromises()
 
