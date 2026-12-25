@@ -46,6 +46,7 @@ from kohakuterrarium.utils.logging import (
 )
 from kohakuterrarium.utils.process.startup_trace import mark as mark_startup
 from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.network.host_api import PORTS_TRIED
 from kohakuterrarium.utils.network.host_api import announce as announce_host_api
 from kohakuterrarium.utils.network.host_api import ports as host_api_ports
 from kohakuterrarium.utils.network.host_api import withdraw as withdraw_host_api
@@ -81,7 +82,7 @@ WEB_DIST_DIR = Path(__file__).resolve().parent.parent / "web_dist"
 
 
 def find_free_port(
-    start: int = 8001, host: str = "127.0.0.1", max_tries: int = 50
+    start: int = 8001, host: str = "127.0.0.1", max_tries: int = PORTS_TRIED
 ) -> int:
     """Probe sequential TCP ports and return the first bindable candidate.
 
@@ -139,7 +140,7 @@ def start_uvicorn_with_port_fallback(
     *,
     requested_port: int = 8001,
     host: str = "127.0.0.1",
-    max_tries: int = 50,
+    max_tries: int = PORTS_TRIED,
     log_level: str = "warning",
     startup_timeout: float = 10.0,
     requests_seconds: int = REQUESTS_SECONDS,

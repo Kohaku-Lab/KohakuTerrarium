@@ -65,6 +65,17 @@ tags:
 
 import hygiene lint 会根据 stdlib、必要依赖、可选依赖、平台限定模块与 `scripts/dep_graph_allowlist.json` 来分类函数内导入。每个 allowlist 条目都要写明 reason。
 
+### 别人的模块
+
+源代码里导入、用 `deferred` 延后或用 `import_module` 载入的每个第三方模块，在
+`pip install kohakuterrarium` 之后都必须存在，否则 KT 必须知道它可能不在。由 `pyproject.toml` 决定：
+
+- **一定在**：列在 `dependencies`，适用于所有系统，Android 应用也保留。
+- **可能不在**：在某个 extra 里、`dependencies` 中只给部分系统、被 `packaging/android/postcreate.py`
+  去掉，或来自别处（脚本里的 `FROM_ELSEWHERE` 写明来源）。它要在 `try`/`except ImportError`
+  或函数里导入。任何模块的顶层导入都不能一路走到它，只有 `PARTS_FOR` 里的部分例外，例如 `terminal/ktui`。
+- **不允许**：哪里都没列，或只在 `dev` 里；使用者没有 `dev`。
+
 ### 命令
 
 ```bash

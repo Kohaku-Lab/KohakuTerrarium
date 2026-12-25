@@ -29,6 +29,7 @@ tasks and blocking calls.
 | `former/` | Where a module or name of an older KohakuTerrarium is now: the one table `places.json`, asked only for a part that is not found; what is there works under its former path, with one line in the log, and a message about what is gone names what took its place |
 | `file/ignore.py` | Per-search directory-scoped `.gitignore` rules, ancestor inheritance and excluded-parent caching |
 | `file/walk.py` | Bounded file/directory iteration and glob filtering for built-in search tools |
+| `file/text/toml.py` | `tomllib`, also on Python 3.10, which has none of its own |
 | `tool_names.py` | `RENAMED_TOOLS`, `IMPLIED_ARGUMENTS`, `current_tool_name(s)`, `whole_tool_names`: former names of renamed and merged tools |
 | `steps/words.py`, `steps/conditions.py` | The words of `browser_act` and `computer_do` in one table, each read by the other, and conditions read as they are meant |
 | `gitview/` | What changed in a working tree since its last commit, read without running anything the repository names (see `gitview/README.md`) |

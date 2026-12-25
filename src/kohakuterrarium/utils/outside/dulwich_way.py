@@ -7,6 +7,10 @@ from urllib.parse import unquote, urlsplit, urlunsplit
 from kohakuterrarium.launcher.outside.proxies import SOMEWHERE, proxy_for
 from kohakuterrarium.launcher.outside.trust import trusted
 from kohakuterrarium.launcher.outside.waiting import CONNECT_S
+from kohakuterrarium.utils.deferred import deferred, deferred_module
+
+urllib3 = deferred_module("urllib3")
+socks_manager = deferred("urllib3.contrib.socks:SOCKSProxyManager")
 
 _SILENCE_S = 60.0
 
@@ -29,8 +33,6 @@ def _manager(
 
 
 def _pool(proxy: str, *_of_dulwich: Any, headers: Any = None, **given: Any) -> Any:
-    import urllib3  # noqa: PLC0415 - comes with dulwich
-
     given.pop("proxy_headers", None)
     given.setdefault("timeout", urllib3.Timeout(connect=CONNECT_S, read=_SILENCE_S))
     given["retries"] = urllib3.Retry(1, connect=0)
@@ -39,9 +41,7 @@ def _pool(proxy: str, *_of_dulwich: Any, headers: Any = None, **given: Any) -> A
     if not proxy:
         return urllib3.PoolManager(headers=headers, **given)
     if proxy.startswith("socks"):
-        from urllib3.contrib import socks  # noqa: PLC0415 - comes with dulwich
-
-        return socks.SOCKSProxyManager(proxy, headers=headers, **given)
+        return socks_manager(proxy, headers=headers, **given)
     parts = urlsplit(proxy)
     if parts.username:
         login = f"{unquote(parts.username)}:{unquote(parts.password or '')}"

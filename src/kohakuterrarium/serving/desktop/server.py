@@ -27,6 +27,7 @@ from kohakuterrarium.utils.logging import (
     get_logger,
     set_level,
 )
+from kohakuterrarium.utils.network.host_api import PORTS_TRIED
 from kohakuterrarium.utils.process.limits import lift_process_limits
 from kohakuterrarium.utils.process.name import APP, set_process_name
 from kohakuterrarium.utils.process.startup_trace import mark as mark_startup
@@ -124,7 +125,7 @@ def start_desktop_server(port: int, log_level: str, *, source: bool = False):
         requested_port=port,
         host="127.0.0.1",
         log_level="warning",
-        max_tries=1 if source else 50,
+        max_tries=1 if source else PORTS_TRIED,
     )
 
 

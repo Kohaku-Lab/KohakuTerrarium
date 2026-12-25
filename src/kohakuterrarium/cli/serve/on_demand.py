@@ -79,8 +79,10 @@ def ensure_server(idle_exit: float = ON_DEMAND_IDLE_EXIT) -> dict:
         recorded = _is_recorded(
             pid, host=args.host, port=args.port, dev=False, log_level="INFO"
         )
-        if not recorded and (url := address_without_record(pid)):
-            return {**_running({"url": url}), "started": True}
+        if not recorded:
+            url = address_without_record(pid, args.host, args.port)
+            if url:
+                return {**_running({"url": url}), "started": True}
         # marked as started on demand (``kt serve start`` / ``status`` say it stops itself)
         _save_state({**_load_state(), "idle_exit": idle_exit})
         status = _wait_until_bound(pid, timeout=60.0)

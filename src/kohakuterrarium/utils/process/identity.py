@@ -9,6 +9,7 @@ import ctypes
 import os
 import subprocess
 import sys
+import time
 from ctypes import wintypes
 from datetime import datetime, timezone
 from enum import Enum
@@ -140,13 +141,14 @@ def _look_linux(pid: int) -> _Process | None:
         return _Process() if _is_taken(pid) else None
     if state in (b"Z", b"X"):
         return None
+    # Android does not let an app read when the system started, but tells how long ago.
+    booted = time.time() - time.clock_gettime(time.CLOCK_BOOTTIME)
+    created = booted + ticks / os.sysconf("SC_CLK_TCK")
     try:
         boot = Path("/proc/sys/kernel/random/boot_id").read_text("utf-8").strip()
-        lines = Path("/proc/stat").read_text("utf-8").splitlines()
-        booted = next(int(line.split()[1]) for line in lines if line[:6] == "btime ")
-    except (OSError, StopIteration, ValueError):
-        return _Process()
-    return _Process(f"linux:{boot}:{ticks}", booted + ticks / os.sysconf("SC_CLK_TCK"))
+    except (OSError, ValueError):
+        return _Process(created=created)
+    return _Process(f"linux:{boot}:{ticks}", created)
 
 
 def _look_ps(pid: int) -> _Process | None:
