@@ -232,10 +232,21 @@ def without_orders(said: str) -> str:
 def in_full(spec: dict[str, Any], say: Callable[..., str] = _plain) -> str:
     """The question with its numbered options, for a place that has no buttons."""
     lines = [as_text(spec, say)]
-    for option in spec.get("options") or ():
-        note = option.get("description")
-        lines.append(f"{option['id']}. {option['label']}{f' - {note}' if note else ''}")
+    lines += map(_option_line, spec.get("options") or ())
     return "\n".join(lines)
+
+
+def in_short(spec: dict[str, Any]) -> str:
+    """The question as a message tells of it; what it shows and runs is on the card."""
+    parts = [f"{spec['title']}\n\n{spec.get('text') or ''}".strip()]
+    if options := spec.get("options"):
+        parts.append("\n".join(map(_option_line, options)))
+    return "\n\n".join(parts)
+
+
+def _option_line(option: dict[str, Any]) -> str:
+    note = option.get("description")
+    return f"{option['id']}. {option['label']}{f' - {note}' if note else ''}"
 
 
 def as_card(event: OutputEvent, say: Callable[..., str] = _plain) -> OutputEvent | None:

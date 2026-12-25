@@ -164,7 +164,7 @@ WORDS = {
         "läuft noch: {names}",
     ),
     "exit {code}": (
-        "結束代碼 {code}",
+        "結束碼 {code}",
         "退出码 {code}",
         "終了コード {code}",
         "종료 코드 {code}",
@@ -285,8 +285,8 @@ WORDS = {
         "keine älteren Nachrichten als diese",
     ),
     "resumed session": (
-        "恢復的工作階段",
-        "恢复的会话",
+        "繼續的工作階段",
+        "继续的会话",
         "再開したセッション",
         "이어서 연 세션",
         "fortgesetzte Sitzung",
@@ -843,6 +843,13 @@ WORDS = {
         "{machine} は未接続",
         "{machine} 연결 끊김",
         "{machine} ist nicht verbunden",
+    ),
+    "open in another KT": (
+        "在另一個 KT 中開啟",
+        "在另一个 KT 中打开",
+        "別の KT で開いています",
+        "다른 KT에서 열려 있음",
+        "in einem anderen KT offen",
     ),
     "comes back on {machine}": (
         "正在 {machine} 上恢復",
@@ -1510,6 +1517,13 @@ WORDS = {
     ),
     "  working…": ("  處理中…", "  处理中…", "  処理中…", "  처리 중…", "  in Arbeit…"),
     # why a compaction did not happen
+    "while you were away, before the model's cache of it ran out": (
+        "趁你不在、模型的快取還沒過期時",
+        "趁你不在、模型的缓存还没过期时",
+        "席を外している間に、モデルのキャッシュが切れる前に",
+        "자리를 비운 동안, 모델 캐시가 만료되기 전에",
+        "während du weg warst, bevor der Cache des Modells ablief",
+    ),
     "nothing to summarize yet": (
         "還沒有可以摘要的內容",
         "还没有可以摘要的内容",
@@ -1621,14 +1635,14 @@ WORDS = {
         "{names} 加入了",
         "{names} が参加しました",
         "{names} 참여함",
-        "{names} ist dabei",
+        "Dazugekommen: {names}",
     ),
     "{names} left": (
         "{names} 離開了",
         "{names} 离开了",
         "{names} が退出しました",
         "{names} 나감",
-        "{names} ist nicht mehr dabei",
+        "Gegangen: {names}",
     ),
     "decision": (
         "決定",
@@ -1690,7 +1704,7 @@ WORDS = {
         "停止 {name}",
         "停止 {name}",
         "{name} を停止",
-        "{name} 멈추기",
-        "{name} stoppen",
+        "{name} 중지",
+        "{name} anhalten",
     ),
 }

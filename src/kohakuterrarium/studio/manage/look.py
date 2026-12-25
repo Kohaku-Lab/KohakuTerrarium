@@ -12,7 +12,12 @@ from kohakuterrarium.errors import ConflictError, KTError, NotFoundError
 from kohakuterrarium.session.repair.damage import damage_told
 from kohakuterrarium.session.repair.words import ROWS
 from kohakuterrarium.session.resume.target import current_file
-from kohakuterrarium.session.run_state import STOP_AWAY, STOP_CRASH, STOP_SHUTDOWN
+from kohakuterrarium.session.run_state import (
+    STOP_AWAY,
+    STOP_CRASH,
+    STOP_ELSEWHERE,
+    STOP_SHUTDOWN,
+)
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.manage import letters
@@ -62,6 +67,7 @@ _ENDED = {
     STOP_CRASH: "KT ended without notice while it ran",
     STOP_SHUTDOWN: "it ran until KT was closed",
     STOP_AWAY: "it ran on another machine, which is away",
+    STOP_ELSEWHERE: "another KT on this computer has it open and runs it",
 }
 
 

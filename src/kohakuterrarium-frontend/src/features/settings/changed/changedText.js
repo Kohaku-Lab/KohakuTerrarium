@@ -26,6 +26,7 @@ export const LABELS = {
   "notifications.window": "settings.prefs.desktopAttention",
   "models.default": "settings.changed.defaultModel",
   "compaction-model.model": "compactModel.title",
+  "compaction-model.when_idle": "compactIdle.title",
   "session-summary.source": "settings.sessionSummary.source",
   "session-summary.every_n_turns": "settings.sessionSummary.every",
   "session-summary.model": "settings.sessionSummary.model",

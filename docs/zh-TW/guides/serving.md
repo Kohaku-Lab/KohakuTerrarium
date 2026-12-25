@@ -48,6 +48,8 @@ kt web --log-level DEBUG
 ```
 
 - 預設只有這台電腦能用（`127.0.0.1`），連接埠是 `8001`，被佔用時用下一個空著的。
+- 這台電腦上已經有你的 KT 在執行時，`kt web` 會說出它在哪裡並打開它的頁面，不會再開第二個。
+  想在旁邊再開一個，用 `kt web --port 8002`；加上 `--host` 或 `--dev` 也會另開一個。沒有終端機時（例如當成服務），一定會啟動伺服器。
 - `--dev` 是開發前端時用的，不需要先建置頁面；另外執行 `npm run dev --prefix src/kohakuterrarium-frontend`，改了就會更新。[從其他裝置使用](use-from-outside.md)時看到的是上一次建置的頁面，所以開放之前先建置一次。
 - 在終端機裡會說出網頁在哪裡、誰連得到、日誌在哪裡；加上 `--log-level` 則改為直接顯示日誌。
 - 按 Ctrl+C 結束，結束前會先儲存工作階段。
@@ -138,6 +140,7 @@ Event loop is not responding [loop_stack=... > my_tools/scan.py:31:_execute, sta
 ```
 
 - `loop_stack`：卡在哪裡，最後一項是正在執行的程式碼。
+- `held_by`：正在執行的是套件的哪個工具、外掛、觸發器、輸入或輸出；都不是時寫 `unknown`。
 - `busy_threads`：其他正在執行的執行緒，它們很忙時會拖慢迴圈。
 - `gc_pause_ms`：這段時間裡最長的一次垃圾回收。
 - `stalls_not_logged`：上一筆之後還有幾次停頓沒有寫下來。
@@ -146,7 +149,9 @@ Event loop is not responding [loop_stack=... > my_tools/scan.py:31:_execute, sta
 
 裡面只有檔名、行號、函式名稱、執行緒名稱和時間，沒有訊息、參數或金鑰。回報伺服器卡住的問題時，請附上這些紀錄。
 
-`KT_LOOP_STALL_MS` 設定超過多久才算（`0` 是關閉），`KT_LOOP_STALL_LOG_SECONDS` 設定兩筆之間至少隔多久。這項檢查大約用掉一個 CPU 核心的 0.2%。
+套件的程式碼一直不把迴圈交回來時，KT 會結束它，讓其他工作階段繼續：一直在執行的，60 秒後；停在同一個呼叫裡的（例如 `time.sleep`），10 分鐘後。那次呼叫會失敗，錯誤裡寫著是哪一行；生物會繼續工作。永遠不返回的系統呼叫無法結束，只能在這裡指出來。`KT_LOOP_END_SECONDS` 設定那 60 秒（等待中的呼叫是它的十倍），`0` 則什麼都不結束。`kt run` 與 `kt resume` 也一樣。
+
+`KT_LOOP_STALL_MS` 設定超過多久才算（`0` 是關閉），`KT_LOOP_STALL_LOG_SECONDS` 設定兩筆之間至少隔多久。這項檢查大約用掉一個 CPU 核心的 0.1%。
 
 ## 讓生物在自己的程序裡執行
 

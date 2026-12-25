@@ -8,7 +8,10 @@
       </ul>
       <p v-if="running" class="m-0 break-words" data-test="delete-running">{{ t("sessionDelete.several.running", { n: running }) }}</p>
     </template>
-    <p v-else class="m-0 break-words">{{ t("sessions.deleteConfirm", { name: sessions[0].label }) }}</p>
+    <template v-else>
+      <p class="m-0 break-words">{{ t("sessions.deleteConfirm", { name: sessions[0].label }) }}</p>
+      <p v-if="running" class="m-0 break-words" data-test="delete-running">{{ t("sessionDelete.running") }}</p>
+    </template>
     <p v-if="unsaved" class="m-0 break-words" data-test="delete-unsaved">{{ t("sessionDelete.unsaved", { titles: unsaved }) }}</p>
     <template v-if="about">
       <p v-if="about.shown_elsewhere && (many || about.files)" class="m-0 kt-text-caption text-secondary" data-test="delete-files-shared">{{ say("shared") }}</p>

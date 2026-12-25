@@ -25,6 +25,7 @@ from kohakuterrarium.core.agent.shutdown import (
     spawn_stage,
 )
 from kohakuterrarium.core.agent.turn.input import stop_input
+from kohakuterrarium.core.agent.turn.waiting import is_from_teammate
 from kohakuterrarium.core.jobs.ending import Ending
 from kohakuterrarium.core.jobs.job import AGENT_STOPPED, JobState, running_jobs
 from kohakuterrarium.utils.logging import get_logger
@@ -89,6 +90,20 @@ class AgentLifecycleMixin:
         if not self.interrupt(send_now=send_now, by_user=by_user):
             return
         await wait_for_turn_completion(self, completion, timeout=timeout)
+
+    async def stop_answering_teammates(self, *, only_that: bool = False) -> bool:
+        """Stop the turn, and have what teammates sent wait for the next one.
+
+        A message of the user, a timer or a job opens that. ``only_that``: a turn that
+        answers somebody else goes on. False when nothing was stopped.
+        """
+        self._event_inbox.set_aside(is_from_teammate)
+        run = getattr(self, "_active_event_run", None) or []
+        others = any(not is_from_teammate(env.event) for env in run)
+        if not run or (only_that and others):
+            return False
+        await self.interrupt_and_wait()
+        return True
 
     @property
     def paused(self) -> bool:
@@ -333,8 +348,9 @@ class AgentLifecycleMixin:
 
         self._running = False
         self._shutdown_event.set()
-        if (idle_watch := getattr(self, "_idle_watch", None)) is not None:
-            idle_watch.cancel()
+        for name in ("_idle_watch", "_idle_compacting"):
+            if (watch := getattr(self, name, None)) is not None:
+                watch.cancel()
 
         # Wake the single event consumer so it observes ``_running`` False
         # and exits instead of parking forever on the inbox / resume gate.

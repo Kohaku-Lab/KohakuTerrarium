@@ -57,9 +57,9 @@ export default {
       "子代理 {agent} 沒有聽到或看到 {names}：它所在的電腦上沒有能開啟它的元件。",
   },
   "zh-CN": {
-    "converter.title": "声音与视频",
+    "converter.title": "声音和视频",
     "converter.hint":
-      "打开你给生物的各种声音与视频、剪短太长的，并从视频截取图片。模型能直接接收的（例如 WAV 和 MP3）不需要它。",
+      "打开你给生物的各种声音和视频、剪短太长的，并从视频截取图片。模型能直接接收的（例如 WAV 和 MP3）不需要它。",
     "converter.row": "所有格式",
     "converter.uses.fetched": "已经准备好了。",
     "converter.uses.installed": "使用这个安装里的 PyAV。",

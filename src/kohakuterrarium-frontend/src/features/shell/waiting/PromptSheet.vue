@@ -3,7 +3,7 @@
     <template #title>
       <h2 class="flex-1 min-w-0 py-2 kt-text-emphasis leading-[1.3125rem] text-warm-800 dark:text-warm-100 font-normal"><PromptTitle :item="item" wrap /></h2>
     </template>
-    <div v-if="!approval" class="p-4"><UIEventBlock v-if="item.message" :message="item.message" @reply="({ actionId, values }) => $emit('answer', actionId, values)" /></div>
+    <div v-if="!approval" class="p-4"><UIEventBlock v-if="item.message" :message="item.message" :away-at="item.awayAt" @reply="({ actionId, values }) => $emit('answer', actionId, values)" /></div>
     <template v-else>
       <p class="kt-v2-line m-0 px-4 py-2.5 border-b kt-text-caption leading-5 text-warm-600 dark:text-warm-400 break-words" data-test="prompt-where">
         <template v-if="session">{{ session }}<br /></template>
@@ -18,6 +18,7 @@
       <button v-if="approval.never" type="button" class="kt-v2-line shrink-0 min-h-[46px] px-4 border-x-0 border-b-0 border-t kt-text-body text-iolite dark:text-iolite-light" data-test="prompt-never" @click="guard(() => $emit('answer', approval.never))">{{ t("touch.ask.never") }}</button>
     </template>
     <template v-if="approval" #footer>
+      <p v-if="item.awayAt" class="m-0 mb-2 kt-text-caption text-warm-600 dark:text-warm-400" data-test="prompt-sheet-later">{{ t("interaction.getsLater", { machine: item.awayAt }) }}</p>
       <div class="flex gap-2.5">
         <button type="button" :class="[BUTTON, 'flex-1 border border-coral/50 text-coral-shadow dark:text-coral-light']" data-test="prompt-sheet-deny" @click="guard(() => $emit('answer', approval.deny))">{{ t("touch.ask.deny") }}</button>
         <button type="button" :class="[BUTTON, 'flex-[1.7] bg-iolite text-white active:bg-iolite-shadow']" data-test="prompt-sheet-allow" @click="guard(() => $emit('answer', approval.allow))">{{ t("touch.ask.allow") }}</button>

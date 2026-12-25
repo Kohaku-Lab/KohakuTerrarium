@@ -83,6 +83,7 @@ same failure historically raised (`FileNotFoundError` / `ValueError` /
 - Turn execution:
   - `TurnError(KTError)`: a turn failed (provider error, unrecoverable tool crash).
   - `TurnTimeoutError(TurnError, TimeoutError)`: turn exceeded its `timeout=` budget and was cancelled.
+  - `HeldUpError(KTError, RuntimeError)`: code of a package ran without an `await` until KT [ended it](../guides/serving.md#when-the-server-stops-responding); `seconds`, and `place`, the line it was at.
   - `FlowStoppedError(TurnError)`: a person stopped a creature that was a step of a [pipeline](#compose), and with it the pipeline.
   - `NotDoneError(TurnError)`: `.until()` used up its rounds; `last` is the last output.
   - `AgentNotRunningError(KTError, RuntimeError)`: operation needed a started agent.
@@ -450,7 +451,8 @@ listener receives every send):
 - `await engine.connect(sender, receiver, *, channel=None) -> ConnectionResult`:
   cross-graph connect auto-merges (environments union, session stores merge).
 - `await engine.disconnect(sender, receiver, *, channel=None) -> DisconnectionResult`:
-  may auto-split (each side gets its own store copy).
+  the receiver stops listening; the sender leaves the channel when nobody else
+  listens to it. May auto-split (each side gets its own store copy).
 - `engine.environment(graph) -> Environment`: public handle for a
   graph's live environment (raises `KeyError` on unknown graph).
 - `engine.channel(graph, name)`: live broadcast-channel handle (or

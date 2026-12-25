@@ -833,14 +833,18 @@ class Terrarium:
         )
 
     async def rename_channel(
-        self, graph: GraphRef, old: str, new: str, *, across: bool = False
+        self, graph: GraphRef, old: str, new: str, *, team: Collection[str] = ()
     ) -> str:
         """Rename a local channel while retaining its live delivery queues.
 
-        ``across`` says that its other machines rename it too.
+        ``team`` are the graphs, on any machine, that rename it too; without them a
+        channel shared with other machines is refused.
         """
         gid = self._resolve_graph_id(graph)
-        name = rename_live_channel(self, gid, old, new, across=across)
+        name = rename_live_channel(self, gid, old, new, shared=bool(team))
+        broadcast = getattr(self, "_broadcast_adapter", None)
+        if team and broadcast is not None:
+            broadcast.rename({gid, *team}, old, name)
         await _checkpoint.checkpoint(self, gid)
         return name
 
@@ -922,15 +926,17 @@ class Terrarium:
         receiver: CreatureRef,
         *,
         channel: str | None = None,
+        heard_elsewhere: Collection[str] = (),
     ) -> "DisconnectionResult":
         """Drop a sender → receiver link.  May split a graph.
 
         When ``channel`` is None, every sender→receiver edge is
-        unwired.  Body lives in
+        unwired.  Others who listen go on hearing the sender; those on
+        other machines listen to ``heard_elsewhere``.  Body lives in
         ``terrarium.channel_lifecycle.disconnect_creatures``.
         """
         result = await _lifecycle.disconnect_creatures(
-            self, sender, receiver, channel=channel
+            self, sender, receiver, channel=channel, heard_elsewhere=heard_elsewhere
         )
         graph_ids = (
             graph.graph_id

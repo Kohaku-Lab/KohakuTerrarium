@@ -44,6 +44,7 @@
                 </td>
               </tr>
               <LoginNoteRow :state="logins[site.nodeId]" :data-test="`login-note-${site.nodeId}`" />
+              <NoteRow v-if="clock(site.nodeId)" :data-test="`clock-note-${site.nodeId}`">{{ clock(site.nodeId) }}</NoteRow>
             </template>
             <template v-for="machine in absent" :key="`away:${machine.nodeId}`">
               <tr :class="line(machine.nodeId)" :data-test="`site-away-${machine.nodeId}`">
@@ -79,6 +80,7 @@ import { ElMessage, ElMessageBox } from "element-plus"
 import KButton from "@/design/ActionButton.vue"
 import SiteChip from "@/features/cluster/SiteChip.vue"
 import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
+import { clockNote } from "@/features/cluster/clockNote"
 import { machineStatus } from "@/features/cluster/machineStatus"
 import AddMachine from "@/features/settings/lab/joining/AddMachine.vue"
 import { useJoiningStore } from "@/features/settings/lab/joining/joining"
@@ -87,6 +89,7 @@ import LoginNoteRow from "@/features/settings/lab/LoginNoteRow.vue"
 import LoginSwitch from "@/features/settings/lab/LoginSwitch.vue"
 import MachineCards from "@/features/settings/lab/machines/MachineCards.vue"
 import MachineMenu from "@/features/settings/lab/machines/MachineMenu.vue"
+import NoteRow from "@/features/settings/lab/machines/NoteRow.vue"
 import { cannotStartAtLogin } from "@/features/settings/lab/startAtLogin"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useDensity } from "@/platform/device/useDensity"
@@ -99,7 +102,7 @@ import { useI18n } from "@/platform/i18n/i18n"
 const cluster = useClusterStore()
 const joining = useJoiningStore()
 const auth = useAuthStore()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const { isCompact } = useDensity()
 const { awayShort } = useMachineTexts()
 const refreshing = ref(false)
@@ -118,7 +121,8 @@ const absent = computed(() => {
 const hasMachines = computed(() => cluster.workerSites.length > 0 || absent.value.length > 0)
 
 /** The line under a machine; one with a note has it under the note. */
-const line = (nodeId) => (cannotStartAtLogin(logins.value[nodeId]) ? "" : "border-b border-warm-100 dark:border-warm-800")
+const clock = (nodeId) => clockNote(cluster.clocks[nodeId], t, locale.value)
+const line = (nodeId) => (cannotStartAtLogin(logins.value[nodeId]) || clock(nodeId) ? "" : "border-b border-warm-100 dark:border-warm-800")
 
 async function readBlocked() {
   try {

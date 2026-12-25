@@ -21,8 +21,8 @@ LOOKS_EVERY = 1.0
 
 @node_op("node.metrics")
 async def metrics(service: Any) -> dict[str, Any]:
-    """The counters and times of this process since it started."""
-    return get_aggregator().snapshot()
+    """The numbers of this process, for ``added_up`` with those of others."""
+    return get_aggregator().told()
 
 
 @node_op("node.apply_drive_settings")

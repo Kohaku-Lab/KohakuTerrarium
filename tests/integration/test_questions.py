@@ -335,7 +335,7 @@ async def test_only_a_pressed_yes_lets_the_listed_calls_run_once(tmp_path):
     # The creature is told to do what the yes comes with before the calls.
     left_out = {"place": "b.txt", "text": "leave this out"}
     assert talk.press(second.id, "yes", remarks=[left_out]) == "accepted"
-    await talk.hears("Do that first; then the calls you listed run without asking")
+    await talk.hears("Do that first; then make the calls you listed")
     assert "- b.txt: leave this out" in talk.heard()
     # The same call again, and another one, are asked about as always.
     for path in (here, elsewhere):
@@ -405,13 +405,21 @@ async def test_work_on_a_branch_goes_in_after_one_yes(tmp_path):
         # A yes that brings nothing in, and a choice of one, come back to the creature.
         _ask(**look, yes="It is in main."),
         _ask(title="Take the lamp?", options=["Yes"]),
+        # A yes and a no written as options, which have no Yes.
+        _ask(**look, options=["Merge", "Leave it"], then=into),
         # A call that would be shown as something else than what it says.
         _ask(**look, then=[{"tool": "bash", "args": into[1]}]),
         _ask(**look, then=[{"tool": "bsh", "args": {"command": into[1]}}]),
         _ask(**look, then=[{"tool": "bash", "args": {"command": "ls"}, "cwd": "/"}]),
-        _ask(**look, then=[into[0], {"name": "bash", "arguments": in_json}]),
+        # The id is a name of its own, and the tool stands before the command.
+        _ask(
+            **look,
+            id="lamp",
+            then=[f"bash {into[0]}", {"name": "bash", "arguments": in_json}],
+        ),
         "Handed in.",
-        _bash(into[0]),
+        # A step into the folder it runs in anyway changes nothing.
+        _bash(f'cd "{tmp_path.as_posix()}" && {into[0]}'),
         _bash(into[1]),
         "It is in.",
         plugins=[{"name": "permgate", "options": {"gated_tools": ["bash"]}}],

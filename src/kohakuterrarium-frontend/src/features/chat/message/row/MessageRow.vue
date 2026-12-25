@@ -24,16 +24,16 @@
   <div v-else-if="message.role === 'bg_result'" class="py-0.5 min-w-0">
     <div class="flex items-center gap-2 min-w-0">
       <div class="flex-1 min-w-3 border-t border-iolite/20 dark:border-iolite/25 border-dashed" />
-      <span v-if="bgResultLabels.length <= 1" class="kt-text-caption text-iolite dark:text-iolite-light/80 min-w-0 break-words text-center"> <span class="i-carbon-arrow-down-left kt-text-micro mr-0.5" />{{ message.kind === "subagent" ? t("chat.bgResultSubagent", { label: message.label }) : t("chat.bgResultTool", { label: message.label }) }} </span>
-      <button v-else type="button" data-test="bg-result-toggle" :aria-expanded="!!expandedTools['bgres_' + message.id]" class="kt-text-body text-iolite dark:text-iolite-light/80 min-w-0 text-center bg-transparent border-none p-0 cursor-pointer select-none" @click="toggleTool('bgres_' + message.id)">
+      <span v-if="bgResultLabels.length <= 1" class="kt-text-caption text-iolite dark:text-iolite-light/80 min-w-0 break-words text-center"> <span class="i-carbon-arrow-down-left kt-text-micro mr-0.5" />{{ t(message.kind === "subagent" ? "chat.bgResultSubagent" : "chat.bgResultTool", { label: deliveredName(message.label) }) }} </span>
+      <button v-else type="button" data-test="bg-result-toggle" :aria-expanded="!!expandedTools.bgres" class="kt-text-body text-iolite dark:text-iolite-light/80 min-w-0 text-center bg-transparent border-none p-0 cursor-pointer select-none" @click="toggleTool('bgres')">
         <span class="i-carbon-arrow-down-left kt-text-micro mr-0.5" />{{ t("chat.bgResultMany", { count: bgResultLabels.length }) }}
         <span v-for="group in bgResultGroups.shown" :key="group.name" class="ml-1.5 whitespace-nowrap">{{ group.name }} ×{{ group.count }}</span>
         <span v-if="bgResultGroups.more" class="ml-1.5 whitespace-nowrap">+{{ bgResultGroups.more }}</span>
-        <span class="i-carbon-chevron-down kt-text-micro ml-1 transition-transform" :class="{ 'rotate-180': expandedTools['bgres_' + message.id] }" />
+        <span class="i-carbon-chevron-down kt-text-micro ml-1 transition-transform" :class="{ 'rotate-180': expandedTools.bgres }" />
       </button>
       <div class="flex-1 min-w-3 border-t border-iolite/20 dark:border-iolite/25 border-dashed" />
     </div>
-    <div v-if="bgResultLabels.length > 1 && expandedTools['bgres_' + message.id]" data-test="bg-result-list" class="mt-1 flex flex-wrap justify-center gap-x-2 gap-y-0.5 kt-text-caption font-mono text-iolite/70 dark:text-iolite-light/70">
+    <div v-if="bgResultLabels.length > 1 && expandedTools.bgres" data-test="bg-result-list" class="mt-1 flex flex-wrap justify-center gap-x-2 gap-y-0.5 kt-text-caption font-mono text-iolite/70 dark:text-iolite-light/70">
       <span v-for="(label, index) in bgResultLabels" :key="index" class="break-all">{{ label }}</span>
     </div>
   </div>
@@ -43,7 +43,7 @@
 
   <!-- Trigger fired (expandable if has message content) -->
   <div v-else-if="message.role === 'trigger'" class="rounded-lg bg-amber/6 dark:bg-amber/8 border border-amber/15 dark:border-amber/20 overflow-hidden">
-    <div :role="message.triggerContent ? 'button' : undefined" :tabindex="message.triggerContent ? 0 : undefined" :aria-expanded="message.triggerContent ? !!expandedTools['trig_' + message.id] : undefined" class="flex items-center gap-2 py-1.5 px-3" :class="message.triggerContent ? 'cursor-pointer select-none' : ''" @click="message.triggerContent && toggleTool('trig_' + message.id)" @keydown.enter="message.triggerContent && toggleTool('trig_' + message.id)" @keydown.space.prevent="message.triggerContent && toggleTool('trig_' + message.id)">
+    <div :role="message.triggerContent ? 'button' : undefined" :tabindex="message.triggerContent ? 0 : undefined" :aria-expanded="message.triggerContent ? !!expandedTools.trig : undefined" class="flex items-center gap-2 py-1.5 px-3" :class="message.triggerContent ? 'cursor-pointer select-none' : ''" @click="message.triggerContent && toggleTool('trig')" @keydown.enter="message.triggerContent && toggleTool('trig')" @keydown.space.prevent="message.triggerContent && toggleTool('trig')">
       <span v-if="message.fromPage" class="i-carbon-application-web kt-text-body text-amber-shadow dark:text-amber-light shrink-0" />
       <span v-else class="w-1.5 h-1.5 rounded-full bg-amber shrink-0" />
       <span class="kt-text-caption text-amber-shadow dark:text-amber-light flex-1 min-w-0">
@@ -56,9 +56,9 @@
         >
         <template v-else>{{ t("chat.row.triggered") }}</template>
       </span>
-      <span v-if="message.triggerContent" class="i-carbon-chevron-down text-amber/50 kt-text-micro transition-transform" :class="{ 'rotate-180': expandedTools['trig_' + message.id] }" />
+      <span v-if="message.triggerContent" class="i-carbon-chevron-down text-amber/50 kt-text-micro transition-transform" :class="{ 'rotate-180': expandedTools.trig }" />
     </div>
-    <div v-if="expandedTools['trig_' + message.id] && message.triggerContent" class="px-3 py-2 border-t border-amber/10 dark:border-amber/15 kt-text-caption max-h-32 overflow-y-auto">
+    <div v-if="expandedTools.trig && message.triggerContent" class="px-3 py-2 border-t border-amber/10 dark:border-amber/15 kt-text-caption max-h-32 overflow-y-auto">
       <div v-if="message.fromPage" class="whitespace-pre-wrap break-words">{{ message.triggerContent }}</div>
       <MarkdownRenderer v-else :content="message.triggerContent" :origin="markdownOrigin" />
     </div>
@@ -113,11 +113,11 @@
       </div>
       <div v-else-if="skillTurn" data-test="skill-turn">
         <div class="whitespace-pre-wrap break-words">{{ skillTurn.line }}</div>
-        <button type="button" class="mt-1 flex items-center gap-1 kt-text-body text-warm-500 bg-transparent border-none p-0 cursor-pointer" :aria-expanded="!!expandedTools['skill_' + message.id]" @click="toggleTool('skill_' + message.id)">
-          <span class="i-carbon-chevron-down kt-text-micro transition-transform" :class="{ 'rotate-180': expandedTools['skill_' + message.id] }" />
+        <button type="button" class="mt-1 flex items-center gap-1 kt-text-body text-warm-500 bg-transparent border-none p-0 cursor-pointer" :aria-expanded="!!expandedTools.skill" @click="toggleTool('skill')">
+          <span class="i-carbon-chevron-down kt-text-micro transition-transform" :class="{ 'rotate-180': expandedTools.skill }" />
           {{ t("chat.skillInstructions") }}
         </button>
-        <div v-if="expandedTools['skill_' + message.id]" class="mt-1 max-h-64 overflow-y-auto kt-text-caption">
+        <div v-if="expandedTools.skill" class="mt-1 max-h-64 overflow-y-auto kt-text-caption">
           <MarkdownRenderer :content="skillTurn.instructions" :breaks="true" :origin="markdownOrigin" />
         </div>
       </div>
@@ -207,7 +207,7 @@
           <span class="i-carbon-chevron-right kt-text-body" />
         </button>
       </div>
-      <button class="msg-action-btn" :title="t(copied ? 'chat.copyDone' : 'chat.copy')" :aria-label="t('chat.copyResponse')" data-test="copy-response" @click="copyAssistantText">
+      <button v-if="hasAnswerText" class="msg-action-btn" :title="t(copied ? 'chat.copyDone' : 'chat.copy')" :aria-label="t('chat.copyResponse')" data-test="copy-response" @click="copyAssistantText">
         <span :class="copied ? 'i-carbon-checkmark text-aquamarine' : 'i-carbon-copy'" class="kt-text-body" />
       </button>
       <!-- Regenerate: opens a new branch of this turn. Always visible
@@ -309,7 +309,7 @@ import MessageDecorators from "@/ext/kinds/MessageDecorators.vue"
 import { creatureNameFor } from "@/features/session/model/creatureKeys"
 import { useCanvasStore } from "@/features/canvas/store/canvas"
 import { useChatStore } from "@/features/chat/store/chat"
-import { MAX_BANNER_GROUPS, deliveryGroups, deliveryLabels } from "@/features/chat/message/backgroundResult"
+import { MAX_BANNER_GROUPS, deliveredName, deliveryGroups, deliveryLabels } from "@/features/chat/message/backgroundResult"
 import { useI18n } from "@/platform/i18n/i18n"
 import { around } from "@/platform/i18n/around"
 import { inboundOf } from "@/features/chat/store/inbound/inboundGroups"
@@ -463,7 +463,7 @@ const screensHere = computed(() =>
 // whose backend can edit its conversation history; read-only branch
 // navigation below stays visible either way.
 const historyEditSupported = computed(() => chat.historyEditSupported?.(messageTab.value) ?? true)
-// The machine that the creature of this conversation is on, while that is away: nothing reruns or is answered then.
+// The machine that the creature of this conversation is on, while that is away: nothing reruns then.
 const awayAt = computed(() => chat.machineAwayAt?.(messageTab.value) || "")
 const canRerun = computed(() => historyEditSupported.value && !awayAt.value)
 const apart = inject(CONTINUE_APART, null)
@@ -559,7 +559,7 @@ const senderGem = computed(() => _gemForSender(props.message.sender))
 const clock = computed(() => clockOf(props.message, locale.value))
 
 // ── Message actions (copy / edit / regenerate / branch navigators) ──
-const { editing, editText, editAttachments, editTextRestricted, editTextareaEl, editImageInputEl, editFileInputEl, editSaving, editError, editFormEvents, editDragOver, canSaveEdit, branchOperationBusy, branchOperationError, branchOperationPhase, ownsBranchOperation, copied, copyMessage, copyAssistantText, wholeAnswer, startEdit, cancelEdit, onEditFileChange, removeEditAttachment, confirmEdit, regenerate, hasUserGroups, hasPrevUserGroup, hasNextUserGroup, goToPrevUserGroup, goToNextUserGroup, hasAssistantBranches, hasPrevAssistantBranch, hasNextAssistantBranch, goToPrevAssistantBranch, goToNextAssistantBranch } = useMessageRowActions({ props, chat, messageTab, writeClipboard, t })
+const { editing, editText, editAttachments, editTextRestricted, editTextareaEl, editImageInputEl, editFileInputEl, editSaving, editError, editFormEvents, editDragOver, canSaveEdit, branchOperationBusy, branchOperationError, branchOperationPhase, ownsBranchOperation, copied, copyMessage, copyAssistantText, hasAnswerText, wholeAnswer, startEdit, cancelEdit, onEditFileChange, removeEditAttachment, confirmEdit, regenerate, hasUserGroups, hasPrevUserGroup, hasNextUserGroup, goToPrevUserGroup, goToNextUserGroup, hasAssistantBranches, hasPrevAssistantBranch, hasNextAssistantBranch, goToPrevAssistantBranch, goToNextAssistantBranch } = useMessageRowActions({ props, chat, messageTab, writeClipboard, t })
 
 // On a touch screen a tap on one's own message shows its buttons, another hides them.
 const actionsAsked = ref(false)

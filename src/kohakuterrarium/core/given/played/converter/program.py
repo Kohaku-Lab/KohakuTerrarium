@@ -8,10 +8,9 @@ import shutil
 import subprocess
 import tempfile
 import time
+from collections.abc import Iterator
 from pathlib import Path
-from typing import Any
-
-from PIL import Image
+from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.core.given.played.converter.protocol import (
     COPY_PRESET,
@@ -26,6 +25,13 @@ from kohakuterrarium.core.given.played.recording import (
     NotPlayable,
     Recording,
 )
+from kohakuterrarium.utils.deferred import deferred, deferred_module
+
+if TYPE_CHECKING:
+    from PIL import Image
+
+np = deferred_module("numpy")
+open_picture = deferred("PIL.Image:open")
 
 # How long one call may take, and how long an answer about the PATH holds.
 _CALL_SECONDS = 600.0
@@ -33,6 +39,8 @@ _KNOWN_SECONDS = 30.0
 _MEASURED = re.compile(r"\n\s+(I|Peak):\s+(-?[\d.]+|-?inf|nan)")
 _SILENCE = -69.9
 _FADE = 0.005
+# What a sound is made of where it is given as numbers.
+_RATE, _NUMBER_BYTES = 48_000, 4
 # The usual encoder, and the one of systems that leave it out.
 _ENCODERS = (
     ("libx264", "-preset", COPY_PRESET, "-crf", COPY_QUALITY),
@@ -153,6 +161,20 @@ class ProgramConverter:
         )
         return max(ends, default=0.0)
 
+    def samples(
+        self, path: Path, start: float, seconds: float
+    ) -> Iterator[tuple[int, Any]]:
+        channels = max(1, min(2, self.about(path).channels))
+        part = [*_from(start), "-t", str(seconds), *_input(path), "-map", "0:a:0"]
+        kind = ["-ac", str(channels), "-ar", str(_RATE), "-f", "f32le", "-y"]
+        with tempfile.TemporaryDirectory(prefix="kohakuterrarium-sound-") as folder:
+            out = Path(folder) / "sound"
+            self._run(path, *part, *kind, str(out))
+            with out.open("rb") as file:
+                while raw := file.read(_RATE * channels * _NUMBER_BYTES):
+                    numbers = np.frombuffer(raw, "<f4")
+                    yield _RATE, numbers.reshape(-1, channels).T
+
     def loudness(self, path: Path, start: float, seconds: float) -> Loudness | None:
         part = [*_from(start), "-t", str(seconds), *_input(path)]
         # A cut in the middle of a wave would count as a peak that is not in the sound.
@@ -178,7 +200,7 @@ class ProgramConverter:
 
     def pictures(
         self, path: Path, times: list[float], side: int
-    ) -> list[tuple[float, Image.Image]]:
+    ) -> "list[tuple[float, Image.Image]]":
         _, picture, _ = self._asked(path)
         if picture is None:
             return []
@@ -188,7 +210,7 @@ class ProgramConverter:
         for at in times:
             raw, _ = self._run(path, "-ss", str(at), *_input(path), *one, *kind)
             if raw:
-                found.append((at, Image.open(io.BytesIO(raw))))
+                found.append((at, open_picture(io.BytesIO(raw))))
         return found
 
     def mp4(self, path: Path, start: float, seconds: float, bits: int) -> bytes:

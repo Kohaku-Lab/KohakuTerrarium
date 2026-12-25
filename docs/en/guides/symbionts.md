@@ -178,7 +178,7 @@ kt-link ask user --id q_1a2b3c --show fix.diff            # the next version
 kt-link ask user --id q_1a2b3c --close "take the blue one"
 ```
 
-`--show` sends a copy of a file, or names a link or a pearl. The files of one question may have
+`--show` sends a copy of a file, or names a link or a pearl; `--show "git diff main"` sends what the branch of its folder changes, new files too. The files of one question may have
 10 MB together; of a larger one you see the name only. `--text`, `--until`, `--undo` and `--ran`
 say more about it.
 

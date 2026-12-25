@@ -374,15 +374,20 @@ def _mcp(source: Source, entry: "Entry") -> Reading:
     return Reading(str(own) if own else say(NONE), rows)
 
 
+def look_key(name: str) -> str:
+    """The key of the row of a display setting. The layout is not stepped through: another
+    one may have no Settings page."""
+    return f"pick:{name}" if name == LAYOUT else name
+
+
 def _look(source: Source, entry: "Entry") -> Reading:
     rows = []
     for item in source.shell.settings.items_of("display"):
         [[name, options]] = item["choices"]
         now, about = item["chosen"][name], item.get("detail") or ""
         if name == LAYOUT:
-            # not stepped through: another layout may have no Settings page
             shown = option_name(name, now)
-            row = Row(item["label"], shown, action=f"pick:{name}", enter="choose")
+            row = Row(item["label"], shown, action=look_key(name), enter="choose")
         else:
             choice = Choice(name, tuple(options), now, option_name(name, now))
             row = Row(item["label"], about, choice=choice)

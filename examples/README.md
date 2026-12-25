@@ -77,6 +77,11 @@ and draws it in the web page as buttons.
 
 Compose files and an nginx template, see [deployment/README.md](deployment/README.md).
 
+## Scripts (`scripts/`)
+
+`kt run` in shell scripts, cron, the Task Scheduler, a GitHub Action and Python, laid out to be
+copied into a repository, see [scripts/README.md](scripts/README.md).
+
 ## Code (`code/`)
 
 Programmatic usage: embedding agents in your own applications.

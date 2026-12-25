@@ -78,6 +78,16 @@ def collect_pearls(joined: JoinedIndex, *, seconds: float) -> Shelf:
     return Shelf(pearls, sessions, len(due) - read, places)
 
 
+def pearls_in(index: SessionIndex, row: dict[str, Any]) -> list[dict[str, Any]]:
+    """The pearls of one listed session, read from its file if that changed."""
+    path = index.path_of(row["filename"])
+    stamp = _stamp(path)
+    known = _of_this_version(index.known_pearls(row["filename"]))
+    if not row.get("damage") and not _is_current(known, stamp):
+        known = _read(index, path, stamp, known) or known
+    return (known or {}).get("pearls") or []
+
+
 class _Files:
     """The files of a session folder as one listing has them, without a look at each."""
 
@@ -152,4 +162,4 @@ def _read(
     return record
 
 
-__all__ = ["Shelf", "collect_pearls"]
+__all__ = ["Shelf", "collect_pearls", "pearls_in"]

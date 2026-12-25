@@ -74,6 +74,20 @@ Flow:
    checkpoint behind all session events that were queued before. Completion reports the in-memory
    result, not a guarantee that persistence has finished.
 
+### The one while idle
+
+`core/compact/idle/` begins the same compaction with another aim. Three things differ:
+
+- **The request.** The summary is asked for behind the messages and the tool list of the
+  last request, byte for byte, because a provider's cache only holds from the beginning.
+  The other compactions send the older part as text to a fresh conversation, which no
+  cache knows; they stay that way, since a summary written from inside the conversation
+  has not been compared with one written from the text.
+- **The size.** It goes down to half of the tokens from which on the setting applies, and
+  the summary takes at most a sixteenth of the conversation: both are paid for.
+- **The end.** A failure is told in its row and not as an error, since nobody waits for it.
+  A model that did not write a summary this way is not asked so again until the creature starts anew.
+
 ## Invariants preserved
 
 - **Validated mid-turn splice.** The prefix check and splice have no
@@ -145,7 +159,8 @@ the conversation is as before it, and the history page says
 
 - `src/kohakuterrarium/core/compact/manager.py`: `CompactManager`,
   which decides when, and `round.py` beside it: one compaction from start to
-  end. The README there has the life of one in a table.
+  end. The README there has the life of one in a table. `idle/` watches for the
+  moment before the cache runs out and works out whether it is cheaper.
 - `src/kohakuterrarium/core/agent/assembly.py`: `_init_compact_manager()` wires
   the manager into the agent on `start()`.
 - `src/kohakuterrarium/core/controller/controller.py`: notes the size

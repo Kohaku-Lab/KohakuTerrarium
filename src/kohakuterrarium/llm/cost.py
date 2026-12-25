@@ -77,17 +77,18 @@ def add_cost(total: dict[str, Any], part: Mapping[str, Any]) -> None:
         total[name] = (total.get(name) or 0) + value
 
 
+def cached_in(usage: Mapping[str, Any]) -> tuple[int, int]:
+    """Of the prompt of ``usage``, the tokens read from the cache and written to it."""
+    prompt = _count(usage, "prompt_tokens")
+    read = min(_count(usage, "cached_tokens", "cache_read_input_tokens"), prompt)
+    written = _count(usage, "cache_creation_input_tokens", "cache_write_tokens")
+    return read, min(written, prompt - read)
+
+
 def _dollars(rates: Rates, usage: Mapping[str, Any], hour_cache: bool) -> float:
     """Cached, cache-writing and audio tokens are part of ``prompt_tokens``."""
     prompt = _count(usage, "prompt_tokens")
-    cached = min(
-        _count(usage, "cached_tokens", "cache_read_input_tokens"),
-        prompt,
-    )
-    written = min(
-        _count(usage, "cache_creation_input_tokens", "cache_write_tokens"),
-        prompt - cached,
-    )
+    cached, written = cached_in(usage)
     write_rate = rates.cache_write_hour if hour_cache else rates.cache_write
     fresh = prompt - cached - written
     heard = min(_count(usage, "audio_tokens"), fresh)
@@ -197,6 +198,7 @@ def provider_of(model: str) -> str:
 __all__ = [
     "COST_FIELDS",
     "add_cost",
+    "cached_in",
     "call_cost",
     "cost_fields",
     "estimated_cost",

@@ -80,7 +80,9 @@ class Machine:
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
         )
-        process.stdin.write(json.dumps({"session_id": session, "hook_event_name": event}).encode())
+        process.stdin.write(
+            json.dumps({"session_id": session, "hook_event_name": event}).encode()
+        )
         process.stdin.close()
         return process
 

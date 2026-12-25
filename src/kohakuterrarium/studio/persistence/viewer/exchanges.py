@@ -10,6 +10,7 @@ from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.session import run_state
 from kohakuterrarium.session.readonly.conversation import said_with
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.lifecycle.lock import is_open_elsewhere
 from kohakuterrarium.studio.persistence.session_index.exchange import (
     primary_agent,
     recent_exchanges,
@@ -48,6 +49,9 @@ def build_exchanges_payload(
     every = recent_exchanges(messages, len(messages or []), EXCHANGE_TEXT_LIMIT)
     count = max(1, min(int(limit), MAX_EXCHANGES))
     summary = saved_summary(meta)
+    ended = run_state.saved_stop_reason({**meta, "node_id": meta.get("on_node")})
+    if ended == run_state.STOP_CRASH and is_open_elsewhere(store.path):
+        ended = run_state.STOP_ELSEWHERE
     return {
         "session_name": session_name,
         "agent": agent,
@@ -55,9 +59,7 @@ def build_exchanges_payload(
         "title": str(meta.get("name") or ""),
         "summary": summary["text"],
         "summary_source": summary["source"],
-        "stop_reason": run_state.saved_stop_reason(
-            {**meta, "node_id": meta.get("on_node")}
-        ),
+        "stop_reason": ended,
         "turn_count": every[-1]["turn"] if every else 0,
         "exchanges": every[-count:],
     }

@@ -62,6 +62,8 @@ class ScriptedLLM:
         self.tool_log: list[list[str]] = []
         # Set to 0 for a provider whose cache never lasts until the next request.
         self.cache_seconds: float = UNSTATED
+        # The time in which a prompt is in the cache for sure; None: not known.
+        self.cache_promised: float | None = None
         # Whether a message may bring tools (see ``BaseLLMProvider``).
         self.adds_tools: bool = False
         # Provider-style usage of the most recent call; empty when unscripted.
@@ -73,6 +75,9 @@ class ScriptedLLM:
 
     def cache_lifetime(self) -> float:
         return self.cache_seconds
+
+    def cache_promise(self) -> float | None:
+        return self.cache_promised
 
     def takes_added_tools(self) -> bool:
         return self.adds_tools

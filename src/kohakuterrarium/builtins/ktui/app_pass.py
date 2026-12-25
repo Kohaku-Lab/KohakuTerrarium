@@ -19,8 +19,6 @@ JOIN_PATH = "/api/desktop/join"
 class AppPass(httpx.Auth):
     """Joins the app at ``url`` when it asks for that; other servers never see it."""
 
-    requires_response_body = True
-
     def __init__(self, url: str) -> None:
         parts = urlsplit(url)
         self._port = (parts.port or 80) if is_loopback(parts.hostname or "") else None
@@ -39,7 +37,10 @@ class AppPass(httpx.Auth):
         if signed is None:
             return
         at = request.url.copy_with(path=JOIN_PATH, query=None)
+        # Only this answer is read whole: another one may be a stream.
+        self.requires_response_body = True
         answer = yield httpx.Request("POST", at, headers={"X-KT-Join": signed})
+        self.requires_response_body = False
         if not answer.is_success:
             return
         self.headers = {"X-KT-Program-Pass": answer.json()["pass"]}
