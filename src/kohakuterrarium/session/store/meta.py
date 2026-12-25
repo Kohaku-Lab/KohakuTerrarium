@@ -7,6 +7,7 @@ from typing import Any
 from kohakuterrarium.session.moved import followed_meta
 from kohakuterrarium.core.config.foreign.parts import HERE
 from kohakuterrarium.session.own.parts import OWN_PARTS, saved_parts, seals_with
+from kohakuterrarium.session.own.seals import whose
 from kohakuterrarium.session.store.identity import (
     legacy_conversation_id,
     new_conversation_id,
@@ -82,7 +83,8 @@ class StoreMetaMixin:
         own = [part.fingerprint for part in (HERE, *saved_parts(values))]
         limited = current_limits() is not None
         said = self.meta.get(OWN_PARTS)
-        if seals := seals_with(said, own, limited=limited):
+        owner = whose(self._path)
+        if seals := seals_with(said, own, owner=owner, limited=limited):
             values[OWN_PARTS] = seals
         # One commit: every commit rewrites whole pages.
         self.meta.update(values)

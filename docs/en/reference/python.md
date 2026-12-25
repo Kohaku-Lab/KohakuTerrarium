@@ -195,7 +195,8 @@ Turn drivers (see [Turn results & events](#turn-results--events)):
   that needs no turn gives an empty result.
 - `agent.run_stream(content, *, timeout=None, source="programmatic", commands=False) -> AsyncIterator[TurnEvent]`
 - `await agent.run_until_settled(content, *, timeout=None, idle_timeout=None, on_wait=None, wait_notice_every=None, enough=None, source="programmatic", raise_on_error=True, commands=False) -> TurnResult`:
-  the turn, and every later turn that its background work brings back.
+  the turn, and every later turn that its background work brings back. `text` is the last
+  reply; one ends where a result, a message or a timer joins the turn.
   `await agent.wait_until_settled(...)` waits without sending anything, and
   `agent.settled` says whether nothing is left. `enough`, asked every few seconds while
   only background jobs run, ends the wait of either with `True`.

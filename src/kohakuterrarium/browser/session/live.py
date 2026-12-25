@@ -12,6 +12,7 @@ from kohakuterrarium.browser.errors import (
     BrowserError,
     BrowserTimeoutError,
     DialogOpenedError,
+    DialogPendingError,
     DriverError,
     PageClosedError,
 )
@@ -163,7 +164,7 @@ class SessionLiveMixin:
         if tab is None:
             return Glance()
         if self._dialogs.pending is not None:
-            raise DialogOpenedError("the page waits for the answer to its dialog")
+            raise DialogPendingError("the page waits for the answer to its dialog")
         script = private_js(with_text=bool(self._secrets.names))
         found = await self._call(
             tab, lambda: tab.page.probe(script, PROBE_TIMEOUT_S), PROBE_TIMEOUT_S, "it"
