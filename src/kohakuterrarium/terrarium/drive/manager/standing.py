@@ -101,6 +101,8 @@ class ManagerStandingMixin:
         ended = [d.acknowledged_at for d in deliveries if d.acknowledged_at]
         if not ended or any(d.state in LIVE_DELIVERY_STATES for d in deliveries):
             return None
+        if record.drive_id in self._waits:
+            return None
         pause = self._pause_of(record, assignment, deliveries)
         when = max(ended) + timedelta(seconds=pause)
         return when if when > self._clock() else None

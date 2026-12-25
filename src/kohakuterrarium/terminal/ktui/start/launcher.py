@@ -36,6 +36,7 @@ from kohakuterrarium.terminal.ktui.remote.servers import (
     running_everywhere,
     someone_works,
     stop_session,
+    to_decide_here,
 )
 from kohakuterrarium.terminal.ktui.said_search import (
     Look,
@@ -298,7 +299,7 @@ async def _chosen(
         lists = served is not None
         if served is None:
             where, look = "saved", said_in(session_dir())
-            recent = await asyncio.to_thread(recent_sessions)
+            recent = await asyncio.to_thread(recent_sessions, await to_decide_here())
         else:
             where, look = "there", saved_there.said_at(url)
             recent = [saved_there.entry_of(row) for row in served]

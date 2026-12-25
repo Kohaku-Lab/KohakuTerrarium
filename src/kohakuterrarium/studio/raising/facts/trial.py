@@ -13,17 +13,18 @@ from kohakuterrarium.studio.catalog.plugin_steps import steps_of
 from kohakuterrarium.studio.raising.sessions import TRIAL, Raising
 
 
-async def sizes(raising: Raising) -> dict[str, Any]:
-    """What the trial reads with every request, and the plugins that act in it.
+async def sizes(raising: Raising, creature: str = "") -> dict[str, Any]:
+    """What the trial reads with every request, and the plugins that act in it; of a team
+    that of ``creature``.
 
     ``{loaded, tokens, window, parts, plugins}``. ``parts`` are those of
     :func:`read_each_time`; the ``tokens`` of a plugin are its text in the prompt and
     the tools it brings. ``window`` is the context of the model, 0 when nobody says.
     """
-    trial = raising.live((await raising.record()).trial)
-    if trial is None:
+    path = (await raising.record()).trial
+    if raising.live(path) is None:
         return {"loaded": False, "tokens": 0, "window": 0, "parts": [], "plugins": []}
-    agent = trial.agent
+    agent = raising.member(path, creature).agent
     parts = read_each_time(agent)
     return {
         "loaded": True,
@@ -50,16 +51,18 @@ def _is_of(part: dict[str, Any], plugin: str) -> bool:
     return part["origin"] == {"kind": "plugin", "name": plugin}
 
 
-async def use_tool(raising: Raising, name: str, args: dict[str, Any]) -> dict[str, Any]:
+async def use_tool(
+    raising: Raising, name: str, args: dict[str, Any], creature: str = ""
+) -> dict[str, Any]:
     """Call a tool as the creature on trial would, without its model.
 
     It works where the trial does, with its settings and its plugins, and nothing of it
     enters the conversation. The answer is that of the editor of tools.
     """
-    trial = await raising.open(TRIAL)
+    await raising.open(TRIAL)
     if fault := (await raising.look())["trial"]["fault"]:
         return _answer(error=fault)
-    trial = raising.live((await raising.record()).trial) or trial
+    trial = raising.member((await raising.record()).trial, creature)
     executor, began = trial.agent.executor, time.monotonic()
     try:
         job = await executor.submit(name, args, is_direct=True, by_user=True)

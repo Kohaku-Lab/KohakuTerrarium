@@ -249,11 +249,12 @@ JSON-schema 参数取自类型注解。同步函数经 `asyncio.to_thread` 运�
 函数的返回值会变成文本。要让模型看到图片，返回一个 `ImagePart`，
 或一个含有它的列表（`["Here it is:", ImagePart(url=...)]`）。
 
-- `tool(fn=None, *, name=None, description=None, execution_mode=ExecutionMode.DIRECT, url_arguments=(), network_hosts=(), network_access=False) -> FunctionTool | decorator`：
+- `tool(fn=None, *, name=None, description=None, execution_mode=ExecutionMode.DIRECT, url_arguments=(), network_hosts=(), network_access=False, changes_nothing=False) -> FunctionTool | decorator`：
   可写作 `@tool`、`@tool(name=..., description=...)`，或直接调用
   `tool(existing_fn)`。网络关键字设定 sandbox 插件据以管制的同名
   `BaseTool` 属性（见 [自定义模块](../guides/custom-modules.md#声明网络使用)）。
-- `FunctionTool(fn, *, name=None, description=None, execution_mode=..., url_arguments=(), network_hosts=(), network_access=False)`：背后的类。
+  `changes_nothing` 是 `True`，或以参数为输入的函数，表示哪些调用不需要询问。
+- `FunctionTool(fn, *, name=None, description=None, execution_mode=..., url_arguments=(), network_hosts=(), network_access=False, changes_nothing=False)`：背后的类。
 
 ```python
 import kohakuterrarium as kt

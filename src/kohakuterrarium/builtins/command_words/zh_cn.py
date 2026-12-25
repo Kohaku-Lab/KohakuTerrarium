@@ -83,7 +83,7 @@ WORDS = {
     "View or override provider-native tool options for this session (e.g. /tool_options <tool> <option>=<value>)": (
         "查看或覆盖本会话的供应商原生工具选项（例如 /tool_options <tool> <option>=<value>）"
     ),
-    "List active triggers (read-only).": "列出生效中的触发器（只读）。",
+    "Show what wakes the creature, or tell it something at set times: every 30m <text> | hourly 15 <text> | daily 09:00 <text> | remove <number>": "列出唤醒生物的东西，或在固定时间告诉它一件事：every 30m <内容> | hourly 15 <内容> | daily 09:00 <内容> | remove <编号>",
     "Messages that were not sent: list, send [NUMBER] or drop [NUMBER]": (
         "未发送的消息：列出、send [NUMBER] 发送或 drop [NUMBER] 丢弃"
     ),
@@ -423,6 +423,20 @@ WORDS = {
     "Failed to list triggers: {error}": "无法列出触发器：{error}",
     "No active triggers.": "没有生效中的触发器。",
     "Active triggers ({n}):": "生效中的触发器（{n}）：",
+    "every day at {time}": "每天 {time}",
+    "every hour at minute {n}": "每小时的第 {n} 分",
+    "every second": "每秒",
+    "every {n:g} seconds": "每 {n:g} 秒",
+    "every minute": "每分钟",
+    "every {n} minutes": "每 {n} 分钟",
+    "every hour": "每小时",
+    "every {n} hours": "每 {n} 小时",
+    "{when}, only on {days}": "{when}，只在 {days}",
+    "next {when}": "下次 {when}",
+    "A time that comes while it works is left out.": "它在工作时遇到的时间会略过。",
+    "No timed check {which}; /triggers shows them": "没有定时提醒 {which}；/triggers 会列出来",
+    "Removed: {what}": "已移除：{what}",
+    "/triggers every 30m <text> | hourly 15 <text> | daily 09:00 on mon,thu <text> | remove <number>": "/triggers every 30m <内容> | hourly 15 <内容> | daily 09:00 on mon,thu <内容> | remove <编号>",
     "timer": "计时器",
     "schedule": "定时任务",
     "channel": "频道",
@@ -545,6 +559,8 @@ WORDS = {
     "Go on beyond the money limit that ended the turn": "超过让这一轮结束的金额上限，继续做下去",
     "The creature goes on.": "生物继续做下去。",
     "The money limit is not reached, so nothing was changed.": "还没到金额上限，所以什么都没有改。",
+    "{command} allows more; then ask again.": "{command} 会放宽上限；之后再问一次。",
+    "More is allowed. Ask again.": "上限已放宽，请再问一次。",
     "{command} goes on.": "{command} 可以继续。",
     "Stopped": "已停止",
     # /persistent and /computer

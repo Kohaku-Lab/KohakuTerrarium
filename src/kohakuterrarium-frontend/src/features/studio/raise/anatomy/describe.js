@@ -65,7 +65,10 @@ export function everyText(seconds, t) {
   return n === 1 ? t(`raise.every.${unit}`) : t(`raise.every.${unit}s`, { n })
 }
 
-function scheduleText(trigger, t) {
+/** When a timer or a schedule fires, in words. */
+export function timeText(trigger, t) {
+  if (trigger.interval != null || trigger.type === "timer")
+    return everyText(trigger.interval ?? 60, t)
   const { key, value } = timeOf(trigger)
   const days = daysText(daysOf(trigger), t)
   if (key === "daily_at")
@@ -152,13 +155,11 @@ function does({ effective, own, t }) {
 
 function waking(trigger, t) {
   const kind =
-    trigger.type === "timer"
-      ? everyText(trigger.interval ?? 60, t)
-      : trigger.type === "schedule"
-        ? scheduleText(trigger, t)
-        : trigger.type === "channel"
-          ? t("raise.wakes.channel", { name: trigger.channel })
-          : trigger.name || trigger.type
+    trigger.type === "timer" || trigger.type === "schedule"
+      ? timeText(trigger, t)
+      : trigger.type === "channel"
+        ? t("raise.wakes.channel", { name: trigger.channel })
+        : trigger.name || trigger.type
   return { label: kind, text: trigger.prompt }
 }
 

@@ -120,6 +120,7 @@ def joined_graph(
                 channel.get("description") or "",
                 creator=now.get(channel.get("creator")),
                 closed=bool(channel.get("closed")),
+                attention=channel.get("attention"),
             )
             for channel in whole["channels"]
         },

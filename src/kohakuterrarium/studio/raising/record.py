@@ -3,15 +3,23 @@
 import hashlib
 import os
 from collections.abc import Callable, Mapping
-from dataclasses import asdict, dataclass, field, fields
+from copy import deepcopy
+from dataclasses import MISSING, Field, asdict, dataclass, field, fields
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 from kohakuterrarium.studio.editors.utils_paths import free_name
 from kohakuterrarium.utils.file.atomic import read_json, write_json
 from kohakuterrarium.utils.file.look import stat_of
 
 FILE = "raising.json"
+# In the mark of a session: whose it is, whatever its folder is called later.
+WHOSE = "creature"
+# Where the recipes of a workspace are, beside its ``creatures``.
+TEAMS = "terrariums"
+# In place of the reason of a generation: the user made a team one creature again.
+ONE_AGAIN = "one creature again"
 # What a file says of one creature, without what is empty; and which state it is in.
 Row = dict[str, Any]
 Stamp = tuple[int, int, int] | None
@@ -22,17 +30,31 @@ def studio_folder(session_dir: str | Path) -> Path:
     return Path(session_dir).parent / "studio"
 
 
+def is_team(folder: str | Path) -> bool:
+    """Whether ``folder`` of a workspace is one of a team, not of a creature."""
+    return Path(folder).parent.name == TEAMS
+
+
 @dataclass
 class Raised:
-    """What Studio remembers of one creature; paths are of session files."""
+    """What Studio remembers of one creature or team; paths are of session files."""
 
     folder: str
+    # What the marks of its sessions call it, for good; another one that gets its name
+    # later has an id of its own.
+    id: str = ""
     trial: str = ""
     keeper: str = ""
     # The state of its files that the trial was last loaded with.
     taken: str = ""
-    # The turn of the trial up to which the keeper knows what was said.
+    # The same for each member of a team, by its name.
+    taken_of: dict[str, str] = field(default_factory=dict)
+    # The members of a team that have a new name, with the one the trial knows them by.
+    renamed: dict[str, str] = field(default_factory=dict)
+    # The turn of the trial up to which the keeper knows what was said, in a team for
+    # each member.
     heard: int = 0
+    heard_by: dict[str, int] = field(default_factory=dict)
     # The folder the trial works in.
     works_in: str = ""
     # The state of its files when the user asked the keeper for something, and what
@@ -47,6 +69,14 @@ class Raised:
     moved_to: str = ""
     # The first line of what the user wished for, until the creature has a name.
     wish: str = ""
+    # Whether the keeper may make a team of it, as a page that shows teams says.
+    grows: bool = False
+    # The team or the creature that its conversations went on as.
+    went_into: str = ""
+    # Of a team: the folder of the creature it grew from, and the generation that one
+    # was in then.
+    grown_from: str = ""
+    grown_at: str = ""
 
     @property
     def called(self) -> str:
@@ -91,8 +121,7 @@ class Records:
         saved = None if stamp in (None, before.stamp) else read_json(self.home / FILE)
         if not isinstance(saved, dict):
             return None
-        kinds = {one.name: type(one.default) for one in fields(Raised)}
-        kinds["folder"] = str
+        kinds = {one.name: _kind_of(one) for one in fields(Raised)}
         rows = {
             _key(row["folder"]): {
                 key: kinds[key](row[key]) for key in kinds.keys() & row.keys()
@@ -116,9 +145,9 @@ class Records:
             if new is None:
                 self._known.pop(key, None)
             elif here is None:
-                self._known[key] = Raised(**new)
+                self._known[key] = Raised(**deepcopy(new))
             else:  # Whoever has the record goes on with it.
-                vars(here).update(vars(Raised(**new)))
+                vars(here).update(vars(Raised(**deepcopy(new))))
         self._trials = [*dict.fromkeys([*self._trials, *now.trials])]
         self._saved = now
 
@@ -132,6 +161,11 @@ class Records:
         self._known[_key(new)] = moved
         if _key(old) != _key(new):
             self._known[_key(old)] = Raised(str(old), moved_to=Path(new).name)
+            for one in self._known.values():
+                if one.went_into and _key(one.went_into) == _key(old):
+                    one.went_into = str(new)
+                if one.grown_from and _key(one.grown_from) == _key(old):
+                    one.grown_from = str(new)
         return moved
 
     def sessions(self) -> dict[str, str]:
@@ -143,6 +177,40 @@ class Records:
             if path
         }
 
+    def become(self, old: str | Path, new: str | Path) -> Raised:
+        """The conversations of ``old`` go on as those of ``new``, a team of it or one
+        that is left of it. Of ``new`` only its id stays."""
+        before = self.of(old)
+        after = Raised(
+            str(new),
+            id=self.of(new).id,
+            trial=before.trial,
+            keeper=before.keeper,
+            works_in=before.works_in,
+            went_back=before.went_back,
+            asked_for=before.asked_for,
+            wish=before.wish,
+            grows=True,
+        )
+        self._known[_key(new)] = after
+        self._known[_key(old)] = Raised(
+            str(old), id=before.id, wish=before.wish, went_into=str(new)
+        )
+        return after
+
+    def id_of(self, folder: str | Path) -> str:
+        """What the marks of its sessions call the creature."""
+        one = self.of(folder)
+        one.id = one.id or uuid4().hex[:12]
+        return one.id
+
+    def whose(self, folder: str | Path, creature: str = "") -> Raised | None:
+        """The record of who has a session that names ``folder`` and the id ``creature``;
+        None when that one is gone."""
+        if not creature:
+            return self.now(folder)
+        return next((one for one in self._known.values() if one.id == creature), None)
+
     def now(self, folder: str | Path) -> Raised:
         """The record of the creature that ``folder`` was of, under the name it has now."""
         one = self._known.get(_key(folder)) or Raised(str(folder))
@@ -151,9 +219,11 @@ class Records:
             one = self._known.get(_key(moved)) or Raised(moved)
         return one
 
-    def is_of(self, folder: str | Path, creature: str | Path) -> bool:
-        """Whether the creature that ``folder`` was of has its files in ``creature`` now."""
-        return _key(self.now(folder).folder) == _key(creature)
+    def is_of(self, mark: dict[str, str], folder: str | Path) -> bool:
+        """Whether a session with that ``folder`` and ``creature`` in its row belongs to
+        the creature that is in ``folder`` now."""
+        one = self.whose(mark["folder"], mark.get(WHOSE, ""))
+        return one is not None and _key(one.folder) == _key(folder)
 
     def under(self, folder: str | Path) -> list[Raised]:
         """The records of the creatures whose folders are in ``folder``."""
@@ -207,6 +277,13 @@ class Records:
         return _key(Path(folder).parent) in map(_key, homes)
 
 
+def _kind_of(one: Field) -> Callable[[Any], Any]:
+    """What a field of a record is, as something that makes one of what was saved."""
+    if one.default_factory is not MISSING:
+        return one.default_factory
+    return str if one.default is MISSING else type(one.default)
+
+
 def _row(one: Raised | None) -> Row | None:
     """A record as it is saved, None when it says nothing about its creature."""
     row = (
@@ -226,4 +303,12 @@ def _key(folder: str | Path) -> str:
     return os.path.normcase(os.path.abspath(folder))
 
 
-__all__ = ["Raised", "Records", "studio_folder"]
+__all__ = [
+    "ONE_AGAIN",
+    "TEAMS",
+    "WHOSE",
+    "Raised",
+    "Records",
+    "is_team",
+    "studio_folder",
+]

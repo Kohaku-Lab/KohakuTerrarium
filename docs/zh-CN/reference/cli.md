@@ -292,14 +292,16 @@ kt open <path>...
 
 ### `kt link`
 
-邀请在 KT 外面运行的 Agent（Claude Code、Codex 等）进入运行中服务器的一个会话，或管理整个 KT。见[共生者](../guides/symbionts.md)。
+把 Claude Code、Codex、agy 等连接到运行中的服务器：由 KT 在团队里启动、让它从自己的窗口进一个会话，或让它管理整个 KT。只输入 `kt link` 会问是哪一种。见[连接 Claude Code、Codex、agy 等](../guides/connect-agents.md)。
 
 ```
+kt link add [PROGRAM] [--model MODEL] [--name NAME] [--session NAME] [--url URL] [--home-dir PATH]
 kt link invite [--privileged] [--at URL] [--session NAME | --kt] [--url URL] [--home-dir PATH]
 kt link list [--session NAME | --kt] [--url URL] [--home-dir PATH]
 kt link remove NAME [--session NAME | --kt] [--url URL] [--home-dir PATH]
 ```
 
+- `add`：由 KT 在会话里启动 Claude Code（`claude-code`）、使用你的 ChatGPT 订阅模型的生物（`codex`）或 Antigravity（`agy`）；没有打开的会话时，在当前文件夹开一个。不写 `PROGRAM` 就会问。缺少的包会自动安装。
 - `invite`：打印要交给 Agent 的那一行。代码只能用一次，10 分钟内有效。
 - `list`：邀请了谁、在哪个会话或管理整个 KT，以及现在有没有在听、从什么时候起没在听。
 - `remove`：请 Agent 离开；它的密钥随即失效。
@@ -568,6 +570,18 @@ kt config key delete <provider>
 ```
 kt config spawn {show | set first <数字|unlimited|default> | set ratio <0-1|default>}
 ```
+
+### `kt config attention`
+
+显示或设置整个 KT 里，生物什么时候读频道的消息
+（[频道消息什么时候读](configuration.md#频道消息什么时候读)）。运行中的 KT 从下一条消息起就按新的值。
+
+```
+kt config attention {show | set <字段> <值|default>}
+```
+
+`<字段>` 是 `mode`（`addressed`、`everyone`、`named`）、`quiet_seconds`、`messages`、
+`pause_seconds` 或 `active_turns`。
 
 ### `kt config node`
 

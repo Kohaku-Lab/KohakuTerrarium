@@ -211,6 +211,8 @@ class GraphPage:
         at, can = self.at, {"name", "add", "invite", "scroll"}
         if at.channel is not None and at.column is not None:
             can |= {"send", "listen"}
+            if self._team.does(at.column, LISTEN, at.channel):
+                can.add("edit")
         if at.row is None and at.column is not None:
             entry = self.shell.entries[at.column]
             if (away := absence_of(entry.creature)) is not None:
@@ -265,6 +267,8 @@ class GraphPage:
                 edits.start(edits.remove_channel(at.channel, members))
             case "remove":
                 edits.start(edits.remove_creature(at.column, self._team))
+            case "edit" if at.column is not None:
+                edits.start(edits.edit_listener(at.column, at.channel))
             case "edit":
                 edits.start(edits.edit_channel(at.channel))
             case "limits":

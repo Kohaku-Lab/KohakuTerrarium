@@ -56,6 +56,7 @@ tags:
 
 - [外掛](plugins.md)：不改工具，就能在呼叫前後加上自己的規則，或在提示詞裡加內容。
 - [子代理](sub-agents.md)：內建的和自己寫的子代理、它們的額度和壓縮。
+- [連接 Claude Code、Codex、agy 等](connect-agents.md)：由 KT 在團隊裡啟動、讓它進一個工作階段，或讓它管理 KT；什麼時候用哪一種。
 - [外部生物](external-creatures.md)：把別的 agent 程式當成 KT 的生物。
 - [共生者](symbionts.md)：用 `kt-link` 邀請 Claude Code、Codex 或其他 KT 外面的 agent 進入工作階段，或讓它管理整個 KT。
 - [自訂模組](custom-modules.md)：自己寫工具、觸發器、輸入、輸出和子代理。

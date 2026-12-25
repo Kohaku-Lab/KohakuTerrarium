@@ -45,6 +45,20 @@ def _adopt_own_launcher() -> None:
 
 _adopt_own_launcher()
 
+
+class _FormerPlaces:
+    """Asked last, for a part of KohakuTerrarium that is not where it was asked for."""
+
+    @staticmethod
+    def find_spec(name: str, path: object = None, target: object = None):
+        former = f"{__name__}.utils.former"
+        if not name.startswith(f"{__name__}.") or name.startswith(former):
+            return None
+        return importlib.import_module(former).find_spec(name)
+
+
+sys.meta_path.append(_FormerPlaces)
+
 _EXPORTS = {
     "Activity": "kohakuterrarium.core.turn",
     "Agent": "kohakuterrarium.core.agent",

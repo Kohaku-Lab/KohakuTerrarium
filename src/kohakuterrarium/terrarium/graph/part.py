@@ -4,9 +4,14 @@ import time
 from collections.abc import Iterable, Mapping
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.core.config.attention import newer_block
 from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.terrarium.graph.topology import GraphTopology
-from kohakuterrarium.terrarium.spawn.answer import is_expected
+from kohakuterrarium.terrarium.spawn.answer import (
+    is_expected,
+    is_working,
+    may_go_on,
+)
 from kohakuterrarium.terrarium.spawn.budget import Place, spawn_limit
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.moment import moment
@@ -31,6 +36,7 @@ def graph_part(engine: "Terrarium", graph: GraphTopology) -> dict[str, Any]:
             "description": info.description,
             "creator": info.creator,
             "closed": info.closed,
+            "attention": info.attention,
             "last_message_ago": _last_message_ago(engine, graph.graph_id, name),
             "listeners": sorted(
                 c for c, on in graph.listen_edges.items() if name in on
@@ -74,7 +80,10 @@ def _member(creature: Any) -> dict[str, Any]:
         "name": creature.name,
         "status": creature.status,
         "idle_for": _idle_for(creature),
+        "works": is_working(creature),
+        "may_go_on": may_go_on(creature),
         "owes_answer": is_expected(creature),
+        "gave_word": creature.duty.word,
         "paused": getattr(creature, "paused", False),
         "killed": getattr(creature, "killed", False),
         "is_privileged": creature.is_privileged,
@@ -148,6 +157,8 @@ def join_parts(parts: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
                 elif key == "last_message_ago":
                     told = [ago for ago in (known.get(key), value) if ago is not None]
                     known[key] = min(told, default=None)
+                elif key == "attention":
+                    known[key] = newer_block(known.get(key), value)
                 else:
                     known[key] = known.get(key) or value
     return {

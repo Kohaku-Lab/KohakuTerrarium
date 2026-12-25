@@ -283,22 +283,22 @@ er.assert_before("tool_complete", "channel_message")
 | `session/store/` | `tests/unit/session/store/` |
 | `terrarium/engine/` | `tests/unit/terrarium/engine/` |
 
-每个核心文件夹在 `tests/integration/` 有一个工作流程文件，例如 `creature/test_core.py`、
-`sessions/test_session.py` 和 `teams/test_terrarium.py`。同一个流程的下一步，加进原来的函数。
+每个核心文件夹在 `tests/integration/` 有一个工作流程文件，例如 `tests/integration/creature/test_core.py`、
+`tests/integration/sessions/test_session.py` 和 `tests/integration/teams/test_terrarium.py`。同一个流程的下一步，加进原来的函数。
 
 完整的用户 journey 放到 `tests/e2e/`，一个 journey 对应一
 个胖函数。例子：
 
-- `machines/test_journey.py`：`{programmatic, HTTP+WS} ×
+- `tests/e2e/machines/test_journey.py`：`{programmatic, HTTP+WS} ×
   多节点`，通过 `RealLabWorker` 用进程内的方式驱动两个真实
   lab 工作节点，跑遍整个网页界面：生成、聊天、跨节点
   connect、热插拔、关闭、列出已保存、恢复、cluster resume。
-- `python/test_studio.py`、`python/test_terrarium.py`：直接驱
+- `tests/e2e/python/test_studio.py`、`tests/e2e/python/test_terrarium.py`：直接驱
   动 Studio + Terrarium API 的程序化 journey。
-- `page/test_page.py`：在真实服务器上，用 Chromium 打开真正的页面。
-- `command/test_kt_command.py`：`kt` 命令，从市场一路到得到回答。
-- `machines/test_host_killed.py`：真正的主机与 worker 进程，途中主机被强制结束。
-- `server/test_creature.py`：单生物的网页界面 HTTP+WS 面。
+- `tests/e2e/page/test_page.py`：在真实服务器上，用 Chromium 打开真正的页面。
+- `tests/e2e/command/test_kt_command.py`：`kt` 命令，从市场一路到得到回答。
+- `tests/e2e/machines/test_host_killed.py`：真正的主机与 worker 进程，途中主机被强制结束。
+- `tests/e2e/server/test_creature.py`：单生物的网页界面 HTTP+WS 面。
 
 ## 测试多节点代码
 
@@ -340,10 +340,9 @@ Win32 进程边界与信号处理。
 - 用 `--home-dir` 指向某个 `tmp_path` 子目录来生成工作节
   点，让每个测试都有自己独立的凭据存储。
 - 用 `_BugLog` 累积失败的 pattern（见
-  `machines/test_journey.py`）来跑那些应该在一次运行中报告
+  `tests/e2e/machines/test_journey.py`）来跑那些应该在一次运行中报告
   多个失败、而不是在第一个红色断言就退出的 journey。
-- 多节点测试与单节点测试放在一起，没有单独的
-  `tests/multinode/` 目录。用描述性的测试函数名打标签（例如
+- 多节点测试与单节点测试放在一起。用描述性的测试函数名打标签（例如
   `test_full_creature_session_on_inprocess_workers`）。
 
 ## 快速测试和集成测试

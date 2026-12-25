@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Any
 import kohakuterrarium.terrarium.channels.channels as _channels
 import kohakuterrarium.terrarium.graph.topology as _topo
 import kohakuterrarium.terrarium.wiring.wiring as _wiring
+from kohakuterrarium.core.config.attention import members_called
 from kohakuterrarium.core.environment import Environment
 from kohakuterrarium.errors import EndedMeanwhileError
 from kohakuterrarium.terrarium.config import CreatureConfig, TerrariumConfig
@@ -171,6 +172,7 @@ async def _declare_channels(
                 description=channel.description,
                 creator=runtime_ids.get(channel.creator),
                 closed=channel.closed,
+                attention=members_called(channel.attention, runtime_ids),
             )
             transaction.record_channel(graph_id, channel.name)
 

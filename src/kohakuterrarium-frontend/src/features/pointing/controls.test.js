@@ -61,7 +61,7 @@ it("finds every listed control in a page, and lists every control of the pages",
 it("knows for every control where it is, what it does and what ends a step on it", () => {
   for (const [name, control] of Object.entries(CONTROLS)) {
     expect(control.place, name).toMatch(
-      /^(settings|library|gems|symbionts|admin|lab|session|history|pearls|studio|graph)(\/|$)/,
+      /^(settings|library|gems|symbionts|connect|admin|lab|session|history|pearls|studio|graph)(\/|$)/,
     )
     expect(DONE, name).toContain(control.done)
     expect(control.what, name).toBeTruthy()

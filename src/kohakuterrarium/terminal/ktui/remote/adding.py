@@ -49,19 +49,43 @@ class RemoteAdding:
             return exc.status not in (400, 404)
         return True
 
-    async def add(self, config: str, name: str | None) -> str:
+    @property
+    def server(self) -> str:
+        """The address of the server."""
+        return self._session.base_url
+
+    async def programs(self, machine: str, lang: str) -> list[dict[str, Any]]:
+        """Claude Code, Codex and Antigravity as creatures: their state on ``machine``."""
+        return await self._session.get("/api/programs", lang=lang, node=machine) or []
+
+    async def prepare(self, program: str, machine: str, lang: str) -> dict[str, Any]:
+        """What a creature of ``program`` is started with on ``machine``, or a ``problem``."""
+        return await self._session.post(
+            f"/api/programs/{program}/prepare",
+            timeout=None,
+            params={"lang": lang, "node": machine},
+        )
+
+    async def add(self, config: str, name: str | None, llm: str = "") -> str:
         """Starts a creature on the machine of the session; its name."""
         label = name or named_by(config)
+        model = {"llm": llm} if llm else {}
         await self._session.post(
             f"/api/sessions/active/{self._session.session_id}/creatures",
-            {"name": label, "config_path": config, "watched": True},
+            {"name": label, "config_path": config, "watched": True, **model},
             timeout=None,
         )
         await self._session.refresh_creatures()
         return label
 
     async def add_there(
-        self, config: str, name: str | None, machine: str, folder: str, channel: str
+        self,
+        config: str,
+        name: str | None,
+        machine: str,
+        folder: str,
+        channel: str,
+        llm: str = "",
     ) -> str:
         """Starts a creature on another machine and lets it into the session, where it
         listens and sends on ``channel``; its name."""
@@ -76,6 +100,7 @@ class RemoteAdding:
                 "pwd": folder,
                 "on_node": machine,
                 "watched": True,
+                **({"llm": llm} if llm else {}),
             },
             timeout=None,
         )

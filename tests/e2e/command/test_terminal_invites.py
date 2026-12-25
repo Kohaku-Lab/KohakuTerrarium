@@ -73,14 +73,20 @@ def test_an_agent_is_invited_from_a_session_in_ktui_itself(
 
     async def asks_for_an_agent(screen: Screen) -> None:
         await screen.type("/invite")
-        await screen.shows("Into this session")
-        screen.app.inject({"key": "enter"})
+        await into_this_session(screen)
         await screen.shows("Go on there", "kt attach comes back")
+        screen.app.inject({"key": "enter"})
+
+    async def into_this_session(screen: Screen) -> None:
+        await screen.shows("Come into this session")
+        screen.app.inject({"key": "down"})
         screen.app.inject({"key": "enter"})
 
     async def works_with_it(screen: Screen) -> None:
         # The list of agents opens by itself, over the session as it was.
-        await screen.shows("remember the harbour", "invite an agent")
+        await screen.shows("remember the harbour")
+        await into_this_session(screen)
+        await screen.shows("What may it do in this session?")
         screen.app.inject({"key": "enter"})
         await screen.shows("kt-link join")
         shown = "\n".join(screen.app.screen())

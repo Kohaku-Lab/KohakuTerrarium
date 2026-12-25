@@ -10,8 +10,7 @@ from kohakuterrarium.core.given.played.facts import converter_for
 from kohakuterrarium.core.given.played.heads.mp4 import CONTAINER as MP4
 from kohakuterrarium.core.given.played.recording import NotPlayable, Recording
 
-# Of one video at most so much is played at once.
-VIDEO_SECONDS = 3 * 60
+# Of one video at most so much is sent at once.
 VIDEO_BYTES = 8_000_000
 FRAMES = 12
 _FRAMES_PER_SECOND = 2
@@ -55,4 +54,4 @@ def _as_it_is(about: Recording) -> str:
     return "" if converts() else _WHOLE.get(about.container, "")
 
 
-__all__ = ["FRAMES", "VIDEO_BYTES", "VIDEO_SECONDS", "frames_of", "small_video"]
+__all__ = ["FRAMES", "VIDEO_BYTES", "frames_of", "small_video"]

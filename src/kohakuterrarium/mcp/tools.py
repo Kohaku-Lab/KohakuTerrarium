@@ -65,6 +65,16 @@ def _server_touches(args: dict[str, Any], context: Any) -> list[tuple[str, Any]]
     return touches_of(info.config if info is not None else None)
 
 
+def _says_read_only(args: dict[str, Any], context: Any) -> bool:
+    """Whether the server says of the tool that ``args`` name that it changes nothing."""
+    agent = getattr(context, "agent", None) if context else None
+    servers = getattr(getattr(agent, "_mcp_manager", None), "servers", None) or {}
+    info = servers.get(_str_arg(args.get("server")))
+    name = _str_arg(args.get("tool"))
+    offered = info.tools if info is not None else ()
+    return any(one.get("read_only") is True for one in offered if one["name"] == name)
+
+
 def _refresh_mcp_prompt(context: Any) -> None:
     """Refresh the agent's managed MCP prompt section after a state change."""
     agent = getattr(context, "agent", None) if context else None
@@ -425,6 +435,9 @@ class MCPCallTool(BaseTool):
             },
             "required": ["server", "tool"],
         }
+
+    def only_reads(self, args: dict[str, Any], context: Any = None) -> bool:
+        return _says_read_only(args, context)
 
     def touches(
         self, args: dict[str, Any], context: Any = None

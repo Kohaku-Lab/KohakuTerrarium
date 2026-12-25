@@ -624,6 +624,7 @@ class TerrariumRuntimeAdapter:
                     msg.body["name"],
                     description=msg.body.get("description"),
                     closed=msg.body.get("closed"),
+                    attention=msg.body.get("attention"),
                 )
                 return {"channel": pack_channel_info(info)}
 

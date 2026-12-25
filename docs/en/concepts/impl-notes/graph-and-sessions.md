@@ -132,7 +132,7 @@ channel messages, sub-agent runs, jobs, turn rollups and artifact files.
 A creature's rows come from the store it was live in; rows of a creature
 that is not live there only fill gaps. New kinds of records need no entry
 here: every `state` key, every row of a further table in
-`lifecycle/tables.TABLE_NAMES` and every file in the artifact folder is
+`session/store/lifecycle/tables.TABLE_NAMES` and every file in the artifact folder is
 copied. A key with a record key as one of its `:` parts belongs to that
 creature; any other key or file path fills a gap, so it has to be unique
 across sessions. Only `meta`, which describes the session itself, is copied by

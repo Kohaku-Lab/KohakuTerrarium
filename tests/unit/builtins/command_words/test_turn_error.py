@@ -3,9 +3,12 @@
 import pytest
 
 from kohakuterrarium.builtins.command_words.turn_error import (
+    said_beside,
     said_error,
     said_service_error,
 )
+from kohakuterrarium.builtins.plugins.budget.money import reached
+from kohakuterrarium.core.budget import BudgetAxis
 from kohakuterrarium.llm.deferred_provider import NO_MODEL_CHOSEN, DeferredLLMProvider
 from kohakuterrarium.utils.refusal import Refusal
 
@@ -88,3 +91,21 @@ def test_what_kt_says_of_a_failed_call_stands_before_the_text_of_the_tool(
     assert (
         (first.startswith(before), rest) == (True, error) if before else first == error
     )
+
+
+@pytest.mark.parametrize("onward", ["/more", "alt+m"])
+@pytest.mark.parametrize("answer", ["", "So far so good."])
+def test_a_side_conversation_at_the_money_limit_names_the_way_on(
+    monkeypatch, onward, answer
+):
+    monkeypatch.setenv("LC_ALL", "zh_TW.UTF-8")
+    stop = reached(BudgetAxis("cost", used=2.0, soft=1.9, hard=2.0), 2.0)
+    ended = {"error": stop.reason, "stop_parts": dict(stop.parts)}
+    said = said_beside(answer, ended, onward=onward)
+    assert said.startswith(answer)
+    assert "$2.00" in said and onward in said
+    assert "limit" not in said and "allows more" not in said
+
+
+def test_the_answer_of_a_side_conversation_stands_as_it_is():
+    assert said_beside("Fine.", {"error": None}) == "Fine."

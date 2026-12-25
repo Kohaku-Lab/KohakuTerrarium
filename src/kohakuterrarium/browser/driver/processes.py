@@ -136,12 +136,12 @@ class BrowserProcesses:
 
     On Windows an open handle per process stops its id being reused; on
     Linux a pidfd names the exact process, and where there is neither (macOS)
-    the time it began does. ``kill`` (once; later calls do nothing) ends the root's tree only while the root is still the process
-    that was held, then each held process; ``running`` tells whether any may
-    still run; ``release`` forgets the pids and gives the holds back, as
-    garbage collection does. Any thread may call these; holds a running
-    ``kill`` or ``running`` uses stay open until it returns, a ``release``
-    meanwhile included.
+    the time it began does. ``kill`` (once; later calls do nothing) ends the
+    root's tree only while the root is still the process that was held, then
+    each held process; ``running`` tells whether any may still run; ``release``
+    forgets the pids and gives the holds back, as garbage collection does. Any
+    thread may call these; holds a running ``kill`` or ``running`` uses stay
+    open until it returns, a ``release`` meanwhile included.
     """
 
     def __init__(self, pids: list[int]) -> None:

@@ -10,6 +10,7 @@ from kohakuterrarium.builtins.command_words.outage import outage_line
 from kohakuterrarium.builtins.command_words.silence import silence_line, silence_of
 from kohakuterrarium.builtins.command_words.trigger import trigger_name
 from kohakuterrarium.builtins.command_words.turn_error import (
+    said_beside,
     said_error,
     said_service_error,
     said_subagent_error,
@@ -505,7 +506,7 @@ class TUIOutput(TUIKtUiMixin, BaseOutputModule):
                 pass  # the answer to /btw tells it
             case "btw_result":
                 self._tui.add_system_notice(
-                    name_detail or str(metadata.get("error") or ""),
+                    said_beside(name_detail, metadata),
                     command=say("btw · side conversation {id}", id=job_id),
                     error=bool(metadata.get("error")),
                     target=t,
@@ -808,7 +809,7 @@ class TUIOutput(TUIKtUiMixin, BaseOutputModule):
                 total_in += data.get("prompt_tokens", 0)
                 total_out += data.get("completion_tokens", 0)
                 total_cached += data.get("cached_tokens", 0)
-                last_prompt = data.get("prompt_tokens", 0)
+                last_prompt = data.get("context_tokens") or data.get("prompt_tokens", 0)
         if total_in or total_out:
             self._tui.restore_token_usage(
                 total_in, total_out, last_prompt, total_cached

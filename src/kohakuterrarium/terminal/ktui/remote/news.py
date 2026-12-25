@@ -1,6 +1,7 @@
 """The server's change feed (``/ws/changes``): it says at once that the attached session has
-other creatures, channels, models or turns, that something waits for the user anywhere, and
-that the user was given something. Without it ktui looks on every beat of its own.
+other creatures, channels, models or turns, that something waits for the user anywhere,
+that the user was given something, and what the process of the server's own creatures does.
+Without it ktui looks on every beat of its own.
 """
 
 import asyncio
@@ -24,10 +25,12 @@ ASKED = ("open_sessions", "symbionts", "gems")
 
 async def _hear(session: "RemoteSession", ws: Any) -> None:
     watched = ""
+    # only what changes from now on is told
+    session.spawn(session.node.read())
     while True:
         if watched != session.session_id:
             watched = session.session_id
-            wanted = [f"session:{watched}", *ASKED, "given"]
+            wanted = [f"session:{watched}", *ASKED, "given", "node"]
             await ws.send(json.dumps({"watch": wanted}))
         kinds = json.loads(await ws.recv()).get("kinds") or ()
         if f"session:{watched}" in kinds:
@@ -36,6 +39,8 @@ async def _hear(session: "RemoteSession", ws: Any) -> None:
         session.tell_asked(kind for kind in ASKED if kind in kinds)
         if "given" in kinds:
             session.spawn(session.on_given())
+        if "node" in kinds:
+            session.spawn(session.node.read())
 
 
 async def follow_news(session: "RemoteSession") -> None:
@@ -62,6 +67,7 @@ async def follow_news(session: "RemoteSession") -> None:
             ValueError,
         ) as exc:
             logger.debug("no news from the server", error=str(exc))
+            session.node.forget()
         finally:
             session.hears = False
             session.tell_asked(ASKED)

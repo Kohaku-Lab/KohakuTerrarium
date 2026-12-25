@@ -10,6 +10,7 @@ The agent's output router calls into this module:
 from typing import Any
 
 from kohakuterrarium.builtins.command_words.turn_error import (
+    said_beside,
     said_service_error,
     said_subagent_error,
 )
@@ -293,7 +294,7 @@ class RichCLIOutput(BaseOutputModule):
             self.app.on_notification_event(
                 {
                     "title": say("btw · side conversation {id}", id=job_id),
-                    "text": detail or str(metadata.get("error") or ""),
+                    "text": said_beside(detail, metadata),
                     "level": "error" if metadata.get("error") else "info",
                 }
             )
@@ -446,7 +447,10 @@ class RichCLIOutput(BaseOutputModule):
             completion = metadata.get("completion_tokens", 0)
             max_ctx = metadata.get("max_context", 0)
             cached = metadata.get("cached_tokens", 0) or 0
-            self.app.on_token_update(prompt, completion, max_ctx, cached=cached)
+            context = metadata.get("context_tokens", 0) or prompt
+            self.app.on_token_update(
+                prompt, completion, max_ctx, cached=cached, context=context
+            )
             return
 
         if activity_type == "compact_start":

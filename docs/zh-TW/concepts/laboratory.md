@@ -118,7 +118,7 @@ gRPC、不是原始 TCP、也不是 QUIC。三個原因：
 
 WebSocket 對設計來說並非 load-bearing：[傳輸層](#四個層級)
 是一個小 Protocol，`InProcTransport` 也實作它（每個測試都會用）。
-換成 QUIC 或 Unix socket 只需要寫一份新的 `_internal/transport_*.py`。
+換成 QUIC 或 Unix socket 只需要寫一份新的 `laboratory/_internal/transport_*.py`。
 
 ## 封包系統
 
@@ -152,10 +152,10 @@ Header 是 msgpack（小、schema 彈性、快）。Payload 是任意 bytes，
 
 | 層級 | 關注點 | 關鍵檔案 |
 |------|---------|-----------|
-| **L1** Transport | 節點之間的 byte stream（WebSocket 或程序內） | `_internal/transport/ws.py`, `_internal/transport/inproc.py` |
-| **L2** Envelope | 成幀、路由 metadata、簽章 | `_internal/envelope.py` |
-| **L3** Connection | handshake、heartbeat、定址、成員管理 | `_internal/host.py`, `_internal/client.py`, `_internal/protocol.py` |
-| **L4** Verbs | 使用者可見的傳遞原語 + APP 命名空間 | `verbs.py` (`Channel`, `Topic`), `_internal/app/` (`AppMessage`) |
+| **L1** Transport | 節點之間的 byte stream（WebSocket 或程序內） | `laboratory/_internal/transport/ws.py`, `laboratory/_internal/transport/inproc.py` |
+| **L2** Envelope | 成幀、路由 metadata、簽章 | `laboratory/_internal/envelope.py` |
+| **L3** Connection | handshake、heartbeat、定址、成員管理 | `laboratory/_internal/host.py`, `laboratory/_internal/client.py`, `laboratory/_internal/protocol.py` |
+| **L4** Verbs | 使用者可見的傳遞原語 + APP 命名空間 | `laboratory/verbs.py` (`Channel`, `Topic`), `laboratory/_internal/app/` (`AppMessage`) |
 
 ### Envelope 種類
 
@@ -251,6 +251,8 @@ Studio 永遠不需要知道一隻生物住在程序內還是遠端機器上。
 
 `/fork` 不論在哪裡輸入，也會詢問主機（`studio.fork`）。主機有每一部分的副本，所以複製的
 是整個團隊，新工作階段存在主機上。全部都在主機上的工作階段，則在它執行的地方複製。
+
+任何節點上的外掛想知道它記著的工作階段後來怎麼樣了（例如使用者刪掉了它），也由主機回答（`studio.sessions`），因為列表在主機上。
 
 - 變更需要的節點離線時，什麼都不會變更，回答會說明它從何時起離線；之後也不會補做。
   `group_send` 訊息則會等待。

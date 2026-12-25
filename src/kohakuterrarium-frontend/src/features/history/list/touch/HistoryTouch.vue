@@ -138,7 +138,7 @@ const nothing = computed(() => {
 })
 
 // One whose machine is away has no other id than its name.
-const asksOfRow = (row) => asksOf(waiting.items.value, row.live?.runtime_id || row.key)
+const asksOfRow = (row) => asksOf(waiting.all.value, row.live?.runtime_id || row.key).filter((ask) => !ask.drive)
 const isOpen = (row) => columns.value === 2 && [`session:${row.key}`, `attach:${row.live?.runtime_id}`].includes(tabs.activeId)
 
 function open(row) {

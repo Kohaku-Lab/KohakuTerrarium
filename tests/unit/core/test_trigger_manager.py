@@ -143,6 +143,26 @@ class TestPosting:
             assert "t1" in event.prompt_override
             assert not said.by_user and said.text == "Look at the build"
 
+    async def test_a_time_that_comes_in_a_turn_is_left_out_when_it_says_so(self):
+        queue, turns = _Queue(), []
+        m = TriggerManager(
+            _refuse,
+            post_event=queue.post,
+            running_turn=lambda: turns[-1] if turns else None,
+        )
+        trigger = _StubTrigger()
+        trigger.skip_busy = True
+        await m.add(trigger, trigger_id="t")
+        turns.append(asyncio.get_running_loop().create_future())
+        trigger.queue.put_nowait(_tick("in the turn"))
+        await wait_until(trigger.queue.empty)
+        await asyncio.sleep(0)
+        turns.clear()
+        trigger.queue.put_nowait(_tick("after it"))
+        await wait_until(lambda: queue.posted)
+        assert queue.posted == ["after it"]
+        await m.stop_all()
+
     async def test_a_paced_trigger_waits_for_its_turn(self):
         queue = _Queue()
         m = TriggerManager(_refuse, post_event=queue.post)

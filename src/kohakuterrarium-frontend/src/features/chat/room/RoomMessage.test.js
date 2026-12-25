@@ -6,6 +6,7 @@ import { defineComponent, h } from "vue"
 import RoomActions from "./RoomActions.vue"
 import RoomMessage from "./RoomMessage.vue"
 import { useRoom } from "@/features/chat/room/room"
+import { roomsAPI } from "@/state/rooms/roomsApi"
 import { mountInRoom, row } from "@/features/session/testing/roomHost"
 
 beforeEach(() => {
@@ -66,6 +67,23 @@ describe("a message of a channel", () => {
     chat.historyPageByTab.bob = { initialized: true }
     await flushPromises()
     expect(viewport.shown).toEqual(["a2"])
+  })
+
+  it("says who reads it later, once for a run of messages, and has one read it now", async () => {
+    const readNow = vi.spyOn(roomsAPI, "readNow").mockResolvedValue({ readers: ["bob"] })
+    const rows = [row("m1", "human", "one"), row("m2", "human", "two"), row("m3", "human", "three")]
+    const waits = (...ids) =>
+      ids.map((id) => ({ id: `w${id}`, later: true, channel: "tasks", message_id: id }))
+    const chat = { waitingByTab: { bob: waits("m1", "m2", "m3"), ann: waits("m3") } }
+    const later = (message) => show(message, { rows, chat }).wrapper.find("[data-test=room-later]")
+    expect(later(rows[0]).exists()).toBe(false)
+    expect(later(rows[1]).text()).toContain("bob")
+    const both = later(rows[2])
+    expect(both.text()).toMatch(/ann.*bob/)
+    await both.findAll("button")[2].trigger("click")
+    expect(readNow).toHaveBeenLastCalledWith("g1", "tasks", ["bob_1"])
+    await both.get("[data-test=room-read-now]").trigger("click")
+    expect(readNow).toHaveBeenLastCalledWith("g1", "tasks", ["ann_1", "bob_1"])
   })
 
   it("names the computer of the server once, and another machine with each run", () => {

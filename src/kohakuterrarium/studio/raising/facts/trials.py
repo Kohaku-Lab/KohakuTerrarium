@@ -11,9 +11,9 @@ from kohakuterrarium.studio.persistence.viewer.exchanges import (
     build_exchanges_payload,
     with_times,
 )
-from kohakuterrarium.studio.raising.generations import Generations
 from kohakuterrarium.studio.raising.record import Records
 from kohakuterrarium.studio.raising.sessions import KEEPER
+from kohakuterrarium.studio.raising.team.generations import generations_of
 from kohakuterrarium.studio.sessions.live.tracking import GENERATION
 from kohakuterrarium.studio.usage.recorded import recorded_in
 from kohakuterrarium.studio.usage.spent import Sum
@@ -36,7 +36,7 @@ def trials_of(
         row
         for row in index.matching(every_file=True)
         if (row.get("studio") or {}).get("folder")
-        and records.is_of(row["studio"]["folder"], creature)
+        and records.is_of(row["studio"], creature)
     ]
     rows.sort(key=lambda row: row.get("last_active") or "", reverse=True)
     now = {Path(path).name for path in records.sessions()}
@@ -107,7 +107,7 @@ def _generation(path: Path, creature: Path) -> dict[str, Any] | None:
     """The generation that ran in a session of a comparison."""
     mark = read_session_meta(path, keys=("started_by",)).get("started_by") or {}
     key = mark.get(GENERATION)
-    return Generations(creature).told(key) if key else None
+    return generations_of(creature).told(key) if key else None
 
 
 __all__ = ["trials_of"]

@@ -8,7 +8,7 @@
       <button type="button" class="kt-tap-around self-start max-w-full flex items-center gap-1.5 text-left" :aria-expanded="open" data-test="gem-attention" @click="open = !open">
         <span class="shrink-0 text-warm-500" :class="open ? 'i-carbon-chevron-down' : 'i-carbon-chevron-right'" />
         <span class="shrink-0" :class="LABEL">{{ t(unknown ? "gems.setup.begin" : "gems.setup.attention") }}</span>
-        <span class="truncate" :class="HINT">{{ picked || (unknown ? "" : t("gems.setup.attentionNone")) }}</span>
+        <span class="truncate" :class="HINT">{{ picked || (unknown || !known ? "" : t("gems.setup.attentionNone")) }}</span>
       </button>
       <span v-if="open && !(unknown && picked)" :class="HINT">{{ t(unknown ? "gems.setup.attentionFirst" : "gems.setup.attentionHint") }}</span>
       <ul v-if="open" class="kt-v2-card m-0 p-0 list-none overflow-hidden">
@@ -19,19 +19,21 @@
             <PathText class="flex-1 !text-right font-mono kt-text-caption text-warm-500" :path="place.path" />
           </label>
         </li>
+        <li v-if="!known" class="kt-v2-line border-b px-3 py-2.5"><LoadingLine /></li>
         <li>
           <button type="button" class="w-full min-h-10 max-md:min-h-12 px-3 flex items-center gap-2.5 kt-text-body text-iolite hover:bg-warm-200/60 dark:hover:bg-warm-800/40" data-test="gem-add-folder" @click="picking = true"><span class="i-carbon-add w-4 shrink-0" />{{ t(places.length ? "gems.setup.addFolder" : "gems.setup.chooseFolder") }}</button>
         </li>
       </ul>
     </div>
-    <FolderSheet v-if="picking && isCompact" initial="" @close="picking = false" @back="picking = false" @pick="add" />
+    <FolderSheet v-if="picking && isCompact" :title="t(places.length ? 'gems.setup.addFolder' : 'gems.setup.chooseFolder')" initial="" @close="picking = false" @back="picking = false" @pick="add" />
     <DirectoryPickerDialog v-else-if="!isCompact" v-model="picking" @pick="add" />
   </div>
 </template>
 
 <script setup>
-import { computed, ref } from "vue"
+import { computed, ref, watch } from "vue"
 
+import LoadingLine from "@/design/LoadingLine.vue"
 import PathText from "@/design/PathText.vue"
 import DirectoryPickerDialog from "@/design/dialog/DirectoryPickerDialog.vue"
 import { FolderSheet } from "@/features/files/choosing/laterFolderSheet"
@@ -41,16 +43,21 @@ import { HINT, LABEL } from "@/design/settings/formText"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** What the Gem is for: its purpose, and folders to pay special attention to. */
-const props = defineProps({ projects: { type: Array, required: true } })
+const props = defineProps({
+  projects: { type: Array, required: true },
+  // Whether KT has told its projects.
+  known: { type: Boolean, default: true },
+})
 const draft = defineModel("draft", { type: Object, required: true })
 
 const { t } = useI18n()
 const { isCompact } = useDensity()
 const picking = ref(false)
 // Where KT knows no project, a folder is where it can begin.
-const unknown = computed(() => !props.projects.length)
+const unknown = computed(() => props.known && !props.projects.length)
 const open = ref(unknown.value)
-const added = ref(draft.value.looks_after.filter((path) => !props.projects.some((one) => one.path === path)))
+watch(unknown, (none) => none && (open.value = true))
+const added = ref([...draft.value.looks_after])
 
 const places = computed(() => {
   const known = new Set(props.projects.map((one) => one.path))

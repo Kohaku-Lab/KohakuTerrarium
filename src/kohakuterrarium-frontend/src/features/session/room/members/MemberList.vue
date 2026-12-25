@@ -12,16 +12,24 @@
             ><span class="truncate">{{ member.name }}</span
             ><span v-if="member.privileged" class="i-carbon-security kt-text-caption text-iolite/80 shrink-0" /><GuestMark v-if="member.guest" class="kt-text-caption" />
           </span>
-          <small v-if="!asksBy(member.name).length"
+          <small v-if="!openBy(member.name).length"
             ><span :title="member.absence && absentLine(member.absence)" :data-test="member.absence && `member-away-${member.name}`">{{ member.absence ? absentLine(member.absence) : t(`room.mode.${modeOf(member)}`) }}</span
+            ><span v-if="member.listens && apartOf(people.known.value, member).mode" :data-test="`member-reads-${member.name}`" class="basis-full">{{ it(`attention.of.${apartOf(people.known.value, member).mode}`) }}</span
             ><SiteChip v-if="member.site" class="min-w-0" :node-id="member.site"
           /></small>
         </span>
       </button>
       <span v-if="people.working.value.has(member.name)" class="room-member__side"><span class="i-carbon-circle-dash animate-spin" /></span>
       <button v-else type="button" class="room-member__side" :title="t('room.options', { name: member.name })" :aria-label="t('room.options', { name: member.name })" :data-test="`member-options-${member.name}`" @click="$emit('options', member.name, $event)"><span class="i-carbon-overflow-menu-horizontal" /></button>
-      <WaitingLine marked :asks="asksBy(member.name)" :name="member.name" class="room-member__asks" @pick="open(member.name)" />
+      <WaitingLine :marked="isAsking(stateOf(member))" :asks="openBy(member.name)" :name="member.name" class="room-member__asks" :class="{ 'is-held': asksBy(member.name).length }" @pick="open(member.name)" />
+      <AttentionRule v-if="people.reading.value === member.name" class="room-member__reads" one :rule="apartOf(people.known.value, member)" :above="{ ...all, ...ruleOf(people.known.value) }" :change="(rule) => people.setReading(rule, member.name)" :touch="touch" />
     </div>
+    <button v-if="members.length" type="button" class="room-reads" :aria-expanded="readingAll" data-test="room-reads" @click="people.reading.value = readingAll ? '' : EVERYBODY">
+      <span>{{ it("attention.mode") }}</span
+      ><span class="room-reads__who flex-1 min-w-0 truncate">{{ it(`attention.mode.${ruleOf(people.known.value).mode || all.mode}`) }}</span
+      ><span :class="readingAll ? 'i-carbon-chevron-up' : 'i-carbon-chevron-down'" />
+    </button>
+    <AttentionRule v-if="readingAll" class="px-1.5" :rule="ruleOf(people.known.value)" :above="all" :change="people.setReading" :touch="touch" />
     <h4 v-if="others.length">
       {{ t("room.canJoin") }}<span>{{ others.length }}</span>
     </h4>
@@ -47,18 +55,22 @@ import { computed } from "vue"
 import GuestMark from "@/design/marks/GuestMark.vue"
 import SiteChip from "@/features/cluster/SiteChip.vue"
 import { useMachineTexts } from "@/state/machines/useMachineTexts"
+import AttentionRule from "@/features/room/attention/AttentionRule.vue"
+import { apartOf, ruleOf, useAttentionOfAll } from "@/features/room/attention/attention"
 import RoomFace from "@/features/chat/room/RoomFace.vue"
-import { modeOf } from "@/features/chat/room/useRoomMembers"
+import { EVERYBODY, modeOf } from "@/features/chat/room/useRoomMembers"
 import { tabKeyFor } from "@/state/sessions/members/creatureKeys"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { creatureState, creatureWork } from "@/state/sessions/members/creatures"
 import { useSessionWaits } from "@/features/session/model/useSessionWaits"
 import { useV2T } from "@/platform/i18n/sessionTexts"
+import { isAsking } from "@/state/waiting/asks"
 import WaitingLine from "@/features/waiting/WaitingLine.vue"
+import { useI18n } from "@/platform/i18n/i18n"
 
 /**
- * Who is in a channel and which creatures of the session can join it with one
- * press. `people` is a `useRoomMembers`. Emits `options` with a member's name
+ * Who is in a channel, who of them reads a message at once, and which creatures of the
+ * session can join it with one press. `people` is a `useRoomMembers`. Emits `options` with a member's name
  * and the click.
  */
 const props = defineProps({
@@ -70,11 +82,14 @@ const emit = defineEmits(["options", "opened"])
 
 const ctx = useSessionV2()
 const t = useV2T()
+const { t: it } = useI18n()
+const all = useAttentionOfAll()
 const { absentLine } = useMachineTexts()
 const members = computed(() => props.people.members.value)
 const others = computed(() => props.people.others.value)
-const { asksBy } = useSessionWaits(ctx)
-const stateOf = (creature) => (asksBy(creature.name).length ? "waiting" : creatureState(creature.status, creatureWork(ctx.chat, creature.key)))
+const readingAll = computed(() => props.people.reading.value === EVERYBODY)
+const { asksBy, openBy, markBy } = useSessionWaits(ctx)
+const stateOf = (creature) => markBy(creature.name, creatureState(creature.status, creatureWork(ctx.chat, creature.key)))
 
 function open(name) {
   ctx.chat.openTab(tabKeyFor(name, ctx.chat._rootSourceName))
@@ -138,8 +153,36 @@ function open(name) {
   flex: 0 0 100%;
   margin-top: -0.25rem;
   padding: 0 0.375rem 0.3125rem 2.75rem;
-  color: var(--kg-ink-amber);
+  color: var(--kg-muted);
   font-size: var(--kt-fs-caption);
+}
+.room-members .room-member__reads {
+  flex: 0 0 100%;
+  padding: 0 0.375rem 0.375rem 2.75rem;
+}
+.room-members .room-reads {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 2rem;
+  padding: 0 0.625rem 0 0.375rem;
+  border-radius: 0.5625rem;
+  color: var(--kg-muted);
+  font-size: var(--kt-fs-caption);
+}
+.room-reads__who {
+  color: var(--kg-text-2);
+}
+.room-members .room-reads:hover {
+  background: var(--v2-tab-hover);
+}
+.room-members--touch .room-reads {
+  min-height: 3rem;
+  font-size: var(--kt-fs-body);
+}
+.room-members .room-member__asks.is-held {
+  color: var(--kg-ink-amber);
 }
 .room-member--out .room-member__who {
   opacity: 0.8;

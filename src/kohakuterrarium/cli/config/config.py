@@ -36,6 +36,8 @@ _node_show_cli = deferred("kohakuterrarium.cli.identity.node:show_cli")
 _settings_edit_cli = deferred("kohakuterrarium.cli.identity.settings:edit_cli")
 _settings_path_cli = deferred("kohakuterrarium.cli.identity.settings:path_cli")
 _settings_show_cli = deferred("kohakuterrarium.cli.identity.settings:show_cli")
+_attention_set_cli = deferred("kohakuterrarium.cli.identity.attention:set_cli")
+_attention_show_cli = deferred("kohakuterrarium.cli.identity.attention:show_cli")
 _spawn_set_cli = deferred("kohakuterrarium.cli.identity.spawn:set_cli")
 _spawn_show_cli = deferred("kohakuterrarium.cli.identity.spawn:show_cli")
 
@@ -165,6 +167,10 @@ def config_cli(args):
             return _dispatch_mcp(args)
         case "drive":
             return _dispatch_drive(args)
+        case "attention" if getattr(args, "config_attention_command", None) == "set":
+            return _attention_set_cli(args.field, args.value)
+        case "attention":
+            return _attention_show_cli()
         case "spawn" if getattr(args, "config_spawn_command", None) == "set":
             return _spawn_set_cli(args.field, args.value)
         case "spawn":

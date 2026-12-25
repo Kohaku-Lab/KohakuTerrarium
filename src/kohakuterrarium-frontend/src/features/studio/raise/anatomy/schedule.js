@@ -3,6 +3,10 @@ import { MONTH_DAYS, WEEKDAYS, readDays } from "@/platform/time/dayNames"
 /** The keys of a `type: schedule` trigger that say its time; it has one of them. */
 export const SCHEDULE = ["daily_at", "hourly_at", "every_minutes"]
 
+/** What a time of each kind begins with, and the numbers it can be. */
+export const FIRST = { daily_at: "09:00", hourly_at: 0, every_minutes: 30 }
+export const RANGE = { hourly_at: [0, 59], every_minutes: [1, 1440] }
+
 const two = (n) => String(n).padStart(2, "0")
 
 /** The one time of a schedule: `{ key, value }`, that of a day as `hh:mm`. */

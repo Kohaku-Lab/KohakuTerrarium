@@ -17,6 +17,10 @@ export const roomsAPI = {
   async stop(session, room) {
     return (await api.post(`${of(session, room)}/stop`)).data
   },
+  /** Let members, all or `creatures` by id, read now what they would later; `{ readers }`. */
+  async readNow(session, room, creatures = null) {
+    return (await api.post(`${of(session, room)}/read-now`, creatures ? { creatures } : {})).data
+  },
   /** The messages that settled something, newest first. */
   async decisions(session, room) {
     return (await api.get(`${of(session, room)}/decisions`)).data.messages

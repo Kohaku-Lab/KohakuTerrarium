@@ -55,6 +55,7 @@ from kohakuterrarium.terminal.ktui.remote.line import (
     Line,
 )
 from kohakuterrarium.terminal.ktui.remote.news import follow_news
+from kohakuterrarium.terminal.ktui.remote.own_node import OwnNode
 from kohakuterrarium.terminal.ktui.remote.outbox import (
     PIECE,
     Letter,
@@ -81,6 +82,8 @@ MEDIA_MAX_BYTES = 8 * 1024 * 1024
 RETRY_PAUSES = (1.0, 2.0, 4.0, 5.0)
 POLL_SECONDS = 5.0
 SELDOM_SECONDS = 60.0
+# so long the terminal waits for what the creatures have set before it opens
+OPEN_SECONDS = 4.0
 # what a server says when it has nothing to say
 _BARE = ("Not Found", "Method Not Allowed", "Internal Server Error")
 # a file goes to the server in pieces of so many bytes
@@ -112,7 +115,10 @@ class RemoteSession(FrameDispatch):
         # creatures that were here and go on in another session of the server, by id
         self.moved: dict[str, Moved] = {}
         self.connected = False
-        self.line = Line(self.outbox, lambda level, text: self.on_link(level, text))
+        self.node = OwnNode(self)
+        self.line = Line(
+            self.outbox, self.node, lambda level, text: self.on_link(level, text)
+        )
         # set while there is no connection, for calls that wait for a whole turn
         self._gone = asyncio.Event()
         # set when one is tried again, and then replaced
@@ -139,6 +145,11 @@ class RemoteSession(FrameDispatch):
         self.asked: set[str] = set()
         self.asked_news = asyncio.Event()
         self._looked_at = 0.0
+        # creatures whose commands and settings are not known yet, and those asked now
+        self._unread: set[str] = set()
+        self._reading: set[str] = set()
+        # creatures whose conversation could not be read, and is still to be drawn
+        self.undrawn: set[str] = set()
         # whether the server runs the session
         self.running = True
         # set by the launcher: told about errors; told the state of the line (no text: fine);
@@ -372,7 +383,12 @@ class RemoteSession(FrameDispatch):
             raise RemoteError(
                 say("session {session_id} has no creatures", session_id=self.session_id)
             )
-        await asyncio.gather(*map(self._read, self._present()))
+        reads = asyncio.ensure_future(asyncio.gather(*map(self._read, self._present())))
+        try:
+            await asyncio.wait_for(asyncio.shield(reads), OPEN_SECONDS)
+        except asyncio.TimeoutError:
+            # its creatures may be held up, which is said once it is open
+            self.spawn(self._later(reads))
 
     def home_of(self, creature_id: str) -> str:
         """The machine of a creature; empty when it is the server's own."""
@@ -384,9 +400,30 @@ class RemoteSession(FrameDispatch):
         """The creatures whose machine is there."""
         return [c for c in self.creatures.values() if absence_of(c) is None]
 
+    async def _later(self, reading: Awaitable[Any]) -> None:
+        """A reading of creatures that is made again when the server had no answer."""
+        try:
+            await reading
+        except RemoteError as exc:
+            if exc.status is not None and exc.status < 500:
+                self.on_state("error", str(exc))
+
     async def _read(self, creature: RemoteCreature) -> None:
-        agent = creature.agent
-        await asyncio.gather(agent.load_commands(), agent.load_state())
+        """Reads what it knows and has set, unless that is under way."""
+        cid, agent = creature.creature_id, creature.agent
+        if cid in self._reading:
+            return
+        self._reading.add(cid)
+        self._unread.add(cid)
+        try:
+            await asyncio.gather(agent.load_commands(), agent.load_state())
+            self._unread.discard(cid)
+        except RemoteError as exc:
+            if exc.status is not None and exc.status < 500:
+                self._unread.discard(cid)
+            raise
+        finally:
+            self._reading.discard(cid)
 
     async def _members(self) -> list[dict]:
         """The creatures of the session; of the one it is part of once a merge ended it."""
@@ -465,8 +502,8 @@ class RemoteSession(FrameDispatch):
                 elif not self.connected:
                     # while it is, the frames say so
                     creature.agent.processing = in_turn(info)
-                if was_away and not away:
-                    self.spawn(self._read(creature))
+                if not away and (was_away or cid in self._unread):
+                    self.spawn(self._later(self._read(creature)))
                 moved = moved or away != was_away
             else:
                 self.creatures[cid] = creature = RemoteCreature(self, info)
@@ -567,11 +604,15 @@ class RemoteSession(FrameDispatch):
                 await held.read_back(ask, turns)
             else:
                 await held.read(ask, anew)
+                self.undrawn.discard(creature.creature_id)
                 creature.agent._branch_view = dict(held.branches)
                 if held.answered or absence_of(creature) is not None:
                     held.answered = await self.answers_held(creature)
         except RemoteError as exc:
-            if exc.status is not None and absence_of(creature) is None:
+            if exc.status is None or self.node.sentence:
+                # drawn once the creatures answer
+                self.undrawn.add(creature.creature_id)
+            elif absence_of(creature) is None:
                 self.on_state(
                     "warning",
                     say(

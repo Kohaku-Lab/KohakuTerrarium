@@ -15,7 +15,7 @@ Snapshot shape (under ``meta["runtime_topology"]``):
 
     {
         "channels": [{"name": str, "description": str, "direct"?: true,
-                      "creator"?: creature_id, "closed"?: bool}, ...],
+                      "creator"?: creature_id, "closed"?: bool, "attention"?: {...}}, ...],
         "listen_edges": {creature_id: [channel_name, ...]},
         "send_edges":   {creature_id: [channel_name, ...]},
     }
@@ -37,6 +37,7 @@ from typing import TYPE_CHECKING, Any
 
 import kohakuterrarium.terrarium.channels.channels as _channels
 import kohakuterrarium.terrarium.graph.topology as _topo
+from kohakuterrarium.core.config.attention import newer_block
 from kohakuterrarium.errors import ChannelRenameError
 from kohakuterrarium.terrarium.channels.rename import rename_live_channel
 from kohakuterrarium.terrarium.creature.naming import record_key
@@ -82,6 +83,7 @@ def snapshot(engine: "Terrarium", graph_id: str) -> None:
             | ({"direct": True} if ch.direct else {})
             | ({"creator": ch.creator} if ch.creator in g.resident_ids else {})
             | ({"closed": ch.closed} if ch.closed != ch.direct else {})
+            | ({"attention": ch.attention} if ch.attention else {})
             for ch in g.channels.values()
         ],
         "listen_edges": {
@@ -217,6 +219,9 @@ async def _replay_into(
         if name in g.channels:
             if isinstance(closed, bool):
                 _topo.update_channel(engine._topology, graph_id, name, closed=closed)
+            if ch.get("attention"):
+                block = newer_block(g.channels[name].attention, ch["attention"])
+                _topo.update_channel(engine._topology, graph_id, name, attention=block)
             continue
         try:
             await engine.add_channel(
@@ -226,6 +231,7 @@ async def _replay_into(
                 direct=ch.get("direct") is True,
                 creator=creator if creator in g.creature_ids else None,
                 closed=closed if isinstance(closed, bool) else None,
+                attention=ch.get("attention"),
             )
         except Exception:  # pragma: no cover - defensive
             leftovers["channels"].append(dict(ch))

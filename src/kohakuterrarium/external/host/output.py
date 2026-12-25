@@ -5,6 +5,7 @@ recording, run captures and output wiring see the same events a normal turn
 produces. Sinks for interfaces the creature does not declare drop their input.
 """
 
+import hashlib
 import uuid
 from typing import Any
 
@@ -31,6 +32,14 @@ _USAGE_KEYS = (
     "reasoning_tokens",
     "cache_creation_input_tokens",
 )
+
+
+def job_of(name: str, call_id: Any) -> str:
+    """The job id of the call that the harness knows as ``name`` and ``call_id``: always
+    the same for the two."""
+    if not call_id:
+        return f"{name}_{uuid.uuid4().hex[:8]}"
+    return f"{name}_{hashlib.sha256(str(call_id).encode()).hexdigest()[:12]}"
 
 
 class HostOutputMixin:
@@ -159,7 +168,7 @@ class HostOutputMixin:
         await self.creature._flush_output()
         self._turn_text.note(kind)
         name = str(payload.get("name") or "tool")
-        job_id = f"{name}_{payload.get('id') or uuid.uuid4().hex[:8]}"
+        job_id = job_of(name, payload.get("id"))
         _, label = make_job_label(job_id)
         router = self.creature.output_router
         match kind:
@@ -214,16 +223,18 @@ class HostOutputMixin:
 
         Keys: the usual ``prompt_tokens`` / ``completion_tokens`` /
         ``cached_tokens`` / ``total_tokens`` / ``reasoning_tokens``, plus
-        ``context_used`` (tokens in the harness context, defaults to
-        ``prompt_tokens``), ``context_size`` (its window) and ``cost_usd`` (what
-        the round costs by API, when the harness knows it).
+        ``context_used`` (tokens in the harness context), ``context_size`` (its
+        window) and ``cost_usd`` (what the round costs by API, when the harness
+        knows it). ``prompt_tokens`` is all input of the round, the cached part
+        included; without it ``context_used`` counts, and the other way round.
         """
         if self._drop("usage", "emit_usage"):
             return
         creature = self.creature
         normalized = {k: int(usage[k]) for k in _USAGE_KEYS if usage.get(k) is not None}
         if usage.get("context_used") is not None:
-            normalized["prompt_tokens"] = int(usage["context_used"])
+            normalized["context_used"] = int(usage["context_used"])
+            normalized.setdefault("prompt_tokens", normalized["context_used"])
         normalized.setdefault("prompt_tokens", 0)
         normalized.setdefault("completion_tokens", 0)
         normalized.setdefault(
