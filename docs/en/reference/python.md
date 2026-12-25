@@ -463,11 +463,12 @@ listener receives every send):
 
 Recipes and resume-into:
 
-- `await engine.apply_recipe(recipe, *, graph=None, pwd=None, llm=None, strict=True, start=True, session=None, creature_builder=None, created_ids=None, io="config", on_applied=None) -> GraphTopology`:
+- `await engine.apply_recipe(recipe, *, graph=None, pwd=None, llm=None, strict=True, start=True, session=None, session_name="", creature_builder=None, created_ids=None, io="config", on_applied=None) -> GraphTopology`:
   `io` is `"config"` (each creature's declared input runs, except one that
   reads the terminal), `"none"`, `"hosted"` or `"headless"`, as in `add_creature`.
   `session` follows the `add_creature` contract but mints one
-  terrarium-typed store for the whole graph.
+  terrarium-typed store for the whole graph, which a non-empty
+  `session_name` names from its first record on.
 - `await engine.adopt_session(store, *, pwd=None, workspace_overrides=None, llm=None, io="none", missing_images="warn", image_repair_confirmation=None, graph_id=None, closed_members=()) -> str`:
   resume a saved session into this running engine; returns the
   `graph_id`. Saved ids are kept unless a live creature or graph has them;

@@ -405,11 +405,11 @@ async with await kt.Agent.build("@kt-biome/creatures/general", io="headless") as
 
 配方与恢复进引擎：
 
-- `await engine.apply_recipe(recipe, *, graph=None, pwd=None, llm=None, strict=True, start=True, session=None, creature_builder=None, created_ids=None, io="config", on_applied=None) -> GraphTopology`：
+- `await engine.apply_recipe(recipe, *, graph=None, pwd=None, llm=None, strict=True, start=True, session=None, session_name="", creature_builder=None, created_ids=None, io="config", on_applied=None) -> GraphTopology`：
   `io` 取 `"config"` (每只生物声明的输入都会运行，读终端的除外)、
   `"none"`、`"hosted"` 或 `"headless"`，意义同 `add_creature`。
   `session` 遵循 `add_creature` 的契约，但会替整张图创建一个
-  生态瓶型的 store。
+  生态瓶型的 store；`session_name` 不为空时，它从第一笔记录起就叫这个名字。
 - `await engine.adopt_session(store, *, pwd=None, workspace_overrides=None, llm=None, io="none", missing_images="warn", image_repair_confirmation=None, graph_id=None, closed_members=()) -> str`：
   把已保存的会话恢复进这个运行中的引擎；返回 `graph_id`。保存的 id 只要
   没被运行中的生物或图占用就会保留，见[恢复后的 id](../guides/sessions.md#恢复后的-id)。
