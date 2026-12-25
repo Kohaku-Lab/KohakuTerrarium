@@ -489,9 +489,9 @@ the old file) or `damaged` (the newer file is).
 
 ### `GET /api/app/old-copies`
 
-What KT itself no longer uses on this computer: `{"items", "bytes"}`. An item has `id`,
-`kind`, `version`, `path` and `bytes`. `kind` is `release` (a KT from before apt or dnf
-installed it) or `libraries` (of packages, for another Python; `version` is that Python's).
+What KT itself can do without on this computer: `{"items", "bytes"}`. An item has `id`,
+`kind`, `version`, `path` and `bytes`. `kind` is `kept` (a KT that stays after an update to go
+back to), `release` (a KT from before apt or dnf installed it) or `libraries` (of packages, for another Python; `version` is that Python's).
 For the administrator.
 
 ### `POST /api/app/old-copies/delete`

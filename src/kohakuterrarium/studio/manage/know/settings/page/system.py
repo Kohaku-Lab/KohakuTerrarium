@@ -153,7 +153,7 @@ def _updates(here: Here) -> str:
     pinned = f", stays on {chosen.pinned_version}" if chosen.pinned_version else ""
     return (
         f"at start: {chosen.update.mode}, channel {chosen.channel}, "
-        f"from {source}{pinned}"
+        f"from {source}{pinned}, older versions kept: {chosen.update.keep_versions}"
     )
 
 
@@ -186,7 +186,7 @@ def _left_files(here: Here) -> str:
             "which only KT 2.x needs, and KT to repair a damaged session"
         )
     if copies := len(find_old_copies()):
-        said += f"; {copies} releases or library folders that KT no longer uses"
+        said += f"; {copies} older releases or library folders KT can do without"
     return said
 
 
@@ -337,7 +337,8 @@ ENTRIES = (
     setting(
         "software",
         "updates",
-        "Whether KT looks for updates by itself, from which channel or mirror.",
+        "Whether KT looks for updates by itself, from which channel or mirror, and how many "
+        "older versions stay to go back to.",
         _updates,
         "app-update",
         words=("automatic", "beta", "mirror"),
@@ -419,7 +420,8 @@ ENTRIES = (
         "storage",
         "left-files",
         "Files that stayed on the computer KT runs on when their session was deleted, "
-        "old files of upgraded sessions, and releases and libraries KT itself no longer uses.",
+        "old files of upgraded sessions, and older releases of KT, some of them kept to go "
+        "back to after an update.",
         _left_files,
         "sessions",
         host=False,
