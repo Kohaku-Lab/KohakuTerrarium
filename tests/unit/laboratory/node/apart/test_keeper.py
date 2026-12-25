@@ -6,13 +6,14 @@ from pathlib import Path
 import pytest
 
 from kohakuterrarium.laboratory.node.apart import keeper as keeper_mod
-from kohakuterrarium.laboratory.node.apart.keeper import NodeKeeper, NodeStoppedError
+from kohakuterrarium.laboratory.node.apart.keeper import NodeKeeper
 from kohakuterrarium.laboratory.node.apart.order import (
     AFTER_CRASH,
     AGAIN,
     FRESH,
     NodeOrder,
 )
+from kohakuterrarium.laboratory.node.apart.stopped import NodeStoppedError
 from kohakuterrarium.testing.clock import FakeClock
 from tests.helpers.waiting import wait_until
 

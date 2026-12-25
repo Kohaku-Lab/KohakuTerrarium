@@ -25,7 +25,7 @@ from kohakuterrarium.api.auth.users import get_user_by_id
 from kohakuterrarium.api.deps import _session_dir, has_accounts, service_of
 from kohakuterrarium.api.managers.facts import server_facts
 from kohakuterrarium.laboratory._internal.client import RequestAbortedError
-from kohakuterrarium.laboratory.node.apart.keeper import NodeStoppedError
+from kohakuterrarium.laboratory.node.apart.stopped import NodeStoppedError
 from kohakuterrarium.studio.node.sessions.here import ask_here, directory_of
 from kohakuterrarium.studio.node.sessions.news import tell_asked
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
