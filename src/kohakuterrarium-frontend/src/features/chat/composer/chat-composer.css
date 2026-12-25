@@ -58,6 +58,7 @@
   resize: none;
   overflow-x: hidden;
   overflow-y: auto;
+  field-sizing: content;
 }
 
 /* An empty input shows its placeholder on one line, cut with an ellipsis. */

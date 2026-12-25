@@ -20,6 +20,7 @@ export default {
   "settings.modules.standing.on":
     "This creature runs on {machine}, so the switch for that machine counts.",
   "settings.modules.standing.open": "Open settings",
+  "settings.modules.held": ({ n }) => `${n} tool${n === 1 ? "" : "s"}, not there now`,
   "settings.modules.off": "off",
   "settings.modules.toggleWarning": "{name} is off. {warning}",
   "settings.modules.toggleMissing": "{name} is no longer on this creature. The list was refreshed.",

@@ -11,6 +11,7 @@ ordinary tool, or provider-native tool. All types expose a common shape::
         "options": {<option_key>: <value>},
         "enabled": True | False | None,
         "origin": {"kind", "name", "label"},  # tool / native_tool only
+        "held_back_by": "browser",  # likewise: the plugin that keeps it from the model now
     }
 
 Each type delegates inventory, options, and toggling to its existing backend.
@@ -62,6 +63,7 @@ def _inventory_native_tools(
             "schema": entry.get("option_schema", {}),
             "options": entry.get("values", {}),
             "enabled": entry.get("enabled", True),
+            "held_back_by": entry.get("held_back_by", ""),
             "origin": entry.get("origin"),
         }
         for entry in creature_state.native_tool_inventory(
@@ -82,6 +84,7 @@ def _inventory_tools(
             "schema": entry.get("option_schema", {}),
             "options": entry.get("values", {}),
             "enabled": entry.get("enabled", True),
+            "held_back_by": entry.get("held_back_by", ""),
             "origin": entry.get("origin"),
         }
         for entry in creature_state.tool_inventory(engine, session_id, creature_id)

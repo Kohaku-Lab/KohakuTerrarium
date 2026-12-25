@@ -110,6 +110,7 @@ function fit({ width, height, columns, ms }, image) {
 
 let shown = -1
 let frame = null
+let pose = ""
 /** Whether `at` lies on what is drawn of her now. */
 function meets(at) {
   if (!playing.value) return touches(still.value, at, still.value, { x: 0, y: 0, width: still.value.naturalWidth, height: still.value.naturalHeight })
@@ -148,7 +149,7 @@ function draw(now) {
 function show(at) {
   const name = at?.action || ""
   move.value = at?.move || ""
-  box.value.style.transform = at?.pose || ""
+  if (pose !== (at?.pose || "")) box.value.style.transform = pose = at?.pose || ""
   const loop = props.look.loops[name]
   if (name !== playing.value) {
     playing.value = name
@@ -174,7 +175,7 @@ function rest() {
   props.stage?.leave(me)
   emit("away")
   playing.value = move.value = ""
-  if (box.value) box.value.style.transform = ""
+  if (box.value) box.value.style.transform = pose = ""
   if (still.value) still.value.style.visibility = ""
   if (sheet.value) sheet.value.style.visibility = ""
 }
@@ -231,6 +232,7 @@ defineExpose({
   width: 100%;
   height: 100%;
   transform-origin: 50% 100%;
+  will-change: transform;
 }
 .acting__box > * {
   position: absolute;

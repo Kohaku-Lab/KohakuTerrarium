@@ -164,6 +164,7 @@ class Forecast(BasePlugin):
 - 不列出只是不显示。配置、`/plugin enable <name>`、`/module show <name>` 和 API 照样认得它；生物自己的配置写到的插件，Studio 都会显示。
 - 包可以在 `kohaku.yaml` 的条目写同样三个 key，以那里写的为准。那里有 `gone` 或 `replaced_by` 的插件不会列出。manifest 里不列出的，Library 与 `kt extension` 也不显示。
 - `standing()` 返回一个词，说明插件现在为它的生物做什么。KT 有对应文字时就会显示。
+  插件用 `get_tool_visibility()` 对模型隐藏的工具，上方也是这段文字；没列出的插件，它隐藏的工具不显示。
 
 KT 自己的插件里，`computer` 与 `browser` 是一项，`sandbox` 与 `budget` 各一项。`permgate`、`compact.auto`、`repeat_guard`、`goal`、`persistent`、`gems`、`ui.apps`、`ui.declarative` 与 `ui.view` 不列出。
 

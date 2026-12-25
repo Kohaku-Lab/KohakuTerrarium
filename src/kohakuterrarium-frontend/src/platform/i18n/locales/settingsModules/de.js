@@ -20,6 +20,7 @@ export default {
   "settings.modules.standing.on":
     "Diese Kreatur läuft auf {machine}, es zählt der Schalter für diese Maschine.",
   "settings.modules.standing.open": "Einstellungen öffnen",
+  "settings.modules.held": ({ n }) => `${n} Werkzeug${n === 1 ? "" : "e"}, zurzeit nicht da`,
   "settings.modules.off": "aus",
   "settings.modules.toggleWarning": "{name} ist aus. {warning}",
   "settings.modules.toggleMissing":

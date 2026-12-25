@@ -45,7 +45,8 @@ contributes the tools; nothing about it is built into the framework core.
 Open **Settings > Computer and browser** and turn on **Creatures have a browser**.
 Every creature has the six tools from its next answer on, those that run too; with
 the switch off no creature sees them, except one that has the browser by its own
-config.
+config. The tools of a creature then show them folded under **Browser**, with the
+reason and **Open settings**, which leads to the switch.
 
 The page says which browser there is and gets what is missing:
 

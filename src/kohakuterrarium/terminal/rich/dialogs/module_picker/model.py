@@ -42,6 +42,8 @@ class ModuleEntry:
     origin: str = ""
     # its name in the list, when it is a part of an entry
     called: str = ""
+    # why the creature has not got it now though it is on
+    held: str = ""
 
 
 @dataclass

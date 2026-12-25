@@ -109,6 +109,12 @@ export function indexOfSemanticKey(messages, key) {
   return -1
 }
 
+/** `rows` to search through without following each row: what is reactive follows only which rows there are. */
+function plainRows(rows) {
+  rows.findIndex(() => true)
+  return toRaw(rows)
+}
+
 // Per-conversation view state kept with the chat store rather than the
 // mounted panel: switching session tabs unmounts the panel while the
 // scoped store, and the conversation in it, stays alive.
@@ -164,8 +170,8 @@ export function useChatRenderWindow(
   // containment, even when its generated ``id`` changed. Falls back to the
   // legacy stable ``id`` match for rows without a physical key.
   function findAnchorIndex(anchor) {
-    const list = messages.value
     if (anchor == null) return -1
+    const list = plainRows(messages.value)
     const byId = list.findIndex((message) => message.id === anchor)
     if (byId >= 0) return byId
     return list.findIndex((message) => {

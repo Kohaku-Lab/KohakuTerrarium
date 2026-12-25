@@ -17,6 +17,7 @@ export default {
     "標為 builtin 的工具在這台機器上執行。有別的來源取代同名工具時，清單顯示正在用的那個。關掉的工具，子代理也不能用。",
   "settings.modules.standing.on": "這隻生物在 {machine} 上執行，以那台機器的開關為準。",
   "settings.modules.standing.open": "開啟設定",
+  "settings.modules.held": "{n} 個工具，目前沒有",
   "settings.modules.off": "已關閉",
   "settings.modules.toggleWarning": "{name} 已關閉。{warning}",
   "settings.modules.toggleMissing": "這隻生物已經沒有 {name}。清單已重新整理。",

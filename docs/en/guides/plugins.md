@@ -194,7 +194,8 @@ class Forecast(BasePlugin):
   A plugin with `gone` or `replaced_by` there is not listed. The Library and `kt extension`
   leave out what the manifest does not list.
 - `standing()` returns one word for what the plugin does for its creature now. KT shows a text
-  for it where it has one.
+  for it where it has one. The same text stands above the tools that the plugin keeps from the
+  model with `get_tool_visibility()`; those of an unlisted plugin are not shown.
 
 Of KT's own plugins, `computer` and `browser` are one entry, and `sandbox` and `budget` have
 one each. `permgate`, `compact.auto`, `repeat_guard`, `goal`, `persistent`, `gems`, `ui.apps`,

@@ -6,7 +6,7 @@ import "@/platform/i18n/settingsTexts"
 import ModuleSettings from "./ModuleSettings.vue"
 import { moduleEntries, settingsPlace } from "./moduleEntries"
 import { activeSection } from "@/state/settings/settingsNav"
-import { moduleDefaultsAPI } from "@/platform/api/api"
+import { moduleAPI, moduleDefaultsAPI } from "@/platform/api/api"
 
 vi.mock("@/platform/api/api", () => ({
   moduleAPI: { list: vi.fn(), setOptions: vi.fn(), toggle: vi.fn() },
@@ -73,4 +73,36 @@ it("shows a group with a switch for each plugin, what each does, and one way to 
   expect(lead).toHaveLength(1)
   await lead[0].trigger("click")
   expect(activeSection.value).toBe("computer")
+})
+
+it("says of tools that a plugin keeps back what the plugin says, and leads to the switch", async () => {
+  const tool = (name, held_back_by = "") => ({ ...plugin(name, { held_back_by }), type: "tool" })
+  const list = (standing, by) => [
+    plugin("browser", { group: "screens", standing, settings_at: "computer/computer-browser" }),
+    plugin("gems", { listed: false }),
+    tool("bash"),
+    tool("browser_act", by),
+    tool("browser_tabs", by),
+    tool("wake", "gems"),
+  ]
+  moduleAPI.list.mockResolvedValue(list("closed", "browser"))
+  const props = { sessionId: "s", creatureId: "ann" }
+  const ways = { global: { stubs: { ElSwitch: true, ElInput: true } } }
+  let wrapper = mount(ModuleSettings, { props, ...ways })
+  await flushPromises()
+  const rows = () => wrapper.findAll("[data-module]").map((one) => one.attributes("data-module"))
+  const held = () => wrapper.find("[data-held='browser']")
+  expect(rows()).toEqual(["tool:bash"])
+  expect(held().text()).toContain("The browser is not turned on.")
+  await held().find("[data-action='open-settings']").trigger("click")
+  expect(activeSection.value).toBe("computer")
+  await held().find("[aria-expanded]").trigger("click")
+  await flushPromises()
+  expect(rows()).toEqual(["tool:bash", "tool:browser_act", "tool:browser_tabs"])
+
+  moduleAPI.list.mockResolvedValue(list("shared", ""))
+  wrapper = mount(ModuleSettings, { props, ...ways })
+  await flushPromises()
+  expect(held().exists()).toBe(false)
+  expect(rows()).toHaveLength(3)
 })

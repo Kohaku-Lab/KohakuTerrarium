@@ -25,7 +25,7 @@ tools:
   - {name: write, type: builtin}
   - {name: canvas, type: builtin}
 """
-LONG = "\n\n".join(f"Paragraph {n}. " + "Moss grows slowly. " * 12 for n in range(20))
+LONG = "\n\n".join(f"Paragraph {n}. " + "Moss grows slowly. " * 12 for n in range(50))
 ANSWER = (
     f"{LONG}\n\n| Jar | Day |\n|---|---|\n| one | 2026-12-11 |\n\n![shelf](shelf.png)"
 )
@@ -108,6 +108,11 @@ def test_a_conversation_is_the_same_while_written_and_when_read_again(
         page.locator("[data-test=jump-to-latest]").wait_for(
             state="hidden", timeout=SHOWN
         )
+        # So is one who writes on meanwhile, in a field that grows with the lines.
+        box.fill("\n".join(["I look at the shelf."] * 4))
+        box.press_sequentially(" The third jar is mine." * 6)
+        assert not page.locator("[data-test=turn-changes]").count(), "still written"
+        assert not page.locator("[data-test=jump-to-latest]:visible").count()
         changed = view.locator("[data-test=turn-changes]")
         changed.wait_for(timeout=SHOWN)
         assert view.locator("[data-seen=yes]").get_by_text("three jars").count()

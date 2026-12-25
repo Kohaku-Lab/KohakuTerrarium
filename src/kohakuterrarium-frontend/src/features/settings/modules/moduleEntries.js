@@ -1,6 +1,7 @@
 /**
  * The entries of a list of modules. Plugins that name the same `group` are one thing to the
  * user: one entry, with a switch for each of them. One with `listed: false` is not shown.
+ * Tools that a plugin keeps from the model now are one entry as well, `held` by it.
  */
 
 const said = (t, key, fallback) => {
@@ -8,13 +9,31 @@ const said = (t, key, fallback) => {
   return text === key ? fallback : text
 }
 
-/** `[{ key, group, modules }]`; a group stands where its first plugin does. */
+/** The plugin of `modules` that keeps a tool from the model now, or null. */
+export function holderOf(tool, modules) {
+  const name = tool.held_back_by
+  if (!name) return null
+  return (
+    modules.find((one) => one.type === "plugin" && one.name === name) || {
+      type: "plugin",
+      name,
+    }
+  )
+}
+
+/** Whether a user sees it in lists: not an unlisted plugin, nor a tool that one keeps back. */
+export const isListed = (module, modules) =>
+  module.listed !== false && holderOf(module, modules)?.listed !== false
+
+/** `[{ key, group, held, modules }]`; a group stands where its first plugin does. */
 export function moduleEntries(modules) {
   const entries = new Map()
   for (const module of modules) {
     if (module.listed === false) continue
-    const key = module.group ? `group:${module.group}` : `${module.type}:${module.name}`
-    if (!entries.has(key)) entries.set(key, { key, group: module.group || "", modules: [] })
+    const { group = "", held_back_by: held = "" } = module
+    const alone = held ? `held:${held}` : `${module.type}:${module.name}`
+    const key = group ? `group:${group}` : alone
+    if (!entries.has(key)) entries.set(key, { key, group, held, modules: [] })
     entries.get(key).modules.push(module)
   }
   for (const entry of entries.values())
@@ -36,6 +55,10 @@ export function partName(module, t) {
 /** What a plugin does now, or nothing where there are no words for it. */
 export const standingText = (module, t) =>
   said(t, `settings.moduleInfo.plugin.${module.name}.standing.${module.standing}`, "")
+
+/** Why tools are not there now: what the plugin that keeps them back says of itself. */
+export const heldText = (plugin, t) =>
+  standingText(plugin, t) || t("settings.moduleHeld", { name: plugin.name })
 
 /** `section` or `section/card`; the section of a package has a slash of its own. */
 const PLACE = /^(ext:[^/]+\/[^/]+|[^/]+)(?:\/(.+))?$/
