@@ -301,7 +301,7 @@ triggers:
 ```
 
 Built-in types: `timer`, `schedule` (by the clock, for example
-`daily_at: "09:00"`), `context`, `channel`, `custom`, `package`. A creature that shall
+`daily_at: "09:00"`, and `days: [mon, thu]` or `days: [5, last]` for certain days only), `context`, `channel`, `custom`, `package`. A creature that shall
 set its own times gets the `add_schedule` tool (see [Tools and sub-agents](#tools-and-sub-agents)). Module docs:
 [concepts/modules/trigger](../concepts/modules/trigger.md).
 

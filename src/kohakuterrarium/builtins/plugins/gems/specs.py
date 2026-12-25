@@ -181,8 +181,9 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
                 "session": _text("The session that works on it; you hear from it."),
                 "wake": _text(
                     "'in 40m', '2026-12-24 09:00', 'tomorrow 09:00', 'daily 08:30', "
-                    "'weekdays 08:30', 'weekly mon 08:30', 'none'. Without item and "
-                    "what: your own next time; note says what for."
+                    "'weekdays 08:30', 'weekly mon thu 08:30', 'monthly 5 last 09:00', "
+                    "'none'. Without item and what: your own next time; note says "
+                    "what for."
                 ),
                 "figure": _text(
                     "What your figure shows until you wake again, for example how "
