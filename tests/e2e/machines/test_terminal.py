@@ -569,7 +569,7 @@ def test_a_team_on_two_machines_while_one_goes_and_comes(tmp_path, monkeypatch):
             body |= {"on_node": "desk", "name": "Harbour"}
             other = server.post("/api/sessions/active/creature", body)["session_id"]
             said = {"content": "The fourth file, please", "event_id": "fourth"}
-            server.post(f"/api/sessions/{other}/creatures/bay/input", said)
+            server.post(f"/api/sessions/{other}/creatures/Harbour/input", said)
 
             def asked() -> dict[str, dict]:
                 return {
@@ -579,11 +579,11 @@ def test_a_team_on_two_machines_while_one_goes_and_comes(tmp_path, monkeypatch):
                     if one.get("away_at") == "desk"
                 }
 
-            def waiting() -> list:
+            def waiting() -> set[str]:
                 listed = server.get("/api/sessions/open")
-                return [name for row in listed for name in row["waiting"]]
+                return {name for row in listed for name in row["waiting"]}
 
-            await sees(lambda: waiting() == ["bay", "bay"], "both to ask")
+            await sees(lambda: waiting() == {"bay", "Harbour"}, "both to ask")
             cable.pull()
             await sees(
                 lambda: set(asked()) == {"three.txt", "four.txt"}, "both to wait"

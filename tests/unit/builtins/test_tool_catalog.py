@@ -86,8 +86,9 @@ assert found == catalog.list_configurable_tools()
 
 def test_every_tool_of_the_source_is_in_the_manifest():
     registered, aliases = {}, {}
-    for file in (PACKAGE / "builtins/tools").rglob("*.py"), [PACKAGE / "mcp/tools.py"]:
-        for path in file:
+    others = [PACKAGE / "mcp/tools.py", PACKAGE / "terrarium/tools/send_message.py"]
+    for files in (PACKAGE / "builtins/tools").rglob("*.py"), others:
+        for path in files:
             module = ".".join(path.relative_to(PACKAGE).with_suffix("").parts)
             for node in ast.parse(path.read_text(encoding="utf-8")).body:
                 match node:
