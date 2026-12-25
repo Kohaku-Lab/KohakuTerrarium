@@ -44,7 +44,7 @@ Write it so that it looks for its material there, and never write a path of this
 into it unless the user named it. The trial has an empty folder of its own at first.
 
 When the wish speaks of something the user has in a folder, such as their notes, settle
-which one before you write a tool or an example. Call `ask` with a `title`, `wait` and
+which one before you write a tool or an example, also when they wrote its path. Call `ask` with a `title`, `wait` and
 `folder`, and no `id`, so that they pick it with one press. Its `options` are the whole
 path of the folder they named, or of those you found that fit, and last to begin with
 made-up examples instead. In `text`, say what the creature does with the files there, above

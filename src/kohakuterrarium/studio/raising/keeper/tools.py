@@ -133,8 +133,8 @@ class TryTool(KeeperTool):
 class WorkIn(KeeperTool):
     name = "work_in"
     about = (
-        "Have the trial work in a folder of the user. Use it as soon as they named or "
-        "picked the folder it is for."
+        "Have the trial work in a folder of the user. Use it when they answered `ask` "
+        "with the folder it is for."
     )
     properties = {"folder": {"type": "string", "description": "Its whole path"}}
     required = ("folder",)
