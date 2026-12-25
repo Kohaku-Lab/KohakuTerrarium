@@ -42,6 +42,8 @@ from kohakuterrarium.session.channel_sync import (
 )
 from kohakuterrarium.session.drives.changes import Written, watch_rows
 from kohakuterrarium.session.json_safe import json_safe
+from kohakuterrarium.session.late import LateMessages
+from kohakuterrarium.session.left_open import Unused
 from kohakuterrarium.session.machines.holder import (
     HOST_KEYS,
     MACHINE_KEYS,
@@ -996,8 +998,8 @@ class SessionMirrorWriter:
     recorded.
 
     Mirror writes are best-effort because the worker store remains authoritative.
-    Open stores are bounded by an insertion-ordered LRU to prevent unbounded
-    SQLite handles.
+    A store that nobody uses for a while is closed until the next event, and an
+    insertion-ordered LRU bounds how many are open at once.
     """
 
     def __init__(
@@ -1016,6 +1018,7 @@ class SessionMirrorWriter:
         # How many seconds the clock of a worker is ahead.
         self._clock_ahead = clock_ahead
         self._stores: dict[str, SessionStore] = {}
+        self._unused = Unused(self._rest_unused)
         # Saved files outside ``mirror_dir`` that a worker continues.
         self._saved_paths = PathList(self._mirror_dir / SAVED_PATHS_FILE)
         # Sessions deleted here, which nothing brings back but a new resume.
@@ -1033,6 +1036,8 @@ class SessionMirrorWriter:
         self._max_open_stores = max(1, max_open_stores)
         # Per open store, the events that wait to be written, in order.
         self._waiting: WeakKeyDictionary[SessionStore, deque] = WeakKeyDictionary()
+        # What came for mirrors that cannot be opened, as on a full disk.
+        self._late = LateMessages(self.store_for)
         self._artifacts = ArtifactReceiver(
             lambda session_id: artifacts_folder(self.path_of(session_id)),
             self.store_for,
@@ -1058,17 +1063,71 @@ class SessionMirrorWriter:
     def close(self) -> None:
         """Idempotently unregister and close every cached mirror store."""
         self._node.unregister_app_extension(NAMESPACE)
+        self._late.stop()
         for store in self._stores.values():
             try:
                 self._close_store(store)
             except Exception:  # pragma: no cover - mirroring must not affect the source
                 logger.exception("session-sync: failed to close mirror store")
         self._stores.clear()
+        self._unused.stop()
 
     @staticmethod
     def _close_store(store: SessionStore) -> None:
         """Close a mirror as paused, unless its session is completed."""
         store.close(update_status=store.meta.get("status") != "completed")
+
+    def _opens(self, session_id: str) -> bool:
+        """Whether the mirror can be written now; else what comes for it has to wait."""
+        if session_id in self._late:
+            return False
+        try:
+            self.store_for(session_id)
+        except Exception as exc:
+            logger.warning(
+                "session-sync: the mirror of %r cannot be opened, what comes for it waits",
+                session_id,
+                error=str(exc),
+            )
+            return False
+        return True
+
+    def _write_late(self, session_id: str, store: SessionStore) -> None:
+        for kind, item in self._late.take(session_id):
+            try:
+                if kind == "meta":
+                    self._apply_meta(session_id, *item)
+                else:
+                    _write_waiting(store, deque([item]))
+            except Exception:  # pragma: no cover - mirroring must not affect the source
+                logger.exception(
+                    "session-sync: late %s failed for %s", kind, session_id
+                )
+
+    def _rest_unused(self, session_id: str) -> None:
+        """Close a store that nobody used for a while, once its rows are in the file."""
+        store = self._stores.get(session_id)
+        if store is None:
+            return
+        if self._waiting.get(store) or store.unsaved_since is not None:
+            self._unused.used(session_id)
+            return
+        self._rest(session_id)
+
+    def _rest(self, session_id: str) -> None:
+        """Close the store of a session; the next event opens it again.
+
+        One that still runs on its machine is not called paused.
+        """
+        self._unused.gone(session_id)
+        store = self._stores.pop(session_id)
+        try:
+            if read_lifecycle(store.meta).get("live"):
+                store.close(update_status=False)
+            else:
+                self._close_store(store)
+        except Exception:  # pragma: no cover - mirroring must not affect the source
+            logger.exception("session-sync: failed to close mirror of %r", session_id)
 
     def checkpoint(self, session_id: str) -> None:
         """Checkpoint an open mirror store so a raw byte read sees it all.
@@ -1137,6 +1196,8 @@ class SessionMirrorWriter:
     def hand_over(self, session_id: str, node: str, *, by: object) -> None:
         """Take a session from ``node`` only, while ``by`` has it resumed there."""
         self._deleted.discard(session_id)
+        # Its machine sends that again, as a part of its own.
+        self._late.take(session_id)
         self._handed_to[session_id] = (node, by)
         self._refused.discard((session_id, node))
 
@@ -1152,6 +1213,7 @@ class SessionMirrorWriter:
         """Let go of the mirrors of sessions that are deleted, and take no more."""
         for session_id in session_ids:
             self._deleted.add(session_id)
+            self._late.take(session_id)
             self.release(session_id)
 
     def take_again(self, session_ids: Iterable[str]) -> None:
@@ -1161,6 +1223,7 @@ class SessionMirrorWriter:
     def release(self, session_id: str) -> None:
         """Close the mirror of a session, with everything written that came for it."""
         self._state.forget(session_id)
+        self._unused.gone(session_id)
         store = self._stores.pop(session_id, None)
         if store is None:
             return
@@ -1219,25 +1282,32 @@ class SessionMirrorWriter:
         """
         if not _is_file_name(session_id):
             raise ValueError(f"not a session id: {session_id!r}")
+        self._unused.used(session_id)
         existing = self._stores.pop(session_id, None)
         if existing is not None:
             self._stores[session_id] = existing  # Refresh insertion order.
             return existing
         while len(self._stores) >= self._max_open_stores:
-            oldest_id, oldest_store = next(iter(self._stores.items()))
-            self._stores.pop(oldest_id, None)
-            try:
-                self._close_store(oldest_store)
-            except Exception:  # pragma: no cover - mirroring must not affect the source
-                logger.exception(
-                    "session-sync: failed to close evicted mirror store %r",
-                    oldest_id,
-                )
+            self._rest(next(iter(self._stores)))
         path = self.path_of(session_id)
         path.parent.mkdir(parents=True, exist_ok=True)
-        store = SessionStore(str(path))
+        store = self._open(path)
         self._stores[session_id] = store
+        self._write_late(session_id, store)
         return store
+
+    def _open(self, path: Path) -> SessionStore:
+        """Open a mirror; one that could not be created leaves no file behind."""
+        begins = path.is_relative_to(self._mirror_dir) and _holds_nothing(path)
+        if begins:
+            _delete_database(path)
+        try:
+            return SessionStore(str(path))
+        except Exception:
+            if begins:
+                with suppress(OSError):
+                    _delete_database(path)
+            raise
 
     def _apply_meta(self, session_id: str, body: dict[str, Any], sender: str) -> None:
         """Initialise the mirror store's meta from the worker's snapshot.
@@ -1346,6 +1416,9 @@ class SessionMirrorWriter:
 
         A worker whose session another machine has now is told which part to send.
         """
+        if session_id in self._late:
+            # Raises while it cannot be opened: the worker asks again.
+            self.store_for(session_id)
         if not self._is_from(session_id, sender):
             return {"ends": None, **self._parting(session_id, sender)}
         store = self.store_for(session_id)
@@ -1472,10 +1545,10 @@ class SessionMirrorWriter:
             if not set(store.discover_agents_from_events()) <= set(names):
                 return
             self._stores.pop(session_id, None)
+            self._unused.gone(session_id)
             store.close(update_status=False)
             for file in (path, Path(drive_sidecar_path(path))):
-                for ending in ("", "-wal", "-shm"):
-                    file.with_name(file.name + ending).unlink(missing_ok=True)
+                _delete_database(file)
             shutil.rmtree(artifacts_folder(path), ignore_errors=True)
         except Exception:  # pragma: no cover - mirroring must not affect the source
             logger.exception("session-sync mirror: withdraw failed for %s", session_id)
@@ -1512,7 +1585,15 @@ class SessionMirrorWriter:
         ):
             return {"ends": None, "ok": msg.type == "part_done"}
         if msg.type == "meta":
-            self._apply_meta(session_id, body, msg.sender_node)
+            gone = (
+                body.get("last")
+                and session_id not in self._late
+                and not self.path_of(session_id).exists()
+            )
+            if gone or self._opens(session_id):
+                self._apply_meta(session_id, body, msg.sender_node)
+            else:
+                self._late.keep(session_id, "meta", (body, msg.sender_node))
             if body.get("last"):
                 self.on_event(session_id, SESSION_ENDED)
             return None
@@ -1548,10 +1629,14 @@ class SessionMirrorWriter:
             return None
         try:
             agent = _agent_from_key(key)
-            store = self.store_for(session_id)
             event_type = data.get("type", "")
             # SessionStore re-stamps the event type; preserve all other payload data.
             payload = {k: v for k, v in data.items() if k not in ("type",)}
+            if not self._opens(session_id):
+                self._late.keep(session_id, "event", (agent, event_type, payload))
+                self.on_event(session_id, event_type)
+                return None
+            store = self.store_for(session_id)
             waiting = self._waiting.setdefault(store, deque())
             waiting.append((agent, event_type, payload))
             await store.run(_write_waiting, store, waiting)
@@ -1568,6 +1653,17 @@ class SessionMirrorWriter:
 
 def _not_heard(_session_id: str, _event_type: str) -> None:
     """Nobody listens to the sessions of other machines."""
+
+
+def _holds_nothing(path: Path) -> bool:
+    """Whether there is no session file, or an empty one that a full disk left."""
+    wal = path.with_name(path.name + "-wal")
+    return not any(one.exists() and one.stat().st_size for one in (path, wal))
+
+
+def _delete_database(path: Path) -> None:
+    for ending in ("", "-wal", "-shm"):
+        path.with_name(path.name + ending).unlink(missing_ok=True)
 
 
 def _write_waiting(store: SessionStore, waiting: deque) -> None:
