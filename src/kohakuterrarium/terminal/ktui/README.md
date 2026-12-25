@@ -283,13 +283,13 @@ The engine launcher is `terminal/launch/ktui.py`; `kt attach` is `terminal/launc
 | `esc esc` | stop what you see: the creature, the team of a channel, or your ! command that runs last |
 | `ctrl+k` | go to anything: a creature, channel, command, model, setting |
 | `ctrl+c` | clear the draft, else stop at once; twice when idle: leave |
-| `alt+l` | end the short lesson above the input |
 | `ctrl+d` | leave (in an empty input) |
 | `F1` | these keys (? in an empty input, /keys) |
 | `alt+t` | while the service of a model does not answer: ask it now |
 | `alt+x` | while the service of a model does not answer: stop trying |
 | `alt+m` | when a money limit ended the turn: go on with more |
 | `alt+g` | download what opens every kind of sound and video, where the creature runs |
+| `alt+l` | end the short lesson above the input |
 | **Writing** | |
 | `enter` | send; while a turn runs: queue |
 | `ctrl+s` | send now, ahead of the running turn (ctrl+enter); in an empty input the last queued message |
@@ -328,6 +328,8 @@ The engine launcher is `terminal/launch/ktui.py`; `kt attach` is `terminal/launc
 | `u` | undo the last change to a channel or to who sends or listens |
 | `i` | invite an agent outside KT; who was invited |
 | `p` | another picture for the creature |
+| `d` | let the creature become two, with the same past |
+| `g` | have the second one tell the first what it learned, and leave |
 | `↑ ↓ ← →` | over the creatures, the channels and where they cross |
 | **On the Work page** | |
 | `s` | stop the call or the sub-agent |

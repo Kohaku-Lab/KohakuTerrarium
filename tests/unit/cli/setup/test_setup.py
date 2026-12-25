@@ -135,8 +135,10 @@ def test_somebody_new_may_want_a_gems_first_and_is_asked_once(
     printed = capsys.readouterr().out
     assert "kt gems new" in printed and "Do creatures ask" not in printed
     assert opened == [] and answers == []
-    assert _setup() == 1
-    assert "What would you like first?" not in capsys.readouterr().out
+    answers += ["y"]
+    assert _setup() == 0, "it left again, and a model is connected already"
+    printed = capsys.readouterr().out
+    assert "Paste an API key" in printed and "What would you like first?" not in printed
 
 
 def test_how_to_begin_is_not_asked_of_who_has_chosen_already(
