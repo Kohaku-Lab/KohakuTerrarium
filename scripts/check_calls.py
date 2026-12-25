@@ -216,7 +216,7 @@ def _is_wrong(source: Source, file: str, line: int, rule: str, message: str) -> 
         cls = re.sub(r"^type\[|[\[\]*].*$", "", shown)
         is_ours = cls in source.classes
         if is_ours and not source.may_have(file, cls, attribute):
-            return attribute
+            return f"{cls}.{attribute}"
     return ""
 
 

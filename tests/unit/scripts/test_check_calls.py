@@ -87,17 +87,17 @@ def no_attribute(name, cls):
         ("Expected 2 positional arguments", "arguments"),
         ('Argument missing for parameter "renames"', "renames"),
         ('No overloads for "get" match the provided arguments', None),
-        (no_attribute("fly", "Whole"), "fly"),
-        (no_attribute("fly", "Whole*"), "fly"),
-        (no_attribute("fly", "type[Whole]"), "fly"),
+        (no_attribute("fly", "Whole"), "Whole.fly"),
+        (no_attribute("fly", "Whole*"), "Whole.fly"),
+        (no_attribute("fly", "type[Whole]"), "Whole.fly"),
         # A mixin has what the class it is built into has from another one.
         (no_attribute("word", "Walks"), None),
         (no_attribute("legs", "Talks"), None),
         (no_attribute("pace", "Talks"), None),
-        (no_attribute("word", "Stone"), "word"),
+        (no_attribute("word", "Stone"), "Stone.word"),
         # A protocol says less than its object has, but a name nobody has is wrong.
         (no_attribute("walk", "Shell"), None),
-        (no_attribute("fly", "Shell"), "fly"),
+        (no_attribute("fly", "Shell"), "Shell.fly"),
         # The code gives it from outside, or asks first whether it is there.
         (no_attribute("pinned", "Stone"), None),
         (no_attribute("maybe", "Stone"), None),
