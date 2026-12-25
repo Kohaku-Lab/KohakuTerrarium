@@ -51,8 +51,8 @@ WORDS = {
     "Fork the current session into a new file": "현재 세션을 새 파일로 분기",
     "Show available commands": "사용할 수 있는 명령 표시",
     "List running jobs for the focused creature": "포커스된 크리처의 실행 중인 작업 나열",
-    "Show or change the memory: [name] | set <name> <text> | share <name> | keep <name> | delete <name> | clear | from <project>": (
-        "메모리 표시 또는 변경: [이름] | set <이름> <내용> | share <이름> | keep <이름> | delete <이름> | clear | from <프로젝트>"
+    "Show or change the memory: [name] | set <name> <text> | share <name> | keep <name> | delete <name> | before <name> | back <name> [number] | clear | from <project>": (
+        "메모리 표시 또는 변경: [이름] | set <이름> <내용> | share <이름> | keep <이름> | delete <이름> | before <이름> | back <이름> [번호] | clear | from <프로젝트>"
     ),
     "<name>": "<이름>",
     "<text>": "<내용>",
@@ -261,6 +261,10 @@ WORDS = {
     ),
     # /memory
     "The memory is empty": "메모리가 비어 있습니다",
+    "'{words}' still stands in '{name}'": "'{words}'이(가) '{name}'에 아직 남아 있습니다",
+    "Deleted: {names}. /memory back <name> brings one back": "삭제됨: {names}. /memory back <이름>으로 되돌립니다",
+    "Nothing is known of what '{name}' said before": "'{name}'의 이전 내용은 알 수 없습니다",
+    "/memory back {name} [number] saves one of them again": "/memory back {name} [번호]로 그중 하나를 다시 저장합니다",
     "There is no former project '{name}' here": "여기에 이전 프로젝트 '{name}'이(가) 없습니다",
     "{name} had {n} kept notes, and its folder is gone. If it is this project "
     "under its former name: /memory from {name}": (

@@ -61,8 +61,8 @@ WORDS = {
     "List running jobs for the focused creature": (
         "Laufende Aufgaben der ausgewählten Kreatur auflisten"
     ),
-    "Show or change the memory: [name] | set <name> <text> | share <name> | keep <name> | delete <name> | clear | from <project>": (
-        "Gedächtnis anzeigen oder ändern: [Name] | set <Name> <Text> | share <Name> | keep <Name> | delete <Name> | clear | from <Projekt>"
+    "Show or change the memory: [name] | set <name> <text> | share <name> | keep <name> | delete <name> | before <name> | back <name> [number] | clear | from <project>": (
+        "Gedächtnis anzeigen oder ändern: [Name] | set <Name> <Text> | share <Name> | keep <Name> | delete <Name> | before <Name> | back <Name> [Nummer] | clear | from <Projekt>"
     ),
     "<name>": "<Name>",
     "<text>": "<Text>",
@@ -307,6 +307,10 @@ WORDS = {
     ),
     # /memory
     "The memory is empty": "Das Gedächtnis ist leer",
+    "'{words}' still stands in '{name}'": "„{words}“ steht noch in „{name}“",
+    "Deleted: {names}. /memory back <name> brings one back": "Gelöscht: {names}. /memory back <Name> holt eine zurück",
+    "Nothing is known of what '{name}' said before": "Was in „{name}“ früher stand, ist nicht bekannt",
+    "/memory back {name} [number] saves one of them again": "/memory back {name} [Nummer] speichert eine davon wieder",
     "There is no former project '{name}' here": "Es gibt hier kein früheres Projekt „{name}“",
     "{name} had {n} kept notes, and its folder is gone. If it is this project "
     "under its former name: /memory from {name}": (

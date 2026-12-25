@@ -103,6 +103,30 @@ def date_of(note: NoteChange) -> str:
     return f"{whole}, edited {last}" if whole and whole != last else last
 
 
+def _ago(turns: int) -> str:
+    return f"{turns} turn{'s' if turns > 1 else ''} ago"
+
+
+def told_age(note: NoteChange, age: Age | None) -> str:
+    """How old a note is that was just read; empty for one of this turn."""
+    whole, last = age or (None, 0)
+    today, day, who = _day(time.time()), _day(note.at), author_name(note.by)
+    old = [
+        _ago(last) if last else "",
+        f"on {day}" if day not in ("", today) else "",
+    ]
+    if not any(old):
+        return ""
+    changed = filter(None, (*old, who and f"by {who}"))
+    since = _day(note.written)
+    written = _ago(whole) if last and whole not in (None, last) else ""
+    if since and since != day:
+        written = f"on {since}"
+    facts = [f"written {written}"] if written else []
+    facts.append(f"last changed {' '.join(changed)}")
+    return f"[This note: {', '.join(facts)}. What was said since holds over it.]"
+
+
 def _title(note: NoteChange, age: Age | None = None) -> str:
     facts = [age_words(age)] if age is not None else []
     if note.where == TEAM:
