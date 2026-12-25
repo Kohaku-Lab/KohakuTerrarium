@@ -22,8 +22,12 @@ it("lists names that begin with the word first, then those that wrote last", () 
   ]
   const list = (word) => mentionable(members, rows, word).map((m) => m.name)
   expect(list("te")).toEqual(["tester", "architect", "writer"])
-  expect(list("")).toEqual(["architect", "ann", "tester", "writer"])
+  expect(list("")).toEqual(["architect", "ann", "tester", "writer", "all"])
+  expect(list("al")).toEqual(["all"])
   expect(list("zz")).toEqual([])
+  // One creature is everyone, and a creature of that name is the creature.
+  expect(mentionable(members.slice(0, 1), rows, "a").map((m) => m.name)).toEqual(["ann"])
+  expect(mentionable([...members, { name: "all" }], rows, "al")).toHaveLength(1)
 })
 
 it("writes the name with one space after it and the caret behind", () => {

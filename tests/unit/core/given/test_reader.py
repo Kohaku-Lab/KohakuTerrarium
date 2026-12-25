@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from kohakuterrarium.builtins.tools.files.write import WriteTool
-from kohakuterrarium.core.given.part import given_rules, not_given
+from kohakuterrarium.core.given.part import given_rules, last_not_given, not_given
 from kohakuterrarium.core.given.played.facts import recording_of
 from kohakuterrarium.llm.media.played import PLAYED, as_taken
 from kohakuterrarium.llm.message import FilePart, ImagePart, Message, TextPart
@@ -250,6 +250,27 @@ async def test_a_model_that_sees_nothing_is_not_told_of_missing_room(tmp_path):
         await given.settle([message])
         left = [one for one in message.as_sent().content if isinstance(one, ImagePart)]
         assert len(left) == seen
+
+
+async def test_what_a_small_context_leaves_out_was_told_before(tmp_path):
+    env, given = _small(("image", "audio"))
+    rules = given_rules(env)
+    talk = tmp_path / "talk.wav"
+    talk.write_bytes(tone(300))
+    missing, fit = last_not_given([talk], rules)
+    message = Message("user", [FilePart(name=talk.name, path=str(talk))])
+    await given.settle([message])
+    [sound] = [one for one in message.content[0].shown["parts"] if "input_audio" in one]
+    assert (missing, fit.heard) == ("heard", sound["meta"]["seconds"])
+
+    pictures = [tmp_path / f"{n}.png" for n in range(9)]
+    for path in pictures:
+        path.write_bytes(b"\x89PNG")
+    told = [last_not_given(pictures[: n + 1], rules)[0] for n in range(9)]
+    message = Message("user", [ImagePart(url="data:image/png;base64,AA==")] * 9)
+    await given.settle([message])
+    left = [one for one in message.as_sent().content if isinstance(one, ImagePart)]
+    assert told.count("crowded") == 9 - len(left) > 0
 
 
 async def test_what_was_played_stays_when_its_file_is_gone(tmp_path):

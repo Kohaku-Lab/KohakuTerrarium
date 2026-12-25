@@ -9,7 +9,7 @@
       <template v-for="group in groups" :key="group.head">
         <div class="canvas-head">{{ group.head }}</div>
         <div v-for="entry in group.items" :key="entry.key" class="canvas-item-row">
-          <button type="button" class="canvas-item" :class="{ 'canvas-item-on': entry.key === active?.key }" data-test="canvas-entry" @click="$emit('entry', entry)">
+          <button type="button" class="canvas-item" :class="{ 'canvas-item-on': entry.key === active?.key }" data-test="canvas-entry" data-control="canvas.entry" @click="$emit('entry', entry)">
             <span :class="entry.icon" class="shrink-0 kt-text-emphasis" />
             <span class="canvas-item-text"
               ><b>{{ entry.name }}</b

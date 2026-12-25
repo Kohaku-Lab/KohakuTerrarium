@@ -76,11 +76,17 @@ LOCAL_COMMANDS = [
     },
     {"name": "older", "args": "[all]", "desc": "load the older turns not shown"},
     {"name": "find", "desc": "a message of this channel, or what was decided in it"},
+    {"name": "now", "desc": "have those read this channel now who would later"},
+    {
+        "name": "lesson",
+        "args": "[work|graph|palette]",
+        "desc": "how the Work page, the Graph page or ctrl+k works, by doing it",
+    },
     {"name": "setup", "desc": "connect a model: what was found, and every other way"},
     {"name": "login", "desc": "sign in to a provider: /login <provider>"},
     {
         "name": "invite",
-        "desc": "agents outside KT (Claude Code, Codex, …): who is here; invite one, take one out",
+        "desc": "connect Claude Code, Codex, agy …: in this team, in this session, or managing KT; who is here",
     },
     {
         "name": "gems",
@@ -159,12 +165,12 @@ def command_list(
     """The most used commands, then the rest of ktui's, then the creature's; ``also`` has the
     other names of each. ``/stop``, ``/give`` and ``/logout`` are ktui's only for a session in a server
     (``remote``), one of the creature's that is also called like one of ktui's is not listed
-    again, ``/focus`` is for more than one creature (not ``alone``), ``/find`` for a
-    ``channel`` on screen, and ``/parts`` for a session that something was left out of.
+    again, ``/focus`` is for more than one creature (not ``alone``), ``/find`` and
+    ``/now`` for a ``channel`` on screen, and ``/parts`` for a session that something was left out of.
     """
     left_out = {"focus"} if alone else set()
     if not channel:
-        left_out.add("find")
+        left_out |= {"find", "now"}
     if not has_left_out(entry.agent):
         left_out.add("parts")
     if not remote:
@@ -263,6 +269,9 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
     if name == "find" and shell.chrome.channel is not None:
         await find_in_channel(shell)
         return
+    if name == "now" and shell.chrome.channel is not None:
+        await shell.chrome.rooms.read_now(shell.chrome.channel.name)
+        return
     section = SECTION_OF.get(name)
     if section is not None and not args.strip() and shell.mode == "fullscreen":
         area = DETAIL if section else MAIN
@@ -321,6 +330,9 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
             return
         case "setup":
             await shell.setup.open()
+            return
+        case "lesson":
+            await shell.teaching.open(args.strip())
             return
         case "login":
             provider = args.strip()
@@ -417,6 +429,8 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
         if view.takes_answer(getattr(result, "answer_id", "")):
             view.render("error", said_reason(str(result.error)))
     elif result.output and result.consumed:
+        if name == "more":
+            view.more = False
         if name in ("branch", "br") and args.strip():
             shell.messages.branch_selected(entry)
         if view.takes_answer(getattr(result, "answer_id", "")):

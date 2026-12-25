@@ -3,6 +3,11 @@
 from dataclasses import dataclass
 from pathlib import Path
 
+# How a session stands that a plugin asks about.
+SAVED = "saved"
+DELETED = "deleted"
+UNKNOWN = "unknown"
+
 
 @dataclass(frozen=True)
 class CreatureInfo:
@@ -38,4 +43,47 @@ class MemoryNote:
     whole: bool
 
 
-__all__ = ["CreatureInfo", "MemoryNote"]
+@dataclass(frozen=True)
+class SessionInfo:
+    """What became of a session that a plugin remembers.
+
+    ``state`` is ``saved``, ``deleted`` when the user deleted it, or ``unknown`` when KT
+    cannot say. ``hidden`` tells that the user has put it away in the list, ``given_by``
+    is the name of the person who gave the user a copy, else empty.
+    """
+
+    session_id: str
+    state: str = UNKNOWN
+    hidden: bool = False
+    given_by: str = ""
+
+
+@dataclass(frozen=True)
+class DriveInfo:
+    """A Drive that a creature works on; a goal is one of the kind ``goal``.
+
+    ``objective`` is what a goal asks for. ``status`` is ``active``, ``blocked``,
+    ``paused``, ``completed``, ``cancelled`` or another one of ``DriveStatus``;
+    ``stopped`` says why an active or a blocked one has no next turn. ``created`` and
+    ``changed`` are times.
+    """
+
+    drive_id: str
+    kind: str
+    title: str
+    status: str
+    objective: str
+    stopped: str
+    created: float
+    changed: float
+
+
+__all__ = [
+    "DELETED",
+    "SAVED",
+    "UNKNOWN",
+    "CreatureInfo",
+    "DriveInfo",
+    "MemoryNote",
+    "SessionInfo",
+]

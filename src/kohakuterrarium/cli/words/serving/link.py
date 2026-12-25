@@ -1,6 +1,62 @@
-"""What ``kt link`` says: invitations for agents outside KT."""
+"""What ``kt link`` says: Claude Code, Codex, agy and others, started by KT or invited."""
 
 WORDS: dict[str, tuple[str, ...]] = {
+    "Connect Claude Code, Codex, agy …: what shall it do?": (
+        "連接 Claude Code、Codex、agy…：要它做什麼？",
+        "连接 Claude Code、Codex、agy…：要它做什么？",
+        "Claude Code、Codex、agy などをつなぐ：何をさせますか？",
+        "Claude Code, Codex, agy 등 연결: 무엇을 하게 할까요?",
+        "Claude Code, Codex, agy … verbinden: Was soll es tun?",
+    ),
+    "Work in this team: KT starts it as a creature": (
+        "在這個團隊裡工作：由 KT 啟動，當一隻生物",
+        "在这个团队里工作：由 KT 启动，当一只生物",
+        "このチームで働く：KT がクリーチャーとして起動する",
+        "이 팀에서 일하기: KT가 크리처로 시작",
+        "In diesem Team arbeiten: KT startet es als Kreatur",
+    ),
+    "Come into this session from its own window": (
+        "從它自己的視窗進這個工作階段",
+        "从它自己的窗口进这个会话",
+        "自分のウィンドウからこのセッションに入る",
+        "자기 창에서 이 세션으로 들어오기",
+        "Aus seinem eigenen Fenster in diese Sitzung kommen",
+    ),
+    "Manage the whole KT from its own window": (
+        "從它自己的視窗管理整個 KT",
+        "从它自己的窗口管理整个 KT",
+        "自分のウィンドウから KT 全体を管理する",
+        "자기 창에서 KT 전체를 관리하기",
+        "Aus seinem eigenen Fenster das ganze KT verwalten",
+    ),
+    "Which one works in this team?": (
+        "哪一個在這個團隊裡工作？",
+        "哪一个在这个团队里工作？",
+        "どれをこのチームで働かせますか？",
+        "어느 것이 이 팀에서 일하나요?",
+        "Welches arbeitet in diesem Team?",
+    ),
+    "Its model (enter: {model})": (
+        "它的模型（按 Enter：{model}）",
+        "它的模型（按 Enter：{model}）",
+        "そのモデル（Enter：{model}）",
+        "모델(Enter: {model})",
+        "Sein Modell (Enter: {model})",
+    ),
+    "{name} works in the session now ({model}).": (
+        "{name} 現在在這個工作階段裡工作（{model}）。",
+        "{name} 现在在这个会话里工作（{model}）。",
+        "{name} がセッションで働き始めました（{model}）。",
+        "{name}이(가) 이제 세션에서 일합니다({model}).",
+        "{name} arbeitet jetzt in der Sitzung ({model}).",
+    ),
+    "No session was open: {name} works in a new one ({model}). Open it: {command}": (
+        "沒有開著的工作階段：{name} 在新的裡面工作（{model}）。打開：{command}",
+        "没有打开的会话：{name} 在新的里面工作（{model}）。打开：{command}",
+        "開いているセッションがなかったので、{name} は新しいセッションで働きます（{model}）。開く：{command}",
+        "열린 세션이 없어 {name}이(가) 새 세션에서 일합니다({model}). 열기: {command}",
+        "Es war keine Sitzung offen: {name} arbeitet in einer neuen ({model}). Öffnen: {command}",
+    ),
     "No KT server is running. Start one with `{command}`, or name one with --url.": (
         "沒有 KT 伺服器在執行。用 `{command}` 啟動一個，或用 --url 指定。",
         "没有 KT 服务器在运行。用 `{command}` 启动一个，或用 --url 指定。",

@@ -25,6 +25,8 @@ class PluginOptions:
     def __init__(self, agent: "Agent") -> None:
         self._agent = agent
         self._values: dict[str, dict[str, Any]] = {}
+        # Saved for plugins that are not here now, or do not take them.
+        self._absent: dict[str, dict[str, Any]] = {}
 
     def get(self, plugin_name: str) -> dict[str, Any]:
         """Return the current overrides for ``plugin_name`` (copy)."""
@@ -52,6 +54,7 @@ class PluginOptions:
             self._values[plugin_name] = overrides
         else:
             self._values.pop(plugin_name, None)
+        self._absent.pop(plugin_name, None)
         self._persist()
         check_lost_limits(self._agent)
         prompt_is_stale(self._agent)
@@ -60,8 +63,7 @@ class PluginOptions:
     def apply(self) -> None:
         """Apply stored overrides to live plugins.
 
-        Invalid entries are logged and skipped so other plugins can still be
-        rehydrated.
+        Those that no plugin takes now are logged and stay saved for the next time.
         """
         data = self._load_private_state()
         if not isinstance(data, dict):
@@ -69,6 +71,7 @@ class PluginOptions:
         manager = getattr(self._agent, "plugins", None)
         if manager is None:
             return
+        self._absent.clear()
         for plugin_name, values in data.items():
             if not isinstance(values, dict) or not values:
                 continue
@@ -82,6 +85,8 @@ class PluginOptions:
                 )
                 if tell_lost_limits(self._agent, str(plugin_name), values):
                     self._values[str(plugin_name)] = dict(values)
+                else:
+                    self._absent[str(plugin_name)] = dict(values)
                 continue
             except ValueError as exc:
                 logger.warning(
@@ -90,6 +95,7 @@ class PluginOptions:
                     plugin_name=str(plugin_name),
                     error=str(exc),
                 )
+                self._absent[str(plugin_name)] = dict(values)
                 continue
             if applied:
                 self._values[str(plugin_name)] = {
@@ -123,14 +129,15 @@ class PluginOptions:
 
     def _persist(self) -> None:
         """Write the override map to private session state."""
+        kept = {**self._absent, **self._values}
         store = getattr(self._agent, "session_store", None)
         key = self._state_key()
         if store is not None:
-            keep_options(self._agent, store, key, dict(self._values))
+            keep_options(self._agent, store, key, dict(kept))
         session = getattr(self._agent, "session", None)
         extra = getattr(session, "extra", None) if session is not None else None
         if isinstance(extra, dict):
-            if self._values:
-                extra[PLUGIN_OPTIONS_STATE_SUFFIX] = dict(self._values)
+            if kept:
+                extra[PLUGIN_OPTIONS_STATE_SUFFIX] = kept
             else:
                 extra.pop(PLUGIN_OPTIONS_STATE_SUFFIX, None)

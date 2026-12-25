@@ -27,6 +27,7 @@ trigger machinery owned by that module. The dependency is one-way
 back), satisfying the dep-graph cycle check.
 """
 
+import time
 from collections.abc import Collection
 from typing import TYPE_CHECKING
 
@@ -161,6 +162,7 @@ def _drop_live_edge(creature: "Creature", channel: str, direction: str) -> None:
         )
         if channel in creature.listen_channels:
             creature.listen_channels.remove(channel)
+            creature.left_channels[channel] = time.time()
     elif channel in creature.send_channels:
         creature.send_channels.remove(channel)
 

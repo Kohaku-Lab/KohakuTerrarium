@@ -66,6 +66,10 @@ class ScriptedExternalCreature(ExternalCreature):
         if self._gate is not None:
             self._gate.set()
 
+    def is_parked(self) -> bool:
+        """Whether a turn waits on a ``("wait",)`` step."""
+        return self._gate is not None and not self._gate.is_set()
+
     async def open_harness(self) -> None:
         self.calls.append("open")
 

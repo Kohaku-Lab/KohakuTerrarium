@@ -1,26 +1,48 @@
 # raising
 
-What Studio does behind the page of one creature: a trial of it that follows its files,
-and a creature of KT, the keeper, that builds and changes it.
+What Studio does behind the page of one creature or one team: a trial that follows the
+files, and a creature of KT, the keeper, that builds and changes them.
 
 ```
 raising/
-├── sessions.py      Raising: the trial and the talk with the keeper of one creature
+├── sessions/        Raising: the trial and the talk with the keeper. place (memory and
+│                    finding a session), loading (opening, following the files, ending),
+│                    keeping (generations, comparing, what was tried), looking (what the
+│                    page draws), growing (who is in it), raising (its name, the marks)
 ├── record.py        which sessions belong to which creature (raising.json of the account)
+├── files.py         one creature as files: reading, starting, naming; files_of chooses
+├── team/            the same for a team: files, generations, and recipe (changing it)
 ├── generations.py   its files as they were after each change: comparing and going back
 ├── compare.py       two generations as sessions side by side, given the same messages
 ├── needs.py         what it needs from its user: the ${VAR} in its config
 ├── from_session.py  a creature or a team made of a running session
 ├── ops.py           the node operations the API calls
+├── facts/           what can be told of it: every trial with its cost (trials), what the
+│                    loaded one reads each time and one call of a tool (trial), its skills
 └── keeper/          desk (what its tools do), tools, offers (what a creature can be given),
                      ordered and within (what runs without a question),
                      creature/ (config and prompt of the keeper)
 ```
 
+- A team is raised like a creature: its folder is `terrariums/<name>` instead of
+  `creatures/<name>`, and all its members are in the trial. What concerns one of them has
+  its name (`creature` or `member`); without it the first privileged one is meant.
+- A creature becomes a team with `add_creature` and one again with `back_to_one`, or when
+  the last of the others is taken out. The trial, the keeper and the folder of the trial go
+  along (`Records.become`), the ids and conversations too. Whoever leaves keeps its files.
+- The keeper has `add_creature` and `remove_creature` only where the page shows teams: it
+  says so with `grows` when it opens a conversation.
+- `Raised.id` is what the marks of the sessions call a creature (`WHOSE`). A session belongs
+  to that one whatever its folder is called later, and not to another one that gets its name.
 - The files of the creature are the only truth. `look` compares them with what the trial
   took last, so a change by the page, the keeper or an editor outside KT is treated alike.
 - A changed trial is loaded again by `studio/node/sessions/changing/rereading.py`: the session, the
-  ids and the conversation stay. It waits until the creature has answered.
+  ids and the conversation stay. It waits until the creature has answered, in a team until
+  all have.
+- In a team only the members whose files, or whose part of the recipe, changed are read anew
+  and get a new prompt (`TeamGenerations.states`). A file beside the recipe counts for all.
+  `terrarium/recipe/again.py` makes the saved graph what the recipe says now: a creature
+  that a member spawned stays with it, and goes with it.
 - Files that cannot be loaded leave the last good trial running; `look` tells the fault.
 - An input that arrives during the loading waits (`studio/node/sessions/changing/reloading.py`). A
   chat connection ends when its creature was replaced; the client connects again.
@@ -47,6 +69,17 @@ raising/
 - A generation is kept in `.generations/` of the creature: when the keeper has answered,
   and what the user wrote into the files before the next request, comparison or going back.
   `before` of `look` is the one the keeper found. A file that did not change is stored once.
+- `Generations.changed` tells what differs between any two generations, the present state
+  among them; without the other one, between a generation and the one before it.
+- A generation of a team holds the recipe and the files of every member in the workspace.
+  Going back takes all of them, or one member alone; who joined later leaves, with files.
+- A renamed creature keeps its place in every recipe of the workspace (`team/recipe.follow`).
+- The size of a part is counted on the loaded trial, a plugin only there. What a tool,
+  sub-agent or trigger of the shelf would add is in `studio/catalog/sizes.py`; the hooks of
+  a plugin are read from its source by `studio/catalog/plugin_steps.py`.
+- A tool that the user tries runs in the executor of the trial, with its plugins, limits and
+  folder. The gate asks as it does for the creature. Nothing of it enters the conversation.
+- `trials_of` reads the saved files, in the process of the server.
 - Going back makes a new generation, so nothing is lost; the keeper hears of it once.
 - What is compared runs from a copy (`<studio>/compared/`) without its triggers, in a copy
   of the folder of the trial. A folder over 200 MB or 5000 files is not copied: both work

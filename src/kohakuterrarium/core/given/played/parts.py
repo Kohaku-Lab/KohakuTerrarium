@@ -13,20 +13,20 @@ from typing import Any
 from kohakuterrarium.core.given.played.converter.here import converts
 from kohakuterrarium.core.given.played.facts import recording_of
 from kohakuterrarium.core.given.played.recording import (
+    SOUND_SECONDS,
+    VIDEO_SECONDS,
     Loudness,
     NeedsConverter,
     NotPlayable,
     Recording,
 )
 from kohakuterrarium.core.given.played.sound import (
-    SOUND_SECONDS,
     loudness_of,
     picture_of,
     playable_sound,
 )
 from kohakuterrarium.core.given.played.video import (
     FRAMES,
-    VIDEO_SECONDS,
     frames_of,
     small_video,
 )

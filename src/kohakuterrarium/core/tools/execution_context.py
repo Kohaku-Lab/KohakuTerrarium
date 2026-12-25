@@ -165,9 +165,10 @@ class ExecutorContextMixin:
         """Return whether this tool must be documented before its first use.
 
         Either the tool declares it, or its resolved tier withheld the
-        parameter prose that would let the model call it correctly.
+        parameter prose that would let the model call it correctly. ``info``, which
+        brings the documentation, needs none.
         """
-        if not isinstance(tool, BaseTool):
+        if not isinstance(tool, BaseTool) or tool.tool_name == "info":
             return False
         if tool.require_manual_read:
             return True

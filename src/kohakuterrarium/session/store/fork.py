@@ -61,7 +61,7 @@ from kohakuterrarium.session.store.team.latecomers import meta_without
 from kohakuterrarium.session.store.team.steps import is_team_row
 from kohakuterrarium.session.store.team.then import left_unsaid, team_then
 from kohakuterrarium.session.typed_inputs import TYPED_PREFIX
-from kohakuterrarium.session.unread_mail import MAIL_PREFIX
+from kohakuterrarium.session.unread_mail import MAIL_PREFIX, carry_later
 from kohakuterrarium.session.vault.io import (
     copy_rows,
     read_prefix,
@@ -411,9 +411,11 @@ def _fill_child(
     at_event_id = at.at_event_id
     cut = Cut(source, taken)
     moment = moment_of(taken, at_event_id) if at.moment is None else at.moment
-    known = None if at.is_mixed or not at.who else at_event_id
-    then = team_then(source, moment, _creature_of(at.who), known)
-    later = cut.latecomers() | then.apart
+    cut_at = at_event_id if at.who else None
+    then = team_then(source, moment, _creature_of(at.who), cut_at)
+    # Who had not done anything yet has its first event behind the cut as well.
+    there = then.names if then.is_known else ()
+    later = cut.latecomers().difference(there) | then.apart
     of_later = tuple(f"{agent}:" for agent in later)
     child_meta = dict(parent_meta)
     then.change_meta(child_meta)
@@ -505,7 +507,8 @@ def _fill_child(
         and not is_team_row(k)
         and not k.endswith(":branch_view")
         and not stays_when_forked(k)
-        # What waits for its turn waits in the parent, and only that one runs. A call
+        # What waits for its turn waits in the parent, and only that one runs, but for
+        # channel messages that are read later: ``carry_later`` below. A call
         # that a yes lets run once runs there too.
         and not k.startswith((TYPED_PREFIX, MAIL_PREFIX, RUN_PREFIX))
         and not k.endswith(GRANTED)
@@ -542,6 +545,9 @@ def _fill_child(
     dest._subagent_runs.clear()
     dest._global_event_id = 0
     dest._restore_counters()
+    for agent in saved_agents(source):
+        if agent not in later:
+            carry_later(source, dest, agent, cut.left_behind(agent))
     _copy_branch_views(source, dest)
     were, maybe = left_unsaid(source, then, moment, cut.wrote, cut.behind)
     if were or maybe:

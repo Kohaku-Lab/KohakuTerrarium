@@ -14,6 +14,7 @@ from kohakuterrarium.builtins.plugins.budget.money import (
     default_uncounted,
     next_step,
     reached,
+    whole_turns,
     who_spent,
     without_price,
 )
@@ -184,6 +185,7 @@ class BudgetPlugin(BasePlugin):
             "axes": budgets.snapshot(),
             "hard_walled": budgets.is_hard_walled(),
             "uncounted": without_price(self._cost) if budgets.cost else [],
+            "whole_turns": bool(budgets.cost and self._whole_turns()),
             "team": self._team if budgets.cost else 0.0,
             "who": self._who if budgets.cost else "",
         }
@@ -236,14 +238,19 @@ class BudgetPlugin(BasePlugin):
         return {"more": MoreCommand()}
 
     def gaps(self) -> list[dict[str, Any]]:
-        """That money is not counted for the model it runs, or a new creature would."""
+        """What the money limit does not reach, for its creature or for a new one."""
         if self._budgets is None or self._budgets.cost is None:
             return []
         context = self._context
         model, why = context.uncounted if context is not None else default_uncounted()
-        if not why:
-            return []
-        return [{"what": f"cost_{why}", "names": [model], "first": True}]
+        found = [(f"cost_{why}", [model])] if why else []
+        if (whole := self._whole_turns()) is not None:
+            found.append(("cost_turn", whole))
+        return [{"what": w, "names": names, "first": True} for w, names in found]
+
+    def _whole_turns(self) -> list[str] | None:
+        context = self._context
+        return whole_turns(context.host_agent if context is not None else None)
 
     async def _count_money(self) -> None:
         if self._context is None or self._budgets is None or self._budgets.cost is None:

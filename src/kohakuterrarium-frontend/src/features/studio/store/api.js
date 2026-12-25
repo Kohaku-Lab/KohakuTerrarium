@@ -142,6 +142,25 @@ export const raiseAPI = {
   restore: (name, files) => run(() => http.post(raised(name, "/restore"), { files })),
   /** `{generations: [{id, at, by, why, now}], said}`: the newest first, and what it was tried with, the newest last. */
   generations: (name) => run(() => http.get(raised(name, "/generations"))),
+  /** What `generation` changed since another one, or since the one before it; "now" is the present state: `{before, now: {id, config, prompts}, files}`. */
+  changes: (name, generation, since) =>
+    run(() =>
+      http.get(raised(name, `/generations/${encodeURIComponent(generation)}/changes`), {
+        params: { since },
+      }),
+    ),
+  /** Its conversations with their last exchanges, and tokens and cost of all by part: `{trials, total, used, unread}`. */
+  trials: (name, count = 20) =>
+    run(() => http.get(raised(name, "/trials"), { params: { count }, timeout: 0 })),
+  /** Tokens of what the loaded trial reads each time: `{loaded, tokens, window, parts, plugins}`. */
+  sizes: (name) => run(() => http.get(raised(name, "/sizes"))),
+  /** Its skills with their text as `body`. */
+  skills: (name) => run(() => http.get(raised(name, "/skills"))),
+  /** Call a tool once as the creature on trial: `{ok, output, error, line, seconds}`. */
+  tryTool: (name, tool, args) =>
+    run(() =>
+      http.post(raised(name, `/tools/${encodeURIComponent(tool)}/try`), { args }, { timeout: 0 }),
+    ),
   /** Make it what it was in `generation`; a comparison ends. */
   goBack: (name, generation) =>
     run(() => http.post(raised(name, `/generations/${encodeURIComponent(generation)}`))),
@@ -206,7 +225,10 @@ export const catalogAPI = {
   subagents: () => run(() => http.get("/catalog/subagents")),
   subagentDoc: (name) => run(() => http.get(`/catalog/subagents/${encodeURIComponent(name)}/doc`)),
   triggers: () => run(() => http.get("/catalog/triggers")),
+  /** Each with the `hooks` it steps in at and what it `brings`. */
   plugins: () => run(() => http.get("/catalog/plugins")),
+  /** Tokens that each part adds to every request, by name: `{tools, subagents, triggers}`. */
+  sizes: () => run(() => http.get("/catalog/sizes", { timeout: SLOW_READ_TIMEOUT_MS })),
   inputs: () => run(() => http.get("/catalog/inputs")),
   outputs: () => run(() => http.get("/catalog/outputs")),
   models: () => run(() => http.get("/catalog/models")),

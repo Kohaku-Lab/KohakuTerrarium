@@ -6,7 +6,7 @@
 
 import { baseName } from "@/design/format/paths"
 import { generationText } from "@/state/waiting/generationText"
-import { creaturesOf, shownWho } from "@/state/waiting/shownWho"
+import { creaturesOf, cutOffKey, shownWho } from "@/state/waiting/shownWho"
 
 export const LONG_LINES = 8
 const LONG_CHARS = 600
@@ -191,7 +191,7 @@ export function waitLine(item, name, t) {
   const ask = askOf(item) || {}
   const { tool = "", text = "" } = ask
   if (item.cutOff) {
-    const line = t("node.cutOff.line")
+    const line = t(cutOffKey(item, "line"))
     const isNamed = shownWho(item) === name || creaturesOf(item).includes(name)
     return isNamed ? line : `${shownWho(item)} · ${line}`
   }

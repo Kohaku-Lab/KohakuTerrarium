@@ -29,6 +29,21 @@ export const addressSource = () =>
     },
   })
 
+/** A package KT recommends. */
+export const offer = (name, extra = {}) => ({
+  package: name,
+  kind: "starter",
+  state: "missing",
+  title: `${name} title`,
+  detail: `${name} detail`,
+  state_text: `${name} state`,
+  button: "Install",
+  done: `${name} is here`,
+  away: "No, thanks",
+  look: "See what is in it",
+  ...extra,
+})
+
 const option = (id) => ({ id, title: said(`${id} title`), detail: said(`${id} detail`) })
 
 export function ownerView(extra = {}) {
@@ -38,7 +53,9 @@ export function ownerView(extra = {}) {
     "intro",
     "host",
     "found",
+    "subscriptions",
     "other",
+    "recommended",
     "demo_title",
     "demo",
     "tutorial_title",
@@ -65,6 +82,7 @@ export function ownerView(extra = {}) {
     defaults: { creature_text: said("Creature: general") },
     logins: [],
     practice: "",
+    starter: null,
     texts,
     ...extra,
   }

@@ -32,9 +32,13 @@ export default {
     "lab.history.status.awayOn": "{machine} away",
     "lab.history.status.awayHint": "The machine this session ran on is not connected",
     "machine.messageWaits": "Not on {machines} yet: the message arrives there once it is back.",
+    "machine.sentWhileAway":
+      "Sent while {machines} was away. It arrives there once {machines} is back.",
     "machine.messageLost": "Not delivered to {machines}: nobody there hears this channel any more.",
     "machine.rerunThen": "{machine} is away. This can be saved and rerun once it is back.",
     "machine.composer": "Message… {machine} gets it once it is back",
+    "machine.oldAddress":
+      "This computer had the address {address} when it joined. If it does not come back, run the command above there once more.",
     "machine.clockAhead": "Its clock is {time} ahead. The lists here are corrected.",
     "machine.clockBehind": "Its clock is {time} behind. The lists here are corrected.",
     "machine.waitsFor": "waits for {machine} since {time}",
@@ -120,9 +124,12 @@ export default {
     "lab.history.status.awayOn": "{machine} 不在線",
     "lab.history.status.awayHint": "執行這個工作階段的機器沒有連線",
     "machine.messageWaits": "{machines} 還沒收到，等它回來就會送達。",
+    "machine.sentWhileAway": "送出時 {machines} 不在線，等它回來就會送達。",
     "machine.messageLost": "沒有送到 {machines}：那裡已經沒有生物在聽這個頻道。",
     "machine.rerunThen": "{machine} 不在線，它回來後才能儲存並重新執行。",
     "machine.composer": "輸入訊息… {machine} 回來後會收到",
+    "machine.oldAddress":
+      "它加入時這台電腦的位址是 {address}，現在已經換了。如果它沒有自己回來，請在那裡再執行一次上面的指令。",
     "machine.clockAhead": "它的時鐘快了 {time}，這裡的清單已經校正。",
     "machine.clockBehind": "它的時鐘慢了 {time}，這裡的清單已經校正。",
     "machine.waitsFor": "{time} 起等待 {machine}",
@@ -205,9 +212,12 @@ export default {
     "lab.history.status.awayOn": "{machine} 不在线",
     "lab.history.status.awayHint": "运行这个会话的机器没有连接",
     "machine.messageWaits": "{machines} 还没收到，等它回来就会送达。",
+    "machine.sentWhileAway": "发出时 {machines} 不在线，等它回来就会送达。",
     "machine.messageLost": "没有送到 {machines}：那里已经没有生物在听这个频道。",
     "machine.rerunThen": "{machine} 不在线，它回来后才能保存并重新运行。",
     "machine.composer": "输入消息… {machine} 回来后会收到",
+    "machine.oldAddress":
+      "它加入时这台电脑的地址是 {address}，现在已经换了。如果它没有自己回来，请在那里再运行一次上面的命令。",
     "machine.clockAhead": "它的时钟快了 {time}，这里的列表已经校正。",
     "machine.clockBehind": "它的时钟慢了 {time}，这里的列表已经校正。",
     "machine.waitsFor": "{time} 起等待 {machine}",
@@ -295,10 +305,13 @@ export default {
     "lab.history.status.awayOn": "{machine} 未接続",
     "lab.history.status.awayHint": "このセッションを実行していたマシンが接続されていません",
     "machine.messageWaits": "{machines} にはまだ届いていません。戻ったときに届きます。",
+    "machine.sentWhileAway": "{machines} が離れている間に送りました。戻ったときに届きます。",
     "machine.messageLost":
       "{machines} には届きませんでした。このチャンネルを聞いているクリーチャーがもういません。",
     "machine.rerunThen": "{machine} は接続されていません。戻ると、保存して再実行できます。",
     "machine.composer": "メッセージを入力… {machine} が戻ると届きます",
+    "machine.oldAddress":
+      "参加したとき、このコンピューターのアドレスは {address} でした。今は変わっています。戻らない場合は、上のコマンドをそこでもう一度実行してください。",
     "machine.clockAhead": "時計が {time} 進んでいます。ここの一覧では補正しています。",
     "machine.clockBehind": "時計が {time} 遅れています。ここの一覧では補正しています。",
     "machine.waitsFor": "{time} から {machine} を待っています",
@@ -391,11 +404,15 @@ export default {
     "lab.history.status.awayOn": "{machine} 연결 끊김",
     "lab.history.status.awayHint": "이 세션을 실행하던 컴퓨터가 연결되어 있지 않습니다",
     "machine.messageWaits": "{machines}에는 아직 전달되지 않았습니다. 다시 연결되면 전달됩니다.",
+    "machine.sentWhileAway":
+      "{machines}이(가) 떨어져 있을 때 보냈습니다. 다시 연결되면 전달됩니다.",
     "machine.messageLost":
       "{machines}에 전달되지 않았습니다. 그곳에는 이 채널을 듣는 크리처가 더 이상 없습니다.",
     "machine.rerunThen":
       "{machine}이(가) 연결되어 있지 않습니다. 다시 연결되면 저장하고 다시 실행할 수 있습니다.",
     "machine.composer": "메시지 입력… {machine}이(가) 돌아오면 전달됩니다",
+    "machine.oldAddress":
+      "참가할 때 이 컴퓨터의 주소는 {address}였고 지금은 바뀌었습니다. 돌아오지 않으면 위 명령을 그곳에서 다시 실행하세요.",
     "machine.clockAhead": "시계가 {time} 빠릅니다. 이곳의 목록은 보정되어 있습니다.",
     "machine.clockBehind": "시계가 {time} 느립니다. 이곳의 목록은 보정되어 있습니다.",
     "machine.waitsFor": "{time}부터 {machine} 대기 중",
@@ -488,11 +505,15 @@ export default {
     "lab.history.status.awayHint": "Die Maschine, auf der diese Sitzung lief, ist nicht verbunden",
     "machine.messageWaits":
       "Noch nicht auf {machines}: Die Nachricht kommt dort an, sobald die Maschine zurück ist.",
+    "machine.sentWhileAway":
+      "Gesendet, während {machines} weg war. Die Nachricht kommt dort an, sobald {machines} zurück ist.",
     "machine.messageLost":
       "Nicht bei {machines} angekommen: Dort hört niemand mehr auf diesen Kanal.",
     "machine.rerunThen":
       "{machine} ist nicht da. Speichern und erneut ausführen geht, sobald sie wieder da ist.",
     "machine.composer": "Nachricht… {machine} erhält sie nach der Rückkehr",
+    "machine.oldAddress":
+      "Beim Beitritt hatte dieser Computer die Adresse {address}; sie hat sich geändert. Kommt die Maschine nicht zurück, führe den Befehl oben dort noch einmal aus.",
     "machine.clockAhead": "Die Uhr geht {time} vor. Die Listen hier sind berichtigt.",
     "machine.clockBehind": "Die Uhr geht {time} nach. Die Listen hier sind berichtigt.",
     "machine.waitsFor": "wartet seit {time} auf {machine}",

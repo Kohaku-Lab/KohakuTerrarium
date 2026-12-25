@@ -70,8 +70,9 @@ sentence for each is `kg-keys` and `kg-touch`.
 Facts of one thing beside each other are the `<span>`s of a `kg-parts`, in an item
 `sub kg-parts`; a word about a name is a `<small>` in it. A table inside a text is `plain`. On a
 phone a table that `holds` keeps its first column. `kg-note` is plain, `waits`,
-`failed` or `done`; a badge `sage` (done), `amber` (waits), `coral` (failed),
+`warn`, `failed` or `done`; a badge `sage` (done), `amber` (waits), `coral` (failed),
 `iolite` (chosen). Icons: ICON_NAMES.
+`help` stands where somebody waits for an answer, `warning-alt` at a warning.
 
 ## The point of a report
 
@@ -112,7 +113,7 @@ colour take `--kg-ink-…`, a tinted ground `--kg-wash-…`. Names of its lines:
     "ICON_NAMES",
     "`kg-i-` and add, arrow-down, arrow-left, arrow-right, arrow-up, calendar, caret-down, "
     "checkmark,\nchevron-down, chevron-left, chevron-right, chevron-up, close, copy, download, "
-    "edit, filter,\nimage, information, list, locked, pause, play, redo, renew, save, search, "
+    "edit, filter,\nhelp, image, information, list, locked, pause, play, redo, renew, save, search, "
     "send, settings,\nstar, subtract, time, trash-can, undo, user, view, warning-alt",
 )
 

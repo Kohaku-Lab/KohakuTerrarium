@@ -9,7 +9,7 @@ tags:
 
 # 從 2.2 到 3.0
 
-給為 2.2 寫過東西的作者。2.2.7 的文件教過的每個匯入都還能用，`BaseTool` 和 `BasePlugin` 的方法也都還在。大多數套件只要改 `kohaku.yaml` 的一行。
+給為 2.2 寫過東西的作者。2.2.7 的文件教過的每個匯入都還能用；模組換了位置的，日誌會寫一次新位置（見 [3.0 的模組位置](../reference/module-layout-3.0.md)）。`BaseTool` 和 `BasePlugin` 的方法也都還在。大多數套件只要改 `kohaku.yaml` 的一行。
 
 從 2.2 以前的版本來的話，請先讀 [2.2 的模組位置](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/docs/en/reference/module-layout-2.2.md)（英文）。
 
@@ -84,6 +84,16 @@ subagents:
 ```
 
 保留舊的工具名稱，同一份設定就能在兩個版本使用。簡寫 `- read` 需要 3.0：2.2.7 只讀得懂 `{ name: read, type: builtin }`。
+
+生物不再為頻道的每則訊息開一個回合。有 `@名字` 或回覆是給它的、只有它在聽，或使用者在頻道裡
+寫話時，它立刻讀；其他的稍後一起讀。團隊需要每則訊息都讓所有生物開回合的話，在頻道加一行：
+
+```yaml
+channels:
+  review: { description: 要看的修改, attention: everyone }
+```
+
+2.2 會忽略這一行。見[頻道訊息什麼時候讀](../reference/configuration.md#頻道訊息什麼時候讀)。
 
 ## 外掛或工具
 

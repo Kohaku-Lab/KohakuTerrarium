@@ -11,6 +11,7 @@
         <span v-if="axis.name === 'cost' && team" class="text-warm-500" data-test="own-and-team">{{ ownAndTeam(axis) }}</span>
       </div>
       <div v-for="why in owner.state.value.uncounted" :key="why" class="text-warm-500" :data-uncounted="why">{{ t(`budget.uncounted.${why}`) }}</div>
+      <div v-if="owner.state.value.whole_turns" class="text-warm-500" data-test="budget-whole-turns">{{ t("budget.wholeTurns") }}</div>
       <div v-if="owner.state.value.hard_walled" class="text-coral">{{ t("budget.blocked") }}</div>
     </template>
   </div>

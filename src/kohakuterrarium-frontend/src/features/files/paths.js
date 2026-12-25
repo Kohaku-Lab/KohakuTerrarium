@@ -20,6 +20,12 @@ export function pathKey(path) {
   return /^(?:[A-Za-z]:|\/\/)/.test(path) ? path.toLowerCase() : path
 }
 
+/** Equal for two spellings of one file on one machine: on `_host` that of `pathKey`. */
+export function fileKey(node, path) {
+  const key = pathKey(fullPath("", path))
+  return !node || node === "_host" ? key : `${node}\u0000${key}`
+}
+
 /** `path` below the folder `base`, or `path` itself when it is elsewhere. */
 export function pathBelow(base, path) {
   const root = base && `${fullPath("", base).replace(/\/$/, "")}/`

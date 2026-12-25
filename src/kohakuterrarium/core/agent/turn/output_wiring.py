@@ -141,7 +141,6 @@ class AgentOutputWiringMixin:
             "content": content,
             "source_event_type": trigger_event.type,
             "turn_index": turn_index,
-            "entries": entries,
             **({"failed": failed} if failed else {}),
         }
         note = self._unfinished_note(trigger_event, ending)
@@ -153,6 +152,7 @@ class AgentOutputWiringMixin:
             if entries:
                 await resolver.emit(
                     **turn,
+                    entries=entries,
                     note=note,
                     **({"passed": passed} if passed else {}),
                     **({"ends": True} if ends else {}),
@@ -171,6 +171,7 @@ class AgentOutputWiringMixin:
     async def _tell_rest(self, *_turn: Any) -> None:
         """Let those go on who wait for a word that this creature might still say."""
         self.turn_over = True
+        self.reads_later.look()
         resolver = getattr(self, "_wiring_resolver", None)
         if resolver is None:
             return

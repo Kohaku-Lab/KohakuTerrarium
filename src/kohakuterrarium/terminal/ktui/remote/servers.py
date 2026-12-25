@@ -31,6 +31,8 @@ stored_key = deferred("kohakuterrarium.llm.profiles.api_keys:stored_key")
 logger = get_logger(__name__)
 
 DEFAULT_URL = "http://127.0.0.1:8001"
+# The list of open sessions, with what waits for the user in each.
+OPEN = "/api/sessions/open"
 # A server on this machine takes a connection at once; Windows tries a closed port for 2 s.
 _LOOPBACK_CONNECT_S = 0.5
 # Before the address of a server: the name its sign-in has among the stored keys.
@@ -367,9 +369,7 @@ async def _with_names(url: str) -> list[dict]:
     """The running sessions, each with the name of its file as ``saved_name``, what it is
     called as ``shown``, what stands below that as ``about``, how much waits for the user
     in it as ``to_decide`` and whether KT keeps it for itself (``kept``)."""
-    running, opened = await asyncio.gather(
-        running_sessions(url), _rows(url, "/api/sessions/open")
-    )
+    running, opened = await asyncio.gather(running_sessions(url), _rows(url, OPEN))
     rows = {row.get("runtime_id"): row for row in opened}
     return [
         {
@@ -384,6 +384,22 @@ async def _with_names(url: str) -> list[dict]:
         for one in running
         for row in [rows.get(one["session_id"]) or {}]
     ]
+
+
+async def to_decide_here() -> dict[str, int]:
+    """How much waits for the user in each session that the servers of this computer list as
+    open, by the name of its file; the one that runs it knows most."""
+    urls = [f"http://127.0.0.1:{port}" for port in ports()]
+    found: dict[str, int] = {}
+    for rows in await asyncio.gather(*(_rows(url, OPEN) for url in urls)):
+        for name, count in to_decide_by_name(rows).items():
+            found[name] = max(count, found.get(name, 0))
+    return found
+
+
+def to_decide_by_name(rows: Iterable[dict[str, Any]]) -> dict[str, int]:
+    """The same of ``rows``, the open list of one server."""
+    return {str(row.get("saved_name")): row.get("to_decide") or 0 for row in rows}
 
 
 async def running_everywhere(url: str | None = None) -> list[dict]:

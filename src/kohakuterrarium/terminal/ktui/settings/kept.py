@@ -23,6 +23,7 @@ from kohakuterrarium.studio.identity import node_settings as node
 from kohakuterrarium.studio.identity import session_summary
 from kohakuterrarium.studio.setup import approvals
 from kohakuterrarium.studio.setup.flow import SetupFlow
+from kohakuterrarium.terrarium.attention import settings as attention
 from kohakuterrarium.terrarium.spawn import settings as spawn
 from kohakuterrarium.utils import log_files
 from kohakuterrarium.utils.logging import get_logger
@@ -38,6 +39,7 @@ Values = dict[str, Any]
 
 ASKING = "asking"
 SPAWNING = "spawning"
+ATTENTION = "attention"
 SUMMARIES = "summaries"
 PICTURES = "pictures"
 PROCESS = "process"
@@ -97,6 +99,11 @@ _GROUPS = {
     ),
     SPAWNING: _Group(
         lambda: asdict(spawn.load_settings()), spawn.save_settings, **_route("spawn")
+    ),
+    ATTENTION: _Group(
+        lambda: asdict(attention.load_settings()),
+        attention.save_settings,
+        **_route("attention"),
     ),
     SUMMARIES: _Group(
         lambda: {

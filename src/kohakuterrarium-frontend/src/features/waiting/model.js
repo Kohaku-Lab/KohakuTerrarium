@@ -61,7 +61,7 @@ export const openCount = (items) =>
  * Questions whose creature goes on come last, the newest first, also those of sessions
  * that do not run: such an item has its `row`. After them the drives that stopped and
  * need the user. What a restart cut off comes before those: one item for each session, with
- * its creatures as `cutOff`. One whose row has another name for who asks has that as `called`,
+ * its creatures as `cutOff`, `crashed` when only their process ended. One whose row has another name for who asks has that as `called`,
  * and one of a comparison in Studio the `generation` that asks.
  */
 export function waitingItems({
@@ -149,7 +149,7 @@ function withNames(item, called) {
 function cutOffs(row, isOld) {
   const sessionId = row.runtime_id || row.saved_name
   return (row.cut_off || [])
-    .map(({ id, creatures, at }) => ({
+    .map(({ id, creatures, at, crashed = false }) => ({
       key: `${id}@${sessionId}`,
       sessionId,
       scope: null,
@@ -158,7 +158,7 @@ function cutOffs(row, isOld) {
       machine: creatures.length === 1 ? machineOf(row, creatures[0]) : "",
       message: null,
       asked: { id, wait: true, text: "", asked_at: at },
-      cutOff: { creatures },
+      cutOff: { creatures, crashed },
       row,
     }))
     .filter(({ key }) => !isOld(row, key))

@@ -27,7 +27,7 @@ def by_keeper(raising: Any) -> Judge:
             return trial is not None
         if isinstance(tool, KeeperTool):
             return True
-        return _works_in(tool, args, context, [raising.folder, trial])
+        return _works_in(tool, args, context, [*raising.files.folders(), trial])
 
     return judge
 

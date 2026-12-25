@@ -468,7 +468,9 @@ class SubAgent:
 
     def _stopped(self, stop: StopTurn) -> SubAgentResult:
         said = f"Stopped: {stop.reason}; work may be incomplete."
-        return self.build_result(said, limit_reached="stopped")
+        if self.side is not None:
+            said = stop.reason
+        return self.build_result(said, limit_reached="stopped", stop_parts=stop.parts)
 
     async def _hear(self) -> None:
         """Put everything that waits for the model into the conversation."""

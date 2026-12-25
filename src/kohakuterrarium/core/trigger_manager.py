@@ -419,6 +419,10 @@ class TriggerManager:
                 unpaced = 0 if waited else unpaced + 1
                 if event and self.clock_rests and _goes_by_clock(trigger):
                     continue
+                if event and getattr(trigger, "skip_busy", False):
+                    if self._running_turn() is not None:
+                        logger.info("Trigger left out in a turn", trigger_id=trigger_id)
+                        continue
                 if event:
                     trigger_id = self._id_of(trigger) or trigger_id
                     logger.info(

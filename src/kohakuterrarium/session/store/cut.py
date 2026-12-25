@@ -1,10 +1,11 @@
 """What a fork takes of the tables beside the events when later events stay behind."""
 
 import time
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from typing import Any
 
 from kohakuterrarium.llm.cost import add_cost
+from kohakuterrarium.session.store.records.channel_activity import ACTIVITY_KEY
 from kohakuterrarium.session.store.team.latecomers import joins_with
 from kohakuterrarium.session.store.protocol import SessionStoreLike
 from kohakuterrarium.session.vault.io import (
@@ -69,11 +70,13 @@ class Cut:
         for key, event in taken:
             keys.add(key)
             self._taken.setdefault(agent_of(key), []).append(event)
-        # The first event of each agent that stays behind.
+        # The first event of each agent that stays behind, and all of them.
         self._behind: dict[str, str] = {}
+        self._left: dict[str, list[str]] = {}
         for key in map(key_text, scan_keys(source.events)):
             if key not in keys:
                 self._behind.setdefault(agent_of(key), key)
+                self._left.setdefault(agent_of(key), []).append(key)
 
     @property
     def wrote(self) -> set[str]:
@@ -94,6 +97,13 @@ class Cut:
         }
         rows = read_values(self._source.events, list(firsts), what="first event")
         return {firsts[key_text(key)] for key, event in rows if joins_with(event)}
+
+    def left_behind(self, agent: str) -> Iterator[dict[str, Any]]:
+        """The events of ``agent`` from after the cut."""
+        keys = self._left.get(agent, [])
+        for _, event in read_values(self._source.events, keys, what="event behind"):
+            if isinstance(event, dict):
+                yield event
 
     def copy_turn_rollups(self, dest: SessionStoreLike) -> None:
         """Copy the figures of the turns that the fork has."""
@@ -145,8 +155,9 @@ class Cut:
         """Whether a row of the state is as it was at the cut."""
         if key.endswith((USED_BEFORE_KEY, TEAM_MONEY_KEY)):
             return False
-        return not (
-            key.endswith(USAGE_KEY) and key.removesuffix(USAGE_KEY) in self._behind
+        return not any(
+            key.endswith(of_then) and key.removesuffix(of_then) in self._behind
+            for of_then in (USAGE_KEY, ACTIVITY_KEY)
         )
 
 

@@ -190,6 +190,13 @@ def numbers(values: list[int]) -> Iterator[int]:
 
 
 @contextmanager
+def listed(reference: int) -> Iterator[int]:
+    """An array with this one thing in it."""
+    with owned(_make_array(None, (c_void_p * 1)(reference), 1, _FOR_ARRAYS)) as array:
+        yield array
+
+
+@contextmanager
 def truths(values: dict[int, bool]) -> Iterator[int]:
     """A dictionary of switches, by names of CoreFoundation."""
     keys = (c_void_p * len(values))(*values)

@@ -1,5 +1,9 @@
 <template>
-  <p v-if="holdUp" class="m-0 mb-1.5 flex items-center gap-2 kt-text-caption text-amber-shadow dark:text-amber-light" role="status" data-test="node-hold-up"><span class="shrink-0" :class="holdUp === 'busy' ? 'i-carbon-time' : 'i-carbon-renew animate-spin'" />{{ t(`node.${holdUp}`) }}</p>
+  <p v-if="unsaved" class="m-0 mb-1.5 flex items-start gap-2 px-2.5 py-1.5 kt-v2-b rounded-lg bg-amber/10 border border-amber/30 kt-text-caption text-amber-shadow dark:text-amber-light" role="status" data-test="not-saved">
+    <span class="mt-0.5 shrink-0 i-carbon-warning-alt text-amber" /><span class="min-w-0 break-words">{{ fileNoteText(t, unsaved, machine) }}</span>
+  </p>
+  <p v-if="silent" class="m-0 mb-1.5 flex items-center gap-2 kt-text-caption text-amber-shadow dark:text-amber-light" role="status" data-test="machine-silent"><span class="shrink-0 i-carbon-pending" />{{ t("machine.silent", { machine }) }}</p>
+  <p v-else-if="holdUp" class="m-0 mb-1.5 flex items-center gap-2 kt-text-caption text-amber-shadow dark:text-amber-light" role="status" data-test="node-hold-up"><span class="shrink-0" :class="holdUp === 'busy' ? 'i-carbon-time' : 'i-carbon-renew animate-spin'" />{{ t(`node.${holdUp}`) }}</p>
   <ReturnFailed v-else-if="creature?.notBack" class="kt-tap mb-1.5 px-2.5 py-1.5 kt-v2-b rounded-lg bg-amber/10 border border-amber/30" :failed="creature.notBack" role="status">
     <p class="m-0 kt-text-caption text-amber-shadow dark:text-amber-light">{{ t("machine.notBackOn", { name: creature.name, machine: creature.home_node }) }}</p>
   </ReturnFailed>
@@ -17,6 +21,7 @@ import { ElMessage } from "element-plus"
 
 import { ASKS_SIGN } from "@/design/signs"
 import { creatureOfTab } from "@/features/session/model/phone/phoneModel"
+import { fileNoteText } from "@/features/chat/message/refused/fileNoteText"
 import ReturnFailed from "@/features/cluster/away/ReturnFailed.vue"
 import { momentLabel } from "@/state/machines/useMachineTexts"
 import { useNodeProcessStore } from "@/state/machines/nodeProcess"
@@ -25,7 +30,7 @@ import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
- * Over the composer: why the creature does not answer for now, up to when its messages
+ * Over the composer: that the session is not saved for now, why the creature does not answer, up to when its messages
  * reach while its machine is away, why it did not come back, or that its last turn was
  * cut off, with a button that has it go on. Writing to it does too.
  */
@@ -36,6 +41,12 @@ const props = defineProps({
   processing: { type: Boolean, default: false },
   /** Whether messages are shown and nothing else says that the machine is away. */
   kept: { type: Boolean, default: false },
+  /** The note that says why the session is not saved, while that holds. */
+  unsaved: { type: Object, default: null },
+  /** The other machine that the creature is on, "" for this server's own. */
+  machine: { type: String, default: "" },
+  /** Whether `machine` does not answer and nothing else says so. */
+  silent: { type: Boolean, default: false },
 })
 
 const { t, locale } = useI18n()

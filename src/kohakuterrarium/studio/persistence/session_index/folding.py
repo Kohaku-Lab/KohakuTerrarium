@@ -19,7 +19,15 @@ SCORE = "_fts_score"
 # Where in the session the words of a search were said, a ``SaidHit`` for each word.
 SAID = "_said"
 
-_PART_KEYS = ("name", "node_id", "agents", "status", "lifecycle", "merged_into")
+_PART_KEYS = (
+    "name",
+    "node_id",
+    "pwd",
+    "agents",
+    "status",
+    "lifecycle",
+    "merged_into",
+)
 # What a list says about the talk of a session: all of it is that of one creature.
 _TALK = ("last_user", "last_reply", "turn_count")
 _SUMMARY = ("summary", "summary_source")
@@ -63,7 +71,7 @@ def with_forks(rows: list[Row]) -> list[Row]:
     for row in rows:
         parent = str(row.get("parent_session_id") or "")
         if parent and not row.get("kept_from"):
-            names = _names(row)
+            names = names_of(row)
             child = min(names - {row["name"]}, default=row["name"])
             made.setdefault(parent, {})[child] = names
     if not made:
@@ -71,13 +79,14 @@ def with_forks(rows: list[Row]) -> list[Row]:
     out = []
     for row in rows:
         known = list(row.get("forked_children") or ())
-        found = {k: v for name in _names(row) for k, v in made.get(name, {}).items()}
+        found = {k: v for name in names_of(row) for k, v in made.get(name, {}).items()}
         more = [child for child, names in found.items() if names.isdisjoint(known)]
         out.append({**row, "forked_children": known + more} if more else row)
     return out
 
 
-def _names(row: Row) -> frozenset[str]:
+def names_of(row: Row) -> frozenset[str]:
+    """The name of a session's file and the id it gave itself."""
     return frozenset(((row.get("kin") or {}).get("names") or ())) | {row["name"]}
 
 
@@ -281,6 +290,7 @@ __all__ = [
     "judge",
     "merged_homes",
     "merged_under",
+    "names_of",
     "nodes_of",
     "places_of",
     "with_forks",

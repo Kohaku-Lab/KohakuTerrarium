@@ -212,6 +212,7 @@ def show_in(shell: KtuiShell, session: RemoteSession) -> None:
     """What the server says of the session is drawn in ``shell``."""
     session.on_state = lambda level, text: shell.app.notify(text, level)
     session.on_link = lambda level, text: tell_link(shell, level, text)
+    session.node.on_change = shell.refresh
     session.on_refused = shell.give_back
     session.on_given = partial(tell_given, shell, session)
     session.on_connect = lambda: draw(session, shell)

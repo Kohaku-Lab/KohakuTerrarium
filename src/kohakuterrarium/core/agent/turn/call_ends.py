@@ -120,8 +120,15 @@ class AgentCallEndsMixin:
             self.person_asked_at = datetime.now(timezone.utc).isoformat()
             self._limit_told = ()
 
+    @property
+    def has_open_work(self) -> bool:
+        """Whether the last turn was stopped, or something is not answered yet."""
+        last = self.controller.conversation.get_last_message()
+        answered = last is None or (last.role == "assistant" and not last.tool_calls)
+        return bool(self._turn_stopped) or not answered
+
     def allow_more(self) -> bool:
-        """Raise the limit that ended the last turn, and go on with it.
+        """Raise the limit of a plugin that is reached, and go on with what it stopped.
 
         Those below that it held go on too. For a creature that a limit above holds, that
         one is raised. False when no limit is reached.
@@ -135,8 +142,10 @@ class AgentCallEndsMixin:
         return True
 
     def go_on_beyond(self) -> None:
-        """Go on with a turn that a limit ended, now that more is allowed."""
+        """Go on with what a limit stopped, now that more is allowed."""
         self._limit_told = ()
+        if not self.has_open_work:
+            return
         detail = "the user allows more than the limit"
         self.post_event(
             go_on_event(MORE_ALLOWED, _MORE_TEXT, detail, shown=_MORE_SHOWN)

@@ -8,6 +8,8 @@ import pytest
 
 import kohakuterrarium
 from kohakuterrarium.bootstrap.tools import removed_tools
+from kohakuterrarium.bootstrap.unknown import unknown_options
+from kohakuterrarium.builtins.plugins.budget.plugin import BudgetPlugin
 from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
 from kohakuterrarium.builtins.tools.web.missing import DEEPSEEK_KEY
 from kohakuterrarium.core.config.types import AgentConfig, ToolConfigItem
@@ -27,9 +29,16 @@ SOURCE = Path(kohakuterrarium.__file__).parent
 READERS = """bootstrap/agent_init.py bootstrap/io.py bootstrap/plugins.py
 bootstrap/subagents.py bootstrap/tools.py bootstrap/triggers.py core/config/load.py
 core/config/resolve.py core/config/check/creature.py core/output_wiring.py
-core/termination.py llm/recovery/outage.py modules/tool/doc_mode.py skills/settings.py
-terrarium/config.py""".split()
-RAISE = {"ConfigError", "ConfigNotFoundError", "ValueError", "at_place"}
+core/termination.py llm/recovery/outage.py modules/plugin/option_validation.py
+modules/sandbox/presets.py modules/sandbox/profile.py modules/tool/doc_mode.py
+skills/settings.py terrarium/config.py""".split()
+RAISE = {
+    "ConfigError",
+    "ConfigNotFoundError",
+    "PluginOptionError",
+    "ValueError",
+    "at_place",
+}
 
 
 def _fields(text):
@@ -41,6 +50,14 @@ def test_every_sentence_has_its_values_in_every_language():
         assert len(others) == len(LANGUAGES), text
         for other in others:
             assert _fields(other) <= _fields(text), (text, other)
+
+
+def test_a_sentence_is_not_taken_for_another_with_the_same_beginning():
+    """What the shorter sentence lets stand for a name would be left in English."""
+    told = "quarry: github.com has no such repository, or it is private.\nGit clone failed: no"
+    assert "such repository" not in translated(told, "zh-TW")
+    assert "github.com" in translated(told, "zh-TW")
+    assert "kohaku.yaml" in translated("/my work/x has no kohaku.yaml", "zh-TW")
 
 
 def _written(node):
@@ -94,6 +111,22 @@ def test_what_nobody_translated_stays_as_it_is():
 def test_the_unknown_reason_inside_a_known_sentence_stays():
     said = translated("a.yaml: Failed to load plugin 'p' (m.C): boom: 5", "zh-TW")
     assert said.startswith("a.yaml: 無法載入外掛") and said.endswith("boom: 5")
+
+
+def test_an_option_nobody_has_is_told_whole():
+    [said] = unknown_options(BudgetPlugin(), {"turn_bugdet": 3})
+    for text in in_all_languages(said).values():
+        assert "`turn_bugdet`" in text and "turn_budget" in text
+        assert "option `" not in text and "nothing" not in text
+
+
+def test_the_reason_of_a_plugin_that_did_nothing_is_translated_with_it():
+    said = translated(
+        "The plugin sandbox failed in on_load, so it did nothing there: "
+        "Unknown sandbox profile 'x'; expected one of: PURE",
+        "zh-TW",
+    )
+    assert "沙盒沒有設定檔 'x'" in said and "Unknown" not in said
 
 
 def test_the_command_of_a_server_with_its_own_folder_is_translated_whole(

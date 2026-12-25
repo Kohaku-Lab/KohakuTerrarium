@@ -1438,7 +1438,7 @@ class TestLaboratoryMultiNodeService:
                 body={"graph_id": g1, "session_path": str(saved_path)},
                 timeout=5,
             )
-            assert retry == {"ok": True, "removed": [c1.creature_id]}
+            assert (retry["ok"], retry["removed"]) == (True, [c1.creature_id])
             assert w1_engine.list_creatures() == []
             assert w2_engine.get_creature(c2.creature_id).is_running
             assert c1.creature_id not in service._home

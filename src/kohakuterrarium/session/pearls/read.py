@@ -45,6 +45,13 @@ def _events(store: Any, agent: str, branch_view: dict | None, *, every: bool) ->
     return events + _not_in(events, store, agent)
 
 
+def pearl_events(
+    store: Any, agent: str, branch_view: dict | None = None
+) -> list[dict[str, Any]]:
+    """The events that one conversation branch has of ``agent``'s pearls, oldest first."""
+    return _events(store, agent, branch_view, every=False)
+
+
 def hidden_pearls(store: Any) -> list[dict[str, Any]]:
     """The deletions this file knows and does not record, each with its ``creature``."""
     rows = store.meta.get(HIDDEN_PEARLS) or []

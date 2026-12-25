@@ -54,7 +54,7 @@ class TokenLedger:
     a different store is seen the ledger takes the field-wise maximum of its
     own and the persisted totals, so resume, store merges and splits keep
     lifetime figures. ``context_tokens`` is the prompt size of the most recent
-    LLM call and drops to zero when the conversation is compacted or cleared.
+    LLM call, or the ``context_used`` it reports, and drops to zero when the conversation is compacted or cleared.
     ``total`` is always ``prompt + completion``. ``cost`` holds what the tokens
     cost, in the shape of :mod:`kohakuterrarium.llm.cost`. ``children`` holds what
     sub-agents and helpers cost, which is not in the totals. ``before`` is the part of
@@ -120,7 +120,7 @@ class TokenLedger:
         self.prompt += prompt
         self.completion += _as_int(usage.get("completion_tokens"))
         self.cached += _as_int(usage.get("cached_tokens"))
-        self.context_tokens = prompt
+        self.context_tokens = _as_int(usage.get("context_used")) or prompt
         self._context_known = True
         cost = call_cost(llm, usage)
         add_cost(self.cost, cost)

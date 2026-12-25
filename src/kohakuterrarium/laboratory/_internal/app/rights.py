@@ -72,6 +72,7 @@ _CHANNELS: dict[str, Rule] = {
     "hears_less": always,
     "hears": always,
     "heard_in": always,
+    "listeners": always,
     "inject": always,
 }
 
@@ -89,6 +90,7 @@ _TABLE: dict[str, dict[str, dict[str, Rule]]] = {
             always,
         ),
         "studio.fork": {"team": always},
+        "studio.sessions": {"known": always},
         "terrarium.broadcast": _CHANNELS,
         "terrarium.group": dict.fromkeys(
             (

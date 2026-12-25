@@ -12,7 +12,6 @@ from pathlib import Path, PurePosixPath
 from typing import Any, TypeVar
 
 from kohakuterrarium import __version__
-from kohakuterrarium.core.moved import name_now
 from kohakuterrarium.packages.installed.at_fault import of_package, package_at_fault
 from kohakuterrarium.packages.locations import get_package_root
 from kohakuterrarium.packages.resolve import (
@@ -20,6 +19,7 @@ from kohakuterrarium.packages.resolve import (
     package_for_module,
     resolve_package_path,
 )
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.limits import current_limits, runs_code
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.wording.config_values import (
@@ -27,6 +27,8 @@ from kohakuterrarium.utils.wording.config_values import (
     did_you_mean,
     wrong_kind,
 )
+
+name_now = deferred("kohakuterrarium.utils.former:name_now")
 
 logger = get_logger(__name__)
 

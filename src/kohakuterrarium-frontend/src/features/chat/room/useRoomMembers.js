@@ -9,6 +9,7 @@ import { useV2T } from "@/platform/i18n/sessionTexts"
 import { terrariumAPI } from "@/platform/api/api"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 
+export const EVERYBODY = "*"
 const WAYS = ["listen", "send"]
 
 /** "both", "listen", "send" or "" when it does neither. */
@@ -40,9 +41,25 @@ export function useRoomMembers(ctx, channel) {
       }))
       .sort((a, b) => a.name.localeCompare(b.name))
   })
-  const about = computed(
-    () => (ctx.instance.value?.channels || []).find((c) => c.name === channel())?.description || "",
+  const known = computed(() =>
+    (ctx.instance.value?.channels || []).find((c) => c.name === channel()),
   )
+  const about = computed(() => known.value?.description || "")
+  // Whose reading is being changed: "" nobody's, EVERYBODY for the channel, or a member's name.
+  const reading = ref("")
+
+  /** Say when the messages of the channel are read, for all or for the member `name`. */
+  async function setReading(rule, name = EVERYBODY) {
+    const member = members.value.find((one) => one.name === name)
+    const attention = member ? { members: { [member.id]: rule } } : rule
+    try {
+      await terrariumAPI.updateChannel(ctx.sessionId.value, channel(), { attention })
+    } catch (error) {
+      notes.push({ level: "error", title: apiErrorDetail(error) })
+    } finally {
+      await ctx.refresh()
+    }
+  }
 
   async function setMode(name, mode, { room = channel() } = {}) {
     if (working.value.has(name)) return false
@@ -88,5 +105,16 @@ export function useRoomMembers(ctx, channel) {
     })
   }
 
-  return { members, others, about, working, setMode, join: (name) => setMode(name, "both"), leave }
+  return {
+    members,
+    others,
+    about,
+    known,
+    reading,
+    setReading,
+    working,
+    setMode,
+    join: (name) => setMode(name, "both"),
+    leave,
+  }
 }

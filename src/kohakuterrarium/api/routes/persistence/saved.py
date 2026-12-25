@@ -113,6 +113,7 @@ from kohakuterrarium.studio.persistence.store import (
     disk_usage_of,
 )
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
+from kohakuterrarium.studio.raising.record import Records
 from kohakuterrarium.studio.sessions import live as _live
 from kohakuterrarium.studio.sessions.deleting import delete_team, describe_team
 from kohakuterrarium.studio.sessions.lifecycle import end_session
@@ -224,13 +225,20 @@ def _old_files(folders: SessionFolders) -> dict:
 
 
 @router.get("/stats")
-async def get_session_stats(folders: SessionFolders = Depends(get_session_folders)):
+async def get_session_stats(
+    folders: SessionFolders = Depends(get_session_folders),
+    service: Any = Depends(get_service),
+):
     """Return aggregations over the sessions of the caller's list.
 
-    No session store is opened. The synchronous KVault scan runs on the
-    persistence executor to keep it off the event loop.
+    ``by_status`` counts as running what the server runs, on every machine. No session
+    store is opened. The synchronous KVault scan runs on the persistence executor to
+    keep it off the event loop.
     """
-    return await run_in_persistence_executor(lambda: aggregate_stats(folders.index()))
+    running = await _running_names(service)
+    return await run_in_persistence_executor(
+        lambda: aggregate_stats(folders.index(), running)
+    )
 
 
 @router.get("/reading")
@@ -323,12 +331,14 @@ def _list_via_index(
     if unread is not None:
         result["unread"] = unread
     annotate_rows(view, result.get("sessions", []))
+    records = [Records.at(session_dir) for session_dir, _owner in listed]
     # Only local working directories can be checked from this host. Remote
     # workers report their own ``pwd_exists`` value when resuming.
     for row in result.get("sessions", []):
         row.pop("owners", None)
         row["kept_by"] = kept.get(row["name"])
-        row["studio"] = raised_in(row.get("studio"), raised.get(row["name"]))
+        now = raised.get(row["name"])
+        row["studio"] = raised_in(row.get("studio"), now, records)
         if row.get("node_id"):
             continue
         pwd = row.get("pwd") or ""
@@ -364,9 +374,10 @@ async def list_sessions(
 ):
     """List indexed sessions with search, sorting, facets, and pagination.
 
-    ``search`` covers name, title, summary, config path, agents, working directory and
-    what the user and the creatures said, as far as that is read; with ``read`` about a
-    second is spent on more of it, and ``unread`` counts the sessions left over.
+    ``search`` covers name, title, summary, config path, agents, working directory, who
+    gave the session and what the user and the creatures said, as far as that is read;
+    with ``read`` about a second is spent on more of it, and ``unread`` counts the
+    sessions left over.
     ``sort=relevance`` uses BM25 order; other sort fields reorder the matching
     set. ``refresh`` reconciles changed fingerprints before listing, while
     ``full_rescan`` rereads every session file to account for external edits.

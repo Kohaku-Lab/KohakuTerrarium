@@ -246,7 +246,9 @@ opens each request there, of the creature or of a sub-agent, and closes it with
 the first word or tool call. What the service does until then comes from the
 provider through `llm/stream/signs.py`: the request went out, bytes came, the
 model thinks. The hooks of `sign_hooks` read the first two from the connection,
-because the SDKs drop keep-alives.
+because the SDKs drop keep-alives. An external creature makes no request of KT; its
+`ExternalHost` (`external/host/waiting.py`) opens one at the start of a turn and after its last
+running call.
 
 ---
 
@@ -486,7 +488,7 @@ Transports: `stdio` (subprocess with stdin/stdout) and `streamable_http`, `http`
 
 A `HostNode` (`machines/node/host.py`) is the engine of one account, or of a
 server without accounts, and what serves its workers. By default that engine
-runs in a process of its own beside the web server (`laboratory/node/apart/`),
+runs in a process of its own beside the web server (`machines/node/apart/`),
 which starts it again when it dies; both talk over the same line as a host and
 a worker on another computer.
 

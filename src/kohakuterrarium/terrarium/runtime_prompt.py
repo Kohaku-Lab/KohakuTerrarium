@@ -51,7 +51,8 @@ _OWNER = "runtime-graph"
 _ARRIVALS = (
     "Arrivals are tagged `[direct from <sender>]`, `[output-wire from <sender>]` or "
     "`[Channel '<name>' from <sender>, id <id>]`; to answer a channel message, pass "
-    "its id as `reply_to`."
+    "its id as `reply_to`. In a channel message, `@name` has that one read it at once; "
+    "the others read it a little later."
 )
 
 _REFRESH_DEBOUNCE_SEC = 0.1

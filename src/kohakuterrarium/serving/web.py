@@ -57,6 +57,7 @@ if sys.platform == "win32":
 logger = get_logger(__name__)
 
 names_at_work = deferred("kohakuterrarium.api.at_work:names_at_work")
+tell_of_nodes = deferred("kohakuterrarium.api.node_watch:tell_of_nodes")
 
 # At its end a server waits this long to hear who is at work.
 ASK_SECONDS = 2.0
@@ -248,6 +249,10 @@ class Terminal(Protocol):
 
     def listening(self, url: str, notes: list[str]) -> None:
         """The server answers at ``url``; ``notes`` say who can reach it."""
+
+    def creatures(self, news: str, status: Any, whose: str) -> None:
+        """What became of the process that runs the creatures of the account ``whose``
+        (``api/node_watch.py``)."""
 
     def ending(self) -> None:
         """The server closes its sessions, which may take some seconds."""
@@ -467,7 +472,17 @@ def run_web_server(
     _forget_once_made(app, state_path, notes + join_lines)
     announce_host_api(port)
 
+    watching: asyncio.Task | None = None
+
+    def creatures(news: str, status: Any, whose: str) -> None:
+        told = logger.warning if status.hangs else logger.info
+        told("the creatures of the server", now=news, account=whose)
+        if terminal is not None:
+            terminal.creatures(news, status, whose)
+
     def listening() -> None:
+        nonlocal watching
+        watching = asyncio.create_task(tell_of_nodes(app.state, creatures))
         _publish_actual_port(
             state_path, host, port, notes + join_lines, stop_event=stop_event
         )
@@ -475,6 +490,8 @@ def run_web_server(
             terminal.listening(url, shown)
 
     async def ending() -> None:
+        if watching is not None:
+            watching.cancel()
         if terminal is not None:
             terminal.ending()
         await _tell_who_works(app, state_path)

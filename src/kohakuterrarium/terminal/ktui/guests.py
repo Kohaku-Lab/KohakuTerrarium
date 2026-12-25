@@ -1,9 +1,11 @@
-"""Agents outside KT (``/invite``, ``i`` on the Graph page): who is here, where and what each did
-last; write to one, take one out, invite one into the session or to manage the whole KT. They
-come in through the KT server.
+"""Connecting Claude Code, Codex, agy and others (``/invite``, ``i`` on the Graph page): as a
+creature of this team, into the session from its own window, or to manage the whole KT. The
+last two come in through the KT server: who is here, where and what each did last; write to
+one, take one out.
 """
 
 import asyncio
+from collections.abc import Awaitable
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
@@ -16,6 +18,7 @@ from kohakuterrarium.terminal.ktui.around.outside import Outside
 from kohakuterrarium.terminal.ktui.asked.card import shown_message
 from kohakuterrarium.terminal.ktui.format import one_line
 from kohakuterrarium.terminal.ktui.remote.errors import RemoteError
+from kohakuterrarium.terminal.ktui.setup import as_creature
 from kohakuterrarium.terminal.ktui.words import say
 from kohakuterrarium.utils.logging import get_logger
 
@@ -25,8 +28,12 @@ if TYPE_CHECKING:
 logger = get_logger(__name__)
 
 MARK = "◇"
+# the lines of a screen that has room for the whole text to give away and its buttons
+WHOLE_TEXT_FROM = 42
 # while the text to give away is shown, whether it was used is read this often (seconds)
 LOOKS_EVERY = 2.0
+# as long as no server answers
+NOBODY: dict[str, Any] = {"guests": [], "invitations": [], "manageable": False}
 # How much of the record of one that manages KT its card shows.
 RECORD_ROWS, RECORD_WIDTH = 5, 160
 HERE = "here (enter: look, write, take out)"
@@ -34,32 +41,37 @@ INVITED = "invitations (enter: take back)"
 NO_SERVER = (
     "An agent outside KT joins through the KT server. Let this session go on there?"
 )
+CONNECT = "connect one: what shall it do?"
+AS_CREATURE = {
+    "label": "Work in this team",
+    "detail": "KT starts it: Claude Code, Antigravity, or a creature with your ChatGPT models",
+    "value": "connect:creature",
+    "group": CONNECT,
+}
+INTO_SESSION = {
+    "label": "Come into this session",
+    "detail": "from its own window: Claude Code, Codex, agy or any other agent",
+    "value": "connect:session",
+    "group": CONNECT,
+}
+WHOLE_KT = {
+    "label": "Manage the whole KT",
+    "detail": "from its own window: starts sessions, talks with every creature",
+    "value": "connect:whole-kt",
+    "group": CONNECT,
+}
 KINDS = (
     {
         "label": "Normal",
         "detail": "talks with every creature, adds and manages its own",
-        "value": "invite:normal",
-        "group": "invite an agent",
+        "value": "normal",
     },
     {
         "label": "Privileged",
         "detail": "may also change the whole graph",
-        "value": "invite:privileged",
-        "group": "invite an agent",
+        "value": "privileged",
     },
 )
-THIS_SESSION = {
-    "label": "Into this session",
-    "detail": "it goes on in the KT server for that",
-    "value": "invite:server",
-    "group": "invite an agent",
-}
-WHOLE_KT = {
-    "label": "The whole KT",
-    "detail": "manages KT from outside: starts sessions, talks with every creature",
-    "value": "invite:whole-kt",
-    "group": "invite an agent",
-}
 
 
 LATER = (
@@ -114,23 +126,25 @@ class Guests:
         self.calls = Outside(shell.kt)
 
     async def open(self) -> None:
-        """The kinds of invitation, then who was invited."""
+        """Who came in, and the three ways to connect one."""
         shell = self.shell
         try:
-            listed = await self.calls.guests(everywhere=True)
-            kinds = KINDS if self.calls.here else (THIS_SESSION,)
-            if listed.get("manageable"):
-                kinds = (*kinds, WHOLE_KT)
-            offered = [_said(kind) for kind in kinds]
+            listed = await self._listed()
+            ways = [AS_CREATURE, INTO_SESSION]
+            if listed["manageable"]:
+                ways.append(WHOLE_KT)
+            offered = [_said(way) for way in ways]
             items = [*_guests(listed), *_invitations(listed), *offered]
-            title = say("Agents outside KT (Claude Code, Codex, …)")
+            title = say("Connect Claude Code, Codex, agy …")
             answer = await shell.panel(Picker(items=items, title=title, max_visible=10))
             verb, _, what = str(answer or "").partition(":")
-            if what == "server":
-                title = say("Invite an agent outside KT")
+            if what == "creature":
+                edits = shell.chrome.pages.graph.edits
+                edits.start(self._add(edits.add_creature(as_creature.ask)))
+            elif what == "session" and not self.calls.here:
                 await offer_server(shell, title, NO_SERVER, "/invite")
-            elif verb == "invite":
-                await self._invite(what)
+            elif verb == "connect":
+                await self._connect(what)
             elif verb:
                 rows = [*listed["guests"], *listed["invitations"]]
                 row = next(r for r in rows if r["guest_id"] == what)
@@ -141,6 +155,36 @@ class Guests:
         except RemoteError as exc:
             logger.warning("guests not changed", error=str(exc))
             shell.app.notify(one_line(exc.detail, 120), "error")
+
+    async def _add(self, adding: Awaitable[str]) -> None:
+        """Shows the conversation of the creature that was added, if one is shown now."""
+        shell, name = self.shell, await adding
+        shell.sync_creatures()
+        ids = [cid for cid, entry in shell.entries.items() if entry.view.name == name]
+        if name and ids and shell.chrome.chatting:
+            shell.chrome.open(f"creature:{ids[-1]}")
+
+    async def _listed(self) -> dict[str, Any]:
+        """Who came in. A session that runs in ktui itself needs no server for a creature
+        of its team, so there the reason is only told when the server does not answer.
+        """
+        try:
+            return await self.calls.guests(everywhere=True)
+        except RemoteError as exc:
+            if self.calls.here:
+                raise
+            self.shell.kt.refused(exc)
+            return NOBODY
+
+    async def _connect(self, where: str) -> None:
+        """Invites one into this session, with the rights that are chosen, or into KT."""
+        if where == "whole-kt":
+            await self._invite(where)
+            return
+        items = [_said(kind) for kind in KINDS]
+        title = say("What may it do in this session?")
+        if kind := await self.shell.panel(Picker(items=items, title=title)):
+            await self._invite(str(kind))
 
     async def _look_at(self, guest: dict[str, Any]) -> None:
         """One of them: where it is, what it did, and what can be done with it."""
@@ -207,7 +251,7 @@ class Guests:
         used = asyncio.create_task(self._used(made["guest_id"]))
         try:
             while not used.done():
-                panel = asyncio.create_task(shell.panel(_card(made)))
+                panel = asyncio.create_task(shell.panel(_card(made, shell.size[1])))
                 await asyncio.wait({used, panel}, return_when=asyncio.FIRST_COMPLETED)
                 if not panel.done():
                     panel.cancel()
@@ -238,7 +282,7 @@ class Guests:
 
 
 def _said(kind: dict[str, str]) -> dict[str, str]:
-    """A kind of invitation in the language of the user."""
+    """A way in, or a kind of invitation, in the language of the user."""
     return {key: text if key == "value" else say(text) for key, text in kind.items()}
 
 
@@ -332,16 +376,25 @@ def _until(invitation: dict[str, Any]) -> str:
     return f"{datetime.fromtimestamp(invitation['expires_at']):%H:%M}"
 
 
-def _card(made: dict[str, Any]) -> Card:
+def _card(made: dict[str, Any], height: int) -> Card:
+    """The text to give away; on a low screen its first lines, so that the buttons have room."""
+    text, more = made["text"], ""
+    if height < WHOLE_TEXT_FROM and "kt-link join" in text:
+        head, _join, rest = text.partition("kt-link join")
+        text = f"{head}kt-link join{rest.partition(chr(10))[0]}\n"
+        more = "\n\n" + say(
+            "Copy takes the rest of the text too: how the agent gets the program, and how it hears you."
+        )
     return Card(
         title=say(
             "Paste this into your chat with the agent ({kind})", kind=_kind(made)
         ),
         body=say(
             "```\n{text}```\n\nAdd what you want from it. Works once, until {until}. This closes when the agent has joined.",
-            text=made["text"],
+            text=text,
             until=_until(made),
-        ),
+        )
+        + more,
         actions=[
             {"id": "copy", "label": say("Copy")},
             {"id": "close", "label": say("Close")},

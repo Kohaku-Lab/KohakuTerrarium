@@ -6,6 +6,7 @@ from typing import Any
 
 from kohakuterrarium.laboratory.delivery.seen import SeenMessages
 from kohakuterrarium.session.unread_mail import until_kept
+from kohakuterrarium.terrarium.attention.earlier import will_join
 from kohakuterrarium.terrarium.drive.tools.common import DriveCall
 from kohakuterrarium.terrarium.drive.tools.registration import DRIVE_TOOLS
 from kohakuterrarium.terrarium.graph.ownership import kin_elsewhere
@@ -20,6 +21,7 @@ PART = "group.part"
 DELIVER = "group.deliver"
 CHANGE = "group.change"
 DRIVES = "group.drives"
+EARLIER = "group.earlier"
 KIN = "group.kin"
 MONEY = "group.money"
 
@@ -114,6 +116,20 @@ async def change(
     return await getattr(LocalChanges(service.engine), change)(**args)
 
 
+@node_op(EARLIER)
+async def earlier(
+    service: LocalTerrariumService,
+    *,
+    creature_id: str,
+    channel: str,
+    rows: list[dict[str, Any]],
+    task_follows: bool = False,
+) -> None:
+    """Take in what a channel has that a creature here will join."""
+    creature = service.engine.get_creature(creature_id)
+    will_join(creature, channel, rows=rows, task_follows=task_follows)
+
+
 @node_op(DRIVES)
 async def drives(
     service: LocalTerrariumService,
@@ -167,4 +183,13 @@ async def kin(service: LocalTerrariumService, *, kin: dict[str, Any]) -> None:
             engine._emit_parent_link(creature, "elsewhere")
 
 
-__all__ = ["CHANGE", "DELIVER", "DRIVES", "KIN", "MONEY", "PART", "RemoteSender"]
+__all__ = [
+    "CHANGE",
+    "DELIVER",
+    "DRIVES",
+    "EARLIER",
+    "KIN",
+    "MONEY",
+    "PART",
+    "RemoteSender",
+]

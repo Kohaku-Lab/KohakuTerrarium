@@ -16,6 +16,7 @@ from contextlib import nullcontext
 from functools import partial
 from typing import Any, Callable
 
+import kohakuterrarium.session.store.records.channel_activity as channel_activity
 import kohakuterrarium.session.unread_mail as unread_mail
 from kohakuterrarium.core.incoming.startup_output import output_turn
 from kohakuterrarium.llm.cost import cost_fields
@@ -282,12 +283,18 @@ class SessionOutput(
         """The agent takes no turns, or takes them again."""
         self._run.paused(paused)
 
-    def mark_first_task(self, known: dict[str, bool | None]) -> None:
+    def mark_first_task(self, known: dict[str, Any]) -> None:
         """What the agent owes the creature that spawned it."""
         self._run.first_task(known)
 
-    def keep_mail(self, waiting: dict[str, str]) -> None:
-        """Hold what others sent and waits for a turn (id to text) in the session."""
+    def keep_channel_activity(self, activity: dict[str, Any]) -> None:
+        """Hold in which of its last turns the agent wrote in a channel."""
+        self._submit_store_write(
+            channel_activity.keep, self._store, self._event_key_prefix, activity
+        )
+
+    def keep_mail(self, waiting: list[dict[str, Any]]) -> None:
+        """Hold what others sent and waits for a turn in the session."""
         self._submit_store_write(
             unread_mail.keep, self._store, self._event_key_prefix, waiting
         )

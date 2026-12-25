@@ -2,12 +2,12 @@
 
 from typing import Any
 
-from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.session.conversation.continuation import selected_branch_view
+from kohakuterrarium.external.types import is_guest
+from kohakuterrarium.modules.trigger.times import agent_times
 from kohakuterrarium.session.pearls.book import pearl_book
 from kohakuterrarium.session.pearls.read import list_pearls
 from kohakuterrarium.studio.manage.unattended import asks_first, started_by
-from kohakuterrarium.studio.node.creature.times import times_of
 from kohakuterrarium.studio.persistence.session_index.exchange import recent_exchanges
 from kohakuterrarium.studio.persistence.viewer.exchanges import with_times
 from kohakuterrarium.studio.sessions.registry import session_pwd
@@ -86,7 +86,7 @@ def member_row(creature: Any, exchanges: int = 0, limit: int = EXCHANGE) -> dict
         "turn": creature.turn_status() or {},
         "problem": creature.turn_problem,
         "screens": screens_of(creature.agent),
-        "times": times_of(creature.agent),
+        "times": agent_times(creature.agent),
         "model": model_of(creature.agent),
         "asks": asks_first(creature),
         # A host that does not know ``questions`` reads the one that waits.
