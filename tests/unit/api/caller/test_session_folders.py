@@ -31,7 +31,7 @@ from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.api.routes.persistence import pearls
 from kohakuterrarium.api.routes.persistence.resume import resume as resume_mod
 from kohakuterrarium.api.caller.session_folders import SessionFolders
-from kohakuterrarium.session.search.embedding import BaseEmbedder
+from kohakuterrarium.session.search.models.embedding import BaseEmbedder
 from kohakuterrarium.session.pearls.record import new_version
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.owners import add_owners

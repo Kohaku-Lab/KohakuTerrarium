@@ -5,8 +5,8 @@ from kohakuterrarium.session.memory.index import SessionMemory
 from kohakuterrarium.session.memory.source_events import (
     sourced_events as former_events,
 )
-from kohakuterrarium.session.search import embedding
 from kohakuterrarium.session.search.index import HistoryIndex
+from kohakuterrarium.session.search.models import embedding
 from kohakuterrarium.session.search.source_events import sourced_events
 
 

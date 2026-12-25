@@ -338,7 +338,7 @@ all that is in it.
   and safe binary writes.
 - `src/kohakuterrarium/session/resume/resume.py`: the rebuild path.
 - `src/kohakuterrarium/session/search/index.py`: FTS and vector queries.
-- `src/kohakuterrarium/session/search/embedding.py`: embedding providers.
+- `src/kohakuterrarium/session/search/models/embedding.py`: embedding providers.
 - `src/kohakuterrarium/studio/persistence/session_index/`: listing
   sidecar: `entry.py` (row schema), `store.py` (KVault + TextVault
   wrapper), `reconcile.py` (fingerprint diff + parallel re-read),

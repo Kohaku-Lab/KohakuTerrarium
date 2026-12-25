@@ -273,7 +273,7 @@ Sidecar 是可以直接刪除的；下次呼叫 `get_session_index_default` 就�
   `OutputModule` 協定記錄事件，因此控制器層不需要特別處理。
 - `src/kohakuterrarium/session/resume/resume.py`：重建路徑。
 - `src/kohakuterrarium/session/search/index.py`：FTS 與向量查詢。
-- `src/kohakuterrarium/session/search/embedding.py`：embedding providers。
+- `src/kohakuterrarium/session/search/models/embedding.py`：embedding providers。
 - `src/kohakuterrarium/studio/persistence/session_index/`：列表用
   sidecar：`entry.py`（列結構）、`store.py`（KVault + TextVault 包裝）、
   `reconcile.py`（指紋差異 + 並行重讀）、`hooks.py`（來自執行中

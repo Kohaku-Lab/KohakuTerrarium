@@ -15,16 +15,16 @@ from kohakuterrarium.session.migrations import ensure_latest_version
 from kohakuterrarium.session.own.parts import may_search_with, vouch_search
 from kohakuterrarium.session.search.beside import history_beside
 from kohakuterrarium.session.search.blocks import extract_blocks
-from kohakuterrarium.session.search.embedding import (
-    NullEmbedder,
-    create_embedder,
-    model_beside,
-)
 from kohakuterrarium.session.search.index import HistoryIndex
 from kohakuterrarium.session.search.index_files import (
     index_file,
     index_files,
     remove_index,
+)
+from kohakuterrarium.session.search.models.embedding import (
+    NullEmbedder,
+    create_embedder,
+    model_beside,
 )
 from kohakuterrarium.session.search.source_events import sourced_events
 from kohakuterrarium.session.search.spent import record_tokens

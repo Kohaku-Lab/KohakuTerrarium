@@ -17,14 +17,14 @@ from kohakuterrarium.errors import ClosedPathError, KTError
 from kohakuterrarium.llm.recovery.service import service_refusal
 from kohakuterrarium.session.own.parts import may_search_with
 from kohakuterrarium.session.search.index_files import model_of
-from kohakuterrarium.session.search.loaded_models import MODELS
-from kohakuterrarium.session.search.presets import (
+from kohakuterrarium.session.search.models.loaded import MODELS
+from kohakuterrarium.session.search.models.presets import (
     DEFAULT_M2V_MODEL,
     DEFAULT_ST_MODEL,
     MODEL2VEC_PRESETS,
     ST_PRESETS,
 )
-from kohakuterrarium.session.search.torch_openmp import load_torch_openmp
+from kohakuterrarium.session.search.models.torch_openmp import load_torch_openmp
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.env_interp import without_env_vars
 from kohakuterrarium.utils.limits import current_limits, keeping_limits

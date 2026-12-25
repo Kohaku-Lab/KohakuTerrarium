@@ -100,8 +100,8 @@ from kohakuterrarium.session.history.replay import (
 )
 from kohakuterrarium.session.search.async_search import live_history_for_store
 from kohakuterrarium.session.search.beside import history_beside
-from kohakuterrarium.session.search.embedding import BaseEmbedder
 from kohakuterrarium.session.search.index import HistoryIndex
+from kohakuterrarium.session.search.models.embedding import BaseEmbedder
 from kohakuterrarium.session.search.rebuild import rebuild_history_index
 from kohakuterrarium.session.search.results import HistoryFilter
 from kohakuterrarium.session.occupancy.gate import try_fast

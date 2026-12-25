@@ -1,3 +1,3 @@
-"""Former place of :mod:`kohakuterrarium.session.search.embedding`."""
+"""Former place of :mod:`kohakuterrarium.session.search.models.embedding`."""
 
-from kohakuterrarium.session.search.embedding import *  # noqa: F403
+from kohakuterrarium.session.search.models.embedding import *  # noqa: F403

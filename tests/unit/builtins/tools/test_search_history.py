@@ -9,7 +9,7 @@ import pytest
 
 import kohakuterrarium.builtins.tools.search_history as search_mod
 from kohakuterrarium.core.session import Session
-from kohakuterrarium.session.search.embedding import BaseEmbedder
+from kohakuterrarium.session.search.models.embedding import BaseEmbedder
 from kohakuterrarium.session.search.source_events import StoredEvents
 from kohakuterrarium.session.output.output import SessionOutput
 from kohakuterrarium.session.store import SessionStore

@@ -14,7 +14,7 @@ from kohakuterrarium.builtins.command_words.turn_error import said_service_error
 from kohakuterrarium.cli.session_file import resolve_session
 from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.session.search.beside import history_beside
-from kohakuterrarium.session.search.embedding import (
+from kohakuterrarium.session.search.models.embedding import (
     BaseEmbedder,
     create_embedder,
     session_embedding,
