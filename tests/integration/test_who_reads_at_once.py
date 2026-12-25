@@ -4,13 +4,16 @@ The rule waits an hour for silence here, so that only what the journey does lets
 message be read: a name, enough messages, another turn.
 """
 
+import asyncio
 import re
 import shutil
 from collections import defaultdict
 
 from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.terrarium import Terrarium
+from kohakuterrarium.terrarium.tools.send import GroupSendTool
 from kohakuterrarium.testing.llm import ScriptedLLM
 from tests.helpers.waiting import wait_until
 
@@ -180,3 +183,64 @@ async def test_a_line_is_as_fast_beside_a_root_that_follows_the_team(tmp_path):
         # What only the root hears is for the root.
         await _say(engine, graph.graph_id, "report_to_root", "M3", first)
         await wait_until(lambda: "M3" in model.read and _waits(root) == [])
+
+
+class _Slow(_Reader):
+    """Answers once ``may`` is set."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.may = asyncio.Event()
+
+    async def chat(self, messages, **kwargs):
+        async for piece in super().chat(messages, **kwargs):
+            await self.may.wait()
+            yield piece
+
+
+async def test_who_still_has_an_answer_to_read_is_not_told_as_finished(tmp_path):
+    """Fault: the answer that a creature waits for came without its name, so it reads it
+    later; its creator heard before that it had ended without a word."""
+    lead_reads, slow, model = _Reader(), _Slow(), _Reader()
+    async with Terrarium(session_dir=str(tmp_path)) as engine:
+
+        async def add(name, llm, **more):
+            config = AgentConfig(name=name, system_prompt=f"You are {name}.")
+            return await engine.add_creature(config, llm=llm, io="none", **more)
+
+        lead = await add("lead", lead_reads)
+        graph_id = lead.graph_id
+        helper = await add(
+            "helper", model, graph=graph_id, parent_creature_id=lead.creature_id
+        )
+        ann = await add("ann", slow, graph=graph_id)
+        ben = await add("ben", _Reader(), graph=graph_id)
+        await engine.add_channel(graph_id, "crew", attention=RULE)
+        for one, other in ((ann, helper), (helper, ben)):
+            await engine.connect(one, other, channel="crew")
+
+        at_work = asyncio.create_task(ann.agent.run("Look for the colour."))
+        await wait_until(lambda: slow.call_count == 1)
+        context = ToolContext(
+            agent_name=lead.name,
+            creature_id=lead.creature_id,
+            session=None,
+            working_dir=tmp_path,
+            environment=engine.environment(graph_id),
+        )
+        sent = await GroupSendTool()._execute(
+            {"to": helper.creature_id, "message": "Ask the crew: M1"}, context=context
+        )
+        assert sent.success, sent.error
+        await wait_until(lambda: "M1" in model.read and helper.agent.turn_over)
+        await _say(engine, graph_id, "crew", "M2 it is red", ann)
+        await wait_until(lambda: _waits(helper) == ["M2"])
+        slow.may.set()
+        await at_work
+        await wait_until(lambda: ann.agent.turn_over and not ann.agent.is_processing)
+        assert helper.owes_answer and lead_reads.call_count == 0
+
+        # It has read all now and says nothing to its creator, who hears of that.
+        await _say(engine, graph_id, "crew", "M3 @all red", ann)
+        await wait_until(lambda: lead_reads.call_count == 1)
+        assert {"M2", "M3"} <= model.read.keys()
