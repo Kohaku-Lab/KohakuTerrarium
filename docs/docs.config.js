@@ -35,6 +35,7 @@ const sidebarStructure = {
     "guides/asking-before-changes.md",
     "guides/cost.md",
     "guides/configuration.md",
+    "guides/raising-creatures.md",
     "guides/creatures.md",
     "guides/terrariums.md",
     "guides/studio.md",
