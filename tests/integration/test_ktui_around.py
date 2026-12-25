@@ -141,9 +141,19 @@ async def _a_picture(terminal: Terminal, http: httpx.AsyncClient, here: str) -> 
 
 async def _one_that_is_broken(terminal: Terminal, http: httpx.AsyncClient) -> None:
     opened = await http.post("/api/studio/workspace/open", json={"path": "@"})
-    folder = Path(opened.json()["root"]) / "creatures" / "gull"
-    folder.mkdir(parents=True)
-    (folder / "config.yaml").write_text("name: gull\n  - oops: [", encoding="utf-8")
+    own = Path(opened.json()["root"]) / "creatures"
+    for name, written in (("gull", "name: gull\n  - oops: ["), ("wren", "name: wren")):
+        (own / name).mkdir(parents=True)
+        (own / name / "config.yaml").write_text(written, encoding="utf-8")
+    await _found(terminal, "own creatures", "/studio")
+    await terminal.shows("● wren")
+    await terminal.line("wren")
+    await terminal.shows("Give it another name")
+    await terminal.line("Give it another name")
+    await terminal.shows("Its name", "› wren")
+    await terminal.line("finch")
+    await terminal.shows("It is called finch now.")
+    assert (own / "finch").is_dir() and not (own / "wren").exists()
     await _found(terminal, "own creatures", "/studio")
     await terminal.shows("! gull", "Its files cannot be read.")
     terminal.keys("enter")

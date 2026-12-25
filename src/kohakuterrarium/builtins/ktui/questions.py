@@ -3,6 +3,7 @@
 from typing import Any
 
 from kohakuterrarium.builtins.ktui.words import say
+from kohakuterrarium.builtins.plugins.permgate.arguments import describe_args
 from kohakuterrarium.modules.output.questions.deeds import approval_question
 from kohakuterrarium.modules.output.questions.model import as_text
 
@@ -19,6 +20,55 @@ _FAMILIES = {
     "computer_*": "all computer tools",
     "group_add_node": "adding creatures",
 }
+# what the arguments of a call are for the user, by the name the tool has for them
+_ARGUMENTS = {
+    "action": "action",
+    "actions": "steps",
+    "channel": "channel",
+    "channels": "channels",
+    "code": "code",
+    "command": "command",
+    "config_path": "creature",
+    "content": "content",
+    "creature_id": "creature",
+    "description": "description",
+    "edits": "changes",
+    "files": "files",
+    "machine": "machine",
+    "message": "message",
+    "model": "model",
+    "name": "name",
+    "new": "after",
+    "old": "before",
+    "path": "path",
+    "pwd": "folder",
+    "replace_all": "every occurrence",
+    "run_in_background": "in the background",
+    "steps": "steps",
+    "task": "task",
+    "timeout": "time limit",
+    "title": "title",
+    "url": "address",
+}
+# those that are only on or off
+_SWITCHES = ("replace_all", "run_in_background")
+
+
+def argument_name(name: str) -> str:
+    """What an argument of a call is called; one that only a tool knows keeps its name."""
+    return say(_ARGUMENTS[name]) if name in _ARGUMENTS else name
+
+
+def said_args(args: list[dict[str, Any]]) -> str:
+    """The arguments of a call, as ``shown_args`` gives them, one on each line."""
+    return describe_args([_said_arg(arg) for arg in args], say)
+
+
+def _said_arg(arg: dict[str, Any]) -> dict[str, Any]:
+    name, value = arg["name"], arg["value"]
+    if name in _SWITCHES and value in ("True", "False"):
+        value = say("yes" if value == "True" else "no")
+    return {**arg, "name": argument_name(name), "value": value}
 
 
 def is_approval(payload: dict[str, Any]) -> bool:
@@ -57,4 +107,10 @@ def _said_option(payload: dict[str, Any], option: dict[str, Any]) -> dict[str, A
     return {**option, "label": say(sentence, tool=tool)} if sentence else option
 
 
-__all__ = ["is_approval", "said_options", "said_prompt"]
+__all__ = [
+    "argument_name",
+    "is_approval",
+    "said_args",
+    "said_options",
+    "said_prompt",
+]

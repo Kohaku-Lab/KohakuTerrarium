@@ -76,7 +76,7 @@ async def _kind(shell: "KtuiShell", place: dict[str, Any]) -> str:
 
 async def _seconds(shell: "KtuiShell", now: float) -> float | None:
     question = say("Seconds it waits for more words before it answers")
-    said = await shell.panel(Prompt(question=question, value=f"{now:g}"))
+    said = await shell.panel(Prompt(question=question, value=f"{now:g}", marked=True))
     if said is None:
         return None
     try:

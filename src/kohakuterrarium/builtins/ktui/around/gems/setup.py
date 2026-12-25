@@ -71,7 +71,9 @@ class Desk:
 
     async def text(self, question: str, value: str) -> str | None:
         """What was typed; None when it was closed."""
-        said = await self.shell.panel(Prompt(question=question, value=value))
+        said = await self.shell.panel(
+            Prompt(question=question, value=value, marked=True)
+        )
         return None if said is None else str(said).strip()
 
 

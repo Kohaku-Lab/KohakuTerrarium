@@ -32,7 +32,7 @@ from kohakuterrarium.builtins.ktui.remote_parts import (
 )
 from kohakuterrarium.builtins.ktui.remote_shell import RemoteShellLine
 from kohakuterrarium.builtins.ktui.splits import Moved
-from kohakuterrarium.builtins.ktui.tool_bodies import MediaPlace
+from kohakuterrarium.builtins.ktui.tool_bodies import MediaPlace, of_this_computer
 from kohakuterrarium.builtins.ktui.turns import versions_at
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.modules.user_command.base import ui_notify
@@ -307,11 +307,13 @@ class RemoteAgent:
     async def _bring(self, letter: Letter) -> None:
         """Has the files of a message where the creature is, then lets it go."""
         try:
-            content = await self.files.brought(letter.frame["content"])
+            sent = letter.frame["content"]
+            content = await self.files.brought(sent)
         except (OSError, RemoteError):
             self._not_sent(letter.frame.get("event_id"))
             raise
         letter.frame["content"] = content
+        letter.shown = of_this_computer(sent, content)
         self.session.outbox.release(letter)
 
     def _not_sent(self, pending_id: Any) -> None:

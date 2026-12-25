@@ -270,9 +270,13 @@ def media_cell(url: str, name: str, kind: str, place: MediaPlace | None = None) 
     )
 
 
-def given_cell(url: str, name: str, place: MediaPlace | None = None) -> Cell | None:
+def given_cell(
+    url: str | Path, name: str, place: MediaPlace | None = None
+) -> Cell | None:
     """A file that came with a message: a link that opens it as it was given; nothing for
-    one that is not kept."""
+    one that is not kept. A ``Path`` is a file of this computer."""
+    if isinstance(url, Path):
+        url, place = str(url), None
     path = media_path(url, place)
     if path is None and not _in_a_session(url):
         return None
@@ -282,16 +286,38 @@ def given_cell(url: str, name: str, place: MediaPlace | None = None) -> Cell | N
     return Cell(role="system", icon="⎘", title=label, children=[link])
 
 
-def files_of(content: Any) -> list[tuple[str, str]]:
-    """(url, name) of the files in message content (parts or their dicts)."""
+def files_of(content: Any) -> list[tuple[str | Path, str]]:
+    """(url, name) of the files in message content (parts or their dicts), a ``Path`` for
+    one of this computer (:func:`of_this_computer`)."""
     found = []
     for part in content if isinstance(content, list) else ():
         if isinstance(part, dict) and part.get("type") == "file":
             file = part.get("file") or {}
-            found.append((str(file.get("path") or ""), str(file.get("name") or "")))
+            found.append((_written(file.get("path")), str(file.get("name") or "")))
         elif isinstance(part, FilePart):
-            found.append((part.path or "", part.name or ""))
+            found.append((_written(part.path), part.name or ""))
     return [(url, name) for url, name in found if url]
+
+
+def _written(path: Any) -> str | Path:
+    return path if isinstance(path, Path) else str(path or "")
+
+
+def of_this_computer(sent: Any, given: Any = None) -> Any:
+    """A message that was written here, to be shown here: its files are those of this
+    computer. ``given`` is what the creature got of it, part by part."""
+    if not isinstance(sent, list):
+        return sent if given is None else given
+    shown = list(sent if given is None else given)
+    for index, part in enumerate(sent):
+        now = shown[index]
+        now = now.to_dict() if hasattr(now, "to_dict") else now
+        was = part.to_dict() if hasattr(part, "to_dict") else part
+        if was.get("type") != "file" or now.get("type") != "file":
+            continue
+        if path := (was.get("file") or {}).get("path"):
+            shown[index] = {**now, "file": {**now["file"], "path": Path(path)}}
+    return shown
 
 
 def media_of(content: Any) -> list[tuple[str, str, str]]:

@@ -74,3 +74,7 @@ def test_only_the_turn_that_goes_on_has_calls_that_run():
         ("tool_runs", "beside"),
         ("tool_runs", "now"),
     ]
+    # what was said before ends above the question that is being answered
+    drawn = [args for m, args in view.calls if m in ("divider", "user_message")]
+    ended = drawn.index(("resume complete",))
+    assert [args[0] for args in drawn[ended:]] == ["resume complete", "turn 3"]

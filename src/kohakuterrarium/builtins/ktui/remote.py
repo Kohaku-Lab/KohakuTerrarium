@@ -672,6 +672,7 @@ class RemoteSession(FrameDispatch):
                         ping_interval=None,
                     ) as ws:
                         self.connected, failures = True, 0
+                        self.line.heard()
                         self._gone.clear()
                         # opened now: it hears every channel
                         self._rejoin_wanted = False
@@ -681,7 +682,7 @@ class RemoteSession(FrameDispatch):
                                 {"type": "client_hello", "renderers": {"kt.ui": 1}}
                             )
                         )
-                        await self._redraw()
+                        await self._redraw(ws)
                         if self.line.lost:
                             self.line.back()
                         self._rejoining = first = False
@@ -700,7 +701,8 @@ class RemoteSession(FrameDispatch):
                     self.line.refused = _refusal(exc)
                 if self._closed:
                     break
-                if self.connected and not self._rejoining:
+                # a drop asked for is a loss when it cannot be opened again
+                if self.connected != self._rejoining:
                     self._gone.set()
                     self._old_clients.append(self.http)
                     self.http = self._client()
@@ -733,15 +735,29 @@ class RemoteSession(FrameDispatch):
             for one in waits:
                 one.cancel()
 
-    async def _redraw(self) -> None:
-        """Draw what the server's history has now; the link stays up regardless."""
+    async def _redraw(self, ws: Any) -> None:
+        """Draw what the server's history has now; the link stays up regardless.
+
+        Raises :class:`LineLost` when ``ws`` goes meanwhile: what is still asked for came
+        the same way, and is not waited for.
+        """
         if self.on_connect is None:
             return
+        life = asyncio.create_task(self._ask_for_life(ws))
+        gone = asyncio.create_task(ws.wait_closed())
         try:
             with self.line.doing(say("reading the conversation…")):
-                await self.on_connect()
+                drawn = asyncio.ensure_future(self.on_connect())
+                if not await _done_before(drawn, gone):
+                    raise LineLost()
+                drawn.result()
+        except LineLost:
+            raise
         except Exception as exc:
             logger.warning("remote redraw failed", error=str(exc), exc_info=True)
+        finally:
+            life.cancel()
+            gone.cancel()
 
     async def _serve(self, ws: Any) -> None:
         self._ws = ws
@@ -762,7 +778,7 @@ class RemoteSession(FrameDispatch):
                 if isinstance(frame, dict):
                     if frame.get("type") == "attached":
                         # What came before this frame is in the history only.
-                        await self._redraw()
+                        await self._redraw(ws)
                         continue
                     try:
                         await self.dispatch(frame)
@@ -853,10 +869,17 @@ async def _comes_before(asked: asyncio.Future, event: asyncio.Event) -> bool:
     """Whether ``asked`` is done before ``event`` is set; else it is given up."""
     waits = asyncio.ensure_future(event.wait())
     try:
-        await asyncio.wait({asked, waits}, return_when=asyncio.FIRST_COMPLETED)
-        return asked.done()
+        return await _done_before(asked, waits)
     finally:
         waits.cancel()
+
+
+async def _done_before(asked: asyncio.Future, other: asyncio.Future) -> bool:
+    """Whether ``asked`` is done before ``other``; else it is given up."""
+    try:
+        await asyncio.wait({asked, other}, return_when=asyncio.FIRST_COMPLETED)
+        return asked.done()
+    finally:
         asked.cancel()
 
 

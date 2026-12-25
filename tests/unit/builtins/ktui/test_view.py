@@ -381,11 +381,23 @@ def test_a_recorded_stop_of_the_user_stands_behind_what_was_said_until_then(app)
         {"type": "text_chunk", "content": "Cut by a machine"},
         {"type": "activity:interrupt"},
         {"type": "processing_end"},
+        {"type": "user_input", "content": "third"},
+        {
+            "type": "tool_call",
+            "name": "glob",
+            "call_id": "c",
+            "args": {"pattern": "p*"},
+        },
+        {"type": "activity:interrupt", "stopped_by": "another"},
+        {"type": "tool_result", "name": "glob", "call_id": "c", "output": "found it"},
+        {"type": "processing_end"},
+        {"type": "user_input", "content": "fourth"},
     ]
     replay(lines.view, events, dividers=False)
     shown = lines.screen()
-    places = ["Half an ans", "Stopped by you", "second"]
-    assert [shown.count(place) for place in places] == [1, 1, 1]
+    places = ["Half an ans", "Stopped by you", "second", "third", "p*", "Stopped by a"]
+    places.append("fourth")
+    assert [shown.count(place) for place in places] == [1] * len(places)
     assert sorted(places, key=shown.index) == places
 
 

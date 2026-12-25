@@ -132,7 +132,7 @@ class Made:
             case "keeper" | "trial" as kind:
                 await self._talk(folder, str(kind))
             case "name":
-                asked = Prompt(question=say("Its name"), value=folder)
+                asked = Prompt(question=say("Its name"), value=folder, marked=True)
                 name = str(await shell.panel(asked) or "").strip()
                 if name and name != folder:
                     at = f"{RAISE}/creatures/{named(folder)}/name"

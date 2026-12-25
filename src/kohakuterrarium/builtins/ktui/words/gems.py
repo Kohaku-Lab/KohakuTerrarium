@@ -863,8 +863,8 @@ WORDS = {
         "Nicht fertig, neuer Versuch: {when}",
     ),
     "Rests until {when}": (
-        "休息到{when}",
-        "休息到{when}",
+        "休息到 {when}",
+        "休息到 {when}",
         "{when} まで休み",
         "{when}까지 휴식",
         "Ruht bis {when}",
