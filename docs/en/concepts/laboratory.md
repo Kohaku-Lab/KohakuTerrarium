@@ -124,7 +124,7 @@ gRPC, raw TCP, or QUIC. Three reasons:
 WebSocket is not load-bearing on the design: the
 [transport layer](#four-layers) is a small Protocol that
 `InProcTransport` also implements (used by every test). Swapping in
-QUIC or a Unix socket would mean writing a new `_internal/transport_*.py`.
+QUIC or a Unix socket would mean writing a new `laboratory/_internal/transport_*.py`.
 
 ## The packet system
 
@@ -160,10 +160,10 @@ implementation.
 
 | Layer | Concern | Key files |
 |-------|---------|-----------|
-| **L1** Transport | byte stream between nodes (WebSocket or in-proc) | `_internal/transport/ws.py`, `_internal/transport/inproc.py` |
-| **L2** Envelope | framing, routing metadata, signatures | `_internal/envelope.py` |
-| **L3** Connection | handshake, heartbeat, addressing, membership | `_internal/host.py`, `_internal/client.py`, `_internal/protocol.py` |
-| **L4** Verbs | user-visible delivery primitives + APP namespacing | `verbs.py` (`Channel`, `Topic`), `_internal/app/` (`AppMessage`) |
+| **L1** Transport | byte stream between nodes (WebSocket or in-proc) | `laboratory/_internal/transport/ws.py`, `laboratory/_internal/transport/inproc.py` |
+| **L2** Envelope | framing, routing metadata, signatures | `laboratory/_internal/envelope.py` |
+| **L3** Connection | handshake, heartbeat, addressing, membership | `laboratory/_internal/host.py`, `laboratory/_internal/client.py`, `laboratory/_internal/protocol.py` |
+| **L4** Verbs | user-visible delivery primitives + APP namespacing | `laboratory/verbs.py` (`Channel`, `Topic`), `laboratory/_internal/app/` (`AppMessage`) |
 
 ### Envelope kinds
 
