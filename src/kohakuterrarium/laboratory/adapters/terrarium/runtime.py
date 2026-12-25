@@ -652,6 +652,7 @@ class TerrariumRuntimeAdapter:
                     msg.body["sender_id"],
                     msg.body["receiver_id"],
                     channel=msg.body.get("channel"),
+                    heard_elsewhere=msg.body.get("heard_elsewhere") or (),
                 )
                 return {"result": pack_disconnection_result(result)}
 

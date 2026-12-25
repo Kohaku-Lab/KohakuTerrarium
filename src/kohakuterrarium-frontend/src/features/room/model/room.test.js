@@ -224,6 +224,9 @@ describe("under the last message", () => {
     expect(room.workingLine.value).toBe("")
     chat.processingByTab = { ann: true, bob: true, cy: true }
     expect(room.workingLine.value).toBe("Working: ann, bob")
+    expect(room.teamWorks.value).toBe(true)
+    chat.processingByTab = { cy: true }
+    expect(room.teamWorks.value).toBe(false)
   })
 
   it("stands who was asked there and answered elsewhere, not who only read along", () => {

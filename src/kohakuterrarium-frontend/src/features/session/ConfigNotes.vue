@@ -1,5 +1,5 @@
 <template>
-  <div v-if="notes.length" class="kt-v2 kt-v2-line kt-v2-panel shrink-0 border-b px-4 py-1.5 flex items-start gap-2.5 kt-text-caption leading-5 text-warm-600 dark:text-warm-400" role="status" data-test="config-notes">
+  <div v-if="notes.length" class="kt-v2 kt-v2-line kt-v2-panel shrink-0 border-b px-4 py-1.5 [@media(pointer:coarse)]:!py-3 flex items-start gap-2.5 kt-text-caption leading-5 text-warm-600 dark:text-warm-400" role="status" data-test="config-notes">
     <span class="i-carbon-information shrink-0 mt-[3px]" />
     <ul v-if="open" class="m-0 p-0 min-w-0 flex-1 list-none space-y-1 max-h-[30vh] overflow-y-auto">
       <li v-for="(line, index) in lines" :key="index" class="break-words" data-test="config-note">{{ line }}</li>

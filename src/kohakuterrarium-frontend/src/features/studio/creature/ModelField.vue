@@ -1,5 +1,5 @@
 <template>
-  <el-popover v-model:visible="open" :width="480" placement="bottom-start" trigger="click" :hide-after="0" popper-class="studio-model-picker-popover" @show="fetchModels()">
+  <el-popover v-model:visible="open" :width="480" placement="bottom-start" trigger="click" :hide-after="0" popper-class="kt-tap studio-model-picker-popover" @show="fetchModels()">
     <template #reference>
       <button type="button" class="kt-v2-edge w-full px-2.5 py-1.5 rounded-lg border bg-[var(--v2-card)] kt-text-body text-left text-warm-800 dark:text-warm-200 flex items-center gap-2 hover:border-iolite/60 transition-colors" data-test="creature-model">
         <span class="flex-1 min-w-0 truncate" :title="summary">{{ summary }}</span>

@@ -1,5 +1,5 @@
 <template>
-  <div class="kt-v2 kt-v2-canvas h-full min-w-0 flex-1 flex flex-col overflow-hidden" data-test="studio-app">
+  <div class="kt-tap kt-v2 kt-v2-canvas h-full min-w-0 flex-1 flex flex-col overflow-hidden" data-test="studio-app">
     <div v-if="!ws.isOpen" class="flex-1 flex flex-col items-center justify-center gap-3 kt-text-caption text-warm-500" data-test="studio-opening">
       <template v-if="failed">
         <span class="i-carbon-warning text-2xl text-coral" />

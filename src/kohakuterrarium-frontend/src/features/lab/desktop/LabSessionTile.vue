@@ -1,5 +1,6 @@
 <template>
-  <div class="kt-lab-tile kt-v2-card !rounded-lg flex flex-col overflow-hidden text-left cursor-pointer select-none" :class="session.status === 'error' ? 'kt-lab-tile--error' : ''" role="button" tabindex="0" :aria-label="[name, digest?.summary].filter(Boolean).join('. ')" :data-test="`lab-tile-${session.id}`" @click="$emit('focus', session.id)" @keydown.enter.self="$emit('focus', session.id)" @contextmenu.prevent.stop="openMenu(contextMenuAnchor($event))">
+  <div class="kt-lab-tile kt-v2-card !rounded-lg relative flex flex-col overflow-hidden text-left cursor-pointer select-none" :class="session.status === 'error' ? 'kt-lab-tile--error' : ''" :data-test="`lab-tile-${session.id}`" @click="$emit('focus', session.id)" @contextmenu.prevent.stop="openMenu(contextMenuAnchor($event))">
+    <RowButton :aria-label="[name, digest?.summary].filter(Boolean).join('. ')" data-test="lab-tile-look" />
     <header class="shrink-0 flex items-center gap-2 pl-3 pr-1.5" :style="{ height: `${TILE.head / 16}rem` }">
       <CreatureMark v-if="session.outage" state="outage" />
       <span v-else-if="session.counts.busy" class="i-carbon-circle-dash animate-spin text-aquamarine shrink-0" />
@@ -18,7 +19,7 @@
       <button type="button" class="shrink-0 w-7 h-7 rounded-md flex items-center justify-center text-warm-400 hover:text-warm-700 dark:hover:text-warm-200 hover:bg-warm-200/60 dark:hover:bg-warm-800" :title="t('lab.session.more')" :aria-label="`${t('lab.session.more')}: ${name}`" data-test="lab-tile-more" @click.stop="openMenu(buttonMenuAnchor($event))"><span class="i-carbon-overflow-menu-horizontal" /></button>
     </header>
     <div class="shrink-0 flex items-start gap-1 pl-1.5 pr-3 min-w-0" :style="{ height: `${TILE.summary / 16}rem` }" data-test="lab-tile-summary">
-      <button v-if="session.savedName" type="button" class="shrink-0 w-5 h-[1.125rem] flex items-center justify-center rounded text-warm-400 hover:text-iolite hover:bg-iolite/10" :aria-expanded="open" :title="open ? t('lab.history.hideQuote') : t('lab.history.showQuote')" data-test="lab-tile-expand" @click.stop="open = !open"><span :class="open ? 'i-carbon-chevron-down' : 'i-carbon-chevron-right'" /></button>
+      <button v-if="session.savedName" type="button" class="shrink-0 w-5 h-[1.125rem] flex items-center justify-center rounded text-warm-400 hover:text-iolite hover:bg-iolite/10" :aria-expanded="open" :title="quoteWords" :aria-label="`${quoteWords}: ${name}`" data-test="lab-tile-expand" @click.stop="open = !open"><span :class="open ? 'i-carbon-chevron-down' : 'i-carbon-chevron-right'" /></button>
       <span v-else class="shrink-0 w-5" />
       <div class="min-w-0">
         <p v-if="digest?.summary" class="m-0 kt-text-body leading-[1.125rem] text-warm-800 dark:text-warm-100" :class="asks.length || room ? 'truncate' : 'break-words line-clamp-2'" :title="digest.summary" data-test="lab-tile-text">{{ digest.summary }}</p>
@@ -40,6 +41,7 @@
 import { computed, ref, toRef } from "vue"
 
 import CreatureMark from "@/design/CreatureMark.vue"
+import RowButton from "@/design/RowButton.vue"
 import { statusStyle } from "@/features/session/model/creatureStatus"
 import { TILE, nameBeside } from "@/features/lab/model/labSessions"
 import { whenLabel } from "@/features/history/list/historyRows"
@@ -75,6 +77,7 @@ const emit = defineEmits(["focus", "open", "menu"])
 
 const { t } = useI18n()
 const open = ref(false)
+const quoteWords = computed(() => t(open.value ? "lab.history.hideQuote" : "lab.history.showQuote"))
 const graphEl = ref(null)
 const near = useNearView(graphEl, toRef(props, "scroller"))
 const name = computed(() => props.session.name)
@@ -96,12 +99,8 @@ function openMenu(anchor) {
 
 <style scoped>
 .kt-lab-tile:hover,
-.kt-lab-tile:focus-visible {
+.kt-lab-tile:has(> .kt-row-button:focus-visible) {
   border-color: rgb(90 79 207 / 0.45);
-}
-.kt-lab-tile:focus-visible {
-  outline: 2px solid var(--kg-mark-iolite);
-  outline-offset: -2px;
 }
 .kt-lab-tile--error {
   border-color: rgb(212 107 107 / 0.5);
