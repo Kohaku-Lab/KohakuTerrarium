@@ -4,8 +4,8 @@ from dataclasses import dataclass, field, fields
 from typing import Any
 
 from kohakuterrarium.core.config.check.limits import compact_mistakes
-from kohakuterrarium.core.config.check.wording import is_number
 from kohakuterrarium.errors import ConfigError
+from kohakuterrarium.utils.wording.config_values import is_number
 
 # The context size of a model that does not tell its own.
 DEFAULT_MAX_TOKENS = 256_000

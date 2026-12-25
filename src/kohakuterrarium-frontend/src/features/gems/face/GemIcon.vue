@@ -6,7 +6,7 @@
 import { computed } from "vue"
 
 import GemFace from "@/features/gems/face/GemFace.vue"
-import { useGemsStore } from "@/features/gems/store/gems"
+import { useGemsStore } from "@/state/gems/gems"
 
 /** The face of a Gems on its tab, in the colour of what it does. */
 const props = defineProps({ tabId: { type: String, required: true } })

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { inConversation } from "@/features/chat/markdown/mediaRefs"
+import { inConversation } from "@/features/markdown/media/mediaRefs"
 import { fileReferencePath, mediaSourceUrl, safeArtifactUrl, safeMediaParts } from "./artifacts"
 
 describe("safeArtifactUrl", () => {

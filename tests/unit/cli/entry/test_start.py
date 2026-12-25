@@ -14,7 +14,7 @@ from kohakuterrarium.packages.locations import project_dir
 from kohakuterrarium.studio.setup import start as first_start
 from kohakuterrarium.studio.setup import state
 from kohakuterrarium.studio.setup.flow import SetupFlow
-from kohakuterrarium.terrarium.engine.cli import ktui_support
+from kohakuterrarium.terminal.launch import ktui_support
 
 
 @pytest.fixture

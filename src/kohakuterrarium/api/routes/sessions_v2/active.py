@@ -15,9 +15,11 @@ from fastapi import Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
+from kohakuterrarium.api.caller.session_folders import get_session_owner
+from kohakuterrarium.api.caller.work_folders import WorkFolders, get_work_folders
 from kohakuterrarium.api.deps import get_service, resolve_request_session_dir
 from kohakuterrarium.api.link.keys import LinkKeys
-from kohakuterrarium.api.routes.looks import get_looks
+from kohakuterrarium.api.routes.gems.looks import get_looks
 from kohakuterrarium.api.routes.persistence.lists.coming_rows import is_restoring
 from kohakuterrarium.api.routes.persistence.resume.coordinator import (
     conversation_coordination_key,
@@ -37,9 +39,7 @@ from kohakuterrarium.api.schemas import (
     SpawnBudget,
     TerrariumCreate,
 )
-from kohakuterrarium.api.session_folders import get_session_owner
 from kohakuterrarium.api.start_errors import start_errors_told
-from kohakuterrarium.api.work_folders import WorkFolders, get_work_folders
 from kohakuterrarium.errors import NotFoundError, error_text
 from kohakuterrarium.looks.made import MadeLooks
 from kohakuterrarium.studio.node.sessions.here import (

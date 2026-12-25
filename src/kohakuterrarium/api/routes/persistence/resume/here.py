@@ -7,10 +7,7 @@ from typing import Any
 
 from fastapi import HTTPException
 
-from kohakuterrarium.api.routes.persistence.preflight_metadata import (
-    MetadataReader,
-    read_local_preflight,
-)
+from kohakuterrarium.api.caller.work_folders import WorkFolders
 from kohakuterrarium.api.routes.persistence.resume.artifacts import bringing_pictures
 from kohakuterrarium.api.routes.persistence.resume.limits import (
     HOST_NODE,
@@ -18,14 +15,19 @@ from kohakuterrarium.api.routes.persistence.resume.limits import (
     ask_for_legacy_folder,
     limit_resume,
 )
+from kohakuterrarium.api.routes.persistence.resume.preflight_metadata import (
+    MetadataReader,
+    read_local_preflight,
+)
 from kohakuterrarium.api.routes.persistence.resume.rest import wait_for_the_rest
-from kohakuterrarium.api.work_folders import WorkFolders
 from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.session.own.resuming import is_unread, unread_folders
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.images import MissingResumeImagesError
 from kohakuterrarium.session.store.workspace_move import read_resume_workspace_meta
-from kohakuterrarium.studio.persistence.resume import resume_session as studio_resume
+from kohakuterrarium.studio.persistence.resume.resume import (
+    resume_session as studio_resume,
+)
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions.handles import Session
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY, parse_manifest

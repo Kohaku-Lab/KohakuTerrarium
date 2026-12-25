@@ -3,7 +3,7 @@
 from collections.abc import Iterable
 from typing import Any
 
-from kohakuterrarium.terrarium.multi_node.channels import cluster_members_for
+from kohakuterrarium.terrarium.multi_node.channels.reading import cluster_members_for
 from kohakuterrarium.terrarium.service.dto import CreatureInfo
 from kohakuterrarium.utils.logging import get_logger
 

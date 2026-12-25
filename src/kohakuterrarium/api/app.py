@@ -14,35 +14,38 @@ from kohakuterrarium.api.account_mode import AccountMode
 from kohakuterrarium.api.asked import Asked, AskedMiddleware
 from kohakuterrarium.api.auth import load_auth_config, unread_settings
 from kohakuterrarium.api.auth import router as auth_router
-from kohakuterrarium.api.auth.asset_token import new_asset_secret
+from kohakuterrarium.api.auth.gates.asset_token import new_asset_secret
 from kohakuterrarium.api.auth.dependencies import USER_SCOPE_KEY
-from kohakuterrarium.api.auth.first_admin import MissingAdmin
-from kohakuterrarium.api.auth.scopes import (
+from kohakuterrarium.api.auth.accounts.first_admin import MissingAdmin
+from kohakuterrarium.api.auth.nodes.scopes import (
     Scopes,
     is_shut,
     user_is_admin,
     user_is_limited,
 )
 from kohakuterrarium.api.auth.host_paths import HostPathMiddleware, creature_limits
-from kohakuterrarium.api.auth.launch_token import LaunchGate, LaunchTokenMiddleware
-from kohakuterrarium.api.auth.login_gate import UserLoginMiddleware
-from kohakuterrarium.api.auth.middleware import HostTokenMiddleware
-from kohakuterrarium.api.auth.program_pass import ProgramPasses
+from kohakuterrarium.api.auth.gates.launch_token import (
+    LaunchGate,
+    LaunchTokenMiddleware,
+)
+from kohakuterrarium.api.auth.gates.login_gate import UserLoginMiddleware
+from kohakuterrarium.api.auth.gates.host_token import HostTokenMiddleware
+from kohakuterrarium.api.auth.gates.program_pass import ProgramPasses
 from kohakuterrarium.api.auth.contact_routes import router as contact_router
 from kohakuterrarium.api.auth.login_routes import router as login_router
-from kohakuterrarium.api.auth.public_requests import (
+from kohakuterrarium.api.auth.gates.public_requests import (
     PublicRequestMiddleware,
     PublicRequests,
 )
-from kohakuterrarium.api.auth.socket_ticket import (
+from kohakuterrarium.api.auth.gates.socket_ticket import (
     SocketTicketMiddleware,
     SocketTickets,
 )
 from kohakuterrarium.api.auth.switch_routes import router as switch_router
-from kohakuterrarium.api.caller_limits import CallerLimitsMiddleware
-from kohakuterrarium.api.compression import JsonCompressionMiddleware
+from kohakuterrarium.api.caller.limits import CallerLimitsMiddleware
+from kohakuterrarium.api.answers.compression import JsonCompressionMiddleware
 from kohakuterrarium.api.cut_requests import CutRequestMiddleware
-from kohakuterrarium.api.errors import add_error_handlers
+from kohakuterrarium.api.answers.errors import add_error_handlers
 from kohakuterrarium.api.ext import owner_routes as ext_owner_routes
 from kohakuterrarium.api.ext import routes as ext_ui_routes
 from kohakuterrarium.api.ext.dispatcher import ExtensionDispatcher
@@ -57,7 +60,7 @@ from kohakuterrarium.api.remote_access.manager import RemoteAccess
 from kohakuterrarium.api.remote_access.pages.gate import PageGateMiddleware
 from kohakuterrarium.api.remote_access.routes import router as remote_access_router
 from kohakuterrarium.api.routing import Api
-from kohakuterrarium.api.static_assets import HashedAssets
+from kohakuterrarium.api.answers.static_assets import HashedAssets
 from kohakuterrarium.api.symbionts.keeper import SymbiontKeeper
 from kohakuterrarium.laboratory.host_token import load_or_make_host_token
 from kohakuterrarium.studio.identity.drive_settings import settings as _drive_settings
@@ -69,22 +72,22 @@ logger = get_logger(__name__)
 
 # Route modules are grouped by Studio concern so this factory only owns
 # application-wide mounting, middleware, and lifecycle coordination.
-from kohakuterrarium.api.routes import app_open as app_open_route
-from kohakuterrarium.api.routes import app_at_login as app_at_login_route
-from kohakuterrarium.api.routes import app_secrets as app_secrets_route
-from kohakuterrarium.api.routes import app_shims as app_shims_route
-from kohakuterrarium.api.routes import app_update as app_update_route
-from kohakuterrarium.api.routes import gem_chat as gem_chat_route
-from kohakuterrarium.api.routes import looks as looks_route
+from kohakuterrarium.api.routes.app import open as app_open_route
+from kohakuterrarium.api.routes.app import at_login as app_at_login_route
+from kohakuterrarium.api.routes.app import secrets as app_secrets_route
+from kohakuterrarium.api.routes.app import shims as app_shims_route
+from kohakuterrarium.api.routes.app import update as app_update_route
+from kohakuterrarium.api.routes.gems import chat as gem_chat_route
+from kohakuterrarium.api.routes.gems import looks as looks_route
 from kohakuterrarium.api.routes import stickers as stickers_route
-from kohakuterrarium.api.routes import gems as gems_route
+from kohakuterrarium.api.routes.gems import gems as gems_route
 from kohakuterrarium.api.routes import symbionts as symbionts_route
 from kohakuterrarium.api.routes import health as health_route
 from kohakuterrarium.api.routes import jobs as jobs_route
-from kohakuterrarium.api.routes import lab_clients as lab_clients_route
-from kohakuterrarium.api.routes import lab_status as lab_status_route
+from kohakuterrarium.api.routes.machines import clients as lab_clients_route
+from kohakuterrarium.api.routes.machines import status as lab_status_route
 from kohakuterrarium.api.routes import metrics as metrics_route
-from kohakuterrarium.api.routes import nodes as nodes_route
+from kohakuterrarium.api.routes.machines import nodes as nodes_route
 from kohakuterrarium.api.routes import own_node
 from kohakuterrarium.api.link.routes import router as link_router
 from kohakuterrarium.api.routes import given as given_routes
@@ -156,14 +159,16 @@ from kohakuterrarium.api.routes.persistence import (
 )
 from kohakuterrarium.api.routes.persistence import several as persistence_several
 from kohakuterrarium.api.routes.persistence.lists import sidebar as persistence_sidebar
-from kohakuterrarium.api.routes.persistence import subagents as persistence_subagents
+from kohakuterrarium.api.routes.persistence.viewer import (
+    subagents as persistence_subagents,
+)
 from kohakuterrarium.api.routes.persistence import (
     questions as persistence_questions,
     summary_edit as persistence_summary_edit,
     workspace_move as persistence_workspace_move,
 )
 from kohakuterrarium.api.routes.persistence import usage as persistence_usage
-from kohakuterrarium.api.routes.persistence import viewer as persistence_viewer
+from kohakuterrarium.api.routes.persistence.viewer import viewer as persistence_viewer
 from kohakuterrarium.api.routes.persistence import saved_drives as persistence_drives
 from kohakuterrarium.api.routes import runtime_graph as runtime_graph_route
 from kohakuterrarium.api.routes.sessions_v2 import (
@@ -220,8 +225,8 @@ from kohakuterrarium.api.routes.sessions_v2.creatures import (
 )
 from kohakuterrarium.api.routes.unknown import answer_unknown_routes
 from kohakuterrarium.api.studio import build_studio_router
-from kohakuterrarium.api.typed_rights import rights_now
-from kohakuterrarium.api.work_folders import account_folders
+from kohakuterrarium.api.caller.typed_rights import rights_now
+from kohakuterrarium.api.caller.work_folders import account_folders
 from kohakuterrarium.studio.manage.catalog import OWN_KIND
 from kohakuterrarium.api.ws import changes as ws_changes
 from kohakuterrarium.api.ws import daemon_logs as ws_daemon_logs

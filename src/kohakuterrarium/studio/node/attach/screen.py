@@ -2,7 +2,7 @@
 
 import asyncio
 
-from kohakuterrarium.browser.driver import PlaywrightDriver
+from kohakuterrarium.browser.driver.playwright import PlaywrightDriver
 from kohakuterrarium.browser.kept.browser import kept_browser
 from kohakuterrarium.browser.kept.session import sign_in_session
 from kohakuterrarium.browser.kept.signed_in import follow

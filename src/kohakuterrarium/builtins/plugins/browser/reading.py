@@ -8,9 +8,9 @@ runtime services the calling context had when the call began.
 
 from typing import Any
 
+from kohakuterrarium.browser.driver.protocol import Driver
 from kohakuterrarium.browser.errors import BrowserUnavailableError
 from kohakuterrarium.browser.options import BrowserOptions
-from kohakuterrarium.browser.protocol import Driver
 from kohakuterrarium.browser.session import BrowserSession
 from kohakuterrarium.browser.session.reading import READ_MAX_CHARS, PageRead
 from kohakuterrarium.builtins.plugins.browser.gates import (

@@ -5,8 +5,8 @@ import {
   DESKTOP_COMMAND_IDS,
   useDesktopCommands,
 } from "@/features/shell/desktop/useDesktopCommands"
-import { usePaletteStore } from "@/features/shell/palette/palette"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { usePaletteStore } from "@/state/palette/palette"
+import { useTabsStore } from "@/state/tabs/tabs"
 
 beforeEach(() => {
   setActivePinia(createPinia())

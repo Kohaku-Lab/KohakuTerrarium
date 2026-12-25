@@ -7,7 +7,7 @@ from kohakuterrarium.studio.chat import door
 from kohakuterrarium.studio.chat.wire import Wire
 from kohakuterrarium.testing.chat_app import FakeChatApp
 
-from tests.helpers.fake_chat import until
+from tests.helpers.managers.fake_chat import until
 from tests.unit.studio.chat.conftest import collect
 
 

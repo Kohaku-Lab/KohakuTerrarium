@@ -11,8 +11,9 @@ import httpx
 import pytest
 
 from kohakuterrarium.api.routes.health import healthz
-from kohakuterrarium.cli import serve, serve_on_demand
 from kohakuterrarium.cli.commands import build_parser
+from kohakuterrarium.cli.serve import on_demand as serve_on_demand
+from kohakuterrarium.cli.serve import serve
 from kohakuterrarium.llm import scripted_server
 from kohakuterrarium.llm.profiles import backend_registry
 from kohakuterrarium.llm.scripted_model import SCRIPT_ENV, scripted_factory
@@ -31,8 +32,8 @@ ENTRIES = [
     "kohakuterrarium.cli.entry.cli",
     "kohakuterrarium.cli.entry.tui",
     "kohakuterrarium.cli.entry.ui",
-    "kohakuterrarium.cli.lab_client",
-    "kohakuterrarium.cli.run",
+    "kohakuterrarium.cli.worker.lab_client",
+    "kohakuterrarium.cli.run.run",
     "kohakuterrarium.serving.desktop.desktop",
     "kohakuterrarium.serving.desktop.server",
     "kohakuterrarium.serving.mcp",
@@ -255,7 +256,7 @@ class TestRunningServer:
                 use()
         pytest.importorskip("kohakutui")
         ktui_remote = importlib.import_module(
-            "kohakuterrarium.terrarium.engine.cli.ktui_remote"
+            "kohakuterrarium.terminal.launch.ktui_remote"
         )
         monkeypatch.setattr(ktui_remote, "ktui_unavailable", lambda: "")
         with pytest.raises(SystemExit, match="uses real models"):

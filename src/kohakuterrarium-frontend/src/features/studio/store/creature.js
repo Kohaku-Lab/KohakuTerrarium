@@ -1,7 +1,7 @@
 import { defineStore } from "pinia"
 import { computed, ref } from "vue"
 
-import { creatureAPI, validateAPI } from "@/features/studio/api/api"
+import { creatureAPI, validateAPI } from "@/features/studio/store/api"
 
 /**
  * Studio creature editor store.

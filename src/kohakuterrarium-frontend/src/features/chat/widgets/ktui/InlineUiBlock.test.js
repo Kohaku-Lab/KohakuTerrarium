@@ -149,7 +149,7 @@ describe("InlineUiBlock", () => {
   })
 
   it("UiTree hands a message to host.say and ignores it for a host without say", async () => {
-    const UiTree = (await import("./UiTree.vue")).default
+    const UiTree = (await import("./elements/UiTree.vue")).default
     const widget = {
       spec: { root: { type: "button", label: "Go", message: "hi {{ 1 + 1 }}" } },
       state: {},

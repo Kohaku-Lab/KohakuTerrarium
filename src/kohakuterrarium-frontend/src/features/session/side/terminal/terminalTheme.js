@@ -1,4 +1,4 @@
-import { GEM_TOKENS, TERMINAL_DARK } from "@/features/chat/message/gemTokens.js"
+import { GEM_TOKENS, TERMINAL_DARK } from "@/features/markdown/code/gemTokens.js"
 
 const PAGE = {
   background: "code",

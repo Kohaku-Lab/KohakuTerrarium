@@ -47,7 +47,7 @@ chat/
 - What is possible in a place is declared by the class of its app: `can`, the abilities
   that have one name everywhere, and `actions`, its own. Nothing here knows an app.
   `studio/gems/talk/ways.py` makes the line from it that a Gems reads when a message
-  comes by a way it does not know yet (`core/ways.py`), and the topic `gems:ways`.
+  comes by a way it does not know yet (`core/incoming/ways.py`), and the topic `gems:ways`.
   `studio/gems/places/deeds.py` checks what is asked for against it.
 - A reaction without a message named goes to the last one the creature has read, which
   need not be the last that arrived.

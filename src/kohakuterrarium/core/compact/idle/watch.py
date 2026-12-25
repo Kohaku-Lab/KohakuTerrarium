@@ -38,7 +38,7 @@ from kohakuterrarium.core.compact.worth import (
 from kohakuterrarium.core.compact.writing import chosen_model
 from kohakuterrarium.core.conversation.text_size import text_tokens
 from kohakuterrarium.llm.cost import selector_of
-from kohakuterrarium.llm.profiles.compact_idle import idle_tokens_for
+from kohakuterrarium.llm.profiles.compaction.idle import idle_tokens_for
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)

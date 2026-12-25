@@ -6,12 +6,12 @@ from contextlib import AbstractAsyncContextManager, nullcontext
 from dataclasses import replace
 from typing import Any
 
+from kohakuterrarium.browser.driver.profiles import ProfileClaim, forget_if_released
+from kohakuterrarium.browser.driver.protocol import BrowserDriver, EventSink, PageDriver
 from kohakuterrarium.browser.kept.routing import Routing
+from kohakuterrarium.browser.network.policy import EVERYTHING, Reach, ReachNow
+from kohakuterrarium.browser.network.proxy import FilteringProxy
 from kohakuterrarium.browser.options import BrowserOptions
-from kohakuterrarium.browser.policy import EVERYTHING, Reach, ReachNow
-from kohakuterrarium.browser.profiles import ProfileClaim, forget_if_released
-from kohakuterrarium.browser.protocol import BrowserDriver, EventSink, PageDriver
-from kohakuterrarium.browser.proxy import FilteringProxy
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)

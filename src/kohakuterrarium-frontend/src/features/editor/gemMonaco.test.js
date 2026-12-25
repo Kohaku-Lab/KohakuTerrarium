@@ -3,7 +3,7 @@ import { StandaloneThemeService } from "monaco-editor/esm/vs/editor/standalone/b
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
-import { GEM_TOKENS } from "@/features/chat/message/gemTokens"
+import { GEM_TOKENS } from "@/features/markdown/code/gemTokens"
 
 const defineTheme = vi.hoisted(() => vi.fn())
 vi.mock("monaco-editor", () => ({ editor: { defineTheme }, languages: {} }))

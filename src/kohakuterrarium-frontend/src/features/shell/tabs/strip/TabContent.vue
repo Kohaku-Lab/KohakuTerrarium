@@ -17,14 +17,14 @@
 import { computed, ref, watch } from "vue"
 
 import { tabTitle } from "@/features/shell/tabs/kinds/tabTitle"
-import { useSessionTitle } from "@/features/shell/store/useSessionTitle"
+import { useSessionTitle } from "@/state/sessions/names/useSessionTitle"
 import { useI18n } from "@/platform/i18n/i18n"
 import UnderDensityPlaceholder from "@/features/shell/macro/UnderDensityPlaceholder.vue"
 import PlaceholderTab from "@/features/shell/tabs/kinds/PlaceholderTab.vue"
 import { useDensity, meetsDensity } from "@/platform/device/useDensity"
 import { enterOpened } from "@/platform/keyboard/focus/regions"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
-import { tabKindRegistry } from "@/features/shell/tabs/store/tabKindRegistry"
+import { useTabsStore } from "@/state/tabs/tabs"
+import { tabKindRegistry } from "@/state/tabs/tabKindRegistry"
 
 // Optional ``groupId``: when set, this content renders the active tab
 // of THAT tab-group (macro split layout). When omitted, it renders the

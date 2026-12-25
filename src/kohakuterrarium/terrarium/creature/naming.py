@@ -9,8 +9,8 @@ from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.external.types import is_guest
+from kohakuterrarium.session.creature_ids import is_minted_key, next_free
 from kohakuterrarium.session.store.events.discovery import is_agent
-from kohakuterrarium.terrarium.creature.ids import is_minted_key, next_free
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.engine.engine import Terrarium

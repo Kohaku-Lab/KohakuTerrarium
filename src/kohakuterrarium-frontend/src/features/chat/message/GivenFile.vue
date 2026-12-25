@@ -16,8 +16,8 @@
 import { computed } from "vue"
 
 import { formatBytes } from "@/features/chat/composer/chatAttachments"
-import { useFileLinks } from "@/features/chat/markdown/fileLinks"
-import { useMediaResource } from "@/features/chat/markdown/mediaResolver.js"
+import { useFileLinks } from "@/features/markdown/fileLinks"
+import { useMediaResource } from "@/features/markdown/media/mediaResolver.js"
 import VideoFilePreview from "@/features/chat/message/VideoFilePreview.vue"
 
 /** A file of a message: a video or sound to play, any other by its name, to save when the session has it and to open when it is in the workspace. */

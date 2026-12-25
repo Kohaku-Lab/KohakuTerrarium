@@ -3,10 +3,10 @@ import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { defineComponent, h, nextTick, reactive, ref } from "vue"
 
-import { fileScope } from "@/features/session/model/files/conversationFiles"
-import { besideFile, fileKind } from "@/features/session/model/files/fileKind"
+import { fileScope } from "@/features/session/model/canvas/conversationFiles"
+import { besideFile, fileKind } from "@/features/files/fileKind"
 import { createSessionV2, provideSessionV2 } from "@/features/session/model/sessionContext"
-import { useEditorStore } from "@/features/editor/store/editor"
+import { useEditorStore } from "@/features/editor/editor"
 import api from "@/platform/api/api"
 
 import FileSide from "./FileSide.vue"

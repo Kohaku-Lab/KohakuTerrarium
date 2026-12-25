@@ -17,7 +17,7 @@
 <script setup>
 import AppSheet from "@/design/sheet/AppSheet.vue"
 import KindLabel from "@/features/accounts/admin/KindLabel.vue"
-import { CAPTION, SHEET_ICON, SHEET_ROW } from "@/features/history/list/touch/look"
+import { CAPTION, SHEET_ICON, SHEET_ROW } from "@/features/phone/sheet/look"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** One account opened from its row on a touch screen: all of it, its role, what it may do, and deleting it. */

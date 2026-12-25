@@ -17,7 +17,7 @@ from kohakuterrarium.api.routes.persistence.resume import remote as remote_mod
 from kohakuterrarium.session.machines.holder import TEAM_KEY
 from kohakuterrarium.session.migrations import ensure_latest_version
 from kohakuterrarium.session.store import SessionStore
-from tests.helpers.other_process import run_elsewhere
+from tests.helpers.system.other_process import run_elsewhere
 
 
 class _Host:

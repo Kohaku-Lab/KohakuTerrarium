@@ -19,17 +19,17 @@ import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.errors import EndedMeanwhileError, SessionNotResumableError
 from kohakuterrarium.session.files import session_key
 from kohakuterrarium.session.readonly.metadata import read_session_meta
-from kohakuterrarium.session.resume.kept import bring_up_to_date
-from kohakuterrarium.session.resume.opening import once_open
-from kohakuterrarium.session.resume.target import (
+from kohakuterrarium.session.readonly.target import (
     SUCCESSOR_KEY,
     current_file,
     merged_into,
     noted_file,
     resolve_resume_path,
 )
+from kohakuterrarium.session.resume.kept import bring_up_to_date
+from kohakuterrarium.session.resume.opening import once_open
 from kohakuterrarium.studio._runtime import host_engine_or_none
-from kohakuterrarium.studio.persistence.resume import resume_session
+from kohakuterrarium.studio.persistence.resume.resume import resume_session
 from kohakuterrarium.studio.sessions.live.registry import (
     hosted_by_another_server,
     live_sessions,

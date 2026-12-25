@@ -1,6 +1,6 @@
 import { computed, onBeforeUnmount, ref, watch } from "vue"
 
-import { useRemoteAccessStore } from "@/features/settings/remote/remoteAccess"
+import { useRemoteAccessStore } from "@/state/remote/remoteAccess"
 
 /**
  * Counts down the seconds the server gave with `of(status)`, and reads the

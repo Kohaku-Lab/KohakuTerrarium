@@ -19,14 +19,14 @@ from typing import TYPE_CHECKING
 from kohakuvault.errors import KohakuVaultError
 
 from kohakuterrarium.errors import SessionError
-from kohakuterrarium.session.resume.target import current_file
+from kohakuterrarium.llm.media.stored import artifacts_folder
+from kohakuterrarium.session.readonly.target import current_file
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.open import (
     finish_owned,
     open_owned_store,
 )
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
-from kohakuterrarium.session.store.records.artifacts import artifacts_folder
 from kohakuterrarium.session.vault.apart.process import run_apart
 from kohakuterrarium.session.vault.whole import require_whole
 from kohakuterrarium.terrarium.graph.topology import TopologyDelta, TopologyState

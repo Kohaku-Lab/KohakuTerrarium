@@ -3,7 +3,7 @@
 import pytest
 
 from kohakuterrarium.errors import NotFoundError
-from kohakuterrarium.llm.discovery import DiscoveredModel, ModelDiscoveryError
+from kohakuterrarium.llm.discovery.discovery import DiscoveredModel, ModelDiscoveryError
 from kohakuterrarium.studio.node import operations
 from kohakuterrarium.studio.setup import as_creature, programs, state
 from kohakuterrarium.terrarium.engine.engine import Terrarium

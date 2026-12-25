@@ -1,7 +1,7 @@
 """When the ``browser`` plugin has a browser, and what a sandbox keeps from it.
 
 The browser is the scripted driver; the plugin manager, the sandbox and the
-proxy are the real ones. ``tests/integration/test_browser.py`` browses a site
+proxy are the real ones. ``tests/integration/screen/test_browser.py`` browses a site
 with a real Chromium.
 """
 
@@ -14,10 +14,10 @@ from types import SimpleNamespace
 import pytest
 
 import kohakuterrarium as kt
-from kohakuterrarium.browser import profiles as profiles_module
-from kohakuterrarium.browser import proxy as proxy_module
+from kohakuterrarium.browser.driver import profiles as profiles_module
+from kohakuterrarium.browser.driver.launch import Candidate
 from kohakuterrarium.browser.errors import BrowserClosedError, NavigationBlockedError
-from kohakuterrarium.browser.launch import Candidate
+from kohakuterrarium.browser.network import proxy as proxy_module
 from kohakuterrarium.builtins.plugins.browser.plugin import (
     DOWNLOADS_DIR,
     PROMPT,
@@ -34,8 +34,8 @@ from kohakuterrarium.modules.plugin.option_validation import PluginOptionError
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.terrarium.channels.channels import TERRARIUM_ENGINE_KEY
 from kohakuterrarium.testing.llm import ScriptedLLM
-from tests.helpers.browser_driver import ScriptedDownload
-from tests.helpers.browser_plugin import plugin_context, scripted_plugin
+from tests.helpers.browser.driver import ScriptedDownload
+from tests.helpers.browser.plugin import plugin_context, scripted_plugin
 
 CALLS = {
     "browser_navigate": {"url": "http://shop.test/"},

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
 const server = vi.hoisted(() => ({ status: null, asked: [], url: "https://a.example/agents/mcp" }))
 
-vi.mock("@/features/settings/remote/api", () => {
+vi.mock("@/state/remote/api", () => {
   const agents = (change) =>
     (server.status = { ...server.status, agents: { ...server.status.agents, ...change } })
   const act =
@@ -64,7 +64,7 @@ vi.mock("element-plus", async (original) => ({
 
 import DeviceRequest from "@/features/settings/remote/DeviceRequest.vue"
 import RemoteSection from "@/features/settings/remote/RemoteSection.vue"
-import { useRemoteAccessStore } from "@/features/settings/remote/remoteAccess"
+import { useRemoteAccessStore } from "@/state/remote/remoteAccess"
 
 const WAYS = [
   { id: "home", serves: ["devices"], missing: null },

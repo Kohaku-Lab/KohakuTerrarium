@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
 
-from kohakuterrarium.mcp_server.records import read_json, write_json
+from kohakuterrarium.hosting.records import read_json, write_json
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)

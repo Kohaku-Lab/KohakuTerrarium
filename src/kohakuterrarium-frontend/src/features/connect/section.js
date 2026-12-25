@@ -1,4 +1,4 @@
-import { registerSettingsSection } from "@/features/settings/store/settingsSectionRegistry"
+import { registerSettingsSection } from "@/state/settings/settingsSectionRegistry"
 import { lazyView } from "@/platform/pageVersion/lazyView"
 
 const ConnectSection = lazyView(() => import("@/features/connect/settings/ConnectSection.vue"), {

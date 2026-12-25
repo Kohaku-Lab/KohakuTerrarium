@@ -8,7 +8,7 @@ from fastapi import Depends, HTTPException
 from kohakuterrarium.api.auth import verify_admin_token
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.errors import ConfigError
-from kohakuterrarium.laboratory.node.settings import (
+from kohakuterrarium.studio.identity.node_settings import (
     can_separate,
     load_settings,
     process_from_environment,

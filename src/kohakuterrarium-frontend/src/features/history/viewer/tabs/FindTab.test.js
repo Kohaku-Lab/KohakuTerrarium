@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import FindTab from "@/features/history/viewer/tabs/FindTab.vue"
 import { useChatStore } from "@/features/chat/store/chat"
-import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
+import { useSessionDetailStore } from "@/state/sessions/saved/sessionDetail"
 import { sessionAPI } from "@/platform/api/api"
 
 const router = vi.hoisted(() => ({ replace: vi.fn() }))
@@ -12,7 +12,7 @@ vi.mock("vue-router", () => ({
   useRoute: () => ({ query: {} }),
   useRouter: () => router,
 }))
-vi.mock("@/features/history/viewer/modals/BuildEmbeddingsModal.vue", () => ({
+vi.mock("@/features/history/search/BuildEmbeddingsModal.vue", () => ({
   default: { template: "<div />" },
 }))
 

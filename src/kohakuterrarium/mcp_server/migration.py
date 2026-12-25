@@ -2,13 +2,13 @@
 
 from pathlib import Path
 
-from kohakuterrarium.mcp_server.config import load_config
-from kohakuterrarium.mcp_server.legacy import LegacyConnectionSource
-from kohakuterrarium.mcp_server.records import (
+from kohakuterrarium.hosting.records import (
     lifecycle_command,
     workspace_identity,
     write_json,
 )
+from kohakuterrarium.mcp_server.config import load_config
+from kohakuterrarium.mcp_server.legacy import LegacyConnectionSource
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 
 

@@ -30,7 +30,7 @@ import QuestionAnswer from "@/features/questions/QuestionAnswer.vue"
 import QuestionText from "@/features/questions/QuestionText.vue"
 import { answerAwaits } from "@/features/questions/answerGiven"
 import { allShown, endOf, hasParts } from "@/features/questions/model"
-import { useQuestionHost } from "@/features/questions/questionHost"
+import { useQuestionHost } from "@/state/waiting/questionHost"
 import ShownList from "@/features/questions/shown/ShownList.vue"
 import { useI18n } from "@/platform/i18n/i18n"
 

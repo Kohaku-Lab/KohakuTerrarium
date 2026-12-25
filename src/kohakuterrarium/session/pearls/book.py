@@ -4,7 +4,7 @@ import asyncio
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-from kohakuterrarium.core.conversation.continuation import selected_branch_view
+from kohakuterrarium.session.conversation.continuation import selected_branch_view
 from kohakuterrarium.session.pearls.read import (
     find_pearl,
     is_deleted,

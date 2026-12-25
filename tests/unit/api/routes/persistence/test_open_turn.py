@@ -14,10 +14,10 @@ from kohakuterrarium.api.routes.persistence.lists.open_sessions import (
 )
 from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.builtins.outputs.none import NoneOutput
-from kohakuterrarium.api.session_folders import SessionFolders
+from kohakuterrarium.api.caller.session_folders import SessionFolders
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.load import AgentConfig
-from kohakuterrarium.core.event_inbox import EventEnvelope
+from kohakuterrarium.core.incoming.inbox import EventEnvelope
 from kohakuterrarium.core.events import TriggerEvent
 from kohakuterrarium.core.jobs.job import JobState, JobStatus, JobType
 from kohakuterrarium.modules.output.event import OutputEvent, UIReply

@@ -13,66 +13,45 @@ The package has a strict one-way import discipline. Enforced by
 convention and verified by `scripts/dep_graph.py`. There are zero
 runtime cycles; keep it that way.
 
-## The rules, in one paragraph
+## The rule
 
-`utils/` is a leaf. Everything imports from it; it imports nothing
-from the framework. `modules/` is protocols only. `core/` is the
-creature runtime; it imports `modules/` and `utils/` but **never**
-`builtins/`, `terrarium/`, `studio/`, `bootstrap/`, `api/`, or `cli/`.
-`bootstrap/` and `builtins/` assemble concrete runtime pieces on top of
-`core/` + `modules/`. `terrarium/` hosts creatures in graphs and imports
-`core/` + `bootstrap/`. `studio/` sits above `terrarium/` for management
-policy. `cli/` and `api/` are top-layer adapters over `studio/` /
-`terrarium/` plus launch glue.
+Every package belongs to a layer. It imports its own layer and the layers below
+it, never one above. The order is data, in `scripts/dep_graph_layers.json`;
+`scripts/dep_graph.py --fail` and CI check every import against it, also those
+inside functions and those written with `deferred`.
 
-## The tiers
+## The layers
 
-From leaf (bottom) to transport (top):
+From the top to the bottom:
 
-```
-  cli/, api/                    <- user/API adapters
-  studio/                       <- management facade and policies
-  serving/                      <- launch helpers
-  terrarium/                    <- creature graph runtime engine
-  bootstrap/, builtins/         <- assembly + implementations
-  core/                         <- creature runtime
-  modules/                      <- protocols (plus some base classes)
-  parsing/, prompt/, llm/, …    <- support packages
-  testing/                      <- depends on the whole stack, used only by tests
-  utils/                        <- leaf
-```
+| layer | packages | what it is |
+|---|---|---|
+| top | `__main__`, `__briefcase__`, `doors` | Entry points. |
+| cli | `cli` | The command kt. |
+| programs | `serving` | The servers and windows that run. |
+| faces | `terminal`, `api` | What a person or a browser sees. |
+| machines | `machines`, `mcp_server` | What answers on another machine, and for programs outside. |
+| studio | `studio`, `package_check`, `compose`, `validate`, `testing` | Managing a whole KT, and the Python surface above the engine. |
+| terrarium | `terrarium` | Creatures in graphs. |
+| hosting | `hosting`, `packaging` | This computer as a home of KT: processes, installs, tunnels. |
+| assembly | `bootstrap`, `external`, `core/agent`, `session/resume`, `plugins_context` | A creature put together from its parts. |
+| builtins | `builtins`, `stickers`, `mcp` | The tools, sub-agents, plugins and commands that come with KT. |
+| runtime | `modules`, `prompt`, `skills`, `commands`, `core`, `session` | What a creature runs on; these packages may import each other. |
+| wire | `laboratory` | The line between machines. |
+| llm | `llm` | Models and their providers. |
+| pieces | `looks`, `skill_docs`, `parsing`, `screen`, `builtin_skills`, `packages`, `browser`, `computer` | One ability each, usable by itself. |
+| utils | `utils` | Tools without a subject of their own. |
+| ground | `errors`, `link`, `launcher` | Stand alone; other programs and the installers use them without the rest. |
 
-Per-tier detail:
+A longer path beats a shorter one: `core/agent` is the assembled agent, above
+`builtins`, while the rest of `core` is below. The same holds for
+`session/resume`.
 
-- **`utils/`**: logging, async helpers, file guards. Must not import
-  anything from the framework. Adding a framework import here is
-  almost always wrong.
-- **`modules/`**: protocol and base class definitions. `BaseTool`,
-  `BaseOutputModule`, `BaseTrigger`, etc. Implementation-free so any
-  layer above can depend on them.
-- **`core/`**: `Agent`, `Controller`, `Executor`, `Conversation`,
-  `Environment`, `Session`, channels, events, registry. The runtime.
-  `core/` must never import `terrarium/`, `builtins/`, `bootstrap/`,
-  `serving/`, `cli/`, or `api/`. Doing so reintroduces a cycle.
-- **`bootstrap/`**: factory functions that build `core/` components
-  from config (LLM, tools, IO, subagents, triggers). Imports `core/`
-  and `builtins/`.
-- **`builtins/`**: concrete tools, sub-agents, inputs, outputs, TUI,
-  user commands. Internal catalogs (`tool_catalog`,
-  `subagent_catalog`) are leaf modules with deferred loaders.
-- **`terrarium/`**: creature graph runtime. Imports `core/`,
-  `bootstrap/`, `builtins/`. Not imported by any of them.
-- **`studio/`**: management facade for catalog, identity, active sessions,
-  saved-session persistence, attach policy, and editors. Depends on
-  `terrarium/` and lower layers.
-- **`serving/`**: web/desktop launch helpers. Management code lives in
-  `studio/`.
-- **`cli/`, `api/`**: top layer. One is an argparse entry point, the
-  other a FastAPI app. They delegate management to `studio/` and runtime
-  mechanics to `terrarium/`.
+`browser`, `computer`, `screen`, `launcher`, `link` and `errors` stand alone:
+the entry `only` in the file names all they may import, annotations included.
 
-See [`src/kohakuterrarium/README.md`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/src/kohakuterrarium/README.md)
-for the ASCII dependency flow used as the source of truth.
+A folder holds at most 20 modules. One that holds more has an entry in
+`large_folders` with its number and a reason, and does not grow past it.
 
 ## Why these rules
 
@@ -177,29 +156,26 @@ If it exits non-zero, fix parse errors, cycles, or lint violations before mergin
 
 ## Adding a new package
 
-Pick the right tier. Ask:
+Give it a place in `scripts/dep_graph_layers.json`: the lowest layer that is
+above everything it imports. The check names a package that has none.
 
-- **Does it have runtime behavior, or just base classes / protocols?**
-  Protocols → `modules/`. Runtime → `core/` or a dedicated subpackage.
-- **Does it need `core.Agent`?** If yes, it sits above `core/`, not
-  inside.
-- **Is it a built-in (shipped with KT) or an extension?** Built-ins
-  go under `builtins/`; extensions live in separate packages and plug
-  in via the package manifest.
+- **Runtime, or only base classes and protocols?** Protocols go to
+  `modules/`, the runtime to `core/` or a package of its own.
+- **Is it about graphs, about managing a KT, about this computer, about the
+  screen?** Then it belongs to `terrarium/`, `studio/`, `hosting/` or
+  `terminal/`, not beside the tool or command that first needed it.
+- **Built-in or extension?** Built-ins go under `builtins/`; extensions are
+  packages of their own and plug in through the package manifest.
 
-Then respect the tier's import rules:
+When the check refuses an import:
 
-- `utils/` imports nothing framework-side.
-- `modules/` imports `utils/` and core typing, nothing else.
-- `core/` imports `modules/`, `utils/`, `llm/`, `parsing/`, `prompt/`.
-  Never `terrarium/`, `serving/`, `builtins/`, `bootstrap/`.
-- `bootstrap/` and `builtins/` import `core/` + `modules/`.
-- Everything else sits above that.
+- The module is about the upper package: move it there.
+- What it needs is a plain type or a name: move that down.
+- It only calls back: let the upper package pass the function in.
 
-If a new edge feels awkward, it probably is. Introduce a leaf helper
-module (like `tool_catalog`) to break the cycle instead of papering
-over with an in-function import. In-function imports are discouraged
-(CLAUDE.md §Import Rules) and are the last resort, not the first.
+An import inside a function does not help; it counts as well. An exception goes
+to `exceptions` in the same file with a reason, and has to go once no import
+uses it.
 
 ## See also
 

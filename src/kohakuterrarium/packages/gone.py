@@ -5,7 +5,7 @@ from typing import Any
 
 from kohakuterrarium.packages.resolve import declared_by
 from kohakuterrarium.packages.walk import is_gone, list_packages
-from kohakuterrarium.utils.language import other_languages
+from kohakuterrarium.utils.wording.language import other_languages
 
 
 def _about(entry: Mapping[str, Any]) -> str:

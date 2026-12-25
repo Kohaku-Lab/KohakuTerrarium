@@ -18,7 +18,7 @@ import { computed } from "vue"
 
 import DiaryRow from "@/features/gems/diary/DiaryRow.vue"
 import { diaryDays } from "@/features/gems/model/diary"
-import { LINK } from "@/features/gems/setup/words"
+import { LINK } from "@/design/settings/formText"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { useI18n } from "@/platform/i18n/i18n"
 

@@ -4,8 +4,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
 import ConnectPanel from "@/features/connect/ConnectPanel.vue"
 import { programsAPI } from "@/features/connect/programsApi"
-import { guestsAPI } from "@/features/guests/guestsApi"
-import { useInstancesStore } from "@/features/shell/store/instances"
+import { guestsAPI } from "@/features/symbionts/guests/guestsApi"
+import { useInstancesStore } from "@/state/sessions/instances"
 import { symbiontsAPI } from "@/features/symbionts/api"
 import { addApi } from "@/features/session/model/add/runAddPlan"
 import { configAPI } from "@/platform/api/api"
@@ -16,7 +16,7 @@ vi.mock("@/features/connect/programsApi", () => ({
 vi.mock("@/features/symbionts/api", () => ({
   symbiontsAPI: { list: vi.fn(async () => ({ symbionts: [], invitations: [] })), invite: vi.fn() },
 }))
-vi.mock("@/features/guests/guestsApi", async (original) => ({
+vi.mock("@/features/symbionts/guests/guestsApi", async (original) => ({
   ...(await original()),
   guestsAPI: { list: vi.fn(async () => ({ guests: [], invitations: [] })), invite: vi.fn() },
 }))

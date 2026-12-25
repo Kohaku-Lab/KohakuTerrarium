@@ -85,7 +85,7 @@ import MemoryConflict from "@/features/memory/MemoryConflict.vue"
 import MemoryNote from "@/features/memory/MemoryNote.vue"
 import { useMemoryStore } from "@/features/memory/store/memory"
 import { memoryAPI } from "@/features/memory/store/memoryApi"
-import { useV2T } from "@/features/session/model/v2Strings"
+import { useV2T } from "@/platform/i18n/sessionTexts"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { relativeTime } from "@/platform/time/relativeTime"
 

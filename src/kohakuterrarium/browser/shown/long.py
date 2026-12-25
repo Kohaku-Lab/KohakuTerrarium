@@ -2,7 +2,7 @@
 
 from dataclasses import replace
 
-from kohakuterrarium.browser.snapshot import (
+from kohakuterrarium.browser.page.snapshot import (
     INTERACTIVE_ROLES,
     Node,
     Rendered,

@@ -15,20 +15,20 @@ from kohakuterrarium.api.auth.db import (
     connection,
     ensure_migrated,
 )
-from kohakuterrarium.api.auth.scopes import Scopes, user_is_admin
+from kohakuterrarium.api.auth.nodes.scopes import Scopes, user_is_admin
 from kohakuterrarium.api.auth.host_paths import creature_limits
-from kohakuterrarium.api.auth.tokens import create_token
-from kohakuterrarium.api.auth.users import create_user, set_folders
+from kohakuterrarium.api.auth.accounts.tokens import create_token
+from kohakuterrarium.api.auth.accounts.users import create_user, set_folders
 from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.api.gems.keeper import GemKeeper
 from kohakuterrarium.looks import own_looks
 from kohakuterrarium.studio.gems.host import session
 from kohakuterrarium.studio.gems.ops import hosts
 from kohakuterrarium.studio.manage.catalog import OWN_KIND
-from kohakuterrarium.studio.persistence.resume import resume_session
+from kohakuterrarium.studio.persistence.resume.resume import resume_session
 from kohakuterrarium.studio.persistence.session_index import close_session_index
-from tests.helpers.gem_life import CREATURE
-from tests.helpers.look_files import EXAMPLE, drawing
+from tests.helpers.managers.gem_life import CREATURE
+from tests.helpers.packages.look_files import EXAMPLE, drawing
 
 GEMS = "/api/gems"
 LOOKS = "/api/looks"

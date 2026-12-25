@@ -4,7 +4,7 @@ from collections.abc import Callable
 from typing import Any
 
 from kohakuterrarium.llm.profiles.backends import check_profiles_readable
-from kohakuterrarium.llm.profiles.compact_model import set_compact_model
+from kohakuterrarium.llm.profiles.compaction.model import set_compact_model
 from kohakuterrarium.llm.profiles.resolve import (
     get_default_model,
     list_all,

@@ -19,7 +19,7 @@ from kohakuterrarium.core.jobs.job import (
 from kohakuterrarium.core.jobs.label import make_job_label
 from kohakuterrarium.core.tools.output import render_content_text
 from kohakuterrarium.llm.message import TextPart, content_parts_to_dicts
-from kohakuterrarium.utils.text import fault_text
+from kohakuterrarium.utils.wording.carried import fault_text
 
 if TYPE_CHECKING:
     from kohakuterrarium.llm.message import ContentPart

@@ -20,7 +20,7 @@ from kohakuterrarium.core.agent.turn.pre_dispatch import (
     run_pre_subagent_dispatch,
     run_pre_tool_dispatch,
 )
-from kohakuterrarium.core.agent.turn.startup_output import output_turn
+from kohakuterrarium.core.incoming.startup_output import output_turn
 from kohakuterrarium.core.agent.turn.waiting import is_mail
 from kohakuterrarium.core.agent.tools.dispatch import (
     AgentToolsMixin,
@@ -42,7 +42,7 @@ from kohakuterrarium.core.compact.idle.watch import IdleCompaction
 from kohakuterrarium.core.jobs.backgroundify import BackgroundifyHandle, backgroundify
 from kohakuterrarium.core.controller.command_answers import CommandAnswers
 from kohakuterrarium.core.controller.controller import Controller
-from kohakuterrarium.core.event_inbox import (
+from kohakuterrarium.core.incoming.inbox import (
     EventEnvelope,
     TurnOutcome,
     keeps_own_turn,
@@ -54,8 +54,8 @@ from kohakuterrarium.core.events import (
 )
 from kohakuterrarium.core.jobs.label import make_job_label
 from kohakuterrarium.core.memory.store import notes_of
-from kohakuterrarium.core.outage import Tries, Woken, service_back_event
-from kohakuterrarium.core.pending_input import stamp_pending_id
+from kohakuterrarium.core.recovery.outage import Tries, Woken, service_back_event
+from kohakuterrarium.core.incoming.pending import stamp_pending_id
 from kohakuterrarium.core.spoken import SpokenText
 from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.llm.cost import cost_fields
@@ -72,7 +72,7 @@ from kohakuterrarium.parsing import (
 )
 from kohakuterrarium.session.pearls.generated import keep_answered_picture
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.text import says_yes
+from kohakuterrarium.utils.wording.carried import says_yes
 
 logger = get_logger(__name__)
 

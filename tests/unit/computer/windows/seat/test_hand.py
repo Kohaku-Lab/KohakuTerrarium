@@ -14,7 +14,7 @@ from kohakuterrarium.screen import effect
 from kohakuterrarium.computer.windows.seat.hand.eyes import Eyes
 from kohakuterrarium.computer.sound.takes import Takes
 from kohakuterrarium.computer.windows.seat.hand.hand import HandError, SeatHand, split
-from tests.helpers.fake_windows import USERS, FakeApi, Silence
+from tests.helpers.computer.fake_windows import USERS, FakeApi, Silence
 
 
 class Key(tuple):

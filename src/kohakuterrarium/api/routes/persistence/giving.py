@@ -8,9 +8,13 @@ from dataclasses import replace
 from fastapi import Depends, HTTPException, Request
 
 from kohakuterrarium.api._io_executor import run_in_io_executor
+from kohakuterrarium.api.auth.accounts.models import User
 from kohakuterrarium.api.auth.dependencies import get_current_user
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
-from kohakuterrarium.api.auth.models import User
+from kohakuterrarium.api.caller.session_folders import (
+    SessionFolders,
+    get_session_folders,
+)
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.given.receiver import (
     GiveAnswer,
@@ -23,7 +27,6 @@ from kohakuterrarium.api.given.receiver import (
     tell,
 )
 from kohakuterrarium.api.routing import Router
-from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.deferred import deferred
 

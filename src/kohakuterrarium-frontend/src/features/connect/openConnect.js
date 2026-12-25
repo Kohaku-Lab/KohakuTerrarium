@@ -1,6 +1,6 @@
 /** The page that connects Claude Code, Codex, agy and others. */
 
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useTabsStore } from "@/state/tabs/tabs"
 
 /** What one can do: work as a creature of a team, come into a session, manage the whole KT. */
 export const ANSWERS = ["creature", "session", "manage"]

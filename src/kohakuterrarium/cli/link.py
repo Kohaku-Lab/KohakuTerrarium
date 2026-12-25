@@ -19,7 +19,7 @@ import httpx
 
 from kohakuterrarium.cli.connect.as_creature import add
 from kohakuterrarium.cli.parser.link import add_link_subparser
-from kohakuterrarium.cli.serve import _current_runtime, look_in_home, loopback_url
+from kohakuterrarium.cli.serve.serve import _current_runtime, look_in_home, loopback_url
 from kohakuterrarium.cli.setup.prompts import Left, Prompts, in_terminal
 from kohakuterrarium.cli.words import say
 from kohakuterrarium.studio.setup.texts import system_language

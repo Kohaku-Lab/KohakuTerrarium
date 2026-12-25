@@ -13,7 +13,7 @@ import { computed } from "vue"
 
 import ConnectPanel from "@/features/connect/ConnectPanel.vue"
 import SymbiontPage from "@/features/symbionts/page/SymbiontPage.vue"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useTabsStore } from "@/state/tabs/tabs"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** The tab of an outside agent that manages KT; without one, the way to connect Claude Code, Codex, agy and others. */

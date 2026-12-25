@@ -33,7 +33,7 @@ function described(modules) {
 }
 const graph = (modules) => viewStages(...described(modules))
 
-const ATTACH = "C:\\app\\src\\features\\shell\\tabs\\kinds\\AttachTab.vue"
+const ATTACH = "C:\\app\\src\\features\\shell\\tabs\\kinds\\session\\AttachTab.vue"
 
 describe("chunks by when they are needed", () => {
   const stage = graph({
@@ -193,7 +193,7 @@ describe("chunks by when they are needed", () => {
 describe("styles of lazily opened views", () => {
   const LIST = "/app/src/features/shell/macro/registerBuiltins.js"
   const SHELL = "/app/src/features/session/SessionShellV2.vue"
-  const TAB = "/app/src/features/shell/tabs/kinds/AttachTab.vue"
+  const TAB = "/app/src/features/shell/tabs/kinds/session/AttachTab.vue"
   const styles = (name) => `/app/src/${name}.vue?vue&type=style&index=0&lang.css`
   const stage = graph({
     "/app/src/main.js": [[LIST, "\0/__uno.css", "/app/src/style.css"], []],
@@ -239,7 +239,7 @@ describe("what must not load with the first screen", () => {
     session: "/app/src/features/session/SessionShellV2.vue",
     studio: "/app/src/features/studio/app/StudioApp.vue",
     "editor and library": "/app/src/features/editor/MonacoEditor.vue",
-    "folder picker": "/app/src/design/folders/DirectoryPickerDialog.vue",
+    "folder picker": "/app/src/design/dialog/DirectoryPickerDialog.vue",
     "desktop and overlay settings": "/app/src/ext/overlay/OverlaysSettings.vue",
     "other languages": "/app/src/platform/i18n/locales/lab.zh-TW.js",
     "Element Plus part": part("dialog"),

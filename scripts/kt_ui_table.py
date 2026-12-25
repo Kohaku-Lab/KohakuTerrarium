@@ -15,7 +15,7 @@ from kohakuterrarium.builtins.kt_ui.markup.words import table
 
 TARGET = (
     Path(__file__).resolve().parents[1]
-    / "src/kohakuterrarium-frontend/src/features/chat/widgets/ktui/table.json"
+    / "src/kohakuterrarium-frontend/src/features/chat/widgets/ktui/markup/table.json"
 )
 
 

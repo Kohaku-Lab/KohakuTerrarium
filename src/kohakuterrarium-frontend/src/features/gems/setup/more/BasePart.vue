@@ -21,7 +21,7 @@
 <script setup>
 import { computed } from "vue"
 
-import { HINT, LABEL } from "@/features/gems/setup/words"
+import { HINT, LABEL } from "@/design/settings/formText"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** What the Gem is made from, and how much of its conversation it keeps. */

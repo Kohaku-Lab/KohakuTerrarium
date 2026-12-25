@@ -7,7 +7,7 @@ vi.mock("@/features/chat/store/chat", () => ({
   useChatStore: () => ({ openTab: openConversation }),
 }))
 
-vi.mock("@/features/shell/store/instances", () => ({
+vi.mock("@/state/sessions/instances", () => ({
   useInstancesStore: () => ({
     get list() {
       return instances
@@ -17,7 +17,7 @@ vi.mock("@/features/shell/store/instances", () => ({
 
 import { createPinia, setActivePinia } from "pinia"
 
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useTabsStore } from "@/state/tabs/tabs"
 import { attentionTargetLabel, navigateToAttention } from "./attentionNavigation"
 
 describe("navigateToAttention", () => {

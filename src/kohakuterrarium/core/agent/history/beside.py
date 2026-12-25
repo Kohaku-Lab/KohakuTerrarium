@@ -4,10 +4,10 @@ import asyncio
 from collections.abc import Callable
 from typing import Any, TypeVar
 
-from kohakuterrarium.core.conversation.source import PreparedHistorySource
+from kohakuterrarium.session.conversation.source import PreparedHistorySource
 from kohakuterrarium.session.history.prefix_window import StandInNeededError
 from kohakuterrarium.session.readonly.live import read_beside
-from kohakuterrarium.session.store.records.snapshot import load_records
+from kohakuterrarium.session.store.records.conversation.snapshot import load_records
 
 _T = TypeVar("_T")
 

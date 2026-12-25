@@ -18,7 +18,7 @@ from kohakuterrarium.studio.persistence.history import (
     history_index_from_store,
     history_page_from_store,
 )
-from kohakuterrarium.studio.persistence.teams import named_by
+from kohakuterrarium.studio.persistence.teams.teams import named_by
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.terrarium.creature.ops import agent_live_job_ids
 from kohakuterrarium.terrarium.service.node.registry import node_op

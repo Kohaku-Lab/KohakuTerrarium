@@ -33,7 +33,7 @@ from kohakuterrarium.utils.file.computer import (
     computer_refusal,
 )
 from kohakuterrarium.utils.file.path import coerce_fs_path, is_link, named_entry
-from kohakuterrarium.utils.file.text_form import CRLF, LF, TextForm, newline_of
+from kohakuterrarium.utils.file.text.form import CRLF, LF, TextForm, newline_of
 
 # The code of an error of this module for that of what the computer refused.
 _REFUSALS = {

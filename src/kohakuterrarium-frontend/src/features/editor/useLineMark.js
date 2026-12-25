@@ -2,7 +2,7 @@
 
 import { shallowRef } from "vue"
 
-import { quoteLines } from "@/features/canvas/pointing/fileReference"
+import { quoteLines } from "@/features/files/reference/fileReference"
 import { ownAction } from "@/features/editor/editorLife"
 
 const SETTLES_MS = 120

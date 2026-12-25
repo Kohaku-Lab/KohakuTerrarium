@@ -16,8 +16,8 @@ from kohakuterrarium.modules.tool.base import (
     resolve_tool_path,
 )
 from kohakuterrarium.utils.deferred import deferred_module
-from kohakuterrarium.utils.file.encoding import encoding_of, shown
 from kohakuterrarium.utils.file.listing import fold_paths, shown_folder, shown_path
+from kohakuterrarium.utils.file.text.encoding import encoding_of, shown
 from kohakuterrarium.utils.file.walk import iter_matching_files
 from kohakuterrarium.utils.logging import get_logger
 

@@ -11,9 +11,9 @@ from kohakuterrarium.api.routes.persistence.resume import (
     remote_transfer as transfer_mod,
 )
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.laboratory.adapters.terrarium.files import TerrariumFilesAdapter
-from kohakuterrarium.laboratory.adapters.terrarium.node import TerrariumNodeAdapter
-from kohakuterrarium.laboratory.adapters.terrarium.session import (
+from kohakuterrarium.machines.answers.terrarium.files import TerrariumFilesAdapter
+from kohakuterrarium.machines.answers.terrarium.node import TerrariumNodeAdapter
+from kohakuterrarium.machines.answers.terrarium.session import (
     TerrariumSessionAdapter,
 )
 from kohakuterrarium.terrarium import Terrarium
@@ -21,7 +21,7 @@ from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.service.node.jobs import jobs_of
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.progress import progress_sink
-from tests.helpers.lab_sockets import laboratory
+from tests.helpers.machines.lab_sockets import laboratory
 from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(60)

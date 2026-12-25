@@ -16,13 +16,13 @@ from kohakuterrarium.errors import (
     TurnTimeoutError,
     WrongLoopError,
 )
-from kohakuterrarium.core.event_inbox import EventEnvelope, TurnOutcome
+from kohakuterrarium.core.incoming.inbox import EventEnvelope, TurnOutcome
 from kohakuterrarium.core.events import (
     EventType,
     TriggerEvent,
     create_user_input_event,
 )
-from kohakuterrarium.core.outage import go_on_event
+from kohakuterrarium.core.recovery.outage import go_on_event
 from kohakuterrarium.core.turn import (
     FollowUpCapture,
     ReplyCapture,
@@ -32,7 +32,7 @@ from kohakuterrarium.core.turn import (
     TurnResult,
 )
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.work_clock import WorkClock, within
+from kohakuterrarium.utils.timing.work_clock import WorkClock, within
 
 logger = get_logger(__name__)
 

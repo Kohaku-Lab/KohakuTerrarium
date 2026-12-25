@@ -18,7 +18,7 @@ const { gems, config, bridge, http } = vi.hoisted(() => ({
   },
 }))
 vi.mock("@/platform/desktop/hostBridge", async (original) => ({ ...(await original()), ...bridge }))
-vi.mock("@/features/gems/api", () => ({ gemsAPI: gems }))
+vi.mock("@/state/gems/api", () => ({ gemsAPI: gems }))
 vi.mock("@/platform/api/api", () => ({
   default: http,
   configAPI: {
@@ -36,14 +36,14 @@ vi.mock("@/platform/api/api", () => ({
 }))
 
 import GemSetup from "@/features/gems/setup/GemSetup.vue"
-import { useAttentionPrefs } from "@/features/attention/store/attentionPrefs"
+import { useAttentionPrefs } from "@/state/attention/attentionPrefs"
 import AppStays from "@/features/gems/stay/AppStays.vue"
-import { useGemsStore } from "@/features/gems/store/gems"
+import { useGemsStore } from "@/state/gems/gems"
 import { fakeGemsAPI, gemRow } from "@/features/gems/testing"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { resetShellSettings } from "@/platform/desktop/useShellSettings"
-import { backToAsker, connecting } from "@/features/setup/state"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { backToAsker, connecting } from "@/state/setup/state"
+import { useTabsStore } from "@/state/tabs/tabs"
 
 let wrapper
 async function open() {

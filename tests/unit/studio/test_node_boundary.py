@@ -33,7 +33,7 @@ EXCEPTIONS = {
     "studio/setup/tutorial/run.py": "the lessons beside the engine of this computer",
     "studio/hooks.py": "Python hooks on creatures of this process",
     "studio/attach/policies.py": "synchronous hints of the facade",
-    "studio/persistence/resume.py": "adopts a saved session; run by the node",
+    "studio/persistence/resume/resume.py": "adopts a saved session; run by the node",
     "studio/persistence/workspace_move.py": "moves a workspace; run by the node",
     "studio/raising/compare.py": "two generations side by side; run by the node",
     "studio/raising/from_session.py": "keeps a team or a creature; run by the node",

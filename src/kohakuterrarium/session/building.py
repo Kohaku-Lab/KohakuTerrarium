@@ -13,7 +13,7 @@ from hashlib import blake2b
 from pathlib import Path
 from uuid import uuid4
 
-from kohakuterrarium.session.store.records.artifacts import (
+from kohakuterrarium.llm.media.stored import (
     artifacts_dir_for,
     artifacts_folder,
 )

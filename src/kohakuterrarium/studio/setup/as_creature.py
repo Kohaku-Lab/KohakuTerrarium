@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from kohakuterrarium.errors import NotFoundError
-from kohakuterrarium.llm.discovery import ModelDiscoveryError, discover_models
+from kohakuterrarium.llm.discovery.discovery import ModelDiscoveryError, discover_models
 from kohakuterrarium.llm.profiles import login_consent
 from kohakuterrarium.llm.profiles.resolve import (
     list_all,

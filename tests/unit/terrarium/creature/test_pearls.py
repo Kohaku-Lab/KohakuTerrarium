@@ -12,7 +12,7 @@ from kohakuterrarium.errors import ConflictError, InvalidRequestError, NotFoundE
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.session.pearls.record import new_version, publish_version
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.studio.persistence.artifact_use import session_files_in
+from kohakuterrarium.studio.persistence.artifacts.use import session_files_in
 from kohakuterrarium.terrarium.creature.pearls import (
     creature_pearls,
     delete_pearl,
@@ -24,7 +24,7 @@ from kohakuterrarium.terrarium.creature.pearls import (
     save_pearl,
 )
 from kohakuterrarium.testing.output import OutputRecorder
-from tests.helpers.pearl_agents import RecordedAgent
+from tests.helpers.creatures.pearl_agents import RecordedAgent
 
 FIRST = "<h1>一</h1>"
 

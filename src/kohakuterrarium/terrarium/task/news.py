@@ -8,11 +8,11 @@ still run, ``outage``, ``returns``, ``question`` (in English, with its ``payload
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.core.conversation.file_note import FILE_NOTE
 from kohakuterrarium.modules.output.base import BaseOutputModule
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.widgets.legacy import legacy_fallback
 from kohakuterrarium.modules.tool.base import has_interactive_responder
-from kohakuterrarium.session.file_note import FILE_NOTE
 
 if TYPE_CHECKING:
     from kohakuterrarium.core.agent import Agent

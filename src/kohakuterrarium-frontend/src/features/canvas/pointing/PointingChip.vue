@@ -7,7 +7,7 @@
 <script setup>
 import { computed } from "vue"
 
-import { pointedFile } from "@/features/canvas/pointing/fileReference"
+import { pointedFile } from "@/features/files/reference/fileReference"
 import { usePointedPlace } from "@/features/canvas/pointing/usePointedPlace"
 import { useI18n } from "@/platform/i18n/i18n"
 

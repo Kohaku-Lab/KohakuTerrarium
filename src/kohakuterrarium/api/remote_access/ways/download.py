@@ -6,11 +6,11 @@ from collections.abc import Callable
 from contextlib import suppress
 from typing import Any
 
-from kohakuterrarium.serving.tunnel.cloudflared.program import (
+from kohakuterrarium.hosting.tunnel.cloudflared.program import (
     CloudflaredProgram,
     ProgramError,
 )
-from kohakuterrarium.serving.tunnel.cloudflared.release import RELEASE, SOURCE
+from kohakuterrarium.hosting.tunnel.cloudflared.release import RELEASE, SOURCE
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)

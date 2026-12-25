@@ -15,8 +15,8 @@ appropriate prefix.
 | `persistence/`     | Saved `.kohakutr` sessions: list / delete, `lists/` (what the lists of conversations show), `resume/` (single, cluster, remote, coordinator, request / response, compensation), fork, history, viewer, artifacts, search index, `projects` (`/api/projects`) |
 | `attach/`          | Workspace files + attach policy hints                                                   |
 | `app_*.py` | This KT as a program: updates, start at login, files to open, where keys are kept, the `kt` command |
-| `gems.py`, `gem_chat.py`, `symbionts.py` | Gems and their chat apps; agents outside KT that manage it |
-| `looks.py`, `stickers.py` | Looks an account has made; sticker packs |
+| `gems/gems.py`, `gems/chat.py`, `symbionts.py` | Gems and their chat apps; agents outside KT that manage it |
+| `gems/looks.py`, `stickers.py` | Looks an account has made; sticker packs |
 | `jobs.py` | Long work by its number: how far, what came out, stop |
 | `own_node.py` | The process that runs the caller's creatures |
 | `health.py`        | Liveness + readiness endpoints                                                          |
@@ -24,7 +24,7 @@ appropriate prefix.
 | `setup.py`         | Connecting a model and starting (`studio/setup`), with who may do it                     |
 | `programs.py`      | Claude Code, Codex and Antigravity as creatures: their state, and what one needs         |
 | `runtime_graph.py` | Runtime graph snapshot for the graph editor                                             |
-| `nodes.py`, `lab_clients.py`, `lab_status.py` | Lab cluster: node discovery, per-client management, status snapshot; whether other machines may join is `api/machines/` |
+| `machines/nodes.py`, `machines/clients.py`, `machines/status.py` | Lab cluster: node discovery, per-client management, status snapshot; whether other machines may join is `api/machines/` |
 | `unknown.py`       | Answers `/api` and `/ws` paths of no route with 404 and `X-KT-Unknown-Route: <version>`, so that a page of another version knows what is missing |
 
 ## Dependency direction

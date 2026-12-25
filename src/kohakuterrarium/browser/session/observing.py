@@ -10,11 +10,10 @@ from collections.abc import Awaitable, Callable
 from dataclasses import replace
 from typing import Any
 
-from kohakuterrarium.browser import results as fmt
-from kohakuterrarium.browser import snapshot as snap
 from kohakuterrarium.browser.actions.stand import View
 from kohakuterrarium.browser.dialogs import DialogManager
 from kohakuterrarium.browser.downloads import Downloads
+from kohakuterrarium.browser.driver.protocol import FRAME_DOCUMENT_ID_JS
 from kohakuterrarium.browser.errors import (
     ActionFailedError,
     BrowserTimeoutError,
@@ -26,7 +25,12 @@ from kohakuterrarium.browser.errors import (
     PageNavigatingError,
     RefGoneError,
 )
-from kohakuterrarium.browser.observe import (
+from kohakuterrarium.browser.network.policy import NetworkPolicy
+from kohakuterrarium.browser.network.proxy import EgressRecord
+from kohakuterrarium.browser.options import BrowserOptions
+from kohakuterrarium.browser.page import results as fmt
+from kohakuterrarium.browser.page import snapshot as snap
+from kohakuterrarium.browser.page.observe import (
     Observation,
     format_blocked_records,
     observe,
@@ -34,11 +38,7 @@ from kohakuterrarium.browser.observe import (
     read_document,
     read_fresh,
 )
-from kohakuterrarium.browser.options import BrowserOptions
-from kohakuterrarium.browser.policy import NetworkPolicy
-from kohakuterrarium.browser.protocol import FRAME_DOCUMENT_ID_JS
-from kohakuterrarium.browser.proxy import EgressRecord
-from kohakuterrarium.browser.refs import RefBook
+from kohakuterrarium.browser.page.refs import RefBook
 from kohakuterrarium.browser.secrets import SecretStore
 from kohakuterrarium.browser.session.types import (
     DETAIL_MAX_CHARS,

@@ -21,9 +21,9 @@ from kohakuterrarium.studio.attach.held_inputs import (
     confirmed_as,
     input_message,
 )
-from kohakuterrarium.studio.persistence.kept_copy import record_key
+from kohakuterrarium.studio.persistence.artifacts.kept_copy import record_key
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
-from kohakuterrarium.terrarium.multi_node.absent import absent_rows, known_row
+from kohakuterrarium.terrarium.multi_node.away.absent import absent_rows, known_row
 from kohakuterrarium.terrarium.multi_node.clocks import clock_ahead, times_here
 from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.utils.logging import get_logger

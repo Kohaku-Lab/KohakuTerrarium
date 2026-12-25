@@ -76,7 +76,7 @@ import { extractReasoning, mergeReasoningSegments } from "@/features/chat/messag
 import { dateText } from "@/platform/time/dateText"
 import { useI18n } from "@/platform/i18n/i18n"
 
-import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
+import MarkdownRenderer from "@/features/markdown/MarkdownRenderer.vue"
 import { pageOrigin } from "@/platform/hosts/pageOrigin"
 import AssistantText from "@/features/chat/message/row/AssistantText.vue"
 import ConversationMessage from "@/features/chat/message/row/ConversationMessage.js"

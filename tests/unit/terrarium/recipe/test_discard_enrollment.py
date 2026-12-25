@@ -25,7 +25,7 @@ from kohakuterrarium.terrarium.recipe.discard import (
     _discard_session_family,
     discard_recipe_graph_shielded,
 )
-from tests.unit.laboratory.file_mutation_enrollment_helpers import (
+from tests.unit.machines.files.file_mutation_enrollment_helpers import (
     assert_idle,
     wait_pending,
 )

@@ -18,7 +18,7 @@ from kohakuterrarium.computer.errors import (
     ScreenError,
     ScreenLostError,
 )
-from kohakuterrarium.utils.local_port import open_local
+from kohakuterrarium.utils.network.local_port import open_local
 
 # The ports an emulator may have, beyond those where others look for one.
 PORTS = range(5586, 5682, 2)

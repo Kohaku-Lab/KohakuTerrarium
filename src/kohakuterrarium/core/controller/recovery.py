@@ -4,9 +4,9 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any, AsyncIterator
 
-from kohakuterrarium.core.agent.turn.budget_recovery import picture_note, tell_note
 from kohakuterrarium.core.controller.drafts import CallReports
-from kohakuterrarium.core.silence import Request
+from kohakuterrarium.core.recovery.budget import picture_note, tell_note
+from kohakuterrarium.core.recovery.silence import Request
 from kohakuterrarium.llm.base import LLMProvider
 from kohakuterrarium.llm.media.reference import session_media_scope
 from kohakuterrarium.llm.recovery.recordings import RecordingRefused

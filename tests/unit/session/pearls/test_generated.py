@@ -12,7 +12,7 @@ from kohakuterrarium.session.pearls.generated import (
     short_title,
 )
 from kohakuterrarium.session.pearls.read import list_pearls
-from tests.helpers.pearl_agents import RecordedAgent
+from tests.helpers.creatures.pearl_agents import RecordedAgent
 
 HOUSE, CART, STRANGE = (hashlib.sha256(b).hexdigest() for b in (b"h", b"c", b"?"))
 

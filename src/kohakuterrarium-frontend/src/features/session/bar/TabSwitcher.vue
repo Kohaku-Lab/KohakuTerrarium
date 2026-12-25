@@ -9,7 +9,7 @@
 <script setup>
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { SESSION_TABS } from "@/features/session/model/sessionModel"
-import { useV2T } from "@/features/session/model/v2Strings"
+import { useV2T } from "@/platform/i18n/sessionTexts"
 
 /** The session tabs as browser-style tabs fused into the page; without `labels` only the chosen one says its name. */
 const props = defineProps({ labels: { type: Boolean, default: true } })

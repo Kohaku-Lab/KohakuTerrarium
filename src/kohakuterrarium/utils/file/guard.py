@@ -20,9 +20,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
-from kohakuterrarium.utils.file.encoding import utf16_of
 from kohakuterrarium.utils.file.path import real_path
 from kohakuterrarium.utils.file.scope import Access, Refusal
+from kohakuterrarium.utils.file.text.encoding import utf16_of
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)

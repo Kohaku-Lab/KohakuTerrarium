@@ -12,40 +12,38 @@ tags:
 這個套件有嚴格的單向匯入規範。此規範由慣例維持，並由
 `scripts/dep_graph.py` 驗證。執行期相依循環目前是零；請繼續維持。
 
-## 一段話說完規則
+## 規則
 
-`utils/` 是葉節點。所有東西都可以匯入它；它本身不會從框架匯入任何內容。`modules/` 只放協定。`core/` 是 Creature runtime：它會匯入 `modules/` 和 `utils/`，但**絕不**匯入 `builtins/`、`terrarium/`、`studio/`、`bootstrap/`、`api/` 或 `cli/`。`bootstrap/` 與 `builtins/` 在 `core/` + `modules/` 之上組裝具體元件。`terrarium/` 托管圖中的生物並匯入 `core/` + `bootstrap/`。`studio/` 位於 `terrarium/` 之上，負責管理政策。`cli/` 與 `api/` 是 `studio/` / `terrarium/` 加啟動 glue 的頂層 adapter。
+每個套件都屬於一層。它可以匯入自己這一層與下面各層，絕不匯入上面的層。順序是資料，寫在 `scripts/dep_graph_layers.json`；`scripts/dep_graph.py --fail` 與 CI 會依它檢查每一個匯入，函式內的匯入與用 `deferred` 寫的匯入也包括在內。
 
 ## 分層
 
-從葉節點（底部）到使用者/API 層（頂部）：
+由上到下：
 
-```text
-  cli/, api/                    <- 使用者/API adapter
-  studio/                       <- 管理 facade 與政策
-  serving/                      <- 啟動 helper
-  terrarium/                    <- Creature graph runtime engine
-  bootstrap/, builtins/         <- 組裝 + 實作
-  core/                         <- Creature runtime
-  modules/                      <- 協定（以及一些基底類別）
-  parsing/, prompt/, llm/, …    <- 支援套件
-  testing/                      <- 依賴整個堆疊，只供測試使用
-  utils/                        <- 葉節點
-```
+| 層 | 套件 | 是什麼 |
+|---|---|---|
+| top | `__main__`, `__briefcase__`, `doors` | 進入點。 |
+| cli | `cli` | 指令 kt。 |
+| programs | `serving` | 實際執行的伺服器與視窗。 |
+| faces | `terminal`, `api` | 人或瀏覽器看到的部分。 |
+| machines | `machines`, `mcp_server` | 在另一台機器上、以及為外部程式回答的部分。 |
+| studio | `studio`, `package_check`, `compose`, `validate`, `testing` | 管理整個 KT，以及 engine 之上的 Python 介面。 |
+| terrarium | `terrarium` | graph 中的生物。 |
+| hosting | `hosting`, `packaging` | 作為 KT 住處的這台電腦：程序、安裝、通道。 |
+| assembly | `bootstrap`, `external`, `core/agent`, `session/resume`, `plugins_context` | 由各部分組成的生物。 |
+| builtins | `builtins`, `stickers`, `mcp` | 隨 KT 附帶的工具、子代理、外掛與指令。 |
+| runtime | `modules`, `prompt`, `skills`, `commands`, `core`, `session` | 生物運行所依賴的部分；這些套件可以互相匯入。 |
+| wire | `laboratory` | 機器之間的連線。 |
+| llm | `llm` | 模型與它們的提供者。 |
+| pieces | `looks`, `skill_docs`, `parsing`, `screen`, `builtin_skills`, `packages`, `browser`, `computer` | 各是一種能力，可單獨使用。 |
+| utils | `utils` | 沒有自己主題的工具。 |
+| ground | `errors`, `link`, `launcher` | 獨立；其他程式與安裝器不需要其餘部分就能使用。 |
 
-各層細節：
+較長的路徑優先於較短的：`core/agent` 是組裝好的 agent，在 `builtins` 之上，`core` 的其餘部分則在下面。`session/resume` 也一樣。
 
-- **`utils/`**：記錄、非同步輔助工具、檔案防護。不得從框架匯入任何內容。在這裡加入框架匯入幾乎一定是錯的。
-- **`modules/`**：協定與基底類別定義。像是 `BaseTool`、`BaseOutputModule`、`BaseTrigger` 等。不含實作，因此上層任何模組都能依賴它們。
-- **`core/`**：`Agent`、`Controller`、`Executor`、`Conversation`、`Environment`、`Session`、頻道、事件、registry。也就是 Creature runtime。`core/` 絕不能匯入 `terrarium/`、`studio/`、`builtins/`、`bootstrap/`、`serving/`、`cli/` 或 `api/`。這麼做會重新引入循環。
-- **`bootstrap/`**：從設定建立 `core/` 元件的工廠函式（LLM、工具、IO、子代理、觸發器）。會匯入 `core/` 與 `builtins/`。
-- **`builtins/`**：具體工具、子代理、輸入、輸出、TUI、使用者指令。內部 catalog（`tool_catalog`、`subagent_catalog`）是具有延遲載入器的葉模組。
-- **`terrarium/`**：生物 graph runtime。匯入 `core/`、`bootstrap/`、`builtins/`。但它們都不會反向匯入 `terrarium/`。
-- **`studio/`**：catalog、identity、active sessions、saved-session persistence、attach policy 與 editor 的管理 facade。依賴 `terrarium/` 以及更低層。
-- **`serving/`**：Web/desktop 的啟動 helper。管理用的程式碼放在 `studio/`。
-- **`cli/`、`api/`**：最上層。一個是 argparse 進入點，另一個是 FastAPI 應用。它們把管理工作交給 `studio/`，把執行期機制交給 `terrarium/`。
+`browser`、`computer`、`screen`、`launcher`、`link` 與 `errors` 各自獨立：檔案中的 `only` 列出它們可以匯入的全部套件，型別註記用的匯入也算在內。
 
-請參閱 [`src/kohakuterrarium/README.md`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/src/kohakuterrarium/README.md)，其中的 ASCII 相依流程圖是唯一可信來源。
+一個資料夾最多 20 個模組。超過的要在 `large_folders` 寫明數量與理由，且不得再增加。
 
 ## 為什麼要有這些規則
 
@@ -121,21 +119,19 @@ None found. The runtime import graph is acyclic.
 
 ## 加入新的套件
 
-先選對層級：
+在 `scripts/dep_graph_layers.json` 給它一個位置：在它匯入的一切之上的最低一層。沒有位置的套件會被檢查指出來。
 
-- **它有執行期行為，還是只有基底類別 / 協定？** 協定放 `modules/`；執行期行為放 `core/` 或專屬的子套件。
-- **它需要 `core.Agent` 嗎？** 需要的話，它在 `core/` 之上，不在裡面。
-- **它是內建（隨 KT 發布）還是擴充？** 內建放在 `builtins/`；擴充是獨立的套件，經由套件 manifest 接入。
+- **是執行期行為，還是只有基底類別與協定？** 協定放 `modules/`；執行期行為放 `core/` 或自己的套件。
+- **它是關於 graph、管理 KT、這台電腦，還是畫面？** 那它屬於 `terrarium/`、`studio/`、`hosting/` 或 `terminal/`，而不是放在第一個用到它的工具或指令旁邊。
+- **內建還是擴充？** 內建放在 `builtins/`；擴充是獨立的套件，經由套件 manifest 接入。
 
-再遵守該層的匯入規則：
+檢查拒絕一個匯入時：
 
-- `utils/` 不匯入框架的任何東西。
-- `modules/` 只匯入 `utils/` 與 core 的型別。
-- `core/` 匯入 `modules/`、`utils/`、`llm/`、`parsing/`、`prompt/`，絕不匯入 `terrarium/`、`serving/`、`builtins/`、`bootstrap/`。
-- `bootstrap/` 與 `builtins/` 匯入 `core/` + `modules/`。
-- 其他的都在這之上。
+- 這個模組其實是關於上層套件的：搬到那裡。
+- 它需要的只是一個型別或名稱：把那個往下搬。
+- 它只是要回呼：由上層套件把函式傳進來。
 
-新的邊覺得彆扭時，多半真的有問題。請加一個葉節點 helper 模組（像 `tool_catalog`）來打斷循環，而不是用函式內匯入掩蓋。函式內匯入是最後手段，不是第一選擇（見 CLAUDE.md 的 Import Rules）。
+寫成函式內匯入沒有用，它一樣會被檢查。例外寫進同一個檔案的 `exceptions` 並附上理由；沒有匯入再用到它時就必須刪除。
 
 ## 延伸閱讀
 

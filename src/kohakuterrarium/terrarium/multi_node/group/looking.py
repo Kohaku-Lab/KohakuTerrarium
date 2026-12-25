@@ -7,7 +7,7 @@ and this does when none is open.
 import asyncio
 from typing import TYPE_CHECKING
 
-from kohakuterrarium.terrarium.multi_node.left_behind import is_due
+from kohakuterrarium.terrarium.multi_node.away.left_behind import is_due
 from kohakuterrarium.terrarium.multi_node.record import is_being_resumed, record_of
 from kohakuterrarium.utils.logging import get_logger
 

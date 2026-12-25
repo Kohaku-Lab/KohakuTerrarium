@@ -18,9 +18,13 @@ from kohakuterrarium.errors import ComputerRefusedError
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.file.computer import opening_database
 from kohakuterrarium.utils.file.private import ensure_private_file, restrict_to_owner
-from kohakuterrarium.utils.file.room import StillConnection, connect_still, is_full
 from kohakuterrarium.utils.file.share import journal_mode
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.platform.disk_room import (
+    StillConnection,
+    connect_still,
+    is_full,
+)
 
 logger = get_logger(__name__)
 

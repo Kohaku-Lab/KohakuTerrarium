@@ -24,7 +24,7 @@ import { aboutDownload, megabytes } from "@/features/settings/remote/program"
 import SharedAddress from "@/features/settings/remote/SharedAddress.vue"
 import WaySetup from "@/features/settings/remote/WaySetup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
-import { useRemoteAccessStore } from "@/features/settings/remote/remoteAccess"
+import { useRemoteAccessStore } from "@/state/remote/remoteAccess"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** One way other devices can reach this computer: its program, its switch, what became of it. */

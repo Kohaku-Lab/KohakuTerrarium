@@ -8,9 +8,9 @@
 <script setup>
 import { computed } from "vue"
 
-import { liveOf, originNode } from "@/features/history/list/historyRows"
+import { liveOf, originNode } from "@/state/sessions/saved/historyRows"
 import { useResumeSession } from "@/features/history/list/useResumeSession"
-import { useConversationsStore } from "@/features/shell/store/conversations"
+import { useConversationsStore } from "@/state/sessions/conversations"
 import { resumeLabel, resumeNote } from "@/platform/api/resumeProgress"
 import { useI18n } from "@/platform/i18n/i18n"
 

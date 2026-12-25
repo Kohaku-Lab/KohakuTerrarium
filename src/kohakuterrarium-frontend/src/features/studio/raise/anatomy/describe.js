@@ -7,7 +7,7 @@
  */
 
 import { groupName, inARow, moduleEntries } from "@/features/settings/modules/moduleEntries"
-import { habitText } from "@/features/studio/creature/habits"
+import { habitText } from "@/features/studio/common/habits"
 import { listText } from "@/platform/i18n/listText"
 
 import { daysText } from "@/platform/time/dayNames"

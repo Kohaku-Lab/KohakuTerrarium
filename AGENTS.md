@@ -503,7 +503,7 @@ async with Terrarium(
 - **`/goal` is not a framework feature.** It is an optional **built-in**
   composition (disabled by default): a `goal` Drive registration
   (`kohakuterrarium.terrarium.drive.goal`, enabled in Drive settings)
-  *and* a `GoalPlugin` (`kohakuterrarium.builtins.plugins.goal`, enabled
+  *and* a `GoalPlugin` (`kohakuterrarium.terrarium.drive.goal_plugin`, enabled
   in the plugin panel / a creature `plugins:` entry) — two independent
   toggles. Budgets pause a goal, never complete it; `user_confirm`
   completion is user-authoritative.

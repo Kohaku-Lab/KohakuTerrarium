@@ -8,7 +8,7 @@ vi.mock("@/platform/device/useDensity", async () => {
   const { ref } = await import("vue")
   return { useDensity: () => ({ isCompact: ref(false), isExpansive: ref(false) }) }
 })
-vi.mock("@/features/session/live/useLogStream", async () => {
+vi.mock("@/platform/ws/useLogStream", async () => {
   const { ref } = await import("vue")
   return {
     useLogStream: () => ({

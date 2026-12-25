@@ -24,7 +24,7 @@ from kohakuterrarium.computer.places.protocol import (
 )
 from kohakuterrarium.computer.shared import reader_package
 from kohakuterrarium.errors import InvalidRequestError
-from tests.helpers.fake_reader import serve_wheels
+from tests.helpers.computer.fake_reader import serve_wheels
 
 
 class FakeSwitches:
