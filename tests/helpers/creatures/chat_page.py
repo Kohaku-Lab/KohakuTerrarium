@@ -10,16 +10,18 @@ from kohakuterrarium.studio.attach.io import attach_io
 class ChatPage:
     """A browser page that is connected to a creature's chat."""
 
-    def __init__(self, service, info) -> None:
+    def __init__(self, service, info, groups=False) -> None:
         self.frames: list[dict] = []
+        self.messages = 0
         self.closed_with = None
         self._typed: asyncio.Queue = asyncio.Queue()
         self._serving = asyncio.create_task(
-            attach_io(self, service, info.graph_id, info.creature_id)
+            attach_io(self, service, info.graph_id, info.creature_id, groups=groups)
         )
 
     async def send_json(self, frame) -> None:
-        self.frames.append(frame)
+        self.messages += 1
+        self.frames += frame["frames"] if frame["type"] == "frames" else [frame]
 
     async def receive_json(self) -> dict:
         frame = await self._typed.get()

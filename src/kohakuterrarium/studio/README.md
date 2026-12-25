@@ -73,7 +73,7 @@ studio/
     ├── sessions/              start, stopping, reading, ... ; changing/ = members, folder, wiring, configs
     ├── audit.py               what a node leaves open, from `audit/` (one function per finding)
     ├── files/                 actions (files.*: list, read, change, send), access, conversation
-    └── attach/                chat, terminal, file_watch, input_ops, event_stream, pty/
+    └── attach/                chat, terminal, file_watch, input_ops, event_stream, gathered_text, pty/
 ```
 
 ## Node operations

@@ -7,6 +7,7 @@ from typing import Any
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory._internal.protocol import HOST_NODE_ID
 from kohakuterrarium.laboratory.protocols import LabLink, LabNode
+from kohakuterrarium.terrarium.creature.ops import works_now
 from kohakuterrarium.terrarium.creature.status_read import status_read
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.events import EngineEvent
@@ -23,10 +24,11 @@ logger = get_logger(__name__)
 
 NAMESPACE = "terrarium.directory"
 
-# How soon after a change nobody asked for the host hears of it, and how often the
-# numbers that change by themselves are read again.
+# How soon after a change nobody asked for the host hears of it, and how often what no
+# event tells is read again: while a creature works, and while all of them rest.
 SETTLE_SECONDS = 0.05
 LOOK_SECONDS = 1.0
+REST_SECONDS = 5.0
 
 # From an engine and a graph id, what Studio shows of the session: plain data.
 Describe = Callable[[Terrarium, str], dict[str, Any]]
@@ -80,8 +82,10 @@ class DirectoryReporter:
         hearing = asyncio.create_task(_hear(self._engine.subscribe(), changed))
         try:
             while True:
+                works = any(map(works_now, self._engine.list_creatures()))
+                pause = LOOK_SECONDS if works else REST_SECONDS
                 try:
-                    await asyncio.wait_for(changed.wait(), LOOK_SECONDS)
+                    await asyncio.wait_for(changed.wait(), pause)
                     await asyncio.sleep(SETTLE_SECONDS)
                 except asyncio.TimeoutError:
                     pass
