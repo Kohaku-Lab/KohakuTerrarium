@@ -203,9 +203,12 @@ TOO_SMALL = """(part) => {
   for (const one of document.querySelectorAll(`${part} :is(button, [role=button], [role=tab], [role=menuitem])`)) {
     // The whole row opens a project, not only its name.
     if (one.closest(".vue-flow, [data-test=project-name]") || !one.checkVisibility({ visibilityProperty: true })) continue
-    const box = one.getBoundingClientRect()
+    // A button that lies over a row lets the pointer through to it.
+    const target = one.matches(".kt-row-button") ? one.parentElement : one
+    target.scrollIntoView({ block: "center", behavior: "instant" })
+    const box = target.getBoundingClientRect()
     const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
-    const hits = (dx, dy) => one.contains(document.elementFromPoint(x + dx, y + dy))
+    const hits = (dx, dy) => target.contains(document.elementFromPoint(x + dx, y + dy))
     if (!hits(0, 0) || x < 21 || x > wide - 21 || y > innerHeight - 21) continue
     if (![[-21, 0], [21, 0], [0, -21], [0, 21]].every((way) => hits(...way)))
       small.push(one.dataset.test || one.title || one.innerText || one.className)
@@ -261,6 +264,10 @@ def test_the_desktop_layout_is_made_for_a_finger_too(tmp_path, browser):
         page = context.new_page()
         page.set_default_timeout(SHOWN)
 
+        page.goto(server.url)
+        # The bar that lies over the edge for a moment after scrolling takes no finger.
+        page.add_style_tag(content="* { scrollbar-width: none }")
+
         def look(name: str, *parts: str) -> None:
             page.wait_for_function(SETTLED)
             for part in parts:
@@ -268,7 +275,6 @@ def test_the_desktop_layout_is_made_for_a_finger_too(tmp_path, browser):
                 if found := page.evaluate(TOO_SMALL, part):
                     small[f"{name}, {part}"] = found
 
-        page.goto(server.url)
         page.locator("[data-test=rail-nav-lab]").tap()
         page.locator("[data-test=lab-tile-open]").wait_for()
         page.locator("[data-test=project-name]").tap()
@@ -282,7 +288,7 @@ def test_the_desktop_layout_is_made_for_a_finger_too(tmp_path, browser):
         page.keyboard.press("Escape")
 
         page.locator("[data-test=lab-tile-open]").tap()
-        call = page.locator("[data-calls] [role=button]").first
+        call = page.locator("[data-calls]").first
         call.wait_for()
         look("conversation", "[data-calls]", "[data-tab-strip]", HEADER)
 
