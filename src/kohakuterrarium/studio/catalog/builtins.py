@@ -20,7 +20,7 @@ from kohakuterrarium.builtins.subagent_catalog import (
 )
 from kohakuterrarium.builtins.tool_catalog import get_builtin_tool, list_builtin_tools
 from kohakuterrarium.modules.trigger.universal import list_universal_trigger_classes
-from kohakuterrarium.packages.walk import get_package_modules, list_packages
+from kohakuterrarium.packages.walk import get_package_modules, is_gone, list_packages
 from kohakuterrarium.studio.editors.codegen.module_class import class_description
 
 _EXTENSION_MODULE_TYPES = (
@@ -175,9 +175,17 @@ def list_extension_packages() -> list[dict]:
     """Return installed package manifests for presentation by CLI adapters.
 
     Keeping package traversal here prevents each consumer from implementing
-    subtly different discovery rules.
+    subtly different discovery rules. Modules that are gone are left out.
     """
-    return list_packages()
+    return [
+        package
+        | {
+            kind: [entry for entry in package[kind] if not is_gone(entry)]
+            for kind in _EXTENSION_MODULE_TYPES
+            if isinstance(package.get(kind), list)
+        }
+        for package in list_packages()
+    ]
 
 
 def get_extension_modules(pkg_name: str, module_type: str) -> list:

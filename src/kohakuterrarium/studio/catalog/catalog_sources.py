@@ -9,7 +9,7 @@ from typing import Any
 
 import yaml
 
-from kohakuterrarium.packages.walk import list_packages
+from kohakuterrarium.packages.walk import is_gone, list_packages
 from kohakuterrarium.utils.language import other_languages
 
 # Inputs and outputs share the manifest's ``io`` slot and are separated by
@@ -100,7 +100,7 @@ def package_entries(kind: str) -> list[dict]:
         items = pkg.get(key) or []
         pkg_name = pkg.get("name", "?")
         for item in items:
-            if not isinstance(item, dict) or item.get("replaced_by"):
+            if not isinstance(item, dict) or is_gone(item):
                 continue
             if kind in ("inputs", "outputs"):
                 want = "input" if kind == "inputs" else "output"
