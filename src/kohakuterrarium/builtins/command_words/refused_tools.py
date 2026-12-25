@@ -232,7 +232,7 @@ _WORDS = {
         "Unter der Adresse von {service} antwortet kein MCP-Server",
     ),
     TITLES["repository"]: (
-        "{service} 沒有這個儲存庫，或它是私人的",
+        "{service} 沒有這個 repository，或它是私人的",
         "{service} 没有这个仓库，或它是私有的",
         "{service} にそのリポジトリはないか、非公開です",
         "{service}에 그런 저장소가 없거나 비공개입니다",
@@ -337,7 +337,7 @@ _WORDS = {
         "Prüfe, ob er läuft, und seine Adresse in den MCP-Einstellungen.",
     ),
     _MCP_SIGN_IN: (
-        "到 MCP 設定填入有效的權杖。",
+        "到 MCP 設定填入有效的 token。",
         "到 MCP 设置填入有效的令牌。",
         "MCP の設定で有効なトークンを入れてください。",
         "MCP 설정에 올바른 토큰을 넣으세요.",

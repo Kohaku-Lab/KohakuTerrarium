@@ -58,7 +58,7 @@ WORDS = {
         "{name} wird von einem anderen Programm ausgeführt, das das Gespräch selbst aufbewahrt: Es geht nicht.",
     ),
     "The KohakuTerrarium of its machine is older and does not know how: update it there.": (
-        "它那台機器的 KohakuTerrarium 版本較舊，還不會分化：請在那邊更新。",
+        "它那台電腦的 KohakuTerrarium 版本較舊，還不會分化：請在那邊更新。",
         "它那台机器的 KohakuTerrarium 版本较旧，还不会分化：请在那边更新。",
         "そのマシンの KohakuTerrarium は古く、まだできません。そちらで更新してください。",
         "그 컴퓨터의 KohakuTerrarium이 오래되어 아직 할 수 없습니다. 그쪽에서 업데이트하세요.",
@@ -142,7 +142,7 @@ WORDS = {
         "was nicht committet ist, kommt mit; seine Arbeit kommt durch einen Merge zurück",
     ),
     "it hears the channels {name} hears; the output wires stay with {name}": (
-        "它收聽 {name} 收聽的頻道；輸出接線留在 {name} 那邊",
+        "它收聽 {name} 收聽的頻道；output wiring 留在 {name} 那邊",
         "它收听 {name} 收听的频道；输出接线留在 {name} 那边",
         "{name} が聞くチャンネルを聞きます。出力の配線は {name} に残ります",
         "{name}이(가) 듣는 채널을 듣습니다. 출력 연결은 {name}에 남습니다",

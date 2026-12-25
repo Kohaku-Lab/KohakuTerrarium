@@ -30,7 +30,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "`{place}` braucht den Namen eines Modells",
     ),
     "'{name}' is privileged and has no limit": (
-        "「{name}」是特權節點，沒有數量限制",
+        "「{name}」是特權生物，沒有數量限制",
         "“{name}”是特权节点，没有数量限制",
         "「{name}」は特権ノードなので、数の上限はありません",
         "'{name}'은(는) 특권 노드라서 개수 제한이 없습니다",

@@ -10,7 +10,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "diesem Server",
     ),
     "this machine": (
-        "這台機器",
+        "這台電腦",
         "这台机器",
         "このマシン",
         "이 컴퓨터",
@@ -265,7 +265,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Eingabe oder Ausgabe",
     ),
     "command": ("指令", "命令", "コマンド", "명령", "Befehl"),
-    "skill": ("技能", "技能", "スキル", "스킬", "Skill"),
+    "skill": ("skill", "技能", "スキル", "스킬", "Skill"),
     "slash command": (
         "斜線指令",
         "斜杠命令",
@@ -282,14 +282,14 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "plugin": ("外掛", "插件", "プラグイン", "플러그인", "Plugin"),
     "custom sub-agent": (
-        "自訂子代理",
+        "自訂 sub-agent",
         "自定义子代理",
         "カスタムサブエージェント",
         "사용자 하위 에이전트",
         "eigener Sub-Agent",
     ),
     "sub-agent": (
-        "子代理",
+        "sub-agent",
         "子代理",
         "サブエージェント",
         "하위 에이전트",

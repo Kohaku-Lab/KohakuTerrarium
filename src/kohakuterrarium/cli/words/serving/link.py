@@ -9,14 +9,14 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Claude Code, Codex, agy … verbinden: Was soll es tun?",
     ),
     "Work in this team: KT starts it as a creature": (
-        "在這個團隊裡工作：由 KT 啟動，當一隻生物",
+        "在這個團隊工作：由 KT 啟動，當一隻生物",
         "在这个团队里工作：由 KT 启动，当一只生物",
         "このチームで働く：KT がクリーチャーとして起動する",
         "이 팀에서 일하기: KT가 크리처로 시작",
         "In diesem Team arbeiten: KT startet es als Kreatur",
     ),
     "Come into this session from its own window": (
-        "從它自己的視窗進這個工作階段",
+        "從它自己的視窗進這段對話",
         "从它自己的窗口进这个会话",
         "自分のウィンドウからこのセッションに入る",
         "자기 창에서 이 세션으로 들어오기",
@@ -44,14 +44,14 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Sein Modell (Enter: {model})",
     ),
     "{name} works in the session now ({model}).": (
-        "{name} 現在在這個工作階段裡工作（{model}）。",
+        "{name} 現在在這段對話裡工作（{model}）。",
         "{name} 现在在这个会话里工作（{model}）。",
         "{name} がセッションで働き始めました（{model}）。",
         "{name}이(가) 이제 세션에서 일합니다({model}).",
         "{name} arbeitet jetzt in der Sitzung ({model}).",
     ),
     "No session was open: {name} works in a new one ({model}). Open it: {command}": (
-        "沒有開著的工作階段：{name} 在新的裡面工作（{model}）。打開：{command}",
+        "沒有開著的對話：開了一段新的給 {name} 工作（{model}）。打開：{command}",
         "没有打开的会话：{name} 在新的里面工作（{model}）。打开：{command}",
         "開いているセッションがなかったので、{name} は新しいセッションで働きます（{model}）。開く：{command}",
         "열린 세션이 없어 {name}이(가) 새 세션에서 일합니다({model}). 열기: {command}",
@@ -79,14 +79,14 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Dieser Server verlangt eine Anmeldung. Lade über seine Webseite ein.",
     ),
     "No session is open.": (
-        "沒有開著的工作階段。",
+        "沒有開著的對話。",
         "没有打开的会话。",
         "開いているセッションがありません。",
         "열린 세션이 없습니다.",
         "Es ist keine Sitzung offen.",
     ),
     "Say which session with --session:": (
-        "用 --session 指定工作階段：",
+        "用 --session 指定哪段對話：",
         "用 --session 指定会话：",
         "--session でセッションを指定してください：",
         "--session으로 세션을 지정하세요:",
@@ -107,7 +107,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "({kind}, gilt einmal, 10 Minuten lang):",
     ),
     "For an agent on another machine: --at http://ADDRESS:PORT": (
-        "agent 在另一台機器上時：--at http://位址:連接埠",
+        "agent 在另一台電腦上時：--at http://位址:連接埠",
         "Agent 在另一台机器上时：--at http://地址:端口",
         "別のマシンのエージェントには: --at http://アドレス:ポート",
         "다른 컴퓨터의 에이전트에는: --at http://주소:포트",
@@ -135,7 +135,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "verwaltet das ganze KT",
     ),
     "away": (
-        "不在",
+        "離線",
         "不在",
         "不在",
         "자리에 없음",
