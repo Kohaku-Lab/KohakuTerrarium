@@ -16,6 +16,7 @@ from kohakuterrarium.session.store.identity import CACHE_KEY
 from kohakuterrarium.studio.node.sessions.changing.reloading import reloading
 from kohakuterrarium.studio.node.sessions.open_store import require_open_store
 from kohakuterrarium.studio.node.sessions.stopping import stop_session
+from kohakuterrarium.studio.persistence.one_resume import one_resume
 from kohakuterrarium.studio.persistence.resume import resume_session
 from kohakuterrarium.studio.sessions.module_defaults import session_defaults
 from kohakuterrarium.terrarium.creature.host import _with_terrarium_plugin_defaults
@@ -66,7 +67,9 @@ async def reread_session(
         raise ConflictError("A creature of the session is still at work")
     # From here on an input waits, so none is lost with the session that ends.
     with reloading(engine, session_id):
-        return await _load_again(service, session_id, store, folder, choices)
+        # Who stops or deletes it meanwhile finds nothing that comes back.
+        async with one_resume(store.path):
+            return await _load_again(service, session_id, store, folder, choices)
 
 
 async def _load_again(
