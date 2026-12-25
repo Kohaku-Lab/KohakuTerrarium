@@ -79,7 +79,6 @@ WSL 系統放在 KohakuTerrarium 資料夾的 `computer/wsl`（使用者資料�
 
 | 程式 | 能用的 |
 | --- | --- |
-| --- | --- |
 | 記事本、Notepad++、LibreOffice Writer | 點擊、打字、快速鍵、滾輪、選單 |
 | VS Code、Obsidian | 同上，原本就開著時也一樣 |
 | Chrome、Edge | 同上；在 KohakuTerrarium 自己的瀏覽器裡還可以回答網頁的對話框 |
