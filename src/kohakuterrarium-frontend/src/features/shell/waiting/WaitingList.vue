@@ -23,7 +23,7 @@
         </StoppedDrive>
         <div v-else class="flex items-stretch">
           <WaitingRow class="flex-1 min-w-0" :item="item" :now="since[questionId(item)]" :beside="!!questionId(item)" @click="waiting.show(item)" />
-          <button v-if="questionId(item)" type="button" class="kt-v2-line shrink-0 min-w-11 px-3 border-x-0 border-t-0 border-b bg-transparent kt-text-body text-warm-600 dark:text-warm-300 hover:text-warm-800 dark:hover:text-warm-100 active:bg-warm-200/60 dark:active:bg-warm-800" :title="t('question.no')" :data-test="`waiting-decline-${item.key}`" @click="guard(() => waiting.decline(item))">{{ t("question.notNeeded") }}</button>
+          <button v-if="questionId(item)" type="button" class="kt-v2-line shrink-0 min-w-11 pl-3 pr-4 border-x-0 border-t-0 border-b bg-transparent kt-text-body text-warm-600 dark:text-warm-300 hover:text-warm-800 dark:hover:text-warm-100 active:bg-warm-200/60 dark:active:bg-warm-800" :title="t('question.no')" :data-test="`waiting-decline-${item.key}`" @click="guard(() => waiting.decline(item))">{{ t("question.notNeeded") }}</button>
         </div>
       </template>
     </section>

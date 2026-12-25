@@ -1,6 +1,6 @@
 <template>
   <div v-if="(gems.loaded || node.nextTry) && !gems.missing" data-test="gem-rows">
-    <button v-for="row in rows" :key="row.key" type="button" class="w-full flex items-center text-left transition-colors" :class="[touch ? TOUCH : RAIL, !touch && row.tab && tabs.activeId === row.tab.id ? '!text-warm-800 dark:!text-warm-200 bg-warm-300/50 dark:bg-warm-700/50 font-medium' : '']" :aria-current="row.tab && tabs.activeId === row.tab.id ? 'page' : undefined" :disabled="!row.tab" :data-test="`gem-row-${row.key}`" @click="tabs.openTab(row.tab)">
+    <button v-for="row in shown" :key="row.key" type="button" class="w-full flex items-center text-left transition-colors" :class="[touch ? TOUCH : RAIL, !touch && row.tab && tabs.activeId === row.tab.id ? '!text-warm-800 dark:!text-warm-200 bg-warm-300/50 dark:bg-warm-700/50 font-medium' : '']" :aria-current="row.tab && tabs.activeId === row.tab.id ? 'page' : undefined" :disabled="!row.tab" :data-test="`gem-row-${row.key}`" @click="tabs.openTab(row.tab)">
       <GemFace v-if="touch" :look="row.look" :state="row.state" :size="34" :class="pictured(row) ? 'round-left' : ''" />
       <!-- As wide as the icons of the rows below, whatever the size of the text. -->
       <span v-else class="w-[1.2em] h-5 shrink-0 flex items-center">
@@ -14,16 +14,20 @@
       <span v-if="!touch" class="ml-auto pl-2 shrink-0 kt-text-caption font-normal" :class="row.tone">{{ row.says }}</span>
       <span v-else-if="row.tab" class="i-carbon-chevron-right text-warm-400 shrink-0" />
     </button>
+    <button v-if="folded || unfolded" type="button" class="w-full flex items-center text-left transition-colors" :class="RAIL" :aria-expanded="unfolded" data-test="gem-rows-more" @click="unfolded = !unfolded">
+      <span class="w-[1.2em] flex shrink-0"><span :class="unfolded ? 'i-carbon-chevron-up' : 'i-carbon-chevron-down'" /></span>{{ unfolded ? t("gems.row.fewer") : t("gems.row.more", { n: folded }) }}<span v-if="foldedNews" class="ml-auto pl-2 shrink-0 kt-text-caption font-normal text-sage-ink">{{ t("gems.row.results") }}</span>
+    </button>
   </div>
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount } from "vue"
+import { computed, onBeforeUnmount, ref } from "vue"
 
 import GemFace from "@/features/gems/face/GemFace.vue"
 import { lookOf } from "@/features/looks/store/catalog"
 import { facesShown } from "@/features/looks/store/shown"
 import { whenNext } from "@/features/gems/model/times"
+import { shownGems } from "@/features/gems/row/shownGems"
 import { useNodeProcessStore } from "@/features/cluster/store/nodeProcess"
 import { useGemsStore } from "@/features/gems/store/gems"
 import { useLocaleStore } from "@/platform/i18n/locale"
@@ -31,7 +35,7 @@ import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { useI18n } from "@/platform/i18n/i18n"
 import "@/platform/i18n/gemsTexts"
 
-/** The line of each Gem: what it does now or when it wakes next. Without one, the way to set one up. */
+/** The line of each Gem: what it does now or when it wakes next. Without one, the way to set one up. In the sidebar a long list is folded: of the rest only those that work, wait for the user or failed are shown, and the line that unfolds it says when there are results. */
 const props = defineProps({ touch: { type: Boolean, default: false } })
 
 const RAIL = "gap-2 px-3 py-1.5 kt-text-body text-warm-600 dark:text-warm-400 hover:bg-warm-300/50 dark:hover:bg-warm-700/50 hover:text-warm-800 dark:hover:text-warm-200"
@@ -51,8 +55,13 @@ const rows = computed(() => {
   // The process of the creatures knows which Gems there are.
   if (!gems.loaded) return [{ key: "stopped", name: "Gems", state: "waiting", ...stopped.value }]
   if (!gems.gems.length) return [{ key: "new", name: "Gems", state: "waiting", says: t("gems.row.setUp"), tone: PLAIN, tab: { kind: "gem", id: "gem" } }]
-  return gems.gems.map((gem) => ({ key: gem.id, name: gem.name, look: gem.look, state: gem.state, ...saying(gem), tab: { kind: "gem", id: `gem:${gem.id}`, name: gem.name } }))
+  return gems.gems.map((gem) => ({ key: gem.id, name: gem.name, look: gem.look, state: gem.state, matters: gem.state === "working" || !!gem.questions?.length || !!gem.failures, news: !!gem.unopened_results, ...saying(gem), tab: { kind: "gem", id: `gem:${gem.id}`, name: gem.name } }))
 })
+
+const unfolded = ref(false)
+const shown = computed(() => (props.touch || unfolded.value ? rows.value : shownGems(rows.value, (row) => row.matters || tabs.activeId === row.tab?.id)))
+const folded = computed(() => rows.value.length - shown.value.length)
+const foldedNews = computed(() => rows.value.some((row) => row.news && !shown.value.includes(row)))
 
 function saying(gem) {
   if (gem.state === "elsewhere") return { says: t("gems.row.elsewhere"), tone: PLAIN }

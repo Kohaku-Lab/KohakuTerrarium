@@ -15,6 +15,11 @@ let watchers = 0
 let interval = null
 let reading = null
 
+/** A tab opened by its address, or before the Gem had another name, says the name too. */
+function nameTab({ id, name }) {
+  if (name) useTabsStore().describeTab(`gem:${id}`, { name })
+}
+
 export const useGemsStore = defineStore("gems", {
   state: () => ({
     /** @type {object[]} rows of the list, as the server gives them */
@@ -44,6 +49,7 @@ export const useGemsStore = defineStore("gems", {
     async _read() {
       try {
         this.gems = await gemsAPI.list()
+        this.gems.forEach(nameTab)
         this.missing = false
         this.loaded = true
       } catch (error) {
@@ -58,6 +64,7 @@ export const useGemsStore = defineStore("gems", {
       const at = this.gems.findIndex((one) => one.id === gem.id)
       if (at < 0) this.gems.push(gem)
       else this.gems[at] = { ...this.gems[at], ...gem }
+      nameTab(gem)
     },
     /** Open the first Gem, or the setup of one; `chat` begins at connecting a chat app. */
     async openFirst({ chat = false } = {}) {

@@ -38,6 +38,11 @@ it("keeps the place of the rows it had last, so that nothing moves", async () =>
   expect(await rowsOfGems(async () => [])).toEqual([1, 1])
   expect(await rowsOfGems(two)).toEqual([1, 2])
   expect(await rowsOfGems(two)).toEqual([2, 2])
+  const many = async () => [..."abcdefgh"].map((id) => gemRow({ id }))
+  await rowsOfGems(many)
+  // Five of them and the line that unfolds the rest.
+  expect(await rowsOfGems(many)).toEqual([6, 5])
+  await rowsOfGems(two)
   const none = () => Promise.reject({ response: { status: 404 } })
   expect(await rowsOfGems(none)).toEqual([2, 0])
   expect(await rowsOfGems(none)).toEqual([0, 0])

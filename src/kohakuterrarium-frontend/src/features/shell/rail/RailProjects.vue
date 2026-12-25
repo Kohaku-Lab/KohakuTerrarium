@@ -6,7 +6,8 @@
       <button type="button" class="-mr-1 w-5 h-5 flex items-center justify-center rounded text-warm-500 hover:text-warm-800 dark:hover:text-warm-200 hover:bg-warm-300/50 dark:hover:bg-warm-700/50" :title="t('lab.rail.projects.add')" data-test="projects-add" @click="pickerOpen = true"><span class="i-carbon-add" /></button>
     </div>
 
-    <p v-if="reading.counting.value" class="shrink-0 m-0 px-3 py-1.5 kt-text-caption text-warm-600 dark:text-warm-400 italic tabular-nums" data-test="projects-reading">{{ reading.line.value }}</p>
+    <p v-if="reading.counting.value" class="shrink-0 m-0 px-3 py-1.5 kt-text-caption text-warm-600 dark:text-warm-400 tabular-nums" data-test="projects-reading">{{ reading.line.value }}</p>
+    <LoadingLine v-else-if="!projects.loaded && !projects.error" class="shrink-0 px-3 py-1.5" />
     <div v-if="empty" class="shrink-0 px-3 py-1.5 flex flex-col items-start gap-1" data-test="projects-empty">
       <span class="kt-text-caption text-warm-600 dark:text-warm-400 italic">{{ t("lab.rail.projects.empty") }}</span>
       <button type="button" class="kt-text-body text-iolite hover:underline flex items-center gap-1" data-test="projects-empty-add" @click="pickerOpen = true"><span class="i-carbon-folder-add" />{{ t("lab.rail.projects.add") }}</button>
@@ -28,6 +29,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { ElMessage } from "element-plus"
 
 import { DirectoryPicker } from "@/design/dialog/laterDialogs"
+import LoadingLine from "@/design/text/LoadingLine.vue"
 import { useIndexReading } from "@/features/history/list/useIndexReading"
 import RailProjectRow from "@/features/shell/rail/RailProjectRow.vue"
 import { projectRowsFromCache, sessionOrderAtDrop, sessionSavedName } from "@/features/shell/rail/projectSessions"
