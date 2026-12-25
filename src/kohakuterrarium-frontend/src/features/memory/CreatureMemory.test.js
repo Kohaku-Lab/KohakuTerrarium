@@ -153,6 +153,21 @@ it("keeps a note for later sessions, under its own heading", async () => {
     { text: "one", where: "session" },
   ])
   expect(row(page, "plan").find('[data-test="memory-here"]').exists()).toBe(false)
+
+  await page.find('[data-test="memory-moved"] button').trigger("click")
+  await flushPromises()
+  expect(row(page, "plan").attributes("data-where")).toBe("kept")
+})
+
+it("names the moves of a note in words to a finger, which sees no titles", async () => {
+  vi.stubGlobal("matchMedia", (query) => ({ matches: query === "(pointer: coarse)" }))
+  const page = await open()
+  vi.unstubAllGlobals()
+  const keep = row(page, "plan").find('[data-test="memory-keep"]')
+  expect(keep.text()).not.toBe("")
+  await keep.trigger("click")
+  await flushPromises()
+  expect(row(page, "plan").attributes("data-where")).toBe("kept")
 })
 
 it("shares a note with the team only while there is one", async () => {

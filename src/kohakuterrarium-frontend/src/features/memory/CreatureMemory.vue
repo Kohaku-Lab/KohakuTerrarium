@@ -35,7 +35,7 @@
           <div v-for="note in showGone ? gone : []" :key="`gone:${note.where}:${note.name}`" class="rounded-md kt-v2-line border px-2 py-1.5" :data-gone-note="note.name">
             <div class="flex items-center gap-1.5">
               <span class="min-w-0 flex-1 font-mono kt-text-body text-warm-500 truncate" :title="note.name">{{ note.name }}</span>
-              <button class="shrink-0 kt-text-micro text-iolite dark:text-iolite-light hover:underline" :aria-expanded="opened === note.name" data-test="memory-gone-show" @click="opened = opened === note.name ? '' : note.name">{{ t(opened === note.name ? "memory.less" : "memory.gone.show") }}</button>
+              <button class="kt-tap-around shrink-0 kt-text-micro text-iolite dark:text-iolite-light hover:underline" :aria-expanded="opened === note.name" data-test="memory-gone-show" @click="opened = opened === note.name ? '' : note.name">{{ t(opened === note.name ? "memory.less" : "memory.gone.show") }}</button>
             </div>
             <div class="kt-text-micro text-warm-400 break-words">{{ deletedBy(note) }}</div>
             <EarlierTexts v-if="opened === note.name" :read="() => readEarlier(note)" @take="putBack(note, $event)" />
@@ -52,11 +52,18 @@
         <span class="truncate">{{ t("memory.deleted", { name: deleted.name }) }}</span>
         <button class="shrink-0 text-iolite dark:text-iolite-light hover:underline" @click="undo">{{ t("memory.undo") }}</button>
       </div>
+      <div v-else-if="moved" class="shrink-0 flex items-center gap-2 px-3 py-1.5 kt-text-caption text-warm-500" role="status" data-test="memory-moved">
+        <span class="min-w-0 flex"
+          ><span class="truncate font-mono">{{ moved.name }}</span
+          ><span class="shrink-0">: {{ t(`memory.for.${moved.where}`) }}</span></span
+        >
+        <button class="shrink-0 text-iolite dark:text-iolite-light hover:underline" @click="moveBack">{{ t("memory.undo") }}</button>
+      </div>
       <form v-if="adding" class="shrink-0 kt-v2-line border-t px-3 py-2 flex flex-col gap-1.5" data-test="memory-new" @submit.prevent="add" @keydown.esc.stop.prevent="stopAdding">
         <input ref="nameInput" v-model="name" :placeholder="t('memory.name')" :aria-label="t('memory.name')" class="kt-memory-field font-mono" maxlength="200" />
         <textarea v-model="text" rows="3" :placeholder="t('memory.text')" :aria-label="t('memory.text')" class="kt-memory-field" @keydown.ctrl.enter.prevent="add" @keydown.meta.enter.prevent="add" />
         <div v-if="places.length > 1" class="flex flex-wrap gap-x-3 gap-y-1 kt-text-caption text-warm-600 dark:text-warm-300" role="radiogroup" :aria-label="t('memory.for')">
-          <label v-for="one in places" :key="one" class="flex items-center gap-1"><input v-model="place" type="radio" class="accent-iolite" :value="one" :data-test="`memory-for-${one}`" />{{ t(`memory.for.${one}`) }}</label>
+          <label v-for="one in places" :key="one" class="flex items-center gap-1 [@media(pointer:coarse)]:min-h-11"><input v-model="place" type="radio" class="accent-iolite" :value="one" :data-test="`memory-for-${one}`" />{{ t(`memory.for.${one}`) }}</label>
         </div>
         <MemoryConflict v-if="taken" :note="taken" exists @mine="add(taken)" @theirs="stopAdding" />
         <div v-else class="flex justify-end gap-1">
@@ -124,6 +131,8 @@ const loading = computed(() => !!entry.value?.loading)
 const failed = ref("")
 // The note deleted last, until the next change.
 const deleted = ref(null)
+// The note moved last, with where it was, until the next change.
+const moved = ref(null)
 // [words, notes that still have them], after the user replaced these words in another note.
 const stale = ref([])
 // The notes that were deleted, and which one shows what it said.
@@ -149,11 +158,13 @@ async function write(note) {
   const { session, creature } = props
   const isShown = () => props.session === session && props.creature === creature
   const before = notes.value.find((known) => known.name === note.name && known.where === note.where)
+  const from = note.base && notes.value.find((known) => known.change_id === note.base && known.where !== note.where)
   try {
     const { conflict: newer, stale: left } = await memory.write(session, creature, note)
     if (!isShown()) return undefined
     if (!newer) {
       deleted.value = note.text === null ? before : null
+      moved.value = from ? { name: note.name, where: note.where, from: from.where } : null
       stale.value = byWords(left)
     }
     return newer
@@ -200,6 +211,13 @@ function undo() {
   return write({ name, text, base: "", where })
 }
 
+function moveBack() {
+  const { name, where, from } = moved.value
+  const now = notes.value.find((known) => known.name === name && known.where === where)
+  if (now) return write({ name, text: now.text, base: now.change_id, where: from })
+  moved.value = null
+}
+
 const adding = ref(false)
 const name = ref("")
 const text = ref("")
@@ -239,7 +257,7 @@ watch(
   () => {
     failed.value = ""
     words.value = ""
-    deleted.value = null
+    deleted.value = moved.value = null
     stale.value = []
     showGone.value = false
     opened.value = ""
