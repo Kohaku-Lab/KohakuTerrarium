@@ -21,6 +21,32 @@ def decode_output(raw: bytes) -> str:
     """
     if utf16 := utf16_of(raw[:_HEAD]):
         return raw.removeprefix(utf16.bom).decode(utf16.name, "replace")
+    return _lines(raw)
+
+
+class OutputDecoder:
+    """Reads output while it is written, each line as :func:`decode_output` does."""
+
+    def __init__(self) -> None:
+        self._rest = b""
+
+    def decode(self, raw: bytes, ended: bool = False) -> str:
+        """The text of what is new. The begin of a line that cannot be read yet waits for
+        its end, or until the output has ``ended``."""
+        raw = self._rest + raw
+        cut = raw.rfind(b"\n") + 1
+        whole, begun = raw[:cut], raw[cut:]
+        read = len(begun)
+        if not ended and read < _HEAD:
+            try:
+                begun.decode("utf-8")
+            except UnicodeDecodeError as error:
+                read = error.start
+        self._rest = begun[read:]
+        return _lines(whole) + _lines(begun[:read])
+
+
+def _lines(raw: bytes) -> str:
     try:
         return raw.decode("utf-8")
     except UnicodeDecodeError:
@@ -36,4 +62,4 @@ def _line(raw: bytes) -> str:
     return raw.decode("utf-8", "replace")
 
 
-__all__ = ["decode_output", "output_text"]
+__all__ = ["OutputDecoder", "decode_output", "output_text"]

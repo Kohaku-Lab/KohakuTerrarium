@@ -693,11 +693,23 @@ class TestNodeProcessIntegration:
             )
             # The place where it broke off is marked in the conversation.
             assert _breaks(get(f"{creature}/history")) == ["a long story"]
-            # It goes on when the user says so, and not before.
-            assert client.post(f"{creature}/go-on").json() == {"going": True}
+            # It goes on when the user says so, and not before; until then it is one of
+            # the things to decide, one for the restart.
+            (row,) = [r for r in get("/api/sessions/open") if r["runtime_id"] == sid]
+            (cut,), waits = row["cut_off"], row["to_decide"]
+            assert cut["creatures"] == [row["turn"]["creature"]] and waits == 1
+            go_on = f"/api/sessions/{sid}/go-on"
+            assert client.post(go_on, json={"id": "cut_off:other"}).json() == {
+                "going": []
+            }
+            assert client.post(go_on, json={"id": cut["id"]}).json() == {
+                "going": cut["creatures"]
+            }
             _until(lambda: "back again" in json.dumps(get(f"{creature}/history")))
             _until(lambda: not turn_of(sid).get("cut_off"))
             assert client.post(f"{creature}/go-on").json() == {"going": False}
+            (row,) = [r for r in get("/api/sessions/open") if r["runtime_id"] == sid]
+            assert (row["cut_off"], row["to_decide"]) == ([], 0)
             # What was asked for as the process ended is told in words, not as a failure.
             asked = {
                 "/api/sessions/active/creature": {

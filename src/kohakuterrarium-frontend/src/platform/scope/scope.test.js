@@ -16,7 +16,6 @@ import {
   registerScopeDisposer,
 } from "@/platform/scope/useScope"
 import { useChatStore } from "@/features/chat/store/chat"
-import { useMessagesStore } from "@/features/attention/store/messages"
 import { useStatusStore } from "@/features/session/store/status"
 import { useEditorStore } from "@/features/editor/store/editor"
 import { useEventStreamStore } from "@/features/history/store/eventStream"
@@ -113,15 +112,6 @@ describe("scope propagation across cross-store actions", () => {
   })
 })
 
-describe("per-scope messages store", () => {
-  it("channel messages don't bleed between scopes", () => {
-    const a = useMessagesStore("t1")
-    const b = useMessagesStore("t2")
-    a.addChannelMessage("tasks", { sender: "A", content: "x", timestamp: "" })
-    expect(b.getChannelMessages("tasks")).toEqual([])
-  })
-})
-
 describe("scope ref-counting + disposers", () => {
   it("keeps repeated registration of the same disposer idempotent", () => {
     const fn = vi.fn()
@@ -138,7 +128,6 @@ describe("scope ref-counting + disposers", () => {
     const factories = [
       useChatStore,
       useEditorStore,
-      useMessagesStore,
       useStatusStore,
       useEventStreamStore,
       useCanvasStore,

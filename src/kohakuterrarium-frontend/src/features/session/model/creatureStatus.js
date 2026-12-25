@@ -1,8 +1,16 @@
-/** What the sign of a creature shows: its colour, its glyph and its words. */
+/** What the sign of a creature shows: its colour, its glyph and its words; `bar` fills a stripe where `dot` cannot. */
+
+import { IDLE_RING } from "@/design/signs"
 
 export const STATUS_STYLE = Object.freeze({
   busy: { glyph: "●", text: "text-aquamarine", ring: "ring-aquamarine/50", dot: "bg-aquamarine" },
-  idle: { glyph: "○", text: "text-amber", ring: "ring-amber/30", dot: "bg-amber" },
+  idle: {
+    glyph: "○",
+    text: "text-aquamarine",
+    ring: "ring-aquamarine/30",
+    dot: IDLE_RING,
+    bar: "bg-aquamarine/35",
+  },
   paused: { glyph: "‖", text: "text-amber", ring: "ring-amber/40", dot: "bg-amber" },
   stopped: { glyph: "■", text: "text-warm-400", ring: "ring-warm-400/30", dot: "bg-warm-400" },
   away: { glyph: "–", text: "text-warm-400", ring: "ring-warm-400/30", dot: "bg-warm-400" },

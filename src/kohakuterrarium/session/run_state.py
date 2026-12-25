@@ -1,8 +1,8 @@
 """Crash-tolerant run records: what each creature was doing, per process boot.
 
 ``state["run:<agent>"]`` = {state, turn_id, started_at, last_beat, ended_at, boot_id,
-boot_at, left_to_user?, stands?, failed?, service_failed?, paused?, owes_answer?,
-failure_told?}; ``state`` is
+boot_at, left_to_user?, cut_by?, stands?, failed?, service_failed?, paused?, owes_answer?,
+failure_told?, answer_heard?}; ``state`` is
 ``started`` / ``active`` (beat every :data:`BEAT_INTERVAL` s) / ``idle`` / ``stopped``. It
 is in the file with the events around it, that of a stopped creature at once, so the last
 record survives a killed process. ``meta["lifecycle"]`` = {live, stop_reason, boot_id,
@@ -35,7 +35,8 @@ _running_node_boots: set[str] = set()
 SERVER_KEY: str | None = None
 BEAT_INTERVAL = 5.0
 # What a new turn leaves in a run record: see :func:`set_paused`, :func:`set_first_task`.
-LASTING = ("paused", "owes_answer", "failure_told")
+FIRST_TASK = ("owes_answer", "failure_told", "answer_heard")
+LASTING = ("paused", *FIRST_TASK)
 RUN_PREFIX = "run:"
 LIFECYCLE_KEY = "lifecycle"
 
@@ -157,14 +158,42 @@ def write_run(
     return record
 
 
-def leave_to_user(store: Any, agent: str) -> None:
+def leave_to_user(store: Any, agent: str, cut_by: dict[str, Any] | None = None) -> None:
     """Note that the turn of ``agent`` that was cut off goes on only when asked to.
 
+    ``cut_by`` = {id, at} names the restart that did it, if the user is to hear of it.
     The next turn starts a new record without the note.
     """
     record = read_run(store, agent)
-    if record is not None and not is_frozen(store):
-        store.state[f"{RUN_PREFIX}{agent}"] = {**record, "left_to_user": True}
+    if record is None or is_frozen(store):
+        return
+    record.pop("cut_by", None)
+    known = {"cut_by": cut_by} if cut_by else {}
+    store.state[f"{RUN_PREFIX}{agent}"] = {**record, "left_to_user": True, **known}
+
+
+def restart_of(lifecycle: Mapping[str, Any]) -> str:
+    """The boot that ended while it ran a session; "" for a session that was stopped."""
+    # A worker marks what ended with its process so once it is back.
+    went_down = lifecycle.get("stop_reason") in (STOP_SHUTDOWN, STOP_CRASH)
+    ran = lifecycle.get("live") or went_down
+    return str(lifecycle.get("boot_id") or "") if ran else ""
+
+
+def cut_off_in(record: Any, lifecycle: Mapping[str, Any]) -> dict[str, Any] | None:
+    """What cut off the turn of a saved run ``record``: {id, at, noted}.
+
+    ``noted`` when it is known to wait for the user; else whoever brings the session back
+    decides that.
+    """
+    restart = restart_of(lifecycle)
+    if not restart or not isinstance(record, dict):
+        return None
+    if noted := record.get("cut_by"):
+        return {**noted, "noted": True}
+    if not is_open(record) or record.get("left_to_user"):
+        return None
+    return {"id": restart, "at": record.get("last_beat"), "noted": False}
 
 
 def leave_standing(store: Any, agent: str) -> None:
@@ -185,17 +214,16 @@ def set_paused(store: Any, agent: str, paused: bool) -> None:
     store.state[f"{RUN_PREFIX}{agent}"] = {**record, "paused": paused}
 
 
-def set_first_task(
-    store: Any, agent: str, owes_answer: bool | None, failure_told: bool
-) -> None:
-    """Note whether ``agent`` owes the creature that spawned it an answer to its first
-    task, and whether that one was told that it got stuck.
+def set_first_task(store: Any, agent: str, known: dict[str, bool | None]) -> None:
+    """Note what :data:`FIRST_TASK` names of ``agent``: whether it owes the creature that
+    spawned it an answer to its first task, whether that one was told that it got stuck,
+    and whether it heard it on a channel.
     """
     if is_frozen(store):
         return
     record = read_run(store, agent) or {"state": IDLE}
-    known = {"owes_answer": owes_answer, "failure_told": failure_told}
-    store.state[f"{RUN_PREFIX}{agent}"] = {**record, **known}
+    told = {name: known[name] for name in FIRST_TASK}
+    store.state[f"{RUN_PREFIX}{agent}"] = {**record, **told}
 
 
 def is_open(record: Any) -> bool:
@@ -387,10 +415,8 @@ class RunTracker:
     def paused(self, paused: bool) -> None:
         self._submit(_at_once, self._store, set_paused, self._agent, paused)
 
-    def first_task(self, owes_answer: bool | None, failure_told: bool) -> None:
-        self._submit(
-            set_first_task, self._store, self._agent, owes_answer, failure_told
-        )
+    def first_task(self, known: dict[str, bool | None]) -> None:
+        self._submit(set_first_task, self._store, self._agent, known)
 
     def started(self) -> None:
         """The creature runs again: it no longer counts as stopped."""

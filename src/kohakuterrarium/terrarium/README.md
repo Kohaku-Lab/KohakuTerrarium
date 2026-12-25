@@ -77,7 +77,8 @@ terrarium/
 │   ├── lost_manifest.py   a manifest for a hand-built team saved without one
 │   └── not_restored.py    warns of objects that a file cannot hold
 ├── recipe/                apply a TerrariumConfig recipe
-│   └── loader.py  apply.py  transaction.py  identity.py  discard.py  remote.py
+│   ├── loader.py  apply.py  transaction.py  identity.py  discard.py  remote.py
+│   └── carried.py         a recipe or creature with all it names, for another machine
 ├── tools/                 the group_* tool surface
 │   ├── group.py           registration; every creature has them all
 │   └── lifecycle.py  channel.py  send.py  status.py  wire.py  common.py  hooks.py  context.py
@@ -132,6 +133,7 @@ in `spawn/budget.py`: how many creatures may live below one, by its generation.
 host has set for the creatures of its workers, and `spawn/answer.py` knows
 whether a creature has answered its creator, who is told when it never will, or, by
 `spawn/cut_off.py`, that a restart of KT cut its first task off.
+`spawn/duty.py` holds what its creator heard of it on channels.
 
 ## Key entry points
 

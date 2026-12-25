@@ -33,6 +33,7 @@ import {
 } from "./approval"
 import { isPatient } from "@/features/questions/model"
 import { askedAt, openCount, waitingItems } from "./model"
+import { creaturesOf, shownWho } from "./shownWho"
 import { isOpenPrompt } from "../../questions/open"
 import PromptTitle from "./PromptTitle.vue"
 import WaitingPill from "./WaitingPill.vue"
@@ -332,6 +333,26 @@ describe("what waits", () => {
     expect(of({ ...live, waiting: ["coder"] })).toHaveLength(1)
   })
 
+  it("has a team that a restart cut off as one item, before what may wait", () => {
+    const row = {
+      id: "g",
+      runtime_id: "g",
+      called: { bob: "Bobby" },
+      questions: [{ id: "q", creature: "eve", wait: false, text: "Blue?" }],
+      cut_off: [{ id: "cut_off:b1", creatures: ["ann", "bob", "cid", "dan"], at: 5 }],
+    }
+    const [cut, patient] = waitingItems({ targets: [], rows: [row] })
+    expect(patient.who).toBe("eve")
+    expect(isPatient(cut)).toBe(false)
+    expect(creaturesOf(cut)).toEqual(["ann", "bob", "cid", "dan"])
+    expect(shownWho(cut)).toBe("ann, Bobby, cid +1")
+    // An older list does not bring back what was just told to go on.
+    const settledAt = (key) => (key === cut.key ? 9 : 0)
+    const at = (_receivedAt) =>
+      waitingItems({ targets: [], rows: [{ ...row, _receivedAt }], settledAt }).length
+    expect([at(8), at(10)]).toEqual([1, 2])
+  })
+
   it("counts only questions that can still be answered", () => {
     expect(isOpenPrompt(ask("e", []))).toBe(true)
     for (const end of ["replied", "superseded", "timedOut"]) {
@@ -360,8 +381,10 @@ describe("the shared list", () => {
     expect(more.map((m) => m.exists() && m.text())).toEqual(["+2", false])
     // A tab says so too, also of a session that this page has not opened yet.
     const mark = (target) =>
-      mount(TabItem, { props: { tab: { id: target, kind: "attach", target } } }).text()
-    expect([mark("g9").endsWith("!"), mark("g1").endsWith("!")]).toEqual([true, false])
+      mount(TabItem, { props: { tab: { id: target, kind: "attach", target } } })
+        .find("[data-test='tab-asks']")
+        .exists()
+    expect([mark("g9"), mark("g1")]).toEqual([true, false])
   })
   afterEach(() => {
     _resetWaitingForTests()

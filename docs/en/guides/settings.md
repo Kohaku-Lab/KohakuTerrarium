@@ -21,14 +21,14 @@ a guide of its own, listed at the end.
 | Desktop or phone layout on this device | Settings → **Appearance** → **Display** → **Layout on this device** | | |
 | Zoom and reading size, when the text is too small or too large | Settings → **Appearance** → **Display** | | |
 | Text size of the chat, the file tree, files, documents, each by itself | Settings → **Appearance** → **Advanced** → **Text size of each place**, or the button at the top of the pane | | |
-| The figures that show what a creature is doing, the one in the chat (off or its size), faces in lists | Settings → **Appearance** → **Pictures of creatures and Gems** | | |
+| The figures that show what a creature is doing, the one in the chat (off or its size), faces in lists | Settings → **Appearance** → **Pictures of creatures and Gems** | `/look`: the picture of a creature, seen on the Graph page | |
 | Whether creatures hear which file is open | Settings → **Behaviour** → **Tell creatures which file is open** | | |
 | Which notifications come, and with which sound | Settings → **Notifications** | `ctrl+k` → **Appearance** | |
 | How many images of the chat a Codex model gets again | Settings → **Behaviour** → **Advanced** → **How many pictures of a conversation Codex models see** | `ctrl+k` → **Pictures** | |
 | How long KT keeps its log files | Settings → **Files** → **Log files** | `ctrl+k` → **Log files** | `kt config logs set keep_days <days>` |
 | Compact idle conversations | Settings → **Models** → **Compact while idle** | `ctrl+k` → **Compact while idle** | `kt config compaction set when_idle <tokens>` |
 | See the folders KT uses | Settings → **Files** → **Where things are** | | `kt config path` |
-| See and delete the files of deleted sessions, and old session files left after an upgrade | Settings → **Files** | | |
+| See and delete the files of deleted sessions, and old session files left after an upgrade | Settings → **Files** | `/space` | |
 | See and delete releases and libraries KT itself no longer uses | Settings → **Files** | | |
 | Edit a settings file by hand | Settings → **Files** | | `kt config edit <name>` |
 | See what is open to others or runs without asking | Settings → **Security check** | | |
@@ -52,9 +52,8 @@ needs no such step.
 
 What waits for you has one count, in all sessions, Gems and agents that manage KT: at **For
 you to decide**, in the title and icon of the browser tab, at the icon of the desktop app and
-in the title of ktui. `(!3)` in front of the title means three things wait and a creature
-stands still for one of them, `(?3)` that nobody does, `●2` that two turns ended while you
-were away. A drive that stopped counts too, until you decide about it. What the open
+in the title of ktui. `(?3)` in front of the title means three things wait for you, `●2` that
+two turns ended while you were away. A drive that stopped counts too, until you decide about it. What the open
 conversation asks you is not counted while you look at it.
 
 A notification opens the question it tells of. Once that is answered, on any device, the

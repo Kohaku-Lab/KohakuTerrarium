@@ -339,6 +339,20 @@ function setupView(key) {
     opened.value = rest
   }
 
+  /** A node has another id: it keeps its place, and stays open and selected. */
+  function renameNode(before, id) {
+    const carried = (kept) => {
+      const { [before]: own, ...rest } = kept
+      return own ? { ...rest, [id]: own } : kept
+    }
+    opened.value = carried(opened.value)
+    overrides.value = Object.fromEntries(
+      Object.entries(overrides.value).map(([where, places]) => [where, carried(places)]),
+    )
+    writeLocalJsonPref(POSITIONS_KEY, overrides.value)
+    if (selection.value?.id === before) selection.value = { ...selection.value, id }
+  }
+
   function sizeNode(id, { width, height }) {
     const size = {
       width: Math.max(OPEN_MIN.width, width),
@@ -393,6 +407,7 @@ function setupView(key) {
     opened,
     openNode,
     closeNode,
+    renameNode,
     sizeNode,
     setPlacing,
     isMoved,

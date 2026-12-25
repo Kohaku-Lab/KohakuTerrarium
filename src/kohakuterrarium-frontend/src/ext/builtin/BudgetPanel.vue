@@ -4,11 +4,12 @@
     <template v-else>
       <div v-for="axis in axes" :key="axis.name" class="flex flex-col gap-1" :data-axis="axis.name">
         <div class="flex items-center justify-between">
-          <span class="font-medium text-warm-700 dark:text-warm-300">{{ axis.name }}</span>
-          <span class="font-mono text-warm-500">{{ format(axis.used) }} / {{ axis.hard ? format(axis.hard) : "∞" }}</span>
+          <span class="font-medium text-warm-700 dark:text-warm-300">{{ t(`budget.axis.${axis.name}`) }}</span>
+          <span class="font-mono text-warm-500">{{ format(axis, axis.used) }} / {{ axis.hard ? format(axis, axis.hard) : "∞" }}</span>
         </div>
         <el-progress :percentage="percent(axis)" :status="axis.last_alarm === 'hard' || axis.last_alarm === 'crash' ? 'exception' : axis.last_alarm === 'soft' ? 'warning' : ''" :show-text="false" />
       </div>
+      <div v-for="why in owner.state.value.uncounted" :key="why" class="text-warm-500" :data-uncounted="why">{{ t(`budget.uncounted.${why}`) }}</div>
       <div v-if="owner.state.value.hard_walled" class="text-coral">{{ t("budget.blocked") }}</div>
     </template>
   </div>
@@ -30,7 +31,8 @@ function percent(axis) {
   return Math.min(100, Math.round((axis.used / axis.hard) * 100))
 }
 
-function format(value) {
+function format({ name }, value) {
+  if (name === "cost") return `$${value.toFixed(value && value < 0.1 ? 4 : 2)}`
   return Number.isInteger(value) ? String(value) : Number(value).toFixed(1)
 }
 </script>

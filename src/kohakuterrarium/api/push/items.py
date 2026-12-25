@@ -5,11 +5,12 @@ and in its notification. Pure functions.
 """
 
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any
 from urllib.parse import quote
 
+from kohakuterrarium.api.routes.persistence.lists.cut_off import noted_in
 from kohakuterrarium.modules.output.widgets.question import summarize_question
 
 WAITS, ENDED, TOLD, GIVEN = "waits", "ended", "told", "given"
@@ -19,18 +20,21 @@ NOW = "{now}"
 OUTSIDE, GEMS = "symbiont:", "gem:"
 # How a turn ends that its user stopped, which is no news to them.
 STOPPED_BY_USER = "interrupted"
+# How a turn ended that waits for the user since a restart of KT.
+CUT_OFF = "cut_off"
 _GOES_ON = ("running", "waiting")
 
 
 @dataclass(frozen=True)
 class Item:
-    """A question (``waits``), the end of a turn that a person asked for (``ended``), the
+    """A question or what a restart cut off (``waits``), the end of a turn that a person asked for (``ended``), the
     newest result of a Gems that nobody opened (``told``), or a copy that another account
     gave and the user has not seen (``given``).
 
     ``row`` is the id of its session in the list, ``scope`` the one a page opens it by,
     ``names`` all it is known by there and ``saved`` that of its file. ``how`` is the state the turn ended in, ``more``
-    how many other results wait beside this one, ``since`` the time from which a result
+    how many other results wait beside this one, or in how many other sessions the same
+    restart cut something off, ``since`` the time from which a result
     may be told; 0 where the list does not say it, and ``at`` when a turn ended.
     ``place``: where a tap leads, as the page names its places, if not to the session.
     ``called``: the name to show for ``who``, if it is another one; ``side``: which of two
@@ -112,9 +116,30 @@ def _questions(row: dict[str, Any]) -> Iterable[dict[str, Any]]:
         yield {"id": id, "creature": drive["creature"], "text": drive.get("title")}
 
 
+def _cut_off(row: dict[str, Any], names: tuple[str, ...]) -> Iterable[Item]:
+    """What each restart cut off in a session and waits for the user."""
+    for one in row.get("cut_off") or ():
+        who = one["creatures"]
+        yield Item(
+            id=one["id"],
+            kind=WAITS,
+            row=str(row["id"]),
+            scope=names[0],
+            names=names,
+            session=_name_of(row),
+            who=", ".join(who),
+            called=", ".join(_called(row, name) or name for name in who),
+            how=CUT_OFF,
+            here=bool(row.get("is_live")),
+            saved=str(row.get("saved_name") or ""),
+        )
+
+
 def waiting_in(saved: Iterable[dict[str, Any]]) -> frozenset[str]:
     """The ids of all that waits in the rows of the session index."""
-    return frozenset(one["id"] for row in saved for one in _questions(row))
+    return frozenset(
+        one["id"] for row in saved for one in (*_questions(row), *noted_in(row))
+    )
 
 
 def end_id(row: str, asked: str) -> str:
@@ -177,6 +202,9 @@ def read_items(rows: list[dict[str, Any]], asked: dict[str, str]) -> Read:
                 here=bool(row.get("is_live")),
                 saved=str(row.get("saved_name") or ""),
             )
+        for item in _cut_off(row, names):
+            first = items.get(item.id)
+            items[item.id] = replace(first, more=first.more + 1) if first else item
         if not row.get("is_live") or row.get("turn") is None:
             if row.get("is_live"):
                 unclear.add(row_id)
@@ -293,6 +321,7 @@ def given_items(given: list[dict[str, Any]]) -> dict[str, Item]:
 
 
 __all__ = [
+    "CUT_OFF",
     "ENDED",
     "GEMS",
     "GIVEN",

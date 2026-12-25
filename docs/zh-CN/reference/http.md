@@ -321,9 +321,10 @@ Side effect：索引在第一次请求或 30 秒过后会重建。
 把会话到某一处为止的内容复制成新的会话。
 
 - Body：`at_turn`，配合 `agent`（默认是主要生物）和 `branch`（那一轮有多个版本时选哪一个）；或 `at_event_id`。可另加 `name` 和 `mutate`（`{"kind", "args"}`）。
-- Response：`{"session_id", "fork_point", "path", "name", "on_node"}`；用 `name` 打开新的会话，在 `on_node` 这台机器上（空的就是这台）。
+- Response：`{"session_id", "fork_point", "path", "name", "on_node", "missing", "machines_missing"}`；用 `name` 打开新的会话，在 `on_node` 这台机器上（空的就是这台）。
 - 跨好几台机器的团队会整个复制：每一部分留在自己的机器上，都到同一时刻为止。`at_event_id` 指的是所问会话里的事件。回答说的是那个会话的副本。
-- 在那个位置之后才加入的生物不在新的会话里，它建立的频道也不在。
+- 新的会话里是那一处当时的团队：之后才加入的不在，之后才离开的在；频道、接线、名称和建立者也都是当时的。
+- `missing` 是当时在团队里、或可能在，却没能放进新会话的生物，因为原来的会话来自较旧的 KT，对它们知道得不够。`machines_missing` 是团队的文件已经不在的机器。新的会话里也会写明。
 - 状态码：`201`、`400`（没有这个位置）、`404`、`409`（有工作正跨过那一处，或另一台机器最后写的还没送到这里）。
 
 ### `GET /api/sessions/open`
@@ -378,7 +379,7 @@ Response：`{"deleted": [名称], "failed": [{"name", "error"}], "artifacts", "d
 
 ### `GET /api/app/old-copies`
 
-这台电脑上 KT 自己不再使用的东西：`{"items", "bytes"}`。每项有 `id`、`kind`、`version`、`path` 和 `bytes`。`kind` 是 `release`（由 apt 或 dnf 安装之前的 KT）或 `libraries`（包为另一个 Python 装的库，`version` 是那个 Python 的版本）。仅限管理员。
+这台电脑上 KT 自己可以不要的东西：`{"items", "bytes"}`。每项有 `id`、`kind`、`version`、`path` 和 `bytes`。`kind` 是 `kept`（更新之后留着、可以回去的 KT）、`release`（由 apt 或 dnf 安装之前的 KT）或 `libraries`（包为另一个 Python 装的库，`version` 是那个 Python 的版本）。仅限管理员。
 
 ### `POST /api/app/old-copies/delete`
 
@@ -653,6 +654,13 @@ job 不存在时返回 404。
 
 让生物接着做被中断的轮次（其轮次状态带有 `"cut_off": true`）。Response：
 `{"going": bool}`，没有这样的轮次时为 `false`。
+
+`{"more": true}` 会超过结束这一轮的上限继续做，例如插件 `budget` 的 `cost_budget`；没有这样的上限时，回答与没有可继续的轮次时相同。
+
+### `POST /api/sessions/{session_id}/go-on`
+
+让会话里被 KT 某次重启中断的生物全部接着做。Body `{"id"}`：`GET /api/sessions/open` 里 `cut_off`
+其中一条（`{id, creatures, at}`）的 id。Response：`{"going": [名称]}`，已经没有在等的时为空。
 
 ### `POST /api/sessions/{session_id}/creatures/{creature_id}/outage`
 

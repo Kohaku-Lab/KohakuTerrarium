@@ -73,12 +73,13 @@ async def add_creature(
     identity_reserved: bool = False,
     admit: Callable[[], None] | None = None,
     settings: CreatureSettings | None = None,
+    look: str = "",
 ) -> Creature:
     """Build, insert, optionally start, persist, and checkpoint one creature.
 
     ``admit`` raises to refuse the creature; it runs in the loop step that
     inserts it. ``creator`` stands for a parent that lives on another machine.
-    ``settings`` are only recorded here.
+    ``settings`` are only recorded here. ``look`` is worn unless the config names one.
     """
     if is_wanting():
         await asyncio.to_thread(bring_back)
@@ -138,7 +139,7 @@ async def add_creature(
     creature.graph_id = gid
     engine.arrivals.reached(gid)
     if not creature.look and not is_guest(creature):
-        creature.look = first_look(engine, creature, gid)
+        creature.look = first_look(engine, creature, gid, look)
     if parent_creature_id is not None:
         creature.parent_creature_id = parent_creature_id
     if is_privileged is None:

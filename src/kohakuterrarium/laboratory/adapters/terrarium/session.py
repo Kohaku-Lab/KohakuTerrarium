@@ -41,6 +41,7 @@ from kohakuterrarium.studio.sessions.live.run_classes import (
     apply_run_classes,
     read_killed_jobs,
     read_last_words,
+    read_restart,
     read_run_classes,
     read_unread_mail,
     read_waiting_inputs,
@@ -114,6 +115,7 @@ def _last_run(
         }
         if ran_in is not None and ended_with(copy, ran_in):
             found["jobs"] = read_killed_jobs(copy)
+            found["restart"] = read_restart(copy)
         return found
     except Exception as exc:  # noqa: BLE001 - the session resumes without it
         logger.warning("last run of a session unreadable", error=str(exc))
@@ -663,6 +665,7 @@ class TerrariumSessionAdapter:
                     closed_members=body.get("closed_members") or (),
                     use_all_parts=bool(body.get("use_all_parts")),
                     known_parts=body.get("known_parts") or (),
+                    guard_defaults=body.get("guard_defaults"),
                     io="hosted",
                 )
         except MissingResumeImagesError as exc:

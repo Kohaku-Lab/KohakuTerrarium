@@ -9,6 +9,7 @@ from kohakutui import App
 
 import kohakuterrarium.builtins.ktui.launcher as mod
 from kohakuterrarium.builtins.ktui import said_search, servers, starting
+from kohakuterrarium.builtins.ktui.saved_actions import Asking, delete_asked
 from kohakuterrarium.cli.select.select import Runnable, RunnableGroup
 from kohakuterrarium.computer.desks import note_used
 from kohakuterrarium.computer.places import known
@@ -64,7 +65,8 @@ def dialog(monkeypatch, tmp_path):
     app.start()
 
     async def run(name, *keys, team=()):
-        task = asyncio.create_task(mod._delete(app, name, team))
+        ui = Asking(app.run_dialog_async, app.notify)
+        task = asyncio.create_task(delete_asked(ui, name, team))
         await wait_until(lambda: f"Delete {name}?" in "\n".join(app.screen()))
         shown = "\n".join(app.screen())
         app.inject(*({"key": key} for key in keys), {"key": "enter"})

@@ -2,6 +2,7 @@
 
 import pytest
 
+from kohakuterrarium.computer.windows.hand import desk as module
 from tests.helpers.fake_windows import USERS, FakeApi, desk_of
 
 
@@ -53,6 +54,18 @@ def test_a_minimised_window_can_be_seen_again(api):
     api.there[2].minimised = True
     desk.windows()
     assert not api.there[2].minimised and api.order[-1] == 2
+
+
+def test_a_window_that_the_user_puts_away_is_gone_from_the_desk(api, monkeypatch):
+    desk = desk_of(api)
+    desk.take_in(1)
+    desk.steps_back(1)
+    # Windows minimises it a little later than it is told to
+    assert [window.id for window in desk.windows()] == [1]
+    api.there[1].minimised = True
+    assert [window.id for window in desk.windows()] == [1]
+    monkeypatch.setattr(module, "BACK_WITHIN_S", -1)
+    assert desk.windows() == [] and desk.is_whole()
 
 
 def test_a_window_of_the_user_is_drawn_smaller_and_never_moved(api):

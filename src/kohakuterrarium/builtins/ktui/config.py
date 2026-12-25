@@ -47,6 +47,8 @@ class KtuiConfig:
     verbosity: str = "medium"
     links: str = "auto"
     language: str = "auto"
+    # whether the picture of a creature is shown
+    pictures: bool = True
     # full-screen panels ("rail", "side"): {"width": int, "collapsed": bool}
     panes: dict = field(default_factory=dict)
     # attention, as the web's notification settings: the terminal title follows the
@@ -98,6 +100,7 @@ class KtuiConfig:
             self.links = "auto"
         if self.language not in LANGUAGES:
             self.language = "auto"
+        self.pictures = self.pictures is not False
         given = self.attention if isinstance(self.attention, dict) else {}
         self.attention = {k: bool(given.get(k, v)) for k, v in ATTENTION.items()}
         if not isinstance(self.taken, dict):

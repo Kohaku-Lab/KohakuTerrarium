@@ -62,6 +62,7 @@ from kohakuterrarium.utils.logging import (
 from kohakuterrarium.utils.process_limits import lift_process_limits
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
 from kohakuterrarium.terrarium.engine.cli.ktui_support import (
+    goes_on_in_server,
     ktui_unavailable,
     typed_session,
 )
@@ -495,8 +496,9 @@ async def _run(
                 asks.end()
                 answers.cancel()
             if store is not None:
-                removable = session == "__auto__"
-                await run_end.leave(engine, graph_id, store, removable)
+                if not goes_on_in_server():
+                    removable = session == "__auto__"
+                    await run_end.leave(engine, graph_id, store, removable)
             if on_screen:
                 leaving.begin()
         return 0

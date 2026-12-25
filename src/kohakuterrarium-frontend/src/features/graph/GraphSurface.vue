@@ -13,7 +13,7 @@
     <footer class="h-6 [@media(pointer:coarse)]:h-9 shrink-0 flex items-center gap-3 px-2 kt-text-micro font-mono text-warm-500 border-t border-warm-200 dark:border-warm-700 whitespace-nowrap overflow-hidden">
       <span class="flex items-center gap-1 shrink-0"><span class="w-1.5 h-1.5 rounded-full" :class="wsDot" />{{ wsLabel }}</span>
       <span class="shrink-0">{{ t("graph.summary.counts", view.projection.stats) }}</span>
-      <button v-if="view.projection.stats.asks" type="button" class="kt-tap-around shrink-0 flex items-center gap-1 px-1.5 rounded bg-amber/15 text-amber-shadow dark:text-amber-light font-medium hover:bg-amber/30" :title="t('graph.asks.next')" data-test="graph-asks-next" @click="showAsking"><span class="i-carbon-warning-alt text-amber kt-text-body" />{{ t("graph.asks.count", { n: view.projection.stats.asks }) }}</button>
+      <button v-if="view.projection.stats.asks" type="button" class="kt-tap-around shrink-0 flex items-center gap-1 px-1.5 rounded bg-amber/15 text-amber-shadow dark:text-amber-light font-medium hover:bg-amber/30" :title="t('graph.asks.next')" data-test="graph-asks-next" @click="showAsking"><span class="kt-text-body" :class="ASKS_SIGN" />{{ t("graph.asks.count", { n: view.projection.stats.asks }) }}</button>
       <span v-if="view.projection.stats.hosts > 1" class="shrink-0">{{ t("lab.count.machines", { n: view.projection.stats.hosts }) }}</span>
       <span v-if="view.isSample" class="px-1.5 rounded bg-amber/15 text-amber-shadow dark:text-amber-light">{{ t("graph.summary.sample") }}</span>
       <span v-if="live.error" class="text-coral truncate">{{ live.error }}</span>
@@ -32,6 +32,7 @@
 import { computed, nextTick, onMounted, onUnmounted, provide, ref, watch } from "vue"
 
 import "@/features/graph/graph.css"
+import { ASKS_SIGN } from "@/design/signs"
 import BusView from "@/features/graph/views/bus/BusView.vue"
 import FlowView from "@/features/graph/views/flow/FlowView.vue"
 import NetworkView from "@/features/graph/views/network/NetworkView.vue"
@@ -48,6 +49,7 @@ import { makeCreature, saveTeam } from "@/features/shell/rail/studioDoor"
 import { useGraphActions } from "@/features/graph/live/useGraphActions"
 import { askForLook } from "@/features/looks/choose/asked"
 import { useDensity } from "@/platform/device/useDensity"
+import { useShellKind } from "@/platform/device/useShellKind"
 import { actionMenuItems, isActionMenuId, runActionMenuId } from "@/ext/kinds/actions"
 import { graphNodeInfo } from "@/ext/kinds/graphSlots"
 import { useGraphLiveStore } from "@/features/graph/store/live"
@@ -62,6 +64,7 @@ const props = defineProps({
 
 const { t } = useI18n()
 const { isCompact } = useDensity()
+const { hasStudio } = useShellKind()
 const live = useGraphLiveStore()
 const view = useGraphViewStore(props.storeKey)
 const actions = useGraphActions(view)
@@ -202,7 +205,7 @@ const shownSession = computed(() => {
 function openMenu({ target: clicked, ...anchor }) {
   const target = clicked.kind === "pane" ? { ...clicked, item: shownSession.value } : clicked
   // Phones have no Studio.
-  const own = menuItemsFor(target, view, t).filter((item) => !(isCompact.value && item.id === "make-creature"))
+  const own = menuItemsFor(target, view, t).filter((item) => hasStudio.value || item.id !== "make-creature")
   const extra = actionTarget(target) ? actionMenuItems(actionTarget(target)) : []
   const items = extra.length && own.length ? [...own, { id: "ext-divider", divider: true }, ...extra] : [...own, ...extra]
   if (items.length) menu.value = { ...anchor, target, items, title: menuTitle(target) }
@@ -247,6 +250,8 @@ function onMenuPick(id) {
     case "start":
     case "stop":
       return actions[id](item)
+    case "rename":
+      return target.kind === "channel" ? actions.renameChannel(item) : actions.renameCreature(item)
     case "look":
       return askForLook(item.sessionId, item)
     case "new-channel-from":

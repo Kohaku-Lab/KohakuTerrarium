@@ -103,13 +103,28 @@ def request_session(path: str, note: str = "") -> None:
     _next_session, _next_note = path, note
 
 
-# a session that goes on in the KT server, where agents outside KT can join it
-_next_in_server: str | None = None
+# a session that goes on in the KT server, and the command it begins with there
+_next_in_server: tuple[str, str] | None = None
 
 
-def request_in_server(path: str) -> None:
+def request_in_server(path: str, first: str) -> None:
     global _next_in_server
-    _next_in_server = path
+    _next_in_server = path, first
+
+
+def goes_on_in_server() -> bool:
+    """Whether the session that ktui just left is needed by the KT server."""
+    return _next_in_server is not None
+
+
+# a session that runs in a KT server: its address, its id and the creature to show
+_next_there: tuple[str, str, str] | None = None
+
+
+def request_there(url: str, session_id: str, creature: str = "") -> None:
+    """Asks the launcher to attach to a session of the server at ``url`` after this one."""
+    global _next_there
+    _next_there = (url, session_id, creature)
 
 
 # a creature ktui's setup chose, started by the same launcher
@@ -158,11 +173,19 @@ def take_next_note() -> str:
     return note
 
 
-def take_next_in_server() -> str | None:
-    """The session that ktui asked to go on in the KT server (once), or None."""
+def take_next_in_server() -> tuple[str, str] | None:
+    """The session that ktui asked to go on in the KT server and the command it begins
+    with there (once), or None."""
     global _next_in_server
-    path, _next_in_server = _next_in_server, None
-    return path
+    asked, _next_in_server = _next_in_server, None
+    return asked
+
+
+def take_next_there() -> tuple[str, str, str] | None:
+    """The session in a server that ktui asked to show next (once), or None."""
+    global _next_there
+    there, _next_there = _next_there, None
+    return there
 
 
 def take_next_draft() -> str:
@@ -187,6 +210,7 @@ def take_next_session() -> str | None:
 
 
 __all__ = [
+    "goes_on_in_server",
     "RENDERER_ENV",
     "resume_note",
     "typed_session",
@@ -196,6 +220,7 @@ __all__ = [
     "request_creature",
     "request_in_server",
     "request_session",
+    "request_there",
     "take_next_creature",
     "take_full_screen",
     "take_next_draft",
@@ -203,4 +228,5 @@ __all__ = [
     "take_next_in_server",
     "take_next_note",
     "take_next_session",
+    "take_next_there",
 ]

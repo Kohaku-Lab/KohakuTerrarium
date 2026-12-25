@@ -3,7 +3,7 @@
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.core.config.load import _find_config_file, _load_config_file
+from kohakuterrarium.core.config.load import find_config_file, load_config_file
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.packages.installed.at_fault import package_at
@@ -28,9 +28,9 @@ def package_of_entry(config: AgentConfig, key: str, name: str) -> str:
 
 
 def _lists(folder: Path, key: str, name: str) -> bool:
-    file = folder if folder.is_file() else _find_config_file(folder)
+    file = folder if folder.is_file() else find_config_file(folder)
     try:
-        entries: Any = _load_config_file(file).get(key) if file else None
+        entries: Any = load_config_file(file).get(key) if file else None
     except (ConfigError, OSError):
         return False
     if not isinstance(entries, list):

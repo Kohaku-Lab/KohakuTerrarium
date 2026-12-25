@@ -172,8 +172,12 @@ the pointer to the most-recent non-active version. No re-download.
 kt self-update --rollback
 ```
 
-Or click **Roll back to …** in **Settings → Version and updates**. After an update the launcher keeps the active
-version and the `update.keep-versions` most recent others (default 3), and removes older ones.
+Or click **Roll back to …** in **Settings → Version and updates**. Once an update has started well, KT
+keeps the active version and the `update.keep-versions` others that were started last (default 1),
+and removes older ones, whether the update came with the app, from the page or from `kt self-update`.
+The running and the pinned version never go, nor one that a program still runs from. **Older
+versions to keep** in the same place sets the number; **Settings → Files → Older versions of KT**
+shows how much space they take and deletes them.
 
 ## Settings file
 
@@ -191,7 +195,7 @@ version and the `update.keep-versions` most recent others (default 3), and remov
   "update": {
     "mode": "notify-on-launch",
     "check-cache-hours": 24,
-    "keep-versions": 3
+    "keep-versions": 1
   },
   "runtime": {
     "active-version": "3.0.1",

@@ -216,13 +216,19 @@ class PluginManager(
             plugin = self.get_plugin(name)
             if isinstance(plugin, BasePlugin):
                 self.guards.look_at(plugin)
-                if by_hand:
-                    self.ask(plugin, "turned_on_by_hand")
+            self._told_by_hand(name, "turned_on_by_hand", by_hand)
             self._notify_selection_change()
             return True
+        self._told_by_hand(name, "turned_on_by_hand", by_hand)
         return any(getattr(p, "name", "") == name for p in self._plugins)
 
-    def disable(self, name: str) -> bool:
+    def _told_by_hand(self, name: str, hook: str, by_hand: bool) -> None:
+        plugin = self.get_plugin(name)
+        if by_hand and isinstance(plugin, BasePlugin):
+            self.ask(plugin, hook)
+
+    def disable(self, name: str, *, by_hand: bool = True) -> bool:
+        """Disable a plugin; ``by_hand`` as in :meth:`enable`."""
         for p in self._plugins:
             if getattr(p, "name", "") == name:
                 if self.ask(p, "refuses_disable"):
@@ -237,6 +243,7 @@ class PluginManager(
                     raise
                 logger.info("Plugin disabled", plugin_name=name)
                 self.guards.forget(name)
+                self._told_by_hand(name, "turned_off_by_hand", by_hand)
                 if changed:
                     self.ask(p, "on_disable")
                     self._notify_selection_change()
@@ -614,9 +621,21 @@ class PluginManager(
 
     async def call_ended(self, call: CallEnd) -> StopTurn | None:
         """Tell every plugin about a finished call; the first stop counts."""
+        return await self._first_stop("on_call_end", call)
+
+    async def before_request(self) -> StopTurn | None:
+        """Ask every plugin whether the model may be asked; the first stop counts."""
+        return await self._first_stop("on_request")
+
+    def allow_more(self) -> bool:
+        """Have the plugins raise a limit that ended a turn; whether one did."""
+        plugins = [p for p in self._applicable_plugins() if self.ask(p, "allow_more")]
+        return bool(plugins)
+
+    async def _first_stop(self, hook: str, *args: Any) -> StopTurn | None:
         stop: StopTurn | None = None
-        for plugin in self.hooked("on_call_end"):
-            answer = await self.call(plugin, "on_call_end", call)
+        for plugin in self.hooked(hook):
+            answer = await self.call(plugin, hook, *args)
             if stop is None and isinstance(answer, StopTurn):
                 stop = answer
         return stop
