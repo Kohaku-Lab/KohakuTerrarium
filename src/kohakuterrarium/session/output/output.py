@@ -16,6 +16,7 @@ from contextlib import nullcontext
 from functools import partial
 from typing import Any, Callable
 
+import kohakuterrarium.session.unread_mail as unread_mail
 from kohakuterrarium.core.agent.turn.startup_output import output_turn
 from kohakuterrarium.llm.cost import cost_fields
 from kohakuterrarium.session.file_note import CUT_OFF, FILE_NOTE
@@ -273,6 +274,16 @@ class SessionOutput(
                 self._total_cost = cost_fields(usage)
         except (KeyError, TypeError):
             pass
+
+    def mark_paused(self, paused: bool) -> None:
+        """The agent takes no turns, or takes them again."""
+        self._run.paused(paused)
+
+    def keep_mail(self, waiting: dict[str, str]) -> None:
+        """Hold what others sent and waits for a turn (id to text) in the session."""
+        self._submit_store_write(
+            unread_mail.keep, self._store, self._event_key_prefix, waiting
+        )
 
     def mark_running(self) -> None:
         """The agent was started: a stopped run record becomes idle again."""

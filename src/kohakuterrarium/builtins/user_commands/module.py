@@ -356,8 +356,8 @@ def _toggle_tool(
     except NotFoundError as exc:
         return UserCommandResult(error=str(exc))
     on = result["enabled"]
-    turned = "Tool '{name}' turned on." if on else "Tool '{name}' turned off."
-    lines = [say(turned, name=m["name"])]
+    off = "Tool '{name}' turned off, for its sub-agents too."
+    lines = [say("Tool '{name}' turned on." if on else off, name=m["name"])]
     if result["warning"]:
         lines.append(result["warning"])
     return UserCommandResult(output="\n".join(lines))

@@ -35,9 +35,7 @@ from kohakuterrarium.studio.sessions.live.registry import (
 )
 from kohakuterrarium.studio.sessions.live.run_classes import (
     apply_run_classes,
-    read_killed_jobs,
-    read_run_classes,
-    read_waiting_inputs,
+    read_whole_run,
 )
 from kohakuterrarium.studio.sessions.live.unfinished import remove_unfinished
 from kohakuterrarium.studio.sessions.registry import release_stale_store
@@ -115,9 +113,7 @@ async def restore_row(
             refusal = await asyncio.to_thread(refusal_for, session_dir, target)
             if refusal:
                 raise SessionNotResumableError(refusal)
-        classes = await asyncio.to_thread(read_run_classes, target)
-        jobs = await asyncio.to_thread(read_killed_jobs, target)
-        inputs = await asyncio.to_thread(read_waiting_inputs, target)
+        last_run = await asyncio.to_thread(read_whole_run, target)
         session = await resume_session(service, target, restore_runs=False)
     except Exception as exc:  # noqa: BLE001 - recorded for the Lab's Retry
         logger.warning("session restore failed", path=str(target), error=str(exc))
@@ -132,10 +128,8 @@ async def restore_row(
     applied = await apply_run_classes(
         engine,
         session.session_id,
-        classes,
+        **last_run,
         nudge=nudge,
-        jobs=jobs,
-        inputs=inputs,
         send_inputs=send_inputs,
     )
     logger.info(

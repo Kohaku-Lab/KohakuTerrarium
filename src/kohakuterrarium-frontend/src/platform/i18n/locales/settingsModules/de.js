@@ -14,7 +14,7 @@ export default {
   "settings.modules.nativeTools": "Anbieterinterne Werkzeuge",
   "settings.modules.groupByOrigin": "Nach Herkunft gruppieren",
   "settings.modules.originHint":
-    "Werkzeuge mit der Markierung builtin laufen auf diesem Rechner. Ersetzt eine andere Quelle ein Werkzeug gleichen Namens, zeigt die Liste das aktive.",
+    "Werkzeuge mit der Markierung builtin laufen auf diesem Rechner. Ersetzt eine andere Quelle ein Werkzeug gleichen Namens, zeigt die Liste das aktive. Ein ausgeschaltetes Werkzeug fehlt auch den Sub-Agenten.",
   "settings.modules.standing.browser.shared":
     "Arbeitet im gemeinsamen Browser, mit den Anmeldungen aus den Einstellungen.",
   "settings.modules.standing.browser.limited":

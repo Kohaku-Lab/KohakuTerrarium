@@ -341,7 +341,7 @@ WORDS = {
     "Plugin '{name}' enabled.": "プラグイン「{name}」を有効にしました。",
     "Plugin '{name}' disabled.": "プラグイン「{name}」を無効にしました。",
     "Tool '{name}' turned on.": "ツール「{name}」を有効にしました。",
-    "Tool '{name}' turned off.": "ツール「{name}」を無効にしました。",
+    "Tool '{name}' turned off, for its sub-agents too.": "ツール「{name}」を無効にしました。サブエージェントも使えません。",
     "No {name} helper.": "{name} が使えません。",
     "Reset all options on {name} to defaults.": "{name} の設定をすべて既定値に戻しました。",
     "Cleared overrides on {name}.": "{name} の上書きを消去しました。",

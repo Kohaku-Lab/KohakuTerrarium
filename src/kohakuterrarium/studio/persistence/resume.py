@@ -223,7 +223,7 @@ async def _resume(
         stores_for(service)[sid] = store
         await asyncio.to_thread(_index_hooks.attach, sid, store)
     _summary.track(engine)
-    if any(last_run.values()):
+    if last_run:
         await apply_run_classes(engine, sid, **last_run, nudge=False, send_inputs=False)
 
     await seat_who_asks(engine, sid)

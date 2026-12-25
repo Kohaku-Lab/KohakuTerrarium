@@ -337,7 +337,7 @@ WORDS = {
     "Plugin '{name}' enabled.": "'{name}' 플러그인을 켰습니다.",
     "Plugin '{name}' disabled.": "'{name}' 플러그인을 껐습니다.",
     "Tool '{name}' turned on.": "'{name}' 도구를 켰습니다.",
-    "Tool '{name}' turned off.": "'{name}' 도구를 껐습니다.",
+    "Tool '{name}' turned off, for its sub-agents too.": "'{name}' 도구를 껐습니다. 서브 에이전트도 쓸 수 없습니다.",
     "No {name} helper.": "{name}을(를) 사용할 수 없습니다.",
     "Reset all options on {name} to defaults.": "{name}의 모든 옵션을 기본값으로 되돌렸습니다.",
     "Cleared overrides on {name}.": "{name}의 재정의를 지웠습니다.",

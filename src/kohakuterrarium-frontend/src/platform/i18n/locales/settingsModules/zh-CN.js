@@ -12,7 +12,7 @@ export default {
   "settings.modules.nativeTools": "供应商原生工具",
   "settings.modules.groupByOrigin": "按来源分组",
   "settings.modules.originHint":
-    "标为 builtin 的工具在这台机器上运行。有别的来源替换同名工具时，列表显示正在用的那个。",
+    "标为 builtin 的工具在这台机器上运行。有别的来源替换同名工具时，列表显示正在用的那个。关掉的工具，子代理也不能用。",
   "settings.modules.standing.browser.shared": "使用共用的浏览器，有设置里的登录。",
   "settings.modules.standing.browser.limited":
     "使用自己的空白浏览器，因为它的网络受到限制。设置里的登录在这里不算数。",

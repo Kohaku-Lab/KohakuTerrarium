@@ -311,6 +311,7 @@ class AgentEventLoopMixin:
                                 registry.discard(cap)
             self._active_event_run = None
             self._active_event_captures = None
+            self._schedule_waiting()
             if self._turn_completion is completion:
                 self._turn_completion = None
             if not completion.done():

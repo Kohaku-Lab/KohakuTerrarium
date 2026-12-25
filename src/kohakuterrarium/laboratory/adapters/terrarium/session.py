@@ -41,6 +41,7 @@ from kohakuterrarium.studio.sessions.live.run_classes import (
     apply_run_classes,
     read_killed_jobs,
     read_run_classes,
+    read_unread_mail,
     read_waiting_inputs,
 )
 from kohakuterrarium.terrarium.drive.store.migration import drive_sidecar_family
@@ -107,6 +108,7 @@ def _last_run(
         found = {
             "classes": read_run_classes(copy),
             "inputs": read_waiting_inputs(copy),
+            "mail": read_unread_mail(copy),
         }
         if ran_in is not None and ended_with(copy, ran_in):
             found["jobs"] = read_killed_jobs(copy)

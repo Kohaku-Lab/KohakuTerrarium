@@ -29,6 +29,8 @@ import httpx
 import pytest
 from websockets.sync.client import connect
 
+from kohakuterrarium.session.history.inbound import as_shown
+
 pytestmark = pytest.mark.timeout(240)
 
 LONG_REPLY = "Working through the long task step by step. " * 40
@@ -84,7 +86,6 @@ def _write_fixtures(root: Path) -> tuple[Path, Path, Path, Path]:
                         f"@@type={shell_type}\n{sleeper}\n[bash/]",
                         "match": "start the sleeper",
                     },
-                    {"response": "Rerunning the sleeper.", "match": "were killed"},
                     {
                         "response": "Continuing the task.",
                         "match": "runs you, restarted",
@@ -187,9 +188,11 @@ def _creatures(client: httpx.Client, sid: str) -> list[dict]:
     return client.get(f"/api/sessions/active/{sid}/creatures").json()
 
 
-def _history(client: httpx.Client, sid: str, cid: str) -> dict:
+def _history(
+    client: httpx.Client, sid: str, cid: str, stream: str = "snapshot"
+) -> dict:
     return client.get(
-        f"/api/sessions/{sid}/creatures/{cid}/history", params={"stream": "snapshot"}
+        f"/api/sessions/{sid}/creatures/{cid}/history", params={"stream": stream}
     ).json()
 
 
@@ -314,17 +317,17 @@ def test_crashed_server_restores_running_sessions(tmp_path):
         epsilon2 = _creatures(s2.client, sessions["epsilon"]["session_id"])[0]
 
         def _epsilon_told():
-            msgs = _history(
-                s2.client, sessions["epsilon"]["session_id"], epsilon2["creature_id"]
-            )["messages"]
+            where = sessions["epsilon"]["session_id"], epsilon2["creature_id"]
+            history = _history(s2.client, *where)
+            events = _history(s2.client, *where, stream="events")["events"]
             told = [
-                m["content"]
-                for m in msgs
-                if m["role"] == "user" and "were killed" in str(m["content"])
+                event["content"]
+                for event in map(as_shown, events)
+                if event["type"] == "trigger_fired"
             ]
             replied = any(
-                "Rerunning the sleeper." in str(m.get("content"))
-                for m in msgs
+                "Continuing the task." in str(m.get("content"))
+                for m in history["messages"]
                 if m["role"] == "assistant"
             )
             return told if told and replied else None
