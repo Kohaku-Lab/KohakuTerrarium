@@ -311,6 +311,10 @@ class TestLink:
             await wait_until(lambda: len(engine.list_creatures()) == 3, interval=0.05)
             [again] = [c for c in engine.list_creatures() if c.name == "claude"]
             assert again.is_privileged
+            deadline = asyncio.get_running_loop().time() + 20
+            while not await questions():
+                assert asyncio.get_running_loop().time() < deadline
+                await asyncio.sleep(0.05)
 
             # What it asked before is still open, and answered now.
             guest_id = again.creature_id
