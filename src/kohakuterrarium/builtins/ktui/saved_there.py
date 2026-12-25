@@ -21,6 +21,7 @@ from kohakuterrarium.studio.persistence.session_index.said.finding import (
     SaidPlaces,
 )
 from kohakuterrarium.utils.deferred import deferred_module
+from kohakuterrarium.utils.language import system_language
 
 httpx = deferred_module("httpx")
 
@@ -93,6 +94,13 @@ def _where(row: Row) -> str:
     return say("on {machine}", machine=machines)
 
 
+def _open_in(row: Row) -> str:
+    """Where else than in the server the session is open, as the server says."""
+    found = row.get("open_in") or {}
+    said = (found.get("said") or {}).get(system_language())
+    return str(said or found.get("text") or "")
+
+
 def entry_of(row: Row) -> SavedEntry:
     """The session as a line of a list; its action is the name the server knows it by."""
     who = row.get("terrarium_name") or ", ".join((row.get("creatures") or [])[:3])
@@ -101,7 +109,8 @@ def entry_of(row: Row) -> SavedEntry:
     turns = many(int(row.get("turn_count") or 0), "{n} turn", "{n} turns")
     asks = len(row.get("questions") or ())
     waits = many(asks, "{n} for you to decide", "{n} for you to decide") if asks else ""
-    said = (waits, who, turns if shown else say("nothing said yet"), _where(row))
+    turns = turns if shown else say("nothing said yet")
+    said = (waits, _open_in(row), who, turns, _where(row))
     keys = ("title", "summary", "preview", "last_user", "last_reply")
     words = (*(row.get(key) for key in keys), row.get("config_path"), row.get("pwd"))
     entry = SavedEntry(

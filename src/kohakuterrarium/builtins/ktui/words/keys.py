@@ -31,12 +31,19 @@ WORDS = {
         "alt+j zum nächsten",
     ),
     "answer": ("回答", "回答", "回答", "답하기", "Antwort"),
-    "answer once {machine} is back": (
-        "{machine} 回來後才能回答",
-        "{machine} 回来后才能回答",
-        "{machine} が戻ると回答できます",
-        "{machine}이(가) 돌아오면 답할 수 있음",
-        "Antwort möglich, sobald {machine} wieder da ist",
+    "{machine} gets the answer once it is back": (
+        "{machine} 回來後就會收到回答",
+        "{machine} 回来后就会收到回答",
+        "回答は {machine} が戻ったときに届きます",
+        "{machine}이(가) 돌아오면 답이 전달됩니다",
+        "{machine} erhält die Antwort, sobald es wieder da ist",
+    ),
+    "{why} · the answer waits for it": (
+        "{why} · 回答在等它",
+        "{why} · 回答在等它",
+        "{why} · 回答はそれを待っています",
+        "{why} · 답이 기다리는 중",
+        "{why} · die Antwort wartet darauf",
     ),
     "answer below": (
         "在下方回答",
@@ -72,7 +79,6 @@ WORDS = {
     ),
     "change": ("更改", "更改", "変更", "변경", "ändern"),
     "change it": ("更改", "更改", "変更", "변경", "ändern"),
-    "choose": ("選擇", "选择", "選ぶ", "선택", "wählen"),
     "clear": ("清除", "清空", "消去", "지우기", "leeren"),
     "close": ("關閉", "关闭", "閉じる", "닫기", "schließen"),
     "column": ("欄", "列", "列", "열", "Spalte"),

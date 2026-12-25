@@ -252,9 +252,9 @@ def build_runtime_graph_section(engine: "Terrarium", creature: "Creature") -> st
             output_out.append(names.get(target, target))
 
     team = _build_team_block(engine, creature, graph)
-    leads_others = creature.is_privileged and len(graph.creature_ids) > 1
-    if not (listens or sends or output_in or output_out or leads_others):
-        return team
+    grouped = len(graph.creature_ids) > 1 or kin_elsewhere(engine, creature.creature_id)
+    if not (listens or sends or output_in or output_out or grouped):
+        return ""
 
     privileged_suffix = " — privileged" if creature.is_privileged else ""
 

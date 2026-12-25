@@ -79,7 +79,9 @@ async def drive_input(agent, *, startup: bool = False) -> None:
                     await turns_ended()
                     result = await agent.input.run_deferred_command(event.content)
                     if result is not None:
-                        if getattr(agent.input, "_exit_requested", False):
+                        # A command that stopped the agent ended the reading too.
+                        exits = getattr(agent.input, "_exit_requested", False)
+                        if exits or not agent._running:
                             return
                         if result.consumed:
                             continue

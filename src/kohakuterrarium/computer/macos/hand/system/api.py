@@ -8,6 +8,7 @@ from kohakuterrarium.computer.macos.hand.system import (
     core,
     inputs,
     processes,
+    sound,
 )
 from kohakuterrarium.computer.macos.hand.system import windows as window_list
 from kohakuterrarium.computer.macos.hand.system.access import Element
@@ -16,6 +17,14 @@ from kohakuterrarium.computer.macos.hand.system.windows import Box, Shown
 _DIALOGS = frozenset({"AXDialog", "AXSystemDialog", "AXFloatingWindow"})
 # A dialog and its window in the list may lie this far apart.
 _NEAR = 4
+# The button of an Open or Save panel that a key stands for: how its window calls it,
+# and its own name, which lies so many levels below the window.
+_PANELS = frozenset({"open-panel", "save-panel"})
+_IN_PANELS = {
+    "escape": ("AXCancelButton", "CancelButton"),
+    "return": ("AXDefaultButton", "OKButton"),
+}
+_DEEP = 3
 
 _sky = core.library("SkyLight", core.PRIVATE)
 _front = core.function(_sky, "_SLPSGetFrontProcess", c_int, c_void_p)
@@ -36,6 +45,8 @@ class MacApi:
     work_area = staticmethod(window_list.work_area)
     path = staticmethod(processes.path)
     app_of = staticmethod(processes.app_of)
+    answers_for = staticmethod(processes.answers_for)
+    sounding = staticmethod(sound.programs)
     began = staticmethod(processes.began)
     lineage = staticmethod(processes.lineage)
     running = staticmethod(processes.running)
@@ -119,6 +130,20 @@ class MacApi:
         element = self._element(window)
         button = element.child("AXCloseButton") if element is not None else None
         return button is not None and button.press()
+
+    def press_in_panel(self, window: Shown, key: str) -> bool:
+        """Press the button ``key`` stands for in an Open or Save panel; whether it is one.
+
+        Another program of macOS draws such a panel, and keys for this one miss it.
+        """
+        element = self._element(window) if key in _IN_PANELS else None
+        if element is None or element.get("AXIdentifier") not in _PANELS:
+            return False
+        attribute, name = _IN_PANELS[key]
+        button = element.child(attribute) or element.named(name, _DEEP)
+        if button is not None:
+            button.press()
+        return button is not None
 
     def takes_text(self, process: int) -> bool:
         """Whether the field in use can be given text as a whole, without keys."""

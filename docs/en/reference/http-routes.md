@@ -89,8 +89,9 @@ server shows the types.
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/go-on` | Have a creature go on with a turn that a crash or a silent service cut off. |  |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/history` | Return one bounded history page for a creature or channel tab. | `?since_event_id, paged, stream, limit, before, after, history_id, shared_paths, around` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/history/detail` | Retrieve a full history record identified by an opaque detail token. | `?stream*, ref*, history_id*` |
-| `GET /api/sessions/{session_id}/creatures/{creature_id}/input` | The inputs that wait until the creature's machine is back, oldest first. |  |
+| `GET /api/sessions/{session_id}/creatures/{creature_id}/input` | The `inputs` that wait until the creature's machine is back, oldest first, and the `answers` to its questions. |  |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/input` | Give a creature an input; `waiting` tells the entry when its machine is away. | `{content*, event_id*, branch_view, by, answers}` |
+| `POST /api/sessions/{session_id}/creatures/{creature_id}/input/answers` | Answer questions of a creature; `waiting` has the answers its machine gets once it is back. | `{answers*}` |
 | `DELETE /api/sessions/{session_id}/creatures/{creature_id}/input/answers/{event_id}` | Take the answer to a question out of the inputs that wait. |  |
 | `DELETE /api/sessions/{session_id}/creatures/{creature_id}/input/{event_id}` | Withdraw an input that waits; `withdrawn` is false when it is on its way. |  |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/interrupt` |  | `{send_now}` |
@@ -201,6 +202,7 @@ server shows the types.
 | `POST /api/sessions/rooms/{session_id}/{channel}/read` | The user has read a channel; `changed` when that was not known yet. | `{message_id}` |
 | `POST /api/sessions/rooms/{session_id}/{channel}/stop` | Stop all members of a channel at once; `stopped` when somebody was at work. |  |
 | `GET /api/sessions/stats` | Return aggregations over the sessions of the caller's list. |  |
+| `POST /api/sessions/{session_id}/task` | Have the creature a user would talk to work on a task. | `{text*, timeout, background_wait, commands, language}` |
 | `DELETE /api/sessions/{session_name}` | Delete every file belonging to one logical saved session. | `?artifacts, team, wait, operation` |
 | `GET /api/sessions/{session_name}/artifact-path/{filepath}` | Report the absolute local path of a session artifact. |  |
 | `GET /api/sessions/{session_name}/artifacts/{filepath}` | Serve a session artifact while enforcing directory containment. | `?small` |
@@ -226,7 +228,7 @@ server shows the types.
 | `GET /api/sessions/{session_name}/search/status` | Return the current vector-index state of a session, of its whole team. |  |
 | `GET /api/sessions/{session_name}/subagents` | List persisted sub-agent runs in one session or cluster. | `?parent, name, job_id` |
 | `GET /api/sessions/{session_name}/subagents/conversation` | Read an exact persisted conversation with safe legacy fallback. | `?parent*, job_id, name, run` |
-| `GET /api/sessions/{session_name}/summary` | Totals and hot turns; `only=subagents` gives just what those used, at once. | `?agent, only` |
+| `GET /api/sessions/{session_name}/summary` | Totals and hot turns; `only=subagents` gives just what those used and, in `left`, each creature that left. | `?agent, only` |
 | `POST /api/sessions/{session_name}/summary/refresh` |  |  |
 | `PUT /api/sessions/{session_name}/summary/text` |  | `{text}` |
 | `GET /api/sessions/{session_name}/timeline` | Compact per-event timing spans for the trace-tab lane overview. | `?agent, limit` |
@@ -455,6 +457,8 @@ server shows the types.
 | `POST /api/settings/codex-reset-consume` | Redeem a Codex reset credit on the targeted node. | `?node` `{idempotency_key, credit_id}` |
 | `GET /api/settings/codex-status` | Return Codex authentication status from the targeted node. | `?node` |
 | `GET /api/settings/codex-usage` | Return live Codex rate limits and reset credits for the target node. | `?node` |
+| `GET /api/settings/compact-idle` | The number of tokens, 0 for never, and the one that the switch sets. |  |
+| `PUT /api/settings/compact-idle` | Store `tokens`; idle creatures follow it from their next idle time on. |  |
 | `GET /api/settings/compact-model` | Return the model for the compactions of every creature, empty for its own. |  |
 | `POST /api/settings/compact-model` | Choose the model for compactions; an empty name means the creature's own. | `{name*}` |
 | `GET /api/settings/computer` | The choices, and under `known` every place with its state. | `?node` |
@@ -736,7 +740,7 @@ server shows the types.
 | `GET /api/persistence/viewer/{session_name}/exchanges` | The last `limit` quoted exchanges of the primary (or given) agent. | `?agent, limit` |
 | `GET /api/persistence/viewer/{session_name}/export` | Stream a session transcript in `md`, `html`, or `jsonl`. | `?format, agent` |
 | `GET /api/persistence/viewer/{session_name}/file` | The session as one file, also while it runs; a damaged one as it is. | `?whole` |
-| `GET /api/persistence/viewer/{session_name}/summary` | Totals and hot turns; `only=subagents` gives just what those used, at once. | `?agent, only` |
+| `GET /api/persistence/viewer/{session_name}/summary` | Totals and hot turns; `only=subagents` gives just what those used and, in `left`, each creature that left. | `?agent, only` |
 | `GET /api/persistence/viewer/{session_name}/timeline` | Compact per-event timing spans for the trace-tab lane overview. | `?agent, limit` |
 | `GET /api/persistence/viewer/{session_name}/tree` | The session with its forks, attached agents and what was merged into it. |  |
 | `GET /api/persistence/viewer/{session_name}/turns` |  | `?agent, from_turn, to_turn, limit, offset, aggregate` |
@@ -799,6 +803,7 @@ server shows the types.
 | `POST /api/studio/raise/creatures/{name}/open` |  | `{kind*}` |
 | `POST /api/studio/raise/creatures/{name}/restore` | Make files of the creature what they were then. | `{files*}` |
 | `POST /api/studio/raise/creatures/{name}/start-over` |  | `{kind*}` |
+| `POST /api/studio/raise/creatures/{name}/values` | Keep values for the `${VAR}` of its config in the key store of KT. | `{values*}` |
 | `POST /api/studio/raise/creatures/{name}/works-in` | Have the trial work in another folder. | `{folder*}` |
 | `GET /api/studio/raise/sessions/{session_id}` | The name its team would be saved under, and whether that is taken. |  |
 | `POST /api/studio/raise/sessions/{session_id}/creature` | Make a creature of one in the session, with a file of what was said. | `{creature_id*}` |

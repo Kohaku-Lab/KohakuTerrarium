@@ -670,6 +670,9 @@ class TestNodeProcessIntegration:
                 int(LOG_NAME.fullmatch(path.name)["pid"]) for path in keeper.log_paths
             }
             assert {first_pid, keeper.status.pid} < pids and len(pids) == 3
+            names = [one.name for one in keeper.log_paths[0].parent.iterdir()]
+            for pid in (first_pid, keeper.status.pid):
+                assert sum(f"_pid{pid}_" in name for name in names) == 1
             ended = [
                 i for i, one in enumerate(frames) if "process ended" in one["text"]
             ]
@@ -996,8 +999,8 @@ class TestNodeProcessIntegration:
             _until(back.has_creatures)
             login = {"username": "ben", "password": "secret"}
             assert ben.post("/api/auth/login", json=login).status_code == 200
-            rows = _until(lambda: ben.get("/api/sessions/active").json())
-            assert timed_sid in [row["session_id"] for row in rows]
+            active = lambda: ben.get("/api/sessions/active").json()
+            _until(lambda: timed_sid in [row["session_id"] for row in active()])
             ben.close()
         _reset_migration_state_for_tests()
 

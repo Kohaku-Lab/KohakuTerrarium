@@ -236,7 +236,8 @@ class AgentTurnMixin:
 
         Returns once no background job that reports back is running and no
         event is queued. ``text`` is the last reply that said anything;
-        activities and tool calls cover every turn.
+        activities and tool calls cover every turn, but those in which the
+        creature only answers what a user says meanwhile.
 
         Args:
             timeout: As for :meth:`run`, follow-up turns included.
@@ -255,7 +256,7 @@ class AgentTurnMixin:
         started = time.monotonic()
         clock = WorkClock()
         driven = TurnCapture()
-        follow_up = FollowUpCapture(driven)
+        follow_up = FollowUpCapture(driven, self.answers_user_only)
         self.output_router.add_secondary(follow_up)
         try:
             with self._turn_waits.followed(clock):
@@ -282,6 +283,12 @@ class AgentTurnMixin:
             if result.status == "error":
                 raise TurnError(result.error or "turn failed")
         return result
+
+    def answers_user_only(self) -> bool:
+        """Whether the running turn answers a user and no background work."""
+        run = getattr(self, "_active_event_run", None) or ()
+        kinds = {env.event.type for env in run}
+        return EventType.USER_INPUT in kinds and EventType.TOOL_COMPLETE not in kinds
 
     @property
     def settled(self) -> bool:
@@ -357,9 +364,16 @@ class AgentTurnMixin:
                 elif idle_since is None or follow_up.turns != seen_turns:
                     idle_since = idle.spent
                 seen_turns = follow_up.turns
-                if idle_since is not None and (
-                    announced != self._awaited_background
-                    or time.monotonic() >= notice_at
+                if idle_since is not None and enough is not None:
+                    if await enough() and self.settled_but_for(self.awaited_background):
+                        return None
+                if (
+                    idle_since is not None
+                    and self._awaited_background
+                    and (
+                        announced != self._awaited_background
+                        or time.monotonic() >= notice_at
+                    )
                 ):
                     announced = set(self._awaited_background)
                     notice_at = time.monotonic() + (wait_notice_every or math.inf)
@@ -367,8 +381,6 @@ class AgentTurnMixin:
                         on_wait(self.describe_jobs(announced))
                 ask_left = None
                 if idle_since is not None and enough is not None:
-                    if await enough() and self.settled_but_for(self.awaited_background):
-                        return None
                     ask_left = _ASK_EVERY_S
                 work_left = None
                 if timeout is not None and not clock.paused:

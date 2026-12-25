@@ -118,6 +118,9 @@ async def _notes(frames):
     await finish_within(read(), "saving again", 40)
     notes = [f["note"] for f in sent if f.get("activity_type") == "file_note"]
     assert [note["kind"] for note in notes] == ["not_saved"]
+    # Under a turn, a page that shows an older version of that turn would not tell them.
+    told = [f for f in sent if f.get("activity_type") in ("file_note", "session_saved")]
+    assert not any("turn_index" in frame or "branch_id" in frame for frame in told)
     return notes
 
 

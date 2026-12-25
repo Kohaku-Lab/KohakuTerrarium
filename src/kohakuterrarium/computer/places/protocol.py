@@ -54,7 +54,8 @@ class Features:
     ``installs`` is false where nothing is set up that could be deleted, ``keeps`` where
     nothing of a desk stays when it ends. ``with_user`` marks a desktop the user works
     at too; its screens are a :class:`SharedScreen`. ``resets`` is false where a
-    creature cannot start its desk over, as the user keeps it.
+    creature cannot start its desk over, as the user keeps it. ``deaf`` is a code for
+    why nothing there can be heard, live or with a ``listen`` step; else it is empty.
     """
 
     steps: frozenset[str]
@@ -68,6 +69,7 @@ class Features:
     keeps: bool = True
     with_user: bool = False
     resets: bool = True
+    deaf: str = ""
 
 
 def steps_of(known: dict[str, "Place"], places: tuple[str, ...]) -> frozenset[str]:

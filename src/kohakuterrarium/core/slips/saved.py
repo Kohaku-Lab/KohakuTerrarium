@@ -4,6 +4,9 @@ from collections.abc import Collection
 from typing import Any
 
 from kohakuterrarium.core.slips.model import Slip
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
 
 
 def slips_key(agent: str) -> str:
@@ -23,6 +26,29 @@ def saved_rows(store: Any, agent: str) -> list[dict[str, Any]]:
     except KeyError:
         rows = []
     return [row for row in rows if isinstance(row, dict)]
+
+
+def unread_rows(store: Any, agent: str) -> list[dict[str, Any]]:
+    """The waiting slips of ``agent`` that its event log does not hold (requires blocking)."""
+    rows = saved_rows(store, agent)
+    fields = store.get_event_fields(agent, frozenset({"slip_id"})) if rows else ()
+    read = {event.get("slip_id") for event in fields}
+    return [row for row in rows if row.get("slip_id") not in read]
+
+
+def save_rows(store: Any, agent: str, rows: list[dict[str, Any]]) -> None:
+    """Keep ``rows`` as all that wait, once the events so far are on disk (requires blocking)."""
+    try:
+        store.flush_or_hold()
+        store.state[slips_key(agent)] = rows
+    except Exception as e:  # noqa: BLE001 - they still reach a running agent
+        logger.warning("Waiting slips not saved", error=str(e))
+
+
+def told_in_slips(store: Any, agent: str, what: str) -> set[str]:
+    """The ids that the waiting slips of ``agent`` name as ``what`` in their ``meta``."""
+    metas = [row.get("meta") or {} for row in saved_rows(store, agent)]
+    return {one for meta in metas for one in meta.get(what) or ()}
 
 
 def leave_slip(
@@ -52,4 +78,13 @@ def _others(
     ]
 
 
-__all__ = ["drop_slips", "leave_slip", "saved_rows", "slip_row", "slips_key"]
+__all__ = [
+    "drop_slips",
+    "leave_slip",
+    "save_rows",
+    "saved_rows",
+    "slip_row",
+    "slips_key",
+    "told_in_slips",
+    "unread_rows",
+]

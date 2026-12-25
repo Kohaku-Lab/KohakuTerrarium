@@ -54,7 +54,7 @@ function modelOf(key) {
 }
 
 const conversations = computed(() =>
-  Object.entries(chat.tokenUsage || {})
+  Object.entries(chat.presentUsage || chat.tokenUsage || {})
     .filter(([, u]) => (u?.total || u?.prompt || u?.completion) > 0)
     .map(([key, u]) => ({
       key,
@@ -68,9 +68,10 @@ const conversations = computed(() =>
 )
 
 const tokenWords = useTokenWords()
-const { totals, subagentsUsed } = useUsage(session)
+const { totals, left, subagentsUsed } = useUsage(session)
+const gone = computed(() => left.value.filter((one) => one.total).map((one) => ({ ...one, key: `left:${one.name}`, label: t("widget.usage.left", { name: one.name }), model: "" })))
 const subagents = computed(() => (subagentsUsed.value ? [{ key: "sub-agents", label: t("set.cost.subagents"), model: "", ...chat.subagentUsage }] : []))
-const rows = computed(() => [...conversations.value, ...subagents.value])
+const rows = computed(() => [...conversations.value, ...gone.value, ...subagents.value])
 
 const priceOf = useModelPrices(() => conversations.value.map((row) => row.model))
 

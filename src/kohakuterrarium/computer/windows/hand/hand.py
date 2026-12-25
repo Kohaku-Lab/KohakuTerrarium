@@ -303,9 +303,11 @@ class Hand:
         otherwise = None
         spot = self._desk.on_screen(window, x, y)
         if not held:
-            told = partial(self._mouse.click, window.id, spot, button, count)
+            in_qt = self._desk.is_drawn_by_qt(window.id, spot)
+            click = self._mouse.click_in_qt if in_qt else self._mouse.click
+            told = partial(click, window.id, spot, button, count)
             otherwise = partial(asyncio.to_thread, told)
-        if otherwise and self._leaves_out(window):
+        if otherwise and self._leaves_out(window, spot):
             await self._tell(window, otherwise)
             return
         if button == "left" and count == 1 and "modifier" not in values:
@@ -351,26 +353,32 @@ class Hand:
             return
         otherwise = None
         if not held:
-            ends = (self._desk.on_screen(window, *point) for point in path)
+            ends = [self._desk.on_screen(window, *point) for point in path]
             told = partial(
                 self._mouse.drag, window.id, *ends, button, ms, values["steps"]
             )
             otherwise = partial(asyncio.to_thread, told)
-            if self._leaves_out(window):
+            if self._leaves_out(window, ends[0]):
                 await self._tell(window, otherwise)
                 return
         await self._act("drag", "drag", window, otherwise, **values)
 
-    def _leaves_out(self, window: DeskWindow) -> bool:
+    def _leaves_out(self, window: DeskWindow, spot: tuple[int, int]) -> bool:
         """Whether the driver is not asked to use the mouse in this window: it does not
-        see some menus, brings a browser to the front, and its drags are lost there."""
-        return window.id in self._dropped or self._desk.draws_page(window.id)
+        see some menus, brings a browser to the front, and waits in vain for Qt."""
+        return (
+            window.id in self._dropped
+            or self._desk.draws_page(window.id)
+            or self._desk.is_drawn_by_qt(window.id, spot)
+        )
 
     async def _tell(self, window: DeskWindow, told: Callable[[], Awaitable]) -> None:
         """Do an action of the mouse without the driver."""
         self._begin(window)
         self._fresh.clear()
         with self._desk.acting_on(self._desk.main_of(window)):
+            if self._desk.is_turned_to(window.id):
+                await asyncio.to_thread(self._keyboard.turn_to, window.id)
             await told()
 
     async def _scroll(self, step: dict[str, Any]) -> None:
@@ -659,7 +667,11 @@ class Hand:
         listening = [window for window in windows if window.title and window.enabled]
         new = [window for window in listening if window.id not in self._there_then]
         clicked = [window for window in listening if window.id == self._chosen]
-        return next(reversed(new or clicked or listening), None)
+        window = next(reversed(new or clicked or listening), None)
+        if window is None:
+            return None
+        gets_them = self._desk.takes_keys_for(window.id)
+        return next((one for one in listening if one.id == gets_them), window)
 
     def _at(self, x: float, y: float) -> DeskWindow:
         windows = self._desk.windows()

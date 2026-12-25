@@ -11,7 +11,7 @@
       <div v-if="mode === 'create'" class="flex flex-col gap-1">
         <label class="kt-text-body text-warm-500">{{ t("field.kind") }}</label>
         <el-select :aria-label="t('field.kind')" v-model="form.kind" size="small" :placeholder="t('edit.pickKind')" class="w-full">
-          <el-option v-for="k in kinds" :key="k" :value="k" :label="k" />
+          <el-option v-for="k in kinds" :key="k" :value="k" :label="words.kind(k)" />
         </el-select>
         <p v-if="!kinds.length" class="kt-text-caption text-amber-shadow dark:text-amber-light">{{ t("edit.noKinds") }}</p>
       </div>
@@ -132,7 +132,8 @@ const props = defineProps({
 
 const emit = defineEmits(["update:modelValue", "create", "save", "load-server"])
 
-const { t } = useDriveText()
+const words = useDriveText()
+const { t } = words
 
 const form = reactive({
   kind: "",

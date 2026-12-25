@@ -15,7 +15,8 @@ const COLLAPSED_KEY = "kt.rail.collapsed"
 export const MIN_RAIL_WIDTH = 180
 export const MAX_RAIL_WIDTH = 480
 export const DEFAULT_RAIL_WIDTH = 240
-export const COLLAPSED_RAIL_WIDTH = 48
+/** The mark in its middle stands where it stands in the open rail. */
+export const COLLAPSED_RAIL_WIDTH = 51
 
 function loadCollapsed() {
   try {

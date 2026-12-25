@@ -15,7 +15,12 @@ from kohakuterrarium.llm.dialect import resolve_api_dialect
 from kohakuterrarium.llm.responses import ws_options
 from kohakuterrarium.llm.anthropic.cache import apply_anthropic_cache_markers
 from kohakuterrarium.llm.anthropic.models import claude_version
-from kohakuterrarium.llm.cache_lifetime import anthropic_lifetime, openai_lifetime
+from kohakuterrarium.llm.cache_lifetime import (
+    anthropic_lifetime,
+    anthropic_promise,
+    openai_lifetime,
+    openai_promise,
+)
 from kohakuterrarium.llm.profiles.api_keys import backend_api_key, get_api_key
 from kohakuterrarium.llm.base import (
     BaseLLMProvider,
@@ -96,6 +101,8 @@ logger = get_logger(__name__)
 # Canonical endpoints used by built-in profiles.
 OPENAI_BASE_URL = "https://api.openai.com/v1"
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
+# Services whose documentation says how long they keep a prompt, or pass it on.
+_NAMES_ITS_CACHE = ("api.openai.com", "openrouter.ai", "api.anthropic.com")
 
 _GOOGLE_SOUNDS = frozenset(
     f"{SOUND}/{name}" for name in ("aac", "aiff", "flac", "m4a", "ogg")
@@ -185,11 +192,30 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
         )
 
     def cache_lifetime(self) -> float:
-        if self.api_dialect == "anthropic" or claude_version(self.config.model):
-            mark = self.extra_body.get("cache_control")
-            chosen = mark.get("ttl") if isinstance(mark, dict) else None
-            return anthropic_lifetime({**self.extra_body, "prompt_cache_ttl": chosen})
+        if self._is_claude():
+            return anthropic_lifetime(self._claude_settings())
         return openai_lifetime(self.config.model, self.extra_body)
+
+    def cache_promise(self) -> float | None:
+        address = self.base_url.lower()
+        if not any(known in address for known in _NAMES_ITS_CACHE):
+            return None
+        if self._is_claude():
+            if self.api_dialect != "anthropic" and not self._takes_cache_marks():
+                return None
+            return anthropic_promise(self.config.model, self._claude_settings())
+        return openai_promise(self.config.model, self.extra_body)
+
+    def _is_claude(self) -> bool:
+        return self.api_dialect == "anthropic" or bool(
+            claude_version(self.config.model)
+        )
+
+    def _claude_settings(self) -> dict[str, Any]:
+        """The settings, with the lifetime of the cache mark as Anthropic's API has it."""
+        mark = self.extra_body.get("cache_control")
+        chosen = mark.get("ttl") if isinstance(mark, dict) else None
+        return {**self.extra_body, "prompt_cache_ttl": chosen}
 
     def _can_add_tools(self) -> bool:
         return (
@@ -261,6 +287,10 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
         if self._go_session:
             self._go_session = uuid4().hex
             self.prompt_cache_key = None
+
+    def keep_cache_route(self, origin: Any) -> None:
+        self._go_session = origin._go_session
+        self.prompt_cache_key = origin.prompt_cache_key
 
     def with_model(self, name: str) -> "OpenAIProvider":
         """Return a sibling provider using the same SDK client."""

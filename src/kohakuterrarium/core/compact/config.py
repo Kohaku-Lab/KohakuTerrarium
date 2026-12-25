@@ -28,6 +28,9 @@ class CompactConfig:
     # The model that writes the summary: ``None`` follows the setting for all
     # creatures, ``"inherit"`` is the creature's own.
     compact_model: str | None = None
+    # From how many tokens on it is compacted while the creature is idle, shortly
+    # before its provider forgets it: ``None`` follows the setting for all, 0 is never.
+    when_idle: int | None = None
     # The ``max_tokens`` that the user wrote, which another model does not change.
     stated_tokens: int | None = field(default=None, init=False)
 

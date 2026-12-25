@@ -426,6 +426,34 @@ async def test_the_clicked_window_has_the_keys_and_not_its_palette(hand, api, dr
     assert [window for window, *_ in hand.own["keyboard"].told] == [2, 3, 4]
 
 
+async def test_a_window_of_qt_is_turned_to_and_clicked_without_the_driver(
+    hand, api, driver
+):
+    """Its programs time out when the driver asks them what lies at a point, and one
+    clicked before it was turned to gives its keys to nobody."""
+    api.there[2].kind, api.there[2].client = "Qt6102QWindowIcon", 20
+    await step(hand, do="click", x=60, y=60, count=2)
+    assert hand.own["keyboard"].told == [(2, "turned to")] and not driver.told
+    assert hand.own["mouse"].told == [("click_in_qt", 2, (160, 110), "left", 2)]
+    # the bar with the title is of Windows
+    await step(hand, do="click", x=60, y=40)
+    assert [told[0] for told in driver.told] == ["click"]
+    # a menu closes when the window below it is left
+    api.open(3, "", (200, 100, 100, 100), owner=2, kind="Qt6102QWindowPopupSaveBits")
+    await step(hand, do="click", x=120, y=70)
+    assert len(hand.own["keyboard"].told) == 1
+    assert hand.own["mouse"].told[-1][:2] == ("click_in_qt", 3)
+
+
+async def test_a_palette_of_qt_that_opens_does_not_get_the_text(hand, api):
+    api.there[2].kind = "Qt6102QWindowIcon"
+    api.let_listen(2, 2)
+    await step(hand, do="click", x=60, y=60)
+    api.open(3, "Paint", (400, 200, 90, 90), owner=2, kind="Qt6102QWindowToolSaveBits")
+    await step(hand, do="type", text="son")
+    assert hand.own["keyboard"].told[-1] == (2, "son")
+
+
 async def test_a_drag_is_one_straight_stretch(hand, driver):
     await step(hand, do="drag", path=[[60, 40], [90, 80]], ms=320)
     tool, window, values = driver.told[0]

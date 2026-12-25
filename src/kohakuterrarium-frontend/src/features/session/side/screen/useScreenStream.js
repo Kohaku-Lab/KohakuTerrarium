@@ -2,6 +2,7 @@
 
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from "vue"
 
+import { soundIn, useScreenSound } from "@/features/session/side/screen/useScreenSound"
 import { openSocket } from "@/platform/ws/wsUrl"
 
 const AGAIN_MS = 2000
@@ -41,7 +42,8 @@ export const signInPath = (node) =>
  * "closed"; a connection that was open is made again by itself. `missed` is
  * "notSent" or "unsure" for a while after an input of the user got lost.
  * `hand(files)` sends files of the user's device that the page of a browser asked for; `handing`
- * is `{ name, percent }` meanwhile.
+ * is `{ name, percent }` meanwhile. `sound` is what plays there, muted until the user wants to
+ * hear it, and muted again for another screen.
  * With `every`, no more than one picture in so many ms comes. A `card` in the conversation gets
  * none of what is private, and hears whether that is so.
  */
@@ -69,17 +71,23 @@ export function useScreenStream(path, { every = 0, card = false } = {}) {
     if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message))
   }
 
+  const sound = useScreenSound(send)
+
   function take(message) {
     if (message.type === "places") {
       places.value = message.places
       link.value = message.places.length ? "open" : "none"
       tellView()
+      sound.again()
     } else if (message.type === "state") {
       if (!message.running) put(null)
       if (!message.files || message.error) endHanding()
       if (message.error) say(message.error, message.running)
       else if (message.running && !saying) error.value = ""
       screen.value = message
+    } else if (message.type === "muted") {
+      sound.mute()
+      if (message.error) say(message.error, true)
     } else if (message.type === "missed") {
       miss(message.sent ? "unsure" : "notSent")
     } else if (message.type === "error") {
@@ -187,11 +195,14 @@ export function useScreenStream(path, { every = 0, card = false } = {}) {
     if (!path.value) return
     link.value = "connecting"
     const mine = openSocket(path.value)
+    mine.binaryType = "arraybuffer"
     socket = mine
     mine.onmessage = (event) => {
       if (socket !== mine) return
-      if (typeof event.data === "string") take(JSON.parse(event.data))
-      else show(event.data)
+      if (typeof event.data === "string") return take(JSON.parse(event.data))
+      const heard = soundIn(event.data)
+      if (heard) sound.play(heard)
+      else show(new Blob([event.data], { type: "image/jpeg" }))
     }
     mine.onclose = () => {
       if (socket !== mine) return
@@ -217,8 +228,18 @@ export function useScreenStream(path, { every = 0, card = false } = {}) {
     error.value = missed.value = ""
   }
 
-  watch(path, connect, { immediate: true })
-  onBeforeUnmount(close)
+  watch(
+    path,
+    () => {
+      sound.mute()
+      connect()
+    },
+    { immediate: true },
+  )
+  onBeforeUnmount(() => {
+    sound.mute()
+    close()
+  })
   return {
     path,
     link,
@@ -229,6 +250,7 @@ export function useScreenStream(path, { every = 0, card = false } = {}) {
     error,
     missed,
     handing,
+    sound,
     send,
     hand,
     fit,

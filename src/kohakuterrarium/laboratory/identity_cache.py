@@ -80,6 +80,9 @@ class IdentityCache:
         # Where a login that has run out is asked for again, and which are now.
         self._loop: asyncio.AbstractEventLoop | None = None
         self._renewing: dict[str, asyncio.Task] = {}
+        # Why the host does not tell how sessions are summarized, and until when.
+        self._summary_refused: RequestRefusedError | None = None
+        self._ask_summary_at = 0.0
         # Weak references discard per-key locks after all concurrent waiters
         # release them, preventing growth from one-time cache keys.
         self._locks: "weakref.WeakValueDictionary[str, asyncio.Lock]" = (
@@ -108,9 +111,30 @@ class IdentityCache:
         body = await self._request("get_compact_model", {})
         return str(body.get("model") or "")
 
+    async def get_compact_when_idle(self) -> int:
+        """From how many tokens on the host has idle conversations compacted.
+
+        0 for never, which a host that does not know the setting also means.
+        """
+        body = await self._request("get_compact_model", {})
+        return int(body.get("when_idle") or 0)
+
     async def get_session_summary(self) -> dict[str, Any]:
-        """How the host has sessions summarized now."""
-        return await self._request("get_session_summary", {})
+        """How the host has sessions summarized now.
+
+        A host that does not tell it is asked again only after a while.
+        """
+        if (
+            self._summary_refused is not None
+            and time.monotonic() < self._ask_summary_at
+        ):
+            raise self._summary_refused
+        try:
+            return await self._request("get_session_summary", {})
+        except RequestRefusedError as exc:
+            self._summary_refused = exc
+            self._ask_summary_at = time.monotonic() + self._profile_ttl
+            raise
 
     async def get_default_model(self) -> str:
         """The host's default model now, ``""`` without one."""

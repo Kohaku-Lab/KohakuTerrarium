@@ -1,7 +1,7 @@
 <template>
   <SettingsRow :title="t(`computer.place.${place.id}`)" :hint="t(`computer.place.${place.id}.hint`)" :status="status" :tone="tone" :data-place="place.id">
     <template v-if="isSeat" #detail><SeatPart :place="place" :busy="busy" @control="(name, value) => $emit('control', name, value)" /></template>
-    <template v-else-if="place.id === 'windows.background'" #detail><PlaceFacts class="mt-1.5" :facts="['programs', 'yours', 'unsaved'].map((fact) => t(`computer.background.fact.${fact}`))" /></template>
+    <template v-else-if="place.id === 'windows.background'" #detail><PlaceFacts class="mt-1.5" :facts="['programs', 'yours', 'sound', 'unsaved'].map((fact) => t(`computer.background.fact.${fact}`))" /></template>
     <template v-else-if="place.id === 'macos.background' && place.status !== 'not_here'" #detail><MacPart :place="place" :busy="busy" @control="(name, value) => $emit('control', name, value)" /></template>
     <el-popconfirm v-if="(place.status === 'ready' && place.installs) || HOLDS_SOMETHING.has(place.reason)" :title="clearing" width="280" @confirm="$emit('clear')">
       <template #reference>
@@ -33,6 +33,8 @@ defineEmits(["choose", "set-up", "clear", "control"])
 
 /** Reasons whose detail holds a command for the user. */
 const TELLS_HOW = new Set(["programs_missing"])
+/** Why a place has no sound, where a program that the user installs brings it. */
+const HEARS_WITH_MORE = new Set(["sound_server_missing", "sound_recorder_missing"])
 /** Not ready, and there is already something that was set up. */
 const HOLDS_SOMETHING = new Set(["seat_closed", "permissions_missing"])
 
@@ -46,11 +48,11 @@ const clearing = computed(() => {
 const asks = computed(() => /^asking /.test(props.place.detail))
 const failed = computed(() => props.place.reason !== "runtime_missing" && ["can_set_up", "ready"].includes(props.place.status) && Boolean(props.place.detail))
 const status = computed(() => {
-  const { status: now, reason, detail, size_mb: size, walled, shared } = props.place
+  const { status: now, reason, detail, size_mb: size, walled, shared, deaf } = props.place
   const gigabytes = ((size || 0) / 1000).toFixed(1)
   if (now === "ready") {
     const newer = reason && t(`computer.reason.${reason}`, { size: gigabytes })
-    return [newer, shared && t("computer.shared"), !walled && t("computer.unwalled"), failed.value && t("computer.failed", { detail: stageText(detail, t) })].filter(Boolean).join(" ")
+    return [newer, shared && t("computer.shared"), !walled && t("computer.unwalled"), HEARS_WITH_MORE.has(deaf) && t(`computer.deaf.${deaf}`), failed.value && t("computer.failed", { detail: stageText(detail, t) })].filter(Boolean).join(" ")
   }
   if (now === "setting_up") return [!asks.value && t("computer.settingUp"), stageText(detail, t)].filter(Boolean).join(" ")
   if (failed.value) return t("computer.failed", { detail: stageText(detail, t) })

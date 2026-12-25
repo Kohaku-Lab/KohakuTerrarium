@@ -4,11 +4,12 @@
       <ActingFigure ref="figure" :look="look" :situation="situation" :stopped="stopped" :holds="holds" :rests="!up" :size="size" :free="MARGIN" @greeted="$emit('greeted')" />
     </span>
     <HelperAnimals v-if="up" class="edge-figure__helpers" :style="{ right: `${right + size + BESIDE}px` }" :subagents="helpers.subagents" :commands="helpers.commands" :height="animals" />
-    <GraphContextMenu v-if="menu" :x="menu.x" :y="menu.y" :items="[{ id: 'look', label: t('looks.change'), icon: 'i-carbon-color-palette' }]" @pick="pick" @close="menu = null" />
+    <GraphContextMenu v-if="menu" :x="menu.x" :y="menu.y" :items="entries" @pick="pick" @close="menu = null" />
   </div>
 </template>
 
 <script setup>
+import { ElMessage } from "element-plus"
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
 import GraphContextMenu from "@/features/graph/canvas/GraphContextMenu.vue"
@@ -16,12 +17,13 @@ import ActingFigure from "@/features/looks/figure/ActingFigure.vue"
 import { behind } from "@/features/looks/chat/behind"
 import { useFigureMenu } from "@/features/looks/chat/figureMenu"
 import HelperAnimals from "@/features/looks/helpers/HelperAnimals.vue"
+import { chatSize } from "@/features/looks/store/shown"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
  * The creature of a conversation leaning on the upper edge of what lies below
  * the transcript, at the right end, with its helpers beside it. The pointer
- * goes through all of them; a right click or a long press on her offers another look. The conversation ends above her. She stands left of the dock
+ * goes through all of them; a right click or a long press on her offers another look and to have no figure in the chats. The conversation ends above her. She stands left of the dock
  * and of its open window, and goes below the edge while there is no room beside them, the
  * reader is further up, the composer is tall, a panel on it covers her, a greeting reaches behind her or the
  * conversation is too low for her, as above a keyboard.
@@ -61,6 +63,8 @@ const DOCK_STEP = 200
 const ROOM = "--kt-figure-room"
 // A line behind her for longer than this was brought there by the reader.
 const STAYS_MS = 200
+// How long the page says how she comes back.
+const HIDDEN_MS = 8000
 
 const edge = ref(null)
 const grown = ref(false)
@@ -89,12 +93,15 @@ watch(
 const figure = ref(null)
 const menu = ref(null)
 useFigureMenu(
-  (at) => props.changes && up.value && !!figure.value?.meets(at),
+  (at) => up.value && !!figure.value?.meets(at),
   (at) => (menu.value = at),
 )
-function pick() {
+const entries = computed(() => [...(props.changes ? [{ id: "look", label: t("looks.change"), icon: "i-carbon-color-palette" }] : []), { id: "hide", label: t("looks.hideHere"), icon: "i-carbon-view-off" }])
+function pick(id) {
   menu.value = null
-  emit("change")
+  if (id === "look") return emit("change")
+  chatSize.value = "none"
+  ElMessage({ message: t("looks.hidden"), type: "info", duration: HIDDEN_MS })
 }
 
 let frame = 0

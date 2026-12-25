@@ -2182,9 +2182,9 @@ class TestKtuiWorkflow:
             assert unread.unread == 0
 
             # a creature that joins the graph while ktui runs is attached and can be talked to
-            late = _creature(
-                monkeypatch, tmp_path, [ScriptEntry("late reply", match="hey")], "late"
-            )
+            used = {"prompt_tokens": 1200, "completion_tokens": 30}
+            reply = ScriptEntry("late reply", match="hey", usage=used)
+            late = _creature(monkeypatch, tmp_path, [reply], "late")
             await engine.add_creature(late, graph=helper.graph_id)
             await _until(lambda: "late" in shell.entries, "the late creature attached")
             await _type(app, "@late hey")
@@ -2382,6 +2382,9 @@ class TestKtuiWorkflow:
                 "the lists",
             )
             await tab_shows("settings", 3)
+            # what a creature used that left is still part of the cost
+            await find("Cost", "late left")
+            await says("price unknown for 1.2k tokens")
             await find("repeat_guard", "Plugins for helper")
             plugins = helper.agent.plugins
             assert plugins.is_enabled("repeat_guard")

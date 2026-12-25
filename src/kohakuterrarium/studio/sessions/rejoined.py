@@ -20,6 +20,7 @@ from kohakuterrarium.studio.sessions.remote_meta import copy_usage_meta, take_st
 from kohakuterrarium.studio.sessions.stop.remote import mark_members, stop_members
 from kohakuterrarium.studio.sessions.store_attach import mirror_dir
 from kohakuterrarium.terrarium.multi_node.bridges import learn_bridges
+from kohakuterrarium.terrarium.multi_node.clocks import clock_ahead, times_here
 from kohakuterrarium.terrarium.multi_node.left_behind import carry_out
 from kohakuterrarium.terrarium.multi_node.record import is_being_resumed, record_of
 from kohakuterrarium.terrarium.multi_node.replication import forget_graphs
@@ -198,7 +199,8 @@ async def _enter(
         if retire_taken(service, node_id, graph_id):
             continue
         title = record_of(service).saved_title(graph_id)
-        entry = _entry(node_id, members, facts[graph_id], title)
+        fact = times_here(facts[graph_id], clock_ahead(service, node_id))
+        entry = _entry(node_id, members, fact, title)
         register_session_meta(service, graph_id, entry)
         logger.info("Session found on a worker", session_id=graph_id, on_node=node_id)
 

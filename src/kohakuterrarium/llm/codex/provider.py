@@ -26,7 +26,7 @@ from kohakuterrarium.llm.base import (
     OverflowRecoveryState,
     ToolSchema,
 )
-from kohakuterrarium.llm.cache_lifetime import openai_lifetime
+from kohakuterrarium.llm.cache_lifetime import openai_lifetime, openai_promise
 from kohakuterrarium.llm.client_slot import import_sdk, sdk_imported
 from kohakuterrarium.llm.codex.auth import (
     CodexTokens,
@@ -707,6 +707,12 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
 
     def cache_lifetime(self) -> float:
         return openai_lifetime(self.model, self.extra_body)
+
+    def cache_promise(self) -> float | None:
+        # Nothing is said about the cache of the ChatGPT login.
+        if not self._api_key or "api.openai.com" not in self._address.lower():
+            return None
+        return openai_promise(self.model, self.extra_body)
 
     def _wire_extra_body(self) -> dict[str, Any]:
         """Return extra_body wire fields (framework knobs and reasoning removed)."""

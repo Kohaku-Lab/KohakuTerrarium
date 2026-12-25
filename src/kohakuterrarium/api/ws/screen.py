@@ -8,10 +8,15 @@ The desktop or browser runs on the node that hosts the creature. Wire format:
                        "step": { "kind": "click", "target": "Send" }, "past": [...] }
                        and of a browser "tabs", "tab", "dialog" and "field"
     Server → Client: a picture, as the bytes of a JPEG
+    Server → Client: once the client wants to hear a desk, "KTs\0" and 16 bit stereo at
+                       48 kHz, as bytes; nothing while it is silent
+    Server → Client: { "type": "muted", "error": "..." }, when it cannot be heard
     Server → Client: { "type": "error", "data": "..." }
     Client → Server: { "type": "start" | "take" | "give_back" | "keep" }
     Client → Server: { "type": "view", "fit": [560, 350] | null }
     Client → Server: { "type": "shown" }, after each picture
+    Client → Server: { "type": "sound", "on": true }, and { "type": "heard" } after each
+                       piece of it
     Client → Server: { "type": "input", "step": { "do": "click", ... } }
 """
 
@@ -33,8 +38,13 @@ logger = get_logger(__name__)
 
 router = APIRouter()
 
+# Before each piece of sound; no JPEG begins with it.
+SOUND = b"KTs\0"
+
 
 async def _shown(frame: dict[str, Any]) -> dict[str, Any] | bytes:
+    if "pcm" in frame:
+        return SOUND + frame["pcm"]
     return bytes(frame["jpeg"]) if "jpeg" in frame else frame
 
 

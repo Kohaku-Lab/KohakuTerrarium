@@ -1,21 +1,24 @@
 <template>
-  <div ref="rootEl" class="kt-graph-canvas relative h-full w-full outline-none" role="application" tabindex="0" :aria-label="t('keys.graph')" @keydown="onKeydown" @focusin="onFocusin" @dragstart="onNativeDrag" @pointerdown.capture="onPress">
-    <VueFlow :id="flowId" :nodes="shownNodes" :edges="shownEdges" :node-types="nodeTypes" :edge-types="edgeTypes" :min-zoom="ZOOM.min" :max-zoom="ZOOM.max" disable-keyboard-a11y :delete-key-code="null" :selection-key-code="null" :multi-selection-key-code="null" :nodes-connectable="connectable" :only-render-visible-elements="nodes.length > 160" :is-valid-connection="isValidConnection" :connection-radius="28" :node-drag-threshold="STILL / viewport.zoom" :pane-click-distance="STILL" :elevate-edges-on-select="elevate && !anyOpen" :elevate-nodes-on-select="elevate" @node-click="onNodeClick" @node-double-click="onNodeDoubleClick" @node-context-menu="onNodeContextMenu" @node-mouse-enter="({ node }) => point(node.type === 'group' ? null : node.id)" @node-mouse-leave="point(null)" @edge-click="onEdgeClick" @edge-context-menu="onEdgeContextMenu" @edge-mouse-enter="onEdgePoint" @edge-mouse-move="onEdgePoint" @edge-mouse-leave="onEdgePoint(null)" @pane-click="onPaneClick" @pane-context-menu="onPaneContextMenu" @node-drag-start="onNodeDragStart" @node-drag="onNodeDrag" @node-drag-stop="onNodeDragStop" @connect="onConnect" @connect-start="onConnectStart" @connect-end="onConnectEnd">
-      <template #zoom-pane><slot name="zoom" /></template>
-      <Background :pattern-color="canvasColors.grid" :gap="22" :size="1.2" aria-hidden="true" />
-      <Controls position="bottom-left" :class="covered ? 'is-covered' : ''" :show-interactive="false" />
-      <MiniMap v-if="view.minimap && nodes.length > 1" position="bottom-right" pannable zoomable :node-color="minimapColor" :node-stroke-width="0" :mask-color="canvasColors.mask" aria-hidden="true" />
-    </VueFlow>
-    <slot />
-    <div v-if="words.length" class="kt-graph-pull-words kt-graph-line-words" aria-hidden="true" :style="beside(pointed.point)" data-test="graph-line-words">
-      <span v-for="line in words" :key="line">{{ line }}</span>
-    </div>
-    <button v-if="view.minimap && nodes.length > 1" class="kt-graph-minimap-hide absolute z-10 w-5 h-5 flex items-center justify-center rounded bg-warm-100/90 dark:bg-warm-800/90 text-warm-500 hover:text-iolite" :title="t('graph.toolbar.hideMinimap')" @click="view.setMinimap(false)"><span class="i-carbon-close kt-text-caption" /></button>
-    <div v-if="layoutError" class="absolute top-2 left-1/2 -translate-x-1/2 kt-text-caption px-2 py-1 rounded bg-coral/15 text-coral-shadow dark:text-coral-light">{{ layoutError }}</div>
-    <div v-if="!nodes.length && !layoutError" class="absolute inset-0 flex flex-col items-center justify-center gap-2 kt-text-body text-warm-500 pointer-events-none">
-      <span class="i-carbon-network-3 text-3xl text-warm-400" />
-      <span>{{ t(arranging ? "graph.empty.drawing" : "graph.empty.title") }}</span>
-      <span v-if="!arranging && !view.lockedSession" class="kt-text-caption text-warm-400">{{ t("graph.empty.hint") }}</span>
+  <!-- Readers give the arrow keys to what is focused inside an application, and only to a role that takes them. -->
+  <div class="h-full w-full" role="application" :aria-label="t('keys.graph')">
+    <div ref="rootEl" class="kt-graph-canvas relative h-full w-full outline-none" role="toolbar" tabindex="0" :aria-label="t(`graph.view.${view.view}`)" :aria-description="t('keys.graphHow')" :aria-roledescription="t('keys.graph')" @keydown="onKeydown" @focusin="onFocusin" @dragstart="onNativeDrag" @pointerdown.capture="onPress">
+      <VueFlow :id="flowId" :nodes="shownNodes" :edges="shownEdges" :node-types="nodeTypes" :edge-types="edgeTypes" :min-zoom="ZOOM.min" :max-zoom="ZOOM.max" disable-keyboard-a11y :delete-key-code="null" :selection-key-code="null" :multi-selection-key-code="null" :nodes-connectable="connectable" :only-render-visible-elements="nodes.length > 160" :is-valid-connection="isValidConnection" :connection-radius="28" :node-drag-threshold="STILL / viewport.zoom" :pane-click-distance="STILL" :elevate-edges-on-select="elevate && !anyOpen" :elevate-nodes-on-select="elevate" @node-click="onNodeClick" @node-double-click="onNodeDoubleClick" @node-context-menu="onNodeContextMenu" @node-mouse-enter="({ node }) => point(node.type === 'group' ? null : node.id)" @node-mouse-leave="point(null)" @edge-click="onEdgeClick" @edge-context-menu="onEdgeContextMenu" @edge-mouse-enter="onEdgePoint" @edge-mouse-move="onEdgePoint" @edge-mouse-leave="onEdgePoint(null)" @pane-click="onPaneClick" @pane-context-menu="onPaneContextMenu" @node-drag-start="onNodeDragStart" @node-drag="onNodeDrag" @node-drag-stop="onNodeDragStop" @connect="onConnect" @connect-start="onConnectStart" @connect-end="onConnectEnd">
+        <template #zoom-pane><slot name="zoom" /></template>
+        <Background :pattern-color="canvasColors.grid" :gap="22" :size="1.2" aria-hidden="true" />
+        <Controls position="bottom-left" :class="covered ? 'is-covered' : ''" :show-interactive="false" />
+        <MiniMap v-if="view.minimap && nodes.length > 1" position="bottom-right" pannable zoomable :node-color="minimapColor" :node-stroke-width="0" :mask-color="canvasColors.mask" aria-hidden="true" />
+      </VueFlow>
+      <slot />
+      <div v-if="words.length" class="kt-graph-pull-words kt-graph-line-words" aria-hidden="true" :style="beside(pointed.point)" data-test="graph-line-words">
+        <span v-for="line in words" :key="line">{{ line }}</span>
+      </div>
+      <button v-if="view.minimap && nodes.length > 1" class="kt-graph-minimap-hide absolute z-10 w-5 h-5 flex items-center justify-center rounded bg-warm-100/90 dark:bg-warm-800/90 text-warm-500 hover:text-iolite" :title="t('graph.toolbar.hideMinimap')" @click="view.setMinimap(false)"><span class="i-carbon-close kt-text-caption" /></button>
+      <div v-if="layoutError" class="absolute top-2 left-1/2 -translate-x-1/2 kt-text-caption px-2 py-1 rounded bg-coral/15 text-coral-shadow dark:text-coral-light">{{ layoutError }}</div>
+      <div v-if="!nodes.length && !layoutError" class="absolute inset-0 flex flex-col items-center justify-center gap-2 kt-text-body text-warm-500 pointer-events-none">
+        <span class="i-carbon-network-3 text-3xl text-warm-400" />
+        <span>{{ t(arranging ? "graph.empty.drawing" : "graph.empty.title") }}</span>
+        <span v-if="!arranging && !view.lockedSession" class="kt-text-caption text-warm-400">{{ t("graph.empty.hint") }}</span>
+      </div>
     </div>
   </div>
 </template>

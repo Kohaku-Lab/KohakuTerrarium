@@ -1400,7 +1400,7 @@ export default {
   "shell.tab.suffix.workspace": "ワークスペース",
   "shell.stats.title": "統計",
   "shell.stats.subtitle":
-    "プロセス全体の状態を一目で確認できます。このタブを開いている間、数値は自動で更新されます。",
+    "ほかのマシンも含めた KT 全体の状態を一目で確認できます。このタブを開いている間、数値は自動で更新されます。",
   "shell.stats.refresh": "再読み込み",
   "shell.stats.storage": "ストレージ",
   "shell.stats.savedSessions": "保存済みセッション",
@@ -1639,10 +1639,9 @@ export default {
   "lab.history.status.shutdown": "サーバー停止",
   "lab.history.status.crashedHint": "このセッションの実行中にサーバーが落ちました",
   "lab.history.status.shutdownHint": "このセッションの実行中にサーバーが停止されました",
-  "lab.history.status.coming": "復元中",
-  "lab.history.status.elsewhere": "別の KT で開いています",
   "lab.history.status.elsewhereHint":
-    "このコンピューターの別の KT がこのセッションを開いています。そちらで続けてください",
+    "別の KT（ターミナルなど）がこのセッションを開いています。そちらで続けるか、先に閉じてください。",
+  "lab.history.status.coming": "復元中",
   "lab.history.status.comingHint": "サーバーが再起動し、このセッションを復元しています",
   "lab.history.turns": "{n} ターン",
   "lab.history.showQuote": "最近のやり取りを表示",
