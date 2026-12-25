@@ -7,12 +7,12 @@ that is not here is looked up among the words of the built-in slash commands.
 from typing import Any
 
 from kohakuterrarium.builtins.command_words import translations
-from kohakuterrarium.builtins.plain_words import notes, typed
+from kohakuterrarium.builtins.plain_words import asked, notes, typed
 from kohakuterrarium.utils.language import system_language
 from kohakuterrarium.utils.sentences import speaker
 
-TABLES = (typed, notes)
-WORDS = typed.WORDS | notes.WORDS
+TABLES = (typed, notes, asked)
+WORDS = typed.WORDS | notes.WORDS | asked.WORDS
 _said = speaker(WORDS)
 
 

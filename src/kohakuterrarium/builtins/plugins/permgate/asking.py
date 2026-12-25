@@ -20,8 +20,8 @@ from kohakuterrarium.modules.output.event import UIReply
 from kohakuterrarium.terrarium.creature.host_resources import (
     engine_of,
     host_resources_allowed,
+    settings_of_host,
 )
-from kohakuterrarium.terrarium.creature.host_settings import settings_of_host
 from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.file.atomic import replace_file
 from kohakuterrarium.utils.logging import get_logger

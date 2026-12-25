@@ -938,13 +938,6 @@ WORDS = {
         "크리처 쪽이 비정상 종료되어도 페이지는 유지 · 다음 시작부터",
         "ein Absturz reißt die Seite nicht mit · ab dem nächsten Start",
     ),
-    "accounts, other devices and machines, screens, drives, updates": (
-        "帳號、其他裝置與電腦、螢幕、驅力、更新",
-        "账号、其他设备与电脑、屏幕、驱力、更新",
-        "アカウント、ほかのデバイスとマシン、画面、ドライブ、更新",
-        "계정, 다른 기기와 컴퓨터, 화면, 드라이브, 업데이트",
-        "Konten, andere Geräte und Maschinen, Bildschirme, Drives, Updates",
-    ),
     "after each turn": (
         "每輪更新",
         "每轮更新",
@@ -989,13 +982,6 @@ WORDS = {
         "gilt ab dem nächsten Start von KT",
     ),
     "never ask": ("都不問", "都不问", "確認しない", "묻지 않음", "fragen nie"),
-    "no page here: `kt web` starts KT with one": (
-        "這裡沒有網頁：`kt web` 會啟動有網頁的 KT",
-        "这里没有网页：`kt web` 会启动有网页的 KT",
-        "ここにはページがありません：`kt web` でページ付きの KT が起動します",
-        "여기에는 페이지가 없습니다: `kt web`으로 페이지가 있는 KT를 시작합니다",
-        "hier gibt es keine Seite: `kt web` startet KT mit einer",
-    ),
     "provider/model; empty: the session's own": (
         "provider/model；留空就用工作階段自己的",
         "provider/model；留空就用会话自己的",

@@ -124,6 +124,8 @@ export default {
       "This creature works without {key}, which is not on the computer it runs on: give it again in the options of “{options}”.",
     "chat.fileNote.pluginFailed":
       "The plugin “{plugin}” failed in {hook}, so it did nothing there.",
+    "chat.fileNote.guardFailed":
+      "The plugin “{plugin}” failed, so calls are refused until it works again or is switched off.",
     "chat.fileNote.callUnchecked":
       "The plugin “{plugin}” failed, so this call of {tool} went on without its check.",
     "chat.fileNote.heldUp":
@@ -156,14 +158,20 @@ export default {
       "The limit of tool calls ({count}) is reached (session → Settings → Tools & Plugins → budget)",
     "chat.stopped.budget.seconds":
       "The limit of seconds ({count}) is reached (session → Settings → Tools & Plugins → budget)",
-    "chat.stopped.budget.money": "The money limit of {count} is reached (session → Settings → Tools & Plugins → budget)",
-    "chat.stopped.cost_reached": "The money limit of ${limit} is reached: ${used} used, sub-agents included",
+    "chat.stopped.budget.money":
+      "The money limit of {count} is reached (session → Settings → Tools & Plugins → budget)",
+    "chat.stopped.cost_reached":
+      "The money limit of ${limit} is reached: ${used} used, sub-agents included",
     "chat.stopped.goOn": "Go on with ${more} more",
     "chat.row.moreAllowed": "You allowed more. The creature goes on.",
-    "chat.fileNote.notCountedPrice": "KT does not know the price of {model}, so what it costs is not counted for the money limit.",
-    "chat.fileNote.notCountedPriceBy": "A sub-agent used a model whose price KT does not know. What that costs is not counted for the money limit.",
-    "chat.fileNote.notCountedSubscription": "Your subscription pays for {model}, so nothing of it is counted for the money limit.",
-    "chat.fileNote.notCountedSubscriptionBy": "A sub-agent used a model that your subscription pays for. Nothing of that is counted for the money limit.",
+    "chat.fileNote.notCountedPrice":
+      "KT does not know the price of {model}, so what it costs is not counted for the money limit.",
+    "chat.fileNote.notCountedPriceBy":
+      "A sub-agent used a model whose price KT does not know. What that costs is not counted for the money limit.",
+    "chat.fileNote.notCountedSubscription":
+      "Your subscription pays for {model}, so nothing of it is counted for the money limit.",
+    "chat.fileNote.notCountedSubscriptionBy":
+      "A sub-agent used a model that your subscription pays for. Nothing of that is counted for the money limit.",
     "chat.stopped.max_turns": "The creature has ended: it reached the limit of its turns ({count})",
     "chat.stopped.max_tokens": "The creature has ended: it reached its limit of {limit} tokens",
     "chat.stopped.max_duration":
@@ -289,6 +297,7 @@ export default {
     "chat.fileNote.keyMissingOptions":
       "這隻生物現在沒有 {key} 可用，因為它執行所在的電腦上沒有這個值：在「{options}」的選項裡再填一次。",
     "chat.fileNote.pluginFailed": "外掛「{plugin}」在 {hook} 出錯，所以沒有起作用。",
+    "chat.fileNote.guardFailed": "外掛「{plugin}」出錯，在它恢復正常或被關掉之前，呼叫都會被拒絕。",
     "chat.fileNote.callUnchecked":
       "外掛「{plugin}」出錯，所以這次 {tool} 呼叫沒有經過它的檢查就繼續了。",
     "chat.fileNote.heldUp":
@@ -318,14 +327,16 @@ export default {
       "工具呼叫已達上限 {count} 次（工作階段的「設定」→ 工具與外掛 → budget）",
     "chat.stopped.budget.seconds":
       "執行時間已達上限 {count} 秒（工作階段的「設定」→ 工具與外掛 → budget）",
-    "chat.stopped.budget.money": "已達 {count} 的金額上限（工作階段的「設定」→ 工具與外掛 → budget）",
+    "chat.stopped.budget.money":
+      "已達 {count} 的金額上限（工作階段的「設定」→ 工具與外掛 → budget）",
     "chat.stopped.cost_reached": "已達 ${limit} 的金額上限：連同子代理已用了 ${used}",
     "chat.stopped.goOn": "再加 ${more} 繼續",
     "chat.row.moreAllowed": "你提高了上限，生物會接著做下去。",
     "chat.fileNote.notCountedPrice": "KT 不知道 {model} 的價格，所以它花的錢不算進金額上限。",
     "chat.fileNote.notCountedPriceBy": "有子代理用了 KT 不知道價格的模型。那些花費不算進金額上限。",
     "chat.fileNote.notCountedSubscription": "{model} 由你的訂閱支付，所以完全不算進金額上限。",
-    "chat.fileNote.notCountedSubscriptionBy": "有子代理用了由你的訂閱支付的模型。那些完全不算進金額上限。",
+    "chat.fileNote.notCountedSubscriptionBy":
+      "有子代理用了由你的訂閱支付的模型。那些完全不算進金額上限。",
     "chat.stopped.max_turns": "生物已結束：已達 {count} 輪的上限",
     "chat.stopped.max_tokens": "生物已結束：已達 {limit} 個 Token 的上限",
     "chat.stopped.max_duration": "生物已結束：已達工作時間上限 {seconds} 秒",
@@ -449,6 +460,7 @@ export default {
     "chat.fileNote.keyMissingOptions":
       "这只生物现在没有 {key} 可用，因为它运行所在的电脑上没有这个值：在“{options}”的选项里再填一次。",
     "chat.fileNote.pluginFailed": "插件“{plugin}”在 {hook} 出错，所以没有起作用。",
+    "chat.fileNote.guardFailed": "插件“{plugin}”出错，在它恢复正常或被关掉之前，调用都会被拒绝。",
     "chat.fileNote.callUnchecked":
       "插件“{plugin}”出错，所以这次 {tool} 调用没有经过它的检查就继续了。",
     "chat.fileNote.heldUp":
@@ -485,7 +497,8 @@ export default {
     "chat.fileNote.notCountedPrice": "KT 不知道 {model} 的价格，所以它花的钱不算进金额上限。",
     "chat.fileNote.notCountedPriceBy": "有子代理用了 KT 不知道价格的模型。那些花费不算进金额上限。",
     "chat.fileNote.notCountedSubscription": "{model} 由你的订阅支付，所以完全不算进金额上限。",
-    "chat.fileNote.notCountedSubscriptionBy": "有子代理用了由你的订阅支付的模型。那些完全不算进金额上限。",
+    "chat.fileNote.notCountedSubscriptionBy":
+      "有子代理用了由你的订阅支付的模型。那些完全不算进金额上限。",
     "chat.stopped.max_turns": "生物已结束：已达 {count} 轮的上限",
     "chat.stopped.max_tokens": "生物已结束：已达 {limit} 个 Token 的上限",
     "chat.stopped.max_duration": "生物已结束：已达工作时间上限 {seconds} 秒",
@@ -616,6 +629,8 @@ export default {
       "このクリーチャーは {key} なしで動いています。動いているコンピューターにその値がありません。「{options}」のオプションでもう一度入力してください。",
     "chat.fileNote.pluginFailed":
       "プラグイン「{plugin}」は {hook} で失敗し、そこでは何もしませんでした。",
+    "chat.fileNote.guardFailed":
+      "プラグイン「{plugin}」が失敗したため、直るかオフにするまで呼び出しは拒否されます。",
     "chat.fileNote.callUnchecked":
       "プラグイン「{plugin}」が失敗したため、この {tool} の呼び出しはそのチェックを受けずに進みました。",
     "chat.fileNote.heldUp":
@@ -646,14 +661,20 @@ export default {
       "ツール呼び出しが上限の {count} 回に達しました（セッションの「設定」→ ツールとプラグイン → budget）",
     "chat.stopped.budget.seconds":
       "実行時間が上限の {count} 秒に達しました（セッションの「設定」→ ツールとプラグイン → budget）",
-    "chat.stopped.budget.money": "金額の上限 {count} に達しました（セッションの「設定」→ ツールとプラグイン → budget）",
-    "chat.stopped.cost_reached": "金額の上限 ${limit} に達しました：サブエージェントを含めて ${used} を使いました",
+    "chat.stopped.budget.money":
+      "金額の上限 {count} に達しました（セッションの「設定」→ ツールとプラグイン → budget）",
+    "chat.stopped.cost_reached":
+      "金額の上限 ${limit} に達しました：サブエージェントを含めて ${used} を使いました",
     "chat.stopped.goOn": "${more} 増やして続行",
     "chat.row.moreAllowed": "上限を増やしました。クリーチャーは続きから作業します。",
-    "chat.fileNote.notCountedPrice": "KT は {model} の価格を知らないため、その費用は金額の上限に数えません。",
-    "chat.fileNote.notCountedPriceBy": "サブエージェントが、KT が価格を知らないモデルを使いました。その費用は金額の上限に数えません。",
-    "chat.fileNote.notCountedSubscription": "{model} の費用はサブスクリプションに含まれるため、金額の上限にはまったく数えません。",
-    "chat.fileNote.notCountedSubscriptionBy": "サブエージェントが、サブスクリプションに含まれるモデルを使いました。その分は金額の上限に数えません。",
+    "chat.fileNote.notCountedPrice":
+      "KT は {model} の価格を知らないため、その費用は金額の上限に数えません。",
+    "chat.fileNote.notCountedPriceBy":
+      "サブエージェントが、KT が価格を知らないモデルを使いました。その費用は金額の上限に数えません。",
+    "chat.fileNote.notCountedSubscription":
+      "{model} の費用はサブスクリプションに含まれるため、金額の上限にはまったく数えません。",
+    "chat.fileNote.notCountedSubscriptionBy":
+      "サブエージェントが、サブスクリプションに含まれるモデルを使いました。その分は金額の上限に数えません。",
     "chat.stopped.max_turns": "クリーチャーは終了しました：{count} ターンの上限に達しました",
     "chat.stopped.max_tokens": "クリーチャーは終了しました：{limit} トークンの上限に達しました",
     "chat.stopped.max_duration":
@@ -785,6 +806,8 @@ export default {
       "이 크리처는 {key} 없이 작동합니다. 실행 중인 컴퓨터에 그 값이 없습니다. ‘{options}’의 옵션에서 다시 입력하세요.",
     "chat.fileNote.pluginFailed":
       "플러그인 ‘{plugin}’이(가) {hook}에서 실패해 그곳에서 아무 일도 하지 않았습니다.",
+    "chat.fileNote.guardFailed":
+      "플러그인 ‘{plugin}’이(가) 실패해 다시 작동하거나 꺼질 때까지 호출이 거부됩니다.",
     "chat.fileNote.callUnchecked":
       "플러그인 ‘{plugin}’이(가) 실패해 이번 {tool} 호출은 그 검사 없이 진행되었습니다.",
     "chat.fileNote.heldUp":
@@ -815,14 +838,20 @@ export default {
       "도구 호출 한도({count}회)에 도달했습니다 (세션의 설정 → 도구 및 플러그인 → budget)",
     "chat.stopped.budget.seconds":
       "실행 시간 한도({count}초)에 도달했습니다 (세션의 설정 → 도구 및 플러그인 → budget)",
-    "chat.stopped.budget.money": "금액 한도 {count}에 도달했습니다 (세션의 설정 → 도구 및 플러그인 → budget)",
-    "chat.stopped.cost_reached": "금액 한도 ${limit}에 도달했습니다: 하위 에이전트를 포함해 ${used}를 사용했습니다",
+    "chat.stopped.budget.money":
+      "금액 한도 {count}에 도달했습니다 (세션의 설정 → 도구 및 플러그인 → budget)",
+    "chat.stopped.cost_reached":
+      "금액 한도 ${limit}에 도달했습니다: 하위 에이전트를 포함해 ${used}를 사용했습니다",
     "chat.stopped.goOn": "${more} 더 쓰고 계속",
     "chat.row.moreAllowed": "한도를 늘렸습니다. 크리처가 이어서 진행합니다.",
-    "chat.fileNote.notCountedPrice": "KT는 {model}의 가격을 몰라서, 그 비용은 금액 한도에 포함되지 않습니다.",
-    "chat.fileNote.notCountedPriceBy": "하위 에이전트가 KT가 가격을 모르는 모델을 사용했습니다. 그 비용은 금액 한도에 포함되지 않습니다.",
-    "chat.fileNote.notCountedSubscription": "{model}은(는) 구독으로 지불되므로 금액 한도에 전혀 포함되지 않습니다.",
-    "chat.fileNote.notCountedSubscriptionBy": "하위 에이전트가 구독으로 지불되는 모델을 사용했습니다. 그 사용량은 금액 한도에 포함되지 않습니다.",
+    "chat.fileNote.notCountedPrice":
+      "KT는 {model}의 가격을 몰라서, 그 비용은 금액 한도에 포함되지 않습니다.",
+    "chat.fileNote.notCountedPriceBy":
+      "하위 에이전트가 KT가 가격을 모르는 모델을 사용했습니다. 그 비용은 금액 한도에 포함되지 않습니다.",
+    "chat.fileNote.notCountedSubscription":
+      "{model}은(는) 구독으로 지불되므로 금액 한도에 전혀 포함되지 않습니다.",
+    "chat.fileNote.notCountedSubscriptionBy":
+      "하위 에이전트가 구독으로 지불되는 모델을 사용했습니다. 그 사용량은 금액 한도에 포함되지 않습니다.",
     "chat.stopped.max_turns": "크리처가 종료되었습니다: 턴 한도({count})에 도달했습니다",
     "chat.stopped.max_tokens": "크리처가 종료되었습니다: 토큰 한도({limit})에 도달했습니다",
     "chat.stopped.max_duration":
@@ -959,6 +988,8 @@ export default {
       "Diese Kreatur arbeitet ohne {key}, das auf ihrem Computer nicht vorhanden ist: Gib es in den Optionen von „{options}“ noch einmal ein.",
     "chat.fileNote.pluginFailed":
       "Das Plugin „{plugin}“ ist in {hook} gescheitert und hat dort nichts getan.",
+    "chat.fileNote.guardFailed":
+      "Das Plugin „{plugin}“ ist gescheitert, daher werden Aufrufe abgelehnt, bis es wieder läuft oder ausgeschaltet ist.",
     "chat.fileNote.callUnchecked":
       "Das Plugin „{plugin}“ ist gescheitert, daher lief dieser Aufruf von {tool} ohne seine Prüfung weiter.",
     "chat.fileNote.heldUp":
@@ -992,14 +1023,20 @@ export default {
       "Die Grenze von {count} Werkzeugaufrufen ist erreicht (Sitzung → Einstellungen → Werkzeuge & Plugins → budget)",
     "chat.stopped.budget.seconds":
       "Die Grenze von {count} Sekunden ist erreicht (Sitzung → Einstellungen → Werkzeuge & Plugins → budget)",
-    "chat.stopped.budget.money": "Die Geldgrenze von {count} ist erreicht (Sitzung → Einstellungen → Werkzeuge & Plugins → budget)",
-    "chat.stopped.cost_reached": "Die Geldgrenze von ${limit} ist erreicht: ${used} verbraucht, mit Subagenten",
+    "chat.stopped.budget.money":
+      "Die Geldgrenze von {count} ist erreicht (Sitzung → Einstellungen → Werkzeuge & Plugins → budget)",
+    "chat.stopped.cost_reached":
+      "Die Geldgrenze von ${limit} ist erreicht: ${used} verbraucht, mit Subagenten",
     "chat.stopped.goOn": "Mit ${more} mehr weiter",
     "chat.row.moreAllowed": "Du hast mehr erlaubt. Die Kreatur macht weiter.",
-    "chat.fileNote.notCountedPrice": "KT kennt den Preis von {model} nicht. Was es kostet, zählt deshalb nicht für die Geldgrenze.",
-    "chat.fileNote.notCountedPriceBy": "Ein Subagent hat ein Modell benutzt, dessen Preis KT nicht kennt. Diese Kosten zählen nicht für die Geldgrenze.",
-    "chat.fileNote.notCountedSubscription": "{model} bezahlt dein Abo, deshalb zählt nichts davon für die Geldgrenze.",
-    "chat.fileNote.notCountedSubscriptionBy": "Ein Subagent hat ein Modell benutzt, das dein Abo bezahlt. Nichts davon zählt für die Geldgrenze.",
+    "chat.fileNote.notCountedPrice":
+      "KT kennt den Preis von {model} nicht. Was es kostet, zählt deshalb nicht für die Geldgrenze.",
+    "chat.fileNote.notCountedPriceBy":
+      "Ein Subagent hat ein Modell benutzt, dessen Preis KT nicht kennt. Diese Kosten zählen nicht für die Geldgrenze.",
+    "chat.fileNote.notCountedSubscription":
+      "{model} bezahlt dein Abo, deshalb zählt nichts davon für die Geldgrenze.",
+    "chat.fileNote.notCountedSubscriptionBy":
+      "Ein Subagent hat ein Modell benutzt, das dein Abo bezahlt. Nichts davon zählt für die Geldgrenze.",
     "chat.stopped.max_turns": "Die Kreatur ist beendet: Rundengrenze ({count}) erreicht",
     "chat.stopped.max_tokens": "Die Kreatur ist beendet: Grenze von {limit} Tokens erreicht",
     "chat.stopped.max_duration":

@@ -200,6 +200,7 @@ class AgentStartupMixin:
         self.compact_manager._agent_name = self.config.name
         self._wire_overflow_rescue()
         self.controller.fit_context = self.compact_manager.ensure_fits
+        self.controller.asks = self.silence.asks
         self.controller.elapsed = lambda: self.outage.clock.elapsed()
         if self.session_store:
             self.compact_manager._session_store = self.session_store

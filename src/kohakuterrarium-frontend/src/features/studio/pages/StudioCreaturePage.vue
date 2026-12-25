@@ -10,7 +10,7 @@
       <template #try><TalkBody kind="trial" :raised="raised" /></template>
       <template #try-tools><TalkTools kind="trial" :raised="raised" /></template>
       <template #parts>
-        <PartsAside :part="part" :saves="raised.saves.value" :differs="raised.differs.value" :copying="copying" :before-id="raised.state.value?.before || ''" :building="!!raised.state.value?.keeper?.busy" :save="raised.save" @open="part = $event" @retry="raised.reload" @mend="(fault) => raised.askKeeper(t('raise.talk.mendText', { fault }))" @take-files="raised.takeFiles" @discard="raised.discard" @copy="onCopy" @run-team="(team) => (run = { mode: 'terrarium', config: team.ref })"><NeedsPart :needs="raised.state.value?.needs" :give="raised.give" /></PartsAside>
+        <PartsAside :part="part" :saves="raised.saves.value" :differs="raised.differs.value" :copying="copying" :before-id="raised.state.value?.before || ''" :building="!!raised.state.value?.keeper?.busy" :wakes="raised.state.value?.trial?.wakes" :waking="raised.busy.value" :save="raised.save" @open="part = $event" @wake="raised.wake" @retry="raised.reload" @mend="(fault) => raised.askKeeper(t('raise.talk.mendText', { fault }))" @take-files="raised.takeFiles" @discard="raised.discard" @copy="onCopy" @run-team="(team) => (run = { mode: 'terrarium', config: team.ref })"><NeedsPart :needs="raised.state.value?.needs" :give="raised.give" /></PartsAside>
       </template>
     </RaiseFrame>
     <NewSessionDialog v-if="run.config" :mode="run.mode" :initial-config="run.config" @started="(started) => started.opened && setAppMode('terrarium')" @close="run = {}" />

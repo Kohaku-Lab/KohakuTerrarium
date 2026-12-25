@@ -9,6 +9,7 @@ from typing import Any
 
 from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.session.migrations import latest_readable_version
+from kohakuterrarium.session.own.resuming import unread_folders
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.graph.manifest import (
@@ -140,20 +141,29 @@ def preflight_session_workspaces(
     raw_manifest = meta.get(MANIFEST_KEY)
     if raw_manifest is None:
         return None
-    return preflight_workspace_resume(parse_manifest(raw_manifest))
+    return preflight_workspace_resume(
+        parse_manifest(raw_manifest), unread=unread_folders(path, meta)
+    )
 
 
 def preflight_workspace_resume(
-    manifest: GraphManifest, closed_members: Collection[str] = ()
+    manifest: GraphManifest,
+    closed_members: Collection[str] = (),
+    unread: Collection[str] = (),
 ) -> WorkspacePreflight:
-    """Inspect every saved creature pwd without starting or writing anything."""
+    """Inspect every saved creature pwd without starting or writing anything.
+
+    The folders of the ``unread`` creatures are not looked at: a resume has them work
+    in another one.
+    """
     members: list[WorkspaceMember] = []
     grouped: dict[str, list[str]] = {}
     missing_ids: list[str] = []
 
     for creature in manifest.creatures:
         pwd = creature.pwd if isinstance(creature.pwd, str) and creature.pwd else None
-        status = _workspace_status(pwd)
+        away = creature.creature_id in unread
+        status = WorkspaceStatus.VALID if away else _workspace_status(pwd)
         if pwd is not None and creature.creature_id in closed_members:
             status = WorkspaceStatus.NOT_OPEN
         members.append(WorkspaceMember(creature.creature_id, pwd, status))
@@ -191,15 +201,17 @@ def plan_workspace_resume(
     *,
     allow_valid_targets: bool = False,
     closed_members: Collection[str] = (),
+    unread: Collection[str] = (),
 ) -> WorkspaceResumePlan:
     """Validate replacements and return an all-resolved, immutable plan.
 
     Replacement keys may be an invalid member's creature id or a gap target from
     :func:`preflight_workspace_resume`. A grouped path target updates every
     member that shared that invalid saved path. ``closed_members`` are creatures
-    whose saved folder may not be used, so each of them needs a replacement.
+    whose saved folder may not be used, so each of them needs a replacement;
+    ``unread`` are those of :func:`preflight_workspace_resume`.
     """
-    preflight = preflight_workspace_resume(manifest, closed_members)
+    preflight = preflight_workspace_resume(manifest, closed_members, unread)
     requested = dict(replacements or {})
     member_by_id = {member.creature_id: member for member in preflight.members}
     gap_by_target = {gap.target: gap for gap in preflight.gaps}

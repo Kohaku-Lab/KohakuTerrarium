@@ -1171,6 +1171,12 @@ export const sessionAPI = {
     return data
   },
 
+  /** Load a session from elsewhere again with all that its file names; it stays so. */
+  async useAllParts(id) {
+    const { data } = await detached.post(`/sessions/active/${encodeTarget(id)}/use-all-parts`)
+    return data
+  },
+
   /** Take back that a session stops or ends once its machine is back. */
   async keepActive(id) {
     const { data } = await api.post(`/sessions/active/${encodeTarget(id)}/keep`)

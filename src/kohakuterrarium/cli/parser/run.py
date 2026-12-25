@@ -6,6 +6,7 @@ from typing import Any
 from kohakuterrarium.cli.parser.base import help_with
 from kohakuterrarium.cli.select.args import (
     add_attach_args,
+    add_all_parts_arg,
     add_here_arg,
     add_missing_images_arg,
 )
@@ -190,6 +191,7 @@ def add_resume(subparsers: Any) -> None:
     parser.add_argument("--pwd", help="Work in this folder instead of the one it had")
     add_here_arg(parser)
     add_missing_images_arg(parser)
+    add_all_parts_arg(parser)
     parser.add_argument(
         "--last",
         action="store_true",

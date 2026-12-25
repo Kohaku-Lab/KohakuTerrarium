@@ -318,6 +318,14 @@ KEYS = (
         page="graph",
     ),
     Key(
+        "p",
+        "another picture for the creature",
+        GRAPH,
+        (("p", "graph_look"),),
+        _can("look", "picture"),
+        page="graph",
+    ),
+    Key(
         "↑ ↓ ← →",
         "over the creatures, the channels and where they cross",
         GRAPH,

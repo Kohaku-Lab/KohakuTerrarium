@@ -90,6 +90,12 @@ def delta_field_present(obj: Any, name: str) -> bool:
     return getattr(obj, name, None) is not None
 
 
+def delta_thinks(delta: Any) -> bool:
+    """Whether a piece of a streamed answer carries thinking."""
+    fields = ("reasoning_content", "reasoning_details", "reasoning")
+    return any(delta_field(delta, field) for field in fields)
+
+
 def merge_reasoning_detail_stream(
     accumulator: list[dict[str, Any]],
     piece: dict[str, Any],

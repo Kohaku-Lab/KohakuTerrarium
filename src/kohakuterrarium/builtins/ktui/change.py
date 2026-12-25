@@ -9,7 +9,7 @@ from typing import Any
 
 from kohakutui.ui import Stack, Text
 
-from kohakuterrarium.builtins.plugins.permgate.arguments import describe_args
+from kohakuterrarium.builtins.ktui.questions import said_args
 
 GOES, COMES, SAID = "danger", "ok", "muted"
 LEFT_OUT = "⋯"
@@ -52,7 +52,7 @@ def change_lines(
         used = {"content"} if change else set()
     else:
         return None
-    others = describe_args([arg for arg in args if arg["name"] not in used])
+    others = said_args([arg for arg in args if arg["name"] not in used])
     return [(text, None) for text in _split(others)] + change
 
 

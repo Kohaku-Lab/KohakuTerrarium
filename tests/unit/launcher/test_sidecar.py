@@ -50,6 +50,8 @@ def _release_tarball(path, version="9.9.9"):
         "site-packages/kohakuterrarium/serving/__init__.py": "",
         "site-packages/kohakuterrarium/serving/desktop/__init__.py": "",
         "site-packages/kohakuterrarium/serving/desktop/server.py": FAKE_SERVER,
+        # what no archive makes smaller, so that the bar has a way to go
+        **{f"site-packages/library/{n}": os.urandom(20_000).hex() for n in range(20)},
     }
     with tarfile.open(str(path), mode="w:gz") as tar:
         for name, text in members.items():

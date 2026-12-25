@@ -408,6 +408,21 @@ class PluginBlockError(Exception):
     refused = True
 
 
+class GuardFailedError(PluginBlockError):
+    """The guard ``plugin`` could not check a call, which is refused for that."""
+
+    def __init__(self, plugin: str, error: str) -> None:
+        super().__init__(
+            f"The plugin {plugin} failed while it checked this call, so the call was "
+            f"refused: {error}\nThis is a fault of {plugin} itself, not a judgement "
+            "about the call. Trying again or another way round does not help until the "
+            f"user repairs {plugin} or switches it off; the user sees a warning about "
+            "it. Tell the user what you cannot do meanwhile. You will be told when "
+            "calls go through again."
+        )
+        self.plugin, self.error = plugin, error
+
+
 class ProjectsFileError(KTError, RuntimeError):
     """The saved projects file cannot be read; it is left untouched."""
 

@@ -53,7 +53,9 @@ OPEN_KEY = "conversation_open"
 
 # Resumes the session of a file with those of its team that run or can; gives those
 # that did not come back, each with the error that kept it away.
-Rejoin = Callable[[Any, Path, WorkFolders], Awaitable[Mapping[Place, Exception]]]
+Rejoin = Callable[
+    [Any, Path, WorkFolders, Place | None], Awaitable[Mapping[Place, Exception]]
+]
 
 _rejoin: list[Rejoin] = []
 # Service -> the folders its account may work in now (requires blocking).
@@ -188,7 +190,7 @@ async def bring_back(
     try:
         folders = await asyncio.to_thread(folders_of, service)
         with by_itself():
-            missed = await _rejoin[0](service, path, folders)
+            missed = await _rejoin[0](service, path, folders, place)
     except Exception as exc:  # noqa: BLE001 - a background step ends here
         missed = {place or (HOST_NODE, normalize_session_stem(path)): exc}
     for missing, exc in missed.items():

@@ -112,12 +112,6 @@ def agent_set_working_dir(agent: Any, new_path: str) -> str:
 # ---------------------------------------------------------------------------
 
 
-def _next_at(trigger: Any) -> float | None:
-    """When ``trigger`` fires next, in seconds since 1970, where a clock tells."""
-    told = getattr(trigger, "next_at", None)
-    return told() if callable(told) else None
-
-
 def agent_triggers(agent: Any) -> list[dict[str, Any]]:
     tm = getattr(agent, "trigger_manager", None)
     if tm is None:
@@ -128,7 +122,7 @@ def agent_triggers(agent: Any) -> list[dict[str, Any]]:
             "trigger_type": info.trigger_type,
             "running": info.running,
             "created_at": info.created_at.astimezone().isoformat(),
-            "next_at": _next_at(tm.get_trigger(info.trigger_id)),
+            "next_at": tm.next_at(tm.get_trigger(info.trigger_id)),
         }
         for info in tm.list()
     ]

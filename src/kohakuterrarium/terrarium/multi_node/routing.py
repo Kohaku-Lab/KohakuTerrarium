@@ -30,6 +30,7 @@ from kohakuterrarium.laboratory._internal.client import (
     RequestTimeoutError,
     ServiceNotAvailableError,
 )
+from kohakuterrarium.laboratory.node.apart.keeper import NodeStoppedError
 from kohakuterrarium.terrarium.graph.identity import AmbiguousTargetError
 from kohakuterrarium.terrarium.multi_node.absent import absent_graphs
 from kohakuterrarium.terrarium.multi_node.asking import ask_each
@@ -592,7 +593,7 @@ async def stream_subscribe(service: "MultiNodeTerrariumService", filter):
         try:
             async for ev in svc.subscribe(filter):
                 await queue.put(ev)
-        except RequestAbortedError as exc:
+        except (RequestAbortedError, NodeStoppedError) as exc:
             # It is heard again once it is back.
             logger.debug("a machine left before it told of events", error=str(exc))
         except Exception:

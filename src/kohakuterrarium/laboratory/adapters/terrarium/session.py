@@ -514,8 +514,9 @@ class TerrariumSessionAdapter:
                     item.creature_id: pwd_override for item in manifest.creatures
                 }
             closed = body.get("closed_members") or ()
+            unread = body.get("unread") or ()
             if not replacements:
-                preflight = preflight_workspace_resume(manifest, closed)
+                preflight = preflight_workspace_resume(manifest, closed, unread)
                 return {"legacy": False, **preflight_to_dict(preflight)}
             try:
                 plan = plan_workspace_resume(
@@ -523,6 +524,7 @@ class TerrariumSessionAdapter:
                     replacements,
                     allow_valid_targets=pwd_override is not None,
                     closed_members=closed,
+                    unread=unread,
                 )
             except WorkspaceResumeError as exc:
                 return {
@@ -532,7 +534,7 @@ class TerrariumSessionAdapter:
                     "gaps": [],
                     "error": {"code": exc.code.value, "message": str(exc)},
                 }
-            preflight = preflight_workspace_resume(plan.manifest)
+            preflight = preflight_workspace_resume(plan.manifest, unread=unread)
             return {"legacy": False, **preflight_to_dict(preflight)}
         saved_pwd = body.get("legacy_pwd")
         if "legacy_pwd" in body:
@@ -659,6 +661,8 @@ class TerrariumSessionAdapter:
                     image_repair_confirmation=body.get("image_repair_confirmation"),
                     graph_id=body.get("graph_id"),
                     closed_members=body.get("closed_members") or (),
+                    use_all_parts=bool(body.get("use_all_parts")),
+                    known_parts=body.get("known_parts") or (),
                     io="hosted",
                 )
         except MissingResumeImagesError as exc:

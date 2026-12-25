@@ -23,9 +23,12 @@ def times_of(agent: Any) -> list[dict[str, Any]]:
     manager = getattr(agent, "trigger_manager", None)
     if manager is None:
         return []
-    return _rows(
-        (one.trigger_id, manager.get_trigger(one.trigger_id)) for one in manager.list()
-    )
+    found = {
+        one.trigger_id: manager.get_trigger(one.trigger_id) for one in manager.list()
+    }
+    rows = _rows(found.items())
+    # No clock wakes a creature on trial.
+    return [row | {"at": manager.next_at(found[row["id"]])} for row in rows]
 
 
 def saved_times(store: Any, creature: str) -> list[dict[str, Any]]:

@@ -12,6 +12,7 @@ from uuid import uuid4
 
 from kohakuterrarium.core.conversation.continuation import load_persisted_branch_view
 from kohakuterrarium.session.migrations import ensure_latest_version
+from kohakuterrarium.session.own.parts import may_search_with, vouch_search
 from kohakuterrarium.session.search.beside import history_beside
 from kohakuterrarium.session.search.blocks import extract_blocks
 from kohakuterrarium.session.search.embedding import (
@@ -214,6 +215,8 @@ def _check_events(store, names) -> int:
 
 def _resolve_embedder(store, provider, model, dimensions):
     saved = model_of(store.path) or store.state.get("embedding_config")
+    if isinstance(saved, dict) and not may_search_with(store, saved):
+        saved = None
     config = dict(saved) if isinstance(saved, dict) else {}
     for key, value in (
         ("provider", provider),
@@ -231,6 +234,7 @@ def _rebuild_indexes(store, inside, names, policy, embedder, config):
     """Index every agent from its first event; ``(text rows, vector rows)``."""
     if policy != "fts":
         store.state["embedding_config"] = config or {"provider": "none"}
+        vouch_search(store, config)
     inside.clear()
     remove_index(store.path)
     with closing(history_beside(store.path, store)) as history:

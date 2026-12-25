@@ -38,6 +38,7 @@ from kohakuterrarium.llm.openai.helpers import (
     TOOL_CALL_EXTRA_KEY,
     collect_tool_call_extra,
     delta_field,
+    delta_thinks,
     delta_field_present,
     extract_usage,
     log_token_usage,
@@ -67,6 +68,7 @@ from kohakuterrarium.llm.openai.thinking import (
 from kohakuterrarium.llm.openai.tool_calls import ToolCallAccumulator
 from kohakuterrarium.llm.served import Served
 from kohakuterrarium.llm.stream.replay import ReplayFilter
+from kohakuterrarium.llm.stream.signs import Sign, sign_hooks, tell_sign
 from kohakuterrarium.llm.stream.tool_progress import ToolCallProgress
 from kohakuterrarium.llm.stream.segments import TurnSegmentsBuilder
 from kohakuterrarium.llm.openai.ws import stream_ws_turn
@@ -252,7 +254,9 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
             timeout=self._patience(),
             max_retries=self._max_retries,
             default_headers=self._extra_headers,
-            http_client=sdk_client("openai", timeout=self._timeout),
+            http_client=sdk_client(
+                "openai", timeout=self._timeout, event_hooks=sign_hooks()
+            ),
         )
 
     def _patience(self) -> Any:
@@ -706,6 +710,8 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
                 if delta is None:
                     continue
                 outcome.consume(chunk.choices[0], delta)
+                if delta_thinks(delta):
+                    tell_sign(Sign.THINKS)
 
                 if delta.tool_calls:
                     for position, tc_delta in enumerate(delta.tool_calls):
@@ -760,6 +766,7 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
                             slot, in_text.writing, in_text.size, in_text.written
                         )
                     if thought:
+                        tell_sign(Sign.THINKS)
                         segments.append_reasoning(piece, source="content")
                     elif piece:
                         segments.append_text(piece)

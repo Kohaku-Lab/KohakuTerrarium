@@ -25,17 +25,19 @@ from kohakuterrarium.builtins.ktui.format import (
     cleared_line,
     compacted_how,
     delivered_line,
+    drive_line,
     headed,
     model_shown,
     one_line,
     page_line,
     parse_detail,
+    skipped_line,
     stop_line,
     trigger_line,
 )
 from kohakuterrarium.builtins.ktui.replay import draw, replay
 from kohakuterrarium.builtins.ktui.spent import CHILD_KINDS, Usage, child_stats
-from kohakuterrarium.builtins.ktui.tool_bodies import images_of, media_of
+from kohakuterrarium.builtins.ktui.tool_bodies import files_of, images_of, media_of
 from kohakuterrarium.builtins.ktui.turns import (
     RESUME_TURNS,
     Part,
@@ -48,7 +50,7 @@ from kohakuterrarium.builtins.ktui.view import CreatureView
 from kohakuterrarium.builtins.ktui.view_inbound import inbound_of
 from kohakuterrarium.builtins.ktui.view_state import Job
 from kohakuterrarium.builtins.ktui.words import say
-from kohakuterrarium.core.compact.shown import shown_summary, skipped_words
+from kohakuterrarium.core.compact.shown import shown_summary
 from kohakuterrarium.core.given.carried import carried
 from kohakuterrarium.core.jobs.label import make_job_label
 from kohakuterrarium.core.token_ledger import token_snapshot
@@ -59,6 +61,7 @@ from kohakuterrarium.modules.output.widgets.legacy import (
     LEGACY_KINDS,
     render_widget_as_legacy,
 )
+from kohakuterrarium.session.pearls.record import PAGE_RENDERER
 from kohakuterrarium.session.file_note import NEEDS_CONVERTER
 from kohakuterrarium.utils.logging import get_logger
 
@@ -160,6 +163,9 @@ class KtuiOutput(BaseOutputModule):
             self.shell.tool_widgets.handle(event, self._router, self.view.ui, self)
             self.shell.refresh()
             return
+        if event.payload.get("renderer") == PAGE_RENDERER:
+            # the call that made it says where it is
+            return
         if event.type == "widget" and event.update_target:
             if event.payload.get("left_open"):
                 self.shell.interactions.goes_on(event.update_target)
@@ -233,6 +239,8 @@ class KtuiOutput(BaseOutputModule):
         self.view.render("user_message", text, pending_id, turn)
         for url, name in images_of(content):
             self.view.render("image", url, name)
+        for url, name in files_of(content):
+            self.view.render("given", url, name)
 
     async def on_user_input(self, text: str) -> None:
         self.view.render("user_message", text, None)
@@ -530,18 +538,20 @@ class KtuiOutput(BaseOutputModule):
                     self._waits(md["waiting"] or [])
                 if "outage" in md:
                     view.render("outage", md["outage"])
+                if "silence" in md:
+                    view.render("silence", md["silence"])
                 view.usage.model = model_shown(md) or view.usage.model
                 view.usage.take_sizes(md)
             case "service_outage":
                 view.render("outage", md["outage"])
+            case "service_silence":
+                view.render("silence", md["silence"])
             case "compact_start":
                 view.render("compact_start", int(md.get("round", 0) or 0))
             case "compact_complete" | "compact_skipped":
-                skipped = (
-                    say(skipped_words(md.get("reason") or detail))
-                    if kind == "compact_skipped"
-                    else ""
-                )
+                skipped = ""
+                if kind == "compact_skipped":
+                    skipped = skipped_line(md, detail)
                 view.render(
                     "compact_end",
                     int(md.get("round", 0) or 0),
@@ -563,17 +573,7 @@ class KtuiOutput(BaseOutputModule):
             case "page_message":
                 view.render("notice", page_line(md), "attention", None)
             case "drive_turn":
-                label = say(
-                    "⟳ drive turn · {kind} {id}",
-                    kind=say(md.get("drive_kind") or "drive"),
-                    id=md.get("drive_id", ""),
-                )
-                view.render(
-                    "notice",
-                    f"{label} · {one_line(md.get('objective', ''), 60)}",
-                    "attention",
-                    None,
-                )
+                view.render("notice", drive_line(md), "attention", None)
             case "file_note":
                 note = md.get("note") or {}
                 line = file_note_line(note) if note else detail

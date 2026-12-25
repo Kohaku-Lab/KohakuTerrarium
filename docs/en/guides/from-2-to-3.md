@@ -177,6 +177,9 @@ await engine.connect(alice, bob, channel="a_to_b")
 - Two creatures of one graph need different names, on 2.2 as well.
 - With `io="headless"` a creature does not read from the terminal. Without it, a program on
   2.2.7 may not end when its code ends.
+- `Terrarium.resume` of a session file from another computer leaves out the tools, programs
+  and addresses that only [the file names](sessions.md#a-session-from-elsewhere).
+  `use_all_parts=True`, which only 3.0 has, uses them.
 
 A program that talks to the server over HTTP finds the REST routes of 2.2, except
 the two that listed packages to install (`registry/remote` and `catalog/registry`). Those are at

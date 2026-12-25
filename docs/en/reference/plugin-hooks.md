@@ -236,10 +236,17 @@ approval is pending, the invocation is blocked with a retry error rather than
 executed under stale approval. Parent budget accounting, context hooks, and
 lifecycle hooks are not inherited.
 
-A guard with `guards_calls = True`, as `sandbox` and `permgate` have it, is told of when it
-fails: a call of the creature itself goes on when `pre_tool_execute` raises anything but
-`PluginBlockError`, and the user reads for each such call that it was not checked. A call of
-a sub-agent is refused then.
+A guard sets `guards_calls = True`, as `sandbox` and `permgate` do. When it raises anything
+but `PluginBlockError`, what happens to the call follows its `refuses_unchecked`:
+
+- `False` (default, also `permgate`): a call of the creature itself goes on, and the user reads
+  for each such call that it was not checked. A call of a sub-agent is refused.
+- `True` (`sandbox` while it blocks): every call is refused with `GuardFailedError`. The
+  creature reads that the guard itself failed and that trying again does not help. The user
+  sees a warning of the creature until the guard works again or is switched off. KT asks a
+  guard that failed again every few seconds.
+
+Other plugins that raise in a hook are told of, and the call goes on.
 
 The builtin `sandbox` and `permgate` opt in. `permgate` honors live parent policy,
 and "Always allow" counts for the whole session: parent, sub-agents and the other

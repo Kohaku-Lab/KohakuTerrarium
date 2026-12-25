@@ -595,6 +595,16 @@ WORDS = {
     "Connect one with {command}, then send the message again. The conversation is kept.": (
         "{command} でモデルを接続してから、メッセージをもう一度送ってください。会話はそのまま残っています。"
     ),
+    # While a service has a request and has not begun to answer
+    "The service of {service} has the request and has not begun to answer": (
+        "{service} のサービスはリクエストを受け取り、まだ答え始めていません"
+    ),
+    "The service of {service} is at work and has not begun to answer": (
+        "{service} のサービスは処理中で、まだ答え始めていません"
+    ),
+    "The model of {service} is thinking and has not begun to answer": (
+        "{service} のモデルは考え中で、まだ答え始めていません"
+    ),
     # While the service of a model does not answer
     "The service of {service} does not answer.": "{service} のサービスが応答しません。",
     "The service of {service} does not answer {who}.": "{service} のサービスが {who} に応答しません。",
