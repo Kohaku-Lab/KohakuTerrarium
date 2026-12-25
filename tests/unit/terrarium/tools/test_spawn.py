@@ -386,7 +386,7 @@ class TestSpawnedModel:
         body = _parse(result)
         assert body["llm"] == selector
         assert body["llm_source"] == "caller"
-        assert body["llm_fallback_from"] == ""
+        assert "llm_fallback_from" not in body
 
 
 # ── _caller_pwd ──────────────────────────────────────────────

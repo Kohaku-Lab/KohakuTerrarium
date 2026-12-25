@@ -1,0 +1,84 @@
+---
+title: Raise a creature
+summary: Say in Studio what a creature shall do, try it on your own files, tell it what was wrong, and run it.
+tags:
+  - guides
+  - studio
+  - creature
+---
+
+# Raise a Creature
+
+In Studio you make a creature by talking. The keeper, a creature of KT, builds what you ask
+for and tries it; you try it too and say what was wrong. For a first one step by step, with a
+tool of your own and a package, see [First package in Studio](../tutorials/first-package-in-studio.md).
+
+## Where it is
+
+| What you want to do | Where |
+|---|---|
+| Begin one | **Studio** at the top of the left column → **What shall it do?** → **Raise it** |
+| Tell the keeper what to change | The creature → **Build** |
+| Talk with the creature | The creature → **Try** |
+| See what it is made of, change it by hand | The parts on the right; a click opens one |
+| Give it another name | Click its name at the top |
+| Start a session of it | **Run** at the top right |
+| Make one from a session you have | Right-click the session in the left column → **Make a creature of this** |
+
+Phones do not have Studio.
+
+## Say what you want
+
+One sentence is enough: *Every month, go through my bank statements and tell me what costs
+more than before.* The keeper decides what you left open, says what it assumed, and asks only
+what it cannot find out. It names the creature, writes who it is, gives it tools, writes one
+when KT has none for the job, and tries the result with a message of its own.
+
+Inside the folder of the creature and the folder made for its trial nothing asks for
+permission. What leaves them, a file elsewhere or a program to install, waits for your answer
+as [your setting](asking-before-changes.md) says. You may leave the page while it works: in
+the list of creatures a turning ring means that one is at work, a dot that one waits for you.
+
+## Try it
+
+**Try** is a conversation with the creature as its files are now. A message above which stands
+**Asked by your keeper** came from the keeper while it was testing.
+
+The creature works in an empty folder of its own at first. To try it on something real, use
+the folder button at the top of **Try** and choose yours. There it asks before it changes
+something, if your KT asks.
+
+## Say what was wrong
+
+Go to **Build** and say it in your words: *The table is too long, I only need what went up.*
+The keeper has read what you tried. It changes the part the fault came from and sends the same
+message again.
+
+The parts it changed are marked **changed**. **Before and after** shows the sentences, list
+entries and lines of files that are different, and nothing else. **Take back** makes one part
+what it was and leaves the others.
+
+## Run it
+
+**Run** starts a session of the creature, like any other session. The dialog shows the
+description of the creature, and with it what it expects to find in the folder you choose.
+
+A creature that wakes by itself says there when it does so next, and so does the empty
+conversation of its session. It wakes while KT is open and its session is running; the desktop
+app may stay in the tray. What you can set under **When it wakes** is described in
+[Configuration](configuration.md).
+
+A running session keeps what it began with. After a change in Studio, **Run** starts another.
+
+## Its files
+
+A creature is a folder: `creatures/<name>/` of the workspace, with `config.yaml`,
+`prompts/system.md` and the code of its own tools. Change them with any editor and the trial
+takes the change over when it has answered. How they are written is in
+[Creatures](creatures.md); how they become a package for others in [Packages](packages.md).
+
+## See also
+
+- [First package in Studio](../tutorials/first-package-in-studio.md)
+- [Ask before changes](asking-before-changes.md)
+- [Gems](gems.md): creatures that look after your whole KT

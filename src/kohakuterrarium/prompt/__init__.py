@@ -4,7 +4,6 @@ from kohakuterrarium.utils.deferred import lazy_exports
 
 _EXPORTS = {
     "aggregate_system_prompt": "kohakuterrarium.prompt.aggregator",
-    "build_context_message": "kohakuterrarium.prompt.aggregator",
     "load_prompt": "kohakuterrarium.prompt.loader",
     "load_prompt_with_fallback": "kohakuterrarium.prompt.loader",
     "load_prompts_folder": "kohakuterrarium.prompt.loader",

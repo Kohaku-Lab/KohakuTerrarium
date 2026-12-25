@@ -37,7 +37,8 @@ async def refresh_summary(service: Any, *, name: str) -> dict[str, Any]:
 
 @node_op("sessions.set_title")
 async def set_title(service: Any, *, name: str, title: str) -> dict[str, Any]:
-    """Name a session that runs or is being resumed; empty text clears the name."""
+    """Name a session that runs or is being resumed, and say its id; empty text clears
+    the name."""
     coming = restoring_store_entry(service.engine, name)
     graph_id, store = coming or require_open_store(service.engine, name)
     if title:
@@ -47,7 +48,7 @@ async def set_title(service: Any, *, name: str, title: str) -> dict[str, Any]:
     if coming:
         await _edit.reindex(store)
     await show_in_lists(service.engine, graph_id)
-    return {"title": title}
+    return {"title": title, "session_id": graph_id}
 
 
 @node_op("sessions.add_owner")

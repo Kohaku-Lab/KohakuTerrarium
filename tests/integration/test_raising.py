@@ -9,8 +9,10 @@ import json
 import re
 import time
 from collections.abc import AsyncIterator, Callable
+from datetime import datetime
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlencode
 
 import pytest
 import yaml
@@ -113,6 +115,7 @@ class _Studio:
         with self.client.websocket_connect(at) as ws:
             ws.send_json({"type": "input", "content": text})
             self.until(lambda: self.raising()[kind]["asks"])
+            assert self.ask("GET", "/studio/raise/creatures") == {self.name: "asks"}
         self.raising("/start-over", kind=kind)
 
     def said(self, kind: str) -> list[str]:
@@ -121,6 +124,14 @@ class _Studio:
         events = self.ask("GET", f"{base}/history")["events"]
         told = (e["message"] for e in events if e.get("type") == "assistant_message")
         return [message["content"] for message in told if message.get("content")]
+
+    def asked_by(self, kind: str) -> dict[str, str]:
+        """Who sent each message there: "" for the user."""
+        found = self.raising()[kind]
+        base = f"/sessions/{found['session_id']}/creatures/{found['creature_id']}"
+        events = self.ask("GET", f"{base}/history")["events"]
+        said = [event for event in events if event.get("type") == "user_message"]
+        return {one["content"]: one.get("way", "") for one in said}
 
     def until(self, done: Callable[[], bool]) -> None:
         end = time.monotonic() + 20
@@ -294,6 +305,9 @@ def test_the_keeper_builds_a_creature(studio):
     assert "(1)" in told
     # The user sees what the keeper tried, and goes on with it.
     assert "(2)" in studio.say("trial", "And black?")
+    asked = {"How long for green?": "keeper", "And black?": ""}
+    assert studio.asked_by("trial") == asked
+    assert studio.ask("GET", "/studio/raise/creatures") == {}
 
     # What it changed can be compared, under the new name, and is taken back.
     path = f"/studio/raise/creatures/{studio.name}"
@@ -400,10 +414,15 @@ def test_the_keeper_builds_one_that_descends_and_wakes_by_itself(studio):
     studio.name = studio.ask("POST", "/studio/raise/creatures", status=201)["name"]
     config = {
         "name": studio.name,
+        "description": "Looks at the statements in its folder.",
         "base_config": "../watcher",
         "tools": ["glob"],
         "triggers": [
-            {"type": "schedule", "options": {"daily_at": "09:00"}, "prompt": "Look."}
+            {
+                "type": "schedule",
+                "options": {"daily_at": "09:00", "days": [5]},
+                "prompt": "Look.",
+            }
         ],
     }
     path = f"creatures/{studio.name}/config.yaml"
@@ -422,6 +441,20 @@ def test_the_keeper_builds_one_that_descends_and_wakes_by_itself(studio):
     tools = re.search(r"Tools: ([\w, -]+)", told).group(1).split(", ")
     assert {"read", "glob"} <= set(tools)
     assert studio.say("trial", "Hello").startswith("You watch.")
+
+    # Before a session of it starts the user reads what it expects and when it wakes,
+    # and in the session again.
+    at = {"path": str(studio.folder())}
+    url = f"/configs/creatures/before-start?{urlencode(at)}"
+    told = studio.ask("GET", url)
+    assert told["description"] == config["description"]
+    assert datetime.fromtimestamp(told["wakes_at"]).strftime("%H:%M") == "09:00"
+    assert 0 < told["wakes_at"] - time.time() <= 25 * 3600
+    body = {"config_path": str(studio.folder()), "pwd": str(studio.root)}
+    run = studio.ask("POST", "/sessions/active/agents", **body)
+    place = f"/sessions/{run['session_id']}/creatures/{run['agent_id']}/triggers"
+    [trigger] = studio.ask("GET", place)
+    assert trigger["next_at"] == told["wakes_at"]
 
 
 def test_a_session_becomes_a_creature_and_a_team(studio):

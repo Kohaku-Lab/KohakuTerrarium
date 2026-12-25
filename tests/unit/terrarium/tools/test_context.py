@@ -160,10 +160,10 @@ class TestResolveGroupTarget:
         graph = SimpleNamespace(graph_id="g1", creature_ids={"a"})
         engine = _Engine({"a": a, "other": other}, graphs={"g1": graph})
         gctx = gtc.GroupContext(engine=engine, caller=a, graph=graph)
-        with pytest.raises(gtc.GroupToolError, match="not a creature"):
+        with pytest.raises(gtc.GroupToolError, match="there is no creature"):
             gtc.resolve_group_target(gctx, "other")
 
     def test_unknown_fails_closed(self):
         a = _Creature("a")
-        with pytest.raises(gtc.GroupToolError, match="not a creature"):
+        with pytest.raises(gtc.GroupToolError, match="there is no creature"):
             gtc.resolve_group_target(self._context(a), "ghost")

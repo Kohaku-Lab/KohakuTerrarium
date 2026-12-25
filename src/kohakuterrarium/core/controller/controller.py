@@ -50,7 +50,13 @@ from kohakuterrarium.core.controller.context import (
 from kohakuterrarium.core.given.reader import GivenFiles
 from kohakuterrarium.core.given.unseen import llm_hears, llm_sees, without_pictures
 from kohakuterrarium.core.jobs.executor import Executor
-from kohakuterrarium.core.jobs.job import JobResult, JobStatus, JobStore
+from kohakuterrarium.core.jobs.job import (
+    JobResult,
+    JobStatus,
+    JobStore,
+    not_named,
+    still_running,
+)
 from kohakuterrarium.core.conversation.pinned import PinnedContext
 from kohakuterrarium.core.conversation.sanitize import _is_empty_content
 from kohakuterrarium.core.conversation.slips import beside_newest, slips_metadata
@@ -418,9 +424,11 @@ class Controller:
     def _job_list(self, events: list[TriggerEvent]) -> str:
         """The running jobs, where the conversation does not name each of them yet.
 
-        Whoever says something new gets the list as it is then.
+        Whoever says something new gets the list as it is then, without those that
+        a result behind the newest answer names.
         """
-        running = {job.job_id for job in self.job_store.get_running_jobs()}
+        jobs = self.job_store.under_way()
+        running = {job.job_id for job in jobs}
         messages = self.conversation.get_messages()
         kept = any(message is self._jobs_told_after for message in reversed(messages))
         if (
@@ -431,7 +439,7 @@ class Controller:
             return ""
         self._jobs_told = running
         self._jobs_told_after = messages[-1] if messages else None
-        return self.job_store.format_context()
+        return still_running(not_named(jobs, messages))
 
     def _chat_with_recovery(
         self, messages: list[dict], **kwargs: Any
