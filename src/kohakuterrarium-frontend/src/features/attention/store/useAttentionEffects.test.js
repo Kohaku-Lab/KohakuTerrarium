@@ -1,6 +1,6 @@
 import { mount } from "@vue/test-utils"
 import { defineComponent, nextTick } from "vue"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest"
 
 const { navigation, prefs, edgeState, i18n, shellState, submitReply } = vi.hoisted(() => ({
   navigation: vi.fn(),
@@ -50,6 +50,7 @@ vi.mock("@/features/chat/store/chat", () => ({
 vi.mock("@/features/attention/attentionNavigation", () => ({
   navigateToAttention: navigation,
   attentionTargetLabel: ({ scope, tab }) => `${scope}/${tab}`,
+  whoAsks: ({ tab }) => tab,
 }))
 // What waits in all: `lists.all` is `[{ id, scope }]` here.
 const lists = vi.hoisted(() => ({ opened: vi.fn(), lead: vi.fn() }))
@@ -159,6 +160,7 @@ describe("useAttentionEffects", () => {
 
   it("tells who listens to a conversation what the call is that may run or not", async () => {
     vi.useFakeTimers()
+    onTestFinished(() => vi.useRealTimers())
     Object.defineProperty(document, "hidden", { configurable: true, value: false })
     Object.defineProperty(document, "hasFocus", { configurable: true, value: () => true })
     const leave = heardHere("g", "ada")
@@ -178,7 +180,6 @@ describe("useAttentionEffects", () => {
     expect(told.length).toBeLessThan(400)
     leave()
     w.unmount()
-    vi.useRealTimers()
   })
 
   it("takes a notification away once its question is answered somewhere, and opens that very one", async () => {
