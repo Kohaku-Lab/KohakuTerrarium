@@ -3,6 +3,7 @@
 A team can have members on this computer as well; they stop with the others.
 """
 
+import asyncio
 from collections.abc import Collection, Mapping
 from pathlib import Path
 from typing import Any
@@ -237,6 +238,8 @@ async def stop_session(
     )
     if lost:
         await mark_members(service, lost, **how)
+        copies = marks.host_copies(lost, meta, mirror_dir)
+        await asyncio.to_thread(marks.note_stopped, copies)
         forget_graphs(service, lost)
     if teams is not None:
         teams.stopped(whole)
