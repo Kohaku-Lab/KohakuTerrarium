@@ -11,6 +11,7 @@ from weakref import finalize
 
 from kohakuterrarium.errors import MCPConfigError
 from kohakuterrarium.utils.browser_page import shown_in_browser
+from kohakuterrarium.utils.network.listening import keep_listening
 from kohakuterrarium.utils.timing.work_clock import waiting_for_person
 
 _LOOPBACK = frozenset({"127.0.0.1", "::1", "localhost"})
@@ -108,6 +109,7 @@ class BrowserCallback:
         self.uri = f"http://{netloc}:{port}{path}"
 
     async def _start_server(self) -> asyncio.Server:
+        keep_listening()
         sock, self._reserved = self._reserved, None
         if sock is None:
             return await asyncio.start_server(self._receive, self._host, self._port)
