@@ -4,8 +4,6 @@ A sentence is written in English where it is said, and that sentence is its key 
 table. One without a translation is said in English.
 """
 
-from collections.abc import Callable
-
 from kohakuterrarium.cli import installs_words
 from kohakuterrarium.cli.select import words as choice
 from kohakuterrarium.cli.words import (
@@ -28,7 +26,7 @@ from kohakuterrarium.cli.words import (
 from kohakuterrarium.cli.words.help import admin as admin_help
 from kohakuterrarium.cli.words.help import commands, daily, gem, running, server, tools
 from kohakuterrarium.cli.words.serving import link, mcp_serve, serve, service, tunnel
-from kohakuterrarium.core.config import words as config_words
+from kohakuterrarium.core.config.words import told
 from kohakuterrarium.packages.installed import newer_words
 from kohakuterrarium.packages.installed.at_fault import with_package
 from kohakuterrarium.session import open_words
@@ -38,20 +36,8 @@ from kohakuterrarium.studio.usage import words as usage_words
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.computer import computer_refusal
 from kohakuterrarium.utils.sentences import LANGUAGES, Table, speaker
-from kohakuterrarium.utils.template import values_of
 
 said_reason = deferred("kohakuterrarium.builtins.command_words.turn_error:said_reason")
-
-
-def told(reason: str, known: Table, say: Callable[..., str]) -> str:
-    """A finished English sentence in the language of the user.
-
-    It is looked up in ``known``, then among what can be wrong with a config file.
-    """
-    for sentence in sorted(known, key=len, reverse=True):
-        if (values := values_of(sentence, reason)) is not None:
-            return say(sentence, **values)
-    return config_words.translated(reason)
 
 
 HELP: Table = (

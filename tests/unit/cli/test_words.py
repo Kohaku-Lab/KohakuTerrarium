@@ -7,7 +7,7 @@ from string import Formatter
 import pytest
 
 from kohakuterrarium.cli.commands import build_parser
-from kohakuterrarium.cli.gem.words import WORDS as GEM_WORDS
+from kohakuterrarium.studio.gems.words import WORDS as GEM_WORDS
 from kohakuterrarium.cli.words import HELP, LANGUAGES, WORDS, packages, say, told
 from kohakuterrarium.cli.identity import keys
 from kohakuterrarium.cli.open_things import open_things_lines
