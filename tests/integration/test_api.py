@@ -308,6 +308,7 @@ class TestApiIntegration:
         resp = client.get("/api/configs/server-info")
         assert resp.status_code == 200
         assert resp.json()["cwd"] == os.getcwd()
+        assert resp.json()["last_workdir"] == ""
 
         resp = client.get("/api/catalog/commands")
         assert resp.status_code == 200

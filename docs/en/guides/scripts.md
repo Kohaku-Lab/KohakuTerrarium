@@ -322,6 +322,10 @@ of its own, listed by `kt resume`; `--no-session` saves none.
 
 To look at it yourself: `kt resume diary.kohakutr`.
 
+It may stay open in a KT that runs on this computer, in the page for example: that KT then works
+on the task, you see it there, and the script gets its answer as usual. A question waits there
+for you, as in any session that is open; give the run a `--task-timeout` when nobody may come.
+
 ## The answer as JSON
 
 ```bash

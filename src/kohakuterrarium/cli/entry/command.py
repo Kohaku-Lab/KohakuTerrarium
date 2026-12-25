@@ -5,6 +5,11 @@ import sys
 import time
 from collections.abc import Callable
 
+from kohakuterrarium.cli.entry.already_open import (
+    USUAL_PORT,
+    page_open_here,
+    show_page,
+)
 from kohakuterrarium.cli.entry.server_terminal import ServerTerminal
 from kohakuterrarium.cli.kept_aside import tell_unsaved
 from kohakuterrarium.cli.task.given import Task, TaskUnusable, UnreadInput, task_from
@@ -108,11 +113,15 @@ def attach_command(args: argparse.Namespace) -> int:
 
 
 def web_command(args: argparse.Namespace) -> int:
-    """``kt web``."""
+    """``kt web``: a server, or the one that runs already unless another is asked for."""
+    asks_for_another = args.host or args.port is not None or args.dev
+    if not asks_for_another and (url := page_open_here()):
+        show_page(url)
+        return 0
     since = time.time()
     run_web_server(
-        host=args.host,
-        port=args.port,
+        host=args.host or "127.0.0.1",
+        port=USUAL_PORT if args.port is None else args.port,
         dev=args.dev,
         log_level=args.log_level or "INFO",
         terminal=_terminal(args),

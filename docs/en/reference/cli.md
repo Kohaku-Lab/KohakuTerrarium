@@ -188,8 +188,10 @@ Behaviour:
 - A session that a worker has is in the list with its machine (`on bay`). It is resumed on
   that worker by the KT that runs on this computer, `kt serve` or the app, and ktui shows it
   as `kt attach` does: leaving ktui leaves it running. `cli` and `plain` open ktui inline, `tui`
-  in full screen; it takes no task and no lines of standard input. `--pwd` is a folder of the worker.
-  When the worker is away or no KT runs, a sentence says so with exit code 1.
+  in full screen; it takes no lines of standard input, and a task only while it is open. `--pwd` is a
+  folder of the worker. When the worker is away or no KT runs, a sentence says so with exit code 1.
+- A session that a KT on this computer has open gets its `--task` there, with the output and the
+  exit codes of `kt run --task`. The session stays open; Ctrl+C stops the work.
 
 ### `kt list`
 
@@ -922,7 +924,8 @@ kt gems [--json] {list | new | show | open | wake | rest | diary | work | connec
 
 ### `kt web`
 
-Run the web server (blocking, single process).
+Run the web server (blocking, single process). When a KT of yours runs on this computer
+already, `kt web` without `--host`, `--port` or `--dev` says where, opens its page and ends.
 
 ```
 kt web [flags]
@@ -931,7 +934,7 @@ kt web [flags]
 | Flag | Type | Default | Description |
 |---|---|---|---|
 | `--host` | str | `127.0.0.1` | Bind host. |
-| `--port` | int | `8001` | Bind port. Auto-increments if busy. |
+| `--port` | int | `8001` | Bind port. Auto-increments if busy. Giving one starts another KT beside one that runs. |
 | `--dev` | flag | (none) | Start without a built page (run `vite dev` separately). |
 | `--log-level` | as `kt run` | `INFO`, in the log file | Shows the log in the terminal too. |
 

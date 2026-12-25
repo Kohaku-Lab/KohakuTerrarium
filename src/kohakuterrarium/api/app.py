@@ -169,6 +169,7 @@ from kohakuterrarium.api.routes.sessions_v2 import (
     guests as sessions_guests,
     search as sessions_search,
     rooms as sessions_rooms,
+    task as sessions_task,
     topology as sessions_topology,
     wiring as sessions_wiring,
 )
@@ -721,6 +722,7 @@ def _mount_phase0_stubs(app: FastAPI) -> None:
     app.include_router(
         sessions_creatures_chat.router, prefix="/api/sessions", tags=["sessions"]
     )
+    app.include_router(sessions_task.router, prefix="/api/sessions", tags=["sessions"])
     app.include_router(
         sessions_creatures_waiting.router, prefix="/api/sessions", tags=["sessions"]
     )

@@ -13,9 +13,10 @@ from contextlib import closing
 
 import httpx
 import pytest
+from websockets.sync.client import connect
 
 from kohakuterrarium.session.store import SessionStore
-from tests.e2e._kt import Kt, free_port
+from tests.e2e._kt import Kt, Server, free_port
 from tests.helpers.market import market
 from tests.helpers.waiting import wait_until_sync
 
@@ -25,8 +26,15 @@ SCRIPT = [
     {"match": "What is new", "response": "The meeting moved to Friday."},
     {"match": "Are you both there", "response": "Both of us."},
     {"match": "Which day", "response": "Friday, as I said."},
+    {"match": "Which day", "response": "Friday, as I said."},
     {"match": "Are you asleep", "response": "", "breaks": True},
     {"match": "Are you asleep", "response": "Only dozing."},
+    {
+        "match": "Book the room",
+        "response": "",
+        "calls": [["ask", {"title": "Which room?", "wait": True}]],
+    },
+    {"match": "The small one", "response": "The small room is booked."},
 ]
 
 
@@ -64,6 +72,19 @@ HOLDS = {
 def market_address(tmp_path):
     with market(tmp_path, "helpers", HELPERS, "helps with meetings") as address:
         yield address
+
+
+def _answer(server: Server, session: str, text: str) -> None:
+    """Answer the one open question of a session as the page does."""
+    [row] = server.get("/api/sessions/open", running=True)
+    [asked] = row["questions"]
+    [creature] = server.get(f"/api/sessions/active/{session}/creatures")
+    chat = f"/ws/sessions/{session}/creatures/{creature['creature_id']}/chat"
+    with connect(server.url.replace("http", "ws") + chat) as page:
+        reply = {"type": "ui_reply", "event_id": asked["id"], "action_id": "submit"}
+        page.send(json.dumps({**reply, "values": {"text": text}}))
+        while json.loads(page.recv(20)).get("type") != "ui_reply_ack":
+            pass
 
 
 def test_a_person_works_with_the_kt_command(tmp_path, market_address):
@@ -195,12 +216,38 @@ def test_a_person_works_with_the_kt_command(tmp_path, market_address):
     kt.env["KT_NODE_PROCESS"] = "separate"
     with kt.serve() as server:
         assert server.url in said("serve", "status")
+        # The page opens in the KT that runs, and no second one starts.
+        assert server.url in said("web")
+        # A session that is open there gets its task there, and stays open.
+        there = server.post(f"/api/sessions/{saved.stem}/resume", {})["instance_id"]
+        given = ("resume", saved.stem, "--task")
+        done = kt.run(*given, "Which day?")
+        assert (done.returncode, done.stdout) == (
+            0,
+            "Friday, as I said.\n",
+        ), done.stderr
+        assert server.url in done.stderr
+        facts = json.loads(said(*given, "/ask day", "--json"))
+        assert (facts["answer"], facts["status"]) == ("Friday, as I said.", "ok")
+        assert facts["session"] == str(saved) and facts["tokens"]["total"] > 0
+        assert "ask" in said(*given, "/skill list")
+        assert "no-such" in kt.run(*given, "Which day?", "--llm", "no-such").stderr
+        # What it asks waits for the person at the page; the command goes on with that.
+        with kt.start(*given, "Book the room") as booking:
+            wait_until_sync(
+                lambda: "Which room?" in booking.said(), what="the question", timeout=60
+            )
+            _answer(server, there, "The small one")
+            assert booking.process.wait(60) == 0, booking.said()
+            assert "The small room is booked." in booking.said()
+        [talks] = server.get(f"/api/sessions/active/{there}/creatures")
+        assert talks["running"]
         with kt.serve() as beside:
             shown = said("serve", "status")
             assert server.url in shown and beside.url not in shown
         # On a port that is taken it runs on the next one, and says why.
         with kt.start("serve", "start", "-f", "--port", str(server.port)) as moved:
-            told = f"Port {server.port} is used"
+            told = f"Port {server.port} is used by another KT, at {server.url}"
             wait_until_sync(lambda: told in moved.said(), what=told, timeout=90)
         # A thread that still waits for something does not hold up the end.
         assert server.get("/api/ext/holds/hold") == ["held", "held"]

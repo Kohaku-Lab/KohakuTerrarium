@@ -8,13 +8,14 @@ from kohakuterrarium.builtins.inputs.cli import CLIInput
 from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.builtins.outputs.stdout import StdoutOutput
 from kohakuterrarium.cli.recipe_terminal import wakes_itself_later
-from kohakuterrarium.cli.task.rest import TeamAtRest
+from kohakuterrarium.cli.task.told import servers_end
 from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.modules.output.base import BaseOutputModule
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.widgets.legacy import legacy_fallback
 from kohakuterrarium.modules.tool.base import has_interactive_responder
 from kohakuterrarium.terrarium.engine.cli.terminal_input import replace_input
+from kohakuterrarium.terrarium.task.rest import TeamAtRest
 from kohakuterrarium.utils.console import is_terminal
 from kohakuterrarium.utils.deferred import deferred
 
@@ -127,7 +128,7 @@ class PipedRun:
     def __init__(self, engine: "Terrarium", focus: "Creature") -> None:
         self._engine = engine
         self._focus = focus
-        self._rest = TeamAtRest(engine)
+        self._rest = TeamAtRest(engine.list_creatures, servers_end, {})
         self._notes = {
             member.creature_id: TurnNotes(member.agent)
             for member in engine.list_creatures()

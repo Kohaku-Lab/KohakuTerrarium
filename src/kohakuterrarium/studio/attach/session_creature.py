@@ -68,19 +68,34 @@ async def find_session_creature(
     if session_id == ANY_SESSION:
         everywhere = await service.list_creatures()
         return pick_creature(everywhere, name_or_id, one_session=False)
+    return pick_creature(await _of_session(service, session_id), name_or_id)
+
+
+async def find_spoken_to(
+    service: "TerrariumService", session_id: str
+) -> "CreatureInfo | None":
+    """The creature of a session that a user talks to who names none."""
+    found = await _of_session(service, session_id)
+    return next((one for one in found if one.is_privileged), next(iter(found), None))
+
+
+async def _of_session(
+    service: "TerrariumService", session_id: str
+) -> "list[CreatureInfo]":
+    """The creatures of a session, in the order of its own list."""
     scope = record_of(service).team_of(service, session_id)
     # the order of the session's own list: this computer first, then graph by graph
     here = {graph_id for graph_id in scope if is_here(service, graph_id=graph_id)}
-    found = sorted(
+    return sorted(
         await creatures_in(service, scope),
         key=lambda info: (info.graph_id not in here, info.graph_id),
     )
-    return pick_creature(found, name_or_id)
 
 
 __all__ = [
     "ANY_SESSION",
     "earlier_names",
     "find_session_creature",
+    "find_spoken_to",
     "pick_creature",
 ]

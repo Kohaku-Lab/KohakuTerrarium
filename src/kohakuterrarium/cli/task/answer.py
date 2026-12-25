@@ -5,77 +5,52 @@ import json
 import os
 import sys
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
-from kohakuterrarium.utils.deferred import deferred
-
-if TYPE_CHECKING:
-    from kohakuterrarium.core.agent import Agent
-    from kohakuterrarium.core.turn import TurnResult
-
-token_snapshot = deferred("kohakuterrarium.core.token_ledger:token_snapshot")
-selector_of = deferred("kohakuterrarium.llm.cost:selector_of")
-
-_COUNTED = ("prompt", "completion", "cached", "total", "cost_usd", "unpriced_tokens")
+from kohakuterrarium.cli.task.given import Task
+from kohakuterrarium.cli.task.told import outcome, tell
+from kohakuterrarium.cli.words import say
 
 
-class Account:
-    """What one task used, made before it starts, and the JSON that reports it.
+def answered(
+    task: Task, facts: dict[str, Any], session: Path | None, questions: list[str]
+) -> int:
+    """Print the answer of a task that has ended; the exit code.
 
-    ``session`` is the file ``kt resume`` goes on with, None for a run that is not saved.
+    ``facts`` are those of an ``Account``, ``session`` is the file ``kt resume`` goes on
+    with, None for a run that is not saved.
     """
-
-    def __init__(self, agent: "Agent", session: Path | None) -> None:
-        self._agent, self._session = agent, session
-        self._before = token_snapshot(agent)["token_usage"]
-
-    def report(
-        self,
-        answer: str,
-        result: "TurnResult",
-        code: int,
-        error: str,
-        questions: list[str],
-    ) -> str:
-        """All that a program may want to know, as one JSON object."""
-        told = {
-            "answer": answer,
-            "status": result.status,
-            "exit_code": code,
-            "error": error or None,
-            "session": str(self._session.resolve()) if self._session else None,
-            "model": selector_of(self._agent.llm) or None,
-            "questions": questions,
-            "tools": _tools(result),
-            "tokens": self._used(),
-            "seconds": round(result.duration_s, 1),
-        }
-        return json.dumps(told, ensure_ascii=False, indent=2)
-
-    def _used(self) -> dict[str, Any]:
-        """Tokens and their price in dollars, None where some of it has no known price."""
-        after = token_snapshot(self._agent)["token_usage"]
-        used = {
-            name: after.get(name, 0) - self._before.get(name, 0) for name in _COUNTED
-        }
-        unpriced = used.pop("unpriced_tokens")
-        used["cost_usd"] = None if unpriced else round(used["cost_usd"], 6)
-        return used
+    code, error = outcome(task, facts)
+    if task.as_json:
+        print_out(_report(facts, session, code, error, questions))
+    elif facts["answer"]:
+        print_out(facts["answer"])
+    if error:
+        tell(say("Error: {error}", error=error))
+    return code
 
 
-def _tools(result: "TurnResult") -> list[dict[str, Any]]:
-    """The tool calls that ended, in the order in which they did."""
-    names: dict[str, str] = {}
-    calls = []
-    for call in result.tool_calls:
-        job = str(call.metadata.get("job_id") or "")
-        if call.kind == "tool_start":
-            names[job] = str(call.metadata.get("tool_name") or "")
-            continue
-        failed = call.kind == "tool_error"
-        error = str(call.metadata.get("error") or call.detail) if failed else None
-        calls.append({"name": names.get(job, ""), "error": error})
-    return calls
+def _report(
+    facts: dict[str, Any],
+    session: Path | None,
+    code: int,
+    error: str,
+    questions: list[str],
+) -> str:
+    """All that a program may want to know, as one JSON object."""
+    told = {
+        "answer": facts["answer"],
+        "status": facts["status"],
+        "exit_code": code,
+        "error": error or None,
+        "session": str(session.resolve()) if session else None,
+        "model": facts["model"],
+        "questions": questions,
+        "tools": facts["tools"],
+        "tokens": facts["tokens"],
+        "seconds": round(facts["seconds"], 1),
+    }
+    return json.dumps(told, ensure_ascii=False, indent=2)
 
 
 def print_out(text: str) -> None:
@@ -90,4 +65,4 @@ def print_out(text: str) -> None:
             raise
 
 
-__all__ = ["Account", "print_out"]
+__all__ = ["answered", "print_out"]

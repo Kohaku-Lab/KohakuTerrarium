@@ -94,22 +94,30 @@ def join_running(
     ``kt attach`` does; the exit code. None when nobody has it open, or no KT that can be
     asked, or ktui is not here.
     """
-    if not FileLock(f"{path}.lock").is_taken() or ktui_unavailable():
-        return None
-    name = normalize_session_stem(path)
-    running = asyncio.run(_servers.running_everywhere())
-    there = next((one for one in running if one["saved_name"] == name), None)
+    there = None if ktui_unavailable() else where_it_runs(path)
     if there is None:
         return None
-    url, session_id = there["url"], str(there["session_id"])
+    url, session_id = there
     joined = "KT at {url} runs this session already, so it is shown from there."
     print(say(joined, url=url), file=sys.stderr)
     if llm:
         with _servers.ask(url, None) as http:
-            refused = _use_model(http, session_id, llm)
+            refused = use_model(http, session_id, llm)
         if refused:
             print(say("Error: {error}", error=reason(refused)), file=sys.stderr)
     return attach_cli(session_id, url, None, _RENDERERS.get(io_mode or ""))
+
+
+def where_it_runs(path: Path, *, elsewhere: bool = False) -> tuple[str, str] | None:
+    """The address of the KT of this computer that runs the session at ``path``, and the
+    id it runs under. ``elsewhere`` is one of another machine, whose file here is free.
+    """
+    if not elsewhere and not FileLock(f"{path}.lock").is_taken():
+        return None
+    name = normalize_session_stem(path)
+    running = asyncio.run(_servers.running_everywhere())
+    there = next((one for one in running if one["saved_name"] == name), None)
+    return None if there is None else (there["url"], str(there["session_id"]))
 
 
 def go_on_in_server(path: str, llm: str | None = None) -> int:
@@ -121,7 +129,7 @@ def go_on_in_server(path: str, llm: str | None = None) -> int:
         name = normalize_session_stem(Path(path))
         with _servers.ask(url, None) as http:
             session_id = _resumed(http, name, {}, None)
-            if llm and (refused := _use_model(http, session_id, llm)):
+            if llm and (refused := use_model(http, session_id, llm)):
                 print(say("Error: {error}", error=reason(refused)), file=sys.stderr)
     except (_NotResumed, NotRepaired, EOFError, RuntimeError, httpx.HTTPError) as exc:
         why = say("The KT server did not take it: {error}", error=reason(exc))
@@ -180,7 +188,7 @@ def _go_on(
             if len(row.parts) == 1:
                 body["on_node"] = row.machines[0]
             session_id = _resumed(http, row.names[0], body, missing_images)
-            if llm and (refused := _use_model(http, session_id, llm)):
+            if llm and (refused := use_model(http, session_id, llm)):
                 print(say("Error: {error}", error=reason(refused)), file=sys.stderr)
     except (NotRepaired, KeyboardInterrupt, EOFError) as exc:
         if isinstance(exc, NotRepaired):
@@ -286,7 +294,7 @@ def _whole(folder: str) -> str:
     return str(Path(folder).resolve())
 
 
-def _use_model(http: Any, session_id: str, model: str) -> str:
+def use_model(http: Any, session_id: str, model: str) -> str:
     """Give every creature of the running session ``model``; why not, "" when it has it."""
     answer = http.get(f"/api/sessions/active/{session_id}/creatures")
     if not answer.is_success:
@@ -300,4 +308,10 @@ def _use_model(http: Any, session_id: str, model: str) -> str:
     return ""
 
 
-__all__ = ["go_on_in_server", "join_running", "resume_there"]
+__all__ = [
+    "go_on_in_server",
+    "join_running",
+    "resume_there",
+    "use_model",
+    "where_it_runs",
+]

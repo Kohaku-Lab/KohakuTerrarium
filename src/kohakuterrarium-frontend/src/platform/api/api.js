@@ -334,7 +334,7 @@ export const configAPI = {
    * host's cwd (B5). Standalone mode keeps the original behavior.
    *
    * @param {{ onNode?: string }} [opts]
-   * @returns {Promise<{cwd: string, platform: string}>}
+   * @returns {Promise<{cwd: string, workdir: string, last_workdir: string, platform: string}>}
    */
   async getServerInfo(opts = {}) {
     const params = {}

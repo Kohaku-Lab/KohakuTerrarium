@@ -378,7 +378,8 @@ A session that a [worker](laboratory.md) has goes on on that worker, through the
 this computer; the list names its machine. `--here` goes on with it on this computer.
 
 A session that a KT on this computer runs already is shown from there, as `kt attach` does.
-With `--task`, or without a terminal, it says instead where the session is open.
+With `--task`, that KT works on the task and the command prints the answer. Lines of standard
+input it does not take: it says instead where the session is open.
 
 A session comes back with all its creatures, channels and wiring. It opens in ktui unless `--mode` says otherwise.
 
@@ -563,7 +564,9 @@ its filter shows one project only.
 
 - Every distinct session folder (`pwd`) is a **found** project. Nothing is
   stored for it. A session in a subfolder of a known project folder belongs
-  to that project; with nested projects the deepest one wins.
+  to that project; with nested projects the deepest one wins. The folder of an installed
+  package is no project.
+- **New session** offers the folder you worked in last on that machine.
 - **Add folder**, rename, pin, or hide makes it a **saved** project. Saved
   projects persist in `projects.json` in the config folder (per user,
   `users/<id>/projects.json`, when multi-user auth is on).

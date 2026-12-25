@@ -85,6 +85,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "포트 {asked}은(는) 다른 프로그램이 쓰고 있어 KT는 {port}을(를) 씁니다.",
         "Port {asked} benutzt ein anderes Programm, darum nimmt KT Port {port}.",
     ),
+    "Port {asked} is used by another KT, at {url}, so this one took port {port}.": (
+        "連接埠 {asked} 是另一個 KT 在用（{url}），所以這一個改用 {port}。",
+        "端口 {asked} 是另一个 KT 在用（{url}），所以这一个改用 {port}。",
+        "ポート {asked} は別の KT（{url}）が使っているため、こちらは {port} を使います。",
+        "포트 {asked}은(는) 다른 KT({url})가 쓰고 있어 이 KT는 {port}을(를) 씁니다.",
+        "Port {asked} benutzt ein anderes KT unter {url}, darum nimmt dieses Port {port}.",
+    ),
     "WARNING: {setting} is not understood and counts as not set. It takes: {values}": (
         "注意：看不懂 {setting}，當作沒有設定。可以用的值：{values}",
         "注意：看不懂 {setting}，当作没有设置。可以用的值：{values}",
@@ -120,6 +127,20 @@ WORDS: dict[str, tuple[str, ...]] = {
         "KT を開きました: {url}",
         "KT를 열었습니다: {url}",
         "KT ist geöffnet: {url}",
+    ),
+    "KT runs already: {url}": (
+        "KT 已經在執行：{url}",
+        "KT 已经在运行：{url}",
+        "KT はすでに動いています: {url}",
+        "KT가 이미 실행 중입니다: {url}",
+        "KT läuft schon: {url}",
+    ),
+    "To start another one beside it: {command}": (
+        "要在旁邊再開一個：{command}",
+        "要在旁边再开一个：{command}",
+        "その横にもう一つ起動するには: {command}",
+        "그 옆에 하나 더 시작하려면: {command}",
+        "Ein weiteres daneben starten: {command}",
     ),
     "Ctrl+C ends it.": (
         "按 Ctrl+C 結束。",

@@ -224,6 +224,34 @@ WORDS: dict[str, tuple[str, ...]] = {
         "이 세션은 이미 {url}의 KT에서 실행 중이므로 거기에 연결해 보여 줍니다.",
         "KT bei {url} führt diese Sitzung schon aus, deshalb wird sie von dort gezeigt.",
     ),
+    "KT at {url} runs this session already, so it gets the task.": (
+        "{url} 的 KT 已經在執行這個工作階段，所以把任務交給它。",
+        "{url} 的 KT 已经在运行这个会话，所以把任务交给它。",
+        "このセッションは {url} の KT ですでに動いているので、タスクはそこに渡します。",
+        "이 세션은 이미 {url}의 KT에서 실행 중이므로 작업을 거기에 맡깁니다.",
+        "KT bei {url} führt diese Sitzung schon aus, deshalb bekommt es die Aufgabe.",
+    ),
+    "KT at {url} does not answer any more.": (
+        "{url} 的 KT 不再回應。",
+        "{url} 的 KT 不再响应。",
+        "{url} の KT が応答しなくなりました。",
+        "{url}의 KT가 더는 응답하지 않습니다.",
+        "KT bei {url} antwortet nicht mehr.",
+    ),
+    "It waits for your answer in KT at {url}: {question}": (
+        "它在 {url} 的 KT 等你回答：{question}",
+        "它在 {url} 的 KT 等你回答：{question}",
+        "{url} の KT であなたの返事を待っています：{question}",
+        "{url}의 KT에서 답을 기다리고 있습니다: {question}",
+        "Es wartet in KT bei {url} auf deine Antwort: {question}",
+    ),
+    "Still running in KT, but only waiting for requests: {jobs}. The command does not wait for it.": (
+        "還在 KT 裡執行，但只是在等請求：{jobs}。這個指令不等它。",
+        "还在 KT 里运行，但只是在等请求：{jobs}。这个命令不等它。",
+        "KT でまだ動いていますが、リクエストを待っているだけです：{jobs}。このコマンドは待ちません。",
+        "KT에서 아직 실행 중이지만 요청만 기다리고 있습니다: {jobs}. 이 명령은 기다리지 않습니다.",
+        "Läuft in KT noch, wartet aber nur auf Anfragen: {jobs}. Der Befehl wartet nicht darauf.",
+    ),
     # a creature that cannot be started
     "Model profile not found: {name}. Did you mean {names}?": (
         "沒有叫「{name}」的模型。是不是 {names}？",
