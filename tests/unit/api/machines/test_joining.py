@@ -101,7 +101,7 @@ async def test_the_page_can_say_which_address_a_machine_that_left_still_knows(tm
         network.lost, network.found, version = {NEW}, OLD, joining.version
         await wait_until(lambda: joining.version > version, timeout=10)
         former = joining.overview()["former_addresses"]
-        assert [one["address"] for one in former][1:] == [f"ws://{NEW}:{port}"]
+        assert [one["address"] for one in former][1:] == [f"ws://[{NEW}]:{port}"]
 
 
 async def test_a_start_goes_on_where_the_network_is_not_there_yet(tmp_path):
