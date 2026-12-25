@@ -49,6 +49,7 @@ def entries(shell: "KtuiShell") -> list[Entry]:
         creatures,
         before,
         running,
+        left,
         stopping,
         channels,
         adding,
@@ -114,6 +115,20 @@ def creatures(shell: "KtuiShell") -> list[Entry]:
             )
         )
     return out
+
+
+def left(shell: "KtuiShell") -> list[Entry]:
+    """The conversations of the creatures that are not in the session any more."""
+    return [
+        Entry(
+            name=name,
+            about=say("read what it said"),
+            kind=say("left"),
+            action=f"left:{name}",
+            icon="○",
+        )
+        for name in shell.gone.names()
+    ]
 
 
 def before(shell: "KtuiShell") -> list[Entry]:
