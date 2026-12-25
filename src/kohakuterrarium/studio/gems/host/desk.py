@@ -184,9 +184,8 @@ class Desk:
         asked = [one for one in results if one.get("question") and not one["opened"]]
         if not asked or self.agent is None:
             return
-        open_ones = {
-            one.id for one in self.agent.output_router.widgets.questions.open()
-        }
+        listed = self.agent.output_router.widgets.questions.listed
+        open_ones = {row["id"] for row in listed}
         for result in asked:
             if result["question"] not in open_ones:
                 results.opened(result["id"], now=self._now())

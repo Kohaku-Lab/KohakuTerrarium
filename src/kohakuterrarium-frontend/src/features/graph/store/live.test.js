@@ -8,6 +8,7 @@ import { runtimeGraphAPI } from "@/platform/api/api"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { channelNodeId } from "@/features/graph/model/data/model"
+import { useConversationsStore } from "@/features/shell/store/conversations"
 
 import { useGraphLiveStore } from "./live"
 

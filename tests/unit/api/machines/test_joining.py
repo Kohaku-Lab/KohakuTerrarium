@@ -18,6 +18,7 @@ from kohakuterrarium.api.auth.users import create_user
 from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.api.machines.joining import Joining, JoiningError
 from kohakuterrarium.api.routes.identity.audit import joining_findings
+from tests.helpers.ports import free_port
 from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(60)
@@ -25,12 +26,6 @@ pytestmark = pytest.mark.timeout(60)
 SWITCH = "/api/lab/joining"
 # Two addresses of this computer that stand for ones on a network.
 OLD, NEW = "127.0.0.1", "::1"
-
-
-def _free_port() -> int:
-    with socket.socket() as probe:
-        probe.bind((OLD, 0))
-        return probe.getsockname()[1]
 
 
 class Network:
@@ -71,7 +66,7 @@ async def _reaches(port: int, host: str) -> bool:
 
 
 async def test_the_page_never_shows_an_address_the_computer_lost(tmp_path):
-    network, port = Network(), _free_port()
+    network, port = Network(), free_port(OLD)
     async with network.runs(tmp_path) as joining:
         await joining.change(on=True, port=port)
         assert joining.address == f"ws://{OLD}:{port}"
@@ -91,7 +86,7 @@ async def test_the_page_never_shows_an_address_the_computer_lost(tmp_path):
 
 
 async def test_a_start_goes_on_where_the_network_is_not_there_yet(tmp_path):
-    network, port = Network(), _free_port()
+    network, port = Network(), free_port(OLD)
     async with network.runs(tmp_path) as joining:
         await joining.change(on=True, port=port)
     network.found = None
@@ -118,7 +113,7 @@ async def test_a_start_goes_on_where_the_network_is_not_there_yet(tmp_path):
     ],
 )
 async def test_an_address_of_the_user(tmp_path, address, place, joins_at, listens_at):
-    port = _free_port()
+    port = free_port(OLD)
     async with Network().runs(tmp_path) as joining:
         await joining.change(on=True, place=place, port=port, address=address)
         assert joining.address == joins_at.format(port=port)
@@ -129,7 +124,7 @@ async def test_an_ip_address_of_another_computer_is_told(tmp_path):
     network = Network()
     network.lost = {"203.0.113.9"}
     async with network.runs(tmp_path) as joining:
-        await joining.change(on=True, port=_free_port(), address="203.0.113.9")
+        await joining.change(on=True, port=free_port(OLD), address="203.0.113.9")
         assert (joining.state, joining.reason) == ("waiting", "address_not_here")
 
 
@@ -152,7 +147,7 @@ async def test_an_ip_address_of_another_computer_is_told(tmp_path):
 )
 async def test_what_is_no_address_changes_nothing(tmp_path, address):
     async with Network().runs(tmp_path) as joining:
-        await joining.change(on=True, port=_free_port())
+        await joining.change(on=True, port=free_port(OLD))
         before = joining.overview()
         with pytest.raises(JoiningError, match="address_wrong"):
             await joining.change(address=address)
@@ -162,7 +157,7 @@ async def test_what_is_no_address_changes_nothing(tmp_path, address):
 async def test_the_audit_tells_what_others_can_reach(tmp_path):
     network = Network()
     async with network.runs(tmp_path) as joining:
-        await joining.change(on=True, port=_free_port())
+        await joining.change(on=True, port=free_port(OLD))
         assert joining_findings(joining) == [], "only this computer reaches it"
         # The loopback address by a name that nothing takes for it.
         network.found = "LOCALHOST"
@@ -187,7 +182,7 @@ def test_with_accounts_only_an_administrator_has_the_switch(tmp_path):
         }
     app = create_app()
     app.state.auth_config = AuthConfig(multi_user="required")
-    body = {"on": True, "place": "here", "port": _free_port()}
+    body = {"on": True, "place": "here", "port": free_port(OLD)}
 
     def ask(method: str, path: str, name: str = "", **more):
         headers = {"Authorization": f"Bearer {bearer[name]}"} if name else {}

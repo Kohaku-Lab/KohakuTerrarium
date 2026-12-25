@@ -21,6 +21,9 @@ class _Host:
     def living(self):
         return ["one"] if "tend" in self.steps else []
 
+    def asks(self):
+        return []
+
     async def start(self):
         await asyncio.sleep(0.01)
         self.steps.append("start")
@@ -58,7 +61,9 @@ async def test_every_engine_has_one_host_which_is_made_when_asked(services, tmp_
     account = _account(tmp_path)
     one, two = services
     asked = [one.node_call("trial.tend", {"account": account}) for _ in range(3)]
-    assert await asyncio.gather(*asked) == [{"answer": None, "living": 1, "asks": []}] * 3
+    assert (
+        await asyncio.gather(*asked) == [{"answer": None, "living": 1, "asks": []}] * 3
+    )
     (host,) = _Host.made
     assert host.steps == ["start", "tend", "tend", "tend"]
     await two.node_call("trial.tend", {"account": account})

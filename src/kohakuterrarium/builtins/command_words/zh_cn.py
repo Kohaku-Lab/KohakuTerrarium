@@ -334,7 +334,7 @@ WORDS = {
     "Plugin '{name}' enabled.": "已启用插件“{name}”。",
     "Plugin '{name}' disabled.": "已停用插件“{name}”。",
     "Tool '{name}' turned on.": "已启用工具“{name}”。",
-    "Tool '{name}' turned off.": "已停用工具“{name}”。",
+    "Tool '{name}' turned off, for its sub-agents too.": "已停用工具“{name}”，它的子代理也不能用。",
     "{name} is not available here.": "这里没有 {name} 可用。",
     "Reset all options on {name} to defaults.": "{name} 的选项已全部恢复默认。",
     "Cleared overrides on {name}.": "已清除 {name} 另外设置的选项。",

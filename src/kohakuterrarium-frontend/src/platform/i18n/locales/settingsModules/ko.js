@@ -14,7 +14,7 @@ export default {
   "settings.modules.nativeTools": "제공자 기본 도구",
   "settings.modules.groupByOrigin": "출처별로 묶기",
   "settings.modules.originHint":
-    "builtin으로 표시된 도구는 이 컴퓨터에서 실행됩니다. 다른 출처가 같은 이름의 도구를 대체하면 목록에는 현재 사용 중인 도구가 표시됩니다.",
+    "builtin으로 표시된 도구는 이 컴퓨터에서 실행됩니다. 다른 출처가 같은 이름의 도구를 대체하면 목록에는 현재 사용 중인 도구가 표시됩니다. 끈 도구는 하위 에이전트도 쓸 수 없습니다.",
   "settings.modules.standing.browser.shared":
     "공유 브라우저를 사용하며 설정에서 한 로그인이 적용됩니다.",
   "settings.modules.standing.browser.limited":

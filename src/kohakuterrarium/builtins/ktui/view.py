@@ -500,10 +500,21 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
             self._assistant = self.doc.add(Cell(role="assistant", stream_flush=True))
             self._new_message()
             self._reply = ReplyStream(
-                self.app, self._assistant, self.ui, self._next_turn
+                self.app, self._assistant, self.ui, self._next_turn, self._next_cell
             )
             self._next_turn = None
         self._reply.feed(chunk)
+
+    def _next_cell(self) -> Node | None:
+        """The cell a reply goes on in when scrollback may have a part of its present one."""
+        if not self.doc.printed(self._assistant):
+            return None
+        self._reply.freeze()
+        self._assistant.seal()
+        self._assistant = self.doc.add(
+            Cell(role="assistant", icon="", stream_flush=True)
+        )
+        return self._assistant
 
     def _assistant_end(self, end_run: bool = True) -> None:
         self._held = ""

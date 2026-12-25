@@ -136,6 +136,7 @@ const badge = computed(() => {
   attentionTick.value
   if (props.tab.kind !== "attach") return ""
   const summary = attentionForScope(props.tab.target)
+  // The page follows a session once it was opened; of the others the server says who waits.
   if (asksOf(waiting.items.value, props.tab.target, props.tab.target).length && prefs.state.inputRequiredBadge) return "!"
   if (summary.completed && prefs.state.completionBadge) return "●"
   return ""
