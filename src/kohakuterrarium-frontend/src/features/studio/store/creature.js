@@ -248,7 +248,13 @@ export const useStudioCreatureStore = defineStore("studio-creature", () => {
   async function refresh() {
     const of = name.value
     const fresh = withNamedEntries(await creatureAPI.load(of))
-    if (name.value !== of || saving.value || !saved.value) return "same"
+    if (name.value !== of || saving.value || loading.value) return "same"
+    if (!saved.value) {
+      error.value = null
+      saved.value = fresh
+      draft.value = cloneJSON(fresh)
+      return "taken"
+    }
     if (equalDeep(contentOf(fresh), contentOf(saved.value))) {
       saved.value = fresh
       return "same"

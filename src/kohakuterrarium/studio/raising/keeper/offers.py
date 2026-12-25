@@ -21,7 +21,8 @@ _WAKES = (
     (
         "schedule",
         "by the clock; options, one of: daily_at ('09:00'), hourly_at (minute "
-        "0 to 59), every_minutes",
+        "0 to 59), every_minutes; beside it, for certain days only: days ([mon, thu], "
+        "[5, last]: weekdays, days of the month, its last day)",
     ),
     ("channel", "a message in a channel of its team; options: channel, filter_sender"),
     ("context", "its context changed; options: debounce_ms"),

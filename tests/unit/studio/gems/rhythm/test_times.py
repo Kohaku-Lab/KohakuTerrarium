@@ -39,6 +39,9 @@ NOW = moment("2027-01-05 10:00")  # a Tuesday
         ("weekdays 10:30", "2027-01-05 10:30"),
         ("weekly mon 08:30", "2027-01-11 08:30"),
         ("weekly tue 10:00", "2027-01-12 10:00"),
+        ("weekly fri, wed 08:30", "2027-01-06 08:30"),
+        ("monthly 20 5 09:00", "2027-01-20 09:00"),
+        ("monthly last 9:00", "2027-01-31 09:00"),
     ],
 )
 def test_every_form_names_a_time_and_can_be_said_again(text, expected):
@@ -56,6 +59,10 @@ def test_every_form_names_a_time_and_can_be_said_again(text, expected):
         "daily",
         "weekly 09:00",
         "daily mon 09:00",
+        "weekly 5 09:00",
+        "monthly 09:00",
+        "monthly mon 09:00",
+        "monthly 32 09:00",
         "2027-02-30 09:00",
     ],
 )

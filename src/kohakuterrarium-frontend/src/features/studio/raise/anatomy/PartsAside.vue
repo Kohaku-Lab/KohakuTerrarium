@@ -3,7 +3,10 @@
     <div v-if="store.error" class="h-full flex flex-col items-center justify-center gap-2 px-6">
       <span class="i-carbon-warning kt-text-h2 text-coral" />
       <p class="max-w-full kt-text-body text-coral whitespace-pre-line [overflow-wrap:anywhere]">{{ store.error.message || t("studio.common.error") }}</p>
-      <KButton variant="ghost" @click="$emit('retry')">{{ t("common.retry") }}</KButton>
+      <div class="flex flex-wrap justify-center gap-2">
+        <KButton v-if="store.error.code === UNREADABLE" variant="primary" data-test="parts-mend" :disabled="building" @click="$emit('mend', store.error.message)">{{ t("raise.talk.mend") }}</KButton>
+        <KButton variant="ghost" @click="$emit('retry')">{{ t("common.retry") }}</KButton>
+      </div>
     </div>
     <p v-else-if="!store.saved" class="h-full flex items-center justify-center kt-text-body text-warm-500">{{ t("studio.common.loading") }}</p>
     <template v-else>
@@ -67,7 +70,10 @@ const props = defineProps({
   /** Writes the creature; answers whether that worked. */
   save: { type: Function, required: true },
 })
-defineEmits(["open", "retry", "take-files", "copy", "run-team", "discard"])
+defineEmits(["open", "retry", "mend", "take-files", "copy", "run-team", "discard"])
+
+/** The answer for a config that is no YAML mapping. */
+const UNREADABLE = "invalid_config"
 
 const { t } = useI18n()
 const ws = useStudioWorkspaceStore()
