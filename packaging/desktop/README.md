@@ -128,7 +128,7 @@ config that points `plugins.updater.endpoints` there and sets
 The shell updates itself from `latest.json` on the latest stable release, signed
 with the key whose public half is in `tauri.conf.json`. The private half is the
 `TAURI_SIGNING_PRIVATE_KEY` repository secret; builds without it produce unsigned
-installers and no updater artifacts. The Python runtime updates separately through
+installers and no updater artifacts. On macOS the job `sign-macos-updater` uses it. The Python runtime updates separately through
 the launcher.
 
 ### Where Windows installs to
@@ -222,6 +222,18 @@ puts all five into the repository; `--renew` does it once a year for the certifi
 `APPLE_ID`, `APPLE_APP_PASSWORD` (an app-specific password) and `APPLE_TEAM_ID` can stand in
 for the three `APPLE_API_*` ones. Developer ID certificates are valid for one year; builds
 warn during the last 30 days. Apps signed before the end stay valid.
+
+### On a Mac of our own
+
+A dry run started by hand from `main` can sign on a Mac of our own instead of GitHub's: the
+input `mac_sign` is the label of its runner. It has the two jobs with the Apple secrets,
+`build-macos-release-tree` and `build-macos-desktop`, and no other. The key of the updater
+does not go there: `sign-macos-updater` signs the archive on a machine of GitHub's. What a
+release publishes is always signed on GitHub's.
+
+Certificate, keychain and key are temporary files. `signing.py` removes them when it ends, and
+`signing.py clean`, a step that also runs after a cancel, what a build that was cut off left.
+The part `signing` of `mac-trial.yml` tries this with a certificate made for the run.
 
 ### What is signed
 

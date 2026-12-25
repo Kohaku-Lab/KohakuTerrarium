@@ -14,6 +14,10 @@ secret and no model is used.
 - `tutorials.py` follows the first three tutorials with a model server of the tests: the
   commands and files of the pages, ktui in Terminal, also with Option and an arrow, what the
   Option key sends there and in iTerm (`keys_here.py`), and the language `kt` speaks.
+- `signing.py` signs a small app as the release does, with the real tools of macOS and a
+  certificate made for the run, and looks that nothing of it stays: after signing, and after
+  a build that was killed in the middle. The part `signing cut off` waits in the middle, for
+  somebody who cancels the run.
 - `browsers_end.py` ends a creature's browser in every way it can end (closed, hanging,
   killed from outside, KT itself killed) and looks for processes that still run. It
   changes nothing on the computer and runs on any system.
@@ -33,6 +37,6 @@ Every check is tried, also after one failed. `report.json` has each with its tim
 found and the text of a failure; beside it lie pictures of the desk and of the whole monitor.
 The other scripts change the Mac they run on, so they start only where `GITHUB_ACTIONS` is set.
 
-With the input `mac`, the label of a Mac of our own, the part `app` runs there instead of on
-GitHub's. The app then goes to the folder in `KT_TRIAL_APPS` and not to `/Applications`. The
+With the input `mac`, the label of a Mac of our own, the parts `app` and `signing` run there instead
+of on GitHub's. The app then goes to the folder in `KT_TRIAL_APPS` and not to `/Applications`. The
 other parts need `sudo` and stay on GitHub's.

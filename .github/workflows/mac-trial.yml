@@ -9,10 +9,10 @@ on:
       part:
         description: "What to try"
         type: choice
-        options: [all, programs, app, tutorials, browser]
+        options: [all, programs, app, tutorials, browser, signing, signing cut off]
         default: all
       mac:
-        description: "Label of a Mac of our own for the part app; empty: GitHub's Macs"
+        description: "Label of a Mac of our own for app and signing; empty: GitHub's Macs"
         type: string
         default: ""
 
@@ -136,6 +136,27 @@ jobs:
         with:
           name: tutorials
           path: trial/tutorials/
+
+  # The way of the two signing jobs of release.yml, with a certificate made for the run.
+  signing:
+    if: inputs.part == 'all' || startsWith(inputs.part, 'signing')
+    runs-on: ${{ inputs.mac || 'macos-15' }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-python
+        with:
+          python-version: "3.13"
+      - name: Sign, and be cut off while signing
+        if: inputs.part != 'signing cut off'
+        run: python scripts/mac_trial/signing.py
+      # For somebody who cancels the run, or ends the runner, in the middle of it.
+      - name: Stay in the middle of signing
+        if: inputs.part == 'signing cut off'
+        run: python scripts/mac_trial/signing.py --stay
+      - name: Remove what signing left
+        if: always()
+        run: python packaging/desktop/macos/signing.py clean
 
   app:
     if: inputs.part == 'all' || inputs.part == 'app'
