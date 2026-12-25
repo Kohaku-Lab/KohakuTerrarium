@@ -9,9 +9,12 @@ from collections.abc import Collection
 from typing import Any
 
 import kohakuterrarium.session.run_state as run_state
+from kohakuterrarium.core.slips.saved import told_in_slips
 from kohakuterrarium.session.typed_inputs import logged_ids
 
 MAIL_PREFIX = "mail:"
+# In the meta of a slip: the messages it holds.
+TOLD_MAIL = "mail"
 
 
 def _read(store: Any, agent: str) -> list[dict[str, Any]]:
@@ -39,8 +42,10 @@ def keep(store: Any, agent: str, waiting: dict[str, str]) -> None:
 def left_unread(store: Any, agent: str) -> list[dict[str, Any]]:
     """What waited when the last process ended and no turn has taken."""
     waiting = _read(store, agent)
-    logged = logged_ids(store, agent) if waiting else ()
-    return [one for one in waiting if one["id"] not in logged]
+    if not waiting:
+        return []
+    told = logged_ids(store, agent) | told_in_slips(store, agent, TOLD_MAIL)
+    return [one for one in waiting if one["id"] not in told]
 
 
 def settle(store: Any, agent: str, ids: Collection[str]) -> None:

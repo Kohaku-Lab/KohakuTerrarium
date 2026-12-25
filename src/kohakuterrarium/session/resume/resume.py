@@ -74,6 +74,7 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.records.snapshot import (
     holds_checkpoints,
     load_records,
+    saved_through,
 )
 from kohakuterrarium.utils.logging import get_logger
 
@@ -188,7 +189,7 @@ def _load_conversation_result(
         if isinstance(eid, int) and eid > last_event_id:
             last_event_id = eid
     try:
-        cached_up_to = store.state.get(f"{agent_name}:snapshot_event_id")
+        cached_up_to = saved_through(store, agent_name)
     except (KeyError, TypeError):
         cached_up_to = None
     if snapshot is not None and isinstance(cached_up_to, int):

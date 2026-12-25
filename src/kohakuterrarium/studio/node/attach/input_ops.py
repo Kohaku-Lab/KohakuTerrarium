@@ -13,8 +13,9 @@ from kohakuterrarium.llm.message import (
 from kohakuterrarium.studio.node.find import find_addressed
 from kohakuterrarium.terrarium.creature.kept_inputs import (
     KeptInput,
+    give_kept,
+    keep_inputs,
     run_detached,
-    run_kept,
 )
 from kohakuterrarium.terrarium.creature.typed_input import typed_text
 from kohakuterrarium.terrarium.graph.identity import creature_name_aliases
@@ -247,19 +248,27 @@ async def _process_input(
     return True
 
 
-def put_back(creature: Any, inputs: list[dict[str, Any]], *, send: bool) -> None:
+def put_back(
+    creature: Any, inputs: list[dict[str, Any]], *, send: bool
+) -> asyncio.Task:
     """Give a restored creature the inputs that waited when its last process ended.
 
     Without ``send`` they stand in its chat as not sent, like those that already did.
+    The task returned is over when all are on disk as those of this process.
     """
     run = [entry for entry in inputs if send and not entry.get("unsent")]
-    if run:
-        run_detached(run_kept(creature, run, creature.wait_restoration_ready))
-    for entry in inputs:
-        if entry in run:
-            continue
+    unsent = [entry for entry in inputs if entry not in run]
+    for entry in unsent:
         creature.agent.hold_unsent({"id": entry["id"], "content": entry["content"]})
-        run_detached(KeptInput.of(creature, entry).leave_unsent())
+    return run_detached(_put_back(creature, run, unsent))
+
+
+async def _put_back(creature: Any, run: list[dict], unsent: list[dict]) -> None:
+    for entry in unsent:
+        await KeptInput.of(creature, entry).leave_unsent()
+    if run:
+        kept = await keep_inputs(creature, run)
+        run_detached(give_kept(creature, kept, creature.wait_restoration_ready))
 
 
 def _release_client(agent: Any, queue: asyncio.Queue, source_name: str) -> None:

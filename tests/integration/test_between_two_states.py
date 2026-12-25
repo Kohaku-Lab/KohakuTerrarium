@@ -1,0 +1,252 @@
+"""A team that is killed after any write: nothing is lost, told twice or misplaced.
+
+After a kill only the files count, so a copy of them after every write is each state
+that a kill can leave. Every copy is brought back as a server does it, goes on to its
+end, and is held against what the user and the senders knew when it was made.
+"""
+
+from collections import Counter
+from functools import partial
+
+import pytest
+
+import kohakuterrarium.session.run_state as run_state
+from kohakuterrarium.builtins.ktui.turns import part_of, read_part
+from kohakuterrarium.session.search.beside import history_beside
+from kohakuterrarium.session.search.results import HistoryFilter
+from kohakuterrarium.session.store.events.duplicates import (
+    dedupe_adjacent_duplicate_events,
+)
+from kohakuterrarium.testing.llm_seam import install_llm_seam
+from tests.helpers.any_moment import Moments
+from tests.helpers.waiting import wait_until
+from tests.helpers.watched_team import (
+    TOKEN,
+    WORDS,
+    TeamModel,
+    World,
+    text_of,
+    write_team,
+)
+
+pytestmark = pytest.mark.timeout(300)
+
+PARTS = 3
+INPUTS = ("user_input", "user_input_injected", "inbound_message")
+RESULTS = ("tool_result", "background_result", "subagent_result", "widget_close")
+SHOWN = frozenset({*INPUTS, *RESULTS[:3], "text", "slip"})
+
+
+async def _play(world, moments, go) -> None:
+    """The session: each thing arrives while the creature is in another state."""
+
+    async def typed(text):
+        await world.type(text)
+        moments.saw(("ada", *TOKEN.findall(text)))
+
+    async def told(text):
+        await world.tell_all(text)
+        for name in ("ada", "bob"):
+            moments.saw((name, *TOKEN.findall(text)))
+
+    async def said(what):
+        await wait_until(lambda: what in str(world.client.frames), what=what)
+
+    await typed("Do it ~U1~")
+    await told("hey ~C1~")
+    await typed("and ~U2~")
+    await world.asked("~Q1~")
+    await told("so ~C2~")
+    assert world.answer("~A1~")
+    await said("w010")
+    await told("mid ~C3~")
+    await typed("mid ~U3~")
+    await world.asked("~Q2~")
+    # The background command ends.
+    go.write_text("go")
+    await wait_until(
+        lambda: "~U3~" in text_of(world.heard(world.ada), "assistant"), what="U3"
+    )
+    assert world.answer("~A2~")
+    await told("late ~C4~")
+    await typed("late ~U4~")
+    await world.rest()
+
+
+async def _go_on(world) -> None:
+    """Answer what is open after a restart, and say one thing more to each."""
+    number = 0
+    while world.answer(f"~X{number}~"):
+        number += 1
+        await world.rest()
+    await world.tell_all("last ~C9~")
+    await world.type("last ~U9~")
+    await world.rest()
+
+
+def _tokens(rows) -> Counter:
+    rows = dedupe_adjacent_duplicate_events(list(rows))
+    return Counter(
+        (row["type"], row.get("turn_index"), token)
+        for row in rows
+        if row["type"] in SHOWN
+        for token in TOKEN.findall(str(row))
+    )
+
+
+async def _shown_wrong(world, creature, rows) -> list[str]:
+    """How the page, ktui and ``kt history`` differ from the log ``rows``."""
+    wrong, log = [], _tokens(rows)
+    page = await world.service.chat_history_page(
+        creature.creature_id, stream="events", limit=2000
+    )
+    assert not page["history_page"]["has_older"]
+    store, name = creature.agent.session_store, creature.name
+    drawn = await store.run(read_part, store, name, None) or part_of(rows)
+    for where, events in (("page", page["events"]), ("ktui", drawn.events)):
+        there = _tokens(events)
+        if differs := (log - there) + (there - log):
+            wrong.append(f"the {where} differs in {dict(differs)}")
+    history = await store.run(history_beside, store.path, store)
+    try:
+        await store.run(history.update, name)
+        for token in {token for _, _, token in log}:
+            wanted = HistoryFilter.of(agent=name)
+            search = partial(history.search, token.strip("~"), mode="fts", k=20)
+            found = await store.run(partial(search, wanted=wanted))
+            if not any(token in one.content for one in found):
+                wrong.append(f"kt history does not find {token}")
+    finally:
+        history.close()
+    return wrong
+
+
+def _read_wrong(name, heard, rows, known) -> list[str]:
+    """What ``name`` did not read, or read or did twice."""
+    given = Counter(TOKEN.findall(text_of(heard, "user", "tool")))
+    wanted = {token for who, token in known if who == name}
+    wrong = [f"{name} never read {token}" for token in sorted(wanted - given.keys())]
+    for row in rows:
+        if row["type"] in RESULTS:
+            told = [one for one in TOKEN.findall(str(row)) if not one.startswith("~Q")]
+            missing = [one for one in told if one not in given]
+            wrong += [f"{name} was not told {row['type']} {one}" for one in missing]
+    questions = ("~Q1~", "~Q2~")
+    wrong += [
+        f"{name} read {token} {times} times"
+        for token, times in given.items()
+        if times > 1 and token not in questions
+    ]
+    calls = [row for row in rows if row["type"] in ("tool_call", "subagent_call")]
+    made = Counter(str(row.get("args") or row.get("task")) for row in calls)
+    wrong += [f"{name} called twice: {call}" for call, n in made.items() if n > 1]
+    if name == "ada" and "~U1~" in given:
+        said = text_of(heard, "assistant").split()
+        if [word for word in said if word in WORDS] != WORDS:
+            wrong.append("the long text is not whole, or has words twice")
+        lost = [one for one in ("~M1~", "~M2~", "~E1~") if one not in given]
+        # The command ended, or it is told that it was killed.
+        killed = "tool `bash`" in text_of(heard, "user")
+        lost += [] if killed or "~B1~" in given else ["~B1~"]
+        wrong += [f"ada knows nothing of {token}" for token in lost]
+    return wrong
+
+
+def _turns_wrong(name, rows) -> list[str]:
+    wrong, last, taken = [], 0, {}
+    for row in rows:
+        turn = row.get("turn_index") or last
+        if turn < last:
+            wrong.append(f"{name} has {row['type']} of turn {turn} after turn {last}")
+        last = turn
+        for token in TOKEN.findall(str(row.get("content"))):
+            if row["type"] in INPUTS:
+                taken[token] = turn
+            elif row["type"] == "text" and taken.get(token, turn) != turn:
+                wrong.append(f"{token} of turn {taken[token]} is answered in {turn}")
+    return wrong
+
+
+def _ended_text(rows) -> str:
+    """What the turns that came to their end said."""
+    ends = [at for at, row in enumerate(rows) if row["type"] == "processing_end"]
+    over = rows[: ends[-1]] if ends else []
+    answers = (row["message"] for row in over if row["type"] == "assistant_message")
+    return text_of(answers, "assistant")
+
+
+async def _wrong(world, known) -> list[str]:
+    wrong, ended = [], ""
+    for creature in (world.ada, world.bob):
+        name, store = creature.name, creature.agent.session_store
+        rows = await store.run(store.get_events, name)
+        ended = _ended_text(rows)
+        wrong += _read_wrong(name, world.heard(creature), rows, known)
+        wrong += _turns_wrong(name, rows)
+        wrong += await _shown_wrong(world, creature, rows)
+    ada = text_of(world.heard(world.ada), "user")
+    lost = [token for token in TOKEN.findall(ended) if token not in ada]
+    return wrong + [f"ada never heard {token} of bob" for token in lost]
+
+
+@pytest.mark.parametrize("part", [*range(PARTS), "killed again"])
+async def test_a_kill_after_any_write(part, tmp_path, monkeypatch):
+    home, work = tmp_path / "kt", tmp_path / "work"
+    home.mkdir()
+    work.mkdir()
+    monkeypatch.setenv("KT_CONFIG_DIR", str(home))
+    go = work / "go"
+    nap = f"until [ -f '{go.as_posix()}' ]; do sleep 0.05; done; echo ~B1~"
+    install_llm_seam(monkeypatch, partial(TeamModel, nap))
+    moments = Moments(home, monkeypatch)
+    world = World(home)
+    await world.start(write_team(tmp_path / "recipe"), work)
+    moments.begin(tmp_path / "copies")
+    try:
+        await _play(world, moments, go)
+    finally:
+        moments.end()
+        await world.end()
+
+    def states(of: str = "") -> list:
+        copies = enumerate(zip(moments.copies, moments.wrote))
+        return [
+            (f"{of}{n} [{wrote[:120]}]", copy, moments.known_at(n))
+            for n, (copy, wrote) in copies
+        ]
+
+    if part == "killed again":
+        # A command, a half-written text, a message and an input: all are open here.
+        full = next(one for one in states() if ("ada", "~U3~") in one[2])
+        moments.go_back(full[1])
+        run_state.begin_boot()
+        world = World(home)
+        moments.begin(tmp_path / "again")
+        for what in full[2]:
+            moments.saw(what)
+        try:
+            await world.restore()
+            await world.rest()
+        finally:
+            moments.end()
+            await world.end()
+        killed = states(f"{full[0]}, then ")
+    else:
+        killed = states()[part::PARTS]
+
+    found = []
+    for name, copy, known in killed:
+        moments.go_back(copy)
+        run_state.begin_boot()
+        world = World(home)
+        try:
+            await world.restore()
+            await world.rest()
+            await _go_on(world)
+            wrong = await _wrong(world, known)
+        except AssertionError as error:
+            wrong = [str(error)]
+        await world.end()
+        found += [f"{name}: {one}" for one in wrong]
+    assert len(killed) > 20
+    assert not found, "\n".join(found)
