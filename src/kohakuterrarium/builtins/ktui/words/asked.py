@@ -24,17 +24,17 @@ WORDS = {
         "전체 표시",
         "Alles zeigen",
     ),
-    "Pearl": ("珍珠", "珍珠", "パール", "펄", "Perle"),
+    "Pearl": ("珍珠", "珍珠", "パール", "진주", "Perle"),
     "Yes: {what}": (
         "按「是」會：{what}",
-        "按「是」会：{what}",
+        "按“是”会：{what}",
         "「はい」で：{what}",
         "‘예’를 누르면: {what}",
         "Ja: {what}",
     ),
     "After a yes, without asking again:": (
         "按「是」之後直接執行，不再問：",
-        "按「是」之后直接执行，不再问：",
+        "按“是”之后直接执行，不再问：",
         "「はい」の後、確認なしで実行：",
         "‘예’ 이후 다시 묻지 않고 실행:",
         "Nach einem Ja, ohne nochmals zu fragen:",
@@ -49,7 +49,7 @@ WORDS = {
     "{who} says: {text}": (
         "{who} 說：{text}",
         "{who} 说：{text}",
-        "{who}の意見：{text}",
+        "{who} の意見：{text}",
         "{who}의 의견: {text}",
         "{who} sagt: {text}",
     ),
@@ -95,9 +95,9 @@ WORDS = {
         "의견 {n}개 보내기",
         "Die {n} Anmerkungen senden",
     ),
-    "Say something to a line": (
-        "對某一行說意見",
-        "对某一行说意见",
+    "Comment on a line": (
+        "對某一行提意見",
+        "对某一行提意见",
         "行にコメントする",
         "특정 줄에 의견 남기기",
         "Etwas zu einer Zeile sagen",

@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.session.files import newest_sessions, normalize_session_stem
-from kohakuterrarium.session.machines import (
+from kohakuterrarium.session.machines.holder import (
     MACHINE_KEYS,
     MIRROR_FOLDER,
     TEAM_KEY,

@@ -36,7 +36,7 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.fork import new_child_id
 from kohakuterrarium.session.store.identity import new_conversation_id
 from kohakuterrarium.session.store.owners import add_owners
-from kohakuterrarium.session.unanswered import note_unanswered
+from kohakuterrarium.session.machines.unanswered import note_unanswered
 from kohakuterrarium.studio.sessions.live.run_classes import (
     apply_run_classes,
     read_killed_jobs,
@@ -46,7 +46,7 @@ from kohakuterrarium.studio.sessions.live.run_classes import (
 from kohakuterrarium.terrarium.drive.store.migration import drive_sidecar_family
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY, parse_manifest
-from kohakuterrarium.terrarium.session.observers import ObservingSessionStores
+from kohakuterrarium.terrarium.session.observers import announce_change
 from kohakuterrarium.terrarium.session.shown_name import name_in_meta
 from kohakuterrarium.terrarium.session.unload import unload_session_graph
 from kohakuterrarium.terrarium.resume.workspace import (
@@ -293,9 +293,7 @@ class TerrariumSessionAdapter:
         if not session_id or not owner:
             raise ValueError("session_id and owner are required")
         owners = add_owners(self._resolve_store(session_id), [owner])
-        stores = self._engine._session_stores
-        if isinstance(stores, ObservingSessionStores):
-            stores.announce_save(session_id)
+        announce_change(self._engine, session_id)
         return {"ok": True, "owners": owners}
 
     async def _op_unload(self, body: dict[str, Any]) -> dict[str, Any]:

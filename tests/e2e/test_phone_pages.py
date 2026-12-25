@@ -11,6 +11,7 @@ import pytest
 
 from tests.e2e._kt import Kt
 from tests.helpers.browser_site import FixtureSite
+from tests.helpers.ears import unheard
 
 pytestmark = pytest.mark.timeout(300)
 
@@ -173,6 +174,8 @@ def test_the_pages_of_the_phone(tmp_path, browser):
                 part(mark).wait_for(timeout=SHOWN)
                 if found := page.evaluate(STICKS_OUT, screen == "finger"):
                     wrong[name] = found
+                if found := unheard(page):
+                    wrong[f"{name}, heard"] = found
 
             # The first page: a few projects, then a few conversations, each with the way to all.
             page.goto(server.url)

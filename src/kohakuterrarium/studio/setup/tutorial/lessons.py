@@ -122,6 +122,11 @@ def following(name: str) -> str:
     return next(iter(ids[ids.index(name) + 1 :]), "") if name in ids else ""
 
 
+def all_taken(done: Iterable[str]) -> bool:
+    """Whether somebody whose lessons ``done`` are has been through to the last one."""
+    return LESSONS[-1].id in done
+
+
 __all__ = [
     "LESSONS",
     "OPEN",
@@ -129,6 +134,7 @@ __all__ = [
     "SEND",
     "Lesson",
     "Scene",
+    "all_taken",
     "following",
     "lesson",
     "scene_of",

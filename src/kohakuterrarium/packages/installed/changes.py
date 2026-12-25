@@ -70,7 +70,7 @@ def carry_over(
     if aside:
         folder = _keep(name, old, aside)
         report.notes.append(
-            f"{name}: the new version has another {_listed(aside)}; yours is kept in "
+            f"{name}: the new version changed {_listed(aside)} too; yours is kept in "
             f"{folder}"
         )
 

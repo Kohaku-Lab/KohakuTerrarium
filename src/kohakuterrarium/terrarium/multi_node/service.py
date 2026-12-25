@@ -567,17 +567,12 @@ class MultiNodeTerrariumService(
         return await self.service_for(node_id).add_channel(graph_id, name, description)
 
     async def rename_channel(self, graph_id: str, old: str, new: str) -> str:
-        mixed = len(self._cluster_members_for(graph_id)) > 1
-        if not mixed and self.is_here(graph_id=graph_id):
-            return await self.service_for(HOST_NODE).rename_channel(graph_id, old, new)
-        raise ChannelRenameError(
-            "mixed_node_unsupported" if mixed else "remote_node_unsupported",
-            (
-                "The session spans multiple nodes"
-                if mixed
-                else "The session is owned by a remote node"
-            ),
-        )
+        if len(self._cluster_members_for(graph_id)) > 1:
+            raise ChannelRenameError(
+                "mixed_node_unsupported", "The session spans multiple nodes"
+            )
+        node_id = await self._resolve_graph_home(graph_id)
+        return await self.service_for(node_id).rename_channel(graph_id, old, new)
 
     async def update_channel(
         self,

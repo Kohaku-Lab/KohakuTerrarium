@@ -25,7 +25,7 @@ from kohakuterrarium.laboratory.node.apart.process import start_early
 from kohakuterrarium.api.started import config_dirs as _resolve_config_dirs
 from kohakuterrarium.api.started import probe_url as _probe_url
 from kohakuterrarium.api.started import server_address_lines
-from kohakuterrarium.serving.ending import REQUESTS_SECONDS
+from kohakuterrarium.serving.ending import REQUESTS_SECONDS, end_process_soon
 from kohakuterrarium.serving.interpreter import (
     begin_loading,
     end_loading,
@@ -105,6 +105,18 @@ def _probe_bind(host: str, port: int, *, reuse: bool) -> None:
         sock.bind((host, port))
 
 
+class _SavingServer(uvicorn.Server):
+    """A server that says when the app has closed and everything is saved."""
+
+    def __init__(self, config: uvicorn.Config) -> None:
+        super().__init__(config)
+        self.saved = threading.Event()
+
+    async def shutdown(self, sockets: list[socket.socket] | None = None) -> None:
+        await super().shutdown(sockets=sockets)
+        self.saved.set()
+
+
 def _serve_announced(server: "uvicorn.Server") -> None:
     """Run ``server`` and withdraw its host-API announcement when it stops."""
     try:
@@ -144,7 +156,7 @@ def start_uvicorn_with_port_fallback(
             ws=PageSocket,
             timeout_graceful_shutdown=requests_seconds,
         )
-        server = uvicorn.Server(config)
+        server = _SavingServer(config)
         # Uvicorn runs off the main thread here, where Python forbids signal
         # handler installation.
         server.install_signal_handlers = lambda: None  # type: ignore[method-assign]
@@ -224,9 +236,12 @@ def _publish_actual_port(
     _update_state(state_path, port=port, url=url, notes=notes or [], bound=True, **more)
 
 
-class _ListeningServer(uvicorn.Server):
-    """A server that calls ``listening`` once it accepts connections, and awaits
-    ``ending`` before it closes them."""
+class _ListeningServer(_SavingServer):
+    """The server of a process of its own, which ends with it.
+
+    It calls ``listening`` once it accepts connections, and awaits ``ending`` before it
+    closes them.
+    """
 
     def __init__(
         self,
@@ -246,6 +261,7 @@ class _ListeningServer(uvicorn.Server):
     async def shutdown(self, sockets: list[socket.socket] | None = None) -> None:
         await self._ending()
         await super().shutdown(sockets=sockets)
+        end_process_soon()
 
 
 async def _tell_who_works(app: Any, state_path: str | None) -> None:

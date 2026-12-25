@@ -78,6 +78,16 @@ for hook in (
     setattr(Broken, hook, _fails(hook, False))
 
 
+class Guard(BasePlugin):
+    """Is meant to check calls, and fails at each."""
+
+    name = "guard"
+    guards_calls = True
+
+    async def pre_tool_execute(self, args, **kwargs):
+        raise RuntimeError("no rules found")
+
+
 class ChildBroken(BasePlugin):
     name = "child_broken"
 
@@ -128,6 +138,7 @@ def _creature(tmp_path) -> str:
             own("redirect", "Redirect"),
             own("diary", "Diary"),
             own("broken", "Broken"),
+            own("guard", "Guard"),
         ],
     }
     (folder / "config.yaml").write_text(yaml.safe_dump(config), encoding="utf-8")
@@ -187,6 +198,10 @@ async def test_a_session_with_all_kinds_of_plugins(tmp_path):
         # The sandbox judged the path the tool would have opened.
         assert "PRIVATE LINE" not in "".join(requests)
         assert "SEEN IN work" in requests[2]
+        # What a guard did not check is said for each call.
+        unchecked = [note for note in notes if "no rules found" in note]
+        assert len(unchecked) == 2 and all("read" in note for note in unchecked)
+        notes = [note for note in notes if note not in unchecked]
         # Each broken hook is said once, one of a sub-agent as well.
         assert len(notes) == len(set(notes))
         assert any("pre_tool_execute is broken" in note for note in notes)

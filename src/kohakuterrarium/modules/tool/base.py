@@ -2,7 +2,7 @@
 
 import inspect
 from abc import abstractmethod
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
@@ -372,6 +372,18 @@ class BaseTool(UIOwnerMixin):
     # The tool picks hosts at run time: network=deny refuses the call, an allowlist
     # cannot; check each host with runtime_services["network_policy"].check().
     network_access: bool = False
+
+    def touches(
+        self, args: dict[str, Any], context: "ToolContext | None" = None
+    ) -> Iterable[tuple[str, Any]]:
+        """What a call reaches that the declared arguments do not say, for the sandbox.
+
+        Pairs of a kind and what it is about: ``("read", path)``, ``("write", path)``,
+        ``("url", address)``, ``("command", argv)`` for a program that the tool starts
+        on this computer by itself, and ``("program", argv)`` for one in a container or
+        on another computer. ``args`` are as the model wrote them, maybe wrong.
+        """
+        return ()
 
     # False for work that has nothing to do with the working directory, as on a screen;
     # an approval then does not name the directory.

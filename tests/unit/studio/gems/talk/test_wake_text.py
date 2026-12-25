@@ -59,6 +59,14 @@ def test_a_late_wake_after_a_failure():
     assert "This was due" not in _text(since=NOW - 60)
 
 
+def test_what_nobody_opened_is_told_once():
+    assert "results" not in _text()
+    text = _text(unopened=[f"finding {n} " + "x" * 300 for n in range(7)])
+    assert "has not opened them" in text and "- and 2 older ones" in text
+    assert '- "finding 0' in text and "finding 5" not in text
+    assert max(map(len, text.splitlines())) < 200
+
+
 def test_news_and_entries_are_told_and_long_ones_cut():
     news = [
         {

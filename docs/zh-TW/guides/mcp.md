@@ -24,7 +24,7 @@ MCP 是一種讓程式提供工具給 AI 使用的通用協定。你把伺服器
 | 為每隻生物加入伺服器 | 設定 → **MCP 伺服器** | `ctrl+k` → **MCP 伺服器** | `kt config mcp add` |
 | 看它能不能用 | 設定 → **MCP 伺服器** → **測試** | `ctrl+k` → **MCP 伺服器** → 該伺服器 → **測試** | `kt config mcp test <name>` |
 | 修改或移除 | 設定 → **MCP 伺服器** → 該伺服器 | `ctrl+k` → **MCP 伺服器** | `kt config mcp edit <name>`、`kt config mcp delete <name>` |
-| 只給一隻生物 | **Studio** → 該生物 | | 生物設定的 `mcp_servers:` |
+| 只給一隻生物 | **Studio** → 該生物 → **會做什麼** | | 生物設定的 `mcp_servers:` |
 | 看一隻生物有哪些伺服器 | | | `kt mcp list --agent <path>` |
 
 改了設定之後，正在執行的生物從下一則訊息開始跟上：新加的和改過的可以用，移除的就沒有了。寫在生物自己設定裡的，要重新打開它的工作階段才會換。
@@ -122,6 +122,10 @@ kt config mcp delete git
 伺服器在生物的工作資料夾裡啟動，或在它的 `cwd`。有些伺服器會問可以用哪個資料夾，例如沒有寫資料夾的檔案系統伺服器；KT 會告訴它同一個工作資料夾，換了資料夾之後也會。`args` 裡已經寫了資料夾時，就只用那個。
 
 伺服器拿得到 KT 的環境變數，例如代理設定，但拿不到 KT 自己的變數，也拿不到看起來像金鑰的。它需要的金鑰請寫在 `env`：`GITHUB_TOKEN: ${GITHUB_TOKEN}`。
+
+### 開著 sandbox 時
+
+生物的 [sandbox](../reference/builtin-plugins.md#sandbox) 開著時，它的規則也管伺服器：程式能不能啟動，在 macOS 與 Linux 上還有它能寫到哪裡；遠端伺服器則是它的網址與每次重新導向。伺服器自己讀了什麼、連到哪裡，沒有規則管得到。
 
 ### 從環境變數取得金鑰
 

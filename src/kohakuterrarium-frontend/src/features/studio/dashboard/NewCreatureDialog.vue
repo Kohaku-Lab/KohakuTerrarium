@@ -115,7 +115,7 @@ async function onSubmit() {
     emit("created", created)
     close()
   } catch (err) {
-    // Backend returns { code, message } via the axios wrapper
+    // Backend returns { code, message } via the Studio client
     if (err?.code === "name_exists") {
       serverError.value = t("studio.newCreature.nameExists")
     } else if (err?.code === "invalid_name") {

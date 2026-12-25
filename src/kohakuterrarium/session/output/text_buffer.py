@@ -205,9 +205,10 @@ class OpenTextSegment:
         last = len(self._starts) - 1
         rows = [(self._row(last), text[self._starts[-1] :])]
         rows += [(self._row(i), "") for i in range(last + 1, self._used)]
-        # Nothing follows a piece of running text soon that could share its commit.
-        now = getattr(self._store, "at_once", nullcontext) if text else nullcontext
-        with now():
+        # Nothing follows a piece of running text that could share its commit. An emptied
+        # copy waits with the event it was made into, which is written before it.
+        how = getattr(self._store, "at_once" if text else "soon", nullcontext)
+        with how():
             self._store.state.put_many(rows)
         self._used = last + 1
         self._held = text
@@ -255,10 +256,6 @@ class OpenTextSegment:
                 after.result()
             if text == self._held:
                 return
-            if not text:
-                # The event is committed before its recovery copy is emptied, or
-                # with it where rows wait.
-                self._store.flush_or_hold()
             self._put(text)
         except Exception as e:  # pragma: no cover - buffering cannot fail the turn
             logger.warning("open_text slot write failed", error=str(e), exc_info=True)

@@ -17,7 +17,7 @@ from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.persistence._executor import (
     run_in_persistence_executor,
 )
-from kohakuterrarium.api.routes.persistence.open_sessions import rows_that_run
+from kohakuterrarium.api.routes.persistence.lists.open_sessions import rows_that_run
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.api.work_folders import WorkFolders, get_work_folders

@@ -16,6 +16,7 @@ of this module doesn't know which is running.
 import shutil
 from contextvars import ContextVar
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from kohakuterrarium.errors import PackageError, PackageLibrariesError
 from kohakuterrarium.packages import git_backend, sources
@@ -53,6 +54,7 @@ from kohakuterrarium.packages.sources import (
 )
 from kohakuterrarium.utils.file.path import is_link
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.refusal import Refusal
 from kohakuterrarium.utils.secrets import hide_logins
 
 logger = get_logger(__name__)
@@ -362,10 +364,13 @@ def update_package(
     legacy = spec is None and record.get("ref") and marketplace.has_entry(name)
     if legacy or (spec and marketplace.is_spec(spec)):
         if not _update_from_marketplace(name, record, report) and not lacking(target):
+            _require_answer(record.get("source_alias"))
             return name
     # A detached HEAD cannot fast-forward. Git reports success and does
     # nothing, so refuse rather than claim an update that did not happen.
     elif git_backend.is_detached(target):
+        if record.get("ref"):
+            _require_answer(None)
         raise PackageError(
             f"{name} is checked out at a fixed commit, not a branch, so "
             f"`git pull` cannot advance it. Reinstall it instead: "
@@ -380,6 +385,15 @@ def update_package(
     complete_package(name, deps=deps, report=report)
     logger.info("Package updated", package=name)
     return name
+
+
+def _require_answer(alias: str | None) -> None:
+    """Raise :class:`PackageError` when the source ``alias``, or any, was silent: what it
+    offers now is not known."""
+    for source, why in marketplace.unanswered_sources():
+        if alias in (None, source.alias):
+            host = urlsplit(source.url).hostname or source.alias
+            raise PackageError(Refusal("unreached", host, said=why).plain())
 
 
 def _update_from_marketplace(name: str, record: dict, report: Report) -> bool:

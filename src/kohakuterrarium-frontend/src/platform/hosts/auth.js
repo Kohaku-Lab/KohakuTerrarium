@@ -28,10 +28,10 @@
  * "what does the host want from us right now."
  */
 
-import axios from "axios"
 import { defineStore } from "pinia"
 
 import { useHostsStore } from "@/platform/hosts/hosts"
+import http from "@/platform/api/client"
 import { hostHeaders } from "@/platform/api/hostHeaders"
 import { probeHost } from "@/platform/hosts/probe"
 
@@ -276,14 +276,7 @@ export const useAuthStore = defineStore("auth", {
       // ungated, but ``/login`` is not.
       const headers = _hostTokenHeader(target)
       const config = { headers, timeout: 30000 }
-      // Same-origin: ensure the cookie the response sets is actually
-      // attached to the response so subsequent axios calls carry it.
-      if (!remote) config.withCredentials = true
-      const { data } = await axios.post(
-        url,
-        { username, password, client_kind: clientKind },
-        config,
-      )
+      const { data } = await http.post(url, { username, password, client_kind: clientKind }, config)
       this._keepLogin(target, data)
       if (target.id === hosts.activeHostId) this._loggedIn()
       return data
@@ -313,8 +306,7 @@ export const useAuthStore = defineStore("auth", {
       }
       const body = { ...account, client_kind: clientKind }
       const config = { headers, timeout: 30000 }
-      if (!remote) config.withCredentials = true
-      const { data } = await axios.post(url, body, config)
+      const { data } = await http.post(url, body, config)
       this._keepLogin(target, data)
       this.invitation = ""
       if (target.id === hosts.activeHostId) this._loggedIn()
@@ -374,9 +366,8 @@ export const useAuthStore = defineStore("auth", {
         const headers = _hostTokenHeader(target)
         if (target.userToken) headers.Authorization = `Bearer ${target.userToken}`
         const config = { headers, timeout: 10000 }
-        if (!remote) config.withCredentials = true
         try {
-          await axios.post(`${target.url}/api/auth/logout`, {}, config)
+          await http.post(`${target.url}/api/auth/logout`, {}, config)
         } catch (_err) {
           // Best-effort — local clear below always happens.
         }

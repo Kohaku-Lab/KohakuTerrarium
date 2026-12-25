@@ -1,6 +1,7 @@
 """Which session file a command of ``kt`` means."""
 
 import os
+import sys
 import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -36,6 +37,10 @@ CurrentEntries = deferred(
     "kohakuterrarium.studio.persistence.session_index.current:CurrentEntries"
 )
 
+find_said = deferred(
+    "kohakuterrarium.studio.persistence.session_index.said.finding:find_said"
+)
+
 logger = get_logger(__name__)
 
 
@@ -50,7 +55,7 @@ def resolve_session(
 ) -> Path | None:
     """The session file that ``query`` means; the user picks when it means several.
 
-    It is a path, a file name, a title, a part of either, or words the user said in it;
+    It is a path, a file name, a title, a part of either, or words that were said in it;
     None lists the recent ones.
     With ``elsewhere`` also the sessions that a worker has, by the copies kept here.
     """
@@ -88,7 +93,7 @@ def resolve_session(
     rows = listed(matches, sessions, 10)
     if len(rows) < 2:
         return rows[0].path
-    print(say("Several sessions fit '{query}':", query=query))
+    print(say("Several sessions match '{query}':", query=query))
     return _numbered(rows, _asked(rows, "Number [1-{count}]: ") or "")
 
 
@@ -125,7 +130,7 @@ def shown_title(file: Path) -> str:
 
 def _meant(query: str, sessions: list[Path]) -> list[Path]:
     """The sessions called ``query``, else those with it in their name or title, else those
-    in which the user said each of its words.
+    in which each of its words was said.
 
     One without a title is found by what the lists show in its place.
     """
@@ -147,15 +152,20 @@ def _meant(query: str, sessions: list[Path]) -> list[Path]:
         for file, entry in found.items()
     }
     called = [file for file in sessions if shown[file] == wanted]
-    if called := called or [file for file in sessions if wanted in shown[file]]:
-        return called
-    words = wanted.split()
-    said = {
-        file: f"{entry.preview} {entry.last_user} {entry.said}".casefold()
-        for file, entry in found.items()
-        if entry
-    }
-    return [f for f in said if words and all(word in said[f] for word in words)]
+    called = called or [file for file in sessions if wanted in shown[file]]
+    return called or _said(wanted, sessions)
+
+
+def _said(query: str, sessions: list[Path]) -> list[Path]:
+    """Those of ``sessions`` in which each word of ``query`` was said."""
+    parts, told = {}, False
+    for found in find_said(session_dir(), query):
+        parts = found.parts
+        if found.unread and not told:
+            told = True
+            line = "Reading what was said in the sessions, once. Left: {count}"
+            print(say(line, count=found.unread), file=sys.stderr)
+    return [file for file in sessions if file.name in parts]
 
 
 def _asked(rows: "list[Row]", question: str) -> str | None:

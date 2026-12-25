@@ -11,7 +11,7 @@ from kohakuterrarium.core.memory.model import (
 )
 from kohakuterrarium.core.memory.team.board import saved_notes
 from kohakuterrarium.core.scratchpad import Scratchpad, split_saved
-from kohakuterrarium.session.machines import TEAM_KEY
+from kohakuterrarium.session.machines.holder import TEAM_KEY
 
 
 def _note_events(store: Any, agent: str) -> list[dict]:

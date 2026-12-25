@@ -199,6 +199,9 @@ def file_note_line(note: Mapping[str, Any]) -> str:
         case "plugin_failed":
             line = "The plugin “{plugin}” failed in {hook}, so it did nothing there."
             said = [say(line, plugin=note["plugin"], hook=note["hook"]), note["error"]]
+        case "call_unchecked":
+            line = "The plugin “{plugin}” failed, so this call of {tool} went on without its check."
+            said = [say(line, plugin=note["plugin"], tool=note["tool"]), note["error"]]
         case _:
             parts = [
                 many(note[key], *words)

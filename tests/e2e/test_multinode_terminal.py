@@ -86,6 +86,14 @@ def test_a_session_of_a_worker_in_a_terminal_of_the_host(tmp_path, monkeypatch):
         await screen.shows(TITLE, "on desk")
         screen.enter(TITLE)
 
+    async def found_by_what_was_said(screen: Screen) -> None:
+        await screen.shows("message solo")
+        await screen.type("/resume")
+        await screen.shows(TITLE, "on desk")
+        screen.app.inject({"text": "moor"})
+        await screen.shows("Where do we moor?")
+        screen.app.inject({"key": "enter"})
+
     async def asks(screen: Screen) -> None:
         await screen.shows("message bay", "Where do we moor?")
         await screen.type("And at night?")
@@ -109,6 +117,14 @@ def test_a_session_of_a_worker_in_a_terminal_of_the_host(tmp_path, monkeypatch):
             screen.app.inject({"key": "down"})
         screen.app.inject({"key": "right"})
         await screen.shows("rename", "‹ back")
+
+    async def goes_on(app: App) -> None:
+        screen = Screen(app)
+        await screen.shows("recent", "on desk", "running    2")
+        # What was asked in the middle is in no name, and is found in the saved ones.
+        app.inject({"text": "moor night"})
+        await screen.shows("Where do we moor?", "recent     1", "running    0")
+        app.inject({"key": "enter"})
 
     async def renames_and_deletes(app: App) -> None:
         screen = Screen(app)
@@ -174,24 +190,35 @@ def test_a_session_of_a_worker_in_a_terminal_of_the_host(tmp_path, monkeypatch):
             with at_the_terminal(reads):
                 assert attach_cli(TITLE) == 0
             [solo_file] = (host.home / "sessions").glob("solo*.kohakutr")
-            with at_the_terminal(from_another_session, reads):
+            # From a computer of its own, which has none of the sessions.
+            for name in ("KT_CONFIG_DIR", "KT_SESSION_DIR"):
+                monkeypatch.setenv(name, str(tmp_path / "laptop" / name))
+            with at_the_terminal(found_by_what_was_said, reads):
                 assert attach_cli(solo_file.stem) == 0
+            for name in ("KT_CONFIG_DIR", "KT_SESSION_DIR"):
+                monkeypatch.setenv(name, host.env[name])
             stop(server, bay)
             with at_the_terminal(reads):
                 assert resume_cli(TITLE, None, "INFO") == 0
             assert homes(server)[bay] == "desk"
 
-            async def in_the_launcher(person: Callable[[App], Awaitable[None]]) -> None:
+            async def in_the_launcher(
+                person: Callable[[App], Awaitable[None]],
+                chosen: tuple[str, str] | None = None,
+            ) -> None:
                 app = App(backend="test", size=(110, 32), interrupt="event")
                 opened = asyncio.ensure_future(launcher.launch(server.url, app))
                 try:
                     await person(app)
-                    assert await finish_within(opened, "the launcher", 40) is None
+                    assert await finish_within(opened, "the launcher", 40) == chosen
                 finally:
                     # A person who gave up leaves no open screen that holds the test.
                     app.stop()
                     opened.cancel()
 
+            # A saved session that the server runs is not opened a second time.
+            running = ("attach", f"{server.url}|{bay}")
+            asyncio.run(in_the_launcher(goes_on, running))
             asyncio.run(in_the_launcher(renames_and_deletes))
             [running] = server.get("/api/sessions/active")
             assert running["name"] == "Pier plan"
@@ -204,13 +231,13 @@ def test_a_session_of_a_worker_in_a_terminal_of_the_host(tmp_path, monkeypatch):
         wait_until_sync(lambda: not machines(server), what="desk to be away")
         away = host.run("resume", "Pier plan")
         assert away.returncode == 1
-        assert '"Pier plan" is on desk, which is ' in away.stdout
-        assert "once desk is back" in away.stdout
-        assert 'kt resume "Pier plan" --here' in away.stdout
+        assert '"Pier plan" is on desk, which is ' in away.stderr
+        assert "once desk is back" in away.stderr
+        assert 'kt resume "Pier plan" --here' in away.stderr
         assert homes(server) == {}
 
     off = host.run("resume", "Pier plan")
-    assert off.returncode == 1 and "only a running KT reaches desk" in off.stdout
+    assert off.returncode == 1 and "only a running KT reaches desk" in off.stderr
     here = host.run("resume", "Pier plan", "--here", "--pwd", ".", lines="Hello\n")
     assert here.returncode == 0 and "Noted here." in here.stdout, here.stderr
     [row] = [

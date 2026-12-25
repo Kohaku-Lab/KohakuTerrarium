@@ -2,6 +2,7 @@
 
 import asyncio
 import time
+from collections.abc import Callable
 from concurrent.futures import Future
 from datetime import datetime, timezone
 from pathlib import Path
@@ -33,6 +34,8 @@ input: {{type: none}}
 output: {{type: stdout}}
 tools:
   - {{name: ask, type: builtin}}
+  - {{name: read, type: builtin}}
+  - {{name: search_history, type: builtin}}
 subagents:
   - {{name: explore, type: builtin}}
 plugins:
@@ -40,8 +43,8 @@ plugins:
 """
 
 
-def call(tool: str, body: str = "", **args: str) -> str:
-    """A tool call in the bracket format."""
+def call(tool: str, body: str = "", /, **args: str) -> str:
+    """A call of a tool in the bracket format."""
     lines = [f"@@{key}={value}" for key, value in args.items()]
     return "\n".join([f"[/{tool}]", *lines, *([body] if body else []), f"[{tool}/]"])
 
@@ -57,6 +60,8 @@ class Minds:
 
     def __init__(self) -> None:
         self.gem: list = []
+        # Answers instead of the queue, by the system prompt and what was said last.
+        self.each: Callable[[str, str], str] | None = None
         self.read: list[str] = []
         # All that the Gem's model was given with its newest call.
         self.given = ""
@@ -91,6 +96,8 @@ class Minds:
             raise NoCredit("the model refuses")
         if self.silent:
             raise ConnectionError("the model is not reachable")
+        if self.each is not None:
+            return self.each(system, last)
         said = self.gem.pop(0) if self.gem else "Nothing to do."
         return said(last) if callable(said) else said
 

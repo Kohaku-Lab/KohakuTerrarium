@@ -25,7 +25,7 @@ from kohakuterrarium.session.files import (
     name_with_version,
     version_in_name,
 )
-from kohakuterrarium.session.machines import MIRROR_FOLDER
+from kohakuterrarium.session.machines.holder import MIRROR_FOLDER
 from kohakuterrarium.session.vault.handles import dispose, let_go
 from kohakuterrarium.session.vault.io import read_prefix, scan_keys
 from kohakuterrarium.session.vault.library import KVault, TextVault
@@ -51,7 +51,10 @@ from kohakuterrarium.studio.persistence.session_index.folding import (
 )
 from kohakuterrarium.studio.persistence.session_index.only import EVERYTHING, Only
 from kohakuterrarium.studio.persistence.session_index.said.blocks import SaidSince
-from kohakuterrarium.studio.persistence.session_index.said.place import place_of
+from kohakuterrarium.studio.persistence.session_index.said.place import (
+    place_of,
+    places_with,
+)
 from kohakuterrarium.studio.persistence.session_index.said.table import (
     SaidHit,
     SaidTable,
@@ -191,7 +194,9 @@ class SessionIndex:
         # The rows of ``entries`` by filename, see ``_see_others``.
         self._known: dict[str, dict[str, Any]] | None = None
         # The counts of ``location_counts`` and the revision they are of.
-        self._counted: tuple[int, dict[tuple[str, str], tuple[int, str]]] | None = None
+        self._counted: tuple[tuple, dict[tuple[str, str], tuple[int, str]]] | None = (
+            None
+        )
         # What ``shown_stamp`` answered and the revision it is of.
         self._stamped: tuple[int, int] | None = None
         self._stamp_schema()
@@ -604,20 +609,23 @@ class SessionIndex:
         here, mirrored = folder / filename, folder / MIRROR_FOLDER / filename
         return mirrored if mirrored.is_file() and not here.is_file() else here
 
-    def location_counts(self) -> dict[tuple[str, str], tuple[int, str]]:
+    def location_counts(
+        self, only: Only = EVERYTHING
+    ) -> dict[tuple[str, str], tuple[int, str]]:
         """Listed sessions and latest ``last_active`` per ``(node_id, pwd)``.
 
         One pass over the entry table; project grouping folds these pairs.
         """
         with self._write_lock:
             self._see_others()
-            revision = self._revision
+            of = self._revision, only
             if has_moved():
                 # Where a moved folder is can change without a change of the rows.
-                key = ("locations", self._path, revision)
-                return dict(once(key, lambda: count_locations(self.matching())))
-            if self._counted is None or self._counted[0] != revision:
-                self._counted = revision, count_locations(self.matching())
+                key = ("locations", self._path, of)
+                counted = once(key, lambda: count_locations(self.matching(only=only)))
+                return dict(counted)
+            if self._counted is None or self._counted[0] != of:
+                self._counted = of, count_locations(self.matching(only=only))
             return dict(self._counted[1])
 
     def merged_under(self, name: str) -> list[dict[str, Any]]:
@@ -808,6 +816,13 @@ class SessionIndex:
             self._see_others()
             return self._said.state(filename)
 
+    def said_with(self, query: str) -> dict[str, str]:
+        """The session files in which each word of ``query`` was said, the last active one
+        first, with that part (see :func:`places_with`)."""
+        rows = sorted(self.rows(), key=lambda row: str(row.get("last_active") or ""))
+        names = [str(row["filename"]) for row in reversed(rows)]
+        return places_with(self._said, query, names)
+
     def keep_said(
         self,
         filename: str,
@@ -915,6 +930,5 @@ def _strip_internal(e: dict[str, Any]) -> dict[str, Any]:
     e.pop(PLACES, None)
     e.pop("team", None)
     e.pop("kin", None)
-    e.pop("said", None)
     e.pop("heard", None)
     return with_stop_reasons(e)

@@ -1,5 +1,5 @@
 <template>
-  <div class="card p-3 flex flex-col gap-2 hover:border-iolite/40 transition-colors">
+  <article :aria-label="pkg.name" class="card p-3 flex flex-col gap-2 hover:border-iolite/40 transition-colors">
     <!-- Header: icon + name + version + badges -->
     <div class="flex items-start gap-3">
       <div class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 bg-gradient-to-br" :class="gradientClass">
@@ -17,8 +17,8 @@
     </div>
 
     <!-- Description -->
-    <p v-if="pkg.description" class="kt-text-caption text-warm-600 dark:text-warm-400 leading-snug line-clamp-2">
-      {{ pkg.description }}
+    <p v-if="about" class="kt-text-caption text-warm-600 dark:text-warm-400 leading-snug line-clamp-2">
+      {{ about }}
     </p>
 
     <!-- Tags -->
@@ -33,16 +33,16 @@
         <span class="i-carbon-checkmark mr-1" />
         {{ installed.version && installed.version !== "?" ? t("library.installedVersion", { version: installed.version }) : t("library.installed") }}
       </span>
-      <button v-if="installed && update && auth.mayChangeHost" type="button" class="btn-primary !py-1 !px-2 !kt-text-body" :disabled="updating" data-test="card-update" @click="$emit('update', installed)">
+      <button v-if="installed && update && auth.mayChangeHost" type="button" class="btn-primary !py-1 !px-2 !kt-text-body" :disabled="updating" :aria-label="`${t('library.update.toDo', { version: update })}: ${pkg.name}`" data-test="card-update" @click="$emit('update', installed)">
         <span :class="updating ? 'i-carbon-renew kohaku-pulse' : 'i-carbon-arrow-up'" class="mr-1" />
         {{ t("library.update.toDo", { version: update }) }}
       </button>
-      <button v-else-if="!installed && auth.mayChangeHost" type="button" class="btn-primary !py-1 !px-2 !kt-text-body" :data-control="`package.install:${pkg.name}`" @click="$emit('install', pkg)">
+      <button v-else-if="!installed && auth.mayChangeHost" type="button" class="btn-primary !py-1 !px-2 !kt-text-body" :aria-label="`${t('library.install')}: ${pkg.name}`" :data-control="`package.install:${pkg.name}`" @click="$emit('install', pkg)">
         <span class="i-carbon-download kt-text-body mr-1" />
         {{ t("library.install") }}
       </button>
     </div>
-  </div>
+  </article>
 </template>
 
 <script setup>
@@ -54,6 +54,8 @@ import { useAuthStore } from "@/platform/hosts/auth"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const props = defineProps({
+  /** What the package is for, in the language of the page. */
+  about: { type: String, default: "" },
   pkg: { type: Object, required: true },
   /** This package as it is on this machine, null when it is not. */
   installed: { type: Object, default: null },

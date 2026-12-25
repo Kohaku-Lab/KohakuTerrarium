@@ -3,7 +3,6 @@
 import asyncio
 from collections.abc import Collection, Iterable
 from contextlib import suppress
-from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -15,10 +14,12 @@ from kohakuterrarium.session.resume.target import current_file
 from kohakuterrarium.session.run_state import STOP_AWAY, STOP_CRASH, STOP_SHUTDOWN
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio._runtime import as_engine
+from kohakuterrarium.studio.manage import letters
 from kohakuterrarium.studio.manage.afar import link
 from kohakuterrarium.studio.manage.afar.rows import EXCHANGE, newest_pearls
 from kohakuterrarium.studio.manage.caller import Book, Caller, Outcome, Reach
 from kohakuterrarium.studio.manage.catalog import projects, saved_sessions, startables
+from kohakuterrarium.studio.manage.clock import minute
 from kohakuterrarium.studio.manage.know.look import know, place_of
 from kohakuterrarium.studio.manage.point.point import look_at_page
 from kohakuterrarium.studio.manage.targets import (
@@ -137,7 +138,7 @@ def creature_state(member: Member) -> str:
         return _asks(question)
     outage = turn.get("outage")
     if outage and not outage["who"]:
-        at = _local_minute(outage["at"])
+        at = minute(outage["at"])
         return f"waits: {outage['service']} does not answer, asks it again at {at}"
     state = turn.get("state") or "idle"
     if state in ("failed", "stopped") and member.problem:
@@ -182,7 +183,12 @@ async def _others(service: Any, caller: Caller) -> tuple[list[SessionView], str]
         views = await sessions(service, sure=True)
     except ConflictError as exc:
         views, unknown = await sessions(service), f"\n{exc}"
-    return [view for view in views if caller.home not in view.graphs], unknown
+    views = [view for view in views if caller.home not in view.graphs]
+    engine = as_engine(service)
+    for view in views:
+        lives = (letters.manager_of(engine, member.id) for member in view.members)
+        view.home_of = next(filter(None, lives), "")
+    return views, unknown
 
 
 def _place(view: SessionView) -> str:
@@ -198,7 +204,9 @@ def _running(views: list[SessionView]) -> str:
     lines = []
     for view in views:
         states = "; ".join(map(member_line, view.members))
-        lines.append(f'{view.word} "{cut(view.title, 60)}"{_place(view)}: {states}')
+        home = f", home of the Gems {view.home_of}" if view.home_of else ""
+        title = f'"{cut(view.title, 60)}"{home}{_place(view)}'
+        lines.append(f"{view.word} {title}: {states}")
     return "\n".join(lines) or "No session is running."
 
 
@@ -324,7 +332,7 @@ def _no_channel(name: str, there: Iterable[str]) -> NotFoundError:
 
 
 def _channel_line(row: dict[str, Any]) -> str:
-    when = datetime.fromtimestamp(float(row.get("ts") or 0)).strftime("%Y-%m-%d %H:%M")
+    when = minute(float(row.get("ts") or 0))
     head = (
         f"[{when}] {row.get('sender') or ''} #{short_id(row.get('message_id') or '')}"
     )
@@ -408,19 +416,11 @@ def _saved_lines(
         place = view.ref_for(row.get("node_id"), row.get("pwd")) or {}
         on = _on(normalize_node(row.get("node_id")))
         where = f" [{place['name']}{on}]" if place.get("name") else ""
-        when = _local_minute(str(row.get("last_active") or ""))
+        when = minute(str(row.get("last_active") or ""))
         lines.append(f'{row["name"]} "{title}"{where} {when}: {about}')
     if (more := page.total - passed - len(lines)) > 0:
         lines.append(f"({more} more; search for words to find them)")
     return lines
-
-
-def _local_minute(stamp: str) -> str:
-    """An ISO time as a clock on this machine shows it."""
-    try:
-        return datetime.fromisoformat(stamp).astimezone().strftime("%Y-%m-%d %H:%M")
-    except ValueError:
-        return stamp[:16]
 
 
 def _catalog() -> str:

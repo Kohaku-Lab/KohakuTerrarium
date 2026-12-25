@@ -139,7 +139,7 @@ class AgentSessionMixin:
     ) -> None:
         """Attach a SessionStore; registers a SessionOutput sink.
 
-        Wires scratchpad + plugin-hook observers so Wave B
+        Wires scratchpad + plugin-hook observers so
         ``scratchpad_write`` / ``plugin_hook_timing`` events flow.
         """
         if self.session_store is not store:
@@ -236,7 +236,6 @@ class AgentSessionMixin:
             self, "_system_prompt_appends", None
         ):
             persist_prompt_edits(self)
-        # Wave B: route scratchpad + plugin-hook events to the router.
         wire_scratchpad_observer(self)
         wire_plugin_hook_timing(self)
         self._announce_session_attach()

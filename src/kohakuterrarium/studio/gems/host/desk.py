@@ -1,5 +1,6 @@
 """What the plugin of a Gem works with: its words, its list, and the whole KT."""
 
+from datetime import datetime
 from functools import partial
 from pathlib import Path
 from typing import Any, Callable
@@ -20,7 +21,9 @@ from kohakuterrarium.studio.gems.rhythm.times import (
 )
 from kohakuterrarium.studio.gems.talk.prompt import prompt
 from kohakuterrarium.studio.gems.talk.reasons import ASKED
+from kohakuterrarium.studio.manage import letters
 from kohakuterrarium.studio.manage.caller import Caller, Outcome, Post
+from kohakuterrarium.studio.manage.clock import clock_of
 from kohakuterrarium.studio.manage.manage import Manage
 from kohakuterrarium.studio.manage.record.entries import (
     given_values,
@@ -69,10 +72,14 @@ class Desk:
         self._acts: tuple[str, dict[str, str]] = ("", {})
         # Its chat apps; set by the Gem.
         self.places: Any = None
+        # When the user wrote to it last, since KT runs.
+        self.talked_at = 0.0
         # What it did that is not in the diary yet.
         self.did: list[dict[str, Any]] = []
         # The turns it did that in.
         self.turns: set[int] = set()
+        # When the first of them began that has no number; no user began that one.
+        self.loose_since: float | None = None
         # The files of the sessions whose letters it reads in the turn it is in.
         self.wrote: set[str] = set()
 
@@ -88,8 +95,15 @@ class Desk:
             self._changes(),
             everywhere=everywhere,
             stickers=self._gem.settings.stickers and bool(shelf()),
+            others=self._others(),
             acts=self.acts(),
         )
+
+    def _others(self) -> list[str]:
+        """The other Gems of this KT, by name."""
+        house = letters.house(as_engine(self._service), "gems")
+        names = [one.name for one in house.living()] if house is not None else []
+        return sorted(name for name in names if name != self._gem.name)
 
     def acts(self) -> dict[str, str]:
         """What its figure can do: each act by the words it is told with."""
@@ -100,7 +114,8 @@ class Desk:
 
     def user_writes(self) -> None:
         """Whoever writes to it has seen the results that have rung."""
-        self._folder.results.seen(self._now())
+        self.talked_at = self._now()
+        self._folder.results.seen(self.talked_at)
 
     def ways(self) -> str:
         return self.places.page()
@@ -115,30 +130,45 @@ class Desk:
     async def call(self, name: str, args: dict[str, Any]) -> Outcome:
         """Carry out one tool call of the Gem."""
         caller = Caller("gem", self._gem.id, self._gem.name, home=self._home())
-        outcome = await self._manage.call(
-            caller, name, args, book=self, worker=self._gem.settings.worker
-        )
+        with clock_of(zone_of(self._gem.settings.timezone)):
+            outcome = await self._manage.call(
+                caller, name, args, book=self, worker=self._gem.settings.worker
+            )
         if outcome.did:
             did = dict(outcome.did)
+            if manager := did.pop("letter_to", ""):
+                letters_to = self._gem.state.letters_to
+                letters_to.setdefault(manager.casefold(), []).append(self._now())
             if place := did.pop("at", ""):
                 did["place"] = place
             self.did = [*self.did, {**did, "at": self._now()}][-DID_KEPT:]
-            self.turns.add(output_turn(self.agent)[0] or 0)
+            self._did_in(output_turn(self.agent)[0] or 0)
         self._changed()
         return outcome
+
+    def _did_in(self, turn: int) -> None:
+        """Remember the turn of a deed, so that its cost can be told with it."""
+        self.turns.add(turn)
+        if not turn and self.loose_since is None:
+            creatures = as_engine(self._service).list_creatures()
+            own = next((one for one in creatures if one.agent is self.agent), None)
+            began = ((own and own.turn_status()) or {}).get("started_at")
+            if began:
+                self.loose_since = datetime.fromisoformat(began).timestamp()
 
     async def around(self, since: float | None) -> tuple[str, str]:
         """What runs, and the sessions with something new after ``since``; empty if unknown."""
         caller = Caller("gem", self._gem.id, self._gem.name, home=self._home())
         try:
-            return await self._manage.glance(caller, since or 0)
+            with clock_of(zone_of(self._gem.settings.timezone)):
+                return await self._manage.glance(caller, since or 0)
         except Exception as exc:  # noqa: BLE001 - it can still look by itself
             logger.warning("What goes on in KT is not known", error=str(exc))
             return "", ""
 
     def take_did(self) -> list[dict[str, Any]]:
         """What it did since the last entry of the diary; it counts as written down."""
-        did, self.did, self.turns = self.did, [], set()
+        did, self.did, self.turns, self.loose_since = self.did, [], set(), None
         return did
 
     # The book
@@ -189,8 +219,8 @@ class Desk:
         self._watcher.follow(session.path, always=always, view=session)
         return True
 
-    def unfollow(self, session: SessionView) -> None:
-        self._watcher.unfollow(session.path)
+    def unfollow(self, session: SessionView, *, ends: bool = False) -> None:
+        self._watcher.unfollow(session.path, ends=ends)
 
     def saw(self, session: SessionView, creatures: list[str]) -> None:
         self._saw(session, creatures)

@@ -22,7 +22,7 @@ Concept primer: [plugin](../concepts/modules/plugin.md), [patterns](../concepts/
 | Switch a plugin on or off for a running creature, change its options | The session's **Settings** → **Tools & Plugins** | `/plugin` | |
 | Default for every new session | Settings → **Tools & Plugins** | | |
 | Switch one tool off for a running creature | The session's **Settings** → **Tools & Plugins** | `/module` | |
-| Part of a creature | **Studio** → the creature | | `plugins:` in its config |
+| Part of a creature | **Studio** → the creature → **Habits** | | `plugins:` in its config |
 | Install one of a package | **Library** → **Browse** | | `kt install @<name>` |
 
 ## When to write a plugin vs a tool vs a module
@@ -162,7 +162,8 @@ class ToolGuard(BasePlugin):
 ### Persistent plugin state
 
 `context.get_session_state(key)` / `set_session_state(key, value)` keep state that all creatures
-of the session share.
+of the session share. In a team on several machines each machine keeps its own; what the user
+always allows (`permgate`) is brought together by KT.
 
 Use `context.get_state(key)` and `context.set_state(key, value)` for state that
 should survive session resume. New writes are private to the creature name and

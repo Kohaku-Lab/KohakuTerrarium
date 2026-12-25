@@ -14,7 +14,7 @@ from weakref import WeakValueDictionary
 from kohakuterrarium.errors import SessionNotFoundError
 from kohakuterrarium.session.files import session_key
 from kohakuterrarium.session.last_run import leave_open_turns
-from kohakuterrarium.session.machines import is_of_worker, take_from_worker
+from kohakuterrarium.session.machines.holder import is_of_worker, take_from_worker
 from kohakuterrarium.session.migrations import discover_versions
 from kohakuterrarium.session.readonly.ends import saved_event_ends
 from kohakuterrarium.session.readonly.metadata import read_session_meta
@@ -22,7 +22,7 @@ from kohakuterrarium.session.resume.opening import once_open
 from kohakuterrarium.session.resume.resume import _open_store_with_migration
 from kohakuterrarium.session.resume.images import MissingImagesPolicy
 from kohakuterrarium.session.resume.target import resolve_resume_path
-from kohakuterrarium.session.unanswered import cut_short, note_unanswered
+from kohakuterrarium.session.machines.unanswered import cut_short, note_unanswered
 from kohakuterrarium.studio.node.sessions.handles import session_handle
 from kohakuterrarium.studio.node.sessions.here import job_here, running_here
 from kohakuterrarium.studio.persistence.one_resume import FileResumes, one_resume

@@ -64,6 +64,11 @@ def zh():
 @pytest.mark.parametrize(
     ("reason", "words"),
     [
+        (
+            "`show_card` no longer exists and is left out; add `ask` if the creature "
+            "should ask the user",
+            ("已經不存在", "`ask`"),
+        ),
         ("No marketplace entry named 'x'", ("「x」", "kt marketplace search")),
         (
             "No marketplace entry named 'a/b' — '@a/b' looks like a "
@@ -89,7 +94,7 @@ def test_doctor_tells_what_is_open_in_the_language_of_the_user(zh):
     ) == set()
     approvals.choose(False)
     count, title, *_ = open_things_lines()
-    assert count == "開放的事：1"
+    assert count == "對外開放的項目：1"
     assert "不會先問" in title
 
 

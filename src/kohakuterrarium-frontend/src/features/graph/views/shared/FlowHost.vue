@@ -2,9 +2,9 @@
   <div ref="rootEl" class="kt-graph-canvas relative h-full w-full outline-none" role="application" tabindex="0" :aria-label="t('keys.graph')" @keydown="onKeydown" @focusin="onFocusin" @dragstart="onNativeDrag" @pointerdown.capture="onPress">
     <VueFlow :id="flowId" :nodes="shownNodes" :edges="shownEdges" :node-types="nodeTypes" :edge-types="edgeTypes" :min-zoom="ZOOM.min" :max-zoom="ZOOM.max" disable-keyboard-a11y :delete-key-code="null" :selection-key-code="null" :multi-selection-key-code="null" :nodes-connectable="connectable" :only-render-visible-elements="nodes.length > 160" :is-valid-connection="isValidConnection" :connection-radius="28" :node-drag-threshold="STILL / viewport.zoom" :pane-click-distance="STILL" :elevate-edges-on-select="elevate && !anyOpen" :elevate-nodes-on-select="elevate" @node-click="onNodeClick" @node-double-click="onNodeDoubleClick" @node-context-menu="onNodeContextMenu" @node-mouse-enter="({ node }) => point(node.type === 'group' ? null : node.id)" @node-mouse-leave="point(null)" @edge-click="onEdgeClick" @edge-context-menu="onEdgeContextMenu" @edge-mouse-enter="onEdgePoint" @edge-mouse-move="onEdgePoint" @edge-mouse-leave="onEdgePoint(null)" @pane-click="onPaneClick" @pane-context-menu="onPaneContextMenu" @node-drag-start="onNodeDragStart" @node-drag="onNodeDrag" @node-drag-stop="onNodeDragStop" @connect="onConnect" @connect-start="onConnectStart" @connect-end="onConnectEnd">
       <template #zoom-pane><slot name="zoom" /></template>
-      <Background :pattern-color="canvasColors.grid" :gap="22" :size="1.2" />
+      <Background :pattern-color="canvasColors.grid" :gap="22" :size="1.2" aria-hidden="true" />
       <Controls position="bottom-left" :class="covered ? 'is-covered' : ''" :show-interactive="false" />
-      <MiniMap v-if="view.minimap && nodes.length > 1" position="bottom-right" pannable zoomable :node-color="minimapColor" :node-stroke-width="0" :mask-color="canvasColors.mask" />
+      <MiniMap v-if="view.minimap && nodes.length > 1" position="bottom-right" pannable zoomable :node-color="minimapColor" :node-stroke-width="0" :mask-color="canvasColors.mask" aria-hidden="true" />
     </VueFlow>
     <slot />
     <div v-if="words.length" class="kt-graph-pull-words kt-graph-line-words" aria-hidden="true" :style="beside(pointed.point)" data-test="graph-line-words">
@@ -94,6 +94,7 @@ useTyping({ el: rootEl, size: canvasSize, open: keyboard.isOpen, getViewport, se
 let resizeObserver = null
 let refitTimer = null
 onMounted(() => {
+  for (const icon of rootEl.value?.querySelectorAll(".vue-flow__controls svg") || []) icon.setAttribute("aria-hidden", "true")
   if (rootEl.value && !keyboard.isOpen.value) props.view.setViewportSize(rootEl.value.clientWidth, rootEl.value.clientHeight)
   if (typeof ResizeObserver === "undefined" || !rootEl.value) return
   resizeObserver = new ResizeObserver(([entry]) => {

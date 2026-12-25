@@ -1,6 +1,6 @@
 <template>
   <div class="kt-v2 flex flex-col gap-2" data-test="library-modules">
-    <Segments v-if="kinds.length > 1" v-model="kind" :options="[{ id: '', label: t('library.allKinds') }, ...kinds.map((k) => ({ id: k, label: kindLabel(k) }))]" test-id="module-kind" />
+    <Segments v-if="kinds.length > 1" v-model="kind" :options="[{ id: '', label: t('library.allKinds') }, ...kinds.map((k) => ({ id: k, label: kindLabel(k) }))]" :label="t('library.allKinds')" test-id="module-kind" />
 
     <div v-if="loading && !modules.length" class="py-8 text-center kt-text-caption text-warm-500">{{ t("common.loading") }}</div>
     <div v-else-if="error" class="rounded border border-coral/40 px-3 py-2 kt-text-caption text-coral" role="alert">{{ error }}</div>
@@ -19,8 +19,8 @@
               >{{ m.package }}<template v-if="m.package_version">@{{ m.package_version }}</template></span
             >
           </div>
-          <div v-if="m.description || m.module" class="flex items-center gap-2 tight:flex-col tight:items-start tight:gap-0 min-w-0 kt-text-caption text-warm-500">
-            <span v-if="m.description" class="truncate tight:line-clamp-2 tight:whitespace-normal tight:[overflow-wrap:anywhere]">{{ m.description }}</span>
+          <div v-if="describe(m) || m.module" class="flex items-center gap-2 tight:flex-col tight:items-start tight:gap-0 min-w-0 kt-text-caption text-warm-500">
+            <span v-if="describe(m)" class="truncate tight:line-clamp-2 tight:whitespace-normal tight:[overflow-wrap:anywhere]">{{ describe(m) }}</span>
             <span v-if="m.module" class="font-mono text-warm-400 truncate shrink-0 max-w-[45%] tight:max-w-full" :title="m.module">{{ m.module }}</span>
           </div>
         </div>
@@ -57,7 +57,7 @@ const KIND_ICON = {
   "chat-app": "i-carbon-chat",
 }
 
-const { t } = useI18n()
+const { t, describe } = useI18n()
 const modules = ref([])
 const loading = ref(false)
 const error = ref("")
@@ -69,7 +69,7 @@ const filtered = computed(() => {
   const q = props.query.trim().toLowerCase()
   return modules.value.filter((m) => {
     if (kind.value && m.kind !== kind.value) return false
-    return !q || `${m.name} ${m.package} ${m.description || ""} ${m.module || ""}`.toLowerCase().includes(q)
+    return !q || `${m.name} ${m.package} ${describe(m)} ${m.module || ""}`.toLowerCase().includes(q)
   })
 })
 

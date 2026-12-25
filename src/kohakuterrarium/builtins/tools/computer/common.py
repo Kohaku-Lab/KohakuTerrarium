@@ -98,7 +98,8 @@ class ComputerTool(BaseTool):
             return ToolResult(error=NO_PLUGIN)
         try:
             self._check_names(args)
-            session = access.session(str(args.get(PLACE_ARG) or ""))
+            programs = context.runtime_services.get("subprocess_runner")
+            session = access.session(str(args.get(PLACE_ARG) or ""), programs)
             tell = Tell(
                 partial(tell_waiting, self.tool_name, context),
                 partial(self._tell_window, context),

@@ -3,7 +3,10 @@
 import asyncio
 import secrets
 import shutil
-from dataclasses import asdict
+import time
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
@@ -25,7 +28,7 @@ from kohakuterrarium.studio.chat.record import (
     Place,
 )
 from kohakuterrarium.studio.chat.symbols.shelf import SymbolShelf
-from kohakuterrarium.studio.chat.wire import Wire
+from kohakuterrarium.studio.chat.wire import Wire, new_place_code
 from kohakuterrarium.utils.file.entry_log import EntryLog
 from kohakuterrarium.utils.logging import get_logger
 
@@ -36,6 +39,17 @@ SOURCES_KEPT = 1000
 # The longest time a place may collect.
 LONGEST_WAIT_S = 3600
 LONGEST_ACT_S = 60
+# How long it is watched whether something said in a place arrives.
+ARRIVES_S = 10
+
+
+@dataclass(frozen=True)
+class Held:
+    """What cannot be sent to a place at present; it goes out by itself later."""
+
+    problem: ChatProblem
+    count: int
+    since: float
 
 
 class ChatDoor:
@@ -93,8 +107,8 @@ class ChatDoor:
         if not token:
             raise InvalidRequestError("Paste the token of the bot")
         kind = await asyncio.to_thread(chat_app_class, app)
-        account = await _check(kind, token)
-        async with self._lock:
+        async with _asked(kind, token) as bot:
+            account = await bot.check()
             link = next(
                 (
                     known
@@ -102,11 +116,11 @@ class ChatDoor:
                     if (known.app, known.account_id) == (app, account.id)
                 ),
                 None,
-            )
-            if link is None:
-                link = Link(id=secrets.token_hex(4), app=app)
+            ) or Link(id=secrets.token_hex(4), app=app)
+            await _describe(link, bot, account)
+        async with self._lock:
+            if link not in self.record.links:
                 self.record.links.append(link)
-            _describe(link, account)
             link.language = language or link.language
             await asyncio.to_thread(save_api_key, link.token_name, token)
             self.record.save()
@@ -120,7 +134,8 @@ class ChatDoor:
         link = self._link(link_id)
         kind = await asyncio.to_thread(chat_app_class, link.app)
         token = await asyncio.to_thread(stored_key, link.token_name)
-        _describe(link, await _check(kind, token))
+        async with _asked(kind, token) as bot:
+            await _describe(link, bot, await bot.check())
         async with self._lock:
             self.record.save()
             await self._open(link)
@@ -202,6 +217,7 @@ class ChatDoor:
                     "owner": link.owner_name,
                     "invite_url": link.invite_url,
                     "pair": _pair(link),
+                    "place_code": "" if link.code else link.place_code,
                     "state": wire.state if wire else "problem",
                     "problems": [
                         *([asdict(problem)] if problem else []),
@@ -302,7 +318,7 @@ class ChatDoor:
         return max(self.record.mine(), key=lambda place: place.heard_at, default=None)
 
     def _put_out(self, **entry: Any) -> None:
-        self._outbox.append(entry)
+        self._outbox.append({"at": time.time(), **entry})
         for wire in self._wires.values():
             wire.look(entry["places"])
 
@@ -310,8 +326,43 @@ class ChatDoor:
         """Whether something from ``source`` was given to the places lately."""
         return source in self._sources
 
+    async def outcome(self, place: Place) -> str:
+        """What becomes of the last thing said in ``place``; empty when it arrives.
+
+        It is watched for a moment only; what takes longer is on its way.
+        """
+        wire = self._wires.get(place.link)
+        delivery = wire.deliveries.get(place.key) if wire else None
+        if delivery is not None and not wire.problem:
+            seq = self._outbox.last_seq
+            try:
+                await asyncio.wait_for(delivery.tried(seq), ARRIVES_S)
+            except asyncio.TimeoutError:
+                pass
+            if delivery.refused[0] == seq:
+                return f"{place.address} did not take it: {delivery.refused[1]}"
+            if place.sent >= seq:
+                return ""
+        problem = self._held_by(place)
+        if problem is None:
+            return f"It is on its way: {place.address} has not taken it yet."
+        return f"It waits in KT and is sent as soon as that is possible. {problem.text}"
+
+    def held(self, place: Place) -> Held | None:
+        """What waits in KT as it cannot be sent to ``place``."""
+        wire, problem = self._wires.get(place.link), self._held_by(place)
+        delivery = wire.deliveries.get(place.key) if wire else None
+        if delivery is None or problem is None or not place.held_since:
+            return None
+        return Held(problem, len(delivery.waiting()), place.held_since)
+
+    def _held_by(self, place: Place) -> ChatProblem | None:
+        wire = self._wires.get(place.link)
+        delivery = wire.deliveries.get(place.key) if wire else None
+        return self.problem_of(place) or (delivery.waits if delivery else None)
+
     def problem_of(self, place: Place) -> ChatProblem | None:
-        """Why nothing arrives in a place at present; mostly None."""
+        """What the user has to do before anything arrives in a place; mostly None."""
         wire = self._wires.get(place.link)
         if wire is None:
             return self._broken.get(place.link)
@@ -358,7 +409,8 @@ class ChatDoor:
 
     def _show_place(self, place: Place, wire: Wire | None) -> dict[str, Any]:
         passed = wire.passers_by.get(place.key, {}) if wire else {}
-        problem = self.problem_of(place)
+        problem, held = self.problem_of(place), self.held(place)
+        waits = {"count": held.count, "why": asdict(held.problem)} if held else None
         return {
             "key": place.key,
             "id": place.id,
@@ -371,6 +423,7 @@ class ChatDoor:
             "shows_typing": place.shows_typing,
             "passers_by": {k: v for k, v in passed.items() if not place.hears(k)},
             "problem": asdict(problem) if problem else None,
+            "waits": waits,
         }
 
     def _link(self, link_id: str) -> Link:
@@ -386,10 +439,12 @@ class ChatDoor:
         return place
 
 
-async def _check(kind: type[ChatApp], token: str) -> ChatAccount:
+@asynccontextmanager
+async def _asked(kind: type[ChatApp], token: str) -> AsyncIterator[ChatApp]:
+    """The bot of ``token`` for some questions; what goes wrong is a refusal."""
     app = kind(token)
     try:
-        return await app.check()
+        yield app
     except KTError:
         raise
     except Exception as exc:  # noqa: BLE001 - a package may raise anything
@@ -404,7 +459,7 @@ async def _check(kind: type[ChatApp], token: str) -> ChatAccount:
         await app.close()
 
 
-def _describe(link: Link, account: ChatAccount) -> None:
+async def _describe(link: Link, app: ChatApp, account: ChatAccount) -> None:
     link.account_id, link.name = account.id, account.name
     link.invite_url = account.invite_url
     link.problems = [
@@ -416,6 +471,13 @@ def _describe(link: Link, account: ChatAccount) -> None:
         link.owner_id, link.owner_name = account.owner_id, account.owner_name
     elif not link.owner_id:
         link.code = link.code or secrets.token_hex(8)
+        if not link.pair_url:
+            try:
+                link.pair_url = await app.pair_link(link.code)
+            except Exception as exc:  # noqa: BLE001 - the code can be written by hand
+                logger.warning("There is no pairing link", error=str(exc))
+    if app.ids_differ:
+        link.place_code = link.place_code or new_place_code()
 
 
 def _pair(link: Link) -> dict[str, str] | None:
@@ -425,4 +487,4 @@ def _pair(link: Link) -> dict[str, str] | None:
     return {"code": link.code, "url": link.pair_url.replace("{code}", link.code)}
 
 
-__all__ = ["ChatDoor"]
+__all__ = ["ChatDoor", "Held"]

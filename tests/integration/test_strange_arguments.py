@@ -66,6 +66,7 @@ async def test_what_is_meant_is_done_at_the_first_call(tmp_path, tool_format):
                     "multi_edit",
                     {"path": "the shop.py", "edits": edits, "strict": "yes"},
                 ),
+                ("bash", {"command": "echo it-$((40+2))-ran", "cwd": str(tmp_path)}),
             ),
             _entry(
                 tool_format,
@@ -116,7 +117,8 @@ async def test_what_is_meant_is_done_at_the_first_call(tmp_path, tool_format):
         assert "1\tLIMIT = 10" in seen and "2\tNAMES = []" in seen
         assert "count the names" in seen and "Error" not in seen
 
-        assert "Error" not in await answers("change it")
+        told = await answers("change it")
+        assert "Error" not in told and "it-42-ran" in told
         changed = _SHOP.replace("[]", "[1]")
         assert shop.read_text("utf-8") == changed
 

@@ -7,7 +7,7 @@ from typing import Any
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.session import run_state
 from kohakuterrarium.session.history.records import history_detail
-from kohakuterrarium.session.machines import HOST_NODE
+from kohakuterrarium.session.machines.holder import HOST_NODE
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.store import session_targets
 from kohakuterrarium.studio.persistence.teams import Part
