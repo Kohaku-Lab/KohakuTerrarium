@@ -12,6 +12,7 @@ from weakref import finalize
 from kohakuterrarium.errors import MCPConfigError
 from kohakuterrarium.utils.browser_page import shown_in_browser
 from kohakuterrarium.utils.network.listening import keep_listening
+from kohakuterrarium.utils.network.staying import end_stays, stay
 from kohakuterrarium.utils.timing.work_clock import waiting_for_person
 
 _LOOPBACK = frozenset({"127.0.0.1", "::1", "localhost"})
@@ -70,13 +71,18 @@ def _authorization(url: str) -> dict[str, list[str]]:
         raise MCPConfigError("Invalid OAuth authorization URL") from None
 
 
+def _has_code(result: asyncio.Future[tuple[str, str]]) -> bool:
+    return result.done() and not result.cancelled() and result.exception() is None
+
+
 class BrowserCallback:
     """Loopback redirect target for the MCP SDK's browser OAuth provider.
 
     With ``uri=None`` a fresh ``127.0.0.1`` port is reserved for client
     registration; a saved loopback callback URI is validated and reused.
     ``redirect`` opens the authorization URL and awaits a state-verified
-    callback; ``wait`` returns the ``(code, state)`` pair for the SDK.
+    callback; ``wait`` returns the ``(code, state)`` pair for the SDK. The page of a
+    callback that was taken can be loaded again for a while, until the next sign-in.
     """
 
     def __init__(self, uri: str | None = None, *, timeout: float = 300.0):
@@ -110,6 +116,7 @@ class BrowserCallback:
 
     async def _start_server(self) -> asyncio.Server:
         keep_listening()
+        await end_stays()
         sock, self._reserved = self._reserved, None
         if sock is None:
             return await asyncio.start_server(self._receive, self._host, self._port)
@@ -176,7 +183,7 @@ class BrowserCallback:
         self._clients.add(writer)
         try:
             result = self._result
-            if result is None or result.done() or self._state is None:
+            if result is None or self._state is None:
                 return
             raw = await asyncio.wait_for(
                 reader.readuntil(b"\r\n\r\n"), _REQUEST_TIMEOUT
@@ -191,15 +198,17 @@ class BrowserCallback:
                 or path != self._path
                 or len(states) != 1
                 or not secrets.compare_digest(states[0].encode(), self._state.encode())
-                or result.done()
+                or (result.done() and not _has_code(result))
             ):
                 return
-            if "error" in params:
+            codes = params.get("code", [])
+            if result.done():
+                pass  # its page is loaded again
+            elif "error" in params:
                 result.set_exception(MCPConfigError("Authorization denied"))
+            elif len(codes) != 1 or not codes[0]:
+                return
             else:
-                codes = params.get("code", [])
-                if len(codes) != 1 or not codes[0]:
-                    return
                 result.set_result((codes[0], states[0]))
             writer.write(_RESPONSE)
             await writer.drain()
@@ -219,20 +228,25 @@ class BrowserCallback:
 
     async def _cleanup(self, result: asyncio.Future) -> None:
         server, self._server = self._server, None
+        if server is not None and _has_code(result):
+            return stay(lambda: self._close(server))
         self._state = None
         if not result.done():
             result.cancel()
         tasks = list(self._tasks)
-        for task in tasks:
+        self._close(server)
+        if server is not None:
+            await server.wait_closed()
+        if tasks:
+            await asyncio.gather(*tasks, return_exceptions=True)
+
+    def _close(self, server: asyncio.Server | None) -> None:
+        for task in list(self._tasks):
             task.cancel()
         if server is not None:
             server.close()
         for writer in list(self._clients):
             writer.close()
-        if server is not None:
-            await server.wait_closed()
-        if tasks:
-            await asyncio.gather(*tasks, return_exceptions=True)
 
     async def wait(self) -> tuple[str, str]:
         """Return the ``(code, state)`` pair captured by ``redirect``."""
