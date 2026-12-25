@@ -1042,7 +1042,7 @@ presets:
     max_context: int           # 預設 256000
     max_output: int            # 預設 65536
     temperature: float         # 選用
-    reasoning_effort: str      # none | minimal | low | medium | high | xhigh
+    reasoning_effort: str      # none | minimal | low | medium | high | xhigh | max
     service_tier: str          # priority | flex
     extra_body: dict
     retry_policy: dict         # 選用，見「OpenAI 相容的重試」

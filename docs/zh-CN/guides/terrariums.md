@@ -194,7 +194,7 @@ kt ui @kt-biome/terrariums/swe_team
 - 自动收听团队里的所有频道。
 - 接收 `report_to_root` 频道，其他每只生物都接好了能在里面发言。
 - 和每只特权生物一样，能在团队的任何频道发言，不用写 `can_send`。
-- 能对整个团队使用[组工具](../concepts/glossary.md#group-tools--组工具)。其他成员有同样的工具，只能用在自己那支队伍上。
+- 能对整个团队使用[团队工具](../concepts/glossary.md#group-tools--组工具)。其他成员有同样的工具，只能用在自己那支队伍上。
 - 提示词里会自动多一段生成的团队现状：现在有哪些生物和频道、谁收听谁发言、输出转发给了谁；团队结构一变就更新。
 - 在 TUI/CLI 模式下运行生态瓶时，面向用户的就是它。
 
@@ -237,7 +237,7 @@ async with Terrarium() as engine:
 
 接频道、群组消息、输出转发这类操作，只在调用者当前所在的逻辑团队里找目标。最好用运行时的生物 ID；显示名或配置名只有在这个团队里唯一时才接受；有歧义、已经过期、或属于别的团队的目标一律拒绝。这些操作从不顺手把不相连的团队合并起来：先用确切的两端调用 `connect()`。
 
-团队里的生物也能做同样的改动，用组工具：`group_add_node`、`group_remove_node`、`group_control_node`、`group_channel`、`group_wire`。普通生物用它们改自己那支队伍，特权生物改整个团队。团队能长多大有上限，见[特权生物](../concepts/multi-agent/privileged-node.md#团队可以长多大)。
+团队里的生物也能做同样的改动，用团队工具：`group_add_node`、`group_remove_node`、`group_control_node`、`group_channel`、`group_wire`。普通生物用它们改自己那支队伍，特权生物改整个团队。团队能长多大有上限，见[特权生物](../concepts/multi-agent/privileged-node.md#团队可以长多大)。
 
 新成员需要知道团队里某只生物已经知道的东西时，让那只生物[分化成两只](become-two.md)。
 
@@ -354,8 +354,7 @@ asyncio.run(main())
 
 - **团队卡住了，没有消息在走。** 最常见的原因：发送方指望 `send_channel`，模型却忘了调。两种修法：
   - 固定的流水线连接加 `output_wiring:`，框架不会忘。
-  - 必须走频道的条件连接，在发送方的提示词里把“要往频道发言”写得更明确。
-  在 ktui 或网页上打开这个频道，实时看消息。
+  - 必须走频道的条件连接，在发送方的提示词里把“要往频道发言”写得更明确。在 ktui 或网页上打开这个频道，实时看消息。
 - **生物对频道消息没反应。** 确认 `listen` 里有这个频道名，并且 `ChannelTrigger` 注册上了（在它的聊天里输入 `/channels`，会列出它收听哪些、能往哪些发言）。消息下面显示 **稍后读**，说明生物已经收到，会和后面的消息一起读；写 `@name` 让它马上读。
 - **root 看不到其他生物在干什么。** 声明了 `root:` 就会自动接好 `report_to_root`，每只生物本来就能往里汇报。如果你是用代码创建的生物，确认它们在 root 的团队里（在别的团队里创建的，`connect()` 之前 root 看不见）。想要不依赖 `send_channel` 的生命周期通知，在 `output_wiring` 里加 `{to: root, with_content: false}`。
 - **转发的目标什么都没收到。** 检查目标生物是否在同一个生态瓶里并且正在运行。转发按生物名（或特殊的 `root`）查找；不认识的或已停止的目标会记日志后跳过。

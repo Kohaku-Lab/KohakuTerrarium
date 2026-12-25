@@ -1301,7 +1301,7 @@ Return metadata for every provider-native built-in tool:
 #### `POST /api/settings/backends`
 
 - Body: `BackendRequest` (`name`, `backend_type` default `"openai"`,
-  `base_url`, `api_key_env`, `provider_name`, `provider_native_tools`).
+  `base_url`, `api_key_env`, `provider_name`, `provider_native_tools`, `api_dialect`, `parallel`).
 - Response: `{"status": "saved", "name"}`.
 
 #### `PUT /api/settings/backends/{name}/outage`
@@ -1976,12 +1976,22 @@ without words, `after` is how the user's message before it begins. The model rea
 | `name` | str | yes | |
 | `model` | str | yes | |
 | `provider` | str | no | `""` |
+| `create_only` | bool | no | `false`: an existing preset of the name is overwritten |
+| `catalog_model_id` | str \| None | no | the original model ID of a `create_only` save from discovery |
 | `max_context` | int | no | `128000` |
 | `max_output` | int | no | `16384` |
+| `context_window` | int \| None | no | |
 | `temperature` | float \| None | no | |
 | `reasoning_effort` | str | no | `""` |
 | `service_tier` | str | no | `""` |
 | `extra_body` | dict \| None | no | |
+| `provider_native_tools` | list[str] \| None | no | |
+| `api_dialect` | str \| None | no | left out: keeps what is saved; `null` or `""`: none of its own |
+| `variation_groups` | dict | no | `{}` |
+| `context_aliases` | dict[str, int] | no | `{}` |
+| `background` | bool \| None | no | `null`: keeps what is saved |
+| `takes` | list[str] \| None | no | what the model gets beside text; `null`: KT finds out; left out: keeps what is saved |
+| `price` | dict \| None | no | US dollars for a million tokens (`input`, `output`, `cached`, `cache_write`); `null`: the price KT knows; left out: keeps what is saved |
 
 ### `BackendRequest`
 
@@ -1993,6 +2003,8 @@ without words, `after` is how the user's message before it begins. The model rea
 | `api_key_env` | str or null | no | `null`: keeps what is saved, unless `backend_type` changes |
 | `provider_name` | str | no | `""` |
 | `provider_native_tools` | list[str] | no | `[]` |
+| `api_dialect` | str \| None | no | left out: keeps what is saved; `null` or `""`: none of its own |
+| `parallel` | bool \| None | no | `null`: keeps what is saved |
 
 ### `DefaultModelRequest`
 
@@ -2015,9 +2027,10 @@ without words, `after` is how the user's message before it begins. The model rea
 
 ### `UninstallRequest`
 
-| Field | Type | Required |
-|---|---|---|
-| `name` | str | yes |
+| Field | Type | Required | Default |
+|---|---|---|---|
+| `name` | str | yes | |
+| `on_node` | str | no | `"_host"`, the host |
 
 ### `MCPServerRequest`
 

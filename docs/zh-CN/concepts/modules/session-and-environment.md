@@ -43,7 +43,7 @@ Session (one per creature)
 ├── scratchpad       (the memory: named notes, private)
 ├── channels         (private ChannelRegistry; may be aliased to shared)
 ├── tui              (TUI reference, when applicable)
-├── extras           (dict, user-defined)
+├── extra            (dict, user-defined)
 └── key              (session identifier)
 ```
 

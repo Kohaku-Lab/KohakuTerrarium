@@ -159,7 +159,7 @@ terrarium:
     # writer and reviewer as in step 5
 ```
 
-在生态瓶 yaml 旁边创建 `prompts/root.md`，里面只需要写怎么分派任务的风格；团队有哪些生物和频道，框架会自动生成一段拓扑说明告诉它。每只生物都有管自己团队的[组工具](../concepts/glossary.md#group-tools--组工具)（`group_add_node`、`group_status`、`group_channel`、`group_wire` 等）；root 是特权生物，这些工具对它作用于整个团队。
+在生态瓶 yaml 旁边创建 `prompts/root.md`，里面只需要写怎么分派任务的风格；团队有哪些生物和频道，框架会自动生成一段拓扑说明告诉它。每只生物都有管自己团队的[团队工具](../concepts/glossary.md#group-tools--组工具)（`group_add_node`、`group_status`、`group_channel`、`group_wire` 等）；root 是特权生物，这些工具对它作用于整个团队。
 
 ktui 打开时停在 root 上：你跟 root 说话，root 跟团队说话。更多内容见[特权生物](../concepts/multi-agent/privileged-node.md)。
 
