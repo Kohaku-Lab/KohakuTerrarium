@@ -14,8 +14,6 @@ that creature, not the launch focus.
 Exercised through ``_dispatch_active_engine_command`` without mounting Textual.
 """
 
-from types import SimpleNamespace
-
 import pytest
 
 from kohakuterrarium.builtins.plugins.goal.plugin import GoalPlugin
@@ -24,6 +22,7 @@ from kohakuterrarium.builtins.user_commands import (
     list_builtin_user_commands,
 )
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
+from kohakuterrarium.modules.user_command.base import UserCommandResult
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.drive.config import (
     DriveRuntimeConfig,
@@ -95,7 +94,7 @@ class _RecordingCommand:
                 "is_operator": context.extra.get("is_operator"),
             }
         )
-        return SimpleNamespace(output=f"probe on {creature_id}", error=None)
+        return UserCommandResult(output=f"probe on {creature_id}")
 
 
 class _TabTUI:
