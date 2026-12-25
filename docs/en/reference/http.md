@@ -1584,6 +1584,11 @@ The connection opens once you are attached: read the history then, and nothing i
 missing between the two. When a machine does not answer for three seconds, the connection
 opens without that, and the frame `{"type": "attached"}` comes later: read the history again.
 
+With `?groups=1` the frames that are ready together come as one message,
+`{"type": "frames", "frames": [...]}`, in their order; a single one comes as itself.
+Without it every frame is a message of its own. Ask for it where several creatures write
+at once: each message costs a client time.
+
 From the server:
 
 - First the messages the channels already had (`history: true`), then an `activity`
@@ -1597,7 +1602,8 @@ From the server:
   `read_bytes` (above it only the place of a file is told).
 - `user_input`: a message, also of another client. `input_queued`: it waits
   for the running turn. `input_waits`: it waits for a machine that is away.
-- `processing_start`, `text` (a piece of the answer), `processing_end`, `idle`.
+- `processing_start`, `text` (a piece of the answer: the first words at once, then what
+  the model wrote in about 50 ms), `processing_end`, `idle`.
 - `activity`: tool calls, results, tokens and more; see [Event types](#event-types).
 - `tool_args_progress`: a tool call the model still writes: `index`, `name`, `chars`.
   For `canvas` it has a `draft`: `kind`, `title`, `pearl` (the one it changes) and

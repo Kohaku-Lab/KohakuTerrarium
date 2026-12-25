@@ -14,9 +14,11 @@ from typing import Any
 from fastapi import WebSocket
 
 from kohakuterrarium.studio.attach.bridge import (
+    FRAMES_PER_GROUP,
     NODE_LOST,
     NODE_LOST_CLOSE_CODE,
     next_frame,
+    send_together,
 )
 from kohakuterrarium.studio.attach.held_inputs import ChatPlace
 from kohakuterrarium.studio.attach.inputs import TypedInputs
@@ -78,11 +80,18 @@ class _ChannelCopies:
         return False
 
 
-async def _forward_queue(queue: asyncio.Queue, ws: WebSocket) -> None:
+async def _forward_queue(queue: asyncio.Queue, ws: WebSocket, groups: bool) -> None:
     """Send queued frames until ``None`` arrives, which closes the websocket."""
+    most = FRAMES_PER_GROUP if groups else 1
     try:
-        while (msg := await queue.get()) is not None:
-            await ws.send_json(msg)
+        while (frame := await queue.get()) is not None:
+            frames = [frame]
+            while frame is not None and len(frames) < most and not queue.empty():
+                if (frame := queue.get_nowait()) is not None:
+                    frames.append(frame)
+            await send_together(ws, frames)
+            if frame is None:
+                break
         await ws.close(NODE_LOST_CLOSE_CODE, NODE_LOST)
     except Exception as e:
         logger.warning("cluster mux: forward queue error", error=str(e), exc_info=True)
@@ -149,6 +158,7 @@ async def attach_io_cluster(
     authority: CommandAuthority = CommandAuthority(),
     attached: Attached = nobody_waits,
     parts: SessionParts | None = None,
+    groups: bool = False,
 ) -> None:
     """Serve one client of a cluster until it leaves.
 
@@ -158,8 +168,9 @@ async def attach_io_cluster(
     what is left.
 
     ``attached`` is awaited once every stream is open, and ``parts`` looks at each
-    frame first. Raises :class:`KeyError` when the cluster does not hold the creature
-    or its node cannot be reached.
+    frame first. ``groups``: the client takes several frames in one message. Raises
+    :class:`KeyError` when the cluster does not hold the creature or its node cannot be
+    reached.
     """
     members_fn = getattr(service, "_cluster_members_for", None)
     members: list[tuple[str, str]] = []
@@ -218,7 +229,7 @@ async def attach_io_cluster(
             )
 
     tasks = [asyncio.create_task(pump(member)) for member in opened]
-    tasks.append(asyncio.create_task(_forward_queue(queue, websocket)))
+    tasks.append(asyncio.create_task(_forward_queue(queue, websocket, groups)))
     try:
         while True:
             frame = await next_frame(websocket)

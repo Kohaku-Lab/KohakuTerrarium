@@ -1280,6 +1280,9 @@ Response：`{"status": "removed", "name"}`。
 連線會在你已經接上生物之後才打開：這時再讀取歷史，兩者之間就不會漏掉任何東西。如果某台機器三秒沒有回應，連線會先打開，之後才送來
 `{"type": "attached"}`：收到時再讀一次歷史。
 
+加上 `?groups=1` 時，同時準備好的訊框會合成一則訊息 `{"type": "frames", "frames": [...]}`，順序不變；只有一個訊框時就照原樣送來。
+不加的話，每個訊框各是一則訊息。有好幾隻生物同時在寫時請加上：用戶端處理每則訊息都要花時間。
+
 伺服器送出：
 
 - 首先是頻道裡已有的訊息（`history: true`），接著每隻生物各一個 `activity_type: "session_info"` 的 `activity`：模型、上下文
@@ -1287,7 +1290,7 @@ Response：`{"status": "removed", "name"}`。
   `sound`、`video`（收不收得到聲音、影片本身）、`frames`（收不收得到影片擷取的圖片）、`converts`（能不能打開各種錄音與影片；不能時，`formats` 和 `played_bytes` 是 WAV 和 MP3 以外原樣送出的聲音格式與大小上限，`converter_mb` 是為其餘格式要下載多少，沒有可下載的就是 0）、
   `whole_text`、`lines`、`line_chars`（文字在這麼多位元組、行數、每行字元以內給全文）和 `read_bytes`（超過就只告訴它位置）。
 - `user_input`：一則訊息，也包含其他用戶端送的。`input_queued`：它在等執行中的這一輪。`input_waits`：它在等離線的機器。
-- `processing_start`、`text`（回答的一段）、`processing_end`、`idle`。
+- `processing_start`、`text`（回答的一段：最先的幾個字立刻送來，之後是模型在大約 50 毫秒內寫的）、`processing_end`、`idle`。
 - `activity`：工具呼叫、結果、Token 等；見[事件型別](#事件型別)。
 - `tool_args_progress`：模型還在寫的工具呼叫：`index`、`name`、`chars`。`canvas` 另有 `draft`：`kind`、`title`、`pearl`
   （要修改的那一顆）和 `text`，即第 `part` 段，接在前面各段之後；第 0 段表示文字重新開始。`whole: true` 時 `text` 是到目前為止的
