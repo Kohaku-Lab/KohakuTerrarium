@@ -67,6 +67,11 @@ class CompactManager:
     def is_compacting(self) -> bool:
         return self._round is not None and not self._round.task.done()
 
+    @property
+    def current(self) -> CompactRound | None:
+        """The compaction that is under way."""
+        return self._round if self.is_compacting else None
+
     def should_compact(self) -> bool:
         """Whether the next request is large enough for a compaction by itself."""
         if self._controller is None:
