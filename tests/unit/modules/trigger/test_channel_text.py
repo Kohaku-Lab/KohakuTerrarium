@@ -11,6 +11,7 @@ from kohakuterrarium.core.tools.output import render_content_text
 from kohakuterrarium.modules.trigger.channel import ChannelTrigger
 from kohakuterrarium.modules.trigger.channel_text import (
     MESSAGE_PROMPT,
+    not_read_yet,
     said_in_channel,
 )
 
@@ -48,7 +49,7 @@ async def test_only_what_was_said_is_left():
 
 async def test_an_older_heading_and_a_machine_that_may_have_more():
     assert said_in_channel("[Channel 'ops' from human]: Go on") == "Go on"
-    note = "(The channel may have earlier messages; read them with `x`.)"
+    note = f"{not_read_yet('ann')}\n(The channel may have earlier messages; read them with `x`.)"
     text = await _given(ChannelMessage("human", "Hello"), note=note)
     assert said_in_channel(text) == "Hello"
 

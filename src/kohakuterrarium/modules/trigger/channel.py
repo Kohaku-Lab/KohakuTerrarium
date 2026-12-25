@@ -7,6 +7,7 @@ from datetime import datetime
 from typing import Any
 
 from kohakuterrarium.core.channel import (
+    UNREAD,
     AgentChannel,
     ChannelMessage,
     ChannelRegistry,
@@ -296,6 +297,8 @@ class ChannelTrigger(BaseTrigger):
                 "answered": answered,
                 "note": note,
                 **msg.metadata,
+                "sender_id": msg.sender_id,
+                UNREAD: (msg.attention or {}).get(UNREAD) or [],
                 LATER: later,
             },
         )
