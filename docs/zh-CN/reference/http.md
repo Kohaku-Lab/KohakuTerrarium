@@ -113,7 +113,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `POST /api/sessions/active/{session_id}/creatures/{creature_id}/rename` | 重命名生物：`{name}`。 |
 | `POST /api/sessions/active/{session_id}/creatures/{creature_id}/look` | 替生物换形象：`{look}`，KT 内置形象的 id，或 `GET /api/looks` 里的一个。没有这个形象时返回 400，并列出有哪些。 |
 | `POST /api/sessions/active/{session_id}/recipes` | 把一份配方加到运行中的会话：`{config_path}`。 |
-| `GET /api/sessions/restore-state` | 服务器重新启动后恢复了哪些会话，哪些没有成功。`rows` 中带有 `failed`（原因）的没能恢复；属于其他机器的还有 `node_id`、生物的 `names` 和 `again_at`。 |
+| `GET /api/sessions/restore-state` | 服务器重新启动后恢复了哪些会话，哪些没有成功。`rows` 中带有 `failed`（原因；`said` 是页面各语言的说法）的没能恢复，`title` 是会话的名字；属于其他机器的还有 `node_id`、生物的 `names` 和 `again_at`。 |
 | `POST /api/sessions/restore-state/retry`、`POST /api/sessions/restore-state/dismiss` | 再试一次其中一个，或不再列出它：`{path}`。 |
 
 会话的内容是 `{"session_id", "name", "生物", "频道", "created_at", "config_path", "pwd",

@@ -113,6 +113,11 @@ def kt_error_status(exc: KTError) -> int:
     return 500
 
 
+def said_in_all(text: str) -> dict[str, str]:
+    """``text``, a reason in English, in every language of the page; empty without one."""
+    return in_all_languages(text) or open_in_all_languages(text)
+
+
 def _content(detail: Any) -> dict[str, Any]:
     """The body of a refusal: ``detail`` in English, and ``said`` for a config error or a
     session that is open elsewhere.
@@ -120,9 +125,7 @@ def _content(detail: Any) -> dict[str, Any]:
     ``said`` maps each language of the page to the same sentence.
     """
     text = detail.get("message") if isinstance(detail, dict) else detail
-    said = {}
-    if isinstance(text, str):
-        said = in_all_languages(text) or open_in_all_languages(text)
+    said = said_in_all(text) if isinstance(text, str) else {}
     return {"detail": detail} | ({"said": said} if said else {})
 
 
