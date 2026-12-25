@@ -379,6 +379,7 @@ async def _cut_at_bad_times(road: Road, session_id: str) -> None:
         road.cut()
         await close()
 
+    close = session.drop
     session.on_connect = reads
     session.on_link = lambda level, text: said.append(text)
     await session.open()
@@ -392,7 +393,7 @@ async def _cut_at_bad_times(road: Road, session_id: str) -> None:
         road.mend()
         await _hears(said, "reconnected", since=before)
         await wait_until(lambda: False in read, what="the conversation")
-        close, session.drop = session.drop, closes
+        session.drop = closes
         before = len(said)
         session.read_again()
         await _hears(said, "connection lost", since=before)

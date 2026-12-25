@@ -81,3 +81,18 @@ async def test_the_fake_clock_stops_at_every_time_somebody_waits_for():
     await clock.advance(5, settled)
     assert seen == [110, 120, 130]
     await task
+
+
+async def test_a_wait_given_up_does_not_hold_the_fake_clock():
+    """Fault: it went round for ever, and nothing else ran, when nobody had to settle."""
+    clock, asked = FakeClock(0), []
+
+    async def settled():
+        asked.append(clock.now())
+        assert len(asked) < 10, "the clock stands still"
+
+    waiting = asyncio.create_task(clock.wait(5, asyncio.Event()))
+    await asyncio.sleep(0)
+    waiting.cancel()
+    await clock.advance(20, settled)
+    assert clock.now() == 20

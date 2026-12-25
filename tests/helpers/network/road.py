@@ -29,6 +29,8 @@ class Road:
         """Nothing gets through; with ``answers_only`` the server still hears everything,
         with ``words_only`` the terminal does."""
         self._there, self._back = answers_only, words_only
+        if not answers_only and not words_only:
+            self._lost |= self._open
 
     def mend(self) -> None:
         self._there = self._back = True
