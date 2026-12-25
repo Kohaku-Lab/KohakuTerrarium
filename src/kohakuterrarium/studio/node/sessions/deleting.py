@@ -38,6 +38,7 @@ async def delete_saved(
     for session_id in session_ids:
         if (store := engine._session_stores.get(session_id)) is not None:
             files.add(Path(store.path))
+        await engine.arrivals.end_in(session_id, "deleted")
         if has_session(engine, session_id):
             await stop_session(service, session_id=session_id, end_conversation=True)
     async with AsyncExitStack() as unread:

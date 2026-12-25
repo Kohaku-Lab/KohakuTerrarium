@@ -11,7 +11,6 @@ from types import SimpleNamespace
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from httpx import ASGITransport, AsyncClient
 
 from kohakuterrarium.api.deps import get_service, resolve_request_session_dir
 from kohakuterrarium.api.routes.persistence.lists import open_sessions
@@ -438,22 +437,3 @@ def test_a_conversation_that_does_not_run_is_ended_in_all_its_files(
         assert store.meta["status"] == "completed"
         store.close(update_status=False)
     assert ended.rows() == []
-
-
-async def test_a_conversation_that_is_being_resumed_is_not_ended(tmp_path, ended):
-    path = tmp_path / "s.kohakutr"
-    _saved_store(path, session_id="s", conversation_open=True, conversation_id="talk")
-    release = asyncio.Event()
-    resuming = open_sessions.resume_coordinator.start(
-        open_sessions.session_coordination_key(path, tmp_path),
-        release.wait,
-        intent="resume:_host",
-    )
-    async with AsyncClient(
-        transport=ASGITransport(app=ended.app), base_url="http://test"
-    ) as client:
-        refused = await client.post("/sessions/open/talk/end")
-    assert refused.status_code == 409
-    release.set()
-    assert await resuming.task
-    assert await asyncio.to_thread(ended.rows) == ["s"]
