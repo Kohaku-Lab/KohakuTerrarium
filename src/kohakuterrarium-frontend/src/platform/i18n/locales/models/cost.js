@@ -10,7 +10,7 @@ export default {
     "lab.cost.unread": ({ n }) =>
       n === 1
         ? "1 session could not be read and is not included."
-        : `${n}{n} sessions could not be read and are not included.`,
+        : `${n} sessions could not be read and are not included.`,
     "cost.subscription": "Part of your subscription",
     "cost.unknown": "Price unknown",
     "cost.givePrice": "Give its price",

@@ -170,6 +170,7 @@ subagents:
 ```text
 /btw What does the error we just saw mean?
 /btw --continue JOB_ID Which file should I inspect next?
+/btw --more JOB_ID
 /btw --open JOB_ID
 /btw --stop JOB_ID
 ```
@@ -180,7 +181,8 @@ the parent controller. It can run while the parent is busy. A follow-up continue
 the side transcript, not a fresh snapshot of the parent's latest conversation;
 wait for completion or stop the side run before continuing it. What it costs counts
 for the creature, in a row of its own in `kt usage`, and towards its
-[money limit](cost.md#stop-at-a-limit).
+[money limit](cost.md#stop-at-a-limit). When that limit stops a question, `--more`,
+or the button in its window, allows more and takes the same question up again.
 
 With session persistence enabled, the transcript is saved under the same
 sub-agent run and job ID, with source provenance and an inherited-message count.
@@ -190,7 +192,7 @@ not redaction from the saved context. `/btw --stop` stops the side job, not the
 parent. With `fork_enabled: false`, `/btw` returns a disabled error.
 
 The web side-conversation panel shows the same “KohakUwUing…” indicator as main
-chat while that side run is active, including follow-ups. Display names start
+chat, and the button to stop it, while that side run is active, including follow-ups. Display names start
 with a short label from the side question instead of the internal job ID. For
 persisted Studio sessions, the existing session-summary settings also refine
 side titles in the background using only the side exchanges, never the inherited

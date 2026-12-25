@@ -42,7 +42,7 @@ import { useModelPrices } from "@/platform/cost/modelPrice"
 import { useTokenWords } from "@/platform/cost/tokenWords"
 import { useI18n } from "@/platform/i18n/i18n"
 
-/** What the session used and cost: in total, for each conversation, and for the sub-agents together. */
+/** What the session used and cost: in total, for each conversation, and for the sub-agents and the side conversations together. */
 const t = useV2T()
 const { t: say } = useI18n()
 const session = useSessionV2()
@@ -68,10 +68,10 @@ const conversations = computed(() =>
 )
 
 const tokenWords = useTokenWords()
-const { totals, left, subagentsUsed } = useUsage(session)
+const { totals, left, helpers } = useUsage(session)
 const gone = computed(() => left.value.filter((one) => one.total).map((one) => ({ ...one, key: `left:${one.name}`, label: t("widget.usage.left", { name: one.name }), model: "" })))
-const subagents = computed(() => (subagentsUsed.value ? [{ key: "sub-agents", label: t("set.cost.subagents"), model: "", ...chat.subagentUsage }] : []))
-const rows = computed(() => [...conversations.value, ...gone.value, ...subagents.value])
+const beside = computed(() => helpers.value.map((one) => ({ ...one, key: `helpers:${one.key}`, label: t(`set.cost.${one.key}`), model: "" })))
+const rows = computed(() => [...conversations.value, ...gone.value, ...beside.value])
 
 const priceOf = useModelPrices(() => conversations.value.map((row) => row.model))
 

@@ -50,7 +50,7 @@ def reached(
     limit, used = dollars(axis.hard), dollars(axis.used)
     more = dollars(next_step(axis.used, axis.hard, step))
     parts: dict[str, Any] = {"code": REACHED, "limit": limit, "used": used}
-    said = "sub-agents included"
+    said = "sub-agents and /btw included"
     if team > 0:
         own, below = dollars(axis.used - team), dollars(team)
         parts |= {"code": REACHED_BY_TEAM, "own": own, "team": below, "who": who}

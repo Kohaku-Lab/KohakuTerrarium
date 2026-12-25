@@ -19,11 +19,25 @@ _CUT_OFF = "KT ended while this sub-agent was at work."
 _PREVIEW_CHARS = 500
 
 
+def way_on(meta: dict[str, Any]) -> str:
+    """What the user can do with a side conversation now.
+
+    ``stop`` while it works, ``more`` when it can go on beyond the money limit that
+    ended it, else ``ask`` it something further.
+    """
+    if meta.get("status") == RUNNING:
+        return "stop"
+    return "more" if (meta.get("stop_parts") or {}).get("more") else "ask"
+
+
 def as_read(meta: dict[str, Any]) -> dict[str, Any]:
     """The saved ``meta`` of a run that nobody runs now: one still open was cut off."""
-    if meta.get("status") != RUNNING:
-        return meta
-    return {**meta, "status": "cancelled", "success": False, "error": _CUT_OFF}
+    if meta.get("status") == RUNNING:
+        cut = {"status": "cancelled", "success": False, "error": _CUT_OFF}
+        meta = {**meta, **cut}
+    if meta.get("audience") == "user":
+        meta = {**meta, "way_on": way_on(meta)}
+    return meta
 
 
 def _status(result: SubAgentResult | None) -> str:
@@ -53,6 +67,8 @@ class RunRecord:
         self._place = place
         self._saved_in: tuple[Any, str] | None = None
         self._saved_at = 0.0
+        self._started_at = time.time()
+        self._ended_at: float | None = None
         self.run = run
 
     def save(self, result: SubAgentResult | None = None) -> None:
@@ -94,6 +110,8 @@ class RunRecord:
     def meta(self, result: SubAgentResult | None = None) -> dict[str, Any]:
         """What is known of the run; ``result`` once it is over."""
         child, so_far = self._child, result or self._child.build_result()
+        if result is not None and self._ended_at is None:
+            self._ended_at = time.time()
         source = child.snapshot.provenance if child.snapshot else None
         meta = {
             "job_id": self._job_id,
@@ -106,6 +124,8 @@ class RunRecord:
             **so_far.facts(),
             **child.runs_on(),
             "status": _status(result),
+            "started_at": self._started_at,
+            "ended_at": self._ended_at if result else None,
             "success": result.success if result else None,
             "error": result.error if result else None,
             "interrupted": so_far.interrupted,
@@ -123,6 +143,7 @@ class RunRecord:
             "title_source": saved.get("title_source", "heuristic"),
             "title_at_turn": saved.get("title_at_turn", 0),
             "side_turn": side.turn,
+            "way_on": way_on(meta),
         }
 
     def _saved_meta(self) -> dict[str, Any]:
@@ -132,4 +153,4 @@ class RunRecord:
         return store.load_subagent_meta(parent, self._child.config.name, self.run) or {}
 
 
-__all__ = ["RUNNING", "RunRecord", "as_read"]
+__all__ = ["RUNNING", "RunRecord", "as_read", "way_on"]

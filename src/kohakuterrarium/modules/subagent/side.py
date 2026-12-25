@@ -36,7 +36,7 @@ class Side:
 
     ``run`` is its number in the session and ``inherited`` how many messages of it
     are the creature's, both None for a new one; ``spent`` is what the runs before
-    this one took.
+    this one took. One that ``goes_on`` takes up the question that is still open.
     """
 
     title: str
@@ -44,6 +44,7 @@ class Side:
     run: int | None = None
     inherited: int | None = None
     spent: dict[str, Any] = field(default_factory=dict)
+    goes_on: bool = False
 
     def total(self, facts: dict[str, Any]) -> dict[str, Any]:
         """``facts`` of this run with what the whole conversation took."""
@@ -54,7 +55,7 @@ class Side:
         return whole
 
 
-def _next_side(meta: dict[str, Any], task: str) -> Side:
+def _next_side(meta: dict[str, Any], task: str, goes_on: bool) -> Side:
     """The run after the one that ``meta`` describes."""
     return Side(
         title=meta.get("title") or side_title(task),
@@ -62,6 +63,7 @@ def _next_side(meta: dict[str, Any], task: str) -> Side:
         run=meta["run"],
         inherited=meta.get("inherited_message_count", 0),
         spent=meta,
+        goes_on=goes_on,
     )
 
 
@@ -112,11 +114,22 @@ class SideConversationMixin:
         self._notify_side(
             "btw_started",
             "Side conversation started",
-            {"job_id": job_id, "audience": "user"},
+            self.side_conversation(job_id)[1],
         )
         return job_id
 
-    async def continue_side(self, job_id: str, task: str) -> str:
+    async def side_goes_on(self, job_id: str) -> bool:
+        """Go on beyond the money limit that ended a side conversation, which raises it
+        where nobody did yet; False when none ended it."""
+        _, meta = self.side_conversation(job_id)
+        if meta["way_on"] != "more":
+            return False
+        self._host_agent.allow_more()
+        await self.continue_side(job_id)
+        return True
+
+    async def continue_side(self, job_id: str, task: str | None = None) -> str:
+        """Ask a side conversation ``task``, or without one what is still open in it."""
         self._check_side_enabled()
         if job_id in self._continuing or self.is_running(job_id):
             raise ConflictError(
@@ -128,12 +141,14 @@ class SideConversationMixin:
             snapshot = capture_context(
                 conversation, provenance=meta.get("source") or {}
             )
+            goes_on = task is None
+            task = meta.get("task", "") if goes_on else task
             return await self.spawn(
                 _FORK,
                 task,
                 job_id=job_id,
                 snapshot=snapshot,
-                side=_next_side(meta, task),
+                side=_next_side(meta, task, goes_on),
             )
         finally:
             self._continuing.discard(job_id)

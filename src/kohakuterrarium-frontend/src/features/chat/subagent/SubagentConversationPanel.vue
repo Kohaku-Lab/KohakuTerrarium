@@ -28,7 +28,7 @@
       <div v-if="isSideThread && meta.source" data-test="side-provenance" class="kt-text-caption text-warm-500">{{ t("chat.side.captured", { turn: meta.source.turn_index ?? "—", branch: meta.source.branch_id ?? "—" }) }}</div>
       <div v-if="isSideThread" class="shrink-0 flex items-center gap-2 kt-text-caption text-warm-500">
         <button v-if="inheritedCount > 0" data-test="side-context" class="text-iolite dark:text-iolite-light hover:underline" :aria-expanded="showInherited" @click="showInherited = !showInherited">{{ showInherited ? t("chat.side.hideInherited") : t("chat.side.showInherited") }} ({{ inheritedCount }})</button>
-        <button v-if="live" data-test="side-stop" class="ml-auto rounded px-3 py-2 text-coral bg-coral/10 disabled:opacity-50" :disabled="sending" @click="stopSideThread">{{ t("chat.side.stop") }}</button>
+        <button v-if="sideWorks" data-test="side-stop" class="ml-auto rounded px-3 py-2 text-coral bg-coral/10 disabled:opacity-50" :disabled="sending" @click="stopSideThread">{{ t("chat.side.stop") }}</button>
       </div>
       <div v-if="actionError" role="alert" class="kt-text-caption text-coral">{{ actionError }}</div>
       <div data-test="subagent-messages" :class="['flex flex-col gap-2 min-w-0', fill ? 'flex-1 min-h-0 overflow-y-auto' : 'max-h-72 overflow-y-auto']">
@@ -54,6 +54,9 @@
         </div>
         <div v-if="!blocks.length" class="kt-text-caption text-warm-400 italic">{{ t("chat.subagent.empty") }}</div>
         <div v-if="sideFailure" role="alert" data-test="side-failure" class="kt-text-caption text-coral whitespace-pre-line">{{ sideFailure }}</div>
+        <div v-if="mayGoOn" class="flex justify-end">
+          <KButton size="sm" variant="primary" data-test="side-more" :disabled="sending" @click="goOn">{{ t("chat.stopped.goOn", { more: meta.stop_parts.more }) }}</KButton>
+        </div>
       </div>
       <div v-if="canReceive" class="flex items-end gap-2 pt-1 border-t border-taaffeite/15 dark:border-taaffeite/20">
         <textarea v-model="sendText" rows="1" :placeholder="isSideThread ? t('chat.side.placeholder') : t('chat.subagent.placeholder')" class="flex-1 min-w-0 resize-none rounded border border-warm-200 dark:border-warm-700 bg-warm-50 dark:bg-warm-950 px-2 py-1 kt-text-body text-warm-800 dark:text-warm-200 placeholder:text-warm-500 focus:outline-none focus:border-taaffeite" @keydown.enter.exact.prevent="submitSend" />
@@ -78,6 +81,7 @@ import { extractReasoning, mergeReasoningSegments } from "@/features/chat/messag
 import { dateText } from "@/platform/time/dateText"
 import { useI18n } from "@/platform/i18n/i18n"
 
+import KButton from "@/design/ActionButton.vue"
 import MarkdownRenderer from "@/features/markdown/MarkdownRenderer.vue"
 import { pageOrigin } from "@/platform/hosts/pageOrigin"
 import AssistantText from "@/features/chat/message/row/AssistantText.vue"
@@ -120,7 +124,10 @@ const showInherited = ref(false)
 const actionError = ref("")
 const isSideThread = computed(() => props.sideConversation || meta.value.audience === "user")
 const followupPhase = ref("")
-const sideProcessing = computed(() => isSideThread.value && props.live && !error.value && (!!followupPhase.value || (meta.value.status || props.status) === "running"))
+const sideWorks = computed(() => isSideThread.value && props.live && (!!followupPhase.value || (meta.value.status || props.status) === "running"))
+const sideProcessing = computed(() => sideWorks.value && !error.value)
+/** Whether the money limit ended the last question, which can go on beyond it. */
+const mayGoOn = computed(() => isSideThread.value && props.live && !followupPhase.value && meta.value.way_on === "more")
 /** Why the last question of a side conversation got no answer, unless the user stopped it. */
 const sideFailure = computed(() => {
   const { status, error: content, stop_parts: stopParts } = meta.value
@@ -488,10 +495,8 @@ async function runSideCommand(args) {
   if (result?.error) throw new Error(result.error)
 }
 
-async function submitSend() {
-  const typed = sendText.value
-  const content = typed.trim()
-  if (!content || sending.value || !props.live || !canReceive.value) return
+/** Has the creature or the side conversation work on with `ask()`, and shows what became of it. */
+async function followUp(ask, taken = () => {}) {
   const generation = requestGeneration
   sending.value = true
   actionError.value = ""
@@ -500,10 +505,9 @@ async function submitSend() {
     followupPhase.value = "sending"
   }
   try {
-    if (isSideThread.value) await runSideCommand(`--continue ${props.jobId} ${content}`)
-    else await terrariumAPI.sendSubagentMessage(props.sessionId, props.parent, props.name, content, props.jobId)
+    await ask()
     if (disposed || generation !== requestGeneration) return
-    if (sendText.value.startsWith(typed)) sendText.value = sendText.value.slice(typed.length).trimStart()
+    taken()
     if (isSideThread.value) followupPhase.value = "refreshing"
     await loadConversation()
   } catch (err) {
@@ -515,6 +519,18 @@ async function submitSend() {
     if (!disposed && generation === requestGeneration) sending.value = false
   }
 }
+
+async function submitSend() {
+  const typed = sendText.value
+  const content = typed.trim()
+  if (!content || sending.value || !props.live || !canReceive.value) return
+  const ask = isSideThread.value ? () => runSideCommand(`--continue ${props.jobId} ${content}`) : () => terrariumAPI.sendSubagentMessage(props.sessionId, props.parent, props.name, content, props.jobId)
+  await followUp(ask, () => {
+    if (sendText.value.startsWith(typed)) sendText.value = sendText.value.slice(typed.length).trimStart()
+  })
+}
+
+const goOn = () => sending.value || followUp(() => runSideCommand(`--more ${props.jobId}`))
 
 async function stopSideThread() {
   if (sending.value || !props.live || !props.jobId) return

@@ -10,7 +10,7 @@ import { useStudioCreatureStore, withNamedEntries } from "@/features/studio/stor
 
 const copy = (value) => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)))
 
-/** The last generation of the keeper as `{ ids, config, prompts }`, `ids` being what it changed; null without one. */
+/** The last generation of the keeper as `{ ids, config, prompts, files }`, `ids` being what it changed; null without one. */
 async function lastOf(at) {
   const { generations } = await raiseAPI.generations(at)
   const last = generations.find((one) => one.by === "keeper")
@@ -19,6 +19,7 @@ async function lastOf(at) {
   const made = withNamedEntries(now)
   return {
     ...made,
+    files,
     ids: new Set(changedUnits(withNamedEntries({ ...before, files }), made).keys()),
   }
 }

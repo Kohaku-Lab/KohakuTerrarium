@@ -236,7 +236,7 @@ async def test_a_session_stops_at_its_money_limit_until_the_user_allows_more(
         look = call("explore", "count the files", run_in_background="false")
         bill.answers = {"look around": look}
         ended = await ann.run("look around")
-        assert ended.status == "stopped" and "sub-agents included" in ended.error
+        assert ended.status == "stopped" and "/btw" in ended.error
         assert len(bill.calls) == 3
         assert await paid(ann) == pytest.approx(3 * one, rel=0.1)
         assert (await ann.run("what did you find?")).status == "stopped"
@@ -263,7 +263,7 @@ async def test_a_session_stops_at_its_money_limit_until_the_user_allows_more(
         said = [str(row) for row in ann.controller.conversation.to_messages()]
         for words in ("what did you find?", "and now?"):
             assert any(words in row for row in said)
-        # Where the limit stops only such a question, more is allowed for the next one,
+        # Where the limit stops only such a question, it goes on once more is allowed,
         # and the creature, which has nothing left to do, is not woken.
         told = {}
         for _ in range(3):
@@ -271,12 +271,20 @@ async def test_a_session_stops_at_its_money_limit_until_the_user_allows_more(
             _, told = ann.subagent_manager.side_conversation(side)
             if told.get("stop_parts"):
                 break
-        assert told["stop_parts"]["more"]
+        assert told["stop_parts"]["more"] and told["way_on"] == "more"
         before = len(bill.calls)
-        assert ann.allow_more()
-        side = await _ask_beside(ann, "And now?")
+        for command in (f"--more {side}", f"--more {side}"):
+            went = await BtwCommand().execute(command, UserCommandContext(agent=ann))
+            await ann.subagent_manager.wait_for(side)
+        assert went.error
         await wait_until(lambda: not ann.is_processing, timeout=20)
         assert len(bill.calls) == before + 1
+        said, meta = ann.subagent_manager.side_conversation(side)
+        asked = [m for m in said.get_messages() if "how much longer" in str(m.content)]
+        assert len(asked) == 1 and said.get_last_message().role == "assistant"
+        assert (meta["status"], meta["way_on"]) == ("done", "ask")
+        assert told["title"] == meta["title"]
+        assert told["ended_at"] <= meta["started_at"] <= meta["ended_at"]
 
 
 async def test_a_price_of_the_users_counts_from_the_limit_to_the_report(

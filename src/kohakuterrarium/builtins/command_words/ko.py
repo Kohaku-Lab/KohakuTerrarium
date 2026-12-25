@@ -31,7 +31,7 @@ WORDS = {
     "List or switch the live branch of a turn (regen / edit alternatives)": (
         "턴의 현재 분기를 나열하거나 전환(regen / edit로 생긴 다른 답변)"
     ),
-    "Ask a context-aware side question; --continue/--open/--stop JOB_ID": (
+    "Ask a context-aware side question; --continue/--more/--open/--stop JOB_ID": (
         "현재 컨텍스트로 곁가지 질문하기, --continue/--open/--stop JOB_ID"
     ),
     "List channels the focused creature participates in": "포커스된 크리처가 참여하는 채널 나열",
@@ -138,8 +138,8 @@ WORDS = {
         "분기에 없음: {names}. 이유는 분기 안에 적혀 있습니다."
     ),
     # /btw, /channels, /jobs
-    "Use --continue, --open, or --stop with a side conversation job ID": (
-        "--continue, --open, --stop 뒤에는 곁가지 대화의 작업 ID를 붙이세요"
+    "Use --continue, --more, --open, or --stop with a side conversation job ID": (
+        "--continue, --more, --open, --stop 뒤에는 곁가지 대화의 작업 ID를 붙이세요"
     ),
     "Side conversation stopped": "곁가지 대화를 중지했습니다",
     "Side conversation is not running": "곁가지 대화가 실행 중이 아닙니다",

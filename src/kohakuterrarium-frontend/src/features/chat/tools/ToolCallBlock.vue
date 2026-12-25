@@ -375,7 +375,7 @@ const statusIcon = computed(() => {
 
 @supports (max-width: 65cqw) {
   .tool-inline-image {
-    max-width: 65cqw;
+    max-width: min(100%, 65cqw);
     max-height: 50cqh;
   }
 }

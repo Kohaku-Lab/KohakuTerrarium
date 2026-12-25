@@ -33,7 +33,7 @@ WORDS = {
     "List or switch the live branch of a turn (regen / edit alternatives)": (
         "Zweige einer Runde anzeigen oder wechseln (Alternativen aus regen / edit)"
     ),
-    "Ask a context-aware side question; --continue/--open/--stop JOB_ID": (
+    "Ask a context-aware side question; --continue/--more/--open/--stop JOB_ID": (
         "Nebenfrage zum aktuellen Kontext stellen; --continue/--open/--stop JOB_ID"
     ),
     "List channels the focused creature participates in": (
@@ -162,8 +162,8 @@ WORDS = {
         "Nicht in der Abzweigung: {names}. Warum, steht in ihr."
     ),
     # /btw, /channels, /jobs
-    "Use --continue, --open, or --stop with a side conversation job ID": (
-        "Nach --continue, --open oder --stop gehört die Aufgaben-ID eines Nebengesprächs"
+    "Use --continue, --more, --open, or --stop with a side conversation job ID": (
+        "Nach --continue, --more, --open oder --stop gehört die Aufgaben-ID eines Nebengesprächs"
     ),
     "Side conversation stopped": "Nebengespräch angehalten",
     "Side conversation is not running": "Das Nebengespräch läuft nicht",

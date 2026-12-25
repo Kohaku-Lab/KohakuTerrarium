@@ -22,13 +22,13 @@ from kohakuterrarium.llm.presets.groups import (
     OPENAI_EFFORTS,
     PLAIN_EFFORTS,
     REASONING_GROUPS,
-    REASONING_ORDER,
     ROUTER_EFFORTS,
 )
 from kohakuterrarium.llm.presets.store import load_presets
 from kohakuterrarium.llm.profiles.backend_registry import exclusive_to
 from kohakuterrarium.llm.profiles.backends import load_backends
 from kohakuterrarium.llm.profiles.context import fold_preset_fields
+from kohakuterrarium.llm.profiles.efforts import level_rank
 from kohakuterrarium.llm.profiles.types import TAKES, LLMBackend, LLMPreset
 from kohakuterrarium.llm.profiles.validation import check_preset
 from kohakuterrarium.llm.profiles.variations import (
@@ -233,13 +233,8 @@ def _append_reported_levels(fields: dict[str, Any], levels: tuple[str, ...]) -> 
         if additions:
             merged = {**options, **additions}
             fields["variation_groups"][group_name] = {
-                name: merged[name] for name in sorted(merged, key=_level_rank)
+                name: merged[name] for name in sorted(merged, key=level_rank)
             }
-
-
-def _level_rank(level: str) -> int:
-    known = level in REASONING_ORDER
-    return REASONING_ORDER.index(level) if known else len(REASONING_ORDER)
 
 
 def _level_shaped(options: dict[str, dict[str, Any]]) -> bool:

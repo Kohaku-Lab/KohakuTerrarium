@@ -175,7 +175,7 @@ export default {
     "chat.fileNote.limitAbove":
       "The money limit of ${limit} that {name} and the creatures below it share is reached. This creature goes on once you allow {name} more.",
     "chat.stopped.cost_reached":
-      "The money limit of ${limit} is reached: ${used} used, sub-agents included",
+      "The money limit of ${limit} is reached: ${used} used, sub-agents and /btw included",
     "chat.stopped.goOn": "Go on with ${more} more",
     "chat.row.moreAllowed": "You allowed more. The creature goes on.",
     "chat.fileNote.notCountedPrice":
@@ -359,7 +359,7 @@ export default {
       "已達 ${limit} 的金額上限：已用了 ${used}，這個生物自己 ${own}，它生出的 ${team}（{who}）",
     "chat.fileNote.limitAbove":
       "{name} 和它底下的生物共用的 ${limit} 金額上限已到。你讓 {name} 多用一些之後，這個生物就會繼續。",
-    "chat.stopped.cost_reached": "已達 ${limit} 的金額上限：連同子代理已用了 ${used}",
+    "chat.stopped.cost_reached": "已達 ${limit} 的金額上限：連同子代理和 /btw 已用了 ${used}",
     "chat.stopped.goOn": "再加 ${more} 繼續",
     "chat.row.moreAllowed": "你提高了上限，生物會接著做下去。",
     "chat.fileNote.notCountedPrice": "KT 不知道 {model} 的價格，所以它花的錢不算進金額上限。",
@@ -537,7 +537,7 @@ export default {
       "已达 ${limit} 的金额上限：已用了 ${used}，这个生物自己 ${own}，它生出的 ${team}（{who}）",
     "chat.fileNote.limitAbove":
       "{name} 和它下面的生物共用的 ${limit} 金额上限已到。你让 {name} 多用一些之后，这个生物就会继续。",
-    "chat.stopped.cost_reached": "已达 ${limit} 的金额上限：连同子代理已用了 ${used}",
+    "chat.stopped.cost_reached": "已达 ${limit} 的金额上限：连同子代理和 /btw 已用了 ${used}",
     "chat.stopped.goOn": "再加 ${more} 继续",
     "chat.row.moreAllowed": "你提高了上限，生物会接着做下去。",
     "chat.fileNote.notCountedPrice": "KT 不知道 {model} 的价格，所以它花的钱不算进金额上限。",
@@ -726,7 +726,7 @@ export default {
     "chat.fileNote.limitAbove":
       "{name} とその下のクリーチャーが共有する金額の上限 ${limit} に達しました。{name} にもっと使うことを許すと、このクリーチャーは続けます。",
     "chat.stopped.cost_reached":
-      "金額の上限 ${limit} に達しました：サブエージェントを含めて ${used} を使いました",
+      "金額の上限 ${limit} に達しました：サブエージェントと /btw を含めて ${used} を使いました",
     "chat.stopped.goOn": "${more} 増やして続行",
     "chat.row.moreAllowed": "上限を増やしました。クリーチャーは続きから作業します。",
     "chat.fileNote.notCountedPrice":
@@ -918,7 +918,7 @@ export default {
     "chat.fileNote.limitAbove":
       "{name}와(과) 그 아래 크리처가 함께 쓰는 금액 한도 ${limit}에 도달했습니다. {name}에게 더 허용하면 이 크리처도 계속합니다.",
     "chat.stopped.cost_reached":
-      "금액 한도 ${limit}에 도달했습니다: 하위 에이전트를 포함해 ${used}를 사용했습니다",
+      "금액 한도 ${limit}에 도달했습니다: 하위 에이전트와 /btw를 포함해 ${used}를 사용했습니다",
     "chat.stopped.goOn": "${more} 더 쓰고 계속",
     "chat.row.moreAllowed": "한도를 늘렸습니다. 크리처가 이어서 진행합니다.",
     "chat.fileNote.notCountedPrice":
@@ -1118,7 +1118,7 @@ export default {
     "chat.fileNote.limitAbove":
       "Die Geldgrenze von ${limit}, die {name} und die Kreaturen darunter teilen, ist erreicht. Diese Kreatur macht weiter, sobald du {name} mehr erlaubst.",
     "chat.stopped.cost_reached":
-      "Die Geldgrenze von ${limit} ist erreicht: ${used} verbraucht, mit Sub-Agenten",
+      "Die Geldgrenze von ${limit} ist erreicht: ${used} verbraucht, mit Sub-Agenten und /btw",
     "chat.stopped.goOn": "Mit ${more} mehr weiter",
     "chat.row.moreAllowed": "Du hast mehr erlaubt. Die Kreatur macht weiter.",
     "chat.fileNote.notCountedPrice":

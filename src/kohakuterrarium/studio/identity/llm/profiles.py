@@ -14,6 +14,7 @@ from kohakuterrarium.llm.profiles.backends import (
     check_profiles_readable,
     profile_snapshot,
 )
+from kohakuterrarium.llm.profiles.efforts import in_order
 from kohakuterrarium.llm.profiles.resolve import (
     create_preset,
     LLMPreset,
@@ -61,7 +62,7 @@ def list_profiles_payload() -> list[dict[str, Any]]:
             "service_tier": p.service_tier or "",
             "extra_body": p.extra_body or {},
             "variation_groups": (
-                presets[key].variation_groups if key in presets else {}
+                in_order(presets[key].variation_groups) if key in presets else {}
             ),
             "selected_variations": p.selected_variations or {},
             **(

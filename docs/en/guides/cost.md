@@ -46,7 +46,7 @@ tiers. An endpoint that reports the dollars itself, such as OpenRouter, is belie
 or an outside agent that manages this KT, tells you the same when you ask. What [raising creatures](raising-creatures.md)
 in Studio used is one line, **Studio**.
 
-Sub-agents, side conversations (`/btw`), session summaries and web searches by a model are counted: in the totals, and in a row of their own. So are creatures that left the session: **Status** lists them under the creatures, folded, with what each used; one click opens its conversation.
+Sub-agents, side conversations (`/btw`), session summaries and web searches by a model are counted: in the totals, and in a row of their own, with `/btw` in one apart from the sub-agents. So are creatures that left the session: **Status** lists them under the creatures, folded, with what each used; one click opens its conversation.
 Pictures and videos are counted as such, by number, model and size: at the price per picture or per second of the
 maker's list, or by the tokens the service reports for a picture. One without a price is named as not priced. The
 embeddings of the history search are counted by their tokens when a service makes them; a model on this computer costs
@@ -126,7 +126,8 @@ opened again. At the second number the turns of all of them end, and the creatur
 spent, by itself and by the others, with the names of those who spent the most. **Go on with $5.00 more** below that
 line allows as much again, and everybody takes up where they were; `alt+m` does it in ktui, `/more` in the other
 terminals and in chat apps. In the chat of a spawned creature a line says whose limit it waits for. A `/btw` that the
-limit stops says the same; after more is allowed, ask it again. In a chat app the creature names
+limit stops says the same in its own window; the button there, or `/btw --more JOB_ID`, allows more and takes up the
+question that is still open. In a chat app the creature names
 the limit where you wrote to it, and its answer comes there after `/more`. What a removed creature cost still counts.
 
 Tokens of a model without a known price, and those a subscription pays for, are not counted. KT says so at the start of

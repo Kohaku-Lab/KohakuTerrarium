@@ -89,6 +89,22 @@ it("waits behind a dialog, and goes on when that is answered", async () => {
   row.remove()
 })
 
+it("leaves out how to make what is there already", async () => {
+  put('<button data-control="session.add-channel">+</button>')
+  put('<button data-control="channel.open:team">#team</button>')
+  const steps = [
+    { control: "session.add-channel", text: "Make one", makes: "channel.open:" },
+    { control: "session.create", text: "Name it", makes: "channel.open:" },
+    { control: "channel.open:", text: "It stands here" },
+  ]
+  expect(point(steps)).toBe(true)
+  await nextTick()
+  await show()
+  await show()
+  await show()
+  expect(find("point-note").textContent).toContain("It stands here")
+})
+
 it("leads through a setup that waits for the server, where the user already is", async () => {
   put('<button data-control="setup.way:address">Address</button>', false)
   put(

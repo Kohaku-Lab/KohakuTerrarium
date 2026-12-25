@@ -23,7 +23,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
 import { LINK, PRIMARY } from "@/features/accounts/hosts/fields/styles"
-import { DIALOG, FIELD, end, guide, isOf, isPassed, isWriting, next, openDialogs, progress, skipTo, skipToView, step, wayTo } from "@/features/pointing/pointing"
+import { DIALOG, FIELD, end, guide, isMade, isOf, isPassed, isWriting, next, openDialogs, progress, skipTo, skipToView, step, wayTo } from "@/features/pointing/pointing"
 import { aboveBars, around } from "@/features/pointing/where"
 import { useTabsStore } from "@/state/tabs/tabs"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -79,7 +79,7 @@ function follow() {
   if (!step.value) return
   frame = requestAnimationFrame(follow)
   if (!used?.getBoundingClientRect().width) used = null
-  if (!found && isPassed(step.value, used)) return next()
+  if (isMade(step.value) || (!found && isPassed(step.value, used))) return next()
   const way = wayTo(step.value.control)
   // What was just opened needs a moment to show what is in it.
   const control = way?.first && performance.now() - (since || performance.now()) < OPENS_MS ? null : way?.element

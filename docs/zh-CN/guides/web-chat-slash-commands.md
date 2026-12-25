@@ -17,7 +17,7 @@ tags:
 
 输入的命令通过命令 API 运行，权限与当前登录的用户相同，结果或错误显示在聊天中你输入的那一行下面，模型看不到这两者。`/clear` 等需要确认的命令会先跳出确认框。`/exit` 与 `/settings` 属于终端；在 Web Chat 中它们会说明该怎么做，会话继续运行。
 
-`/btw QUESTION` 也走命令路径：它打开一个知道当前上下文的旁支对话，而不是发送一轮主对话。问题与回答都不会成为主对话的 LLM 输入。用 `/btw --open JOB_ID`、`/btw --continue JOB_ID QUESTION`、`/btw --stop JOB_ID` 重新打开、接续或停止它。旁支对话不会显示继承来的主对话前文。设置 `fork_enabled: false` 时 `/btw` 停用。见[子代理](sub-agents.md#fork-与-btw)。
+`/btw QUESTION` 也走命令路径：它打开一个知道当前上下文的旁支对话，而不是发送一轮主对话。问题与回答都不会成为主对话的 LLM 输入。用 `/btw --open JOB_ID`、`/btw --continue JOB_ID QUESTION`、`/btw --stop JOB_ID` 重新打开、接续或停止它；被费用上限停下时，`/btw --more JOB_ID` 会放宽上限并接着回答。旁支对话不会显示继承来的主对话前文。设置 `fork_enabled: false` 时 `/btw` 停用。见[子代理](sub-agents.md#fork-与-btw)。
 
 选取技能会插入 `/<skill>`。发送后会以该技能的说明与你给的参数开始一轮对话；聊天中显示你输入的那一行，说明收合在下面。已停用的技能会被拒绝并给出提示。以 `/` 开头但不是命令或技能的文字（例如路径）会原样送给模型。复制会话的 `/fork` 与 `/btw` 是两回事。
 
