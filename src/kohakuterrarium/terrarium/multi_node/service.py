@@ -56,6 +56,7 @@ from kohakuterrarium.terrarium.multi_node.channels import (
     channel_history as _cluster_channel_history,
     cluster_members_for as _cluster_members_for_fn,
     list_channels as _cluster_list_channels,
+    part_with_channel,
 )
 from kohakuterrarium.terrarium.multi_node.cluster import fold_clusters, leading_name
 from kohakuterrarium.terrarium.multi_node.own.directory import OwnDirectory
@@ -635,6 +636,7 @@ class MultiNodeTerrariumService(
         reply_to: str | None = None,
     ) -> SentToChannel:
         """Send to a channel; for a worker that is silent or away the message waits."""
+        graph_id = await part_with_channel(self, graph_id, name)
         node_id = self._record.holder(graph_id)
         if node_id is None:
             node_id = await holder_of_graph(self, graph_id)
