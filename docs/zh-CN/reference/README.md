@@ -25,7 +25,7 @@ tags:
 - [内置插件](builtin-plugins.md)：sandbox、budget、repeat_guard、permgate、compact.auto 的 hook、选项和行为。
 - [插件 hook](plugin-hooks.md)：生命周期、LLM、工具、子代理、回调和提示词的每个 hook，带函数签名和触发时机。
 - [3.0 的模块位置](module-layout-3.0.md)：3.0 里模块挪到了哪里，哪些没变，哪些行为不一样了。
-- [2.2 的模块位置](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/docs/en/reference/module-layout-2.2.md)（英文）：模块挪到了哪里，插件、工具和包里的 import 要怎么改。
+- [2.2 的模块位置](module-layout-2.2.md)：模块挪到了哪里，插件、工具和包里的 import 要怎么改。
 - [v1.3.0 发布说明](release-notes-1.3.0.md)：最终的变更清单、兼容性说明、打包流程和验证结果摘要。
 
 ## 这里放什么
