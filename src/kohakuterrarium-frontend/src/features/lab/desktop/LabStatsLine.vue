@@ -11,8 +11,8 @@
 <script setup>
 import { computed, onMounted, ref, watch } from "vue"
 
-import { useSessionDeleteStore } from "@/features/shell/store/sessionDelete"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useSessionDeleteStore } from "@/state/sessions/saved/sessionDelete"
+import { useTabsStore } from "@/state/tabs/tabs"
 import { statsAPI } from "@/platform/api/api"
 import { around } from "@/platform/i18n/around"
 import { useI18n } from "@/platform/i18n/i18n"

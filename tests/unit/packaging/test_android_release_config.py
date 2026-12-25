@@ -3,7 +3,7 @@
 import re
 import tomllib
 
-from kohakuterrarium.serving.ending import PHONE_REQUESTS_SECONDS
+from kohakuterrarium.hosting.ending import PHONE_REQUESTS_SECONDS
 from tests.helpers.scripts import ROOT, load_script
 
 PROJECT = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))

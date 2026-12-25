@@ -9,9 +9,9 @@ from fastapi import Depends, Request
 from pydantic import BaseModel
 
 from kohakuterrarium.api._io_executor import run_in_io_executor
+from kohakuterrarium.api.auth.accounts.models import User
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.dependencies import get_auth_config, get_optional_user
-from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.given.inbox import given_to, mark_seen
 from kohakuterrarium.api.given.receiver import others
 from kohakuterrarium.api.routing import Router

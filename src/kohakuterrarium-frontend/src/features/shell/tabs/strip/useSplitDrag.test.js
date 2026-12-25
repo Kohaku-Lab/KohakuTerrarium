@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { createPinia, setActivePinia } from "pinia"
 
 import { useSplitDrag, _registeredStripIds, _resetForTests } from "./useSplitDrag.js"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useTabsStore } from "@/state/tabs/tabs"
 
 const defaultElementFromPoint = document.elementFromPoint
 let frames = []

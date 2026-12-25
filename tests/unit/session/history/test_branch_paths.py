@@ -17,7 +17,7 @@ from kohakuterrarium.session.history.replay import (
     resolve_selected_branches,
 )
 from kohakuterrarium.session.store.events.paths import share_branch_paths
-from tests.helpers.log_rows import row
+from tests.helpers.sessions.log_rows import row
 
 # ── The path of each event ────────────────────────────────────────
 

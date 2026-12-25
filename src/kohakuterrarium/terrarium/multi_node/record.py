@@ -21,14 +21,14 @@ from typing import TYPE_CHECKING, Any, Protocol
 
 from kohakuterrarium.terrarium.graph.topology import note_ended
 from kohakuterrarium.terrarium.multi_node.cluster import groups_of
-from kohakuterrarium.terrarium.multi_node.deleted_channels import DeletedChannels
-from kohakuterrarium.terrarium.multi_node.heirs import Heirs
+from kohakuterrarium.terrarium.multi_node.away.deleted_channels import DeletedChannels
+from kohakuterrarium.terrarium.multi_node.away.heirs import Heirs
 from kohakuterrarium.terrarium.multi_node.names import graph_homes
-from kohakuterrarium.terrarium.multi_node.line_limits import WaitingLineLimits
-from kohakuterrarium.terrarium.multi_node.notes import Note, Notes
-from kohakuterrarium.terrarium.multi_node.removed_creatures import RemovedCreatures
+from kohakuterrarium.terrarium.multi_node.away.line_limits import WaitingLineLimits
+from kohakuterrarium.terrarium.multi_node.away.notes import Note, Notes
+from kohakuterrarium.terrarium.multi_node.away.removed_creatures import RemovedCreatures
 from kohakuterrarium.terrarium.multi_node.renamed_channels import RenamedChannels
-from kohakuterrarium.terrarium.multi_node.returns import GraphReturn, Returns
+from kohakuterrarium.terrarium.multi_node.away.returns import GraphReturn, Returns
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:

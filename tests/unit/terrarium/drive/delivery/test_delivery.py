@@ -20,7 +20,7 @@ from kohakuterrarium.terrarium.drive.goal import (
 )
 from kohakuterrarium.terrarium.drive.manager.readiness import settled_by_turn
 from kohakuterrarium.terrarium.drive.manager.manager import DriveManager
-from kohakuterrarium.terrarium.drive.memory import MemoryDriveRepository
+from kohakuterrarium.terrarium.drive.repository.memory import MemoryDriveRepository
 from kohakuterrarium.terrarium.drive.models import DriveStatus
 from kohakuterrarium.terrarium.drive.registration.registration import (
     GenericDriveRegistration,

@@ -2,13 +2,13 @@
 
 from typing import Any
 
-from kohakuterrarium.core.memory.model import SESSION
-from kohakuterrarium.terrarium.creature.memory import (
+from kohakuterrarium.core.memory.as_user import (
     agent_change_memory,
     agent_earlier,
     agent_take_memory_over,
     read_memory,
 )
+from kohakuterrarium.core.memory.model import SESSION
 from kohakuterrarium.terrarium.service.node.registry import node_op
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 

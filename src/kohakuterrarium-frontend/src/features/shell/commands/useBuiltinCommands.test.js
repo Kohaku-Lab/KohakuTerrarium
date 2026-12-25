@@ -5,7 +5,7 @@ import { nextTick } from "vue"
 
 import { useBuiltinCommands } from "./useBuiltinCommands"
 import { useLocaleStore } from "@/platform/i18n/locale"
-import { usePaletteStore } from "@/features/shell/palette/palette"
+import { usePaletteStore } from "@/state/palette/palette"
 import { useShellKind } from "@/platform/device/useShellKind"
 import { loadLocale } from "@/platform/i18n/locales"
 

@@ -11,12 +11,12 @@ import shutil
 from pathlib import Path
 
 
+from kohakuterrarium.session.drives.migration_lock import drive_migration_guard
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence import delete_family
 from kohakuterrarium.studio.persistence import store as store_mod
 from kohakuterrarium.studio.persistence.session_index import get_session_index_default
 from kohakuterrarium.studio.sessions.live import live_sessions
-from kohakuterrarium.utils.drive_migration_lock import drive_migration_guard
 
 
 def _closed_store(tmp_path, name: str = "alice") -> Path:

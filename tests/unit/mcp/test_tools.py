@@ -1,4 +1,4 @@
-"""``mcp/tools.py`` where the journey in ``tests/integration/test_mcp.py`` does not
+"""``mcp/tools.py`` where the journey in ``tests/integration/creature/test_mcp.py`` does not
 reach: long lists and texts, what is handed to the manager, failures by their kind."""
 
 from types import SimpleNamespace

@@ -10,16 +10,16 @@ import secrets
 from fastapi import Depends, HTTPException
 from starlette.requests import HTTPConnection
 
-from kohakuterrarium.api.auth.config import AuthConfig, load_auth_config
-from kohakuterrarium.api.auth.db import connection
-from kohakuterrarium.api.auth.logins import Asking
-from kohakuterrarium.api.auth.models import User
-from kohakuterrarium.api.auth.sessions import (
+from kohakuterrarium.api.auth.accounts.models import User
+from kohakuterrarium.api.auth.accounts.sessions import (
     get_session_user,
     touch_last_seen,
 )
-from kohakuterrarium.api.auth.socket_ticket import ticket_of
-from kohakuterrarium.api.auth.tokens import get_token_user
+from kohakuterrarium.api.auth.accounts.tokens import get_token_user
+from kohakuterrarium.api.auth.config import AuthConfig, load_auth_config
+from kohakuterrarium.api.auth.db import connection
+from kohakuterrarium.api.auth.gates.socket_ticket import ticket_of
+from kohakuterrarium.api.auth.logins import Asking
 
 # Login and dependency code must use the same cookie name.
 SESSION_COOKIE_NAME = "kt_session"

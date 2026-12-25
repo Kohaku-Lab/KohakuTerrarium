@@ -32,7 +32,7 @@ tags:
 
 ## 各处
 
-网页上全部读 `useWaiting()`（`features/shell/waiting/useWaiting.js`）：服务器的列表，加上这个页面正在跟随的聊天里的
+网页上全部读 `useWaiting()`（`features/waiting/useWaiting.js`）：服务器的列表，加上这个页面正在跟随的聊天里的
 问题，后者取代列表里的那几行。在这里回答，马上就算数。
 
 侧栏、浮标、标题和图标数的是**别处**的：让画面上的会话停下来的问题，就在那里问，用户在这个窗口时不算进去。会话在画面上，

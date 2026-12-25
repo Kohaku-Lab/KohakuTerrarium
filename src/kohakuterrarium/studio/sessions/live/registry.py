@@ -34,9 +34,9 @@ from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.file.computer import opening_database, unreadable_for_room
 from kohakuterrarium.utils.file.hold import FileHold
 from kohakuterrarium.utils.file.look import file_key
-from kohakuterrarium.utils.file.room import is_full
 from kohakuterrarium.utils.file.share import on_share
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.platform.disk_room import is_full
 
 logger = get_logger(__name__)
 

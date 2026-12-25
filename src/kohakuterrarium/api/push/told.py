@@ -9,7 +9,7 @@ from typing import Any
 
 from kohakuterrarium.api.push.items import Item
 from kohakuterrarium.api.remote_access.shared_file import SharedFile
-from kohakuterrarium.mcp_server.records import write_json
+from kohakuterrarium.hosting.records import write_json
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.logging import get_logger
 

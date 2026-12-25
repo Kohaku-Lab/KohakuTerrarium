@@ -5,7 +5,7 @@ import { defineComponent, h } from "vue"
 
 import ChatMessage from "@/features/chat/message/ChatMessage.vue"
 import { providePearlHost } from "@/features/canvas/cards/pearlHost"
-import { POINTING_MIME } from "./pointing"
+import { POINTING_MIME } from "@/features/files/reference/pointing"
 
 const part = {
   type: "file",

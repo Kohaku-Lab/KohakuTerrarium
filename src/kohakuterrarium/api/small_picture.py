@@ -5,7 +5,7 @@ from pathlib import Path
 
 from fastapi.responses import Response
 
-from kohakuterrarium.api.content_headers import untrusted_content_headers
+from kohakuterrarium.api.answers.content_headers import untrusted_content_headers
 from kohakuterrarium.utils.deferred import deferred_module
 
 PIL = deferred_module("PIL")

@@ -16,7 +16,7 @@ from kohakuterrarium.laboratory._internal.transport.base import (
     ConnectionRefused,
     Server,
 )
-from kohakuterrarium.utils.clock import awake
+from kohakuterrarium.utils.timing.clock import awake
 
 
 class InProcConnection:

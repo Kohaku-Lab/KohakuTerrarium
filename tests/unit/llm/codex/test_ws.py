@@ -19,7 +19,7 @@ from kohakuterrarium.llm.codex.format import fix_tool_call_pairing, to_responses
 from kohakuterrarium.llm.codex.provider import CodexOAuthProvider
 from kohakuterrarium.llm.responses.ws import ResponsesWSError
 from kohakuterrarium.llm.stream.tool_progress import observe_tool_call_progress
-from tests.helpers.response_socket import (
+from tests.helpers.models.response_socket import (
     MESSAGES,
     Ev,
     called,

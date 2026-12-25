@@ -14,14 +14,14 @@ const api = vi.hoisted(() => ({
     ]),
   },
 }))
-vi.mock("@/features/studio/api/api", () => api)
+vi.mock("@/features/studio/store/api", () => api)
 vi.mock("@/platform/i18n/i18n", () => ({
   useI18n: () => ({
     t: (k, p) => (p ? `${k}:${JSON.stringify(p)}` : k),
     starterText: (_k, _id, _f, fallback) => fallback,
   }),
 }))
-vi.mock("@/features/session/add/ConfigPicker.vue", () => ({
+vi.mock("@/features/newSession/ConfigPicker.vue", () => ({
   default: {
     props: ["modelValue", "kind"],
     emits: ["update:modelValue"],

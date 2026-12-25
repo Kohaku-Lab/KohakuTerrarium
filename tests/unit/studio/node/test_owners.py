@@ -8,6 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from kohakuterrarium.core.host_resources import engine_of
 from kohakuterrarium.modules.plugin.base import BasePlugin, PluginContext
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 from kohakuterrarium.modules.ui_owner import (
@@ -18,9 +19,8 @@ from kohakuterrarium.modules.ui_owner import (
     UICallContext,
 )
 from kohakuterrarium.studio.node.owners import BUS
-from kohakuterrarium.terrarium.creature.host_resources import engine_of
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
-from tests.helpers.node_link import WAYS, node_under_test
+from tests.helpers.machines.node_link import WAYS, node_under_test
 
 
 class Counter(BasePlugin):

@@ -9,7 +9,7 @@ import pytest
 
 from kohakuterrarium.browser.dialogs import DialogManager
 from kohakuterrarium.browser.errors import ActionFailedError, DialogPendingError
-from tests.helpers.browser_driver import ScriptedDialog
+from tests.helpers.browser.driver import ScriptedDialog
 
 
 class Broken(ScriptedDialog):

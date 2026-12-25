@@ -4,7 +4,7 @@ from kohakuterrarium.builtins.plugins.gems.specs import TOOL_NAMES
 from kohakuterrarium.studio.manage import letters
 from kohakuterrarium.terrarium.tools.group import GROUP_TOOL_NAMES
 
-from tests.helpers.gem_life import DAY, HOUR, call
+from tests.helpers.managers.gem_life import DAY, HOUR, call
 
 
 def _offered(creature):

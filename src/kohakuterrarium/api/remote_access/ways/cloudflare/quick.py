@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from kohakuterrarium.api.remote_access.ways.cloudflare.program import CloudflareWay
-from kohakuterrarium.serving.tunnel.cloudflared.quick import QuickReader, quick_command
+from kohakuterrarium.hosting.tunnel.cloudflared.quick import QuickReader, quick_command
 
 
 class CloudflareQuickWay(CloudflareWay):

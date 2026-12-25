@@ -164,7 +164,7 @@ login_file() {
 }
 
 # The file the user's shell reads at its start, and the line that extends PATH there.
-# `kt self-uninstall` removes the line by $MARK (PATH_MARK in cli/shell_path.py).
+# `kt self-uninstall` removes the line by $MARK (PATH_MARK in cli/install/shell_path.py).
 shell_start_file() {
     case "${SHELL:-}" in
         */fish) printf '%s' "${XDG_CONFIG_HOME:-$HOME/.config}/fish/conf.d/kohakuterrarium.fish" ;;

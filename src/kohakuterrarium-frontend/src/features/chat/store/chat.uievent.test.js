@@ -2,8 +2,8 @@ import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { useChatStore } from "./chat.js"
-import { useClusterStore } from "@/features/cluster/store/cluster.js"
-import { useNotificationsStore } from "@/features/attention/store/notifications.js"
+import { useClusterStore } from "@/state/machines/cluster.js"
+import { useNotificationsStore } from "@/state/attention/notifications.js"
 
 let storage
 beforeEach(() => {

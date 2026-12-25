@@ -10,7 +10,7 @@ export const ElementDialog = lazyView(() => import("@/design/dialog/elementDialo
 })
 
 /** The folder picker. A phone has a sheet for it. */
-export const DirectoryPicker = lazyView(
-  () => import("@/design/folders/DirectoryPickerDialog.vue"),
-  { prefetch: () => !useShellKind().compact.value, frame: DialogFrame },
-)
+export const DirectoryPicker = lazyView(() => import("@/design/dialog/DirectoryPickerDialog.vue"), {
+  prefetch: () => !useShellKind().compact.value,
+  frame: DialogFrame,
+})

@@ -1,6 +1,6 @@
 """Replace the saved-session lookup of the resume routes."""
 
-from kohakuterrarium.api import session_folders
+from kohakuterrarium.api.caller import session_folders
 from kohakuterrarium.api.routes.persistence.resume import resume
 
 

@@ -1,4 +1,4 @@
-"""The language this system shows to its user: the rule of ``utils/language.py``."""
+"""The language this system shows to its user: the rule of ``utils/wording/language.py``."""
 
 import ctypes
 import locale

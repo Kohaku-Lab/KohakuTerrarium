@@ -3,11 +3,11 @@ import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { nextTick } from "vue"
 
-import RailItem from "@/features/shell/rail/RailItem.vue"
-import RailContextMenu from "@/features/shell/rail/RailContextMenu.vue"
+import RailItem from "@/features/shell/rail/running/RailItem.vue"
+import RailContextMenu from "@/features/shell/rail/running/RailContextMenu.vue"
 import TabItem from "@/features/shell/tabs/strip/TabItem.vue"
 import TabContextMenu from "@/features/shell/tabs/strip/TabContextMenu.vue"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useTabsStore } from "@/state/tabs/tabs"
 
 const stubs = { ActionButtons: { template: "<div />" } }
 

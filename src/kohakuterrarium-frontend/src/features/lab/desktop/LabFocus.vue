@@ -21,8 +21,8 @@
 </template>
 
 <script setup>
-import CreatureMark from "@/design/CreatureMark.vue"
-import { statusStyle } from "@/features/session/model/creatureStatus"
+import CreatureMark from "@/design/marks/CreatureMark.vue"
+import { statusStyle } from "@/state/sessions/members/creatureStatus"
 import { GraphSurface } from "@/features/graph/lazyGraphSurface"
 import { useI18n } from "@/platform/i18n/i18n"
 

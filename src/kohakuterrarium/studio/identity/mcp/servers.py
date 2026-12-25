@@ -12,7 +12,7 @@ from typing import Any, Callable
 
 import yaml
 
-from kohakuterrarium.core.mcp_registry import (
+from kohakuterrarium.core.config.mcp_servers import (
     load_global_mcp_servers,
     read_global_mcp_servers,
 )

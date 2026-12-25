@@ -4,7 +4,7 @@ import asyncio
 from collections.abc import Callable
 from typing import Any
 
-from kohakuterrarium.session.file_note import (
+from kohakuterrarium.core.conversation.file_note import (
     FILE_NOTE,
     NOT_SAVED,
     SAVED_AGAIN,

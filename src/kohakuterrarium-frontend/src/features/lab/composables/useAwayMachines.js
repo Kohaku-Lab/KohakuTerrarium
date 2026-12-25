@@ -5,9 +5,9 @@
 
 import { computed } from "vue"
 
-import { useClusterStore } from "@/features/cluster/store/cluster"
-import { useSessionNames } from "@/features/shell/store/useSessionNames"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useClusterStore } from "@/state/machines/cluster"
+import { useSessionNames } from "@/state/sessions/names/useSessionNames"
+import { useTabsStore } from "@/state/tabs/tabs"
 
 export function useAwayMachines(recentRows) {
   const cluster = useClusterStore()

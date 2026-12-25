@@ -9,7 +9,10 @@ from kohakuterrarium.api.deps import get_command_authority, get_service
 from kohakuterrarium.api.routes.persistence.saved_parts import parts_or_404
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.schemas import SlashCommand
-from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
+from kohakuterrarium.api.caller.session_folders import (
+    SessionFolders,
+    get_session_folders,
+)
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.multi_node.record import teams_saved
 from kohakuterrarium.terrarium.service.service import TerrariumService

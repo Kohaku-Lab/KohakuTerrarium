@@ -114,7 +114,13 @@ async def test_a_drawing_in_a_file_says_how_to_show_it(
 
 GEMS_CSS = (
     Path(__file__).parents[4]
-    / "src/kohakuterrarium-frontend/src/features/chat/widgets/app/page/gems"
+    / "src"
+    / "kohakuterrarium-frontend"
+    / "src"
+    / "features"
+    / "pageFrame"
+    / "page"
+    / "gems"
     / "kohaku-gems.css"
 )
 

@@ -15,8 +15,17 @@ import httpx
 import uvicorn
 from mcp.types import LATEST_PROTOCOL_VERSION
 
-from kohakuterrarium.api.mcp_tools import create_app
+from kohakuterrarium.api.mcp.tools import create_app
 from kohakuterrarium.api.remote_access.shared_address import has_open
+from kohakuterrarium.hosting.quiet_server import QuietServer
+from kohakuterrarium.hosting.records import write_json
+from kohakuterrarium.hosting.tunnel.cloudflared.program import kept_program
+from kohakuterrarium.hosting.tunnel.cloudflared.temporary import TemporaryAddress
+from kohakuterrarium.hosting.tunnel.openai.client import (
+    ANSWER_SECONDS,
+    SILENT,
+    probe_client,
+)
 from kohakuterrarium.mcp_server.endpoint import EndpointStore
 from kohakuterrarium.mcp_server.management import (
     management_snapshot,
@@ -25,19 +34,10 @@ from kohakuterrarium.mcp_server.management import (
     stop_requested,
 )
 from kohakuterrarium.mcp_server.origins import answer_at
-from kohakuterrarium.mcp_server.records import write_json
-from kohakuterrarium.serving.quiet_server import QuietServer
-from kohakuterrarium.serving.tunnel.cloudflared.program import kept_program
-from kohakuterrarium.serving.tunnel.cloudflared.temporary import TemporaryAddress
-from kohakuterrarium.serving.tunnel.openai.client import (
-    ANSWER_SECONDS,
-    SILENT,
-    probe_client,
-)
-from kohakuterrarium.utils import host_api
 from kohakuterrarium.utils.config_dir import speaks_from
 from kohakuterrarium.utils.file.lock import FileLockBusy
-from kohakuterrarium.utils.interpreter import python_command
+from kohakuterrarium.utils.network import host_api
+from kohakuterrarium.utils.process.interpreter import python_command
 
 logger = logging.getLogger(__name__)
 

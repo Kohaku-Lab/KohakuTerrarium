@@ -12,7 +12,7 @@ from kohakuterrarium.looks.made.clip import read_clip
 from kohakuterrarium.looks.made.faults import LookFault
 from kohakuterrarium.looks.made.limits import PICTURE_BYTES
 from kohakuterrarium.looks.made.package import read_package
-from tests.helpers.look_files import drawing, package
+from tests.helpers.packages.look_files import drawing, package
 
 STILL = drawing()
 

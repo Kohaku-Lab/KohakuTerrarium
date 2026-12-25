@@ -13,7 +13,7 @@ from kohakuterrarium.errors import (
     UnusableResponseError,
 )
 from kohakuterrarium.launcher.outside.told import Way
-from kohakuterrarium.llm.discovery import ModelDiscoveryError
+from kohakuterrarium.llm.discovery.discovery import ModelDiscoveryError
 from kohakuterrarium.studio.setup import problems, texts
 
 LANGS = ("en", "zh-CN", "zh-TW", "ja", "ko", "de")

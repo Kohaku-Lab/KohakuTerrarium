@@ -1,8 +1,8 @@
 import { defineStore } from "pinia"
 import { computed, ref } from "vue"
 
-import { workspaceAPI } from "@/features/studio/api/api"
-import { onNoWorkspace } from "@/features/studio/api/lostFolder"
+import { workspaceAPI } from "@/features/studio/store/api"
+import { onNoWorkspace } from "@/features/studio/store/lostFolder"
 
 const RECENT_KEY = "studio:recent-workspaces"
 const RECENT_MAX = 8

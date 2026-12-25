@@ -27,7 +27,7 @@ from kohakuterrarium.core.given.share import (
 )
 from kohakuterrarium.core.given.shelf import called, inline_bytes, keep_file
 from kohakuterrarium.core.given.unseen import picture_place, picture_text
-from kohakuterrarium.core.pointing import is_pointing, pointing_text
+from kohakuterrarium.core.incoming.pointing import is_pointing, pointing_text
 from kohakuterrarium.errors import ArtifactDeletedError
 from kohakuterrarium.llm.media.played import kind_of
 from kohakuterrarium.llm.message import (
@@ -48,7 +48,7 @@ from kohakuterrarium.modules.tool.base import (
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.media_types import media_type
-from kohakuterrarium.utils.text import fault_text
+from kohakuterrarium.utils.wording.carried import fault_text
 
 if TYPE_CHECKING:
     from kohakuterrarium.core.controller.controller import Controller

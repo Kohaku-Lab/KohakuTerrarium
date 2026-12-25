@@ -7,7 +7,7 @@ from collections.abc import Collection, Mapping
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.session.resume.target import current_file
+from kohakuterrarium.session.readonly.target import current_file
 from kohakuterrarium.studio.node.sessions.here import (
     ask_here,
     paths_here,
@@ -18,12 +18,12 @@ from kohakuterrarium.studio.sessions.cluster import fold as cluster_fold
 from kohakuterrarium.studio.sessions.remote_meta import is_away
 from kohakuterrarium.studio.sessions.started_elsewhere import stopped_there
 from kohakuterrarium.studio.sessions.stop import marks
-from kohakuterrarium.terrarium.multi_node.record import record_of
-from kohakuterrarium.terrarium.multi_node.replication import forget_graphs
-from kohakuterrarium.terrarium.multi_node.stopped_sessions import (
+from kohakuterrarium.terrarium.multi_node.away.stopped_sessions import (
     absent_sessions,
     stop_later,
 )
+from kohakuterrarium.terrarium.multi_node.channels.replication import forget_graphs
+from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)

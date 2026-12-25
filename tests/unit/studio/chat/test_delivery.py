@@ -14,7 +14,7 @@ from kohakuterrarium.modules.chat_app.base import (
 )
 from kohakuterrarium.testing.chat_app import FakeChatApp
 
-from tests.helpers.fake_chat import until
+from tests.helpers.managers.fake_chat import until
 
 
 @pytest.fixture

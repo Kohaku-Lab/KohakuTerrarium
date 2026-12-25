@@ -12,10 +12,15 @@ from kohakuterrarium.cli.program_download import (
 )
 from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.cli.words.layout import facts
+from kohakuterrarium.hosting.records import workspace_identity
+from kohakuterrarium.hosting.tunnel.cloudflared.program import (
+    ProgramError,
+    kept_program,
+)
+from kohakuterrarium.hosting.tunnel.cloudflared.release import RELEASE, SOURCE
 from kohakuterrarium.mcp_server.endpoint import EndpointStore
 from kohakuterrarium.mcp_server.management import manage
 from kohakuterrarium.mcp_server.migration import migrate
-from kohakuterrarium.mcp_server.records import workspace_identity
 from kohakuterrarium.mcp_server.service import (
     connection,
     is_running,
@@ -26,11 +31,6 @@ from kohakuterrarium.mcp_server.service import (
     status,
     stop,
 )
-from kohakuterrarium.serving.tunnel.cloudflared.program import (
-    ProgramError,
-    kept_program,
-)
-from kohakuterrarium.serving.tunnel.cloudflared.release import RELEASE, SOURCE
 from kohakuterrarium.utils.logging import enable_file_logging
 
 _IN_CHATGPT = (

@@ -105,7 +105,7 @@ import { ElMessage } from "element-plus"
 
 import PathText from "@/design/PathText.vue"
 import { setUiExtensionEnabled } from "@/ext/host/loader"
-import { findPackage } from "@/ext/host/state"
+import { findPackage } from "@/ext/kinds/state"
 import { packageName } from "@/features/catalog/packageName"
 import { plain, updateFor } from "@/features/catalog/updates"
 import { useShellKind } from "@/platform/device/useShellKind"

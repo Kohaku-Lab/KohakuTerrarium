@@ -10,7 +10,7 @@ from typing import Protocol
 from kohakuterrarium.browser.actions.kinds import NAME_SHOWN, Control
 from kohakuterrarium.browser.actions.stand import View, row_of, same_control, stands
 from kohakuterrarium.browser.errors import ActionFailedError, RefGoneError
-from kohakuterrarium.browser.snapshot import (
+from kohakuterrarium.browser.page.snapshot import (
     CONTAINER_ROLES,
     SUMMARY_ROLES,
     Node,

@@ -25,8 +25,8 @@ from kohakuterrarium.studio.setup.connect.look import look
 from kohakuterrarium.studio.setup.connect.request import ConnectRequest
 from kohakuterrarium.studio.setup.problems import SetupProblem
 from kohakuterrarium.utils.config_dir import config_dir
-from tests.helpers.fake_model_server import Answer, fake_model_server
-from tests.helpers.model_manners import MANNERS
+from tests.helpers.models.fake_model_server import Answer, fake_model_server
+from tests.helpers.models.model_manners import MANNERS
 
 pytestmark = pytest.mark.real_llm_provider
 

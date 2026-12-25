@@ -11,7 +11,7 @@ from weakref import finalize
 
 from kohakuterrarium.errors import MCPConfigError
 from kohakuterrarium.utils.browser_page import shown_in_browser
-from kohakuterrarium.utils.work_clock import waiting_for_person
+from kohakuterrarium.utils.timing.work_clock import waiting_for_person
 
 _LOOPBACK = frozenset({"127.0.0.1", "::1", "localhost"})
 _REQUEST_TIMEOUT = 5.0

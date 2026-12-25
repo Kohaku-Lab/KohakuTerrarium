@@ -1,6 +1,6 @@
 """What is said about an installed package that is behind."""
 
-from kohakuterrarium.utils.sentences import Table
+from kohakuterrarium.utils.wording.sentences import Table
 
 NEWER = "{version} is there: {command}"
 NEWER_STATE = "A newer state is there: {command}"

@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.errors import SessionLockedError
-from kohakuterrarium.session.open_words import OPEN
+from kohakuterrarium.session.occupancy.open_words import OPEN
 from kohakuterrarium.session.vault.handles import dispose
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.logging import get_logger

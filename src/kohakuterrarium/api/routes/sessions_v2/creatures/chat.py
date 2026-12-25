@@ -9,8 +9,8 @@ from typing import Any
 
 from fastapi import Depends, Header, HTTPException, Request
 
+from kohakuterrarium.api.answers.json_response import json_response
 from kohakuterrarium.api.deps import get_service
-from kohakuterrarium.api.json_response import json_response
 from kohakuterrarium.api.routes.sessions_v2._helpers import (
     place_to_read,
     resolve_creature_id,

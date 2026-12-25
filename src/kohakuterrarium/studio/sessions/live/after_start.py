@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 import kohakuterrarium.session.run_state as run_state
-from kohakuterrarium.studio.persistence.saved_folders import saved_folders
+from kohakuterrarium.studio.persistence.resume.folders import saved_folders
 from kohakuterrarium.studio.sessions.live.registry import live_sessions, path_key
 from kohakuterrarium.studio.sessions.live.restore import (
     RefusalFor,

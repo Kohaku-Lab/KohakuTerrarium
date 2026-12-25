@@ -36,7 +36,7 @@ _NONE = "\nNo chat app is linked at present. The user links one in your settings
 
 
 def way_of(door: ChatDoor, place: Place) -> dict[str, Any]:
-    """The way of messages from ``place``, as :mod:`kohakuterrarium.core.ways` takes it."""
+    """The way of messages from ``place``, as :mod:`kohakuterrarium.core.incoming.ways` takes it."""
     link = door.record.link(place.link)
     name = way_name(door, place)
     here = "" if place.kind == MINE else f"in {_where(link, place)}, "

@@ -7,12 +7,12 @@ from types import SimpleNamespace
 
 import pytest
 
+from kohakuterrarium.hosting.records import write_json
 from kohakuterrarium.mcp_server import service
-from kohakuterrarium.mcp_server.records import write_json
 from kohakuterrarium.mcp_server.service import connection, start, status, stop
 from kohakuterrarium.mcp_server.setup import SetupSession
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
-from kohakuterrarium.utils.interpreter import python_command
+from kohakuterrarium.utils.process.interpreter import python_command
 from tests.helpers.waiting import wait_until_sync
 
 
@@ -184,7 +184,7 @@ def test_rotate_write_failure_preserves_record_and_releases_locks(
     def fail_replace(source, target):
         raise OSError("disk write failed")
 
-    monkeypatch.setattr("kohakuterrarium.mcp_server.records.os.replace", fail_replace)
+    monkeypatch.setattr("kohakuterrarium.hosting.records.os.replace", fail_replace)
     with pytest.raises(OSError, match="disk write failed"):
         service.rotate(store)
     assert store.load() == record

@@ -6,8 +6,8 @@ from pathlib import Path
 
 from kohakuterrarium.api.remote_access.ways.base import WayError
 from kohakuterrarium.api.remote_access.ways.setup.base import WaySetup
-from kohakuterrarium.mcp_server.records import read_json, write_json
-from kohakuterrarium.serving.tunnel.openai.client import TUNNEL_ID
+from kohakuterrarium.hosting.records import read_json, write_json
+from kohakuterrarium.hosting.tunnel.openai.client import TUNNEL_ID
 from kohakuterrarium.utils.file.private import write_private_text
 
 _KEY = re.compile(r"[!-~]{20,1000}")

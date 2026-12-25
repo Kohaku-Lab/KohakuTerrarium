@@ -100,9 +100,9 @@
 import { computed, h, ref, watch } from "vue"
 import { useRoute, useRouter } from "vue-router"
 
-import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
-import { formatTokens } from "@/design/format/usage"
-import { useTurnRollupStore } from "@/features/chat/store/turnRollup"
+import { useSessionDetailStore } from "@/state/sessions/saved/sessionDetail"
+import { formatTokens } from "@/platform/cost/usage"
+import { useTurnRollupStore } from "@/features/history/viewer/turnRollup"
 import { costIn, hasCost, sumCosts } from "@/platform/cost/cost"
 import CostAmount from "@/platform/cost/CostAmount.vue"
 import CostShort from "@/platform/cost/CostShort.vue"

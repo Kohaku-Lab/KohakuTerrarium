@@ -1,7 +1,7 @@
 import { computed, onActivated, onMounted, ref } from "vue"
 
 import { STAMP_MS, lastVisit } from "@/features/lab/cost/lastVisit"
-import { formatTokens } from "@/design/format/usage"
+import { formatTokens } from "@/platform/cost/usage"
 import { statsAPI } from "@/platform/api/api"
 import { costIn, madeMedia } from "@/platform/cost/cost"
 import { useCostWords } from "@/platform/cost/costWords"

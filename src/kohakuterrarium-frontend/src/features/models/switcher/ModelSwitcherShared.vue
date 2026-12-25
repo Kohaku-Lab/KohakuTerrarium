@@ -147,7 +147,7 @@ import { useSharedT } from "@/platform/i18n/sharedT"
 import { rowSelectable, selectableRows } from "@/features/models/inventory/modelAccess"
 
 import { useModelSwitcherContext } from "./modelSwitcherContext"
-import { moveTabFocus } from "@/features/shell/tabs/strip/tabFocus"
+import { moveTabFocus } from "@/state/tabs/tabFocus"
 import { enterRows, moveInRows, showChosen } from "./rowKeys"
 import OlderPackage from "@/features/models/inventory/OlderPackage.vue"
 import { useSwitcherCatalog } from "./useSwitcherCatalog"

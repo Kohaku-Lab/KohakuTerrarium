@@ -3,7 +3,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from "vue"
 
 import { requestNotificationPermission } from "@/features/attention/store/useAttentionEffects"
-import { useAttentionPrefs } from "@/features/attention/store/attentionPrefs"
+import { useAttentionPrefs } from "@/state/attention/attentionPrefs"
 import { inEditor } from "@/platform/desktop/vscode/editor"
 import { desktopCapabilities, hasDesktopHost, onHostReady } from "@/platform/desktop/hostBridge"
 

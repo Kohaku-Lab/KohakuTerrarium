@@ -13,12 +13,12 @@
 
 import { markRaw } from "vue"
 
-import { useNotificationsStore } from "@/features/attention/store/notifications"
-import { unsentKeyFor } from "@/features/chat/store/unanswered"
-import { isOpenQuestion } from "@/features/chat/widgets/widgetModel"
+import { useNotificationsStore } from "@/state/attention/notifications"
+import { unsentKeyFor } from "@/features/chat/store/sending/unanswered"
+import { isOpenQuestion } from "@/state/message/widgetModel"
 import { answerGiven } from "@/features/questions/answerGiven"
 import { keepRemarks } from "@/features/questions/remarks"
-import { promptSummary } from "@/features/shell/waiting/approval"
+import { promptSummary } from "@/state/waiting/approval"
 import { terrariumAPI } from "@/platform/api/api"
 import { translate } from "@/platform/i18n/i18n"
 import { useLocaleStore } from "@/platform/i18n/locale"

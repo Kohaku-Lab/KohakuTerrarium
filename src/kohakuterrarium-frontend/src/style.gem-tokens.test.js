@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
 
 import unoConfig from "../uno.config.js"
-import { GEM_TOKENS } from "@/features/chat/message/gemTokens"
+import { GEM_TOKENS } from "@/features/markdown/code/gemTokens"
 
 const THEME_COLORS = unoConfig.theme.colors
 const SHARED_CSS = [

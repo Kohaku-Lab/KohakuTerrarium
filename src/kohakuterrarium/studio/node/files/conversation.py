@@ -13,7 +13,7 @@ from typing import Any
 from urllib.parse import unquote
 
 from kohakuterrarium.errors import KTError, WorkspaceFileError
-from kohakuterrarium.session.store.records.artifacts import resolve_artifact_file
+from kohakuterrarium.llm.media.stored import resolve_artifact_file
 from kohakuterrarium.studio.attach.workspace.files import (
     detect_language,
     upload_file,

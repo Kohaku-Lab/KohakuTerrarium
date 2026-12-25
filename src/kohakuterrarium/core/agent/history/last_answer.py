@@ -5,7 +5,6 @@ from dataclasses import replace
 from typing import Any
 
 from kohakuterrarium.core.agent.history.carry import last_answer_start
-from kohakuterrarium.core.agent.history.message_history import replay_with_settled_tools
 from kohakuterrarium.core.agent.history.raw_history import (
     UserMessageSelector,
     prepare_raw_prefix_for_target,
@@ -14,20 +13,23 @@ from kohakuterrarium.core.agent.turn.inbound import JOINED_EVENTS
 from kohakuterrarium.core.compact.branch import compact_source_path_from_event
 from kohakuterrarium.core.compact.splice import REATTACHED
 from kohakuterrarium.core.conversation.branch import build_branch_conversation
-from kohakuterrarium.core.conversation.continuation import normalize_branch_view
 from kohakuterrarium.core.conversation.locator import (
     is_answerable_message,
     is_summary_message,
 )
-from kohakuterrarium.core.conversation.snapshot import (
+from kohakuterrarium.errors import ConflictError
+from kohakuterrarium.session.conversation.continuation import normalize_branch_view
+from kohakuterrarium.session.conversation.message_history import (
+    replay_with_settled_tools,
+)
+from kohakuterrarium.session.conversation.snapshot import (
     replay_context,
     replayed_compact_state,
 )
-from kohakuterrarium.core.conversation.source import (
+from kohakuterrarium.session.conversation.source import (
     PreparedHistorySource,
     copy_conversation,
 )
-from kohakuterrarium.errors import ConflictError
 from kohakuterrarium.session.history.branch_paths import resolve_branch_view_strict
 from kohakuterrarium.session.history.prefix_window import (
     read_prefix_window,

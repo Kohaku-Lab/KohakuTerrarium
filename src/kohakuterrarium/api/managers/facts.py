@@ -6,8 +6,8 @@ most whether one is set.
 
 from typing import Any
 
+from kohakuterrarium.api.auth.accounts.models import User
 from kohakuterrarium.api.auth.config import AuthConfig
-from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.deps import has_accounts
 from kohakuterrarium.api.machines.workers import has_workers
 from kohakuterrarium.api.routes.identity.audit import (
@@ -20,7 +20,7 @@ from kohakuterrarium.api.routes.identity.audit import (
     users_of,
 )
 from kohakuterrarium.terrarium.multi_node.record import record_of
-from kohakuterrarium.utils.host_api import own_port
+from kohakuterrarium.utils.network.host_api import own_port
 
 
 def server_facts(app: Any, user: User | None, service: Any) -> dict[str, Any]:

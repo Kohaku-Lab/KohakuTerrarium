@@ -1,7 +1,7 @@
 """What an install or an uninstall refuses, and what it never touches.
 
 Versions and updates are in ``test_update_package.py``; local folders, links and
-removal in ``tests/integration/test_packages.py``.
+removal in ``tests/integration/packages/test_packages.py``.
 """
 
 import json

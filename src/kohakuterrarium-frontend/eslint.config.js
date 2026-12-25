@@ -23,7 +23,7 @@ export default [
           "VAttribute[key.name='show-password']",
         ].map((selector) => ({
           selector,
-          message: "Use design/text/SecretInput.vue for a key, a token or a login.",
+          message: "Use design/settings/SecretInput.vue for a key, a token or a login.",
         })),
       ],
     },

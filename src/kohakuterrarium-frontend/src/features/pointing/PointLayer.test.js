@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { nextTick, ref } from "vue"
 
 const opened = vi.hoisted(() => [])
-vi.mock("@/features/shell/places/places", () => ({
+vi.mock("@/features/places/places", () => ({
   openPlace: (parts) => opened.push(parts.join("/")),
 }))
 

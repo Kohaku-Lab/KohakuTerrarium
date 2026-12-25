@@ -7,11 +7,11 @@ import pytest
 
 import kohakuterrarium.session.run_state as rs
 import kohakuterrarium.terrarium.session.autosession as autosession
-from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.records.artifacts import (
+from kohakuterrarium.llm.media.stored import (
     artifacts_folder,
     write_artifact_bytes,
 )
+from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.sessions.lifecycle import start_creature, start_terrarium
 from kohakuterrarium.studio.sessions.live import live_sessions, path_key
 from kohakuterrarium.studio.sessions.live.after_start import at_work

@@ -29,10 +29,10 @@ import { computed, onMounted, ref } from "vue"
 
 import KButton from "@/design/ActionButton.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
-import { useGivenStore } from "@/features/accounts/giving/given"
+import { useGivenStore } from "@/features/canvas/giving/given"
 import { choose, push, readPush, removeDevice, switchPushOff, switchPushOn, thisDevice, tryPush, whyNoPush } from "@/features/attention/push/push"
 import { keepRenewed } from "@/features/attention/push/renew"
-import { openSettingsSection } from "@/features/settings/store/settingsNav"
+import { openSettingsSection } from "@/state/settings/settingsNav"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useI18n } from "@/platform/i18n/i18n"
 

@@ -11,11 +11,10 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any, TypeVar
 
-from kohakuterrarium.api.auth.account_changes import account_changes, watch_accounts
+from kohakuterrarium.api.auth.accounts.changes import account_changes, watch_accounts
 from kohakuterrarium.api.auth.carry_over import carry_over
-from kohakuterrarium.api.auth.idle import end_idle_nodes
-from kohakuterrarium.api.auth.open_sockets import open_sockets
-from kohakuterrarium.api.boot_restore import bring_everything, settle_rows, take_over
+from kohakuterrarium.api.auth.nodes.idle import end_idle_nodes
+from kohakuterrarium.api.auth.nodes.open_sockets import open_sockets
 from kohakuterrarium.api.deps import (
     _session_dir,
     all_session_dirs,
@@ -23,7 +22,8 @@ from kohakuterrarium.api.deps import (
     open_shared,
     stop_shared,
 )
-from kohakuterrarium.laboratory.node.settings import load_settings, runs_separate
+from kohakuterrarium.api.restore.boot import bring_everything, settle_rows, take_over
+from kohakuterrarium.studio.identity.node_settings import load_settings, runs_separate
 from kohakuterrarium.studio.sessions.live import live_sessions
 from kohakuterrarium.studio.sessions.live.auto_resume import auto_resume_enabled
 from kohakuterrarium.utils.logging import get_logger

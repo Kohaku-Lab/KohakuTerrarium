@@ -14,7 +14,7 @@ from kohakuterrarium.builtins.tools.files.read import (
 )
 from kohakuterrarium.modules.tool.base import DEFAULT_MAX_OUTPUT, ToolConfig
 from kohakuterrarium.utils.file.guard import PathBoundaryGuard
-from tests.helpers.recordings import tone
+from tests.helpers.models.recordings import tone
 
 TOP = MAX_DEFAULT_LINES
 

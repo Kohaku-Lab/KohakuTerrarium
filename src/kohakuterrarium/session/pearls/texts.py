@@ -4,7 +4,7 @@ import hashlib
 from difflib import SequenceMatcher, unified_diff
 from typing import Any
 
-from kohakuterrarium.utils.file.closest import not_there
+from kohakuterrarium.utils.file.text.closest import not_there
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)

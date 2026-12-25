@@ -31,7 +31,7 @@ from collections.abc import AsyncIterator, Collection
 from dataclasses import asdict, replace
 from typing import Any
 
-from kohakuterrarium.core.conversation.continuation import encode_branch_view
+from kohakuterrarium.session.conversation.continuation import encode_branch_view
 from kohakuterrarium.errors import (
     ChannelRenameError,
     ConflictError,
@@ -106,7 +106,7 @@ from kohakuterrarium.terrarium.service.wire import (
 )
 from kohakuterrarium.terrarium.service.limited import addressed
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.language import DEFAULT
+from kohakuterrarium.utils.wording.language import DEFAULT
 
 logger = get_logger(__name__)
 

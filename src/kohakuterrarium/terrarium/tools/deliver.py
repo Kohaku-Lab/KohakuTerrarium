@@ -3,9 +3,9 @@
 from typing import Any
 
 from kohakuterrarium.core.events import create_creature_output_event
+from kohakuterrarium.core.incoming.ways import ALONG
 from kohakuterrarium.core.known_files.handover import message_note, with_note
 from kohakuterrarium.core.turn import ReplyCapture
-from kohakuterrarium.core.ways import ALONG
 from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.terrarium.spawn.answer import note_task
 from kohakuterrarium.terrarium.wiring.output import inbound_notice
@@ -37,7 +37,7 @@ def deliver_direct(
     The receiver's chat shows it where a turn of the receiver takes it.
     ``reply`` collects the text ``target`` answers with, and the target is told so.
     ``other_machine`` marks a source that does not run here; ``ways`` are those of the
-    message (:mod:`kohakuterrarium.core.ways`).
+    message (:mod:`kohakuterrarium.core.incoming.ways`).
     """
     sender = f"{source.name}, an agent outside KT" if is_guest(source) else source.name
     prompt = f"[direct from {sender}] {message}"

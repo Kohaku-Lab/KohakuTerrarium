@@ -1,6 +1,6 @@
 import { onBeforeUnmount, onMounted } from "vue"
 
-import { firePaletteOpen } from "@/features/shell/palette/layoutEvents"
+import { firePaletteOpen } from "@/state/palette/layoutEvents"
 
 /** Page event the desktop shell sends when the system-wide shortcut raises the window. */
 export const SUMMON_EVENT = "kt:desktop-summon"

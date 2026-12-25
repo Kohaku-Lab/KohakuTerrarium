@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest"
 import { markRaw } from "vue"
 
-import { findWidgetRenderer, widgetRenderers } from "@/ext/kinds/widgets"
+import { findWidgetRenderer, widgetRenderers } from "@/ext/kinds/chat/widgets"
 
 import {
   ensureBuiltinWidgetRenderers,

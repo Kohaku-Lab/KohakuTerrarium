@@ -8,7 +8,7 @@ import sys
 import pytest
 
 from kohakuterrarium.serving.desktop.stay import record
-from kohakuterrarium.utils.process_identity import Match, identity
+from kohakuterrarium.utils.process.identity import Match, identity
 
 
 @pytest.fixture(autouse=True)

@@ -6,7 +6,7 @@
 </template>
 
 <script setup>
-import { whenNext } from "@/features/gems/model/times"
+import { whenNext } from "@/state/gems/times"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import "@/platform/i18n/gemsTexts"

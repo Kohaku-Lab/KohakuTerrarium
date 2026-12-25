@@ -10,8 +10,8 @@ scratchpad values are migrated when applied.
 import json
 from typing import TYPE_CHECKING, Any
 
-from kohakuterrarium.core.agent.left_out import keep_options
-from kohakuterrarium.core.agent.missing_keys import saved_options
+from kohakuterrarium.core.agent.notes.missing_keys import saved_options
+from kohakuterrarium.core.config.foreign.left_out import keep_options
 from kohakuterrarium.core.tools.native_validation import validate_native_tool_options
 from kohakuterrarium.utils.logging import get_logger
 

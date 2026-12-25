@@ -13,7 +13,11 @@ from kohakuterrarium.session.store.lifecycle.table_policy import (
 )
 from kohakuterrarium.session.store.lifecycle.tables import TABLE_NAMES
 from kohakuterrarium.session.vault.pages import SESSION_PAGE_SIZE, page_size
-from tests.helpers.other_process import events_on_disk, rows_on_disk, run_elsewhere
+from tests.helpers.system.other_process import (
+    events_on_disk,
+    rows_on_disk,
+    run_elsewhere,
+)
 
 
 def test_a_new_file_has_the_page_size_of_sessions(store):

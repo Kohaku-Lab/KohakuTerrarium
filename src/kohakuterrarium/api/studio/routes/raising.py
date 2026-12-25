@@ -12,9 +12,9 @@ from typing import Any, Literal
 from fastapi import Depends, HTTPException
 from pydantic import BaseModel
 
-from kohakuterrarium.api.account_folder import get_account_folder
 from kohakuterrarium.api.auth import verify_admin_token
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
+from kohakuterrarium.api.caller.account_folder import get_account_folder
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.catalog._deps import (
     get_workspace,

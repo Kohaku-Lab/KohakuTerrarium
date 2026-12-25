@@ -1,6 +1,6 @@
 import { onBeforeUnmount, watch } from "vue"
 
-import { addressOf } from "@/features/shell/places/placeAddress"
+import { addressOf } from "@/features/places/placeAddress"
 import { currentPages, savedPages, setPages } from "@/platform/navigation/touchHistory"
 
 /**

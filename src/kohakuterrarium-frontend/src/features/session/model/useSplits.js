@@ -5,7 +5,7 @@
 
 import { ref, watch } from "vue"
 
-import { isDirectChannel } from "@/features/session/model/sessionChannels"
+import { isDirectChannel } from "@/state/sessions/members/sessionChannels"
 import { sessionAPI } from "@/platform/api/api"
 
 const idOf = (creature) => creature.creature_id || creature.id

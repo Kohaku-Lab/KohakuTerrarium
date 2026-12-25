@@ -4,7 +4,7 @@ import asyncio
 from typing import Any
 
 from kohakuterrarium.terrarium import TerrariumService
-from kohakuterrarium.terrarium.multi_node.channels import cluster_members_for
+from kohakuterrarium.terrarium.multi_node.channels.reading import cluster_members_for
 
 # How often a connection looks whether its session has the same parts.
 _LOOK_SECONDS = 0.5

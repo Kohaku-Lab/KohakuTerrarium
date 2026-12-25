@@ -100,7 +100,7 @@ for name in list(sys.modules):
 """
 
 ADOPTION_REPORT = """
-import kohakuterrarium.utils.interpreter as interpreter
+import kohakuterrarium.utils.process.interpreter as interpreter
 import kohakuterrarium.launcher as launcher
 from kohakuterrarium.launcher.paths import bundled_release_dir, terminal_dir
 release_bundle = bundled_release_dir()

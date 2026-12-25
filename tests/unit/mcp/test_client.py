@@ -1,4 +1,4 @@
-"""``mcp/client.py`` where the journey in ``tests/integration/test_mcp.py`` does not
+"""``mcp/client.py`` where the journey in ``tests/integration/creature/test_mcp.py`` does not
 reach: entries of the registry, slow, silent and odd servers. The SDK's session and
 transports are stand-ins; the results they give are the SDK's own types."""
 

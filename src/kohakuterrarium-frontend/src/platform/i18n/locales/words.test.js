@@ -102,7 +102,7 @@ it("shows the texts of Settings only in parts that load them", () => {
   expect(early).toContain("/src/features/settings/audit/AuditCount.vue")
   expect(early).not.toContain("/src/features/settings/SettingsPage.vue")
   // Answers to what somebody did in Settings.
-  early.delete("/src/features/settings/remote/remoteAccess.js")
+  early.delete("/src/state/remote/remoteAccess.js")
   expect(usesOf(keys, early)).toEqual([])
 })
 
@@ -130,6 +130,6 @@ it("shows the texts of the Studio app only in parts that load them", () => {
 it("shows the texts of a deletion only in parts that load them", () => {
   const early = reachedWithout("/src/features/history/list/deletion/", "i18n/deletionTexts")
   for (const path of Object.keys(SOURCES))
-    if (path.startsWith("/src/features/canvas/deletion/")) early.delete(path)
+    if (path.startsWith("/src/features/canvas/everywhere/")) early.delete(path)
   expect(usesOf(Object.keys(deletionEnglish), early)).toEqual([])
 })

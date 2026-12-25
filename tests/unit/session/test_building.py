@@ -5,10 +5,10 @@ from contextlib import closing
 
 import pytest
 
+from kohakuterrarium.llm.media.stored import INCOMING_FOLDER
 from kohakuterrarium.session import building as module
 from kohakuterrarium.session.building import copy_artifacts
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.records.artifacts import INCOMING_FOLDER
 
 
 @pytest.fixture

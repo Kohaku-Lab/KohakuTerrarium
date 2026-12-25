@@ -9,14 +9,14 @@ vi.mock("@/platform/i18n/i18n", () => ({
 const { shimsApi } = vi.hoisted(() => ({
   shimsApi: { status: vi.fn(), install: vi.fn(), uninstall: vi.fn() },
 }))
-vi.mock("@/features/shell/desktop/appShimsApi", () => ({ appShimsAPI: shimsApi }))
+vi.mock("@/platform/desktop/appShimsApi", () => ({ appShimsAPI: shimsApi }))
 
 import DesktopFirstRun from "@/features/shell/desktop/DesktopFirstRun.vue"
 import DesktopStatusChip from "@/features/shell/desktop/DesktopStatusChip.vue"
-import { setup } from "@/features/setup/state"
+import { setup } from "@/state/setup/state"
 import { keepingAwake } from "@/features/shell/desktop/useKeepAwake"
 import { resetShellSettings } from "@/platform/desktop/useShellSettings"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useTabsStore } from "@/state/tabs/tabs"
 
 const ElSwitch = {
   props: ["modelValue"],

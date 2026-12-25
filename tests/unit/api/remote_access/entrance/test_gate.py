@@ -5,7 +5,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.testclient import WebSocketDenialResponse
 
-from kohakuterrarium.api.auth.entrance_mark import device_of
+from kohakuterrarium.api.auth.gates.entrance_mark import device_of
 from kohakuterrarium.api.remote_access.entrance.address import Address
 from kohakuterrarium.api.remote_access.entrance.gate import (
     CHECK_HEADER,
@@ -14,7 +14,7 @@ from kohakuterrarium.api.remote_access.entrance.gate import (
 )
 from kohakuterrarium.api.remote_access.pairing.devices import TOUCH_SECONDS
 
-from tests.helpers.entrance import Entrance
+from tests.helpers.network.entrance import Entrance
 
 PUBLIC = Address("https://kt.example", "https://kt.example")
 # The test client asks another host for sockets.

@@ -10,7 +10,7 @@
 import { computed, onMounted, ref } from "vue"
 
 import { useNewerPackagesStore } from "@/features/catalog/newer/newerPackages"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useTabsStore } from "@/state/tabs/tabs"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { listText } from "@/platform/i18n/listText"
 import { useI18n } from "@/platform/i18n/i18n"

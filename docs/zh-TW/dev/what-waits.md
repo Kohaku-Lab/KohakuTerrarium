@@ -33,7 +33,7 @@ tags:
 
 ## 各處
 
-網頁上全部讀 `useWaiting()`（`features/shell/waiting/useWaiting.js`）：伺服器的清單，加上這個頁面正在跟隨的聊天裡的
+網頁上全部讀 `useWaiting()`（`features/waiting/useWaiting.js`）：伺服器的清單，加上這個頁面正在跟隨的聊天裡的
 問題，後者取代清單裡的那幾列。在這裡回答，馬上就算數。
 
 側欄、浮標、標題和圖示數的是**別處**的：讓畫面上的工作階段停下來的問題，就在那裡問，使用者在這個視窗時不算進去。

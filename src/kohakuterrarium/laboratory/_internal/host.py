@@ -83,7 +83,7 @@ from kohakuterrarium.laboratory._internal.transport.base import (
     Server,
     Transport,
 )
-from kohakuterrarium.utils.clock import awake
+from kohakuterrarium.utils.timing.clock import awake
 from kohakuterrarium.utils.logging import get_logger
 
 # Custom CONTROL handlers receive the sender, envelope, and fields without the

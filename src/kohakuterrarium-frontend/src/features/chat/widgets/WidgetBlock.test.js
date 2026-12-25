@@ -5,7 +5,7 @@ import { defineComponent, h, nextTick, ref } from "vue"
 
 import WidgetBlock from "./WidgetBlock.vue"
 import { WIDGET_SURFACE_KEY, useWidget } from "./useWidget.js"
-import { registerWidgetRenderer, unregisterWidgetRenderer } from "@/ext/kinds/widgets"
+import { registerWidgetRenderer, unregisterWidgetRenderer } from "@/ext/kinds/chat/widgets"
 
 const Echo = defineComponent({
   props: { widget: Object, host: Object },

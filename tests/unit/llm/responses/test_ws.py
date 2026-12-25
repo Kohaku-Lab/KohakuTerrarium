@@ -18,7 +18,7 @@ from kohakuterrarium.llm.responses.ws import (
     ResponsesWSSession,
     event_bytes,
 )
-from tests.helpers.response_socket import (
+from tests.helpers.models.response_socket import (
     ASSIST1,
     USER1,
     USER2,

@@ -18,10 +18,13 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect
 
-from kohakuterrarium.api.auth.ws_auth import accept_with_auth_echo
+from kohakuterrarium.api.auth.gates.subprotocol import accept_with_auth_echo
+from kohakuterrarium.api.caller.session_folders import (
+    SessionFolders,
+    get_session_folders,
+)
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.persistence.saved_parts import member_files_or_404
-from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.terrarium.service.node.calls import follow_job
 from kohakuterrarium.terrarium.service.service import TerrariumService
 

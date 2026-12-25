@@ -1,11 +1,11 @@
 """What was said with a creature, as its session file tells it."""
 
-from kohakuterrarium.core.conversation.continuation import load_persisted_branch_view
+from kohakuterrarium.session.conversation.continuation import load_persisted_branch_view
 from kohakuterrarium.session.history.replay import replay_conversation
 from kohakuterrarium.session.machines.holder import recorded_by_workers, workers_of
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.joined.names import is_fork_of_2_x
-from kohakuterrarium.session.store.records.snapshot import saved_through
+from kohakuterrarium.session.store.records.conversation.snapshot import saved_through
 
 # The bulk of a log, of which a listing shows nothing.
 _TOOL_WORK = frozenset({"tool_call", "tool_result"})

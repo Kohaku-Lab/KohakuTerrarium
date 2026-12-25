@@ -32,7 +32,7 @@ collects the rules that apply system-wide.
 
 ### 1.1 Agent lifecycle (standalone creature)
 
-The CLI entry is `cli/run.py:run_agent_cli()`. It validates the config
+The CLI entry is `cli/run/run.py:run_agent_cli()`. It validates the config
 path, picks an I/O mode (`cli` / TUI), then drives everything through
 the Terrarium engine: `Terrarium(pwd=…)` plus `engine.add_creature(…)`
 (or `engine.apply_recipe(…)` for a recipe), handing the engine to
@@ -81,7 +81,7 @@ Types include `user_input`, `idle`, `timer`, `context_update`,
 `error`, `startup`, `shutdown`.
 
 Every producer hands its event to `agent.post_event(event)`, which puts it
-on the agent's `EventInbox` (`core/event_inbox.py`) before it returns. One
+on the agent's `EventInbox` (`core/incoming/inbox.py`) before it returns. One
 consumer per agent (`core/agent/turn/event_loop.py`) opens a turn with the
 first events; `core/agent/turn/mid_turn.py` folds what waits into the running
 turn at each round boundary. Stackable events merge into one user message; a
@@ -232,15 +232,15 @@ See [concepts/modules/plugin.md](../concepts/modules/plugin.md).
 `llm/recovery/outage.py` tells the faults that pass by themselves (no
 connection, an overloaded service, a rate limit with a known end) from those
 that need somebody (no credit, a wrong key). After a passing one the turn does
-not fail: the creature's `OutageDesk` (`core/outage.py`) holds it, waits longer
+not fail: the creature's `OutageDesk` (`core/recovery/outage.py`) holds it, waits longer
 each time and asks again, and creatures of one process that wait for the same
 service take turns. Sub-agents wait at the desk of their creature. Clients read
 the state as the `service_outage` activity and can end the wait or ask at once.
-Time limits on work stand still meanwhile (`utils/work_clock.py`). How long a
+Time limits on work stand still meanwhile (`utils/timing/work_clock.py`). How long a
 provider is waited for is a setting (`llm/profiles/outage.py`).
 
 A request that is out and has no answer yet is something else: nothing failed.
-The creature's `SilenceDesk` (`core/silence.py`) tells it after 20 seconds as the
+The creature's `SilenceDesk` (`core/recovery/silence.py`) tells it after 20 seconds as the
 `service_silence` activity and changes nothing about it. `chat_with_recovery`
 opens each request there, of the creature or of a sub-agent, and closes it with
 the first word or tool call. What the service does until then comes from the
@@ -262,7 +262,7 @@ stays as it was. Tables (`session/store/lifecycle/tables.py`): `meta`, `state`, 
 before destruction), `jobs` and `messages` (saved conversations in shared
 segments). The search index is a file of its own in `.kt-search`
 (`session/search/beside.py`). Binary artifacts live beside the DB in
-`<session>.artifacts/` and are managed by `session/store/records/artifacts.py`.
+`<session>.artifacts/` and are managed by `llm/media/stored.py`.
 
 Writes happen on:
 
@@ -484,7 +484,7 @@ Transports: `stdio` (subprocess with stdin/stdout) and `streamable_http`, `http`
 
 ### 3.8 Machines and processes
 
-A `HostNode` (`laboratory/node/host.py`) is the engine of one account, or of a
+A `HostNode` (`machines/node/host.py`) is the engine of one account, or of a
 server without accounts, and what serves its workers. By default that engine
 runs in a process of its own beside the web server (`laboratory/node/apart/`),
 which starts it again when it dies; both talk over the same line as a host and

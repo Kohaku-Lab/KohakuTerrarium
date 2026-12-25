@@ -16,12 +16,15 @@ from pydantic import BaseModel
 
 from kohakuterrarium.api.auth.dependencies import get_auth_config
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
-from kohakuterrarium.api.auth.scopes import user_id_for_session_dir
-from kohakuterrarium.api.boot_restore import folder_refusal, service_resolver
+from kohakuterrarium.api.auth.nodes.scopes import user_id_for_session_dir
+from kohakuterrarium.api.restore.boot import folder_refusal, service_resolver
 from kohakuterrarium.api.deps import get_present_service
-from kohakuterrarium.api.errors import said_in_all
+from kohakuterrarium.api.answers.errors import said_in_all
 from kohakuterrarium.api.routing import Router
-from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
+from kohakuterrarium.api.caller.session_folders import (
+    SessionFolders,
+    get_session_folders,
+)
 from kohakuterrarium.api.routes.persistence.lists.coming_rows import (
     is_back,
     is_restoring,
@@ -36,13 +39,13 @@ from kohakuterrarium.api.routes.persistence.resume.coordinator import (
     resume_coordinator,
 )
 from kohakuterrarium.studio.node.sessions.here import ask_here, directory_of
-from kohakuterrarium.studio.persistence.known_as import known_as
+from kohakuterrarium.studio.persistence.files.known_as import known_as
 from kohakuterrarium.studio.persistence.viewer.paths import listing_folder
 from kohakuterrarium.studio.sessions.live import live_sessions, path_key
 from kohakuterrarium.studio.sessions.live.auto_resume import auto_resume_enabled
 from kohakuterrarium.studio.sessions.live.restore import restore_row
 from kohakuterrarium.terrarium.multi_node.record import record_of
-from kohakuterrarium.terrarium.multi_node.returns import Place
+from kohakuterrarium.terrarium.multi_node.away.returns import Place
 
 router = Router()
 

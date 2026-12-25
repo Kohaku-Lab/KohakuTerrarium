@@ -1,0 +1,348 @@
+"""The launcher of ``kt``: one docked picker before any session starts, with a group column:
+
+* **running**: sessions in the KT servers of this machine, or in the named one; enter
+  attaches, → offers to stop it;
+* **recent**: saved sessions, found by their title and by what was said in them; enter
+  resumes, → offers to rename, pin, hide or delete it. Those of a named server are the ones
+  it lists, and it does all of that;
+* what can be started: creatures and terrariums;
+* **hidden sessions**: the saved ones that the user put away.
+
+ctrl+c leaves, as esc does.
+
+:func:`launch` returns what was chosen as ``(verb, value)``: ``("attach", url|session_id)``,
+``("resume", path)``, ``("run", ref)``, ``("install", spec)`` when there is nothing to start yet,
+or None when cancelled. :func:`pick_running` is the running-sessions part alone, for
+``kt attach``.
+"""
+
+import asyncio
+from collections.abc import Callable, Coroutine
+from typing import Any
+
+from kohakutui import App, Event
+from kohakutui.ui import Confirm, Node, Picker
+
+from kohakuterrarium.session.machines.holder import HOST_NODE
+from kohakuterrarium.terminal.ktui.format import (
+    one_line,
+)
+from kohakuterrarium.terminal.ktui.frame import ground
+from kohakuterrarium.terminal.ktui.frame.look import paint
+from kohakuterrarium.terminal.ktui.palette.entry import Entry
+from kohakuterrarium.terminal.ktui.remote import saved as saved_there
+from kohakuterrarium.terminal.ktui.remote.server_login import WHY_SECONDS, sign_in
+from kohakuterrarium.terminal.ktui.remote.servers import (
+    running_everywhere,
+    someone_works,
+    stop_session,
+    to_decide_here,
+)
+from kohakuterrarium.terminal.ktui.said_search import (
+    Look,
+    SaidSearch,
+    SavedEntry,
+    said_in,
+)
+from kohakuterrarium.terminal.ktui.settings.remembered import KtuiConfig
+from kohakuterrarium.terminal.ktui.start.saved_actions import (
+    SEP,
+    Asking,
+    act_on_listed,
+    act_on_saved,
+)
+from kohakuterrarium.terminal.ktui.start.sessions import (
+    count_to_decide,
+    recent_sessions,
+    session_dir,
+)
+from kohakuterrarium.terminal.ktui.start.starting import runnables
+from kohakuterrarium.terminal.ktui.words import many, say
+from kohakuterrarium.terminal.ktui.words_of_the_engine import tell
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
+
+# the package with ready creatures, offered when nothing is installed
+STARTER = "@kt-biome"
+
+
+def _running_items(sessions: list[dict]) -> list[dict]:
+    """A line for each session, but for those that Studio or a Gems keeps for itself."""
+    items = []
+    for s in sessions:
+        if s.get("kept"):
+            continue
+        # the listing gives a count; a full session record gives the creatures
+        creatures = s.get("creatures") or []
+        if isinstance(creatures, int):
+            names = many(creatures, "{n} creature", "{n} creatures")
+        else:
+            names = ", ".join(
+                str(c.get("name", "")) for c in creatures if isinstance(c, dict)
+            )
+        node = s.get("node_id") or HOST_NODE
+        where = "" if node == HOST_NODE else say("on {machine}", machine=node)
+        asks = count_to_decide(s.get("to_decide") or 0)
+        given = str(s.get("name") or "")
+        called = one_line(s.get("shown") or given, 60)
+        kind = given if given not in (called, names) else ""
+        about = (asks, one_line(s.get("about"), 40), kind, names or "—", where)
+        items.append(
+            {
+                "label": called or s["session_id"],
+                "detail": one_line(" · ".join(filter(None, about)), 60),
+                "value": f"attach:{s['url']}{SEP}{s['session_id']}",
+                "words": s["session_id"],
+                "group": say("running"),
+            }
+        )
+    return items
+
+
+def _runnable_items() -> list[dict]:
+    return [
+        {
+            "label": f"{e.icon} {e.name}",
+            "detail": one_line(e.about, 60),
+            "value": f"run:{e.action.partition(':')[2]}",
+            "group": say("start something new"),
+        }
+        for e in runnables()
+    ]
+
+
+def _recent_items(entries: list[Entry], where: str) -> list[dict]:
+    """``where`` they are: "saved" on this computer, or "there" on the named server."""
+    return [
+        {
+            "label": e.name,
+            "detail": " · ".join(p for p in (e.about, e.kind) if p),
+            "value": f"{where}:{e.action}",
+            "words": e.words,
+            "group": say("hidden sessions" if e.apart else "recent"),
+            "more": say("rename, pin, hide, delete"),
+        }
+        for e in entries
+    ]
+
+
+def _in_order(
+    running: list[dict], saved: list[Entry], where: str, runnables: list[dict]
+) -> list[dict]:
+    """The items of the list; the sessions put away stand at its end."""
+    seen, away = ([e for e in saved if e.apart is apart] for apart in (False, True))
+    recent, hidden = _recent_items(seen, where), _recent_items(away, where)
+    return [*running, *recent, *runnables, *hidden]
+
+
+async def _picker(
+    app: App,
+    items: list[dict],
+    title: str,
+    on_open: Callable[[Node], Any] | None = None,
+    section: str = "",
+) -> tuple[str, bool] | None:
+    """The value chosen, and whether by → for what else can be done with it.
+
+    The list opens at the group ``section`` while it has items.
+    """
+    groups = {item["group"] for item in items}
+    answer = await app.run_dialog_async(
+        Picker(
+            items=items,
+            title=title,
+            placeholder=say("type to search"),
+            sidebar=True,
+            max_visible=14,
+            section=section if section in groups else None,
+            report_filter=on_open is not None,
+        ),
+        on_open=on_open,
+    )
+    if isinstance(answer, dict):
+        return str(answer["value"]), bool(answer.get("more"))
+    return (str(answer), False) if answer else None
+
+
+async def _running(app: App, value: str, name: str) -> str | None:
+    """Attach / stop for the running session ``name`` (``value``: ``url|session_id``); None
+    goes back to the list."""
+    url, _, session_id = value.partition(SEP)
+    choice = await app.run_dialog_async(
+        Picker(
+            items=[
+                {"label": say("attach"), "value": "attach"},
+                {"label": say("stop"), "value": "stop", "tone": "error"},
+                {"label": say("‹ back"), "value": "back"},
+            ],
+            title=say("Running {session_id}", session_id=name),
+        )
+    )
+    if choice == "attach":
+        return value
+    if choice == "stop":
+        sure = not await someone_works(url, session_id) or await app.run_dialog_async(
+            Confirm(
+                question=say(
+                    "A creature is still working. Stop {session_id}? It stays saved.",
+                    session_id=name,
+                )
+            )
+        )
+        if sure:
+            error, later = await stop_session(url, session_id)
+            if error:
+                app.notify(say("not stopped: {why}", why=error), "error")
+                return None
+            if later:
+                app.notify(later, "info")
+            else:
+                stopped = say("stopped {session_id}", session_id=name)
+                app.notify(stopped, "success")
+    return None
+
+
+async def _opened(app: App | None) -> App:
+    """The terminal, or ``app``, started in the theme ktui has."""
+    await asyncio.to_thread(ground.ask)
+    app = app or App(mode="inline", interrupt="event")
+    app.start()
+    tell(app)
+    paint(app, KtuiConfig.load().theme)
+    return app
+
+
+async def _until_ctrl_c(app: App, work: Coroutine[Any, Any, Any]) -> Any:
+    """What ``work`` returns; None when ctrl+c ends it."""
+    task = asyncio.ensure_future(work)
+    loop = asyncio.get_running_loop()
+
+    def left(_event: Any) -> None:
+        loop.call_soon_threadsafe(task.cancel)
+
+    app.on("interrupt")(left)
+    try:
+        await asyncio.wait([task])
+    finally:
+        app.off(left)
+        task.cancel()
+    return None if task.cancelled() else task.result()
+
+
+async def launch(
+    url: str | None = None, app: App | None = None
+) -> tuple[str, str] | None:
+    """Runs the launcher in the terminal (inline; ``app``: another one) until something is
+    chosen. ``url`` is a server that the user named: it may ask who comes first."""
+    why = await sign_in(url, app) if url else ""
+    if why is None:
+        return None
+    running, runnables = await asyncio.gather(
+        running_everywhere(url), asyncio.to_thread(_runnable_items)
+    )
+    app = await _opened(app)
+    if why:
+        app.notify(why, "warning", ttl=WHY_SECONDS)
+    try:
+        return await _until_ctrl_c(app, _chosen(app, url, running, runnables))
+    finally:
+        app.stop()
+
+
+async def _searched(
+    app: App,
+    running: list[dict],
+    recent: list[SavedEntry],
+    runnables: list[dict],
+    where: str,
+    look: Look,
+    section: str,
+) -> tuple[str, bool] | None:
+    """The answer of :func:`_picker` over the three; what is typed is also looked for, by
+    ``look``, in what was said in the ``recent`` sessions, which are ``where``. The list opens
+    at its group ``section``."""
+    title, loop = say("Go on, or start something new"), asyncio.get_running_loop()
+    nodes: list[Node] = []
+
+    def listed() -> list[dict]:
+        return _in_order(running, search.entries, where, runnables)
+
+    def changed() -> None:
+        told = " · ".join(filter(None, (title, search.still)))
+        nodes[0].update(items=listed(), title=told)
+
+    def opened(node: Node) -> None:
+        nodes.append(node)
+
+        @app.on("change", node)
+        def typed(event: Event) -> None:
+            loop.call_soon_threadsafe(search.typed, str(event.value["filter"] or ""))
+
+    search = SaidSearch(look, changed)
+    search.rows = recent
+    try:
+        return await _picker(app, listed(), title, opened, section)
+    finally:
+        search.close()
+
+
+async def _chosen(
+    app: App, url: str | None, running: list[dict], runnables: list[dict]
+) -> tuple[str, str] | None:
+    """The list, until something of it is chosen; see :func:`launch`."""
+    ui, section = Asking(app.run_dialog_async, app.notify), ""
+    lists = bool(url)
+    while True:
+        attachable = [{**i, "more": say("stop")} for i in _running_items(running)]
+        served = await saved_there.rows_of(url) if lists else None
+        lists = served is not None
+        if served is None:
+            where, look = "saved", said_in(session_dir())
+            recent = await asyncio.to_thread(recent_sessions, await to_decide_here())
+        else:
+            where, look = "there", saved_there.said_at(url)
+            recent = [saved_there.entry_of(row) for row in served]
+        items = _in_order(attachable, recent, where, runnables)
+        if not items:
+            return ("install", STARTER)
+        picked = await _searched(
+            app, attachable, recent, runnables, where, look, section
+        )
+        if picked is None:
+            return None
+        chosen, more = picked
+        verb, _, value = chosen.partition(":")
+        if verb == "run" or (verb == "attach" and not more):
+            return (verb, value)
+        entry = next(i for i in items if i["value"] == chosen)
+        called, section = entry["label"], entry["group"]
+        if verb == "attach":
+            if await _running(app, value, called):
+                return (verb, value)
+        elif verb == "there":
+            row = next(one for one in served or () if one["name"] == value)
+            if (resumed := await act_on_listed(ui, url, row, more)) is not None:
+                return resumed
+        elif (
+            resumed := await act_on_saved(ui, value, called, running, more)
+        ) is not None:
+            return resumed
+        if running:
+            running = await running_everywhere(url)
+
+
+async def pick_running(
+    url: str, sessions: list[dict], app: App | None = None
+) -> tuple[str, str] | None:
+    """One of ``sessions`` as its server and id, or None; ``url`` is the server named first."""
+    app = await _opened(app)
+    title = say("Attach · {url}", url=url)
+    try:
+        picked = await _until_ctrl_c(app, _picker(app, _running_items(sessions), title))
+    finally:
+        app.stop()
+    if not picked:
+        return None
+    at, _, session_id = picked[0].partition(":")[2].rpartition(SEP)
+    return at, session_id

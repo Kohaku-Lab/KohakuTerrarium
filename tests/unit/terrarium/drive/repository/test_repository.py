@@ -21,8 +21,8 @@ from kohakuterrarium.terrarium.drive.errors import (
     DriveTransitionError,
     DriveValidationError,
 )
-from kohakuterrarium.terrarium.drive.memory import MemoryDriveRepository
 from kohakuterrarium.terrarium.drive.models import ActorRef, DriveStatus
+from kohakuterrarium.terrarium.drive.repository.memory import MemoryDriveRepository
 from kohakuterrarium.terrarium.drive.repository.repository import (
     DriveDeadLetter,
     Mutation,
