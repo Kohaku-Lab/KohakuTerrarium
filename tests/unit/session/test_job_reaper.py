@@ -78,24 +78,17 @@ def test_reported_jobs_are_not_reported_again(store):
     assert job_reaper.reaped_ids(store, "other") == set()
 
 
-def test_describe_lists_kind_name_detail_and_age():
-    jobs = [
-        {
-            "job_id": "bg",
-            "kind": "tool",
-            "name": "bash",
-            "detail": "command='sleep 120'",
-            "ts": 1000,
-        },
-        {"job_id": "sa", "kind": "subagent", "name": "explore", "detail": "", "ts": 0},
-    ]
-    text = job_reaper.describe(jobs, now=1000 + 3725)
-    assert text.splitlines() == [
-        "- tool `bash` (command='sleep 120'), job bg, started 1h02m ago",
+@pytest.mark.parametrize(
+    ("seconds", "ago"), [(42, "42s"), (125, "2m"), (3725, "1h02m")]
+)
+def test_describe_lists_kind_name_detail_and_age(seconds, ago):
+    tool = {"job_id": "bg", "kind": "tool", "name": "bash", "ts": 1000}
+    child = {"job_id": "sa", "kind": "subagent", "name": "explore", "ts": 0}
+    jobs = [tool | {"detail": "command='sleep 120'"}, child | {"detail": ""}]
+    assert job_reaper.describe(jobs, now=1000 + seconds).splitlines() == [
+        f"- tool `bash` (command='sleep 120'), job bg, started {ago} ago",
         "- sub-agent `explore`, job sa",
     ]
-    assert job_reaper._duration(42) == "42s"
-    assert job_reaper._duration(125) == "2m"
 
 
 def test_a_call_that_a_new_branch_repeats_did_not_start_again():

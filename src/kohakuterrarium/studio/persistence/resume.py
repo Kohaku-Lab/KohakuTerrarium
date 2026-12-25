@@ -54,6 +54,7 @@ from kohakuterrarium.terrarium.multi_node.record import resumed_on
 from kohakuterrarium.terrarium.multi_node.service import HOST_NODE
 from kohakuterrarium.terrarium.service.node.registry import node_op
 from kohakuterrarium.studio._runtime import as_engine
+from kohakuterrarium.studio.sessions.module_defaults import guard_defaults
 
 logger = get_logger(__name__)
 
@@ -208,6 +209,8 @@ async def _resume(
         options["known_parts"] = known_parts
     if from_worker:
         options["graph_id"] = normalize_session_stem(file)
+    if defaults := await asyncio.to_thread(guard_defaults):
+        options["guard_defaults"] = defaults
     with engine._recipe_identities.apart_from(apart):
         sid = await engine.adopt_session(
             file,

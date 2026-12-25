@@ -15,7 +15,7 @@ from kohakuterrarium.builtins.plugins.browser.plugin import BrowserPlugin
 from kohakuterrarium.modules.plugin.base import PluginContext
 from kohakuterrarium.modules.tool.base import ToolContext, ToolResult
 from tests.helpers.browser_driver import ScriptedDriver
-from tests.unit.browser.test_session import shop
+from tests.helpers.browser_session import shop
 
 FAST = {"action_timeout_s": 0.3, "nav_timeout_s": 0.5}
 

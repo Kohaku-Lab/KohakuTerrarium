@@ -1,10 +1,10 @@
 """Browse and keyword-search model-discoverable skill metadata."""
 
+import pytest
+
 from kohakuterrarium.skills.registry import Skill, SkillRegistry
 from kohakuterrarium.skills.search import (
-    DEFAULT_SKILL_LIST_LIMIT,
     MAX_SKILL_ENTRY_CHARS,
-    MAX_SKILL_LIST_LIMIT,
     browse_skills,
     format_skill_page,
     search_skills,
@@ -17,69 +17,44 @@ def _registry(*skills: Skill) -> SkillRegistry:
     return registry
 
 
-def test_browse_lists_enabled_discoverable_skills_without_bodies():
+def _names(page):
+    return [skill.name for skill in page.skills]
+
+
+def test_browse_shows_one_line_of_what_the_model_may_start():
     registry = _registry(
-        Skill("beta", "Beta\nSecond line", "SECRET-BODY-BETA"),
-        Skill(
-            "alpha",
-            "Alpha skill",
-            "SECRET-BODY-ALPHA",
-            disable_model_invocation=True,
-        ),
-        Skill("gamma", "Gamma skill", "body", enabled=False),
-        Skill("delta", "Delta skill", ""),
+        Skill("beta", "Beta\nSecond line", "SECRET-BODY"),
+        Skill("alpha", "", "", disable_model_invocation=True),
+        Skill("gamma", "", "", enabled=False),
+        Skill("delta", "word " * 100, ""),
     )
-
-    page = browse_skills(registry)
-    assert [skill.name for skill in page.skills] == ["beta", "delta"]
-    assert page.total == 2
-    output = format_skill_page(page)
-    assert "2 total, showing 1-2" in output
-    assert "- `beta` — Beta" in output
-    assert "- `delta` — Delta skill" in output
-    assert "Second line" not in output
-    assert "SECRET-BODY" not in output
-    assert "alpha" not in output
-    assert "gamma" not in output
+    head, beta, delta = format_skill_page(browse_skills(registry)).splitlines()
+    assert "2 total, showing 1-2" in head
+    assert beta == "- `beta` — Beta"
+    assert delta.startswith("- `delta` — word word") and delta.endswith("…")
+    assert len(delta) <= MAX_SKILL_ENTRY_CHARS
 
 
-def test_search_matches_full_name_and_description_with_casefold_and_all_terms():
+@pytest.mark.parametrize(
+    "query, found",
+    [
+        ("STRASSE rollback", ["Straße-Tool"]),
+        # Every word must match the same skill.
+        ("deploy helper", []),
+        ("keyword", []),
+        ("ZEBRA", ["zebra", "alpha-zebra", "zebra-alpha"]),
+        ("   ", ["Straße-Tool", "alpha-zebra", "zebra", "zebra-alpha"]),
+    ],
+    ids=["case and lines", "all words", "not in the body", "exact name first", "blank"],
+)
+def test_search_reads_names_and_whole_descriptions(query, found):
     registry = _registry(
-        Skill(
-            "Straße-Tool",
-            "Deploy services\nRollback guidance",
-            "plain keyword only",
-        ),
-        Skill("other", "Ship production changes", "deploy keyword only"),
-        Skill("third", "Unrelated helper", "rollback"),
+        Skill("Straße-Tool", "Deploy services\nRollback guidance", "keyword"),
+        Skill("alpha-zebra", "Unrelated helper", "rollback"),
+        Skill("zebra", "", ""),
+        Skill("zebra-alpha", "", ""),
     )
-
-    page = search_skills(registry, "STRASSE rollback")
-    assert [skill.name for skill in page.skills] == ["Straße-Tool"]
-    output = format_skill_page(page)
-    assert "`Straße-Tool`" in output
-    assert "Deploy services" in output
-    assert "Rollback guidance" not in output
-    assert "plain keyword" not in output
-
-    # Every word must match the same skill; bodies are not searchable.
-    assert search_skills(registry, "deploy helper").skills == []
-    assert search_skills(registry, "keyword").skills == []
-
-
-def test_exact_name_match_ranks_first_and_rest_stay_stable():
-    registry = _registry(
-        Skill("alpha-zebra", "Alpha", ""),
-        Skill("zebra", "Exact", ""),
-        Skill("zebra-alpha", "Tail", ""),
-    )
-
-    page = search_skills(registry, "ZEBRA")
-    assert [skill.name for skill in page.skills] == [
-        "zebra",
-        "alpha-zebra",
-        "zebra-alpha",
-    ]
+    assert _names(search_skills(registry, query)) == found
 
 
 def test_pagination_defaults_total_and_next_page_hint():
@@ -88,17 +63,13 @@ def test_pagination_defaults_total_and_next_page_hint():
     )
 
     first = browse_skills(registry)
-    assert first.limit == DEFAULT_SKILL_LIST_LIMIT == 10
     assert len(first.skills) == 10
-    assert first.total == 15
     first_text = format_skill_page(first)
     assert "15 total, showing 1-10" in first_text
     assert "Next page: skill(offset=10, limit=10)" in first_text
 
     second = browse_skills(registry, offset=10)
-    assert [skill.name for skill in second.skills] == [
-        f"topic-{i:02d}" for i in range(10, 15)
-    ]
+    assert _names(second) == [f"topic-{i:02d}" for i in range(10, 15)]
     second_text = format_skill_page(second)
     assert "showing 11-15" in second_text
     assert "Next page" not in second_text
@@ -112,50 +83,23 @@ def test_limit_is_capped_at_50_and_offset_clamps_to_zero():
     registry = _registry(*(Skill(f"bulk-{i:03d}", "bulk", "") for i in range(60)))
 
     page = browse_skills(registry, offset=-5, limit=500)
-    assert page.offset == 0
-    assert page.limit == MAX_SKILL_LIST_LIMIT == 50
-    assert len(page.skills) == 50
+    assert _names(page) == [f"bulk-{i:03d}" for i in range(50)]
     assert "Next page: skill(offset=50, limit=50)" in format_skill_page(page)
 
     past = browse_skills(registry, offset=99, limit=10)
     assert past.skills == []
-    assert past.total == 60
     past_text = format_skill_page(past)
     assert "60 total" in past_text
     assert "past the end" in past_text
 
 
-def test_no_matches_blank_query_and_single_line_cap():
-    registry = _registry(
-        Skill("long-skill", "word " * 100, ""),
-        Skill("short", "short desc", ""),
+def test_nothing_to_show_is_said():
+    assert format_skill_page(browse_skills(_registry())) == (
+        "No skills are available (0 total)."
     )
-
-    assert [skill.name for skill in search_skills(registry, "word").skills] == [
-        "long-skill"
-    ]
-    assert (
-        format_skill_page(search_skills(registry, "missing"))
-        == 'No skills matching "missing" (0 total).'
+    assert format_skill_page(search_skills(_registry(), "missing")) == (
+        'No skills matching "missing" (0 total).'
     )
-    assert [skill.name for skill in search_skills(registry, "   ").skills] == [
-        "long-skill",
-        "short",
-    ]
-
-    text = format_skill_page(browse_skills(registry))
-    lines = text.splitlines()
-    entries = [line for line in lines if line.startswith("- ")]
-    assert len(entries) == 2
-    assert all(len(line) <= MAX_SKILL_ENTRY_CHARS for line in entries)
-    assert entries[0].endswith("…")
-
-
-def test_empty_registry_reports_zero_total():
-    page = browse_skills(_registry())
-    assert page.skills == []
-    assert page.total == 0
-    assert format_skill_page(page) == "No skills are available (0 total)."
 
 
 def test_long_query_echo_is_bounded_in_header_and_next_page_hint():

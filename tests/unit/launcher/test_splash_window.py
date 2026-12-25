@@ -1,19 +1,8 @@
-"""Unit tests for the launcher splash window driver.
+"""The splash window: the toolkit on the main thread, the work beside it.
 
-Every GUI toolkit pywebview wraps insists on owning the process's main
-thread. The original splash ran ``webview.start()`` on a background
-thread, which raised immediately — but ``webview.create_window()`` had
-already appended the splash to pywebview's process-global window list.
-The framework's own ``webview.start()`` (same process, main thread,
-right after the launcher hands off) then materialised that stale entry
-as a frameless, always-on-top window polling a progress server that was
-long gone: "Starting…" with a 0% bar the user could not close.
-
-``run_with_splash`` inverts the threading: the toolkit loop owns the
-main thread, the install work runs on a worker, and the window is
-unregistered on every exit path. The fake ``webview`` module below
-mirrors exactly the surface the driver uses (``windows`` registry,
-``create_window``, ``start``, ``Window.destroy``, ``Window.events``).
+A window left in pywebview's process-wide list is opened again by the
+framework's own ``webview.start()``, as one the user cannot close. The fake
+``webview`` has the surface the driver uses and pywebview's threading rules.
 """
 
 import http.client
@@ -60,8 +49,7 @@ class _FakeWindow:
         self.destroyed_after: list[str] = []
 
     def destroy(self) -> None:
-        # pywebview blocks destroy() until the window has been shown and
-        # raises once it gives up waiting.
+        # As pywebview does: wait for the window, raise when it never comes.
         if not self.events.shown.wait(20):
             raise RuntimeError("Main window failed to start")
         self.destroy_calls += 1
@@ -80,9 +68,7 @@ class _FakeWebview(types.ModuleType):
         self.start_threads: list[str] = []
         self.fail_start = fail_start
         self.trace: list[str] = []
-        # Work functions block on this so the worker cannot outrun the
-        # main thread; work that finishes first legitimately gets no
-        # window at all.
+        # Work that ends before the main thread gets here has no window.
         self.started = threading.Event()
         self._changed = threading.Event()
 
@@ -117,7 +103,7 @@ class _FakeWebview(types.ModuleType):
 def _get_progress(endpoint: str) -> dict:
     host_port = endpoint.split("://", 1)[1].split("/", 1)[0]
     host, port = host_port.split(":", 1)
-    conn = http.client.HTTPConnection(host, int(port), timeout=2.0)
+    conn = http.client.HTTPConnection(host, int(port), timeout=0.5)
     try:
         conn.request("GET", "/progress")
         resp = conn.getresponse()
@@ -129,8 +115,7 @@ def _get_progress(endpoint: str) -> dict:
 
 @pytest.fixture
 def no_tk(monkeypatch):
-    # Tk would open a real window on a desktop test box; the Tk backend
-    # is a visual fallback and stays out of the unit tier.
+    # Tk would open a real window.
     monkeypatch.setitem(sys.modules, "tkinter", None)
 
 
@@ -164,8 +149,6 @@ class TestRunWithSplashPywebview:
         assert fake_webview.start_threads == ["MainThread"]
         window = fake_webview.created[0]
         assert window.title == "KohakuTerrarium"
-        # Same-origin page: no CORS / private-network gate between the
-        # page and its progress feed.
         assert window.url == seen["page_url"]
         assert window.kwargs["frameless"] is True
         assert window.destroy_calls == 1
@@ -187,8 +170,6 @@ class TestRunWithSplashPywebview:
         assert splash_window.run_with_splash(work) == 7
         assert calls == [1]
         assert fake.start_threads == ["MainThread"]
-        # The stale entry is what the framework's later start() would
-        # resurrect as an unclosable zombie splash.
         assert fake.windows == []
 
     def test_off_main_thread_never_registers_a_window(self, fake_webview):

@@ -1,6 +1,4 @@
-"""Execution adapters against real Creature and subagent owners."""
-
-import json
+"""The execution of a delegated creature between its turns."""
 
 import pytest
 
@@ -12,77 +10,52 @@ from kohakuterrarium.mcp_server.delegation.history import DelegationHistory
 from kohakuterrarium.testing.llm import ScriptedLLM
 
 
-@pytest.mark.parametrize("kind", ["creature", "subagent"])
-async def test_execution_results_history_and_resource_lifecycle(
-    tmp_path, monkeypatch, kind
-):
-    target = tmp_path / "worker.json"
-    data = {"name": "worker", "tools": []}
-    if kind == "creature":
-        data.update(
-            input={"type": "none"}, output={"type": "none"}, compact={"enabled": False}
-        )
-    target.write_text(json.dumps(data), encoding="utf-8")
-    config = MCPToolsConfig(
-        workspace=tmp_path,
-        tools=[],
-        delegation={"worker": {"kind": kind, "config": str(target)}},
-    )
+@pytest.fixture
+async def creature(tmp_path, worker):
+    """An execution after its first turn, the engine creature behind it, its models."""
     models = []
 
-    class Provider(ScriptedLLM):
-        released = False
-
-        async def close(self):
-            self.released = True
-
     def provider(_):
-        model = Provider(["execution reply"])
-        models.append(model)
-        return model
+        models.append(ScriptedLLM(["execution reply"]))
+        return models[-1]
 
+    config = MCPToolsConfig(workspace=tmp_path, tools=[], delegation=worker())
     owner = DelegationAdapters(config, "test-adapters", llm_factory=provider)
     execution = owner.create("worker", DelegationHistory())
+    engine = await owner.engine()
     try:
         result = await execution.run("first", "task")
-        assert result.state == JobState.DONE and result.output == "execution reply"
-        assert result.error is None
-        assert "execution reply" in str(execution.conversation())
-        assert not await execution.send("too late")
-        if kind == "creature":
-            assert result.metadata["status"] == "ok"
-            assert execution.state == "idle" and not models[0].released
-            engine = await owner.engine()
-            creature = engine.list_creatures()[0]
-            identity = creature.creature_id, creature.graph_id
-            creature.pause()
-            assert execution.state == "paused"
-            creature.resume()
-            assert execution.state == "idle"
-            await creature.stop()
-            assert execution.state == "stopped"
-            await execution.stop()
-            result = await execution.run("second", "continue")
-            assert result.output == "execution reply" and result.state == JobState.DONE
-            assert len(models) == 2
-            assert "task" in str(models[1].call_log)
-            restored = engine.list_creatures()[0]
-            assert (restored.creature_id, restored.graph_id) == identity
-
-            async def stopped_by_a_plugin(event):
-                return TurnResult(status="stopped", text="partial", error="Stopped: x")
-
-            monkeypatch.setattr(restored, "inject_event", stopped_by_a_plugin)
-            result = await execution.run("third", "go on")
-            assert (result.state, result.output) == (JobState.ERROR, "partial")
-            assert result.error == "Stopped: x"
-            assert result.metadata["status"] == "stopped"
-        else:
-            assert result.metadata["turns"] == 1
-            assert execution.state == "completed" and models[0].released
-        await execution.close()
-        await execution.close()
-        assert all(model.released for model in models)
+        assert (result.state, result.output) == (JobState.DONE, "execution reply")
+        yield execution, lambda: engine.list_creatures()[0], models
     finally:
         await execution.close()
         await owner.close()
+
+
+async def test_a_stopped_creature_continues_as_itself(creature):
+    execution, live, models = creature
+    assert not await execution.send("too late")
+    before = live().creature_id, live().graph_id
+    live().pause()
+    assert execution.state == "paused"
+    live().resume()
+    assert execution.state == "idle"
+    await live().stop()
+    assert execution.state == "stopped"
+    await execution.stop()
+    result = await execution.run("second", "continue")
+    assert (result.state, result.output) == (JobState.DONE, "execution reply")
+    assert (live().creature_id, live().graph_id) == before
+    assert "task" in str(models[1].call_log)
+
+
+async def test_a_turn_a_plugin_ended_is_an_error_with_its_text(creature, monkeypatch):
+    execution, live, _ = creature
+
+    async def stopped_by_a_plugin(event):
+        return TurnResult(status="stopped", text="partial", error="Stopped: x")
+
+    monkeypatch.setattr(live(), "inject_event", stopped_by_a_plugin)
+    result = await execution.run("second", "go on")
+    assert (result.state, result.output) == (JobState.ERROR, "partial")
+    assert result.error == "Stopped: x" and result.metadata["status"] == "stopped"

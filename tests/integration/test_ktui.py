@@ -837,11 +837,12 @@ async def _type(app: App, text: str, key: str = "enter") -> None:
     await asyncio.sleep(0.05 + 0.012 * len(text))
 
 
-async def _first_run(monkeypatch, tmp_path) -> None:
+async def test_the_first_start_without_a_model(monkeypatch, tmp_path) -> None:
     """No model yet: the offer opens once and then waits, as does the first message; a wrong address is put right
     and the creature answers the message."""
     creature = _creature(monkeypatch, tmp_path, [], "newcomer")
     creature.agent._adopt_llm(DeferredLLMProvider("No key. Run something."), "")
+    monkeypatch.setattr(everywhere, "LOOKS_EVERY", 0.1)
     monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "new-install"))
     monkeypatch.setenv("LC_ALL", "en")
     monkeypatch.setattr(local_servers, "_ADDRESSES", {})
@@ -915,9 +916,12 @@ async def _first_run(monkeypatch, tmp_path) -> None:
             await asyncio.wait_for(run, 10)
 
 
-async def _lessons(monkeypatch, tmp_path) -> None:
+@pytest.mark.real_llm_provider
+async def test_the_tutorial_without_a_model(monkeypatch, tmp_path) -> None:
     """Without a model the tutorial plays its script: five lessons, one waiting question
     each, the last one in the session that was closed and resumed."""
+    monkeypatch.setattr(everywhere, "LOOKS_EVERY", 0.1)
+    monkeypatch.setattr(lessons, "CHECK_SECONDS", 0.05)
     monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "learner"))
     monkeypatch.setenv("LC_ALL", "en")
     monkeypatch.setattr(DemoProvider, "chunk_seconds", 0)
@@ -2112,9 +2116,6 @@ class TestKtuiWorkflow:
             assert (
                 creature.agent.output_router.default_output is not shell.focused.output
             )
-        await _first_run(monkeypatch, tmp_path)
-        with real_llm_providers():
-            await _lessons(monkeypatch, tmp_path)
 
     async def test_the_conversation_of_one_that_left_opens_over_the_input(
         self, monkeypatch, tmp_path

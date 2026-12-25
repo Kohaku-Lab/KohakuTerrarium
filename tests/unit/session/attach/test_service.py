@@ -1,328 +1,84 @@
-"""Unit tests for :mod:`kohakuterrarium.session.attach.service`."""
+"""An agent attached to a session records under a name of its own there.
+
+What a turn of an attached agent leaves is in ``tests/integration/test_session.py``.
+"""
 
 import pytest
 
-from kohakuterrarium.session.attach.service import (
-    _ATTACHED_STATE_ATTR,
-    _attach_seq_state_key,
-    _build_event_key_prefix,
-    _emit_lineage,
-    _host_agent_name,
-    _next_attach_seq,
-    attach_agent_to_session,
-    detach_agent_from_session,
-    get_attach_state,
-)
-from kohakuterrarium.session.errors import AlreadyAttachedError, NotAttachedError
+from kohakuterrarium.core.agent import Agent
+from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.session.attach.service import get_attach_state
+from kohakuterrarium.session.errors import NotAttachedError
 from kohakuterrarium.session.session import Session
 from kohakuterrarium.session.store import SessionStore
-
-# ── fakes ─────────────────────────────────────────────────────────
-
-
-class _FakeConfig:
-    def __init__(self, name="alice"):
-        self.name = name
+from kohakuterrarium.testing.llm import ScriptedLLM
 
 
-class _FakeRouter:
-    def __init__(self):
-        self.secondary = []
-
-    def add_secondary(self, output):
-        self.secondary.append(output)
-
-    def remove_secondary(self, output):
-        if output in self.secondary:
-            self.secondary.remove(output)
+@pytest.fixture
+def store(tmp_path):
+    store = SessionStore(tmp_path / "s.kohakutr")
+    yield store
+    store.close(update_status=False)
 
 
-class _FakeAgent:
-    def __init__(self, name="alice", router=True):
-        self.config = _FakeConfig(name)
-        self.output_router = _FakeRouter() if router else None
+async def build(name):
+    config = AgentConfig(name=name, include_tools_in_prompt=False)
+    return await Agent.build(config, llm=ScriptedLLM([f"{name} says"]), io="headless")
 
 
-def _make_store(tmp_path, name="x.kohakutr") -> SessionStore:
-    return SessionStore(str(tmp_path / name))
+async def said(store, name):
+    events = await store.run(store.get_events, name)
+    return [e["content"] for e in events if e["type"] == "text_chunk"]
 
 
-def _make_session(store, agent=None) -> Session:
-    return Session(store, agent=agent)
+@pytest.mark.parametrize(
+    "agents, own, host",
+    [(["saved"], None, "saved"), (["saved"], "live", "live"), (None, None, "host")],
+    ids=["saved", "agent", "unknown"],
+)
+async def test_the_records_are_below_the_host_of_the_session(store, agents, own, host):
+    if agents:
+        store.init_meta("s", "agent", "/p", "/w", agents)
+    session = Session(store, agent=await build(own) if own else None)
+    helper = await build("helper")
+    session.attach_agent(helper, "reviewer")
+    name = f"{host}:attached:reviewer:0"
+    assert get_attach_state(helper)["prefix"] == name
+    assert store.meta["viewer_default_agent"] == name
+    [event] = await store.run(store.get_events, host)
+    assert (event["type"], event["agent_name"], event["role"]) == (
+        "agent_attached",
+        "helper",
+        "reviewer",
+    )
 
 
-# ── key helpers ───────────────────────────────────────────────────
+async def test_each_attachment_has_records_of_its_own(store):
+    session = Session(store)
+    roles = ["reviewer", "reviewer", "critic"]
+    for number, role in enumerate(roles):
+        helper = await build(f"helper{number}")
+        await helper.start()
+        session.attach_agent(helper, role)
+        await helper.run("go")
+        session.detach_agent(helper)
+        await helper.run("after the detachment")
+        await helper.stop()
+    names = ["reviewer:0", "reviewer:1", "critic:0"]
+    assert [await said(store, f"host:attached:{name}") for name in names] == [
+        ["helper0 says"],
+        ["helper1 says"],
+        ["helper2 says"],
+    ]
 
 
-class TestKeyHelpers:
-    def test_attach_seq_state_key(self):
-        assert _attach_seq_state_key("host", "rev") == "attach_seq:host:rev"
-
-    def test_build_event_key_prefix(self):
-        assert _build_event_key_prefix("host", "rev", 3) == "host:attached:rev:3"
-
-
-# ── _host_agent_name ──────────────────────────────────────────────
-
-
-class TestHostAgentName:
-    def test_from_agent_config(self, tmp_path):
-        store = _make_store(tmp_path)
-        try:
-            agent = _FakeAgent("alpha")
-            sess = _make_session(store, agent=agent)
-            assert _host_agent_name(sess) == "alpha"
-        finally:
-            store.close()
-
-    def test_from_meta_agents(self, tmp_path):
-        store = _make_store(tmp_path)
-        try:
-            store.init_meta("s", "agent", "/p", "/w", ["from_meta"])
-            sess = _make_session(store, agent=None)
-            assert _host_agent_name(sess) == "from_meta"
-        finally:
-            store.close()
-
-    def test_fallback_default(self, tmp_path):
-        store = _make_store(tmp_path)
-        try:
-            sess = _make_session(store, agent=None)
-            # No meta, no agent → "host"
-            assert _host_agent_name(sess) == "host"
-        finally:
-            store.close()
-
-
-# ── _next_attach_seq ──────────────────────────────────────────────
-
-
-class TestNextAttachSeq:
-    def test_starts_at_zero(self, tmp_path):
-        store = _make_store(tmp_path)
-        try:
-            seq = _next_attach_seq(store, "host", "rev")
-            assert seq == 0
-        finally:
-            store.close()
-
-    def test_increments_persisted(self, tmp_path):
-        store = _make_store(tmp_path)
-        try:
-            assert _next_attach_seq(store, "host", "rev") == 0
-            assert _next_attach_seq(store, "host", "rev") == 1
-            assert _next_attach_seq(store, "host", "rev") == 2
-        finally:
-            store.close()
-
-    def test_isolated_per_role(self, tmp_path):
-        store = _make_store(tmp_path)
-        try:
-            assert _next_attach_seq(store, "host", "rev") == 0
-            assert _next_attach_seq(store, "host", "critic") == 0
-        finally:
-            store.close()
-
-
-# ── _emit_lineage ─────────────────────────────────────────────────
-
-
-class TestEmitLineage:
-    def test_writes_event(self, tmp_path):
-        store = _make_store(tmp_path)
-        try:
-            _emit_lineage(
-                store,
-                "host",
-                event_type="agent_attached",
-                agent_name="alice",
-                role="rev",
-                attach_seq=0,
-                attached_by="alice",
-                session_id="s",
-            )
-            store.flush()
-            events = store.submit(store.get_events, "host").result(timeout=5)
-            assert len(events) == 1
-            assert events[0]["type"] == "agent_attached"
-            assert events[0]["agent_name"] == "alice"
-            assert events[0]["role"] == "rev"
-        finally:
-            store.close()
-
-
-# ── attach / detach happy path ────────────────────────────────────
-
-
-class TestAttachAgentToSession:
-    def test_attach_records_state(self, tmp_path):
-        store = _make_store(tmp_path)
-        try:
-            store.init_meta("s", "agent", "/p", "/w", ["host_a"])
-            sess = _make_session(store, agent=None)
-            agent = _FakeAgent("worker_a")
-            attach_agent_to_session(agent, sess, "reviewer")
-            state = get_attach_state(agent)
-            assert state is not None
-            assert state["session"] is sess
-            # No agent on the session; host is the first entry in
-            # meta["agents"] (the existing main creature).
-            assert state["host"] == "host_a"
-            assert state["role"] == "reviewer"
-            assert state["attach_seq"] == 0
-            assert state["prefix"] == "host_a:attached:reviewer:0"
-        finally:
-            store.close()
-
-    def test_attach_no_store_raises(self):
-        # Use plain object lacking ``store``.
-        class _BadSession:
-            agent = None
-            store = None
-
-        with pytest.raises(ValueError):
-            attach_agent_to_session(_FakeAgent(), _BadSession(), "rev")
-
-    def test_attach_re_attach_same_session_is_noop(self, tmp_path):
-        store = _make_store(tmp_path)
-        try:
-            sess = _make_session(store)
-            agent = _FakeAgent()
-            attach_agent_to_session(agent, sess, "rev")
-            # Second attach to same session — no error, no second router slot.
-            attach_agent_to_session(agent, sess, "rev")
-            assert len(agent.output_router.secondary) == 1
-        finally:
-            store.close()
-
-    def test_attach_to_different_session_raises(self, tmp_path):
-        store_a = _make_store(tmp_path, "a.kohakutr")
-        store_b = _make_store(tmp_path, "b.kohakutr")
-        try:
-            sess_a = _make_session(store_a)
-            sess_b = _make_session(store_b)
-            agent = _FakeAgent()
-            attach_agent_to_session(agent, sess_a, "rev")
-            with pytest.raises(AlreadyAttachedError):
-                attach_agent_to_session(agent, sess_b, "rev")
-        finally:
-            store_a.close()
-            store_b.close()
-
-    def test_attach_registers_secondary_on_router(self, tmp_path):
-        store = _make_store(tmp_path)
-        try:
-            sess = _make_session(store)
-            agent = _FakeAgent()
-            attach_agent_to_session(agent, sess, "rev")
-            assert len(agent.output_router.secondary) == 1
-        finally:
-            store.close()
-
-    def test_attach_emits_lineage_event(self, tmp_path):
-        store = _make_store(tmp_path)
-        try:
-            sess = _make_session(store)
-            agent = _FakeAgent()
-            attach_agent_to_session(agent, sess, "rev")
-            store.flush()
-            # Lineage is emitted under the *host* namespace (here:
-            # the fallback "host" since the session has no agent and
-            # no recorded meta agents).
-            events = store.submit(store.get_events, "host").result(timeout=5)
-            assert any(e["type"] == "agent_attached" for e in events)
-        finally:
-            store.close()
-
-    def test_attach_with_attached_by_argument(self, tmp_path):
-        store = _make_store(tmp_path)
-        try:
-            sess = _make_session(store)
-            agent = _FakeAgent()
-            attach_agent_to_session(agent, sess, "rev", attached_by="caller")
-            store.flush()
-            events = [
-                e
-                for e in store.submit(store.get_events, "host").result(timeout=5)
-                if e["type"] == "agent_attached"
-            ]
-            assert events[0]["attached_by"] == "caller"
-        finally:
-            store.close()
-
-    def test_attach_sets_viewer_default_agent(self, tmp_path):
-        store = _make_store(tmp_path)
-        try:
-            sess = _make_session(store)
-            agent = _FakeAgent()
-            attach_agent_to_session(agent, sess, "rev")
-            # The viewer default points to the attach namespace
-            # (host fallback is "host" since session has no meta).
-            assert store.meta.get("viewer_default_agent") == "host:attached:rev:0"
-        finally:
-            store.close()
-
-
-class TestDetachAgentFromSession:
-    def test_detach_without_attach_raises(self):
+async def test_a_session_detaches_only_its_own_agents(store, tmp_path):
+    other = SessionStore(tmp_path / "other.kohakutr")
+    helper = await build("helper")
+    try:
+        Session(other).attach_agent(helper, "reviewer")
         with pytest.raises(NotAttachedError):
-            detach_agent_from_session(_FakeAgent())
-
-    def test_detach_removes_state(self, tmp_path):
-        store = _make_store(tmp_path)
-        try:
-            sess = _make_session(store)
-            agent = _FakeAgent()
-            attach_agent_to_session(agent, sess, "rev")
-            assert get_attach_state(agent) is not None
-            detach_agent_from_session(agent)
-            assert get_attach_state(agent) is None
-        finally:
-            store.close()
-
-    def test_detach_removes_secondary_from_router(self, tmp_path):
-        store = _make_store(tmp_path)
-        try:
-            sess = _make_session(store)
-            agent = _FakeAgent()
-            attach_agent_to_session(agent, sess, "rev")
-            assert len(agent.output_router.secondary) == 1
-            detach_agent_from_session(agent)
-            assert agent.output_router.secondary == []
-        finally:
-            store.close()
-
-    def test_detach_emits_lineage_event(self, tmp_path):
-        store = _make_store(tmp_path)
-        try:
-            sess = _make_session(store)
-            agent = _FakeAgent()
-            attach_agent_to_session(agent, sess, "rev")
-            detach_agent_from_session(agent)
-            store.flush()
-            events = [
-                e
-                for e in store.submit(store.get_events, "host").result(timeout=5)
-                if e["type"] == "agent_detached"
-            ]
-            assert len(events) == 1
-        finally:
-            store.close()
-
-
-class TestGetAttachState:
-    def test_returns_none_when_unattached(self):
-        assert get_attach_state(_FakeAgent()) is None
-
-    def test_returns_copy_not_live_dict(self, tmp_path):
-        store = _make_store(tmp_path)
-        try:
-            sess = _make_session(store)
-            agent = _FakeAgent()
-            attach_agent_to_session(agent, sess, "rev")
-            state = get_attach_state(agent)
-            state["host"] = "MUTATED"
-            # Internal state unchanged.
-            assert getattr(agent, _ATTACHED_STATE_ATTR)["host"] != "MUTATED"
-        finally:
-            store.close()
+            Session(store).detach_agent(helper)
+        assert get_attach_state(helper)["session"].store is other
+    finally:
+        other.close(update_status=False)

@@ -152,6 +152,55 @@ WORDS: dict[str, tuple[str, ...]] = {
         "출력 {name}",
         "Ausgabe {name}",
     ),
+    "switches the sandbox off": (
+        "關掉沙盒",
+        "关掉沙箱",
+        "サンドボックスをオフにする",
+        "샌드박스를 끔",
+        "schaltet die Sandbox aus",
+    ),
+    "does not ask before changes": (
+        "變更前不先詢問",
+        "改动前不先询问",
+        "変更の前に確認しない",
+        "변경 전에 묻지 않음",
+        "fragt vor Änderungen nicht nach",
+    ),
+    "switches the plugin {name} off": (
+        "關掉外掛 {name}",
+        "关掉插件 {name}",
+        "プラグイン {name} をオフにする",
+        "플러그인 {name}을(를) 끔",
+        "schaltet das Plugin {name} aus",
+    ),
+    "loosens the sandbox": (
+        "放寬沙盒",
+        "放宽沙箱",
+        "サンドボックスの制限をゆるめる",
+        "샌드박스 제한을 완화함",
+        "lockert die Sandbox",
+    ),
+    "asks before fewer changes": (
+        "較少變更會先詢問",
+        "较少改动会先询问",
+        "確認する変更を減らす",
+        "묻는 변경을 줄임",
+        "fragt vor weniger Änderungen nach",
+    ),
+    "changes what the plugin {name} lets through": (
+        "改變外掛 {name} 放行的內容",
+        "改变插件 {name} 放行的内容",
+        "プラグイン {name} が通すものを変える",
+        "플러그인 {name}이(가) 허용하는 것을 바꿈",
+        "ändert, was das Plugin {name} durchlässt",
+    ),
+    "never asks before {name}": (
+        "使用 {name} 前從不詢問",
+        "使用 {name} 前从不询问",
+        "{name} の前に確認しない",
+        "{name} 사용 전에 묻지 않음",
+        "fragt vor {name} nie nach",
+    ),
 }
 
 _KINDS = {
@@ -167,6 +216,13 @@ _KINDS = {
     "folder": "working folder",
     "input": "input {name}",
     "output": "output {name}",
+    "guard_off.sandbox": "switches the sandbox off",
+    "guard_off.permgate": "does not ask before changes",
+    "guard_off": "switches the plugin {name} off",
+    "guard_options.sandbox": "loosens the sandbox",
+    "guard_options.permgate": "asks before fewer changes",
+    "guard_options": "changes what the plugin {name} lets through",
+    "allowed": "never asks before {name}",
 }
 
 Say = Callable[..., str]
@@ -174,12 +230,15 @@ Say = Callable[..., str]
 
 def part_named(part: Mapping[str, str], say: Say) -> str:
     """What a part is and is called."""
-    return say(_KINDS.get(part["kind"], "{name}"), name=part["name"])
+    kind, name = part["kind"], part["name"]
+    found = _KINDS.get(f"{kind}.{name}") or _KINDS.get(kind, "{name}")
+    return say(found, name=name)
 
 
 def part_line(part: Mapping[str, str], say: Say) -> str:
-    """A part with its exact command, module or address."""
-    return f"{part_named(part, say)}: {part['runs']}"
+    """A part with its exact command, module, address or options."""
+    named = part_named(part, say)
+    return f"{named}: {part['runs']}" if part["runs"] else named
 
 
 def guard_lines(name: str, guard: Mapping[str, Any], say: Say) -> tuple[str, str]:

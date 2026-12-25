@@ -9,6 +9,7 @@ from typing import Any
 from kohakuterrarium.llm.cost import add_cost, no_cost
 from kohakuterrarium.session.repair.damage import shows_damage
 from kohakuterrarium.studio.persistence.session_index.current import current_index
+from kohakuterrarium.studio.persistence.session_index.only import is_studios
 from kohakuterrarium.studio.usage.recorded import Used, recorded_in, starter_in
 from kohakuterrarium.utils.logging import get_logger
 
@@ -49,12 +50,17 @@ class Sum:
 
 @dataclass(frozen=True)
 class Session:
-    """A session as its use is listed."""
+    """A session as its use is listed; all those of Studio are :data:`STUDIOS`."""
 
+    # Empty for one that stands for several.
     name: str
     title: str
     started_by: str = ""
     summary: str = ""
+
+
+# What raising creatures used is one line, whatever conversations it took.
+STUDIOS = Session("", "Studio")
 
 
 @dataclass
@@ -135,9 +141,9 @@ def spent(
             out.unread += 1
             continue
         title = row.get("title") or row.get("preview") or ""
-        session = Session(
-            row["name"], title, found.started_by, row.get("summary") or ""
-        )
+        about = row.get("summary") or ""
+        session = Session(row["name"], title, found.started_by, about)
+        session = STUDIOS if is_studios(row) else session
         # Somebody else has used what is older in a copy they gave.
         since = max(start, (row.get("given") or {}).get("at", 0))
         out.rows += [(session, used) for used in _new(found.rows, since, marks)]
@@ -169,7 +175,7 @@ def used_since(
 ) -> dict[str, Any]:
     """Tokens and cost from ``since`` on, in total and by session.
 
-    It goes back ``most_days`` days at most.
+    The sessions of Studio are one, without a ``name``. It goes back ``most_days`` days at most.
     """
     since = max(since, start_of_day(now, most_days - 1))
     days = (now.date() - since.astimezone(now.tzinfo).date()).days + 1
@@ -195,4 +201,13 @@ def used_since(
     }
 
 
-__all__ = ["Session", "Spent", "Sum", "spent", "spent_in", "start_of_day", "used_since"]
+__all__ = [
+    "STUDIOS",
+    "Session",
+    "Spent",
+    "Sum",
+    "spent",
+    "spent_in",
+    "start_of_day",
+    "used_since",
+]

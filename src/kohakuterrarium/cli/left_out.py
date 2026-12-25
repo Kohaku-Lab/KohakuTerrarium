@@ -23,14 +23,23 @@ _not_restored = deferred_module("kohakuterrarium.terrarium.resume.not_restored")
 _servers = deferred_module("kohakuterrarium.builtins.ktui.servers")
 
 
-def ask_about_parts(path: Path, pwd: str | None, *, asks: bool) -> bool:
+def ask_about_parts(
+    path: Path,
+    pwd: str | None,
+    *,
+    asks: bool,
+    guard_defaults: Mapping[str, Any] | None = None,
+) -> bool:
     """Whether to use what only the file of a session names.
 
     It is listed first. With ``pwd`` its folder is chosen already. Without a person to
-    ask, the session goes on with what is here.
+    ask, the session goes on with what is here. ``guard_defaults`` are what the user has
+    new creatures start with, by plugin.
     """
     parts = [
-        part for part in would_go_without(path) if part.kind != "folder" or not pwd
+        part
+        for part in would_go_without(path, guard_defaults)
+        if part.kind != "folder" or not pwd
     ]
     # The resume need not say it again.
     warnings.simplefilter("ignore", _not_restored.LeftOutWarning)
