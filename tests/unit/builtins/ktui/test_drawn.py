@@ -1,6 +1,8 @@
 """Unit tests for :mod:`kohakuterrarium.builtins.ktui.drawn`."""
 
-from kohakuterrarium.builtins.ktui.drawn import Drawn
+from kohakuterrarium.builtins.ktui.drawn import Drawn, Recorded
+from kohakuterrarium.builtins.ktui.replay import replay
+from kohakuterrarium.builtins.ktui.spent import Usage
 
 FIRST = [
     ("user_message", ("hi", None, 1)),
@@ -51,3 +53,24 @@ def test_the_same_line_a_second_time_is_drawn_again():
     assert _drawn(*FIRST, timed[0]).missing([*FIRST, timed[1]])[1:] == []
     # and not one that is drawn already
     assert _drawn(*FIRST, noted, *again).missing([*FIRST, noted, *again]) == []
+
+
+def test_only_the_turn_that_goes_on_has_calls_that_run():
+    log = []
+    for turn, call in enumerate(("cut_off", "beside", "now"), 1):
+        at = {"turn_index": turn, "branch_id": 1, "ts": turn * 10.0}
+        log += [
+            {"type": "user_input", "content": f"turn {turn}", **at},
+            {"type": "user_message", "content": f"turn {turn}", **at},
+            {"type": "processing_start", **at},
+            {"type": "tool_call", "name": "bash", "call_id": call, "args": {}, **at},
+        ]
+    view = Recorded(Usage())
+    replay(view, log, running=True, background=["beside"])
+    calls = [(m, args[0]) for m, args in view.calls if m.startswith("tool_")]
+    assert calls == [
+        ("tool_start", "cut_off"),
+        ("tool_end", "cut_off"),
+        ("tool_runs", "beside"),
+        ("tool_runs", "now"),
+    ]

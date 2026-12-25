@@ -95,6 +95,7 @@ message with its files in the box.
 - A message you take back before its turn takes its files along.
 - The creature works on its own copy, in `given_copies` beside them, and may change it. The file in
   the chat stays what you gave.
-- A fork of the session goes on with the same copy, as long as it is there.
+- A fork of the session has a copy of its own, as the file was at the fork. What either changes, the
+  other does not see.
 - Files saved in the creature's folder, and files given by path in ktui, belong to you: KT never
   deletes them.

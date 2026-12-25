@@ -47,6 +47,15 @@ class FilesBody(BaseModel):
     files: list[str]
 
 
+class PairBody(BaseModel):
+    left: str = ""
+    right: str = ""
+
+
+class MessagesBody(BaseModel):
+    messages: list[str]
+
+
 class NameBody(BaseModel):
     name: str
     description: str = ""
@@ -172,6 +181,53 @@ async def restore(
 ) -> dict:
     """Make files of the creature what they were then."""
     return await ask_here(service, "raising.restore", at=at, files=body.files)
+
+
+@router.get("/creatures/{name}/generations")
+async def generations(
+    at: dict[str, str] = Depends(raised_creature), service: Any = Depends(get_service)
+) -> dict:
+    """The generations of a creature, the newest first, and what it was tried with."""
+    return await ask_here(service, "raising.generations", at=at)
+
+
+@router.post("/creatures/{name}/generations/{generation}")
+async def go_back(
+    generation: str,
+    at: dict[str, str] = Depends(raised_creature),
+    service: Any = Depends(get_service),
+) -> dict:
+    """Make the creature what it was in a generation, and end the comparison."""
+    return await ask_here(service, "raising.go_back", at=at, generation=generation)
+
+
+@router.post("/creatures/{name}/compare")
+async def compare(
+    body: PairBody,
+    at: dict[str, str] = Depends(raised_creature),
+    service: Any = Depends(get_service),
+) -> dict:
+    """Load two generations beside each other; an empty one is the present state."""
+    return await ask_here(
+        service, "raising.compare", at=at, left=body.left, right=body.right
+    )
+
+
+@router.post("/creatures/{name}/compare/say")
+async def say_to_both(
+    body: MessagesBody,
+    at: dict[str, str] = Depends(raised_creature),
+    service: Any = Depends(get_service),
+) -> dict:
+    """Give both the same messages, one after the other."""
+    return await ask_here(service, "raising.say_to_both", at=at, messages=body.messages)
+
+
+@router.delete("/creatures/{name}/compare")
+async def end_comparison(
+    at: dict[str, str] = Depends(raised_creature), service: Any = Depends(get_service)
+) -> dict:
+    return await ask_here(service, "raising.end_comparison", at=at)
 
 
 @router.post("/creatures/{name}/name")

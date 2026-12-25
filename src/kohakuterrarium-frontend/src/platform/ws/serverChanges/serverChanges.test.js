@@ -8,7 +8,7 @@ import { useHostsStore } from "@/platform/hosts/hosts"
 
 import { SERVER_BACK } from "@/platform/pageVersion/pageVersion"
 
-import { SILENCE_MS } from "./feed"
+import { SILENCE_MS, hearHidden, watchKind } from "./feed"
 import { FULL_REFRESH_MS, SLOW_MS, createChangePoller } from "./poller"
 import { useServerChanged } from "./useServerChanged"
 
@@ -23,6 +23,7 @@ class FakeSocket {
     FakeSocket.all.push(this)
   }
   send(text) {
+    this.quiet = JSON.parse(text).quiet === true
     this.sent.push(JSON.parse(text).watch)
   }
   close() {
@@ -342,6 +343,40 @@ describe("visibility and host", () => {
     expect(FakeSocket.all).toHaveLength(2)
     last().accept()
     expect(ask).toHaveBeenCalledTimes(1)
+  })
+
+  it("hears hidden of what it shows outside itself, and of the rest on return", async () => {
+    let shown = true
+    hearHidden(["open_sessions"], () => shown)
+    const [waits, projects] = [vi.fn(async () => true), vi.fn(async () => true)]
+    const looks = vi.fn()
+    start("projects", projects)
+    const stop = watchKind("open_sessions", { watching: waits, changed: looks, down: () => {} })
+    await pass(0)
+    last().accept("a")
+    await pass(BEAT)
+    projects.mockClear()
+    setVisibility("hidden")
+    const line = last()
+    expect([line.closed, line.quiet, line.sent.at(-1)]).toEqual([false, true, ["open_sessions"]])
+    line.tell("watching", ["open_sessions"], { open_sessions: "a" })
+    line.say("changed", "open_sessions")
+    expect(looks).toHaveBeenCalledTimes(1)
+    await pass(1000)
+    setVisibility("visible")
+    expect(FakeSocket.all).toHaveLength(1)
+    expect([line.quiet, line.sent.at(-1).toSorted()]).toEqual([
+      false,
+      ["open_sessions", "projects"],
+    ])
+    line.tell("watching", line.sent.at(-1), { projects: "b" })
+    await pass(500)
+    expect(projects).toHaveBeenCalledTimes(1)
+    shown = false
+    setVisibility("hidden")
+    expect(line.closed).toBe(true)
+    stop()
+    hearHidden([], () => false)
   })
 
   it.each([

@@ -21,7 +21,7 @@ const OPENING_MS = 15000
  * @param {() => void} [on.opened]
  * @param {(event: MessageEvent) => void} [on.message]
  * @param {(why: "lost" | "hidden" | "scope" | "ended") => void} [on.closed]
- * @param {boolean} [on.rests]  closed while the page is hidden
+ * @param {boolean | (() => boolean)} [on.rests]  closed while the page is hidden
  */
 export function lastingSocket(connect, { opened, message, closed, rests = false } = {}) {
   /** `closed`, `connecting`, `open` or `reconnecting`. */
@@ -35,7 +35,8 @@ export function lastingSocket(connect, { opened, message, closed, rests = false 
   let scope = null
 
   const retry = comeBack(begin, WAIT)
-  const asleep = () => rests && document.visibilityState === "hidden"
+  const mayRest = () => (typeof rests === "function" ? rests() : rests)
+  const asleep = () => document.visibilityState === "hidden" && mayRest()
 
   function begin() {
     retry.stop()

@@ -21,6 +21,20 @@ it.each(["\n", "\r\n"])("reads each file of a patch once, with line end %j", (en
   ])
 })
 
+it("names files without lines to show, and what became of them", () => {
+  const picture =
+    "diff --git a/a b.png b/a b.png\nnew file mode 100644\nindex 0..1\nBinary files /dev/null and b/a b.png differ\n"
+  const moved =
+    "diff --git a/old.py b/new.py\nsimilarity index 100%\nrename from old.py\nrename to new.py\n"
+  const files = patchFiles(file("a.py", "+Binary files ") + picture + moved)
+  expect(files.map(({ path, notes }) => [path, ...notes])).toEqual([
+    ["a.py"],
+    ["a b.png", "new", "binary"],
+    ["new.py", "renamed"],
+  ])
+  expect(newInPatch(files, picture).map((one) => one.path)).toEqual(["a.py", "new.py"])
+})
+
 it("reads a patch without the head of git", () => {
   const patch = "--- a/a.py\n+++ b/a.py\n@@ -1 +1 @@\n-x\n+y\n"
   expect(patchFiles(patch)).toMatchObject([{ path: "a.py", hunks: [{}] }])

@@ -7,7 +7,8 @@ and a creature of KT, the keeper, that builds and changes it.
 raising/
 ├── sessions.py      Raising: the trial and the talk with the keeper of one creature
 ├── record.py        which sessions belong to which creature (raising.json of the account)
-├── before.py        the files as the keeper found them: what it changed, and taking it back
+├── generations.py   its files as they were after each change: comparing and going back
+├── compare.py       two generations as sessions side by side, given the same messages
 ├── from_session.py  a creature or a team made of a running session
 ├── ops.py           the node operations the API calls
 └── keeper/          desk (what its tools do), tools, offers (what a creature can be given),
@@ -32,5 +33,12 @@ raising/
   user picked, both ask.
 - `try_creature` runs in the trial of the user and leaves it alone while it answers them.
   Its messages have the way `keeper` in the record, by which the page says who asked.
+- A generation is kept in `.generations/` of the creature: when the keeper has answered,
+  and what the user wrote into the files before the next request, comparison or going back.
+  `before` of `look` is the one the keeper found. A file that did not change is stored once.
+- Going back makes a new generation, so nothing is lost; the keeper hears of it once.
+- What is compared runs from a copy (`<studio>/compared/`) without its triggers, in a copy
+  of the folder of the trial. A folder over 200 MB or 5000 files is not copied: both work
+  in it, and `compared.copied` says so.
 - `marks` tells the list of creatures which of them work or wait for the user. It looks only
   at sessions that are loaded.

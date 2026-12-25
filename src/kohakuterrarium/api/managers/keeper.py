@@ -27,6 +27,7 @@ from kohakuterrarium.api.managers.facts import server_facts
 from kohakuterrarium.laboratory._internal.client import RequestAbortedError
 from kohakuterrarium.laboratory.node.apart.keeper import NodeStoppedError
 from kohakuterrarium.studio.node.sessions.here import ask_here, directory_of
+from kohakuterrarium.studio.node.sessions.news import tell_asked
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
 from kohakuterrarium.utils.logging import get_logger
 
@@ -71,6 +72,8 @@ class Keeper:
         # The service whose node was asked last, and how many managers are there.
         self._asked: dict[str, Any] = {}
         self._living: dict[str, int] = {}
+        # What those of each account asked the user when they were last heard of.
+        self._asks: dict[str, list[str]] = {}
         self._task: asyncio.Task | None = None
         self._has_looked = False
         self._look = asyncio.Event()
@@ -131,6 +134,9 @@ class Keeper:
             service, f"{self.KIND}.{operation}", account=account, **args
         )
         self._living[name] = found["living"]
+        if found["asks"] != self._asks.get(name, []):
+            self._asks[name] = found["asks"]
+            tell_asked(service)
         return found["answer"]
 
     async def _move_to(self, name: str, service: Any) -> None:
@@ -148,6 +154,7 @@ class Keeper:
         ``closed``.
         """
         self._living.pop(name, None)
+        self._asks.pop(name, None)
         service = self._asked.pop(name, None)
         if service is None or (directory_of(service) is not None and not closed):
             return
