@@ -1,4 +1,4 @@
-import { useNotificationsStore } from "@/features/attention/store/notifications"
+import { useNotificationsStore } from "@/state/attention/notifications"
 import { buddingAPI } from "@/features/budding/api"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useI18n } from "@/platform/i18n/i18n"

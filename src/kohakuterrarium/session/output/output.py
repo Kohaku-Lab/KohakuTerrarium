@@ -17,9 +17,9 @@ from functools import partial
 from typing import Any, Callable
 
 import kohakuterrarium.session.unread_mail as unread_mail
-from kohakuterrarium.core.agent.turn.startup_output import output_turn
+from kohakuterrarium.core.incoming.startup_output import output_turn
 from kohakuterrarium.llm.cost import cost_fields
-from kohakuterrarium.session.file_note import CUT_OFF, FILE_NOTE
+from kohakuterrarium.core.conversation.file_note import CUT_OFF, FILE_NOTE
 from kohakuterrarium.session.history.replay import replay_conversation
 from kohakuterrarium.session.output.activity import (
     SessionActivityMixin,
@@ -36,7 +36,7 @@ from kohakuterrarium.session.output.widgets import SessionWidgetsMixin
 from kohakuterrarium.session.run_state import RunTracker, is_frozen, note_cut_off
 from kohakuterrarium.session.store.events.digest import job_of
 from kohakuterrarium.session.store.records.resume_point import stage_point
-from kohakuterrarium.session.store.records.snapshot import compact_state
+from kohakuterrarium.session.store.records.conversation.snapshot import compact_state
 from kohakuterrarium.session.output.text_buffer import (
     OpenTextSegment,
     last_persisted_turn_branch,

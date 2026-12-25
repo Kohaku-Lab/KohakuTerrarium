@@ -6,8 +6,8 @@
 
 import { onMounted, onUnmounted, shallowRef } from "vue"
 
-import { leaveFirstMessage } from "@/features/shell/newSession/firstMessage"
-import { raiseAPI } from "@/features/studio/api/api"
+import { leaveFirstMessage } from "@/state/newSession/firstMessage"
+import { raiseAPI } from "@/features/studio/store/api"
 
 const LOOK_MS = 2000
 

@@ -3,7 +3,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from "vue"
 
 import { problemText } from "@/features/gems/tell/chat/problem"
-import { gemsAPI } from "@/features/gems/api"
+import { gemsAPI } from "@/state/gems/api"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 

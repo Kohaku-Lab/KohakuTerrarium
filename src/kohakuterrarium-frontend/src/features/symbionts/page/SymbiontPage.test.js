@@ -4,10 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { symbiontsAPI } from "@/features/symbionts/api"
 import SymbiontPage from "@/features/symbionts/page/SymbiontPage.vue"
-import { UNDO_MS } from "@/features/attention/deleteWithUndo"
-import { useNotificationsStore } from "@/features/attention/store/notifications"
-import { wantedQuestions } from "@/features/questions/wanted"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { UNDO_MS } from "@/state/attention/deleteWithUndo"
+import { useNotificationsStore } from "@/state/attention/notifications"
+import { wantedQuestions } from "@/state/waiting/wanted"
+import { useTabsStore } from "@/state/tabs/tabs"
 
 vi.mock("@/features/symbionts/api", () => ({
   symbiontsAPI: {

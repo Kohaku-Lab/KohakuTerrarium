@@ -9,7 +9,7 @@ from fastapi import APIRouter, FastAPI
 from fastapi.dependencies.models import Dependant
 from starlette.types import ASGIApp
 
-from kohakuterrarium.api.errors import add_error_handlers
+from kohakuterrarium.api.answers.errors import add_error_handlers
 from kohakuterrarium.api.ext import current_engine
 from kohakuterrarium.packages.slots.refs import import_package_ref
 from kohakuterrarium.packages.slots.ui import UISlot

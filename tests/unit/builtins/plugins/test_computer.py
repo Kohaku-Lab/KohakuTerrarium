@@ -16,7 +16,7 @@ from kohakuterrarium.computer.errors import PlaceUnavailableError, ScreenLostErr
 from kohakuterrarium.computer.settings import save_settings
 from kohakuterrarium.llm import senses
 from kohakuterrarium.llm.model_registry import VendorModel
-from tests.helpers.fake_computer import FakePlace
+from tests.helpers.computer.fake_computer import FakePlace
 
 
 @pytest.fixture(autouse=True)

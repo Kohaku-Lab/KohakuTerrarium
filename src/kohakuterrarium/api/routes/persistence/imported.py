@@ -7,12 +7,15 @@ from pathlib import Path
 
 from fastapi import Depends, HTTPException, Request
 
+from kohakuterrarium.api.caller.session_folders import (
+    SessionFolders,
+    get_session_folders,
+)
 from kohakuterrarium.api.routes.persistence._executor import (
     run_in_persistence_executor,
 )
 from kohakuterrarium.api.routing import Router
-from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
-from kohakuterrarium.studio.persistence.import_file import (
+from kohakuterrarium.studio.persistence.files.bring_in import (
     SessionImportError,
     import_upload,
 )

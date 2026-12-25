@@ -10,14 +10,9 @@ from typing import Any
 from uuid import uuid4
 
 import kohakuterrarium.session.store.lifecycle.tables as _tables
+from kohakuterrarium.core.conversation.file_note import UNREADABLE
 from kohakuterrarium.core.memory.team.board import ROW_PREFIX
-from kohakuterrarium.session.file_note import UNREADABLE
-from kohakuterrarium.session.job_reaper import REAPED_PREFIX
-from kohakuterrarium.session.repair.note import add_file_note
-from kohakuterrarium.session.run_state import RUN_PREFIX
-from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.joined.state import retarget_trigger
-from kohakuterrarium.session.store.records.artifacts import (
+from kohakuterrarium.llm.media.stored import (
     DELETED_SUFFIX,
     INCOMING_FOLDER,
     artifacts_dir_for,
@@ -28,6 +23,16 @@ from kohakuterrarium.session.store.records.artifacts import (
     state,
     was_deleted,
 )
+from kohakuterrarium.session.job_reaper import REAPED_PREFIX
+from kohakuterrarium.session.repair.note import add_file_note
+from kohakuterrarium.session.run_state import RUN_PREFIX
+from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.joined.state import retarget_trigger
+from kohakuterrarium.session.store.records.conversation.snapshot import (
+    SavedConversations,
+    is_records_key,
+    saved_agents,
+)
 from kohakuterrarium.session.store.records.plugin_state import (
     PLUGIN_STATE_PREFIX,
     plugin_state_agents,
@@ -36,11 +41,6 @@ from kohakuterrarium.session.store.records.plugin_state import (
 from kohakuterrarium.session.store.records.rooms import (
     DECIDED_PREFIX,
     READ_PREFIX,
-)
-from kohakuterrarium.session.store.records.snapshot import (
-    SavedConversations,
-    is_records_key,
-    saved_agents,
 )
 from kohakuterrarium.session.store.records.state_rows import is_of_one_file
 from kohakuterrarium.session.store.team.steps import (

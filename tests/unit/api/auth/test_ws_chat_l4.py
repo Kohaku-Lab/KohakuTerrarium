@@ -10,10 +10,10 @@ from kohakuterrarium.api.auth.db import (
     ensure_migrated,
     _reset_migration_state_for_tests,
 )
-from kohakuterrarium.api.auth.scopes import Scopes
+from kohakuterrarium.api.auth.nodes.scopes import Scopes
 from kohakuterrarium.api.auth.routes import router as auth_router
 from kohakuterrarium.api.deps import set_service
-from kohakuterrarium.api.auth.users import create_user
+from kohakuterrarium.api.auth.accounts.users import create_user
 from kohakuterrarium.api.routes.sessions_v2.creatures import command as command_mod
 from kohakuterrarium.api.ws import io as io_mod
 from kohakuterrarium.core.config.types import AgentConfig

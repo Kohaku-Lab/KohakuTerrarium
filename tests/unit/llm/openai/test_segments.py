@@ -3,7 +3,7 @@
 import pytest
 
 from kohakuterrarium.llm.openai.provider import OpenAIProvider
-from tests.helpers.chat_answers import attach_transport, sse
+from tests.helpers.models.chat_answers import attach_transport, sse
 
 pytestmark = pytest.mark.real_llm_provider
 

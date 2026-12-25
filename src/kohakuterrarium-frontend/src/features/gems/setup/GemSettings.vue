@@ -28,7 +28,7 @@
 import { computed, ref, watch } from "vue"
 
 import { canSend, draftOf, sameDraft } from "@/features/gems/model/draft"
-import LoadingLine from "@/design/text/LoadingLine.vue"
+import LoadingLine from "@/design/LoadingLine.vue"
 import CarePart from "@/features/gems/setup/CarePart.vue"
 import ModelPart from "@/features/gems/setup/ModelPart.vue"
 import RhythmPart from "@/features/gems/setup/RhythmPart.vue"
@@ -41,7 +41,7 @@ import TellPart from "@/features/gems/tell/TellPart.vue"
 import ChatApps from "@/features/gems/tell/chat/ChatApps.vue"
 import { useChoices } from "@/features/gems/setup/useChoices"
 import { reachText } from "@/features/gems/setup/reach"
-import { HINT } from "@/features/gems/setup/words"
+import { HINT } from "@/design/settings/formText"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** Everything that can be set for a Gem that lives, on one page; what is changed holds from its next wake on. */

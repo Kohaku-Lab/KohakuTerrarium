@@ -4,7 +4,7 @@ import pytest
 
 from kohakuterrarium.terrarium.budding.folder import make_own, tidy, why_not
 
-from tests.helpers.git_tree import Tree
+from tests.helpers.packages.git_tree import Tree
 
 
 def _nothing(source: Tree, copy: Tree) -> None:

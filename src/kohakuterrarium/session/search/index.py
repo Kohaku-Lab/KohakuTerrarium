@@ -13,7 +13,7 @@ from typing import Any
 import numpy as np
 
 from kohakuterrarium.core.config.secrets.home import hidden_options
-from kohakuterrarium.core.conversation.continuation import load_persisted_branch_view
+from kohakuterrarium.session.conversation.continuation import load_persisted_branch_view
 from kohakuterrarium.session.search.block_types import BLOCK_TYPES
 from kohakuterrarium.session.search.blocks import (
     Block,

@@ -57,10 +57,10 @@
 <script setup>
 import { ref } from "vue"
 
-import { useLayer } from "@/design/layer/useLayer"
+import { useLayer } from "@/design/dom/useLayer"
 import TextSizeButton from "@/design/textSize/TextSizeButton.vue"
 import { formatBytes } from "@/features/chat/composer/chatAttachments"
-import { useV2T } from "@/features/session/model/v2Strings"
+import { useV2T } from "@/platform/i18n/sessionTexts"
 import ArtifactViewer from "@/features/session/side/canvas/ArtifactViewer.vue"
 import CanvasLists from "@/features/session/side/canvas/CanvasLists.vue"
 import DraftViewer from "@/features/session/side/canvas/DraftViewer.vue"

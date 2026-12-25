@@ -4,7 +4,7 @@ from fastapi import Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from kohakuterrarium.api._io_executor import run_in_io_executor
-from kohakuterrarium.api.auth.asset_token import mint_asset_token
+from kohakuterrarium.api.auth.gates.asset_token import mint_asset_token
 from kohakuterrarium.api.ext import require_admin, require_user
 from kohakuterrarium.api.ext.policy import (
     desktop_pet,

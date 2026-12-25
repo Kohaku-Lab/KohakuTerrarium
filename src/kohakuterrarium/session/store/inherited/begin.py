@@ -4,27 +4,27 @@ from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 from typing import Any
 
-from kohakuterrarium.core.agent.history.settings import keep_setting
-from kohakuterrarium.core.conversation.continuation import (
+from kohakuterrarium.core.config.settings import keep_setting
+from kohakuterrarium.core.scratchpad import entries_until
+from kohakuterrarium.core.slips.saved import slips_key
+from kohakuterrarium.errors import InvalidRequestError
+from kohakuterrarium.session.conversation.continuation import (
     BRANCH_VIEW_STATE_SUFFIX,
     load_persisted_branch_view,
     persist_branch_view,
 )
-from kohakuterrarium.core.scratchpad import entries_until
-from kohakuterrarium.core.slips.saved import slips_key
-from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.session.store.identity import CACHE_KEY
 from kohakuterrarium.session.store.inherited.begun import Beginning
 from kohakuterrarium.session.store.records.allowed import GRANTED
-from kohakuterrarium.session.store.records.forked import carry_checkpoints
+from kohakuterrarium.session.store.records.conversation.forked import carry_checkpoints
+from kohakuterrarium.session.store.records.conversation.snapshot import (
+    branch_path,
+    is_checkpoint_key,
+)
 from kohakuterrarium.session.store.records.plugin_state import (
     plugin_and_key,
     plugin_state_prefix,
     stays_when_forked,
-)
-from kohakuterrarium.session.store.records.snapshot import (
-    branch_path,
-    is_checkpoint_key,
 )
 from kohakuterrarium.session.store.records.state_rows import is_of_one_file
 from kohakuterrarium.session.vault.io import key_text, scan_keys

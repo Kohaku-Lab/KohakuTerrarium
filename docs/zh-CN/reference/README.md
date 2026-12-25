@@ -22,5 +22,6 @@ tags:
 - [插件 hook](plugin-hooks.md)：每个 hook 什么时候运行、收到什么。
 - [HTTP API](http.md)：`kt serve` 的 REST 和 WebSocket，请求和回应长什么样子。
 - [HTTP 路由](http-routes.md)：所有路由，以及各自接受的字段。
+- [3.0 的模块位置](module-layout-3.0.md)：3.0 搬了哪些模块、哪些不变、哪些行为不同。
 - [2.2 的模块位置](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/docs/en/reference/module-layout-2.2.md)（英文）：哪些模块搬到哪里，插件、工具和包的 import 要怎么改。
 - [v1.3.0 发布说明](release-notes-1.3.0.md)：这一版改了什么、兼容性。

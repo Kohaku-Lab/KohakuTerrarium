@@ -7,7 +7,7 @@ begins with it finds it there.
 from dataclasses import replace
 from typing import Any
 
-from kohakuterrarium.core.conversation.continuation import load_persisted_branch_view
+from kohakuterrarium.session.conversation.continuation import load_persisted_branch_view
 from kohakuterrarium.session.search.results import SearchResult
 from kohakuterrarium.session.search.tables.state import IndexState
 

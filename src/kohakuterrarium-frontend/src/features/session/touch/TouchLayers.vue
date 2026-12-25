@@ -28,24 +28,24 @@
 
 <script setup>
 import AppSheet from "@/design/sheet/AppSheet.vue"
-import MembersSheet from "@/features/room/members/MembersSheet.vue"
+import MembersSheet from "@/features/session/room/members/MembersSheet.vue"
 import AddDialog from "@/features/session/add/AddDialog.vue"
 import { SIDES, TABS, WIDGETS } from "@/features/session/model/registry"
-import { isOpenQuestion } from "@/features/chat/widgets/widgetModel"
-import { creatureNameFor } from "@/features/session/model/creatureKeys"
+import { isOpenQuestion } from "@/state/message/widgetModel"
+import { creatureNameFor } from "@/state/sessions/members/creatureKeys"
 import { findQuestion } from "@/features/session/model/questions"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { useV2T } from "@/features/session/model/v2Strings"
-import { baseName } from "@/features/session/model/workspace/languageOf"
+import { useV2T } from "@/platform/i18n/sessionTexts"
+import { baseName } from "@/features/files/languageOf"
 import PhoneAgentSheet from "@/features/session/phone/PhoneAgentSheet.vue"
 import InsideSheet from "@/features/session/touch/InsideSheet.vue"
 import LayerHost from "@/features/session/touch/LayerHost.vue"
 import LinksSheet from "@/features/session/touch/graph/LinksSheet.vue"
 import ModelSheet from "@/features/session/touch/pick/ModelSheet.vue"
 import { TOUCH_PAGES, TOUCH_TABS, TOUCH_WIDGETS } from "@/features/session/touch/registry"
-import TouchPage from "@/features/shell/touch/TouchPage.vue"
+import TouchPage from "@/features/phone/TouchPage.vue"
 import { useI18n } from "@/platform/i18n/i18n"
-import { dockPanelComponent, dockPanelTitle } from "@/ext/kinds/dockPanels"
+import { dockPanelComponent, dockPanelTitle } from "@/ext/kinds/panels/dockPanels"
 
 /**
  * Everything a phone session shows over its chat, in the order it was opened:

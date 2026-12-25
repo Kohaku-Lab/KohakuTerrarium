@@ -3,8 +3,8 @@
 from dataclasses import asdict, dataclass
 from typing import Any
 
+from kohakuterrarium.core.host_resources import engine_of
 from kohakuterrarium.terrarium.budding.folder import OwnFolder
-from kohakuterrarium.terrarium.creature.host_resources import engine_of
 from kohakuterrarium.terrarium.creature.naming import graph_members, record_key
 
 

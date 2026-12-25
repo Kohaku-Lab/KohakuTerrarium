@@ -8,7 +8,10 @@ from dataclasses import dataclass
 from typing import Any
 
 from kohakuterrarium.session.store.events.seq_index import event_seq
-from kohakuterrarium.session.store.records.snapshot import compact_state, snapshot_tag
+from kohakuterrarium.session.store.records.conversation.snapshot import (
+    compact_state,
+    snapshot_tag,
+)
 
 # A turn that breaks off before its first request says nothing here.
 _LOOK_AGAIN_S = 0.5

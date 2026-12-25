@@ -47,6 +47,6 @@ The slash commands. One command per file, registered with `@register_user_comman
 ## See also
 
 - `../../modules/user_command/README.md`: protocol, layer enum, UI payloads
-- `../cli_rich/completer.py`: slash-command tab completion
+- `../../terminal/rich/completer.py`: slash-command tab completion
 - `../../core/agent/history/messages.py`: how an answer is taken back and asked again
 - `../../api/routes/catalog/commands.py`: the list over HTTP

@@ -20,18 +20,18 @@ vi.mock("@/platform/api/api", () => ({
   sessionAPI: api,
   statsAPI,
 }))
-vi.mock("@/features/shell/store/instances", () => ({ useInstancesStore: () => instances }))
+vi.mock("@/state/sessions/instances", () => ({ useInstancesStore: () => instances }))
 vi.mock("@/platform/i18n/i18n", () => ({ useI18n: () => ({ t: (k) => k }) }))
 vi.mock("element-plus", () => ({ ElMessage: toast }))
 
 import LabRecentPanel from "./LabRecentPanel.vue"
 import { RECENT_LIMIT, useRecentSessions } from "@/features/lab/composables/useRecentSessions"
 import { useHostsStore } from "@/platform/hosts/hosts"
-import { useConversationsStore } from "@/features/shell/store/conversations"
-import { useSessionDeleteStore } from "@/features/shell/store/sessionDelete"
-import { useSessionRenameStore } from "@/features/shell/store/sessionRename"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
-import { installWorkspaceResumeResolver } from "@/features/shell/newSession/workdirPrompt"
+import { useConversationsStore } from "@/state/sessions/conversations"
+import { useSessionDeleteStore } from "@/state/sessions/saved/sessionDelete"
+import { useSessionRenameStore } from "@/state/sessions/names/sessionRename"
+import { useTabsStore } from "@/state/tabs/tabs"
+import { installWorkspaceResumeResolver } from "@/state/resume/workdirPrompt"
 
 enableAutoUnmount(afterEach)
 

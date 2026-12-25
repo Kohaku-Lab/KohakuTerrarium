@@ -7,15 +7,20 @@
 import { askName } from "@/design/dialog/askName"
 import { askForBud } from "@/features/budding/asked"
 import { useGiveBack } from "@/features/budding/useGiveBack"
-import { noteDelivery } from "@/features/chat/store/channelDelivery"
-import { channelMessageId, idFor, placeOf, sendUnder } from "@/features/chat/store/sentAgain"
+import { noteDelivery } from "@/features/chat/store/inbound/channelDelivery"
+import {
+  channelMessageId,
+  idFor,
+  placeOf,
+  sendUnder,
+} from "@/features/chat/store/sending/sentAgain"
 import { channelNodeId } from "@/features/graph/model/data/model"
 import { useGraphLiveStore } from "@/features/graph/store/live"
-import { useNotificationsStore } from "@/features/attention/store/notifications"
-import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
+import { useNotificationsStore } from "@/state/attention/notifications"
+import { useMachineTexts } from "@/state/machines/useMachineTexts"
 import { useWaitingToast } from "@/features/cluster/away/useWaitingToast"
-import { useClusterStore } from "@/features/cluster/store/cluster"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useClusterStore } from "@/state/machines/cluster"
+import { useTabsStore } from "@/state/tabs/tabs"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { agentAPI, sessionAPI, terrariumAPI, wiringAPI } from "@/platform/api/api"
 import { unansweredFrom } from "@/platform/api/refusals"

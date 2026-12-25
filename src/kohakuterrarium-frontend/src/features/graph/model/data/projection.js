@@ -14,8 +14,8 @@
  *   focusId      node whose neighbourhood stays lit (others are dimmed)
  */
 
-import { asksUser } from "@/features/session/model/creatureStatus"
-import { sortHosts } from "@/features/cluster/hosts"
+import { asksUser } from "@/state/sessions/members/creatureStatus"
+import { sortHosts } from "@/state/machines/hosts"
 
 export const DEFAULT_LAYERS = Object.freeze({
   channels: true,

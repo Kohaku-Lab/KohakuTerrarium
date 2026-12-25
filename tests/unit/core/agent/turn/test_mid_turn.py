@@ -8,7 +8,7 @@ from kohakuterrarium.llm.message import FilePart, ImagePart, TextPart
 from kohakuterrarium.core.agent.turn.mid_turn import AgentMidTurnMixin
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.testing.llm import ScriptEntry
-from tests.helpers.queued_turns import (
+from tests.helpers.creatures.queued_turns import (
     CALL_GATE,
     queued_turns,
     typed_contents,

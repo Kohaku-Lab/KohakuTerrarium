@@ -2,8 +2,8 @@
 
 from typing import Any
 
+from kohakuterrarium.core.conversation.file_note import NEEDS_CONVERTER
 from kohakuterrarium.core.given.played.converter.here import CONVERTER
-from kohakuterrarium.session.file_note import NEEDS_CONVERTER
 
 
 def converter_note(controller: Any) -> dict[str, Any] | None:

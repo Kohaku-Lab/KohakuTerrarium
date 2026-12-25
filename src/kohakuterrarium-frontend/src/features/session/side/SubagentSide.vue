@@ -33,14 +33,14 @@
 <script setup>
 import { computed, h, onActivated, onBeforeUnmount, onDeactivated, ref, watch } from "vue"
 
-import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
+import MarkdownRenderer from "@/features/markdown/MarkdownRenderer.vue"
 import ConversationMessage from "@/features/chat/message/row/ConversationMessage"
 import AssistantText from "@/features/chat/message/row/AssistantText.vue"
 import SubagentUsage from "@/features/chat/tools/SubagentUsage.vue"
-import { tabLabel } from "@/features/session/model/creatureKeys"
-import { provideConversationFiles } from "@/features/session/model/files/conversationFiles"
+import { tabLabel } from "@/state/sessions/members/creatureKeys"
+import { provideConversationFiles } from "@/features/session/model/canvas/conversationFiles"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { useV2T } from "@/features/session/model/v2Strings"
+import { useV2T } from "@/platform/i18n/sessionTexts"
 import { subagentBlocks } from "@/features/session/model/widgets/subagentBlocks"
 import { createVisibilityInterval } from "@/platform/time/useVisibilityInterval"
 import { sessionAPI, terrariumAPI } from "@/platform/api/api"

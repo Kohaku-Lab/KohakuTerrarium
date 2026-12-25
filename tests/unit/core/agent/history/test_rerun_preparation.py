@@ -18,7 +18,7 @@ from kohakuterrarium.session.history.raw import (
     UserMessageSelector,
 )
 from kohakuterrarium.testing.llm import ScriptedLLM
-from tests.helpers.history_preparation import (
+from tests.helpers.protocols.history_preparation import (
     WAIT,
     Preparation,
     no_log_read_on_the_loop,

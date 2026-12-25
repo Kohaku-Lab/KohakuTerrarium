@@ -10,7 +10,6 @@ from fastapi.testclient import TestClient
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.persistence import saved_drives
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.studio.sessions.drives import drives as facade
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.drive.config import (
     DriveRuntimeConfig,
@@ -18,6 +17,7 @@ from kohakuterrarium.terrarium.drive.config import (
 )
 from kohakuterrarium.terrarium.drive.models import ActorRef
 from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest
+from kohakuterrarium.terrarium.drive.service import calls as facade
 from kohakuterrarium.terrarium.drive.store.store import (
     SqliteDriveRepository,
     drive_sidecar_path,

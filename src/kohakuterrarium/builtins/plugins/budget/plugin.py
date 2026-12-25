@@ -18,6 +18,7 @@ from kohakuterrarium.builtins.plugins.budget.money import (
     without_price,
 )
 from kohakuterrarium.core.budget import AlarmState, BudgetAxis, BudgetSet
+from kohakuterrarium.core.conversation.file_note import MONEY_NOT_COUNTED
 from kohakuterrarium.core.conversation.slips import beside_newest
 from kohakuterrarium.llm.cost import no_cost, paid_usd
 from kohakuterrarium.modules.plugin.base import (
@@ -27,7 +28,6 @@ from kohakuterrarium.modules.plugin.base import (
 )
 from kohakuterrarium.modules.plugin.calls import StopTurn
 from kohakuterrarium.modules.plugin.option_validation import PluginOptionError
-from kohakuterrarium.session.file_note import MONEY_NOT_COUNTED
 
 _UNITS = {"turn": "model calls", "walltime": "seconds", "tool_call": "tool calls"}
 _AXES = (*_UNITS, "cost")

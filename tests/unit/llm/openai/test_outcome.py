@@ -7,7 +7,7 @@ from kohakuterrarium.errors import UnusableResponseError
 from kohakuterrarium.llm.grok.auth import GROK_CLI_BASE_URL, GrokToken
 from kohakuterrarium.llm.grok.provider import GrokSubscriptionProvider
 from kohakuterrarium.llm.openai.outcome import ReportedStreamError
-from tests.helpers.chat_answers import (
+from tests.helpers.models.chat_answers import (
     TOOL_CALL,
     USAGE,
     answer,

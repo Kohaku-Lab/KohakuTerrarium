@@ -6,14 +6,14 @@ import sys
 from pathlib import Path
 
 import kohakuterrarium
-from kohakuterrarium.cli.installs import KtCommand, kt_commands
-from kohakuterrarium.cli.version import (
+from kohakuterrarium.cli.words import say
+from kohakuterrarium.cli.words.layout import facts
+from kohakuterrarium.hosting.installs.installs import KtCommand, kt_commands
+from kohakuterrarium.hosting.installs.version import (
     detect_install_source,
     get_git_info,
     get_package_version,
 )
-from kohakuterrarium.cli.words import say
-from kohakuterrarium.cli.words.layout import facts
 from kohakuterrarium.launcher.package_install import PackageInstall
 from kohakuterrarium.utils.install.kind import as_typed, python_install
 

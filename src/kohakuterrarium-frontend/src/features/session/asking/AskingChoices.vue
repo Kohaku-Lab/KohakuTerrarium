@@ -16,8 +16,8 @@
 <script setup>
 import { computed } from "vue"
 
-import { chosenOf, nowKeys } from "@/features/session/model/asking/useAsking"
-import { useV2T } from "@/features/session/model/v2Strings"
+import { chosenOf, nowKeys } from "@/features/session/model/useAsking"
+import { useV2T } from "@/platform/i18n/sessionTexts"
 
 /** Whether the creature `name` asks before it changes something: the three choices. `menu`: the rows are those of a menu, below what holds now and whose choice that is. */
 const props = defineProps({

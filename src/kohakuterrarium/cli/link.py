@@ -14,7 +14,7 @@ from typing import Any
 
 import httpx
 
-from kohakuterrarium.cli.serve import _current_runtime, look_in_home, loopback_url
+from kohakuterrarium.cli.serve.serve import _current_runtime, look_in_home, loopback_url
 from kohakuterrarium.cli.words import say
 from kohakuterrarium.utils.config_dir import with_home
 

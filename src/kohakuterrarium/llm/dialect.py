@@ -1,7 +1,7 @@
 """Request dialect selection for OpenAI-compatible providers."""
 
 from kohakuterrarium.errors import ConfigError
-from kohakuterrarium.llm.catalog_endpoints import CATALOG_ENDPOINTS
+from kohakuterrarium.llm.discovery.endpoints import CATALOG_ENDPOINTS
 from kohakuterrarium.utils.env_interp import interpolate_env_vars
 from kohakuterrarium.llm.anthropic.cache import is_anthropic_endpoint
 

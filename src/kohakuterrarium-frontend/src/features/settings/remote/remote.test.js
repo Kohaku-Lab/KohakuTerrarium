@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const server = vi.hoisted(() => ({ self: null, status: null, asked: [], fail: null }))
 
-vi.mock("@/features/settings/remote/api", () => {
+vi.mock("@/state/remote/api", () => {
   const act = (name) =>
     vi.fn(async (...args) => {
       server.asked.push([name, ...args])
@@ -56,8 +56,8 @@ import { ElMessageBox } from "element-plus"
 import DeviceRequest from "./DeviceRequest.vue"
 import RemoteSection from "./RemoteSection.vue"
 import { registerBuiltinSettingsSections } from "@/features/settings/builtinSections"
-import { visibleSettingsSections } from "@/features/settings/store/settingsSectionRegistry"
-import { useRemoteAccessStore } from "@/features/settings/remote/remoteAccess"
+import { visibleSettingsSections } from "@/state/settings/settingsSectionRegistry"
+import { useRemoteAccessStore } from "@/state/remote/remoteAccess"
 import { toPairing } from "@/platform/api/refusals"
 import { useAuthStore } from "@/platform/hosts/auth"
 

@@ -38,7 +38,7 @@ from kohakuterrarium.studio.node.sessions.changing import folder
 from kohakuterrarium.studio.node.sessions.changing import members
 from kohakuterrarium.studio.node.sessions.changing import moving
 from kohakuterrarium.studio.node.sessions.changing import recipe
-from kohakuterrarium.studio.persistence import resume
+from kohakuterrarium.studio.persistence.resume import resume
 from kohakuterrarium.studio.sessions.live import after_start
 from kohakuterrarium.terrarium.multi_node.group import node as group_parts
 from kohakuterrarium.terrarium.service.node.registry import offer_later

@@ -37,17 +37,17 @@ import {
   OVERLAY_INJECT_KEY,
   OVERLAY_MODE_INJECT_KEY,
   OWNER_INJECT_KEY,
-} from "@/ext/sdk/keys"
+} from "@/ext/kinds/keys"
 import { THEME_TOKENS } from "@/ext/sdk/theme"
 import { injectScope } from "@/platform/scope/useScope"
 import { useChatStore } from "@/features/chat/store/chat"
 import { useHostsStore } from "@/platform/hosts/hosts"
-import { useInstancesStore } from "@/features/shell/store/instances"
+import { useInstancesStore } from "@/state/sessions/instances"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
 import { useLocaleStore } from "@/platform/i18n/locale"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useTabsStore } from "@/state/tabs/tabs"
 import { useAuthStore } from "@/platform/hosts/auth"
-import { useThemeStore } from "@/platform/theme/theme"
+import { useThemeStore } from "@/platform/prefs/theme"
 import {
   navigateMain,
   closeOverlayWindow,
@@ -62,10 +62,10 @@ import {
 export { default as ActionButton } from "@/design/ActionButton.vue"
 export { default as SettingsGroup } from "@/design/settings/SettingsGroup.vue"
 export { default as SettingsRow } from "@/design/settings/SettingsRow.vue"
-export { NewSessionDialog } from "@/features/shell/newSession/lazyDialog"
-export { OwnerCallError } from "@/ext/host/ownerClient"
+export { NewSessionDialog } from "@/features/newSession/lazyDialog"
+export { OwnerCallError } from "@/ext/host/frame/ownerClient"
 export { useWidget } from "@/features/chat/widgets/useWidget"
-export { useWorkContext } from "@/ext/host/workContext"
+export { useWorkContext } from "@/ext/host/work/workContext"
 export { SDK_VERSION, satisfiesRange } from "@/ext/sdk/version"
 export {
   FRAME_MESSAGES,

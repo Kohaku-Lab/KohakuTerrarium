@@ -4,10 +4,10 @@ from pathlib import Path
 
 import pytest
 
+from kohakuterrarium.browser.network.policy import WEB_ONLY, Reach
 from kohakuterrarium.browser.options import BrowserOptions
-from kohakuterrarium.browser.policy import WEB_ONLY, Reach
 from kohakuterrarium.errors import ConfigError
-from kohakuterrarium.utils import host_api
+from kohakuterrarium.utils.network import host_api
 
 
 def test_full_mapping_is_normalised():

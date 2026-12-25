@@ -16,7 +16,7 @@ from kohakuterrarium.session.pearls.read import (
 )
 from kohakuterrarium.session.pearls.record import EVENT_TYPE, deletion_of, own_file
 from kohakuterrarium.session.pearls.told import NOTED_BY, deletion_slip
-from kohakuterrarium.session.store.records.artifacts import (
+from kohakuterrarium.llm.media.stored import (
     FileState,
     deleted_state,
     state,

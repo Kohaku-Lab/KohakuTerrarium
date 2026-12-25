@@ -7,8 +7,8 @@ from typing import Any
 from kohakuterrarium.session.vault.library import KVault
 from kohakuterrarium.utils.file.beside import read_start
 from kohakuterrarium.utils.file.computer import unreadable_for_room
-from kohakuterrarium.utils.file.room import is_open_now, still_uri
 from kohakuterrarium.utils.file.share import on_share
+from kohakuterrarium.utils.platform.disk_room import is_open_now, still_uri
 
 _MISSING_TABLE = "no such table"
 # Where the header of an SQLite file tells how it is written, and the byte for a log.

@@ -10,7 +10,7 @@ const api = vi.hoisted(() => ({
 }))
 const confirm = vi.hoisted(() => vi.fn(async () => {}))
 const lessons = vi.hoisted(() => vi.fn(async () => {}))
-vi.mock("@/features/setup/setupApi", () => ({ setupAPI: api }))
+vi.mock("@/state/setup/setupApi", () => ({ setupAPI: api }))
 vi.mock("element-plus", () => ({ ElMessageBox: { confirm } }))
 vi.mock("@/features/setup/sessions", () => ({
   openTutorial: lessons,
@@ -21,7 +21,7 @@ vi.mock("@/features/setup/screen/SetupScreen.vue", () => ({
 }))
 
 import SetupSection from "./SetupSection.vue"
-import { setup } from "@/features/setup/state"
+import { setup } from "@/state/setup/state"
 
 const view = (extra = {}) =>
   ownerView({ needed: false, fresh: false, connected: true, model: "m/x", ...extra })

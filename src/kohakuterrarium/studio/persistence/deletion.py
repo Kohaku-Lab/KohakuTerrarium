@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.laboratory.delivery.shelf import host_line
+from kohakuterrarium.llm.media.stored import artifacts_folder
 from kohakuterrarium.session.machines.holder import (
     MACHINE_KEYS,
     MIRROR_FOLDER,
@@ -18,11 +19,10 @@ from kohakuterrarium.session.machines.holder import (
 from kohakuterrarium.session.path_list import PathList
 from kohakuterrarium.session.pearls.shelf import pearls_of_file
 from kohakuterrarium.session.readonly.metadata import read_session_meta
+from kohakuterrarium.session.readonly.target import current_file
 from kohakuterrarium.session.repair.damage import shows_damage
-from kohakuterrarium.session.resume.target import current_file
-from kohakuterrarium.session.store.records.artifacts import artifacts_folder
 from kohakuterrarium.session.sync import SAVED_PATHS_FILE
-from kohakuterrarium.studio.persistence.artifact_use import (
+from kohakuterrarium.studio.persistence.artifacts.use import (
     count_files,
     has_files,
     is_shared,

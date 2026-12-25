@@ -13,11 +13,11 @@ from datetime import datetime
 from typing import Any, Literal, Protocol, TypedDict
 
 from kohakuterrarium.core.token_ledger import token_snapshot
-from kohakuterrarium.external.access import (
+from kohakuterrarium.external.types import is_guest
+from kohakuterrarium.llm.profiles.access import (
     creature_capabilities,
     normalize_capabilities,
 )
-from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.terrarium.budding.descent import bud_of
 from kohakuterrarium.terrarium.creature.screens import screens_of
 from kohakuterrarium.terrarium.spawn.budget import Place

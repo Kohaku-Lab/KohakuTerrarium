@@ -5,7 +5,7 @@
  */
 
 import { canBecomeTwo } from "@/features/budding/asked"
-import { offeredAction } from "@/features/cluster/away/absent"
+import { offeredAction } from "@/state/machines/absent"
 import { hasLook } from "@/features/looks/choose/asked"
 
 const divider = (id) => ({ id, divider: true })

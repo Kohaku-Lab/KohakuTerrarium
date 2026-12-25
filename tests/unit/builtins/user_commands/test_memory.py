@@ -12,7 +12,7 @@ from kohakuterrarium.core.memory.kept.notes import KeptHost, KeptNotes
 from kohakuterrarium.core.memory.model import CREATURE, USER
 from kohakuterrarium.core.session import Session
 from kohakuterrarium.modules.user_command.base import UserCommandContext
-from tests.helpers.team import join_team
+from tests.helpers.creatures.team import join_team
 
 
 class _Memory:

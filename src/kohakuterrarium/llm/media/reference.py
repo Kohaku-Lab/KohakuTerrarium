@@ -16,7 +16,7 @@ from kohakuterrarium.errors import (
     NotFoundError,
 )
 from kohakuterrarium.llm.media.played import PART_TYPES, VIDEO, kind_of
-from kohakuterrarium.session.store.records.artifacts import (
+from kohakuterrarium.llm.media.stored import (
     artifacts_folder,
     carried_name,
     resolve_artifact_file,

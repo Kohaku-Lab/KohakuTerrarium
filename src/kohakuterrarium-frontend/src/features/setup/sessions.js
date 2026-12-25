@@ -1,12 +1,12 @@
 /** The sessions setup opens: the first one, and the practice session. */
 
-import { follow, loadSetup } from "@/features/setup/state"
-import { leaveFirstMessage } from "@/features/shell/newSession/firstMessage"
-import { rememberConfig } from "@/features/shell/newSession/lastConfig"
-import { rememberWorkdir } from "@/features/shell/newSession/lastWorkdir"
-import { useInstancesStore } from "@/features/shell/store/instances"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
-import { setupAPI } from "@/features/setup/setupApi"
+import { follow, loadSetup } from "@/state/setup/state"
+import { leaveFirstMessage } from "@/state/newSession/firstMessage"
+import { rememberConfig } from "@/state/newSession/lastConfig"
+import { rememberWorkdir } from "@/state/newSession/lastWorkdir"
+import { useInstancesStore } from "@/state/sessions/instances"
+import { useTabsStore } from "@/state/tabs/tabs"
+import { setupAPI } from "@/state/setup/setupApi"
 
 /** Open a session with the creature of `choice` and a first message to send, in the practice folder unless `where` names one. */
 export async function openFirstSession(choice = "", where = "") {

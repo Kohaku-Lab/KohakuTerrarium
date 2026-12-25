@@ -33,7 +33,7 @@
 import { computed, ref } from "vue"
 import { ElMessage } from "element-plus"
 
-import FoldSummary from "@/design/text/FoldSummary.vue"
+import FoldSummary from "@/design/FoldSummary.vue"
 import KButton from "@/design/ActionButton.vue"
 import { joinEncryption } from "@/features/cluster/joinAddress"
 import { useJoiningStore } from "@/features/settings/lab/joining/joining"

@@ -34,7 +34,7 @@
 
 <script setup>
 import ChoiceRow from "@/features/gems/setup/ChoiceRow.vue"
-import { HINT } from "@/features/gems/setup/words"
+import { HINT } from "@/design/settings/formText"
 import MarkedText from "@/features/gems/tell/chat/MarkedText.vue"
 import { problemText } from "@/features/gems/tell/chat/problem"
 import { useI18n } from "@/platform/i18n/i18n"

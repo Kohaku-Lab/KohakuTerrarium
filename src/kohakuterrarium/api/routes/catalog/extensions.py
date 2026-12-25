@@ -12,8 +12,8 @@ from pydantic import BaseModel
 from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.packages.walk import is_shown, list_packages
-from kohakuterrarium.utils.language import other_languages
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.wording.language import other_languages
 
 logger = get_logger(__name__)
 

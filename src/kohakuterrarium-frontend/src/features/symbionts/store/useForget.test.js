@@ -2,9 +2,9 @@ import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { UNDO_MS } from "@/features/attention/deleteWithUndo"
+import { UNDO_MS } from "@/state/attention/deleteWithUndo"
 import ToastCenter from "@/features/attention/ToastCenter.vue"
-import InvitePanel from "@/features/guests/InvitePanel.vue"
+import InvitePanel from "@/features/symbionts/guests/InvitePanel.vue"
 import { symbiontsAPI } from "@/features/symbionts/api"
 import { useForget } from "@/features/symbionts/store/useForget"
 

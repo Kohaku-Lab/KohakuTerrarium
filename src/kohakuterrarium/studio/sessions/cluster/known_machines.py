@@ -15,7 +15,7 @@ import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.vault.library import KohakuVaultError
 from kohakuterrarium.studio.sessions.cluster.members import creatures_in
-from kohakuterrarium.terrarium.multi_node.absent import know_away
+from kohakuterrarium.terrarium.multi_node.away.absent import know_away
 from kohakuterrarium.terrarium.multi_node.record import HOST_NODE, Link, record_of
 from kohakuterrarium.utils.file.atomic import (
     read_json,

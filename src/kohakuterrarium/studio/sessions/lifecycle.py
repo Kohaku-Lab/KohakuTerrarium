@@ -13,7 +13,7 @@ from typing import Any
 
 from kohakuterrarium.core.config.serde import pack_agent_config, stringify_paths
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
-from kohakuterrarium.external.access import normalize_capabilities
+from kohakuterrarium.llm.profiles.access import normalize_capabilities
 from kohakuterrarium.studio.node.find import (
     find_creature,  # noqa: F401 — re-export for external callers
 )
@@ -33,7 +33,7 @@ from kohakuterrarium.studio.node.sessions.here import (
 )
 from kohakuterrarium.studio.node.sessions.stopping import leave_closed
 from kohakuterrarium.studio.persistence.given_names import give_name
-from kohakuterrarium.studio.persistence.one_resume import one_end, one_resume
+from kohakuterrarium.studio.persistence.resume.one_at_a_time import one_end, one_resume
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions import remote_meta, remote_terrarium
 from kohakuterrarium.studio.sessions.cluster import fold as cluster_fold
@@ -88,16 +88,16 @@ from kohakuterrarium.studio.setup.approvals import gate_defaults
 from kohakuterrarium.terrarium import TerrariumService
 from kohakuterrarium.terrarium.config import CreatureConfig, TerrariumConfig
 from kohakuterrarium.terrarium.graph.topology import successor
-from kohakuterrarium.terrarium.multi_node.claims import ids_taken
-from kohakuterrarium.terrarium.multi_node.cluster import session_scope
-from kohakuterrarium.terrarium.multi_node.record import is_being_resumed, record_of
-from kohakuterrarium.terrarium.multi_node.replication import forget_graphs
-from kohakuterrarium.terrarium.multi_node.routing import unheard_creature
-from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
-from kohakuterrarium.terrarium.multi_node.stopped_sessions import (
+from kohakuterrarium.terrarium.multi_node.away.stopped_sessions import (
     absent_sessions,
     keep_running,
 )
+from kohakuterrarium.terrarium.multi_node.channels.replication import forget_graphs
+from kohakuterrarium.terrarium.multi_node.claims import ids_taken
+from kohakuterrarium.terrarium.multi_node.cluster import session_scope
+from kohakuterrarium.terrarium.multi_node.record import is_being_resumed, record_of
+from kohakuterrarium.terrarium.multi_node.routing import unheard_creature
+from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)

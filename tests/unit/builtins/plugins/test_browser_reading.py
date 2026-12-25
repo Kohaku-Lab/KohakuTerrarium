@@ -6,21 +6,21 @@ from urllib.parse import urlsplit
 
 import pytest
 
+from kohakuterrarium.browser.driver.launch import Candidate
+from kohakuterrarium.browser.driver.protocol import NavResponse
 from kohakuterrarium.browser.errors import (
     BrowserUnavailableError,
     NavigationBlockedError,
 )
-from kohakuterrarium.browser.launch import Candidate
 from kohakuterrarium.browser.options import BrowserOptions
-from kohakuterrarium.browser.protocol import NavResponse
 from kohakuterrarium.browser.read import read_page
 from kohakuterrarium.builtins.plugins.browser.reading import read_page_for
 from kohakuterrarium.builtins.plugins.sandbox.plugin import SandboxPlugin
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.terrarium.channels.channels import TERRARIUM_ENGINE_KEY
-from tests.helpers.browser_driver import ScriptedDownload, ScriptedDriver
-from tests.helpers.browser_plugin import call, plugin_context, scripted_plugin
+from tests.helpers.browser.driver import ScriptedDownload, ScriptedDriver
+from tests.helpers.browser.plugin import call, plugin_context, scripted_plugin
 
 URL = "http://shop.test/page"
 FAST = {"action_timeout_s": 0.3, "nav_timeout_s": 0.5}

@@ -9,7 +9,7 @@ from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.identity import api_keys, telling
 from kohakuterrarium.bootstrap import agent_init
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.laboratory.node.apart.stopped import NodeStoppedError
+from kohakuterrarium.hosting.node_stopped import NodeStoppedError
 from kohakuterrarium.llm.profiles.api_keys import get_api_key
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService

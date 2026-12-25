@@ -9,9 +9,9 @@ from typing import Any
 
 from kohakuterrarium.core.channel import plain_text, short_id
 from kohakuterrarium.errors import ConflictError, KTError, NotFoundError
+from kohakuterrarium.session.readonly.target import current_file
 from kohakuterrarium.session.repair.damage import damage_told
 from kohakuterrarium.session.repair.words import ROWS
-from kohakuterrarium.session.resume.target import current_file
 from kohakuterrarium.session.run_state import (
     STOP_AWAY,
     STOP_CRASH,

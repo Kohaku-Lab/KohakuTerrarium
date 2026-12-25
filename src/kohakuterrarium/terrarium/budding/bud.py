@@ -16,9 +16,10 @@ import kohakuterrarium.terrarium.graph.topology as _topology
 import kohakuterrarium.terrarium.session.autosession as _autosession
 from kohakuterrarium.core.config.saved import saved_agent_config
 from kohakuterrarium.core.conversation.conversation import Conversation
+from kohakuterrarium.core.conversation.file_note import BEGAN_AS_BUD, FILE_NOTE
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.external.types import is_guest
-from kohakuterrarium.session.file_note import BEGAN_AS_BUD, FILE_NOTE
+from kohakuterrarium.session.creature_ids import _safe_creature_id, next_free
 from kohakuterrarium.session.resume.async_flow import inject_saved_state_async
 from kohakuterrarium.session.store.inherited.begin import (
     Taken,
@@ -36,7 +37,6 @@ from kohakuterrarium.terrarium.budding.folder import (
 from kohakuterrarium.terrarium.budding.words import SOURCE, beginning
 from kohakuterrarium.terrarium.child_model import caller_model
 from kohakuterrarium.terrarium.creature.host import Creature
-from kohakuterrarium.terrarium.creature.ids import _safe_creature_id, next_free
 from kohakuterrarium.terrarium.creature.kept_inputs import run_detached, run_kept
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.graph.identity import (

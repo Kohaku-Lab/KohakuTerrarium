@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from types import SimpleNamespace
 
 from kohakuterrarium.terrarium.service.command_inventory import build_command_inventory
-from kohakuterrarium.builtins.plugins.goal.plugin import GoalCommand
+from kohakuterrarium.terrarium.drive.goal_plugin.plugin import GoalCommand
 
 
 @dataclass

@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.errors import InvalidRequestError
-from kohakuterrarium.terrarium.creature.ids import _clean_creature_name, next_free
+from kohakuterrarium.session.creature_ids import _clean_creature_name, next_free
 from kohakuterrarium.utils.gitview.process import Deadline, GitViewError, run_git
 from kohakuterrarium.utils.gitview.repo import Repo, find_repo
 from kohakuterrarium.utils.logging import get_logger

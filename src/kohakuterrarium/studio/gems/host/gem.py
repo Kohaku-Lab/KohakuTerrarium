@@ -48,8 +48,8 @@ from kohakuterrarium.studio.manage.record.work import WorkItem
 from kohakuterrarium.studio.manage.views import Member, SessionView, sessions
 from kohakuterrarium.studio.manage.watch.watcher import SHORTEST_PAUSE_S, Watcher
 from kohakuterrarium.terrarium.service.direct import send_direct
-from kohakuterrarium.utils.clock import SET_BACK_S, Clock
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.timing.clock import SET_BACK_S, Clock
 
 logger = get_logger(__name__)
 

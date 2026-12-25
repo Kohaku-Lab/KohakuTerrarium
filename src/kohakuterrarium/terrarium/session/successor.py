@@ -4,13 +4,16 @@ from copy import deepcopy
 from pathlib import Path
 
 from kohakuterrarium.errors import SessionNotResumableError
-from kohakuterrarium.core.conversation.continuation import (
+from kohakuterrarium.session.conversation.continuation import (
     live_branch_path,
     persist_branch_view,
 )
 from kohakuterrarium.session.store.identity import new_conversation_id
-from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
-from kohakuterrarium.session.store.records.snapshot import compact_state, snapshot_tag
+from kohakuterrarium.session.readonly.target import SUCCESSOR_KEY
+from kohakuterrarium.session.store.records.conversation.snapshot import (
+    compact_state,
+    snapshot_tag,
+)
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.creature.naming import record_key
 

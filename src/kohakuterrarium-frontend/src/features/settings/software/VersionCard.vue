@@ -47,7 +47,7 @@
 <script setup>
 import { computed } from "vue"
 
-import BrandMark from "@/features/shell/macro/BrandMark.vue"
+import BrandMark from "@/design/marks/BrandMark.vue"
 import KButton from "@/design/ActionButton.vue"
 import CommandLine from "@/features/accounts/hosts/fields/CommandLine.vue"
 import { useAuthStore } from "@/platform/hosts/auth"

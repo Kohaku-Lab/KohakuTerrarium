@@ -20,7 +20,7 @@ from kohakuterrarium.modules.output.event import (
 from kohakuterrarium.modules.output.questions.desk import QuestionDesk
 from kohakuterrarium.modules.output.questions.model import in_full, split_version_id
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.work_clock import waiting_for_person
+from kohakuterrarium.utils.timing.work_clock import waiting_for_person
 
 logger = get_logger(__name__)
 

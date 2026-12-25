@@ -2,7 +2,7 @@
 
 import { computed, ref } from "vue"
 
-import { dockPanelComponent } from "@/ext/kinds/dockPanels"
+import { dockPanelComponent } from "@/ext/kinds/panels/dockPanels"
 import { WIDGETS } from "@/features/session/model/registry"
 import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
 

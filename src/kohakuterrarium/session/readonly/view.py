@@ -37,7 +37,7 @@ from kohakuterrarium.session.store.joined.names import (
     resolve_joined,
 )
 from kohakuterrarium.session.store.records.secret_rows import SettingsTable
-from kohakuterrarium.session.store.records.storage import ConversationTable
+from kohakuterrarium.session.store.records.conversation.storage import ConversationTable
 from kohakuterrarium.session.vault.handles import dispose
 from kohakuterrarium.session.vault.io import key_text, read_values, scan_keys
 from kohakuterrarium.session.vault.lenient import LenientTable

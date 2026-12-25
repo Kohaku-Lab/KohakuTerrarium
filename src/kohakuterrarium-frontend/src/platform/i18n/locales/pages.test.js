@@ -5,8 +5,8 @@ import ElementPlus from "element-plus"
 import { createPinia, setActivePinia } from "pinia"
 import { describe, expect, it, vi } from "vitest"
 
-import drives from "./drives"
-import library from "./library"
+import drives from "./sessions/drives"
+import library from "./shell/library"
 
 vi.mock("@/platform/api/api", () => ({
   packagesAPI: { list: vi.fn(async () => []) },
@@ -53,9 +53,9 @@ import AddHost from "@/features/accounts/hosts/add/AddHost.vue"
 import HostRow from "@/features/accounts/hosts/list/HostRow.vue"
 import NewTabMenu from "@/features/shell/tabs/strip/NewTabMenu.vue"
 import TabItem from "@/features/shell/tabs/strip/TabItem.vue"
-import ConfirmStopDialog from "@/features/shell/tabs/kinds/ConfirmStopDialog.vue"
+import ConfirmStopDialog from "@/features/shell/tabs/kinds/session/ConfirmStopDialog.vue"
 import CodeEditorTab from "@/features/shell/tabs/kinds/CodeEditorTab.vue"
-import InspectorHeader from "@/features/shell/tabs/kinds/InspectorHeader.vue"
+import InspectorHeader from "@/features/shell/tabs/kinds/inspector/InspectorHeader.vue"
 import PlaceholderTab from "@/features/shell/tabs/kinds/PlaceholderTab.vue"
 import StatsTab from "@/features/shell/tabs/kinds/StatsTab.vue"
 import { SUPPORTED_LOCALES, useLocaleStore } from "@/platform/i18n/locale"

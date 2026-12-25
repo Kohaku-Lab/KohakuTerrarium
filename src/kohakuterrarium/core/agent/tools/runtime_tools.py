@@ -4,9 +4,9 @@ from typing import Any
 
 from kohakuterrarium.core.agent.tools.metrics import emit_completion_metrics
 from kohakuterrarium.core.controller.controller import Controller
-from kohakuterrarium.core.event_inbox import EventEnvelope
+from kohakuterrarium.core.incoming.inbox import EventEnvelope
 from kohakuterrarium.core.events import TriggerEvent
-from kohakuterrarium.core.pending_input import stamp_pending_id
+from kohakuterrarium.core.incoming.pending import stamp_pending_id
 from kohakuterrarium.core.jobs.ending import Ending, ending_of, goes_on
 from kohakuterrarium.core.jobs.job import JobStatus, JobType
 from kohakuterrarium.core.jobs.label import make_job_label

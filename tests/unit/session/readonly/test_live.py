@@ -6,7 +6,7 @@ from contextlib import closing
 import pytest
 
 import kohakuterrarium.session.readonly.live as live
-from kohakuterrarium.core.conversation.continuation import (
+from kohakuterrarium.session.conversation.continuation import (
     load_persisted_branch_view,
     persist_branch_view,
 )

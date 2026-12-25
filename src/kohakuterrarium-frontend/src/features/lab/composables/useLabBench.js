@@ -8,13 +8,13 @@
 
 import { computed, onBeforeUnmount, onMounted, ref } from "vue"
 
-import { plainLine } from "@/features/chat/message/plainText"
+import { plainLine } from "@/state/message/plainText"
 import { activeSessionIds } from "@/features/lab/model/labActivity"
 import { buildGraphModel } from "@/features/graph/model/data/model"
 import { buildSessions } from "@/features/lab/model/labSessions"
 import { createVisibilityInterval } from "@/platform/time/useVisibilityInterval"
-import { useConversationsStore } from "@/features/shell/store/conversations"
-import { useSessionNames } from "@/features/shell/store/useSessionNames"
+import { useConversationsStore } from "@/state/sessions/conversations"
+import { useSessionNames } from "@/state/sessions/names/useSessionNames"
 import { useGraphLiveStore } from "@/features/graph/store/live"
 
 const TICK_MS = 2000

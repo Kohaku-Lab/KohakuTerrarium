@@ -26,8 +26,8 @@ const { navigation, prefs, edgeState, i18n, shellState, submitReply } = vi.hoist
   },
 }))
 
-vi.mock("@/features/attention/store/attention", async () => {
-  const actual = await vi.importActual("@/features/attention/store/attention")
+vi.mock("@/state/attention/attention", async () => {
+  const actual = await vi.importActual("@/state/attention/attention")
   return {
     ...actual,
     subscribeAttentionEdges: (listener) => {
@@ -38,7 +38,7 @@ vi.mock("@/features/attention/store/attention", async () => {
     },
   }
 })
-vi.mock("@/features/attention/store/attentionPrefs", () => ({
+vi.mock("@/state/attention/attentionPrefs", () => ({
   useAttentionPrefs: () => ({ state: prefs }),
 }))
 vi.mock("@/platform/desktop/useShellSettings", () => ({
@@ -54,7 +54,7 @@ vi.mock("@/features/attention/attentionNavigation", () => ({
 }))
 // What waits in all: `lists.all` is `[{ id, scope }]` here.
 const lists = vi.hoisted(() => ({ opened: vi.fn(), lead: vi.fn() }))
-vi.mock("@/features/shell/waiting/useWaiting", async () => {
+vi.mock("@/features/waiting/useWaiting", async () => {
   const { computed, ref } = await vi.importActual("vue")
   lists.all = ref([])
   lists.held = ref(true)
@@ -76,7 +76,7 @@ import {
   clearAttentionRegistry,
   createAttentionState,
   publishAttention,
-} from "@/features/attention/store/attention"
+} from "@/state/attention/attention"
 
 import { heardHere } from "@/features/attention/heard"
 import { loadChatStores } from "@/features/chat/store/chatStores"

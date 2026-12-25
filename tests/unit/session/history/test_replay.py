@@ -9,7 +9,7 @@ from kohakuterrarium.session.history.replay import (
     normalize_tool_call_events,
     replay_conversation,
 )
-from tests.helpers.log_rows import exchange, row
+from tests.helpers.sessions.log_rows import exchange, row
 
 
 def said(messages):

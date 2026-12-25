@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from kohakuterrarium.api.auth.launch_token import LaunchGate
+from kohakuterrarium.api.auth.gates.launch_token import LaunchGate
 from kohakuterrarium.serving.desktop.stay import server
 from kohakuterrarium.serving.desktop.stay.record import read_record
 

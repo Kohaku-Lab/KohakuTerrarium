@@ -13,7 +13,7 @@ from pathlib import Path
 
 from report import Report, only_on_a_runner, photograph
 
-from tests.helpers.fake_model_server import Answer, fake_model_server
+from tests.helpers.models.fake_model_server import Answer, fake_model_server
 
 HERE = Path(__file__).parent
 PAGES = HERE.parents[1] / "docs" / "en" / "tutorials"

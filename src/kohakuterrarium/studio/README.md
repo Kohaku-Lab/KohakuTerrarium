@@ -94,7 +94,7 @@ complete and is read instead.
 
 `tests/unit/studio/test_node_boundary.py` fails when code outside `node/` reaches
 an engine, an agent or an open store, and lists what still does.
-`tests/integration/test_studio_node.py` calls every operation directly and over a
+`tests/integration/machines/test_studio_node.py` calls every operation directly and over a
 link and compares the answers.
 
 ## Dependency direction

@@ -4,7 +4,7 @@ import pytest
 
 from kohakuterrarium.core.conversation.locator import place_in_turn
 from kohakuterrarium.session.history.replay import REWOUND_EVENT, replay_conversation
-from tests.helpers.queued_turns import CALL_GATE, queued_turns
+from tests.helpers.creatures.queued_turns import CALL_GATE, queued_turns
 from tests.unit.core.agent.history.test_regenerated_turns import (
     a_message_that_wakes,
     a_tool,

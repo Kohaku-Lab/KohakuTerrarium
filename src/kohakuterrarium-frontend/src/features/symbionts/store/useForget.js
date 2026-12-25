@@ -1,6 +1,6 @@
 /** Delete the record of a Symbiont, with a few seconds to take that back. */
 
-import { deleteWithUndo } from "@/features/attention/deleteWithUndo"
+import { deleteWithUndo } from "@/state/attention/deleteWithUndo"
 import { symbiontsAPI } from "@/features/symbionts/api"
 import { useSymbiontsStore } from "@/features/symbionts/store/symbionts"
 import { useI18n } from "@/platform/i18n/i18n"

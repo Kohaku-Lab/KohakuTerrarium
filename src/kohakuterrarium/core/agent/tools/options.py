@@ -7,8 +7,8 @@ from kohakuterrarium.core.tools.switch import (
     agent_tool_inventory as agent_tool_inventory,
 )
 from kohakuterrarium.core.agent.tools.gate import prompt_is_stale
-from kohakuterrarium.core.agent.left_out import keep_options
-from kohakuterrarium.core.agent.missing_keys import saved_options
+from kohakuterrarium.core.config.foreign.left_out import keep_options
+from kohakuterrarium.core.agent.notes.missing_keys import saved_options
 from kohakuterrarium.modules.tool.runtime_options import validate_tool_options
 from kohakuterrarium.utils.logging import get_logger
 

@@ -4,9 +4,8 @@ A sentence is written in English where it is said, and that sentence is its key 
 table. One without a translation is said in English.
 """
 
-import kohakuterrarium.cli.installs_words as installs_words
+import kohakuterrarium.hosting.installs.words as installs_words
 from kohakuterrarium.builtins.command_words import standing
-from kohakuterrarium.cli.select import words as choice
 from kohakuterrarium.cli.words import (
     admin,
     audit,
@@ -28,16 +27,17 @@ from kohakuterrarium.cli.words.help import admin as admin_help
 from kohakuterrarium.cli.words.help import commands, daily, gem, running, server, tools
 from kohakuterrarium.cli.words.serving import link, mcp_serve, serve, service, tunnel
 from kohakuterrarium.core.config.words import told
-from kohakuterrarium.llm import discovery_words
+from kohakuterrarium.llm.discovery import words as discovery_words
 from kohakuterrarium.packages.installed import newer_words
 from kohakuterrarium.packages.installed.at_fault import with_package
-from kohakuterrarium.session import open_words
 from kohakuterrarium.session.machines import words as machine_words
+from kohakuterrarium.session.occupancy import open_words
 from kohakuterrarium.session.repair import words as damage
 from kohakuterrarium.studio.usage import words as usage_words
+from kohakuterrarium.terminal.select import words as choice
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.computer import computer_refusal
-from kohakuterrarium.utils.sentences import LANGUAGES, Table, speaker
+from kohakuterrarium.utils.wording.sentences import LANGUAGES, Table, speaker
 
 said_reason = deferred("kohakuterrarium.builtins.command_words.turn_error:said_reason")
 

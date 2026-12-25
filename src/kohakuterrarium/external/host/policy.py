@@ -13,7 +13,7 @@ from kohakuterrarium.external.types import ApprovalOption, HookDecision
 from kohakuterrarium.modules.output.event import ACTION_TIMEOUT, OutputEvent
 from kohakuterrarium.modules.plugin.base import PluginBlockError
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.work_clock import counting
+from kohakuterrarium.utils.timing.work_clock import counting
 
 logger = get_logger(__name__)
 

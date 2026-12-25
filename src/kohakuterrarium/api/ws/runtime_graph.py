@@ -14,7 +14,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
 
-from kohakuterrarium.api.auth.ws_auth import accept_with_auth_echo
+from kohakuterrarium.api.auth.gates.subprotocol import accept_with_auth_echo
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.errors import error_text
 from kohakuterrarium.terrarium.service.service import TerrariumService

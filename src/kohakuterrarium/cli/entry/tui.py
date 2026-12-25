@@ -7,21 +7,21 @@ creature (startup picker when omitted) and a leading ``resume`` verb.
 
 import sys
 
-from kohakuterrarium.cli.select.args import parse_standalone_args
+from kohakuterrarium.cli.parser.doors import parse_standalone_args
 from kohakuterrarium.launcher.outside.trust import trust_as_the_system_does
-from kohakuterrarium.terrarium.engine.cli.ktui_support import (
+from kohakuterrarium.terminal.launch.ktui_support import (
     ktui_too_old,
     ktui_unavailable,
 )
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.log_files import keep_log_folder_small
 from kohakuterrarium.utils.logging import configure_utf8_stdio
-from kohakuterrarium.utils.process_limits import lift_process_limits
-from kohakuterrarium.utils.startup_trace import mark as mark_startup
+from kohakuterrarium.utils.process.limits import lift_process_limits
+from kohakuterrarium.utils.process.startup_trace import mark as mark_startup
 
-resume_cli = deferred("kohakuterrarium.cli.resume:resume_cli")
+resume_cli = deferred("kohakuterrarium.cli.resume.resume:resume_cli")
 ui_main = deferred("kohakuterrarium.cli.entry.ui:main")
-resolve_then_run = deferred("kohakuterrarium.cli.run:resolve_then_run")
+resolve_then_run = deferred("kohakuterrarium.cli.run.run:resolve_then_run")
 
 
 def main(argv: list[str] | None = None) -> int:

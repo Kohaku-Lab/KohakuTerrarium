@@ -21,7 +21,7 @@ import { useVueFlow } from "@vue-flow/core"
 import NodePorts from "@/features/graph/canvas/ports/NodePorts.vue"
 import OpenedNode from "@/features/graph/canvas/opened/OpenedNode.vue"
 import { lodForZoom } from "@/features/graph/graphTheme"
-import GraphSlots from "@/ext/kinds/GraphSlots.vue"
+import GraphSlots from "@/ext/kinds/graph/GraphSlots.vue"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const props = defineProps({

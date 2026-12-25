@@ -12,8 +12,8 @@ from kohakuterrarium.llm.media.played import PLAYED, as_taken
 from kohakuterrarium.llm.message import FilePart, ImagePart, Message, TextPart
 from kohakuterrarium.testing.agent import TestAgentBuilder
 from kohakuterrarium.utils.file.guard import FileReadState, PathBoundaryGuard
-from tests.helpers.converter import nothing_opens
-from tests.helpers.recordings import film, sounding, tone
+from tests.helpers.system.converter import nothing_opens
+from tests.helpers.models.recordings import film, sounding, tone
 
 
 def _env():

@@ -6,8 +6,8 @@
 </template>
 
 <script setup>
-import { useAppMode } from "@/features/shell/rail/useAppMode"
-import { useGoToApp } from "@/features/shell/rail/useOpenStudio"
+import { useAppMode } from "@/state/tabs/useAppMode"
+import { useGoToApp } from "@/features/studio/app/useOpenStudio"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** Terrarium (the lab and its sessions) or Studio (authoring): which app the home tab shows. */

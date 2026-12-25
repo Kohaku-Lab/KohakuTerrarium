@@ -8,8 +8,8 @@ import Vditor from "vditor"
 import "vditor/dist/index.css"
 import { version } from "vditor/package.json"
 
-import "@/features/chat/message/code-theme.css"
-import { useThemeStore } from "@/platform/theme/theme"
+import "@/features/markdown/code/code-theme.css"
+import { useThemeStore } from "@/platform/prefs/theme"
 
 const props = defineProps({
   buffer: { type: Object, default: null },

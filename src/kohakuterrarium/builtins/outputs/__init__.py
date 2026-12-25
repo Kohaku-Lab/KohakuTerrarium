@@ -9,7 +9,7 @@ from kohakuterrarium.builtins.outputs.stdout import PrefixedStdoutOutput, Stdout
 from kohakuterrarium.utils.deferred import lazy_exports
 
 _TTS = "kohakuterrarium.builtins.outputs.tts"
-_TUI = "kohakuterrarium.builtins.tui.output"
+_TUI = "kohakuterrarium.terminal.textual.output"
 __getattr__, __dir__ = lazy_exports(
     __name__,
     {

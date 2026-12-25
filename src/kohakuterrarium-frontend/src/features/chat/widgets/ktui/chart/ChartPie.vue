@@ -20,8 +20,8 @@
 <script setup>
 import { computed, ref } from "vue"
 
-import { toDisplay } from "@/features/chat/widgets/ktui/expr.js"
-import { useKtUiText } from "@/features/chat/widgets/ktui/text.js"
+import { toDisplay } from "@/features/chat/widgets/ktui/live/expr.js"
+import { useKtUiText } from "@/features/chat/widgets/ktui/elements/text.js"
 import ChartFrame from "./ChartFrame.vue"
 import { slicePath } from "./geometry.js"
 import { finite, splitUnit, valueFormat } from "./scale.js"

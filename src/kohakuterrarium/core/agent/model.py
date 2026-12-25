@@ -13,17 +13,17 @@ from kohakuterrarium.bootstrap.llm import (
     stated_of_own_model,
 )
 from kohakuterrarium.core.agent.model_name import find_model_name, known_nameless
-from kohakuterrarium.core.agent.turn.budget_recovery import attach_recovery_hooks
+from kohakuterrarium.core.recovery.budget import attach_recovery_hooks
 from kohakuterrarium.core.agent.history.selection import (
     load_model_selection,
     persist_model_selection,
 )
-from kohakuterrarium.core.agent.history.settings import keep_setting
+from kohakuterrarium.core.config.settings import keep_setting
 from kohakuterrarium.core.agent.observability import shown_name
-from kohakuterrarium.core.tools.provider_tools import sync_provider_tools
+from kohakuterrarium.core.agent.tools.provider_tools import sync_provider_tools
 from kohakuterrarium.core.token_ledger import context_figures
 from kohakuterrarium.errors import LLMNotConfiguredError, ProviderMissingError
-from kohakuterrarium.external.access import check_model_selection
+from kohakuterrarium.llm.profiles.access import check_model_selection
 from kohakuterrarium.llm.base import BaseLLMProvider, fork_llm
 from kohakuterrarium.llm.deferred_provider import DeferredLLMProvider
 from kohakuterrarium.llm.profiles import login_consent
@@ -45,7 +45,7 @@ from kohakuterrarium.llm.profiles.resolve import (
 )
 from kohakuterrarium.llm.profiles.types import ModelIdentity, model_identity_for
 from kohakuterrarium.session.store.identity import CACHE_KEY
-from kohakuterrarium.terrarium.creature.host_resources import host_resources_allowed
+from kohakuterrarium.core.host_resources import host_resources_allowed
 from kohakuterrarium.utils.config_dir import to_run
 from kohakuterrarium.utils.logging import get_logger
 

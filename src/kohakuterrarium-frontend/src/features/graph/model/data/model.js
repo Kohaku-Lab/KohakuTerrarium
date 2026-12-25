@@ -23,10 +23,10 @@
  * predicting splits. See `isDirectChannel` for how one is recognised.
  */
 
-import { absenceOf } from "@/features/cluster/away/absent"
+import { absenceOf } from "@/state/machines/absent"
 import { countTeams } from "@/features/graph/model/data/spawn"
-import { isDirectChannel } from "@/features/session/model/sessionChannels"
-import { HOST_SITE, sortHosts } from "@/features/cluster/hosts"
+import { isDirectChannel } from "@/state/sessions/members/sessionChannels"
+import { HOST_SITE, sortHosts } from "@/state/machines/hosts"
 
 export function channelNodeId(sessionId, name) {
   return `ch:${sessionId}:${name}`

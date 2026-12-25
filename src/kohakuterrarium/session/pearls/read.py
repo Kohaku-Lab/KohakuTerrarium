@@ -4,8 +4,12 @@ import re
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.core.conversation.continuation import load_persisted_branch_view
 from kohakuterrarium.errors import NotFoundError
+from kohakuterrarium.llm.media.stored import (
+    resolve_artifact_file,
+    was_deleted,
+)
+from kohakuterrarium.session.conversation.continuation import load_persisted_branch_view
 from kohakuterrarium.session.history.branch_paths import _coerce_branch_view
 from kohakuterrarium.session.machines.holder import HIDDEN_PEARLS
 from kohakuterrarium.session.pearls.fold import fold_pearls, read_pearls
@@ -14,10 +18,6 @@ from kohakuterrarium.session.pearls.record import (
     is_by_others,
     is_deletion,
     own_file,
-)
-from kohakuterrarium.session.store.records.artifacts import (
-    resolve_artifact_file,
-    was_deleted,
 )
 
 _LISTED = (

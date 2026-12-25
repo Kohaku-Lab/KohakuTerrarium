@@ -60,10 +60,10 @@
 <script setup>
 import { computed, h, inject, ref, unref, watch } from "vue"
 
-import { plainLine } from "@/features/chat/message/plainText"
-import { historyRow, whenLabel } from "@/features/history/list/historyRows"
-import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
-import { SAVED_SESSION_TITLE } from "@/features/shell/store/useSavedSessionTitle"
+import { plainLine } from "@/state/message/plainText"
+import { historyRow, whenLabel } from "@/state/sessions/saved/historyRows"
+import { useSessionDetailStore } from "@/state/sessions/saved/sessionDetail"
+import { SAVED_SESSION_TITLE } from "@/state/sessions/names/useSavedSessionTitle"
 import { sessionAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 

@@ -5,8 +5,8 @@ from typing import Any
 
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.questions.model import split_version_id
+from kohakuterrarium.session.output.checkpoint import verified_text_checkpoint
 from kohakuterrarium.session.pearls.record import EVENT_TYPE, is_deletion
-from kohakuterrarium.session.resume.checkpoint import verified_text_checkpoint
 
 # Display-only legacy kinds were never part of the session history.
 UNRECORDED_RENDERERS = frozenset({"kt.progress", "kt.notification"})

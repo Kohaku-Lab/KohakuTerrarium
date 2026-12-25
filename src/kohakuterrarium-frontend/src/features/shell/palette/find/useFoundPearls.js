@@ -3,13 +3,13 @@
 import { computed } from "vue"
 
 import { pearlIcon } from "@/features/canvas/cards/pearlText"
-import { pearlTab } from "@/features/canvas/alone/pearlTab"
+import { pearlTab } from "@/state/tabs/pearlTab"
 import { pearlsAPI } from "@/features/canvas/store/pearlsApi"
-import { historyRow, knownBy, whenLabel } from "@/features/history/list/historyRows"
+import { historyRow, knownBy, whenLabel } from "@/state/sessions/saved/historyRows"
 import { useAsked } from "@/features/shell/palette/find/useAsked"
-import { setAppMode } from "@/features/shell/rail/useAppMode"
-import { projectLabel } from "@/features/shell/store/projectName"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { setAppMode } from "@/state/tabs/useAppMode"
+import { projectLabel } from "@/state/sessions/projects/projectName"
+import { useTabsStore } from "@/state/tabs/tabs"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const FOUND = 5

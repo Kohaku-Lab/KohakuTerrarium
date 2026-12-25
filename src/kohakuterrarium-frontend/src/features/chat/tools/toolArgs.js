@@ -1,6 +1,6 @@
 /** The one-line argument summary of a tool call, with the file it names set apart. */
 
-import { parseLocalPath } from "@/features/chat/markdown/localPaths.js"
+import { parseLocalPath } from "@/features/markdown/localPaths.js"
 import { toolOf } from "@/features/chat/tools/toolDraft"
 
 const PATH_KEYS = new Set(["path", "file_path", "filename", "notebook_path"])

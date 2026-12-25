@@ -5,9 +5,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from kohakuterrarium.mcp_server import records
+from kohakuterrarium.hosting import records
+from kohakuterrarium.hosting.records import write_json
 from kohakuterrarium.mcp_server.endpoint import EndpointStore
-from kohakuterrarium.mcp_server.records import write_json
 from kohakuterrarium.mcp_server.service import connection, status
 
 UNAVAILABLE = "Active configuration unavailable"
