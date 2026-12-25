@@ -1,70 +1,50 @@
 /**
- * One clock for every moving picture of the page. It sleeps until the next picture is due, and while
- * the page is hidden. It draws on a beat, at which the small endless animations change, too: the
- * window is then drawn once for both.
+ * One clock for every moving picture of the page. Each is drawn when its own next picture is due,
+ * so that a loop keeps the times it was drawn with, however many move beside it. The clock sleeps
+ * until then, and while the page is hidden.
  */
 
-import { BEAT_MS, beatAfter, beatBefore } from "@/platform/device/inStep"
-
-const STEP_MS = 2 * BEAT_MS
-// How long before the beat the frame is asked for that shows it.
-const AHEAD_MS = 4
-// Who draws, with the time each is due.
+// The shortest time a picture of a loop stands.
+const STEP_MS = 50
+// Who draws, with the time each is due and was drawn last.
 const moving = new Map()
 let timer = null
-let frame = null
-// The beat it waits for.
-let aim = null
-let last = 0
 
-function draw(now) {
-  last = beatBefore(now)
-  for (const [one, due] of moving) {
-    if (due > now) continue
-    const next = one(now)
-    if (moving.has(one)) moving.set(one, next)
+const dueAt = ({ due, last }) => Math.max(due, last + STEP_MS)
+
+function tick() {
+  timer = null
+  const now = performance.now()
+  for (const [draw, times] of moving) {
+    if (dueAt(times) > now) continue
+    times.last = now
+    times.due = draw(now)
   }
-}
-
-const nextBeat = () => beatAfter(Math.max(Math.min(...moving.values()), last + STEP_MS))
-
-function rest() {
-  clearTimeout(timer)
-  cancelAnimationFrame(frame)
-  timer = frame = aim = null
-}
-
-function onFrame(now) {
-  if (now < aim) return void (frame = requestAnimationFrame(onFrame))
-  rest()
-  draw(performance.now())
   mind()
 }
 
 function mind() {
-  if (!moving.size || document.visibilityState === "hidden") return rest()
-  const beat = nextBeat()
-  if (beat === aim) return
-  rest()
-  aim = beat
-  const ahead = beat - performance.now() - AHEAD_MS
-  timer = setTimeout(() => (frame = requestAnimationFrame(onFrame)), Math.max(0, ahead))
+  clearTimeout(timer)
+  timer = null
+  if (!moving.size || document.visibilityState === "hidden") return
+  const next = Math.min(...[...moving.values()].map(dueAt))
+  timer = setTimeout(tick, Math.max(0, next - performance.now()))
 }
 
 if (typeof document !== "undefined") document.addEventListener("visibilitychange", mind)
 
 /** Something happened that a drawing may answer: `draw`, or every one, is due now. */
 export function stir(draw) {
-  for (const one of draw ? [draw] : moving.keys()) if (moving.has(one)) moving.set(one, 0)
+  for (const one of draw ? [draw] : moving.keys()) if (moving.has(one)) moving.get(one).due = 0
   mind()
 }
 
 /**
  * Call `draw(now)`, which returns the time it wants to be called again, until the
- * returned function is called; all of them together at most 15 times a second.
+ * returned function is called; each of them at most 20 times a second.
  */
 export function onClock(draw) {
-  moving.set(draw, 0)
+  moving.set(draw, { due: 0, last: -Infinity })
   mind()
   return () => {
     moving.delete(draw)
