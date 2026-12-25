@@ -19,7 +19,6 @@ from kohakuterrarium.session.unread_mail import until_kept
 from kohakuterrarium.terrarium.channels.pictures import with_files
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
-from kohakuterrarium.terrarium.session.precopy import topology_change
 from kohakuterrarium.terrarium.service.dto import _channel_message_to_dict
 from kohakuterrarium.terrarium.session.reading import readable_store
 from kohakuterrarium.terrarium.tools.deliver import deliver_direct
@@ -190,27 +189,17 @@ class LocalChanges:
         self, creature_id: str, channel: str, direction: str, *, caller_id: str = ""
     ) -> dict[str, Any]:
         """Take a listen or send edge away; the graph may split."""
-        engine, target = self._engine, self._engine.get_creature(creature_id)
-
-        def change(state: _topo.TopologyState) -> _topo.TopologyDelta:
-            return drop_edges(state, channel, [(creature_id, direction)])
-
         try:
-            async with topology_change(engine, [target.graph_id], change):
-                graph_id = target.graph_id
-                delta = change(engine._topology)
-                _drop_live_edge(target, channel, direction)
-                if delta.kind == "split":
-                    _lifecycle.apply_split_bookkeeping(engine, delta)
-                else:
-                    self._emit_rewired(graph_id, {caller_id, creature_id})
+            delta = await _lifecycle.unwire_creature(
+                self._engine,
+                creature_id,
+                channel,
+                direction,
+                also_tell=[caller_id] if caller_id else (),
+            )
         except KeyError as exc:
             raise ChangeRefused(f"nothing to unwire: {exc.args[0]}") from exc
-        graph_ids = delta.new_graph_ids if delta.kind == "split" else [graph_id]
-        for changed in graph_ids:
-            await engine.checkpoint_graph(changed)
-        await engine._drain_drive_topology()
-        return {"delta_kind": delta.kind, "graph_ids": list(graph_ids)}
+        return {"delta_kind": delta.kind, "graph_ids": list(delta.new_graph_ids)}
 
     async def read_channel(
         self, graph_id: str, name: str, limit: int, *, before: str, around: str
@@ -293,30 +282,4 @@ def pick_messages(
     }
 
 
-def drop_edges(
-    state: _topo.TopologyState, channel: str, edges: list[tuple[str, str]]
-) -> _topo.TopologyDelta:
-    """Remove single listen or send edges, then split what no longer connects."""
-    for creature_id, direction in edges:
-        if direction == "listen":
-            _topo.set_listen(state, creature_id, channel, listening=False)
-        else:
-            _topo.set_send(state, creature_id, channel, sending=False)
-    ids = {creature_id for creature_id, _ in edges}
-    graph = state.graph_of(edges[0][0])
-    return _topo._normalize_components(state, graph, affected=ids)
-
-
-def _drop_live_edge(target: Any, channel: str, direction: str) -> None:
-    """Take a removed topology edge off the live creature."""
-    if direction == "listen":
-        _channels.remove_channel_trigger(
-            target.agent, subscriber_id=record_key(target), channel_name=channel
-        )
-        if channel in target.listen_channels:
-            target.listen_channels.remove(channel)
-    elif channel in target.send_channels:
-        target.send_channels.remove(channel)
-
-
-__all__ = ["ChangeRefused", "LocalChanges", "drop_edges"]
+__all__ = ["ChangeRefused", "LocalChanges"]

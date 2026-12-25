@@ -12,10 +12,12 @@ const STAGES = [
   [/^installing programs$/, "programs", []],
   [/^asking an administrator$/, "administrator", []],
   [/^asking for the password$/, "password", []],
+  [/^asking for the password, after a click into its field$/, "clickFirst", []],
   [/^the question for the administrator was not agreed to$/, "refused", []],
   [/^the question for the password was closed, or the password was wrong$/, "notOpened", []],
   [/^nobody answered the question for the password$/, "noAnswer", []],
   [/^another program shows the second seat now; close it there first$/, "heldElsewhere", []],
+  [/^Windows does not let this account back into its seat/, "locked", []],
 ]
 
 /** The stage in words; one this page does not know stays as the machine said it. */

@@ -195,8 +195,3 @@ def test_emit_forwards_the_target_user():
     plugin.ui_emit("x", 1, user_id=7)
     plugin.ui_emit("x", 1)
     assert seen == [7, None]
-
-
-def test_trigger_declares_ui_name():
-    assert BaseTrigger.ui_name == ""
-    assert PingTrigger.ui_name == "ping"

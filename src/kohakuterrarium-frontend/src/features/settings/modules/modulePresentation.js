@@ -26,12 +26,19 @@ export function moduleDescription(module, t, describe) {
 /** What a search looks through: the name, and the description in every loaded language. */
 export function moduleSearchText(module) {
   const key = wordsKey(module)
+  const group = `settings.moduleGroup.${module.group}`
   const said = Object.values(module.description_i18n || {})
   return [
     module.name,
     module.description,
     ...said,
-    ...Object.values(messages).map((locale) => locale[key]),
+    module.group,
+    ...Object.values(messages).flatMap((words) => [
+      words[key],
+      words[`${group}.label`],
+      words[`${group}.doc`],
+      words[`${key}.part`],
+    ]),
   ]
     .filter(Boolean)
     .join(" ")

@@ -39,6 +39,7 @@ from kohakuterrarium.builtins.ktui.asked.card import (
 )
 from kohakuterrarium.builtins.ktui.change import drawn
 from kohakuterrarium.builtins.ktui.pending import Pending, clip_rows
+from kohakuterrarium.builtins.ktui.signs import ASKS
 from kohakuterrarium.builtins.ktui.words import many, say
 from kohakuterrarium.builtins.plugins.permgate.asking import LET_THROUGH
 from kohakuterrarium.modules.output.event import OutputEvent, UIReply
@@ -67,6 +68,20 @@ GOES_ON_ROWS = 2
 def away_at(pending: Pending) -> str:
     """The machine of who asks, while that is away and gets the answer later; else empty."""
     return getattr(pending.router, "away_at", "")
+
+
+def after(pending: Pending) -> str:
+    """What the user is told of the time after the answer: that its machine gets it later,
+    or where the rest is done; else empty."""
+    if machine := away_at(pending):
+        return say("{machine} gets the answer once it is back", machine=machine)
+    return getattr(pending.router, "then", "")
+
+
+def _outsider(pending: Pending) -> str:
+    """The name of who asks when they are not in the session on screen, else empty."""
+    outside = getattr(pending.view, "is_outside", False)
+    return pending.view.name if outside else ""
 
 
 class LocalRouter:
@@ -395,7 +410,7 @@ class Interactions:
         self._told_keys = self._keys()
         spec = Cell(
             role="system",
-            icon="!",
+            icon=ASKS,
             title=pending.title,
             detail=" · ".join(
                 p for p in (self._who(pending), self._place(pending)) if p
@@ -408,7 +423,7 @@ class Interactions:
 
     def _who(self, pending: Pending) -> str:
         """Who asks, where that can be more than one."""
-        return pending.view.name if self.shell.multi else ""
+        return pending.view.name if self.shell.multi else _outsider(pending)
 
     def _place(self, pending: Pending) -> str:
         """Such as "2 of 3" among those answered since the queue was empty and those that
@@ -431,10 +446,8 @@ class Interactions:
 
     def _hint(self, pending: Pending, opened: bool) -> str:
         said = [say("answer below") if opened else say(self._keys())]
-        if machine := away_at(pending):
-            said.append(
-                say("{machine} gets the answer once it is back", machine=machine)
-            )
+        if then := after(pending):
+            said.append(then)
         elif not pending.waits:
             said.append(say("it goes on without the answer"))
         if self.count > 1 and not opened:
@@ -471,12 +484,12 @@ class Interactions:
     # -- answering ------------------------------------------------------
 
     def open_current(self) -> None:
-        """F2: the announced item's dialog; with none here, a drive that stopped or what
-        waits in other sessions."""
+        """F2: the announced item's dialog; with none here, a drive that stopped, what a
+        restart cut off or what waits in other sessions."""
         if self._open is not None:
             return
         elsewhere = self.shell.elsewhere
-        if self.current is None and (elsewhere.items or elsewhere.stopped()):
+        if self.current is None and (elsewhere.items or elsewhere.here):
             self.shell.spawn(elsewhere.choose())
         elif self.current is None:
             self.app.notify(say("nothing is waiting for you"), "info")
@@ -558,6 +571,9 @@ class Interactions:
         def typed(event: Event) -> None:
             if "draft" in (event.value or {}):
                 pending.typed = str(event.value["draft"])
+                if self._dialog is not None and self._dialog.kind == "card":
+                    # its line for words is there as long as something stands in it
+                    pending.in_words = bool(pending.typed)
 
         def opened(node: Node) -> None:
             self._dialog = node
@@ -629,14 +645,15 @@ class Interactions:
         said = await self.shell.dialog(Prompt(dock="input", question=place, esc=back))
         if said and str(said).strip():
             pending.remarks.append({"place": place, "text": str(said).strip()})
+            self.redraw()
             self.shell.refresh()
 
     async def _leave_out(self, pending: Pending) -> None:
         """Choose a part that a yes shall not take, or take it in again."""
-        out = {"text": say("Leave this out")}
         rows = await asked.parts(pending.spec or {}, pending.view, self.shell)
+        out = {one["place"]: one for one in pending.remarks if one.get("out")}
         for row in rows:
-            if {"place": row["value"], **out} in pending.remarks:
+            if row["value"] in out:
                 row["label"] = f"✗ {row['label']}"
         self._dialog = None
         title, back = say("Which part to leave out?"), say("back")
@@ -645,11 +662,11 @@ class Interactions:
         )
         if not place:
             return
-        remark = {"place": place, **out}
-        if remark in pending.remarks:
-            pending.remarks.remove(remark)
+        if place in out:
+            pending.remarks.remove(out[place])
         else:
-            pending.remarks.append(remark)
+            pending.remarks.append(asked.left_out(place))
+        self.redraw()
         self.shell.refresh()
 
     def _answer_asked(self, pending: Pending, answer: str) -> None:
@@ -661,7 +678,7 @@ class Interactions:
         action_id, values = asked.reply_of(answer)
         values |= remarks
         self._reply(pending, action_id, values)
-        if action_id == NO and not pending.waits:
+        if action_id == NO and not pending.waits and not after(pending):
             text = f"{pending.title} · {pending.answer(action_id, values)}"
             pending.view.render("notice", text, "muted", None)
 
@@ -691,6 +708,11 @@ class Interactions:
             question = str(pending.spec["question_id"])
             self._newest[question].said = pending.answer(action_id, values)
         self._drop(pending)
+        if then := after(pending):
+            answer = pending.answer(action_id, values)
+            said = filter(None, (_outsider(pending), pending.title, answer, then))
+            text = " · ".join(said)
+            pending.view.render("notice", text, "muted", None)
         self._send(pending, action_id, values)
         if not isinstance(pending.router, LocalRouter):
             self._answered_at = time.monotonic()

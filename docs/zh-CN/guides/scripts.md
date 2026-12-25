@@ -338,7 +338,7 @@ kt run @kt-biome/creatures/general --json --task "How many tests are there?" | j
 | `session` | 给 `kt resume` 用的；`--no-session` 时是 `null`。 |
 | `questions` | 留在会话里等待回答的问题。 |
 | `tools` | 已结束的工具调用，按结束顺序，各附上错误。 |
-| `tokens` | 回答的那只生物为这件任务用掉的。价格不明时 `cost_usd` 是 `null`。 |
+| `tokens` | 回答的那只生物为这件任务用掉的，不含任务开始前就在进行的压缩。价格不明时 `cost_usd` 是 `null`。 |
 
 无法启动或被中断的运行什么都不打印。要在文字写出来的同时就读到，或看工具怎么运行，请用 [Python](programmatic-usage.md)。
 

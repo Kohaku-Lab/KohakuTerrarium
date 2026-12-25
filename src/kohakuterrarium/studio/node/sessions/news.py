@@ -51,7 +51,8 @@ def _turn_of(creature: CreatureInfo) -> tuple[Any, ...]:
     open_ones = [question["id"] for question in turn.get("questions") or ()]
     times = turn.get("started_at"), turn.get("ended_at")
     stopped = [(drive["drive_id"], drive["at"]) for drive in creature.stopped_drives]
-    return turn.get("state"), *times, asked, open_ones, stopped
+    restart = (turn.get("restart") or {}).get("id")
+    return turn.get("state"), *times, asked, open_ones, stopped, restart
 
 
 def _turns(directory: OwnDirectory) -> dict[str, tuple[Any, ...]]:
@@ -63,7 +64,8 @@ class SessionNews:
 
     ``tell``: sessions began, ended, changed members, names or the look of one, a
     machine went or came back, or the node process has started. ``tell_turn``: a turn
-    began, asks the user, goes on or ended. Both on any machine: what the node process does is
+    began, asks the user, goes on or ended, or what waits at the server for a machine that
+    is away is another. Both on any machine: what the node process does is
     heard from its directory, where the lists read it, the rest from the engines. What
     no engine tells, whoever does it says with :func:`tell_asked`.
     """
@@ -75,8 +77,9 @@ class SessionNews:
         self._tell_turn = tell_turn
         self._service: Any = None
         self._directory: OwnDirectory | None = None
-        # Where the service tells that a machine went or came.
+        # Where the service tells that a machine went or came, and what waits for one.
         self._machines: list[Callable[[], None]] = []
+        self._held: list[Callable[[], None]] = []
         self._runs: dict[str, Any] = {}
         self._turns: dict[str, tuple[Any, ...]] = {}
         self._hearing: asyncio.Task | None = None
@@ -89,6 +92,9 @@ class SessionNews:
             self.following.add(self)
             self._machines = getattr(service, "on_machines", [])
             self._machines.append(self._tell)
+            messages = getattr(service, "messages", None)
+            self._held = getattr(messages, "on_change", [])
+            self._held.append(self._tell_turn)
             self._directory = directory_of(service)
             if self._directory is not None:
                 self._runs = _what_runs(self._directory)
@@ -109,6 +115,8 @@ class SessionNews:
         self.following.discard(self)
         if self._tell in self._machines:
             self._machines.remove(self._tell)
+        if self._tell_turn in self._held:
+            self._held.remove(self._tell_turn)
         directory, self._directory, self._service = self._directory, None, None
         if directory is not None:
             directory.on_change.remove(self._changed)

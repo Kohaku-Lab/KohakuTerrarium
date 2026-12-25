@@ -16,7 +16,11 @@ from kohakuterrarium.core.given.carried import carried
 from kohakuterrarium.core.pending_input import pending_id_of, stamp_pending_id
 from kohakuterrarium.core.tools.output import render_content_text
 from kohakuterrarium.llm.message import normalize_content_parts
-from kohakuterrarium.session.history.inbound import RESTARTED, SERVICE_BACK
+from kohakuterrarium.session.history.inbound import (
+    MORE_ALLOWED,
+    RESTARTED,
+    SERVICE_BACK,
+)
 from kohakuterrarium.session.history.speaker import USER_NAMES
 from kohakuterrarium.utils.logging import get_logger
 
@@ -26,7 +30,7 @@ WAITING_ACTIVITY = "event_queue"
 PREVIEW_CHARS = 240
 MAX_WAITING_SHOWN = 100
 # What a creature is told by itself when it goes on; it is made anew each time.
-_GO_ON = frozenset({RESTARTED, SERVICE_BACK})
+_GO_ON = frozenset({RESTARTED, SERVICE_BACK, MORE_ALLOWED})
 
 
 def _kind(event: TriggerEvent) -> str:

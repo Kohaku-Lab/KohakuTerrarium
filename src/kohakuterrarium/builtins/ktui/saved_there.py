@@ -7,9 +7,9 @@ from datetime import datetime
 from typing import Any
 from urllib.parse import quote
 
-from kohakuterrarium.builtins.ktui.format import age, one_line
+from kohakuterrarium.builtins.ktui.format import age, one_line, who_is_in
 from kohakuterrarium.builtins.ktui.said_search import Look, SavedEntry
-from kohakuterrarium.builtins.ktui.servers import client_of, refusal
+from kohakuterrarium.builtins.ktui.servers import client_of, refusal, said_below
 from kohakuterrarium.builtins.ktui.words import many, say
 from kohakuterrarium.session.machines.holder import HOST_NODE
 from kohakuterrarium.session.run_state import STOP_AWAY, STOP_COMING, STOP_ELSEWHERE
@@ -91,7 +91,8 @@ def _where(row: Row) -> str:
             return say("{machine} is away", machine=machines)
         case reason if reason == STOP_COMING:
             return say("comes back on {machine}", machine=machines)
-    return say("on {machine}", machine=machines)
+    partly = _is_partly_here(row)
+    return say("partly on {machine}" if partly else "on {machine}", machine=machines)
 
 
 def _open_in(row: Row) -> str:
@@ -103,14 +104,24 @@ def _open_in(row: Row) -> str:
 
 def entry_of(row: Row) -> SavedEntry:
     """The session as a line of a list; its action is the name the server knows it by."""
-    who = row.get("terrarium_name") or ", ".join((row.get("creatures") or [])[:3])
-    who = who or ", ".join((row.get("agents") or [])[:3])
+    who = row.get("terrarium_name") or who_is_in(row.get("creatures") or ())
+    who = who or who_is_in(row.get("agents") or ())
     shown = row.get("title") or row.get("summary") or row.get("preview")
     turns = many(int(row.get("turn_count") or 0), "{n} turn", "{n} turns")
     asks = len(row.get("questions") or ())
     waits = many(asks, "{n} for you to decide", "{n} for you to decide") if asks else ""
     turns = turns if shown else say("nothing said yet")
-    said = (waits, _open_in(row), who, turns, _where(row))
+    giver = (row.get("given") or {}).get("by")
+    given = say("from {name}", name=giver) if giver else ""
+    said = (
+        waits,
+        one_line(said_below(row), 60),
+        _open_in(row),
+        given,
+        who,
+        turns,
+        _where(row),
+    )
     keys = ("title", "summary", "preview", "last_user", "last_reply")
     words = (*(row.get(key) for key in keys), row.get("config_path"), row.get("pwd"))
     entry = SavedEntry(

@@ -69,6 +69,7 @@ export default {
   "common.terrarium": "テラリウム",
   "common.theme": "テーマ",
   "common.view": "表示",
+  "common.showTyped": "入力した内容を表示",
   "common.more": "その他",
 
   "sessions.loading": "セッションを読み込み中…",
@@ -1333,6 +1334,9 @@ export default {
   "software.mode.manual": "自動では確認しない",
   "software.mode.notify-on-launch": "起動時に知らせる",
   "software.mode.auto-on-launch": "起動時にインストール",
+  "software.keep.title": "残しておく古いバージョンの数",
+  "software.keep.hint":
+    "更新のあとで元に戻せるように残します。使っている容量は「ファイル」で確認できます。",
   "software.channel.title": "どのバージョンを使うか",
   "software.channel.stable": "安定版",
   "software.channel.beta": "ベータ",
@@ -1663,7 +1667,7 @@ export default {
   "lab.history.project": "プロジェクト",
   "lab.history.allProjects": "すべてのプロジェクト",
   "lab.history.noProject": "プロジェクトなし",
-  "lab.history.groupByProject": "プロジェクトごとに表示",
+  "lab.history.groupByProject": "プロジェクト別",
   "lab.history.projectEmpty": "このプロジェクトに保存したセッションはありません。",
   "lab.history.openAll": "すべての履歴",
   "lab.restore.restoring": "サーバー再起動後、{n} 件のセッションを復元しています…",

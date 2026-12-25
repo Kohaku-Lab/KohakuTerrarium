@@ -80,6 +80,7 @@ FOR_USERS = {
     "/api/node/restart": "own creatures",
     "/api/gems": "own Gems",
     "/api/gems/": "own Gems",
+    "/api/given/": "own account",
     "/api/looks": "own pictures",
     "/api/looks/": "own pictures",
     # Only the one pack KT names, checked by its checksum.

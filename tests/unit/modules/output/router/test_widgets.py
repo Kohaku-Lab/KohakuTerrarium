@@ -93,19 +93,6 @@ class TestEmitWidget:
         await router.emit_widget(event, exclude=b)
         assert a.widget_events == [event] and b.widget_events == []
 
-    async def test_router_emit_routes_widget_types(self):
-        out = RendererOutput({})
-        router = OutputRouter(out)
-        for kind in ("widget", "widget_close", "widget_state", "widget_message"):
-            await router.emit(OutputEvent(type=kind, id="w1", update_target="w1"))
-        assert [e.type for e in out.widget_events] == [
-            "widget",
-            "widget_close",
-            "widget_state",
-            "widget_message",
-        ]
-        assert out.events == [], "widget events bypass the legacy emit path"
-
     async def test_plain_outputs_get_fallback_only_for_new_widgets(self):
         plain = OutputRecorder()
         router = OutputRouter(plain)

@@ -8,7 +8,7 @@ import yaml
 from kohakuterrarium.errors import PackageNotInstalledError
 from kohakuterrarium.packages import locations as loc_mod
 from kohakuterrarium.terrarium.config import (
-    _find_terrarium_config,
+    find_terrarium_config,
     _parse_channels,
     _parse_creature,
     load_terrarium_config,
@@ -73,14 +73,14 @@ class TestParseChannels:
         assert chans[0].channel_type == "queue"
 
 
-# ── _find_terrarium_config ───────────────────────────────────────
+# ── find_terrarium_config ───────────────────────────────────────
 
 
 class TestFindTerrariumConfig:
 
     def test_missing_raises(self, tmp_path):
         with pytest.raises(FileNotFoundError):
-            _find_terrarium_config(tmp_path)
+            find_terrarium_config(tmp_path)
 
 
 # ── load_terrarium_config ────────────────────────────────────────

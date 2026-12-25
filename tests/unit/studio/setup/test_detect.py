@@ -6,7 +6,6 @@ import io
 import json
 import os
 import subprocess
-import time
 from contextlib import suppress
 
 import pytest
@@ -157,7 +156,12 @@ async def test_a_server_that_only_embeds_is_not_offered_on_a_shared_port(monkeyp
 
 
 async def test_servers_that_never_finish_cost_the_time_of_one(monkeypatch):
+    asked, all_asked = [], asyncio.Event()
+
     async def drip(_reader, writer):
+        asked.append(writer)
+        if len(asked) == 5:
+            all_asked.set()
         with suppress(ConnectionError, asyncio.CancelledError):
             writer.write(b"HTTP/1.1 200 OK\r\nContent-Length: 9999\r\n\r\n")
             while True:
@@ -169,9 +173,15 @@ async def test_servers_that_never_finish_cost_the_time_of_one(monkeypatch):
     ports = [server.sockets[0].getsockname()[1] for server in slow]
     addresses = {f"http://127.0.0.1:{port}/v1": "" for port in ports}
     monkeypatch.setattr(local_servers, "_ADDRESSES", addresses)
-    began = time.monotonic()
-    assert await local_servers.find_servers() == []
-    assert time.monotonic() - began < 2 * local_servers._ANSWER_SECONDS
+    # No answer is given up before each of them was asked.
+    monkeypatch.setattr(local_servers, "_CONNECT_SECONDS", 30)
+    monkeypatch.setattr(local_servers, "_ANSWER_SECONDS", 30)
+    search = asyncio.create_task(local_servers.find_servers())
+    await asyncio.wait_for(all_asked.wait(), 20)
+    search.cancel()
+    await asyncio.wait([search])
+    monkeypatch.setattr(local_servers, "_ANSWER_SECONDS", 0.1)
+    assert await asyncio.wait_for(local_servers.find_servers(), 20) == []
     for server in slow:
         server.close()
 

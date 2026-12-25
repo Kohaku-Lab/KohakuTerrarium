@@ -169,6 +169,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "대화의 이미지가 없을 때 처리 방법(묻지 않음)",
         "Was geschieht, wenn Bilder des Gesprächs fehlen, ohne Rückfrage",
     ),
+    "Also use what only the file of a session from elsewhere names: programs, code, addresses and folders; from then on it is used": (
+        "也使用只有外來工作階段的檔案提到的東西：程式、程式碼、位址和資料夾；之後都會使用",
+        "也使用只有外来会话的文件提到的东西：程序、代码、地址和文件夹；之后都会使用",
+        "ほかから来たセッションのファイルだけが挙げているもの（プログラム、コード、アドレス、フォルダー）も使います。その後も使い続けます",
+        "다른 곳에서 온 세션의 파일에만 적힌 프로그램, 코드, 주소, 폴더도 사용합니다. 이후에도 계속 사용합니다",
+        "Auch verwenden, was nur die Datei einer Sitzung von woanders nennt: Programme, Code, Adressen und Ordner; ab dann wird es verwendet",
+    ),
     "Go on on this computer with a session that another machine has (default: it goes on there, through the running KT)": (
         "在這台電腦上繼續另一台機器上的工作階段（預設：透過執行中的 KT 在那台機器上繼續）",
         "在这台电脑上继续另一台机器上的会话（默认：通过运行中的 KT 在那台机器上继续）",
@@ -204,12 +211,14 @@ WORDS: dict[str, tuple[str, ...]] = {
         "KT 서버 주소(기본값: kt serve의 서버)",
         "Adresse des KT-Servers (Standard: der von kt serve)",
     ),
-    "Address of a KT server whose sessions are shown too": (
-        "另一個 KT 伺服器的位址，它的工作階段也會列出來",
-        "另一个 KT 服务器的地址，它的会话也会列出来",
-        "一覧にセッションを加える KT サーバーのアドレス",
-        "세션을 함께 보여 줄 KT 서버의 주소",
-        "Adresse eines KT-Servers, dessen Sitzungen auch gezeigt werden",
+    "Address of a KT server whose sessions are shown too; with --daemon the one that "
+    "runs the session": (
+        "另一個 KT 伺服器的位址，它的工作階段也會列出來；加上 --daemon 時，工作階段在那裡執行",
+        "另一个 KT 服务器的地址，它的会话也会列出来；加上 --daemon 时，会话在那里运行",
+        "一覧にセッションを加える KT サーバーのアドレス。--daemon と一緒なら、セッションを動かすサーバー",
+        "세션을 함께 보여 줄 KT 서버의 주소. --daemon과 함께 쓰면 세션을 실행할 서버",
+        "Adresse eines KT-Servers, dessen Sitzungen auch gezeigt werden; mit --daemon "
+        "der, der die Sitzung ausführt",
     ),
     "Show this creature first": (
         "先顯示這隻生物",

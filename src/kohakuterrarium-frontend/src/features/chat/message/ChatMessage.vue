@@ -7,6 +7,7 @@
 import { computed, inject } from "vue"
 
 import { provideMessageActions } from "@/features/chat/message/messageActions"
+import { askerOf } from "@/features/chat/message/row/asker"
 import MessageRow from "@/features/chat/message/row/MessageRow.vue"
 import { DROPPED_REFERENCE } from "@/features/chat/message/messageActions"
 import { pageOrigin } from "@/platform/hosts/pageOrigin"
@@ -21,7 +22,8 @@ const props = defineProps({
   message: { type: Object, required: true },
   prevMessage: { type: Object, default: null },
   isFirst: { type: Boolean, default: false },
-  messageIdx: { type: Number, default: null },
+  // Its place in the conversation, or what tells it.
+  messageIdx: { type: [Number, Function], default: null },
   isLastAssistant: { type: Boolean, default: false },
   endsAnswer: { type: Boolean, default: true },
   tabId: { type: String, default: "" },
@@ -39,7 +41,7 @@ provideMessageActions({
 
 // Who wrote it, so that a screen reader can go from message to message.
 const writer = computed(() => {
-  if (props.message.role === "user") return props.message.writtenBy || t("chat.you")
+  if (props.message.role === "user") return askerOf(props.message, t)
   return props.message.role === "assistant" ? creatureNameFor(props.tabId, chat._rootSourceName) : null
 })
 

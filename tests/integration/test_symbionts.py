@@ -36,6 +36,8 @@ pytestmark = pytest.mark.timeout(240)
 
 
 LAB_TOKEN = "lab-Zebra4711"
+# News comes a second after what it is about.
+NO_NEWS_S = "2"
 
 
 class _Server:
@@ -147,13 +149,13 @@ class TestSymbionts:
 
             # An answer it asked for comes once, not again as news.
             assert await kt_link("ask", work, "how much?") == "Work finished: 42.\n"
-            assert await kt_link("wait", "--for", "4") == "No new messages.\n"
+            assert await kt_link("wait", "--for", NO_NEWS_S) == "No new messages.\n"
 
             # A session of the user: silent, until it writes there itself.
             mine = await life.creature("helper", "Mine")
             here = life.file_of(mine)
             await mine.agent.run("hello")
-            assert await kt_link("wait", "--for", "4") == "No new messages.\n"
+            assert await kt_link("wait", "--for", NO_NEWS_S) == "No new messages.\n"
             assert f"ready, its last turn is done\n    in commands: {here}\n" in (
                 await kt_link("who")
             )
@@ -164,7 +166,7 @@ class TestSymbionts:
                 await wait_until(
                     lambda: (mine.turn_status() or {}).get("state") == "waiting"
                 )
-                assert await kt_link("wait", "--for", "4") == "No new messages.\n"
+                assert await kt_link("wait", "--for", NO_NEWS_S) == "No new messages.\n"
                 waiting = await kt_link("call", "kt_look", '{"at": "waiting"}')
                 assert f"{here}/Mine waits for approval of write" in waiting
                 assert "colour.txt" in waiting
@@ -208,6 +210,19 @@ class TestSymbionts:
             # The user asked it for a dark page and a key: the first it does, for every
             # browser of the user, the second is theirs.
             assert "look: " in await kt_link("call", "kt_look", '{"at": "settings"}')
+            # Several places in one call are all told; a list may have lost its quotes.
+            said = await kt_link("call", "kt_look", "at=machines", "at=packages")
+            assert "This computer: KT" in said and "Installed packages" in said, said
+            options = ("values.name=permgate", "values.options.allowlist=[write,edit]")
+            said = await kt_link("call", "kt_set", "setting=modules", *options)
+            assert "allowlist: none → write, edit" in said, said
+            await kt_link(
+                "call",
+                "kt_set",
+                "setting=modules",
+                options[0],
+                "values.options.allowlist=[]",
+            )
             # The server is this process, and says that it made the file of the updates.
             capsys.readouterr()
             change = {"setting": "look", "values": {"theme": "dark"}}
@@ -237,6 +252,8 @@ class TestSymbionts:
             assert [e["text"] for e in entries if e.get("do") == "set"] == [
                 "start_at_login: off → on",
                 "theme: system → dark",
+                "permgate allowlist: write, edit → none",
+                "permgate allowlist: none → write, edit",
             ]
 
             # Asked how to do that, it shows the way: with no page open by a link.
@@ -417,7 +434,7 @@ class TestSymbionts:
             assert code == 1 and "no.such" in said
 
             # KT restarts while it waits: it goes on waiting, and nothing is lost.
-            await kt_link("wait", "--for", "3")
+            await kt_link("wait", "--for", NO_NEWS_S)
             waiting = asyncio.create_task(kt_link("wait"))
             await _is_waiting(page)
             await server.stop()

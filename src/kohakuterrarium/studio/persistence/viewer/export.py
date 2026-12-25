@@ -12,6 +12,7 @@ from kohakuterrarium.core.conversation.continuation import (
     load_persisted_branch_view,
 )
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
+from kohakuterrarium.session.given import WRITTEN_BY
 from kohakuterrarium.session.history.record_json import RecordEncoder
 from kohakuterrarium.session.history.replay import replay_conversation
 from kohakuterrarium.session.store import SessionStore
@@ -65,12 +66,23 @@ def _agents_for(meta: dict[str, Any], requested: str | None) -> list[str]:
 
 
 def _conversation(store: SessionStore, agent: str) -> list[dict[str, Any]]:
-    """The agent's messages in the versions chosen with ``/branch``, else the latest ones."""
+    """The agent's messages in the versions chosen with ``/branch``, else the latest ones.
+
+    ``written_by`` names another person than the user who wrote one.
+    """
     events = store.get_events(agent)
     if not events:
         return []
     view = load_persisted_branch_view(store, agent)
-    return replay_conversation(events, branch_view=view)
+    writers = {
+        event["event_id"]: event[WRITTEN_BY] for event in events if WRITTEN_BY in event
+    }
+    messages = replay_conversation(events, branch_view=view, include_metadata=True)
+    for message in messages:
+        written = (message.get("metadata") or {}).get("event_id")
+        if message.get("role") == "user" and written in writers:
+            message[WRITTEN_BY] = writers[written]
+    return messages
 
 
 def _render_markdown(store: SessionStore, session_name: str, agent: str | None) -> str:
@@ -114,7 +126,7 @@ def _render_markdown(store: SessionStore, session_name: str, agent: str | None) 
                     lines.append("```")
                 lines.append("")
             elif role == "user":
-                lines.append(f"**User:** {content}")
+                lines.append(f"**{msg.get(WRITTEN_BY) or 'User'}:** {content}")
                 lines.append("")
             elif role == "assistant":
                 if content:
@@ -202,8 +214,8 @@ def _render_html(store: SessionStore, session_name: str, agent: str | None) -> s
             content = _flatten_content(msg.get("content", ""))
             tool_calls = msg.get("tool_calls") or []
             cls = f"role role-{_esc(role)}"
-            label = role.capitalize()
-            out.append(f'<div class="{cls}">{label}:</div>')
+            label = msg.get(WRITTEN_BY) or role.capitalize()
+            out.append(f'<div class="{cls}">{_esc(label)}:</div>')
             if content:
                 if role in ("system", "tool"):
                     out.append(f"<pre>{_esc(content)}</pre>")

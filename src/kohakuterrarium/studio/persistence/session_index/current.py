@@ -1,6 +1,6 @@
 """The entries of a folder's saved sessions as they are now, for who asks once."""
 
-from collections.abc import Collection
+from collections.abc import Collection, Iterable, Iterator
 from functools import cached_property
 from pathlib import Path
 from typing import Any
@@ -11,6 +11,7 @@ from kohakuterrarium.studio.persistence.session_index import (
     open_session_index,
 )
 from kohakuterrarium.studio.persistence.session_index.entry import SessionIndexEntry
+from kohakuterrarium.studio.persistence.session_index.only import is_studios
 from kohakuterrarium.studio.persistence.session_index.reconcile import (
     read_entry_from_disk,
 )
@@ -64,8 +65,19 @@ class CurrentEntries:
         row = self._rows.get(file.name)
         return SessionIndexEntry.from_dict(row) if row else read_entry_from_disk(file)
 
+    def of_user(self, files: Iterable[Path]) -> Iterator[Path]:
+        """``files`` without the sessions that Studio began."""
+        for file in files:
+            row = self._rows.get(file.name)
+            if row is None and (saved := self.of(file)) is not None:
+                row = saved.to_dict()
+            if row is None or not is_studios(row):
+                yield file
+
     def last_active(self, file: Path) -> float | None:
         """When the session in ``file`` was last talked to; None when it does not say."""
+        if row := self._rows.get(file.name):
+            return moment(row.get("last_active"))
         saved = self.of(file)
         return moment(saved.last_active) if saved else None
 

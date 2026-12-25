@@ -23,6 +23,8 @@ from kohakuterrarium.laboratory.file_transfer import (
 from kohakuterrarium.laboratory.passing import WorkerBusyError
 from kohakuterrarium.session.building import building_name
 from kohakuterrarium.session.migrations.v4.copying import copy_drives
+from kohakuterrarium.session.own.resuming import known_of
+from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.held import held_as_it_is
 from kohakuterrarium.session.resume.staged import staged_path
 from kohakuterrarium.session.run_sync.leave_out import (
@@ -36,6 +38,7 @@ from kohakuterrarium.studio.persistence.one_resume import (
     giving_way,
 )
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
+from kohakuterrarium.studio.sessions.module_defaults import guard_defaults
 from kohakuterrarium.terrarium.service.limited import addressed
 from kohakuterrarium.terrarium.service.node.calls import NodeLink, hear_job
 from kohakuterrarium.terrarium.service.node.jobs import job_result
@@ -132,6 +135,7 @@ async def push_and_resume_member(
     bring: Callable[[], Awaitable[None]] | None = None,
     cut: Mapping[str, Any] | None = None,
     goes_on: bool = False,
+    known_parts: Collection[str] = (),
 ) -> tuple[str, dict, bool | None, str, list[dict[str, Any]]]:
     """Transfer one saved store and return its adopted worker identity.
 
@@ -142,10 +146,13 @@ async def push_and_resume_member(
     ``bring`` puts pictures that the sent history names beside the saved store.
     ``cut`` names the machine that may have been answering in it. With ``goes_on`` a
     turn that ended with the worker's last process goes on without being asked to.
+    ``known_parts`` are those of the session that other workers of this host vouch for.
     Meanwhile nobody opens the file: raises :class:`SessionLockedError` when somebody
     has it open. A deletion of the session, or of one resumed with it, ends this: 409.
     """
     saved_id = normalize_session_stem(path)
+    known = await asyncio.to_thread(lambda: known_of(path, read_session_meta(path)))
+    defaults = await asyncio.to_thread(guard_defaults)
     with held_as_it_is(path):
         sending = _push(
             host,
@@ -166,6 +173,9 @@ async def push_and_resume_member(
                 "models": list(models),
                 "cut": dict(cut or {}),
                 "goes_on": goes_on,
+                "use_all_parts": known.whole,
+                "known_parts": sorted({*known.fingerprints, *known_parts}),
+                "guard_defaults": defaults,
             },
             member_id,
         )

@@ -30,6 +30,12 @@ from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.builtins.outputs.stdout import _write_safe
 from kohakuterrarium.core.jobs.ending import ending_of
 from kohakuterrarium.llm.message import content_display_text
+from kohakuterrarium.session.command_answers import (
+    COMMAND_ANSWERS,
+    COMMAND_ERROR,
+    in_order_given,
+)
+from kohakuterrarium.session.given import WRITTEN_BY
 from kohakuterrarium.session.history.replay import (
     dedupe_adjacent_duplicate_events,
     select_live_event_ids,
@@ -148,7 +154,9 @@ class ScrollbackCommitter:
         self.ansi(ansi)
         self.blank_line()
 
-    def user_message(self, text: str) -> None:
+    def user_message(self, text: str, written_by: str = "") -> None:
+        """Print a message of the user, or of the other person ``written_by``."""
+        text = f"{written_by}: {text}" if written_by else text
         if not self._record("user_message", (text,)):
             return
         self.flush_block_close()
@@ -270,7 +278,7 @@ class SessionReplay:
         # Resume displays only the live branch after regeneration or edit-and-rerun.
         live_ids = select_live_event_ids(events)
 
-        for event in events:
+        for event in in_order_given(events):
             eid = event.get("event_id")
             if isinstance(eid, int) and eid not in live_ids:
                 continue
@@ -296,7 +304,7 @@ class SessionReplay:
             # only accepts str, so render display text first.
             content = content_display_text(data.get("content", ""))
             if content:
-                self._committer.user_message(content)
+                self._committer.user_message(content, data.get(WRITTEN_BY, ""))
                 self._committer.blank_line()
             return
 
@@ -434,6 +442,13 @@ class SessionReplay:
             self._committer.text(f"[dim]{line}[/dim]")
             return
 
+        if etype in COMMAND_ANSWERS and data.get("detail"):
+            self._flush_text_buffer()
+            tone = "red" if etype == COMMAND_ERROR else "dim"
+            said = escape(f"{data.get('command')}\n{data['detail']}")
+            self._committer.text(f"[{tone}]{said}[/{tone}]")
+            return
+
         if etype == "processing_error":
             self._flush_text_buffer()
             kind, error = data.get("error_type") or "Error", data.get("error", "")
@@ -442,6 +457,7 @@ class SessionReplay:
                 str(error),
                 returns_at=data.get("returns_at"),
                 refusal=data.get("refusal"),
+                stop_parts=data.get("stop_parts"),
             )
             label, text = map(escape, said)
             self._committer.text(f"[red]✗ {label}:[/red] {text}")

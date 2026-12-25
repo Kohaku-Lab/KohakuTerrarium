@@ -100,7 +100,13 @@ class SubagentCells:
                 return
 
     def _subagent_end(
-        self, job_id: str, name: str, result: str, error: str, stats: str
+        self,
+        job_id: str,
+        name: str,
+        result: str,
+        error: str,
+        stats: str,
+        user: str = "",
     ) -> None:
         if job_id in self._closed:
             self._closed.discard(job_id)
@@ -108,7 +114,7 @@ class SubagentCells:
         cell = self._cells.pop(job_id, None)
         self._children.pop(job_id, None)
         self._sub_batch.pop(job_id, None)
-        plain = plain_end(error)
+        plain = plain_end(error, user)
         error = plain or error
         status = "error" if error else "ok"
         if plain:

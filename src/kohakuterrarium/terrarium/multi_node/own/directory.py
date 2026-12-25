@@ -5,7 +5,7 @@ them, so a caller finds what it just did.
 """
 
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import partial
 from typing import Any
 
@@ -29,9 +29,24 @@ class KnownGraph:
     facts: Mapping[str, Any]
 
 
+def rested(turn: Mapping[str, Any] | None) -> dict[str, Any] | None:
+    """What is still true of a turn once its process has ended.
+
+    One that was over stays so; nobody is at work any more, and which questions are
+    open is told by the session files.
+    """
+    if turn is None or turn.get("state") in ("running", "waiting"):
+        return None
+    return {**turn, "ask": None, "questions": []}
+
+
 @dataclass
 class OwnDirectory:
-    """The graphs of the node, as it reported them last."""
+    """The graphs of the node, as it reported them last.
+
+    Until the process that runs now has reported (``is_current``), its creatures are
+    shown at rest.
+    """
 
     graphs: dict[str, KnownGraph] = field(default_factory=dict)
     # What Studio told of the node itself.
@@ -80,14 +95,21 @@ class OwnDirectory:
 
     def creatures(self) -> list[CreatureInfo]:
         return [
-            one for graph in self.graphs.values() for one in graph.creatures.values()
+            self._as_known(one)
+            for graph in self.graphs.values()
+            for one in graph.creatures.values()
         ]
 
     def creature(self, creature_id: str) -> CreatureInfo | None:
         for graph in self.graphs.values():
             if (found := graph.creatures.get(creature_id)) is not None:
-                return found
+                return self._as_known(found)
         return None
+
+    def _as_known(self, creature: CreatureInfo) -> CreatureInfo:
+        if self.is_current:
+            return creature
+        return replace(creature, turn=rested(creature.turn), stopped_drives=())
 
     def facts(self, graph_id: str) -> Mapping[str, Any] | None:
         """What Studio told of a session; None when the node does not run it."""
@@ -95,4 +117,4 @@ class OwnDirectory:
         return None if found is None else found.facts
 
 
-__all__ = ["KnownGraph", "OwnDirectory"]
+__all__ = ["KnownGraph", "OwnDirectory", "rested"]

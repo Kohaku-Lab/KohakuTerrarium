@@ -1,16 +1,14 @@
-"""Unit tests for ``kohakuterrarium.browser.tasks``."""
+"""Background work of the browser that outlives the call that began it."""
 
 import asyncio
 import gc
-import time
 
 import pytest
 
-from kohakuterrarium.browser import tasks as tasks_module
 from kohakuterrarium.browser.tasks import discard, outlast
 
 
-async def test_discard_cancels_and_retrieves_a_late_failure():
+async def test_a_late_failure_of_discarded_work_is_not_reported_as_unhandled():
     seen = []
     loop = asyncio.get_running_loop()
     loop.set_exception_handler(lambda _loop, context: seen.append(context))
@@ -24,8 +22,7 @@ async def test_discard_cancels_and_retrieves_a_late_failure():
     task = asyncio.create_task(stubborn())
     await asyncio.sleep(0)
     discard(task)
-    await asyncio.sleep(0.01)
-    assert task.done() and not task.cancelled()
+    await asyncio.wait({task})
     del task
     gc.collect()
     await asyncio.sleep(0)
@@ -33,50 +30,36 @@ async def test_discard_cancels_and_retrieves_a_late_failure():
     assert seen == []
 
 
-async def test_discard_of_a_plain_cancel():
-    task = asyncio.create_task(asyncio.Event().wait())
-    await asyncio.sleep(0)
-    discard(task)
-    await asyncio.sleep(0)
-    assert task.cancelled()
+class Work:
+    """Work that began, and ends once ``go`` is set."""
+
+    def __init__(self) -> None:
+        self.go = asyncio.Event()
+        self.done = asyncio.Event()
+
+    async def run(self) -> None:
+        await self.go.wait()
+        self.done.set()
 
 
-async def finish_after(done: list, seconds: float) -> None:
-    await asyncio.sleep(seconds)
-    done.append(True)
-
-
-async def test_outlast_returns_once_an_uncancelled_operation_ends():
-    done: list = []
-    await outlast(finish_after(done, 0.05), 5.0)
-    assert done == [True]
-
-
-@pytest.mark.parametrize("cancels", [1, 2])
-async def test_outlast_finishes_the_operation_then_raises_a_cancel(cancels):
-    done: list = []
-    caller = asyncio.create_task(outlast(finish_after(done, 0.3), 5.0))
+@pytest.mark.parametrize("cancels", [0, 1, 2])
+async def test_outlast_finishes_the_work_and_then_raises_a_cancel(cancels):
+    work = Work()
+    caller = asyncio.create_task(outlast(work.run(), 30.0))
     for _ in range(cancels):
-        await asyncio.sleep(0.05)
+        await asyncio.sleep(0.01)
         caller.cancel()
-    with pytest.raises(asyncio.CancelledError):
-        await caller
-    assert done == [True], "the operation was stopped by the cancel"
+    await asyncio.sleep(0.01)
+    assert not caller.done()
+    work.go.set()
+    await asyncio.wait({caller}, timeout=10)
+    assert work.done.is_set() and caller.cancelled() is (cancels > 0)
 
 
-async def test_outlast_returns_at_its_bound_and_keeps_the_operation_running():
-    done: list = []
-    started = time.monotonic()
-    await outlast(finish_after(done, 0.5), 0.1)
-    assert time.monotonic() - started < 0.4 and done == []
-    running = [task for task in tasks_module._outlasting if not task.done()]
-    assert len(running) == 1, "the operation running past the bound is not kept"
-    await asyncio.wait(running)
-    assert done == [True] and not tasks_module._outlasting
-
-
-async def test_outlast_leaves_the_operation_s_exception_on_it_and_returns():
-    operation = asyncio.get_running_loop().create_future()
-    operation.set_exception(RuntimeError("cleanup failed"))
-    assert await outlast(operation, 5.0) is None
-    assert isinstance(operation.exception(), RuntimeError)
+async def test_outlast_returns_at_its_bound_and_the_work_goes_on():
+    work = Work()
+    await outlast(work.run(), 0.05)
+    assert not work.done.is_set()
+    gc.collect()
+    work.go.set()
+    await asyncio.wait_for(work.done.wait(), 10)

@@ -20,8 +20,10 @@ from kohakuterrarium.errors import (
 from kohakuterrarium.session.errors import ForkNotStableError
 from kohakuterrarium.session.migrations import path_for_version
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.cut import Cut, moment_of as cut_at
 from kohakuterrarium.session.store.lifecycle.open import open_owned_store
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
+from kohakuterrarium.session.store.team.then import team_then
 from kohakuterrarium.studio.persistence.session_index.exchange import primary_agent
 
 
@@ -126,6 +128,43 @@ def find_fork_point(store: SessionStore, at_event_id: int) -> dict[str, Any] | N
     return None
 
 
+def moment_of(store: SessionStore, at_event_id: int) -> float:
+    """When a fork at this event is cut: at the end of a turn, or in the middle of one."""
+    events = store.get_all_events()
+    return cut_at(
+        [one for one in events if isinstance(one[1].get("event_id"), int)], at_event_id
+    )
+
+
+def last_before(store: SessionStore, moment: float) -> int:
+    """The id of the last event that happened until ``moment``, 0 for none."""
+    return max(
+        (
+            event["event_id"]
+            for _key, event in store.get_all_events()
+            if isinstance(event.get("event_id"), int)
+            and (event.get("ts") or 0.0) <= moment
+        ),
+        default=0,
+    )
+
+
+def is_nobody_there(store: SessionStore, at_event_id: int, moment: float) -> bool:
+    """Whether the session had no creature at ``moment``, when this was its last event."""
+    then = team_then(store, moment)
+    if then.rows and not then.names:
+        return True
+    events = [
+        (key, event)
+        for key, event in store.get_all_events()
+        if isinstance(event.get("event_id"), int)
+    ]
+    if not events or min(event["event_id"] for _key, event in events) <= at_event_id:
+        return False
+    everybody = set(store.load_meta().get("agents") or ())
+    return bool(everybody) and everybody <= Cut(store, ()).latecomers()
+
+
 def end_of_turn(
     store: SessionStore, agent: str | None, turn: int, branch: int | None
 ) -> int:
@@ -150,8 +189,10 @@ def _fork_into_child(
     at_event_id: int,
     mutate: Callable[[dict], dict | None] | None,
     name: str | None,
-) -> tuple[str, str]:
-    """Fork into a child store and close it on the calling thread.
+    may_be_empty: bool,
+    moment: float | None,
+) -> dict[str, Any]:
+    """Fork into a child store and close it on the calling thread; what was made.
 
     The child's complete SQLite lifecycle stays inside one dispatched call so
     creation, copy, and close all run on the parent store's affinity thread.
@@ -161,9 +202,16 @@ def _fork_into_child(
         at_event_id=at_event_id,
         mutate=mutate,
         name=name,
+        may_be_empty=may_be_empty,
+        moment=moment,
     )
     try:
-        return child.session_id, child.path
+        fork = child.load_meta()["lineage"]["fork"]
+        return {
+            "session_id": child.session_id,
+            "path": child.path,
+            "missing": fork.get("missing") or [],
+        }
     finally:
         child.close(update_status=False)
 
@@ -179,10 +227,15 @@ async def fork_session_handler(
     mutate_args: dict | None = None,
     name: str | None = None,
     store: SessionStore | None = None,
+    may_be_empty: bool = False,
+    moment: float | None = None,
 ) -> dict[str, Any]:
     """Fork a resolved session path and return transport-neutral metadata.
 
-    It is cut at ``at_event_id``, or behind the turn ``at_turn`` of ``agent``.
+    It is cut at ``at_event_id``, or behind the turn ``at_turn`` of ``agent``. With
+    ``may_be_empty`` 0 is the place before the first event. It has the team of that
+    place, or of ``moment``; the answer names under ``missing`` who was in it and could
+    not be brought back.
 
     A supplied live store remains caller-owned and avoids reopening an actively
     written SQLite file. Missing paths are rejected before ``SessionStore`` can
@@ -202,7 +255,8 @@ async def fork_session_handler(
         raise SessionNotFoundError(f"Session not found: {session_path}")
     if at_event_id is None and at_turn is None:
         raise InvalidRequestError("at_event_id or at_turn is needed")
-    if at_event_id is not None and at_event_id < 1:
+    from_start = may_be_empty and at_event_id == 0
+    if at_event_id is not None and at_event_id < 1 and not from_start:
         raise InvalidRequestError("at_event_id must be >= 1")
 
     owned = store is None
@@ -212,7 +266,7 @@ async def fork_session_handler(
         if at_event_id is None:
             at_event_id = await store.run(end_of_turn, store, agent, at_turn, branch)
         fork_point_event = await store.run(find_fork_point, store, at_event_id)
-        if fork_point_event is None:
+        if fork_point_event is None and not from_start:
             raise InvalidRequestError(
                 f"No event with event_id={at_event_id} in this session"
             )
@@ -229,13 +283,15 @@ async def fork_session_handler(
             raise ConflictError(f"Fork target already exists: {target_path.name}")
 
         try:
-            child_session_id, child_path = await store.run(
+            made = await store.run(
                 _fork_into_child,
                 store,
                 str(target_path),
                 at_event_id=at_event_id,
                 mutate=mutate,
                 name=name,
+                may_be_empty=may_be_empty,
+                moment=moment,
             )
         except ForkNotStableError as exc:
             raise ConflictError(str(exc)) from exc
@@ -251,8 +307,4 @@ async def fork_session_handler(
             # affinity executor and cannot wait on itself.
             await asyncio.to_thread(store.close, update_status=False)
 
-    return {
-        "session_id": child_session_id,
-        "fork_point": at_event_id,
-        "path": child_path,
-    }
+    return {**made, "fork_point": at_event_id}

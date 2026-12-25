@@ -1,6 +1,88 @@
 """The Settings page and ``/config``."""
 
 WORDS = {
+    "Before changes": ("更動之前", "更改之前", "変更の前", "변경 전", "Vor Änderungen"),
+    "Whether it asks you before it runs a command or changes something.": (
+        "執行指令或改東西之前，會不會先問你。",
+        "运行命令或改东西之前，会不会先问你。",
+        "コマンドの実行や変更の前に、あなたに確認するかどうか。",
+        "명령을 실행하거나 무언가를 바꾸기 전에 물을지 여부.",
+        "Ob es dich fragt, bevor es einen Befehl ausführt oder etwas ändert.",
+    ),
+    "Before {name} changes something": (
+        "{name} 要更動東西之前",
+        "{name} 要更改东西之前",
+        "{name} が変更する前に",
+        "{name}이(가) 무언가를 바꾸기 전에",
+        "Bevor {name} etwas ändert",
+    ),
+    "Ask me first": ("先問我", "先问我", "先に確認する", "먼저 묻기", "Erst fragen"),
+    "Go ahead": ("直接做", "直接做", "そのまま進む", "바로 진행", "Einfach machen"),
+    "As in Settings": (
+        "照設定",
+        "照设置",
+        "設定に従う",
+        "설정대로",
+        "Wie in den Einstellungen",
+    ),
+    "before it runs a command or changes something": (
+        "執行指令或改東西之前等你回答",
+        "运行命令或改东西之前等你回答",
+        "コマンドの実行や変更の前に答えを待つ",
+        "명령을 실행하거나 무언가를 바꾸기 전에",
+        "bevor es einen Befehl ausführt oder etwas ändert",
+    ),
+    "what waits for your answer now goes on too": (
+        "不再問，正在等你回答的也會繼續做",
+        "不再问，正在等你回答的也会继续做",
+        "いま答えを待っているものも進む",
+        "지금 답을 기다리는 것도 진행됨",
+        "was jetzt auf deine Antwort wartet, geht auch weiter",
+    ),
+    "Settings: ask first": (
+        "設定裡是：先問我",
+        "设置里是：先问我",
+        "設定：先に確認",
+        "설정: 먼저 묻기",
+        "Einstellungen: erst fragen",
+    ),
+    "Settings: never ask": (
+        "設定裡是：都不問",
+        "设置里是：都不问",
+        "設定：確認しない",
+        "설정: 묻지 않음",
+        "Einstellungen: nie fragen",
+    ),
+    "asks you first": ("先問我", "先问我", "先に確認", "먼저 묻기", "fragt erst"),
+    "goes ahead": ("直接做", "直接做", "そのまま進む", "바로 진행", "macht einfach"),
+    "chosen in this conversation": (
+        "在這個對話選的",
+        "在这个对话选的",
+        "この会話で選択",
+        "이 대화에서 선택함",
+        "in diesem Gespräch gewählt",
+    ),
+    "as in Settings": (
+        "照設定",
+        "照设置",
+        "設定に従う",
+        "설정대로",
+        "wie in den Einstellungen",
+    ),
+    "since it began; Settings say otherwise": (
+        "從啟動時就這樣，和設定不同",
+        "从启动时就这样，和设置不同",
+        "始めたときのまま。設定とは違います",
+        "시작할 때 그대로이며 설정과 다름",
+        "seit dem Start so; die Einstellungen sagen etwas anderes",
+    ),
+    "{name} cannot ask before it changes something": (
+        "{name} 沒辦法在更動前先問",
+        "{name} 没办法在更改前先问",
+        "{name} は変更前に確認できません",
+        "{name}은(는) 변경 전에 물을 수 없습니다",
+        "{name} kann vor Änderungen nicht fragen",
+    ),
     # the groups
     "This session": (
         "這個工作階段",
@@ -752,8 +834,8 @@ WORDS = {
     "Compact while idle": (
         "閒置時壓縮",
         "闲置时压缩",
-        "休んでいる間に圧縮",
-        "쉬는 동안 압축",
+        "待機中に圧縮",
+        "대기 중에 압축",
         "Im Leerlauf verdichten",
     ),
     "from {tokens} tokens on": (
@@ -780,8 +862,8 @@ WORDS = {
     "compact while idle: {idle}": (
         "閒置時壓縮：{idle}",
         "闲置时压缩：{idle}",
-        "休んでいる間に圧縮：{idle}",
-        "쉬는 동안 압축: {idle}",
+        "待機中に圧縮：{idle}",
+        "대기 중에 압축: {idle}",
         "im Leerlauf verdichten: {idle}",
     ),
     "model for compaction: {model}": (
@@ -857,6 +939,13 @@ WORDS = {
         "KT_SESSION_SUMMARY_SOURCE={value} geht dieser Einstellung vor",
     ),
     "Models": ("模型", "模型", "モデル", "모델", "Modelle"),
+    "Settings on the page": (
+        "網頁上的設定",
+        "网页上的设置",
+        "ページの設定",
+        "페이지의 설정",
+        "Einstellungen auf der Seite",
+    ),
     "More on the page": (
         "網頁上的其他設定",
         "网页上的其他设置",
@@ -931,13 +1020,6 @@ WORDS = {
         "크리처 쪽이 비정상 종료되어도 페이지는 유지 · 다음 시작부터",
         "ein Absturz reißt die Seite nicht mit · ab dem nächsten Start",
     ),
-    "accounts, other devices and machines, screens, drives, updates": (
-        "帳號、其他裝置與電腦、螢幕、驅力、更新",
-        "账号、其他设备与电脑、屏幕、驱力、更新",
-        "アカウント、ほかのデバイスとマシン、画面、ドライブ、更新",
-        "계정, 다른 기기와 컴퓨터, 화면, 드라이브, 업데이트",
-        "Konten, andere Geräte und Maschinen, Bildschirme, Drives, Updates",
-    ),
     "after each turn": (
         "每輪更新",
         "每轮更新",
@@ -982,13 +1064,6 @@ WORDS = {
         "gilt ab dem nächsten Start von KT",
     ),
     "never ask": ("都不問", "都不问", "確認しない", "묻지 않음", "fragen nie"),
-    "no page here: `kt web` starts KT with one": (
-        "這裡沒有網頁：`kt web` 會啟動有網頁的 KT",
-        "这里没有网页：`kt web` 会启动有网页的 KT",
-        "ここにはページがありません：`kt web` でページ付きの KT が起動します",
-        "여기에는 페이지가 없습니다: `kt web`으로 페이지가 있는 KT를 시작합니다",
-        "hier gibt es keine Seite: `kt web` startet KT mit einer",
-    ),
     "provider/model; empty: the session's own": (
         "provider/model；留空就用工作階段自己的",
         "provider/model；留空就用会话自己的",

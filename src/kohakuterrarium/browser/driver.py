@@ -29,6 +29,7 @@ from kohakuterrarium.browser.launch import (
     LaunchPlan,
     check_event_loop,
 )
+from kohakuterrarium.browser.masked import MASKED_JS
 from kohakuterrarium.browser.processes import BrowserProcesses, in_thread
 from kohakuterrarium.browser.program.here import PROGRAM
 from kohakuterrarium.browser.live.playwright import Chooser, Hand, PageCast
@@ -83,7 +84,7 @@ _NO_PICKERS_JS = """for (const name of [
   "showSaveFilePicker", "showOpenFilePicker", "showDirectoryPicker",
 ]) delete window[name];"""
 _SCROLL_JS = "() => [window.scrollX, window.scrollY]"
-_CONTENT_JS = """(limit) => {
+_CONTENT_JS = """(limit) => {""" + MASKED_JS + """
   const doctype = document.doctype
     ? new XMLSerializer().serializeToString(document.doctype) : "";
   const root = document.documentElement;
@@ -91,7 +92,8 @@ _CONTENT_JS = """(limit) => {
   const body = document.body;
   const text = body ? body.innerText : (root ? root.textContent || "" : "");
   const passwords = [];
-  for (const field of document.querySelectorAll("input[type=password]")) {
+  for (const field of document.querySelectorAll("input")) {
+    if (!masked(field)) continue;
     for (const value of [field.value, field.getAttribute("value")]) {
       if (value && passwords.length < 100) passwords.push(value.slice(0, 1000));
     }

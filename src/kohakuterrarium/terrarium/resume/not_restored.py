@@ -4,6 +4,8 @@ import warnings
 from collections.abc import Iterable
 from typing import Any
 
+from kohakuterrarium.builtins.command_words.standing import part_line
+from kohakuterrarium.core.agent.left_out import parts_left_out
 from kohakuterrarium.terrarium.graph.manifest import ManifestCreature
 
 # The label of a creature whose config an earlier KT did not save.
@@ -33,6 +35,10 @@ class NotRestoredWarning(UserWarning):
     """A session was opened without something its creatures had."""
 
 
+class LeftOutWarning(NotRestoredWarning):
+    """What only the file of a session names was left out."""
+
+
 def tell_not_restored(creatures: Iterable[ManifestCreature], llm: Any) -> None:
     """Warn of the objects the ``creatures`` had; ``llm`` is the model given again."""
     lines = [
@@ -46,4 +52,25 @@ def tell_not_restored(creatures: Iterable[ManifestCreature], llm: Any) -> None:
         warnings.warn(NotRestoredWarning(text), stacklevel=2)
 
 
-__all__ = ["CONFIG", "NotRestoredWarning", "tell_not_restored"]
+def tell_left_out(creatures: Iterable[Any]) -> None:
+    """Warn of what the ``creatures`` of a session from elsewhere go without."""
+    parts = {
+        part_line(part.row(), str.format)
+        for creature in creatures
+        for part in parts_left_out(creature.agent)
+    }
+    if parts:
+        text = (
+            "This session comes from elsewhere, and what only its file names was left"
+            f" out (use_all_parts=True uses it). {'; '.join(sorted(parts))}."
+        )
+        warnings.warn(LeftOutWarning(text), stacklevel=2)
+
+
+__all__ = [
+    "CONFIG",
+    "LeftOutWarning",
+    "NotRestoredWarning",
+    "tell_left_out",
+    "tell_not_restored",
+]

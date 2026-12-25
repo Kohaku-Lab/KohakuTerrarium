@@ -14,7 +14,7 @@ import { useConversation } from "./useConversation"
 import { useChatStore } from "@/features/chat/store/chat"
 import { sessionAPI, terrariumAPI } from "@/platform/api/api"
 
-let wrapper, chat
+let wrapper, chat, draw
 const user = (n) => ({
   type: "user_message",
   event_id: n,
@@ -50,7 +50,7 @@ const Reader = defineComponent({
       instanceId: computed(() => "graph"),
       saved: true,
     })
-    return () => [h(ConversationError, { conversation }), h(ChatTranscript, { conversation })]
+    return () => [h(ConversationError, { conversation }), h(ChatTranscript, { conversation, draw })]
   },
 })
 async function read() {
@@ -77,12 +77,56 @@ afterEach(() => {
   wrapper?.unmount()
   wrapper = null
   chat._cleanup()
+  draw = undefined
+  vi.useRealTimers()
   vi.restoreAllMocks()
+})
+
+// Every row on screen drawn again for each older page is what made scrolling up stop.
+it("puts an older page above the rows on screen without drawing them again", async () => {
+  vi.spyOn(terrariumAPI, "getHistoryPage")
+    .mockResolvedValueOnce(page([user(3), user(4)], { has_older: true }))
+    .mockResolvedValue(page([user(1), user(2)]))
+  await chat.initHistoryPage("root")
+  const drawn = []
+  draw = (row, message) => {
+    drawn.push(message.content)
+    return row
+  }
+  await read()
+  const texts = () =>
+    wrapper.findAll("[data-message-key]").map((row) => row.text().replace(/^You/, ""))
+  await vi.waitFor(() => expect(texts()).toHaveLength(4))
+  expect(texts()).toEqual(["message 1", "message 2", "message 3", "message 4"])
+  expect(drawn.filter((text) => text === "message 4")).toHaveLength(1)
+
+  chat.messagesByTab.root[3].content = "message 4, edited"
+  await nextTick()
+  expect(texts()[3]).toBe("message 4, edited")
+})
+
+it("draws the buttons of a row under the pointer at once, and of all rows once they stand still", async () => {
+  vi.spyOn(terrariumAPI, "getHistoryPage").mockResolvedValue(page([user(1), user(2), user(3)]))
+  await chat.initHistoryPage("root")
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] })
+  await read()
+  const rows = () => wrapper.findAll("[data-message-key]")
+  const having = () => rows().map((row) => row.find("[data-test='copy-message']").exists())
+  const view = wrapper.get(".kt-transcript-viewport")
+  for (let i = 0; i < 20; i += 1) {
+    await view.trigger("scroll")
+    await vi.advanceTimersByTimeAsync(100)
+  }
+  expect(having()).toEqual([false, false, false])
+  await rows()[1].trigger("pointerenter")
+  expect(having()).toEqual([false, true, false])
+  await vi.advanceTimersByTimeAsync(2000)
+  expect(having()).toEqual([true, true, true])
 })
 
 // A move told live and found again in the history must be one line, at its place.
 it("says once, in its place, that the workspace moved: live and after reopening", async () => {
-  const text = "工作目录已从 C:\\old 改为 C:\\new"
+  const text = "The working folder was changed from C:\\old to C:\\new"
   const move = {
     type: "workspace_moved",
     event_id: 4,

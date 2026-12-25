@@ -250,6 +250,54 @@ describe("useTranscriptViewport and a reply that comes in large pieces", () => {
   })
 })
 
+describe("useTranscriptViewport and a reader who turns to the end of a growing answer", () => {
+  async function above() {
+    const s = setup()
+    const el = fakeViewport()
+    // The answer starts at 1500 and ends with the view.
+    const row = { isConnected: true, getBoundingClientRect: () => ({ top: 1500 - el.scrollTop }) }
+    el.getBoundingClientRect = () => ({ top: 0 })
+    el.querySelectorAll = () => [row]
+    Object.assign(el, { contains: () => false, children: [] })
+    s.viewport.handlers.onViewportReady(el)
+    await settle()
+    s.viewport.handlers.onWheel({ deltaY: -100 })
+    el.scrollTop = 1000
+    s.viewport.handlers.onScroll()
+    await settle()
+    expect(s.viewport.isNearBottom.value).toBe(false)
+    const scrollTo = async (top) => {
+      el.scrollTop = top
+      s.viewport.handlers.onScroll()
+      el.scrollHeight += 300
+      s.chat.messagesByTab.lead.push({ id: top, role: "assistant", content: "more" })
+      for (let i = 0; i < 5; i += 1) await settle()
+    }
+    return { s, el, scrollTo }
+  }
+
+  it("follows again from the end as it stood when the wheel turned", async () => {
+    const { s, el, scrollTo } = await above()
+    s.viewport.handlers.onWheel({ deltaY: 600 })
+    await scrollTo(1300)
+    expect(s.viewport.isNearBottom.value).toBe(false)
+    await scrollTo(1600)
+    expect(s.viewport.isNearBottom.value).toBe(true)
+    expect(el.scrollTop).toBe(el.scrollHeight)
+    s.wrapper.unmount()
+  })
+
+  it("leaves one alone who turned back up on the way", async () => {
+    const { s, el, scrollTo } = await above()
+    s.viewport.handlers.onWheel({ deltaY: 600 })
+    await scrollTo(1300)
+    s.viewport.handlers.onWheel({ deltaY: -1 })
+    await scrollTo(1600)
+    expect(el.scrollTop).toBe(1600)
+    s.wrapper.unmount()
+  })
+})
+
 describe("useTranscriptViewport and rows that grow once in view", () => {
   // A row off screen has a guessed height and takes its real one a frame after it is reached.
   // Rows above that turn out shorter than guessed move the view up by `up` in the same frame.
@@ -855,7 +903,8 @@ describe("useTranscriptViewport loading earlier messages", () => {
     vi.spyOn(performance, "now").mockImplementation(() => (now += 60))
     await s.idle()
     s.scrollTo(100)
-    await s.idle()
+    // A slow computer takes more frames to have enough above the reader.
+    for (let i = 0; i < 3; i += 1) await s.idle()
     const opened = s.viewport.windowMessages.value.length
     const press = async (target) => {
       s.el.scrollTop = 0

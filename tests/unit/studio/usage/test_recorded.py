@@ -11,7 +11,7 @@ from kohakuterrarium.studio.persistence.session_index.current import current_ind
 from kohakuterrarium.studio.persistence.viewer.rollups import graph_total_usage
 from kohakuterrarium.studio.usage import recorded as reading
 from kohakuterrarium.studio.usage.recorded import recorded, recorded_in
-from kohakuterrarium.studio.usage.spent import spent, start_of_day
+from kohakuterrarium.studio.usage.spent import spent, start_of_day, used_since
 
 NOW = datetime(2026, 12, 23, 15).astimezone()
 
@@ -106,6 +106,22 @@ def test_looking_leaves_no_file_beside_a_session(tmp_path):
     assert before == {
         file.name for file in tmp_path.iterdir() if path.stem in file.name
     }
+
+
+def test_what_studio_used_is_one_line(tmp_path):
+    for name, tokens in (("own", 5), ("try", 10), ("keep", 20)):
+        one = Written(tmp_path, name)
+        one.add("turn_token_usage", prompt_tokens=tokens)
+        if name != "own":
+            mark = {"kind": "studio", "id": "/w/creatures/tea", "call": "trial"}
+            one.store.meta["started_by"] = mark
+        one.close()
+    since = start_of_day(NOW)
+    used = used_since([(tmp_path, None)], since, NOW, 7)
+    assert used["tokens"] == 35
+    lines = [(one["name"], one["tokens"]) for one in used["sessions"]]
+    assert lines == [("", 30), ("own", 5)]
+    assert used["sessions"][0]["title"] == "Studio"
 
 
 def test_a_session_of_another_machine_counts(tmp_path):

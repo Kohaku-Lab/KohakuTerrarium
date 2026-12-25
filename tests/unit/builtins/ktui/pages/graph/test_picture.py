@@ -5,7 +5,6 @@ from types import SimpleNamespace
 
 from kohakuterrarium.builtins.ktui.pages.graph.picture import (
     columns,
-    legend,
     rows,
 )
 from kohakuterrarium.builtins.ktui.pages.graph.team import Spot, read
@@ -41,11 +40,6 @@ def test_on_a_creature_what_it_has_no_part_in_steps_back():
     }
 
 
-def test_the_legend_explains_only_what_is_drawn():
-    assert "messages directly" in legend(read(_shell()))
-    assert "messages directly" not in legend(read(shell(entry("a"), entry("b"))))
-
-
 def test_a_column_says_what_its_creature_does():
     here = shell(
         entry("asks"),
@@ -60,10 +54,10 @@ def test_a_column_says_what_its_creature_does():
     here.entries["i"].view.usage.last_prompt = 50
     drawn = [(c["icon"], c["detail"]) for c in columns(here, read(here))]
     assert drawn == [
-        ("!", "needs you\nctx —"),
+        ("?", "needs you\nctx —"),
         ("⚙", "bash 0:00\nctx —"),
-        ("○", "stopped\nctx —"),
-        ("●", "idle\nctx 25%"),
+        ("●", "stopped\nctx —"),
+        ("○", "idle\nctx 25%"),
     ]
 
 

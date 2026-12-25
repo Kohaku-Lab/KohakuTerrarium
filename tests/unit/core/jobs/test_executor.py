@@ -26,6 +26,7 @@ from kohakuterrarium.modules.tool.base import (
 from kohakuterrarium.llm.message import FilePart, ImagePart
 from kohakuterrarium.modules.tool.media_policy import MediaPolicy
 from kohakuterrarium.utils.work_clock import waiting_for_person
+from tests.helpers.waiting import wait_until
 
 # ── tool fixtures ────────────────────────────────────────────────
 
@@ -304,6 +305,11 @@ class TestSubmitWaitFor:
             "pinned": False,
             "inline_fallback": False,
         }
+
+    async def test_unknown_tool_raises(self):
+        ex = Executor()
+        with pytest.raises(ValueError, match="nope"):
+            await ex.submit("nope", {})
 
 
 # ── error paths ──────────────────────────────────────────────────
@@ -670,10 +676,7 @@ class TestCallOrder:
         await ex.submit("b", {}, is_direct=True)
         await _settled()
         assert not tools["b"].starts
-        for _ in range(100):
-            if tools["b"].starts:
-                break
-            await asyncio.sleep(0.01)
+        await wait_until(lambda: tools["b"].starts, what="the next one")
         assert tools["b"].active == 1 and long.active == 1
 
     async def test_a_stop_of_one_call_keeps_the_order_of_the_others(self, calls):
@@ -802,6 +805,21 @@ class TestWaitTimeouts:
         completed = await ex.wait_for(jid, timeout=1.0)
         assert completed is not None
         assert completed.output == "done"
+
+    async def test_wait_for_returns_cached_result(self):
+        ex = Executor()
+        ex.register_tool(_EchoTool())
+        jid = await ex.submit("echo", {"msg": "x"})
+        await ex.wait_for(jid)
+        await asyncio.sleep(0)
+        assert ex.get_task(jid) is None
+        cached = await ex.wait_for(jid)
+        assert cached is not None
+        assert cached.output == "x"
+
+    async def test_waiting_for_what_never_comes_ends(self):
+        ex = Executor()
+        assert await ex.wait_for("ghost") is None
 
 
 # ── output normalisation hook ────────────────────────────────────

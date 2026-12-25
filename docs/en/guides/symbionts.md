@@ -82,7 +82,7 @@ An agent outside KT hears you only while something of it listens, so `kt-link jo
 
 `kt-link leave`, or taking the agent out, removes it again and leaves your other settings as they
 are. `kt-link join ... --no-wake` sets nothing up. A `claude -p` run that joined stays open until
-it leaves, because it listens.
+it leaves, because it listens. While it works, it reads what you wrote at its next `kt-link` command.
 
 The page, the phone and ktui say how it is now: "waiting for messages", "busy since 14:02" (it
 was given something and listens again afterwards) or "not listening since 14:02". When you wrote
@@ -113,6 +113,8 @@ no session. It has the place of a [Gems](gems.md) and manages KT from outside:
 - It sees every session, running and saved, starts new ones, opens saved ones again, and
   changes, stops and ends them. A session it starts runs its commands without asking, like one
   that a Gems starts, and says "started by" in the lab and in History.
+- It sets when a creature wakes by itself ("a report every morning at nine"), moves a session to
+  another machine, and hides sessions you no longer need. Deleting one for good stays with you.
 - It writes to every creature and answers their questions, under its own name.
 - It may allow or deny what a creature asks permission for, in your sessions too.
 - It keeps a list of what it has taken on, which you see.
@@ -178,7 +180,7 @@ kt-link ask user --id q_1a2b3c --show fix.diff            # the next version
 kt-link ask user --id q_1a2b3c --close "take the blue one"
 ```
 
-`--show` sends a copy of a file, or names a link or a pearl. The files of one question may have
+`--show` sends a copy of a file, or names a link or a pearl; `--show "git diff main"` sends what the branch of its folder changes, new files too. The files of one question may have
 10 MB together; of a larger one you see the name only. `--text`, `--until`, `--undo` and `--ran`
 say more about it.
 

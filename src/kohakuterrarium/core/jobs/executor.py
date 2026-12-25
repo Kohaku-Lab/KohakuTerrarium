@@ -42,7 +42,8 @@ from kohakuterrarium.core.tools.output import (
     with_note,
 )
 from kohakuterrarium.llm.media.reference import store_media_scope
-from kohakuterrarium.llm.room import Room, enter_room
+from kohakuterrarium.llm.message import ImagePart
+from kohakuterrarium.llm.room import PICTURE_TOKENS, Room, enter_room
 from kohakuterrarium.modules.output.event import NobodyAnsweredError
 from kohakuterrarium.modules.plugin.base import PluginBlockError
 from kohakuterrarium.modules.tool.base import BaseTool, Tool, ToolResult
@@ -337,6 +338,9 @@ class Executor(ExecutorContextMixin):
             )
             if room.round is not None:
                 used = closer_tokens(render_content_text(ended.output))
+                if isinstance(ended.output, list):
+                    seen = (isinstance(one, ImagePart) for one in ended.output)
+                    used += PICTURE_TOKENS * sum(seen)
             return ended
         finally:
             if room.round is not None:

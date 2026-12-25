@@ -9,7 +9,7 @@ tags:
 
 # Stickers
 
-KT has 65 hand-drawn stickers of Kohaku, KT and the gems. They are no part of the
+KT has 71 hand-drawn stickers of Kohaku, KT, Mila and the gems. They are no part of the
 installation: the smiley in the message box offers to download them (3 MB) the first time
 you open it. After that it shows all of them, those you used last first. Search by a word,
 in any of the six languages of KT, or choose who is on it.
@@ -63,6 +63,7 @@ transparent ground) and one file, `stickers.json`:
 | `who` | Who is on it: the id of a picture of KT such as `kohaku` or `onyx`, or any name. |
 | `says` | What stands in the message for it: one text, or one for each language (`en`, `zh-TW`, `zh-CN`, `ja`, `ko`, `de`). No two stickers should say the same. |
 | `find` | Words it is found by, the best first. One that is a key of `words` stands for all words there. |
+| `names` | What an id in `who` is called, as in `says`: `{"cat": {"en": "The cat"}}`. KT's own characters have their names already. |
 | `title`, `by`, `license`, `link` | Shown below the stickers. |
 
 Put the folder into `~/.kohakuterrarium/stickers/`. A [package](packages.md) brings one with

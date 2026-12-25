@@ -31,6 +31,7 @@ from kohakuterrarium.builtins.ktui import (
 )
 from kohakuterrarium.builtins.ktui.server_login import sign_in
 from kohakuterrarium.builtins.ktui.servers import keep, kept_servers, let_in
+from kohakuterrarium.cli.entry import daemon, ui
 from kohakuterrarium.studio.setup import approvals
 from kohakuterrarium.terrarium.engine.cli import ktui_remote
 from kohakuterrarium.terrarium.engine.engine import Terrarium
@@ -60,6 +61,7 @@ tools:
   - {name: vote, type: custom, module: ./tools.py, class: Vote}
   - {name: slow, type: custom, module: ./tools.py, class: Slow}
   - {name: ask}
+compact: {keep_recent_turns: 1}
 """
 TOOLS = """import asyncio
 from pathlib import Path
@@ -309,16 +311,23 @@ def test_a_line_that_goes_loses_nothing_and_sends_nothing_twice(
     with _server(monkeypatch, tmp_path, CONFIG, script) as (road, url, sid, *folders):
         asks = "asks for its host token"
         assert asks in _what_attach_says("nothing", "--url", road.url)
+        shown = []
+        monkeypatch.setattr(daemon, "attach_cli", lambda *a: shown.append(a) or 0)
+        beside = ["--daemon", "--url", road.url, str(folders[1])]
+        assert ui.main(beside) == 1 and not shown
+        assert asks in capsys.readouterr().err
         let_in(road.url, token="a token of before")
         assert keep(road.url)
         asyncio.run(_sign_in(road.url))
         assert kept_servers() == [road.url]
         assert asks not in _what_attach_says("nothing", "--url", road.url)
+        assert ui.main(beside) == 0 and shown[0][1] == road.url
         story = partial(_story, url=url, session_id=sid)
         asyncio.run(_from_afar(story, road, sid, *folders, monkeypatch))
+        left = capsys.readouterr().err
         _what_attach_says("--forget", "--url", road.url)
         assert kept_servers() == []
-    assert "last words" in capsys.readouterr().err
+    assert "last words" in left
 
 
 def test_two_in_one_session_see_what_the_other_does(monkeypatch, tmp_path):
@@ -340,12 +349,67 @@ def test_two_in_one_session_see_what_the_other_does(monkeypatch, tmp_path):
         "now it is done",
         *[ScriptEntry("heard: {found}", find="(.+)")] * 3,
         "yes, it is me",
+        "",
         _slow("never"),
         "well then",
     ]
     with _server(monkeypatch, tmp_path, TWO_CONFIG, script) as (road, url, sid, *of):
         story = partial(_together, other=_Other(url, sid))
         asyncio.run(_from_afar(story, road, sid, *of, monkeypatch))
+
+
+def test_a_line_that_goes_while_it_is_opened_is_opened_again(monkeypatch, tmp_path):
+    """It goes while the conversation is read, and after ktui closed it by itself."""
+    monkeypatch.setenv("KT_HOST_TOKEN", TOKEN)
+    with _server(monkeypatch, tmp_path, CONFIG, ["good day"]) as (road, _, sid, *_):
+        asyncio.run(_cut_at_bad_times(road, sid))
+
+
+async def _cut_at_bad_times(road: Road, session_id: str) -> None:
+    session = remote.RemoteSession(road.url, session_id)
+    said: list[str] = []
+    read: list[bool] = []
+
+    async def reads() -> None:
+        read.append(True)
+        if len(read) == 1:
+            road.cut()
+        await session.history(next(iter(session.creatures.values())))
+        read.append(False)
+
+    async def closes() -> None:
+        road.cut()
+        await close()
+
+    session.on_connect = reads
+    session.on_link = lambda level, text: said.append(text)
+    await session.open()
+    road.cut()
+    run = asyncio.create_task(session.run())
+    try:
+        await _hears(said, "connection lost", since=0)
+        before = len(said)
+        road.mend()
+        await _hears(said, "connection lost", since=before)
+        road.mend()
+        await _hears(said, "reconnected", since=before)
+        await wait_until(lambda: False in read, what="the conversation")
+        close, session.drop = session.drop, closes
+        before = len(said)
+        session.read_again()
+        await _hears(said, "connection lost", since=before)
+        road.mend()
+        await _hears(said, "reconnected", since=before)
+    finally:
+        road.mend()
+        run.cancel()
+        session.drop = close
+        await session.close()
+
+
+async def _hears(said: list[str], what: str, since: int) -> None:
+    heard = lambda: any(what in text for text in said[since:])  # noqa: E731
+    await wait_until(heard, timeout=15, what=what)
 
 
 async def _sign_in(url: str) -> None:
@@ -468,7 +532,7 @@ async def _story(
     terminal.keys("enter")
     *before_it, parts = await _until_said(url, session_id, 6)
     assert before_it == said
-    await terminal.shows("› compare with @two.txt")
+    await terminal.shows("› compare with @two.txt", "⎘ report.pdf")
     paths = [
         p["file"]["path"]
         for p in parts
@@ -628,6 +692,12 @@ async def _together(
     await terminal.shows("message anna")
     terminal.line("is it you")
     await terminal.shows("yes, it is me")
+
+    # a summary that comes to nothing is told once, in the words of the user
+    terminal.line("/compact")
+    await terminal.shows("could not be compacted", "The model answered with")
+    await terminal.hides("compacting context")
+    assert "skipped" not in terminal.screen
 
     # the other one stops a turn, and clears while nothing gets through
     terminal.line("once more")

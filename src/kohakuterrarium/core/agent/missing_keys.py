@@ -3,6 +3,7 @@
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.core.agent.held_guards import ROW
 from kohakuterrarium.core.agent.turn.budget_recovery import tell_note
 from kohakuterrarium.core.config.files import CONFIG_NAMES
 from kohakuterrarium.core.config.secrets.fields import Place
@@ -50,8 +51,16 @@ class MissingKeys:
                 tell_note(agent.output_router, {"kind": KEY_MISSING, **note})
 
 
-def saved_options(agent: Any, saved: Any) -> Any:
-    """The options that a session keeps for ``agent``, with their secrets."""
+def saved_options(agent: Any, row: str, saved: Any) -> Any:
+    """The options that a session keeps for ``agent`` under ``row``, with their secrets.
+
+    Those that name a program or an address unknown here stay out.
+    """
+    left = getattr(agent, "left_out", None)
+    if left is not None:
+        saved = left.options(row, saved)
+        if row == ROW:
+            saved = left.guards.options(agent, saved)
     known = getattr(agent, "missing_keys", None)
     return (known or MissingKeys()).options(saved)
 

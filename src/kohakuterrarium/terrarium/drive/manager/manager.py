@@ -12,6 +12,7 @@ generic drive from looping within one readiness generation.
 import random
 import uuid
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import datetime, timezone
 from typing import Any
 
@@ -236,6 +237,7 @@ class DriveManager(
             policy_options=request.policy_options,
         )
         self._validate_spec(request.kind, request.spec)
+        request = replace(request, spec=self._fill_spec(request.kind, request.spec))
         await self._check_create_backpressure(request, graph_id)
         record = await self._repo.create_drive(
             request,
@@ -285,6 +287,8 @@ class DriveManager(
         )
         if "spec" in changes:
             self._validate_spec(current.kind, changes["spec"])
+            filled = self._fill_spec(current.kind, changes["spec"], current.spec)
+            patch = replace(patch, spec=filled)
         record = await self._repo.update_drive(
             drive_id,
             patch,

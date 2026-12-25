@@ -16,7 +16,8 @@ async def test_cursor_reports_eviction_and_never_replays_old_page():
     following = history.page(page["next_cursor"])
     assert [e["text"] for e in following["events"]] == ["second", "third"]
     assert not history.page(following["next_cursor"])["events"]
-    history.on_activity_with_metadata("reasoning", "hidden", {})
+    for kind in ("thinking", "reasoning", "event_queue"):
+        history.on_activity_with_metadata(kind, "hidden", {})
     assert "hidden" not in str(history.page())
 
 

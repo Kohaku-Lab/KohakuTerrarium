@@ -40,6 +40,7 @@ import os
 import re
 import traceback
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import numpy as np
@@ -53,6 +54,7 @@ from tests.e2e._lab_harness import (
     install_scripted_llm,
 )
 from kohakuterrarium.api.deps import get_service_legacy as get_service
+from kohakuterrarium.looks import choice
 from kohakuterrarium.session.search.embedding import BaseEmbedder
 from kohakuterrarium.studio.sessions.cluster import fold as cluster_fold
 from kohakuterrarium.studio.sessions.search import search as memory_search
@@ -124,6 +126,15 @@ def _write_creature_config(
         text += "plugins:\n" + "".join(f"  - name: {one}\n" for one in plugins)
     (cdir / "config.yaml").write_text(text, encoding="utf-8")
     return cdir
+
+
+async def _teams(host) -> list[set[str]]:
+    """The ids of the creatures of each session that the graph page draws."""
+    drawn = await asyncio.wait_for(
+        host.http.get("/api/runtime/graph"), timeout=OP_TIMEOUT
+    )
+    graphs = drawn.json()["graphs"]
+    return [{one["creature_id"] for one in graph["creatures"]} for graph in graphs]
 
 
 async def _drain_chat(ws, message: str, *, idle: float = 4.0, hard: float = 30.0):
@@ -2288,6 +2299,15 @@ async def _drive_journey(
 
     # === 27. user removes a wire (creature → channel) via the wire DELETE ==
     async with bugs.step("27 delete creature → channel wire"):
+        # alpha hears bravo on ch2: that holds the two together without this wire.
+        hears = await asyncio.wait_for(
+            host.http.post(
+                f"/api/sessions/topology/{graph_a}/creatures/{a_id}/wire",
+                json={"channel": "ch2", "direction": "listen"},
+            ),
+            timeout=OP_TIMEOUT,
+        )
+        bugs.check("27 alpha hears ch2", hears.status_code == 200, hears.text[:300])
         dd = await asyncio.wait_for(
             host.http.request(
                 "DELETE",
@@ -2300,6 +2320,12 @@ async def _drive_journey(
             "27 delete alpha → ch1 wire 200",
             dd.status_code == 200,
             f"{dd.status_code} {dd.text[:400]}",
+        )
+        teams = await _teams(host)
+        bugs.check(
+            "27 the two stay together by ch2",
+            any({a_id, b_id} <= team for team in teams),
+            repr(teams),
         )
 
     # === 27b. A privileged creature sends without a send wire =====
@@ -2973,18 +2999,27 @@ async def _drive_journey(
     # === 29c3c. A creature starts another one on the other worker ===
     async with bugs.step("29c3c group_add_node on w2, removed by the user"):
         lead = w1.engine.get_creature(a_id)
-        made = await asyncio.wait_for(
-            lead.agent.registry.get_tool("group_add_node").execute(
-                {
-                    "config_path": str(cfg_alpha),
-                    "name": "delta",
-                    "machine": "w2",
-                    "task": "look around on w2",
-                },
-                context=lead.agent.executor._build_tool_context(),
-            ),
-            timeout=OP_TIMEOUT * 3,
+
+        async def spawn(**args):
+            # Of the looks that are free the first is given, not any of them.
+            with patch.object(choice, "random", SimpleNamespace(choice=min)):
+                return await asyncio.wait_for(
+                    lead.agent.registry.get_tool("group_add_node").execute(
+                        {"config_path": str(cfg_alpha), **args},
+                        context=lead.agent.executor._build_tool_context(),
+                    ),
+                    timeout=OP_TIMEOUT * 3,
+                )
+
+        # alpha looks as w2 would have delta look if it knew only its own creatures.
+        on_w2 = [c.look for c in w2.engine.list_creatures()]
+        with patch.object(choice, "random", SimpleNamespace(choice=min)):
+            first = choice.pick((), (), on_w2)
+        await host.http.post(
+            f"/api/sessions/active/{graph_a}/creatures/{a_id}/look",
+            json={"look": first},
         )
+        made = await spawn(name="delta", machine="w2", task="look around on w2")
         bugs.check("group_add_node starts delta on w2", not made.error, made.error)
         if not made.error:
             delta_id = json.loads(made.output)["creature_id"]
@@ -2999,6 +3034,20 @@ async def _drive_journey(
                 "delta is drawn below alpha in one graph",
                 a_id in drawn and drawn[delta_id]["parent_creature_id"] == a_id,
                 repr(teams)[:600],
+            )
+            beside = json.loads((await spawn(name="echo")).output)["creature_id"]
+            worn = [
+                w1.engine.get_creature(a_id).look,
+                delta.look,
+                w1.engine.get_creature(beside).look,
+            ]
+            bugs.check(
+                "nobody in a team of two machines looks like another",
+                len(set(worn)) == 3 and all(worn),
+                repr(worn),
+            )
+            await host.http.delete(
+                f"/api/sessions/active/{lead.graph_id}/creatures/{beside}"
             )
             for _ in range(50):
                 read = str(delta.agent.controller.conversation.to_messages())
@@ -3097,6 +3146,25 @@ async def _drive_journey(
             "29d unified /disconnect returns 200",
             rr.status_code == 200,
             f"{rr.status_code} {rr.text[:400]}",
+        )
+        teams = await _teams(host)
+        bugs.check(
+            "29d without a line between them they are two sessions",
+            not any({a_id, b_id} <= team for team in teams),
+            repr(teams),
+        )
+        rr = await asyncio.wait_for(
+            host.http.post(
+                f"/api/sessions/topology/{graph_a}/connect",
+                json={"sender": a_id, "receiver": b_id, "channel": "ch1"},
+            ),
+            timeout=OP_TIMEOUT,
+        )
+        teams = await _teams(host)
+        bugs.check(
+            "29d connected again they are one",
+            rr.status_code == 200 and any({a_id, b_id} <= team for team in teams),
+            f"{rr.status_code} {rr.text[:300]} {teams!r}",
         )
 
     # === 29e. session list shows our session with persisted state =

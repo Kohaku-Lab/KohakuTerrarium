@@ -1,6 +1,7 @@
 """What a creature puts to the user with ``ask``: its card, its dialog and all of it."""
 
 import re
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, fields
 from itertools import chain
 from pathlib import Path
@@ -8,6 +9,7 @@ from typing import TYPE_CHECKING, Any
 
 from kohakutui.ui import Card, Code, Component, Diff, Markdown, Picker, Prompt, Text
 
+from kohakuterrarium.builtins.ktui.asked.answer import told
 from kohakuterrarium.builtins.ktui.asked.lines import (
     is_patch,
     files_of,
@@ -17,12 +19,7 @@ from kohakuterrarium.builtins.ktui.asked.lines import (
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.tool_bodies import image_cell, link_of, media_path
 from kohakuterrarium.builtins.ktui.words import many, say
-from kohakuterrarium.modules.output.questions.model import (
-    NO,
-    YES,
-    ran_lines,
-    without_orders,
-)
+from kohakuterrarium.modules.output.questions.model import NO, YES, ran_lines
 from kohakuterrarium.skills.user_slash import typed_line
 from kohakuterrarium.studio.sessions.questions import since_asked_in
 from kohakuterrarium.utils.logging import get_logger
@@ -56,10 +53,6 @@ _ANSWER = re.compile(
 )
 
 
-# What was pressed stands first in an answer, on a line of its own.
-_PRESSED = re.compile(r'(?:(yes)|(no, or not now)|picked "([^\n]*)")(?=\n|$)')
-
-
 @dataclass
 class Former:
     """The version of a question before the one that is open, and what the user said to it."""
@@ -73,11 +66,37 @@ def is_asked(payload: dict | None) -> bool:
     return bool((payload or {}).get("question_id"))
 
 
-def brief(spec: dict[str, Any]) -> str:
-    """The card at the input: everything but its title, with the options by number."""
+def left_out(place: str) -> dict[str, Any]:
+    """The remark that a yes shall not take what is shown at ``place``."""
+    return {"place": place, "text": say("Leave this out"), "out": True}
+
+
+def remark_lines(
+    remarks: Sequence[dict[str, Any]], marked: Collection[str] = ()
+) -> list[str]:
+    """What the user said to parts of it so far; the parts in ``marked`` show themselves
+    that they are left out."""
+    return [
+        f"✗ {one['place']}" if one.get("out") else f"✎ {words_of(one)}"
+        for one in remarks
+        if one["place"] not in marked or not one.get("out")
+    ]
+
+
+def brief(spec: dict[str, Any], remarks: Sequence[dict[str, Any]] = ()) -> str:
+    """The card at the input: everything but its title, with the options by number and
+    the ``remarks`` that go with the answer."""
     parts = [_MARKS.sub(lambda m: m[1] or m[2], str(spec.get("text") or ""))]
+    out = {one["place"] for one in remarks if one.get("out")}
+    names = [name_of(item) for item in spec.get("show") or ()]
     if shown := spec.get("show"):
-        parts.append("\n".join(f"↗ {name_of(item)}{_size(item)}" for item in shown))
+        parts.append(
+            "\n".join(
+                f"{'✗' if name in out else '↗'} {name}{_size(item)}"
+                for name, item in zip(names, shown)
+            )
+        )
+    parts += remark_lines(remarks, names)
     parts.append(
         "\n".join(
             f"{option['id']}  {option['label']}"
@@ -179,7 +198,8 @@ def dialog(
             {"id": one, "label": f"{number} {label}"}
             for number, (one, label) in enumerate(offered, 1)
         ]
-        return Card(dock="input", title=title, actions=actions, default=first)
+        words = {"words": True, "esc": say("later")}
+        return Card(dock="input", title=title, actions=actions, default=first, **words)
     items = [
         {"label": label, "value": one, "current": one == first}
         for one, label in offered
@@ -191,7 +211,8 @@ def words_dialog(title: str, spec: dict[str, Any], typed: str | None) -> Prompt:
     return Prompt(
         dock="input",
         question=title,
-        placeholder=spec.get("placeholder") or None,
+        placeholder=spec.get("placeholder")
+        or (say("The path of a folder") if spec.get("folder") else None),
         multiline=True,
         value=typed or None,
         esc=say("later"),
@@ -238,12 +259,7 @@ def shown_message(text: str) -> str:
     if found is None:
         return typed_line(text)
     by = f" ({found['by']})" if found["by"] else ""
-    answer = without_orders(text[found.end() :])
-    if pressed := _PRESSED.match(answer):
-        yes, no, picked = pressed.groups()
-        word = (yes and say("yes")) or (no and say("not now")) or picked
-        answer = word + answer[pressed.end() :]
-    return f"{found['title']}{by}\n→ {answer}"
+    return f"{found['title']}{by}\n→ {told(text[found.end():])}"
 
 
 async def since_asked(

@@ -120,6 +120,18 @@ def add_here_arg(parser: argparse.ArgumentParser) -> None:
     )
 
 
+def add_all_parts_arg(parser: argparse.ArgumentParser) -> None:
+    """Register using all that the file of a session from elsewhere names."""
+    parser.add_argument(
+        "--all-parts",
+        action="store_true",
+        help=(
+            "Also use what only the file of a session from elsewhere names: "
+            "programs, code, addresses and folders; from then on it is used"
+        ),
+    )
+
+
 def add_resume_like_args(parser: argparse.ArgumentParser) -> None:
     """Register the resume options shared by the cli/tui front doors.
 
@@ -136,6 +148,7 @@ def add_resume_like_args(parser: argparse.ArgumentParser) -> None:
     )
     add_here_arg(parser)
     add_missing_images_arg(parser)
+    add_all_parts_arg(parser)
     parser.add_argument(
         "--last",
         action="store_true",

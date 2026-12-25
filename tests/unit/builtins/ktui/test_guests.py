@@ -8,6 +8,7 @@ import pytest
 
 import kohakuterrarium.builtins.ktui.guests as mod
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
+from tests.helpers.waiting import wait_until
 
 URL = "http://127.0.0.1:8001"
 CODE = "aaaa-bbbb-cccc-dddd"
@@ -17,11 +18,9 @@ TEXT = f"Join:\n\nkt-link join {CODE} --at {URL}\n"
 class _Engine:
     """A server with one guest here, one away and one unused invitation."""
 
-    keeps_running = True
+    here = "s1"
 
     def __init__(self):
-        self.session = self
-        self.base_url = URL
         self.calls = []
         self.error = None
         row = {"privileged": False}
@@ -62,7 +61,7 @@ class _Engine:
     async def outside_record(self, symbiont_id):
         return []
 
-    async def refresh_creatures(self):
+    async def refresh(self):
         self.calls.append("read again")
 
 
@@ -75,7 +74,9 @@ class _Shell:
         self.entries = {}
         self.asked, self.said, self.copied = [], [], []
         self.app = self
+        self.kt = SimpleNamespace(refused=lambda exc: self.notify(exc.detail, "error"))
         self.guests = mod.Guests(self)
+        self.guests.calls = self.engine
 
     def notify(self, text, level):
         self.said.append((text, level))
@@ -98,19 +99,16 @@ def _quick(monkeypatch):
     monkeypatch.setattr(mod, "LOOKS_EVERY", 0.01)
 
 
-async def _until(check):
-    for _ in range(300):
-        if check():
-            return
-        await asyncio.sleep(0.01)
-    raise AssertionError("never happened")
-
-
 async def test_a_session_that_is_not_saved_is_not_offered_to_the_server():
-    shell = _Shell("close", engine=SimpleNamespace())
+    shell = _Shell("invite:server", "close")
+    shell.engine.here = ""
     shell.focused = SimpleNamespace(agent=None)
     await shell.guests.open()
-    (card,) = shell.asked
+    listed, card = shell.asked
+    assert [i["value"] for i in listed.items][3:] == [
+        "invite:server",
+        "invite:whole-kt",
+    ]
     assert "kt ui --daemon" in card.body
     assert [action["id"] for action in card.actions] == ["close"]
 
@@ -173,7 +171,7 @@ async def test_the_card_closes_when_the_agent_has_joined():
     shell = _Shell("invite:normal")
     engine = shell.engine
     task = asyncio.create_task(shell.guests.open())
-    await _until(lambda: len(shell.asked) == 2)
+    await wait_until(lambda: len(shell.asked) == 2)
     # a server that is away for a moment and another invitation being used change nothing
     engine.error = RemoteError("server not reachable")
     await asyncio.sleep(0.05)

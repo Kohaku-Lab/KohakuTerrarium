@@ -1,6 +1,6 @@
-"""Slash commands in ktui: the shell's own (``LOCAL_COMMANDS``; ``args``: what one needs after
-its name) and the focused creature's registry, listed in the palette and run for the focused
-creature."""
+"""Slash commands in ktui: the shell's own (``LOCAL_COMMANDS``; ``args``: what follows its
+name, ``<needed>`` or ``[optional]``) and the focused creature's registry, listed in the palette
+and run for the focused creature."""
 
 import asyncio
 from typing import Any
@@ -8,8 +8,12 @@ from typing import Any
 from kohakutui.ui import Confirm, Picker
 
 from kohakuterrarium.builtins.command_words.turn_error import said_reason
+from kohakuterrarium.builtins.ktui.around.looks import change_look
+from kohakuterrarium.builtins.ktui.around.machines import show_machines
+from kohakuterrarium.builtins.ktui.around.space import show_space
+from kohakuterrarium.builtins.ktui.around.usage import show_usage
 from kohakuterrarium.builtins.ktui.format import one_line
-from kohakuterrarium.builtins.ktui.gems import show_how
+from kohakuterrarium.builtins.ktui.given import give
 from kohakuterrarium.builtins.ktui.keys.stack import DETAIL, MAIN, Place
 from kohakuterrarium.builtins.ktui.models.items import model_id
 from kohakuterrarium.builtins.ktui.pages.settings.sections import (
@@ -17,41 +21,28 @@ from kohakuterrarium.builtins.ktui.pages.settings.sections import (
     MODEL,
     PLUGINS,
 )
+from kohakuterrarium.builtins.ktui.palette.also import COMMANDS as ALSO
 from kohakuterrarium.builtins.ktui.room.finding import find_in_channel
 from kohakuterrarium.builtins.ktui.servers import (
     forget,
     someone_works,
     stop_session,
 )
+from kohakuterrarium.builtins.ktui.standing import has_left_out
 from kohakuterrarium.builtins.ktui.stickers import send_sticker
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.modules.user_command.base import parse_slash_command
+from kohakuterrarium.session.command_answers import keep_answer
 from kohakuterrarium.terrarium.engine.cli.commands import _engine_command_context
+from kohakuterrarium.utils.deferred import deferred
+
+manage_sessions = deferred("kohakuterrarium.builtins.ktui.around.saved:manage_sessions")
 
 # the ones most used, which a bare ``/`` lists first
 FIRST = (
     "new", "resume", "model", "attach", "config", "copy", "compact", "rename", "export",
     "help", "keys", "exit",
 )  # fmt: skip
-# other words a command is looked for by
-ALSO = {
-    "agents": "tasks jobs bg",
-    "attach": "file image picture upload",
-    "compact": "summarize",
-    "config": "settings preferences options",
-    "exit": "quit q bye",
-    "find": "search decisions decided",
-    "keys": "shortcuts hotkeys",
-    "logs": "errors debug",
-    "new": "start create",
-    "older": "history",
-    "renderer": "mode inline fullscreen",
-    "resume": "sessions history continue open load",
-    "setup": "connect provider key",
-    "stop": "kill",
-    "theme": "colors colours dark light",
-}
-
 LOCAL_COMMANDS = [
     {
         "name": "agents",
@@ -78,6 +69,10 @@ LOCAL_COMMANDS = [
         "desc": "start another creature or a team in a session of its own (this one is saved)",
     },
     {"name": "resume", "desc": "continue another saved session (this one is saved)"},
+    {
+        "name": "sessions",
+        "desc": "the saved sessions: rename, pin, hide or delete one",
+    },
     {"name": "older", "args": "[all]", "desc": "load the older turns not shown"},
     {"name": "find", "desc": "a message of this channel, or what was decided in it"},
     {"name": "setup", "desc": "connect a model: what was found, and every other way"},
@@ -86,11 +81,44 @@ LOCAL_COMMANDS = [
         "name": "invite",
         "desc": "agents outside KT (Claude Code, Codex, …): who is here; invite one, take one out",
     },
-    {"name": "gems", "desc": "a creature that looks after your whole KT by itself"},
+    {
+        "name": "gems",
+        "desc": "creatures that wake by themselves and look after your KT: talk, diary, chat apps",
+    },
+    {
+        "name": "pearls",
+        "desc": "pages, documents, code and pictures your creatures made",
+    },
+    {
+        "name": "studio",
+        "desc": "your own creatures: start one, change one by talking, raise a new one",
+    },
+    {
+        "name": "usage",
+        "desc": "what all sessions used and cost, and what is left of subscriptions",
+    },
+    {
+        "name": "space",
+        "desc": "what saved sessions take on the disk, and which files may go",
+    },
+    {
+        "name": "machines",
+        "desc": "other computers whose creatures work with those here; add one",
+    },
+    {"name": "look", "desc": "another picture for this creature"},
+    {
+        "name": "parts",
+        "desc": "what was left out of this session from elsewhere, and use it",
+    },
     {"name": "rename", "args": "<title>", "desc": "title this session"},
     {
         "name": "export",
         "desc": "write the conversation to a file · [md|html|jsonl] [path]",
+    },
+    {
+        "name": "give",
+        "args": "[name]",
+        "desc": "attached to a server: give another account a copy of this session",
     },
     {
         "name": "logout",
@@ -128,15 +156,18 @@ def command_list(
     entry: Any, remote: bool = False, alone: bool = False, channel: bool = False
 ) -> list[dict[str, str]]:
     """The most used commands, then the rest of ktui's, then the creature's; ``also`` has the
-    other names of each. ``/stop`` and ``/logout`` are ktui's only for a session in a server
+    other names of each. ``/stop``, ``/give`` and ``/logout`` are ktui's only for a session in a server
     (``remote``), one of the creature's that is also called like one of ktui's is not listed
-    again, ``/focus`` is for more than one creature (not ``alone``), and ``/find`` for a
-    ``channel`` on screen."""
+    again, ``/focus`` is for more than one creature (not ``alone``), ``/find`` for a
+    ``channel`` on screen, and ``/parts`` for a session that something was left out of.
+    """
     left_out = {"focus"} if alone else set()
     if not channel:
         left_out.add("find")
+    if not has_left_out(entry.agent):
+        left_out.add("parts")
     if not remote:
-        left_out |= {"stop", "logout"}
+        left_out |= {"stop", "give", "logout"}
     listed = [
         {key: text if key == "name" else say(text) for key, text in c.items()}
         for c in LOCAL_COMMANDS
@@ -247,6 +278,9 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
         case "stop" if remote:
             await stop_remote(shell)
             return
+        case "give" if remote:
+            await give(shell, args.strip())
+            return
         case "logout" if remote:
             await forget_server(shell)
             return
@@ -298,10 +332,34 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
             await shell.guests.open()
             return
         case "gems" | "gem":
-            await show_how(shell)
+            await shell.gems.open(args.strip())
+            return
+        case "pearls":
+            await shell.pearls.open(args.strip())
+            return
+        case "studio":
+            await shell.made.open()
+            return
+        case "usage":
+            await show_usage(shell, args.strip())
+            return
+        case "look":
+            await change_look(shell)
+            return
+        case "space":
+            await show_space(shell)
+            return
+        case "sessions":
+            await manage_sessions(shell)
+            return
+        case "machines":
+            await show_machines(shell)
             return
         case "older":
             await shell.messages.load_older(entry, everything=args.strip() == "all")
+            return
+        case "parts":
+            await shell.standing.open()
             return
         case "rename":
             await shell.sessions.rename(args)
@@ -339,8 +397,12 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
             entry.agent, shell.engine, entry.creature.creature_id, registry
         )
         result = await cmd.execute(args or "", ctx)
+    elif remote and echo:
+        result = await entry.agent.type_command(text)
     else:
         result = await entry.agent._try_slash_command_text(text)
+    if result is not None and echo and not remote:
+        keep_answer(entry.agent, text, result)
 
     data = getattr(result, "data", None) if result is not None else None
     if isinstance(data, dict) and await _command_data(shell, data):
@@ -348,11 +410,13 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
     elif result is None:
         view.render("error", say("unknown command: /{name}", name=name))
     elif getattr(result, "error", None):
-        view.render("error", said_reason(str(result.error)))
+        if view.takes_answer(getattr(result, "answer_id", "")):
+            view.render("error", said_reason(str(result.error)))
     elif result.output and result.consumed:
         if name in ("branch", "br") and args.strip():
             shell.messages.branch_selected(entry)
-        view.render("markdown_notice", f"/{name}", str(result.output), False)
+        if view.takes_answer(getattr(result, "answer_id", "")):
+            view.render("markdown_notice", f"/{name}", str(result.output), False)
     elif result.output:
         shell.send(entry, str(result.output), typed=text)
     view.usage.model = model_id(entry.agent) or view.usage.model

@@ -16,7 +16,7 @@ from kohakuterrarium.studio.node.attach import (
     events,
     file_watch,
 )
-from kohakuterrarium.studio.node.creature import runtime
+from kohakuterrarium.studio.node.creature import runtime, times
 from kohakuterrarium.studio.node.files import actions as file_actions
 from kohakuterrarium.studio.node.files import undo
 from kohakuterrarium.studio.node.sessions import (
@@ -71,6 +71,7 @@ _MODULES: tuple[ModuleType, ...] = (
     said,
     stopping,
     runtime,
+    times,
     group_parts,
     after_start,
     resume,
@@ -130,14 +131,21 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
         ("sessions.reread",),
         (),
     ),
+    "kohakuterrarium.studio.node.sessions.changing.using_all": (
+        ("sessions.allow_parts", "sessions.sealed_parts", "sessions.use_all_parts"),
+        (),
+    ),
     "kohakuterrarium.studio.raising.ops": (
         (
             "raising.before",
+            "raising.begun",
             "raising.compare",
             "raising.end_comparison",
             "raising.forget",
             "raising.generations",
+            "raising.give",
             "raising.go_back",
+            "raising.load_saved",
             "raising.look",
             "raising.marks",
             "raising.open",
@@ -145,6 +153,7 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
             "raising.restore",
             "raising.say_to_both",
             "raising.start_over",
+            "raising.wake",
             "raising.work_in",
         ),
         (),
@@ -219,6 +228,10 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
         ("media.remove", "media.set_up", "media.settings"),
         (),
     ),
+    "kohakuterrarium.studio.node.creature.asking": (
+        ("approvals.choose_for_one", "approvals.of_one"),
+        (),
+    ),
     "kohakuterrarium.studio.node.creature.task": (("creatures.task",), ()),
     "kohakuterrarium.studio.node.package_code": (("package.call",), ()),
     "kohakuterrarium.studio.node.staying": (("node.stays_for",), ()),
@@ -243,6 +256,8 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
             "rooms.read",
             "rooms.states",
             "rooms.stop",
+            "rooms.team_join",
+            "rooms.team_read",
         ),
         (),
     ),

@@ -5,9 +5,9 @@ import time
 
 import pytest
 
+from kohakuterrarium.testing.clock import FakeClock
 from kohakuterrarium.utils import clock as clock_module
 from kohakuterrarium.utils.clock import AwakeTime, Clock
-from kohakuterrarium.testing.clock import FakeClock
 
 
 async def test_the_real_clock_returns_at_the_time_or_at_a_change():

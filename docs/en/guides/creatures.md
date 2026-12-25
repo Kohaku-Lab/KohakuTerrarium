@@ -301,7 +301,9 @@ triggers:
 
 Built-in types: `timer`, `schedule` (by the clock, for example
 `daily_at: "09:00"`, and `days: [mon, thu]` or `days: [5, last]` for certain days only), `context`, `channel`, `custom`, `package`. A creature that shall
-set its own times gets the `add_schedule` tool (see [Tools and sub-agents](#tools-and-sub-agents)). Module docs:
+set its own times gets the `add_schedule` tool (see [Tools and sub-agents](#tools-and-sub-agents)). A creature that
+runs already gets its times from a [Gems](gems.md) or an [agent that manages KT](symbionts.md#the-whole-kt):
+"every morning at nine, tell me what is new" (`kt_change`, action `times`). Module docs:
 [concepts/modules/trigger](../concepts/modules/trigger.md).
 
 ## Startup trigger

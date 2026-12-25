@@ -13,13 +13,12 @@ except ImportError:
     _winapi = None
 
 from kohakuterrarium.packages import locations
-from kohakuterrarium.packages.slots import ui as ui_slot
 from kohakuterrarium.packages.install import install_package, uninstall_package
+from kohakuterrarium.packages.slots import ui as ui_slot
 from kohakuterrarium.packages.slots.ui import (
     DEFAULT_SDK_RANGE,
     get_package_ui,
     invalidate_ui_cache,
-    is_valid_sdk_range,
     list_package_ui,
     parse_ui_slot,
     resolve_ui_asset,
@@ -64,682 +63,330 @@ def _slot(tmp_path: Path, ui: dict, name: str = "pkg"):
     return parse_ui_slot(_record(_pkg(tmp_path, name), ui, name))
 
 
-class TestParse:
-    def test_valid_block_normalizes_paths_and_owners(self, tmp_path):
-        slot = _slot(
-            tmp_path,
-            {
-                "entry": "ui/index.js",
-                "styles": ["ui/style.css"],
-                "handler": "pkg_mod.ui:Handler",
-                "api": "pkg_mod.api:router",
-                "i18n": {"en": "ui/en.json"},
-                "contributes": [
-                    {"kind": "settings", "id": "bot", "label": "Bot"},
-                    {"kind": "panel", "id": "chats", "owner": "plugin:qq_feed"},
-                    {"kind": "tool-renderer", "id": "send", "owner": "tool:qq_send"},
-                    {"kind": "trigger-renderer", "id": "f", "owner": "trigger:qq"},
-                    {"kind": "tab", "id": "t", "owner": "package"},
-                    {
-                        "kind": "widget",
-                        "id": "board",
-                        "owner": "tool:qq_send",
-                        "renderer": "pkg.board",
-                    },
-                ],
-            },
-        )
-        assert slot.error == ""
-        assert slot.entry == "index.js"
-        assert slot.styles == ("style.css",)
-        assert slot.i18n == {"en": "en.json"}
-        assert slot.sdk == DEFAULT_SDK_RANGE
-        owners = {c.id: c.owner for c in slot.contributions}
-        assert owners == {
-            "bot": "package:pkg",
-            "chats": "plugin:qq_feed",
-            "send": "tool:qq_send",
-            "f": "trigger:qq",
-            "t": "package:pkg",
-            "board": "tool:qq_send",
-        }
-        record = slot.to_dict()
-        assert record["contributes"][-1]["renderer"] == "pkg.board"
-        assert record["contributes"][0]["renderer"] == ""
-        assert record["has_api"] is True and record["has_handler"] is True
-        assert record["contributes"][1]["owner"] == "plugin:qq_feed"
-
-    def test_overlay_options_default_and_override(self, tmp_path):
-        slot = _slot(
-            tmp_path,
-            {
-                "entry": "ui/index.js",
-                "contributes": [
-                    {"kind": "overlay", "id": "pet"},
-                    {
-                        "kind": "overlay",
-                        "id": "hud",
-                        "anchor": "top-left",
-                        "width": 100,
-                        "height": 50,
-                        "draggable": False,
-                        "resizable": True,
-                        "clickThrough": True,
-                        "defaultVisible": False,
-                        "surface": "window",
-                        "alwaysOnTop": False,
-                        "startupGroup": "pet",
-                        "startupFallback": True,
-                        "windowReady": True,
-                        "contentPlacement": True,
-                    },
-                    {"kind": "tab", "id": "t"},
-                ],
-            },
-        )
-        assert slot.error == ""
-        by_id = {c["id"]: c["overlay"] for c in slot.to_dict()["contributes"]}
-        assert by_id["pet"] == {
-            "anchor": "bottom-right",
-            "surface": "app",
-            "width": 320,
-            "height": 240,
-            "draggable": True,
-            "resizable": False,
-            "clickThrough": False,
-            "defaultVisible": True,
-            "alwaysOnTop": True,
-        }
-        assert by_id["hud"] == {
-            "anchor": "top-left",
-            "surface": "window",
-            "width": 100,
-            "height": 50,
-            "draggable": False,
-            "resizable": True,
-            "clickThrough": True,
-            "defaultVisible": False,
-            "alwaysOnTop": False,
-            "startupGroup": "pet",
-            "startupFallback": True,
-            "windowReady": True,
-            "contentPlacement": True,
-        }
-        assert by_id["t"] == {}
-
-    def test_command_options(self, tmp_path):
-        slot = _slot(
-            tmp_path,
-            {
-                "entry": "ui/index.js",
-                "contributes": [
-                    {
-                        "kind": "command",
-                        "id": "pet-toggle",
-                        "label": "Toggle pet",
-                        "shortcut": "Ctrl+Alt+P",
-                        "keywords": "cat desk",
-                    },
-                    {"kind": "command", "id": "plain"},
-                    {"kind": "tab", "id": "t"},
-                ],
-            },
-        )
-        assert slot.error == ""
-        by_id = {c["id"]: c for c in slot.to_dict()["contributes"]}
-        assert by_id["pet-toggle"]["shortcut"] == "Ctrl+Alt+P"
-        assert by_id["pet-toggle"]["keywords"] == "cat desk"
-        assert by_id["pet-toggle"]["owner"] == "package:pkg"
-        assert by_id["plain"]["shortcut"] == "" and by_id["plain"]["keywords"] == ""
-        assert by_id["t"]["shortcut"] == ""
-
-    def test_status_item_options(self, tmp_path):
-        slot = _slot(
-            tmp_path,
-            {
-                "entry": "ui/index.js",
-                "contributes": [
-                    {"kind": "status-item", "id": "plain"},
-                    {
-                        "kind": "status-item",
-                        "id": "git",
-                        "side": "left",
-                        "maxWidth": 80,
-                        "order": 5,
-                    },
-                    {"kind": "tab", "id": "t"},
-                ],
-            },
-        )
-        assert slot.error == ""
-        by_id = {c["id"]: c for c in slot.to_dict()["contributes"]}
-        assert by_id["plain"]["status"] == {"side": "right", "maxWidth": 160}
-        assert by_id["git"]["status"] == {"side": "left", "maxWidth": 80}
-        assert by_id["git"]["order"] == 5
-        assert by_id["t"]["status"] == {}
-
-    def test_message_renderer_declares_its_fence_id(self, tmp_path):
-        slot = _slot(
-            tmp_path,
-            {
-                "entry": "ui/index.js",
-                "contributes": [
-                    {
-                        "kind": "message-renderer",
-                        "id": "poll",
-                        "renderer": "pkg.poll",
-                    },
-                    {
-                        "kind": "message-renderer",
-                        "id": "tool-poll",
-                        "renderer": "pkg.tool-poll",
-                        "owner": "plugin:qq_feed",
-                    },
-                ],
-            },
-        )
-        assert slot.error == ""
-        by_id = {c["id"]: c for c in slot.to_dict()["contributes"]}
-        assert by_id["poll"]["renderer"] == "pkg.poll"
-        assert by_id["poll"]["owner"] == "package:pkg"
-        assert by_id["tool-poll"]["owner"] == "plugin:qq_feed"
-
-    @pytest.mark.parametrize(
-        "contribution, message",
-        [
-            ({"kind": "message-renderer", "id": "p"}, "renderer must be a dotted id"),
-            (
-                {"kind": "message-renderer", "id": "p", "renderer": "json"},
-                "dotted id",
-            ),
-            (
-                {"kind": "message-renderer", "id": "p", "renderer": "kt.poll"},
-                "reserved prefix",
-            ),
-            (
-                {"kind": "message-renderer", "id": "p", "renderer": "mcp.poll"},
-                "reserved prefix",
-            ),
-        ],
+def _one(tmp_path: Path, contribution: dict, **block):
+    """The slot of a package that contributes only this."""
+    contribution = {"id": "x", **contribution}
+    return _slot(
+        tmp_path, {"entry": "ui/index.js", "contributes": [contribution], **block}
     )
-    def test_bad_message_renderer_invalidates_the_package(
-        self, tmp_path, contribution, message
-    ):
-        slot = _slot(tmp_path, {"entry": "ui/index.js", "contributes": [contribution]})
-        assert message in slot.error
 
-    def test_tray_item_and_notification_channel_are_package_owned(self, tmp_path):
-        slot = _slot(
-            tmp_path,
+
+OVERLAY = {
+    "anchor": "bottom-right",
+    "surface": "app",
+    "width": 320,
+    "height": 240,
+    "draggable": True,
+    "resizable": False,
+    "clickThrough": False,
+    "defaultVisible": True,
+    "alwaysOnTop": True,
+}
+OWN_OVERLAY = {
+    "anchor": "top-left",
+    "surface": "window",
+    "width": 100,
+    "height": 50,
+    "draggable": False,
+    "resizable": True,
+    "clickThrough": True,
+    "defaultVisible": False,
+    "alwaysOnTop": False,
+    "startupGroup": "pet",
+    "startupFallback": True,
+    "windowReady": True,
+    "contentPlacement": True,
+}
+FOOTER = {"position": "footer", "maxHeight": 120, "roles": ["assistant"]}
+HEADER = {"position": "header", "maxHeight": 40, "roles": ["assistant", "tool"]}
+
+
+@pytest.mark.parametrize(
+    "contribution, shown",
+    [
+        (
+            {"kind": "settings", "label": "Bot"},
+            {"owner": "package:pkg", "label": "Bot"},
+        ),
+        ({"kind": "tab", "owner": "package"}, {"owner": "package:pkg", "renderer": ""}),
+        # an option of another kind is empty, not left out
+        (
+            {"kind": "tab"},
+            {
+                "overlay": {},
+                "status": {},
+                "decorator": {},
+                "action": {},
+                "shortcut": "",
+                "dock": False,
+            },
+        ),
+        ({"kind": "tool-renderer", "owner": "tool:qq_send"}, {"owner": "tool:qq_send"}),
+        ({"kind": "trigger-renderer", "owner": "trigger:qq"}, {"owner": "trigger:qq"}),
+        (
+            {"kind": "widget", "owner": "tool:qq_send", "renderer": "pkg.board"},
+            {"renderer": "pkg.board"},
+        ),
+        (
+            {"kind": "message-renderer", "renderer": "pkg.poll"},
+            {"renderer": "pkg.poll", "owner": "package:pkg"},
+        ),
+        (
+            {
+                "kind": "message-renderer",
+                "renderer": "pkg.p",
+                "owner": "plugin:qq_feed",
+            },
+            {"owner": "plugin:qq_feed"},
+        ),
+        ({"kind": "tray-item", "label": "Pause"}, {"owner": "package:pkg"}),
+        ({"kind": "notification-channel"}, {"owner": "package:pkg"}),
+        ({"kind": "overlay"}, {"overlay": OVERLAY}),
+        ({"kind": "overlay", **OWN_OVERLAY}, {"overlay": OWN_OVERLAY}),
+        ({"kind": "command"}, {"shortcut": "", "keywords": ""}),
+        (
+            {"kind": "command", "shortcut": "Ctrl+Alt+P", "keywords": "cat desk"},
+            {"shortcut": "Ctrl+Alt+P", "keywords": "cat desk"},
+        ),
+        ({"kind": "status-item"}, {"status": {"side": "right", "maxWidth": 160}}),
+        (
+            {"kind": "status-item", "side": "left", "maxWidth": 80, "order": 5},
+            {"status": {"side": "left", "maxWidth": 80}, "order": 5},
+        ),
+        (
+            {"kind": "file-view", "patterns": ["*.csv", "*.tar.gz"]},
+            {"fileView": {"patterns": ["*.csv", "*.tar.gz"], "defaultView": False}},
+        ),
+        (
+            {"kind": "file-view", "patterns": ["Makefile"], "defaultView": True},
+            {"fileView": {"patterns": ["Makefile"], "defaultView": True}},
+        ),
+        (
+            {"kind": "graph-badge"},
+            {"graph": {"nodes": ["creature", "channel", "group"]}},
+        ),
+        (
+            {"kind": "graph-panel", "nodes": ["channel", "group"]},
+            {"graph": {"nodes": ["channel", "group"]}},
+        ),
+        ({"kind": "panel", "owner": "plugin:qq_feed"}, {"dock": False}),
+        ({"kind": "panel", "owner": "plugin:qq_feed", "dock": True}, {"dock": True}),
+        ({"kind": "message-decorator"}, {"decorator": FOOTER}),
+        ({"kind": "message-decorator", **HEADER}, {"decorator": HEADER}),
+        (
+            {"kind": "action", "targets": ["message", "tab"]},
+            {"action": {"targets": ["message", "tab"], "roles": ["assistant"]}},
+        ),
+        (
+            {"kind": "action", "targets": ["message"], "roles": ["user", "tool"]},
+            {"action": {"targets": ["message"], "roles": ["user", "tool"]}},
+        ),
+        (
+            {"kind": "action", "targets": ["composer", "file"]},
+            {"action": {"targets": ["composer", "file"]}},
+        ),
+    ],
+)
+def test_what_the_page_is_told_of_a_contribution(tmp_path, contribution, shown):
+    slot = _one(tmp_path, contribution)
+    assert slot.error == ""
+    [told] = slot.to_dict()["contributes"]
+    assert {key: told[key] for key in shown} == shown
+
+
+@pytest.mark.parametrize(
+    "contribution, message",
+    [
+        ({"kind": "tray-item", "id": "x", "owner": "plugin:qq_feed"}, "owned by"),
+        (
+            {"kind": "notification-channel", "id": "x", "owner": "plugin:qq_feed"},
+            "owned by",
+        ),
+        ({"kind": "panel", "id": "c", "owner": "plugin:undeclared"}, "not declare"),
+        ({"kind": "tool-renderer", "id": "c", "owner": "tool:other"}, "not declare"),
+        ({"kind": "trigger-renderer", "id": "c", "owner": "trigger:o"}, "not declare"),
+        ({"kind": "tab", "isolation": "frame"}, "frame is required"),
+        ({"kind": "message-renderer", "id": "p"}, "renderer must be a dotted id"),
+        ({"kind": "message-renderer", "id": "p", "renderer": "json"}, "dotted id"),
+        (
+            {"kind": "message-renderer", "id": "p", "renderer": "kt.poll"},
+            "reserved prefix",
+        ),
+        (
+            {"kind": "message-renderer", "id": "p", "renderer": "mcp.poll"},
+            "reserved prefix",
+        ),
+        ({"kind": "file-view", "id": "v"}, "patterns must be"),
+        ({"kind": "file-view", "id": "v", "patterns": []}, "patterns must be"),
+        ({"kind": "file-view", "id": "v", "patterns": "*.csv"}, "patterns must be"),
+        ({"kind": "file-view", "id": "v", "patterns": ["*"]}, "patterns must be"),
+        ({"kind": "file-view", "id": "v", "patterns": ["a/b.csv"]}, "patterns must"),
+        ({"kind": "file-view", "id": "v", "patterns": ["**/*.csv"]}, "patterns must"),
+        ({"kind": "file-view", "id": "v", "patterns": ["*.c", "*.c"]}, "distinct"),
+        (
+            {"kind": "file-view", "id": "v", "patterns": ["*.c"], "defaultView": 1},
+            "defaultView must",
+        ),
+        (
+            {"kind": "file-view", "id": "v", "patterns": ["*.c"], "owner": "plugin:x"},
+            "owned by",
+        ),
+        ({"kind": "tab", "id": "t", "patterns": ["*.c"]}, "only valid on a file-view"),
+        ({"kind": "tab", "id": "t", "defaultView": True}, "only valid on a file-view"),
+        ({"kind": "graph-badge", "id": "g", "nodes": ["edge"]}, "nodes must"),
+        ({"kind": "graph-badge", "id": "g", "nodes": []}, "nodes must"),
+        ({"kind": "graph-panel", "id": "g", "owner": "plugin:x"}, "owned by"),
+        ({"kind": "tab", "id": "t", "nodes": ["creature"]}, "only valid on a graph"),
+        (
+            {"kind": "panel", "id": "p", "owner": "plugin:qq_feed", "dock": "yes"},
+            "dock must be true or false",
+        ),
+        ({"kind": "tab", "id": "t", "dock": True}, "only valid on a panel"),
+        ({"kind": "message-decorator", "id": "d", "owner": "plugin:x"}, "owned by"),
+        ({"kind": "message-decorator", "id": "d", "position": "side"}, "position"),
+        ({"kind": "message-decorator", "id": "d", "maxHeight": 4}, "maxHeight"),
+        ({"kind": "message-decorator", "id": "d", "maxHeight": 9000}, "maxHeight"),
+        ({"kind": "message-decorator", "id": "d", "roles": ["robot"]}, "roles must"),
+        ({"kind": "message-decorator", "id": "d", "roles": []}, "roles must"),
+        ({"kind": "message-decorator", "id": "d", "targets": ["tab"]}, "only valid"),
+        ({"kind": "tab", "id": "t", "position": "header"}, "only valid on a"),
+        ({"kind": "tab", "id": "t", "roles": ["user"]}, "only valid on an action"),
+        ({"kind": "action", "id": "a"}, "targets must be a non-empty list"),
+        ({"kind": "action", "id": "a", "targets": []}, "targets must be"),
+        ({"kind": "action", "id": "a", "targets": "tab"}, "targets must be"),
+        ({"kind": "action", "id": "a", "targets": ["sky"]}, "distinct values"),
+        ({"kind": "action", "id": "a", "targets": ["tab", "tab"]}, "distinct"),
+        (
+            {"kind": "action", "id": "a", "targets": ["tab"], "roles": ["user"]},
+            "needs the message target",
+        ),
+        (
+            {"kind": "action", "id": "a", "targets": ["message"], "roles": ["robot"]},
+            "roles must hold",
+        ),
+        (
+            {"kind": "action", "id": "a", "targets": ["tab"], "owner": "plugin:x"},
+            "owned by",
+        ),
+        ({"kind": "tab", "id": "t", "targets": ["tab"]}, "only valid on an action"),
+        ({"kind": "status-item", "id": "s", "owner": "plugin:x"}, "owned by"),
+        ({"kind": "status-item", "id": "s", "side": "middle"}, "side"),
+        ({"kind": "status-item", "id": "s", "maxWidth": 8}, "maxWidth"),
+        ({"kind": "status-item", "id": "s", "maxWidth": 4000}, "maxWidth"),
+        ({"kind": "status-item", "id": "s", "maxWidth": True}, "maxWidth"),
+        ({"kind": "tab", "id": "t", "side": "left"}, "only valid on a status-item"),
+        ({"kind": "panel", "id": "p"}, "owner is required"),
+        ({"kind": "panel", "id": "p", "owner": "package"}, "owner is required"),
+        ({"kind": "settings", "id": "s", "owner": "plugin:x"}, "must be owned by"),
+        ({"kind": "tool-renderer", "id": "r", "owner": "plugin:x"}, "owned by"),
+        ({"kind": "settings", "id": "s", "owner": "package:other"}, "another"),
+        ({"kind": "panel", "id": "p", "owner": "gadget:x"}, "<kind>:<name>"),
+        ({"kind": "bogus", "id": "x"}, "kind must be one of"),
+        ({"kind": "tab", "id": "Bad Id"}, "id must match"),
+        ({"kind": "tab", "id": "t", "isolation": "shadow"}, "isolation"),
+        ({"kind": "tab", "id": "t", "minDensity": "huge"}, "minDensity"),
+        ({"kind": "tab", "id": "t", "order": "1"}, "order"),
+        ({"kind": "widget", "id": "w"}, "renderer must be a dotted id"),
+        ({"kind": "widget", "id": "w", "renderer": "board"}, "dotted id"),
+        ({"kind": "widget", "id": "w", "renderer": "kt.app"}, "reserved prefix"),
+        ({"kind": "widget", "id": "w", "renderer": "mcp.app"}, "reserved prefix"),
+        ({"kind": "tab", "id": "t", "renderer": "pkg.x"}, "only valid on a widget"),
+        ({"kind": "overlay", "id": "o", "owner": "plugin:x"}, "owned by"),
+        ({"kind": "overlay", "id": "o", "anchor": "middle"}, "anchor"),
+        ({"kind": "command", "id": "c", "owner": "plugin:x"}, "owned by"),
+        ({"kind": "command", "id": "c", "shortcut": "P"}, "shortcut must look like"),
+        ({"kind": "command", "id": "c", "shortcut": "Shift+P"}, "Ctrl, Alt or Meta"),
+        ({"kind": "command", "id": "c", "shortcut": "Ctrl+Ctrl+P"}, "shortcut must"),
+        ({"kind": "command", "id": "c", "shortcut": "Ctrl+Enter"}, "shortcut must"),
+        ({"kind": "command", "id": "c", "shortcut": 5}, "shortcut must"),
+        ({"kind": "command", "id": "c", "keywords": ["a"]}, "keywords must"),
+        ({"kind": "tab", "id": "t", "shortcut": "Ctrl+P"}, "only valid on a command"),
+        ({"kind": "tab", "id": "t", "keywords": "x"}, "only valid on a command"),
+        ({"kind": "overlay", "id": "o", "surface": "tab"}, "surface"),
+        ({"kind": "overlay", "id": "o", "windowReady": "yes"}, "windowReady"),
+        ({"kind": "overlay", "id": "o", "contentPlacement": 1}, "contentPlacement"),
+        ({"kind": "tab", "id": "o", "windowReady": True}, "only valid"),
+        ({"kind": "overlay", "id": "o", "alwaysOnTop": 1}, "alwaysOnTop"),
+        ({"kind": "overlay", "id": "o", "startupGroup": "../pet"}, "startupGroup"),
+        ({"kind": "overlay", "id": "o", "startupFallback": True}, "startupFallback"),
+        (
+            {"kind": "overlay", "id": "o", "startupGroup": "pet", "startupFallback": 1},
+            "startupFallback",
+        ),
+        ({"kind": "tab", "id": "o", "startupGroup": "pet"}, "only valid"),
+        ({"kind": "overlay", "id": "o", "width": 0}, "width"),
+        ({"kind": "overlay", "id": "o", "height": True}, "height"),
+        ({"kind": "overlay", "id": "o", "draggable": "yes"}, "draggable"),
+        ({"kind": "tab", "id": "t", "anchor": "center"}, "only valid on an overlay"),
+    ],
+)
+def test_a_bad_contribution_turns_the_whole_package_off(
+    tmp_path, contribution, message
+):
+    slot = _one(tmp_path, contribution)
+    assert message in slot.error
+    assert slot.contributions == ()
+
+
+FRAME = {"kind": "tab", "id": "t", "isolation": "frame"}
+
+
+@pytest.mark.parametrize(
+    "ui, message",
+    [
+        ({"entry": "../evil.js"}, "without '..'"),
+        ({"entry": "/abs/index.js"}, "without '..'"),
+        ({"entry": "src/index.js"}, "under the UI root"),
+        ({"root": "missing"}, "does not exist"),
+        ({"sdk": "latest"}, "not a valid version range"),
+        ({"sdk": ">=1,"}, "not a valid version range"),
+        ({"sdk": "v1"}, "not a valid version range"),
+        ({"api": "no-colon"}, "dotted.module:attribute"),
+        ({"handler": "a.b"}, "dotted.module:attribute"),
+        ({"styles": "ui/a.css"}, "list of paths"),
+        ({"i18n": ["en"]}, "locale -> path"),
+        ({"contributes": [{"kind": "tab", "id": "t"}]}, "entry is required"),
+        (
             {
                 "entry": "ui/index.js",
-                "contributes": [
-                    {"kind": "tray-item", "id": "pause", "label": "Pause bot"},
-                    {"kind": "notification-channel", "id": "hook"},
-                ],
+                "contributes": [{"kind": k, "id": "t"} for k in ("tab", "rail")],
             },
-        )
-        assert slot.error == ""
-        kinds = {
-            c["id"]: (c["kind"], c["owner"]) for c in slot.to_dict()["contributes"]
-        }
-        assert kinds == {
-            "pause": ("tray-item", "package:pkg"),
-            "hook": ("notification-channel", "package:pkg"),
-        }
+            "declared twice",
+        ),
+        ({"frame": "../x.html", "contributes": [FRAME]}, "frame"),
+        ({"frame": "/abs.html", "contributes": [FRAME]}, "frame"),
+        ({"frame": "other/frame.html", "contributes": [FRAME]}, "frame"),
+        ({"frame": 5, "contributes": [FRAME]}, "frame"),
+        (["x"], "mapping"),
+    ],
+)
+def test_a_bad_block(tmp_path, ui, message):
+    assert message in _slot(tmp_path, ui).error
 
-    @pytest.mark.parametrize("kind", ["tray-item", "notification-channel"])
-    def test_these_kinds_refuse_a_runtime_owner_and_stray_options(self, tmp_path, kind):
-        owned = _slot(
-            tmp_path,
-            {
-                "entry": "ui/index.js",
-                "contributes": [{"kind": kind, "id": "x", "owner": "plugin:qq_feed"}],
-            },
-        )
-        assert "owned by" in owned.error
-        stray = _slot(
-            tmp_path,
-            {
-                "entry": "ui/index.js",
-                "contributes": [{"kind": kind, "id": "x", "patterns": ["*.c"]}],
-            },
-            name="other",
-        )
-        assert "only valid on a file-view" in stray.error
 
-    def test_file_view_patterns(self, tmp_path):
-        slot = _slot(
-            tmp_path,
-            {
-                "entry": "ui/index.js",
-                "contributes": [
-                    {
-                        "kind": "file-view",
-                        "id": "csv",
-                        "patterns": ["*.csv", "*.tar.gz"],
-                    },
-                    {
-                        "kind": "file-view",
-                        "id": "mk",
-                        "patterns": ["Makefile"],
-                        "defaultView": True,
-                    },
-                ],
-            },
-        )
-        assert slot.error == ""
-        by_id = {c["id"]: c["fileView"] for c in slot.to_dict()["contributes"]}
-        assert by_id["csv"] == {"patterns": ["*.csv", "*.tar.gz"], "defaultView": False}
-        assert by_id["mk"] == {"patterns": ["Makefile"], "defaultView": True}
-
-    @pytest.mark.parametrize(
-        "contribution, message",
-        [
-            ({"kind": "file-view", "id": "v"}, "patterns must be"),
-            ({"kind": "file-view", "id": "v", "patterns": []}, "patterns must be"),
-            ({"kind": "file-view", "id": "v", "patterns": "*.csv"}, "patterns must be"),
-            ({"kind": "file-view", "id": "v", "patterns": ["*"]}, "patterns must be"),
-            (
-                {"kind": "file-view", "id": "v", "patterns": ["a/b.csv"]},
-                "patterns must",
-            ),
-            (
-                {"kind": "file-view", "id": "v", "patterns": ["**/*.csv"]},
-                "patterns must",
-            ),
-            ({"kind": "file-view", "id": "v", "patterns": ["*.c", "*.c"]}, "distinct"),
-            (
-                {"kind": "file-view", "id": "v", "patterns": ["*.c"], "defaultView": 1},
-                "defaultView must",
-            ),
-            (
-                {
-                    "kind": "file-view",
-                    "id": "v",
-                    "patterns": ["*.c"],
-                    "owner": "plugin:x",
-                },
-                "owned by",
-            ),
-            (
-                {"kind": "tab", "id": "t", "patterns": ["*.c"]},
-                "only valid on a file-view",
-            ),
-            (
-                {"kind": "tab", "id": "t", "defaultView": True},
-                "only valid on a file-view",
-            ),
-        ],
+def test_a_whole_block(tmp_path):
+    slot = _slot(
+        tmp_path,
+        {
+            "entry": "ui/index.js",
+            "styles": ["ui/style.css"],
+            "handler": "pkg_mod.ui:Handler",
+            "api": "pkg_mod.api:router",
+            "i18n": {"en": "ui/en.json"},
+        },
     )
-    def test_bad_file_view_invalidates_the_package(
-        self, tmp_path, contribution, message
-    ):
-        slot = _slot(tmp_path, {"entry": "ui/index.js", "contributes": [contribution]})
-        assert message in slot.error
-
-    def test_graph_badge_and_panel_node_kinds(self, tmp_path):
-        slot = _slot(
-            tmp_path,
-            {
-                "entry": "ui/index.js",
-                "contributes": [
-                    {"kind": "graph-badge", "id": "all"},
-                    {"kind": "graph-badge", "id": "c", "nodes": ["creature"]},
-                    {"kind": "graph-panel", "id": "p", "nodes": ["channel", "group"]},
-                ],
-            },
-        )
-        assert slot.error == ""
-        by_id = {c["id"]: c["graph"] for c in slot.to_dict()["contributes"]}
-        assert by_id["all"] == {"nodes": ["creature", "channel", "group"]}
-        assert by_id["c"] == {"nodes": ["creature"]}
-        assert by_id["p"] == {"nodes": ["channel", "group"]}
-
-    @pytest.mark.parametrize(
-        "contribution, message",
-        [
-            ({"kind": "graph-badge", "id": "g", "nodes": ["edge"]}, "nodes must"),
-            ({"kind": "graph-badge", "id": "g", "nodes": []}, "nodes must"),
-            ({"kind": "graph-panel", "id": "g", "owner": "plugin:x"}, "owned by"),
-            (
-                {"kind": "tab", "id": "t", "nodes": ["creature"]},
-                "only valid on a graph",
-            ),
-        ],
-    )
-    def test_bad_graph_contribution_invalidates_the_package(
-        self, tmp_path, contribution, message
-    ):
-        slot = _slot(tmp_path, {"entry": "ui/index.js", "contributes": [contribution]})
-        assert message in slot.error
-
-    def test_panel_dock_flag(self, tmp_path):
-        slot = _slot(
-            tmp_path,
-            {
-                "entry": "ui/index.js",
-                "contributes": [
-                    {"kind": "panel", "id": "side", "owner": "plugin:qq_feed"},
-                    {
-                        "kind": "panel",
-                        "id": "docked",
-                        "owner": "plugin:qq_feed",
-                        "dock": True,
-                    },
-                    {"kind": "tab", "id": "t"},
-                ],
-            },
-        )
-        assert slot.error == ""
-        by_id = {c["id"]: c["dock"] for c in slot.to_dict()["contributes"]}
-        assert by_id == {"side": False, "docked": True, "t": False}
-
-    @pytest.mark.parametrize(
-        "contribution, message",
-        [
-            (
-                {"kind": "panel", "id": "p", "owner": "plugin:qq_feed", "dock": "yes"},
-                "dock must be true or false",
-            ),
-            ({"kind": "tab", "id": "t", "dock": True}, "only valid on a panel"),
-        ],
-    )
-    def test_bad_dock_flag_invalidates_the_package(
-        self, tmp_path, contribution, message
-    ):
-        slot = _slot(tmp_path, {"entry": "ui/index.js", "contributes": [contribution]})
-        assert message in slot.error
-
-    def test_message_decorator_options(self, tmp_path):
-        slot = _slot(
-            tmp_path,
-            {
-                "entry": "ui/index.js",
-                "contributes": [
-                    {"kind": "message-decorator", "id": "plain"},
-                    {
-                        "kind": "message-decorator",
-                        "id": "cost",
-                        "position": "header",
-                        "maxHeight": 40,
-                        "roles": ["assistant", "tool"],
-                    },
-                    {"kind": "tab", "id": "t"},
-                ],
-            },
-        )
-        assert slot.error == ""
-        by_id = {c["id"]: c["decorator"] for c in slot.to_dict()["contributes"]}
-        assert by_id["plain"] == {
-            "position": "footer",
-            "maxHeight": 120,
-            "roles": ["assistant"],
-        }
-        assert by_id["cost"] == {
-            "position": "header",
-            "maxHeight": 40,
-            "roles": ["assistant", "tool"],
-        }
-        assert by_id["t"] == {}
-
-    @pytest.mark.parametrize(
-        "contribution, message",
-        [
-            ({"kind": "message-decorator", "id": "d", "owner": "plugin:x"}, "owned by"),
-            ({"kind": "message-decorator", "id": "d", "position": "side"}, "position"),
-            ({"kind": "message-decorator", "id": "d", "maxHeight": 4}, "maxHeight"),
-            ({"kind": "message-decorator", "id": "d", "maxHeight": 9000}, "maxHeight"),
-            (
-                {"kind": "message-decorator", "id": "d", "roles": ["robot"]},
-                "roles must",
-            ),
-            ({"kind": "message-decorator", "id": "d", "roles": []}, "roles must"),
-            (
-                {"kind": "message-decorator", "id": "d", "targets": ["tab"]},
-                "only valid",
-            ),
-            ({"kind": "tab", "id": "t", "position": "header"}, "only valid on a"),
-            ({"kind": "tab", "id": "t", "roles": ["user"]}, "only valid on an action"),
-        ],
-    )
-    def test_bad_message_decorator_invalidates_the_package(
-        self, tmp_path, contribution, message
-    ):
-        slot = _slot(tmp_path, {"entry": "ui/index.js", "contributes": [contribution]})
-        assert message in slot.error
-
-    def test_action_targets_and_roles(self, tmp_path):
-        slot = _slot(
-            tmp_path,
-            {
-                "entry": "ui/index.js",
-                "contributes": [
-                    {"kind": "action", "id": "a", "targets": ["message", "tab"]},
-                    {
-                        "kind": "action",
-                        "id": "b",
-                        "targets": ["message"],
-                        "roles": ["user", "tool"],
-                    },
-                    {"kind": "action", "id": "c", "targets": ["composer", "file"]},
-                    {"kind": "tab", "id": "t"},
-                ],
-            },
-        )
-        assert slot.error == ""
-        by_id = {c["id"]: c["action"] for c in slot.to_dict()["contributes"]}
-        assert by_id["a"] == {"targets": ["message", "tab"], "roles": ["assistant"]}
-        assert by_id["b"] == {"targets": ["message"], "roles": ["user", "tool"]}
-        assert by_id["c"] == {"targets": ["composer", "file"]}
-        assert by_id["t"] == {}
-
-    @pytest.mark.parametrize(
-        "contribution, message",
-        [
-            ({"kind": "action", "id": "a"}, "targets must be a non-empty list"),
-            ({"kind": "action", "id": "a", "targets": []}, "targets must be"),
-            ({"kind": "action", "id": "a", "targets": "tab"}, "targets must be"),
-            ({"kind": "action", "id": "a", "targets": ["sky"]}, "distinct values"),
-            ({"kind": "action", "id": "a", "targets": ["tab", "tab"]}, "distinct"),
-            (
-                {"kind": "action", "id": "a", "targets": ["tab"], "roles": ["user"]},
-                "needs the message target",
-            ),
-            (
-                {
-                    "kind": "action",
-                    "id": "a",
-                    "targets": ["message"],
-                    "roles": ["robot"],
-                },
-                "roles must hold",
-            ),
-            (
-                {"kind": "action", "id": "a", "targets": ["tab"], "owner": "plugin:x"},
-                "owned by",
-            ),
-            ({"kind": "tab", "id": "t", "targets": ["tab"]}, "only valid on an action"),
-        ],
-    )
-    def test_bad_action_invalidates_the_package(self, tmp_path, contribution, message):
-        slot = _slot(tmp_path, {"entry": "ui/index.js", "contributes": [contribution]})
-        assert message in slot.error
-
-    @pytest.mark.parametrize(
-        "contribution, message",
-        [
-            ({"kind": "status-item", "id": "s", "owner": "plugin:x"}, "owned by"),
-            ({"kind": "status-item", "id": "s", "side": "middle"}, "side"),
-            ({"kind": "status-item", "id": "s", "maxWidth": 8}, "maxWidth"),
-            ({"kind": "status-item", "id": "s", "maxWidth": 4000}, "maxWidth"),
-            ({"kind": "status-item", "id": "s", "maxWidth": True}, "maxWidth"),
-            ({"kind": "tab", "id": "t", "side": "left"}, "only valid on a status-item"),
-        ],
-    )
-    def test_bad_status_item_invalidates_the_package(
-        self, tmp_path, contribution, message
-    ):
-        slot = _slot(tmp_path, {"entry": "ui/index.js", "contributes": [contribution]})
-        assert message in slot.error
-
-    @pytest.mark.parametrize(
-        "contribution, message",
-        [
-            ({"kind": "panel", "id": "p"}, "owner is required"),
-            ({"kind": "panel", "id": "p", "owner": "package"}, "owner is required"),
-            ({"kind": "settings", "id": "s", "owner": "plugin:x"}, "must be owned by"),
-            ({"kind": "tool-renderer", "id": "r", "owner": "plugin:x"}, "owned by"),
-            ({"kind": "settings", "id": "s", "owner": "package:other"}, "another"),
-            ({"kind": "panel", "id": "p", "owner": "gadget:x"}, "<kind>:<name>"),
-            ({"kind": "bogus", "id": "x"}, "kind must be one of"),
-            ({"kind": "tab", "id": "Bad Id"}, "id must match"),
-            ({"kind": "tab", "id": "t", "isolation": "shadow"}, "isolation"),
-            ({"kind": "tab", "id": "t", "minDensity": "huge"}, "minDensity"),
-            ({"kind": "tab", "id": "t", "order": "1"}, "order"),
-            ({"kind": "widget", "id": "w"}, "renderer must be a dotted id"),
-            ({"kind": "widget", "id": "w", "renderer": "board"}, "dotted id"),
-            ({"kind": "widget", "id": "w", "renderer": "kt.app"}, "reserved prefix"),
-            ({"kind": "widget", "id": "w", "renderer": "mcp.app"}, "reserved prefix"),
-            ({"kind": "tab", "id": "t", "renderer": "pkg.x"}, "only valid on a widget"),
-            ({"kind": "overlay", "id": "o", "owner": "plugin:x"}, "owned by"),
-            ({"kind": "overlay", "id": "o", "anchor": "middle"}, "anchor"),
-            ({"kind": "command", "id": "c", "owner": "plugin:x"}, "owned by"),
-            (
-                {"kind": "command", "id": "c", "shortcut": "P"},
-                "shortcut must look like",
-            ),
-            (
-                {"kind": "command", "id": "c", "shortcut": "Shift+P"},
-                "Ctrl, Alt or Meta",
-            ),
-            (
-                {"kind": "command", "id": "c", "shortcut": "Ctrl+Ctrl+P"},
-                "shortcut must",
-            ),
-            ({"kind": "command", "id": "c", "shortcut": "Ctrl+Enter"}, "shortcut must"),
-            ({"kind": "command", "id": "c", "shortcut": 5}, "shortcut must"),
-            ({"kind": "command", "id": "c", "keywords": ["a"]}, "keywords must"),
-            (
-                {"kind": "tab", "id": "t", "shortcut": "Ctrl+P"},
-                "only valid on a command",
-            ),
-            ({"kind": "tab", "id": "t", "keywords": "x"}, "only valid on a command"),
-            ({"kind": "overlay", "id": "o", "surface": "tab"}, "surface"),
-            ({"kind": "overlay", "id": "o", "windowReady": "yes"}, "windowReady"),
-            ({"kind": "overlay", "id": "o", "contentPlacement": 1}, "contentPlacement"),
-            ({"kind": "tab", "id": "o", "windowReady": True}, "only valid"),
-            ({"kind": "overlay", "id": "o", "alwaysOnTop": 1}, "alwaysOnTop"),
-            ({"kind": "overlay", "id": "o", "startupGroup": "../pet"}, "startupGroup"),
-            (
-                {"kind": "overlay", "id": "o", "startupFallback": True},
-                "startupFallback",
-            ),
-            (
-                {
-                    "kind": "overlay",
-                    "id": "o",
-                    "startupGroup": "pet",
-                    "startupFallback": 1,
-                },
-                "startupFallback",
-            ),
-            ({"kind": "tab", "id": "o", "startupGroup": "pet"}, "only valid"),
-            ({"kind": "overlay", "id": "o", "width": 0}, "width"),
-            ({"kind": "overlay", "id": "o", "height": True}, "height"),
-            ({"kind": "overlay", "id": "o", "draggable": "yes"}, "draggable"),
-            (
-                {"kind": "tab", "id": "t", "anchor": "center"},
-                "only valid on an overlay",
-            ),
-        ],
-    )
-    def test_bad_contribution_invalidates_only_this_package(
-        self, tmp_path, contribution, message
-    ):
-        slot = _slot(tmp_path, {"entry": "ui/index.js", "contributes": [contribution]})
-        assert message in slot.error
-        assert slot.contributions == ()
-
-    @pytest.mark.parametrize(
-        "ui, message",
-        [
-            ({"entry": "../evil.js"}, "without '..'"),
-            ({"entry": "/abs/index.js"}, "without '..'"),
-            ({"entry": "src/index.js"}, "under the UI root"),
-            ({"root": "missing"}, "does not exist"),
-            ({"sdk": "latest"}, "not a valid version range"),
-            ({"api": "no-colon"}, "dotted.module:attribute"),
-            ({"handler": "a.b"}, "dotted.module:attribute"),
-            ({"styles": "ui/a.css"}, "list of paths"),
-            ({"i18n": ["en"]}, "locale -> path"),
-            ({"contributes": [{"kind": "tab", "id": "t"}]}, "entry is required"),
-            (
-                {
-                    "entry": "ui/index.js",
-                    "contributes": [
-                        {"kind": "tab", "id": "t"},
-                        {"kind": "rail", "id": "t"},
-                    ],
-                },
-                "declared twice",
-            ),
-        ],
-    )
-    def test_block_errors(self, tmp_path, ui, message):
-        assert message in _slot(tmp_path, ui).error
-
-    def test_frame_only_package_needs_a_frame_page_and_no_entry(self, tmp_path):
-        slot = _slot(
-            tmp_path,
-            {
-                "frame": "ui/frame.html",
-                "contributes": [{"kind": "tab", "id": "t", "isolation": "frame"}],
-            },
-        )
-        assert slot.error == ""
-        assert slot.contributions[0].isolation == "frame"
-        assert slot.frame == "frame.html"
-        assert slot.to_dict()["frame"] == "frame.html"
-        assert slot.entry == ""
-
-    def test_frame_contribution_without_a_frame_page_is_refused(self, tmp_path):
-        slot = _slot(
-            tmp_path,
-            {"contributes": [{"kind": "tab", "id": "t", "isolation": "frame"}]},
-        )
-        assert "frame is required" in slot.error
-
-    @pytest.mark.parametrize("path", ["../x.html", "/abs.html", "other/frame.html", 5])
-    def test_frame_page_must_live_under_the_ui_root(self, tmp_path, path):
-        slot = _slot(
-            tmp_path,
-            {
-                "frame": path,
-                "contributes": [{"kind": "tab", "id": "t", "isolation": "frame"}],
-            },
-        )
-        assert "frame" in slot.error
-
-    def test_a_frame_page_is_optional_without_frame_contributions(self, tmp_path):
-        slot = _slot(
-            tmp_path,
-            {"entry": "ui/index.js", "contributes": [{"kind": "tab", "id": "t"}]},
-        )
-        assert slot.error == "" and slot.frame == ""
-
-    def test_absent_and_non_mapping_blocks(self, tmp_path):
-        root = _pkg(tmp_path)
-        assert parse_ui_slot(_record(root, {})) is None
-        assert parse_ui_slot(_record(root, None)) is None
-        assert "mapping" in parse_ui_slot(_record(root, ["x"])).error
-
-    def test_sdk_range_grammar(self):
-        assert is_valid_sdk_range(">=1,<2")
-        assert is_valid_sdk_range("^1.2")
-        assert is_valid_sdk_range("1.0.0")
-        assert not is_valid_sdk_range(">=1,")
-        assert not is_valid_sdk_range("v1")
+    assert slot.error == "" and slot.sdk == DEFAULT_SDK_RANGE
+    assert (slot.entry, slot.styles) == ("index.js", ("style.css",))
+    assert slot.i18n == {"en": "en.json"}
+    told = slot.to_dict()
+    assert told["has_api"] is told["has_handler"] is True
+    for sdk in (">=1,<2", "^1.2", "1.0.0"):
+        assert _slot(tmp_path, {"entry": "ui/index.js", "sdk": sdk}).error == ""
+    # a page in a frame needs no module
+    framed = _slot(tmp_path, {"frame": "ui/frame.html", "contributes": [FRAME]})
+    assert (framed.error, framed.frame, framed.entry) == ("", "frame.html", "")
+    for nothing in ({}, None):
+        assert _slot(tmp_path, nothing) is None
 
 
 class TestAssets:
@@ -866,25 +513,6 @@ class TestSafety:
         # Even a slot built by hand cannot serve from a root outside the package.
         forged = dataclasses.replace(slot, error="")
         assert resolve_ui_asset(forged, "passwd") is None
-
-    @pytest.mark.parametrize(
-        "owner",
-        ["plugin:undeclared", "tool:undeclared", "trigger:undeclared"],
-    )
-    def test_runtime_owner_must_be_declared_by_the_package(self, tmp_path, owner):
-        kind = {
-            "plugin": "panel",
-            "tool": "tool-renderer",
-            "trigger": "trigger-renderer",
-        }[owner.split(":")[0]]
-        slot = _slot(
-            tmp_path,
-            {
-                "entry": "ui/index.js",
-                "contributes": [{"kind": kind, "id": "c", "owner": owner}],
-            },
-        )
-        assert "does not declare" in slot.error
 
     def test_declared_owner_matches_manifest_slot_entries(self, tmp_path):
         root = _pkg(tmp_path)

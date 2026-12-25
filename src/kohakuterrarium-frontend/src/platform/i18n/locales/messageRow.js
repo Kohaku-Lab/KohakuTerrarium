@@ -1,6 +1,8 @@
 // Texts of one row of the conversation: where it came from, its edit form, its versions.
 export default {
   en: {
+    "chat.row.folderMoved": "The working folder was changed from {from} to {to}",
+    "chat.row.folderNow": "The working folder is now {to}",
     "chat.noModel.title": "No model is connected",
     "chat.noModel.text": "Connect one, then send the message again. The conversation is kept.",
     "chat.noModel.ask":
@@ -111,6 +113,12 @@ export default {
       "This message is about {size} tokens, too much at once for the {room} tokens of context that {model} has. The creature gets its beginning, its end and the place of a file with all of it, which it can read in parts.",
     "chat.fileNote.callsAsText":
       "{model} takes no tool calls where it runs, so KT has it write them as text. That works less well than with a model that takes them.",
+    "chat.fileNote.notInBranchWere":
+      "Not in this branch: {names}. They were in the team at that moment, but the first session does not know how they were set up.",
+    "chat.fileNote.notInBranchMaybe":
+      "Not in this branch: {names}. They left the team, and the first session does not know when.",
+    "chat.fileNote.notInBranchMachines":
+      "Not in this branch: what the team had on {machines}. The files of that are gone.",
     "chat.fileNote.folderGone":
       "The working folder {folder} is not there. What this creature does with files or commands fails until it is back or another is chosen.",
     "chat.fileNote.mcpMissing": "This creature works without the MCP server “{server}”.",
@@ -122,6 +130,8 @@ export default {
       "This creature works without {key}, which is not on the computer it runs on: give it again in the options of “{options}”.",
     "chat.fileNote.pluginFailed":
       "The plugin “{plugin}” failed in {hook}, so it did nothing there.",
+    "chat.fileNote.guardFailed":
+      "The plugin “{plugin}” failed, so calls are refused until it works again or is switched off.",
     "chat.fileNote.callUnchecked":
       "The plugin “{plugin}” failed, so this call of {tool} went on without its check.",
     "chat.fileNote.heldUp":
@@ -139,6 +149,7 @@ export default {
     "chat.fileNote.file": "Untouched file:",
     "chat.row.cleared": "Context Cleared",
     "chat.row.stoppedByYou": "Stopped by you",
+    "chat.row.stoppedBy": "Stopped by {name}",
     "chat.row.messagesCleared": ({ count }) => `${count} message${count === 1 ? "" : "s"}`,
     "chat.row.thinking": "Thinking",
     "chat.row.generatedImage": "generated image",
@@ -153,6 +164,20 @@ export default {
       "The limit of tool calls ({count}) is reached (session → Settings → Tools & Plugins → budget)",
     "chat.stopped.budget.seconds":
       "The limit of seconds ({count}) is reached (session → Settings → Tools & Plugins → budget)",
+    "chat.stopped.budget.money":
+      "The money limit of {count} is reached (session → Settings → Tools & Plugins → budget)",
+    "chat.stopped.cost_reached":
+      "The money limit of ${limit} is reached: ${used} used, sub-agents included",
+    "chat.stopped.goOn": "Go on with ${more} more",
+    "chat.row.moreAllowed": "You allowed more. The creature goes on.",
+    "chat.fileNote.notCountedPrice":
+      "KT does not know the price of {model}, so what it costs is not counted for the money limit.",
+    "chat.fileNote.notCountedPriceBy":
+      "A sub-agent or a compaction used a model whose price KT does not know. What that costs is not counted for the money limit.",
+    "chat.fileNote.notCountedSubscription":
+      "Your subscription pays for {model}, so nothing of it is counted for the money limit.",
+    "chat.fileNote.notCountedSubscriptionBy":
+      "A sub-agent or a compaction used a model that your subscription pays for. Nothing of that is counted for the money limit.",
     "chat.stopped.max_turns": "The creature has ended: it reached the limit of its turns ({count})",
     "chat.stopped.max_tokens": "The creature has ended: it reached its limit of {limit} tokens",
     "chat.stopped.max_duration":
@@ -162,6 +187,8 @@ export default {
     "chat.stopped.max_iterations": "The creature has ended: its budget of model calls is used up",
   },
   "zh-TW": {
+    "chat.row.folderMoved": "工作資料夾已從 {from} 改為 {to}",
+    "chat.row.folderNow": "工作資料夾現在是 {to}",
     "chat.noModel.title": "還沒有連接模型",
     "chat.noModel.text": "接上一個，再把訊息送一次。對話都還在。",
     "chat.noModel.ask": "請管理這個 KT 的人接上一個，再把訊息送一次。對話都還在。",
@@ -266,6 +293,12 @@ export default {
       "這則訊息大約有 {size} Token，對 {model} 的 {room} Token 上下文來說一次太多了。生物會拿到開頭、結尾，以及存有全文的檔案位置，可以分段讀。",
     "chat.fileNote.callsAsText":
       "{model} 在它執行的地方不接受工具呼叫，所以 KT 讓它用文字寫出呼叫。效果比不上能直接呼叫工具的模型。",
+    "chat.fileNote.notInBranchWere":
+      "這個分支裡沒有 {names}。那時牠們在團隊裡，但原本的工作階段沒有記下牠們的設定。",
+    "chat.fileNote.notInBranchMaybe":
+      "這個分支裡沒有 {names}。牠們已離開團隊，但原本的工作階段沒有記下是什麼時候。",
+    "chat.fileNote.notInBranchMachines":
+      "這個分支裡沒有團隊在 {machines} 上的部分，那些檔案已經不在了。",
     "chat.fileNote.folderGone":
       "工作資料夾 {folder} 不在了。在它回來或換一個之前，這隻生物的檔案操作和指令都會失敗。",
     "chat.fileNote.mcpMissing": "這隻生物現在沒有 MCP 伺服器「{server}」可用。",
@@ -276,6 +309,7 @@ export default {
     "chat.fileNote.keyMissingOptions":
       "這隻生物現在沒有 {key} 可用，因為它執行所在的電腦上沒有這個值：在「{options}」的選項裡再填一次。",
     "chat.fileNote.pluginFailed": "外掛「{plugin}」在 {hook} 出錯，所以沒有起作用。",
+    "chat.fileNote.guardFailed": "外掛「{plugin}」出錯，在它恢復正常或被關掉之前，呼叫都會被拒絕。",
     "chat.fileNote.callUnchecked":
       "外掛「{plugin}」出錯，所以這次 {tool} 呼叫沒有經過它的檢查就繼續了。",
     "chat.fileNote.heldUp":
@@ -290,6 +324,7 @@ export default {
     "chat.fileNote.file": "未更動的檔案：",
     "chat.row.cleared": "上下文已清除",
     "chat.row.stoppedByYou": "已由你停止",
+    "chat.row.stoppedBy": "已由 {name} 停止",
     "chat.row.messagesCleared": "{count} 則訊息",
     "chat.row.thinking": "思考",
     "chat.row.generatedImage": "產生的圖片",
@@ -304,6 +339,17 @@ export default {
       "工具呼叫已達上限 {count} 次（工作階段的「設定」→ 工具與外掛 → budget）",
     "chat.stopped.budget.seconds":
       "執行時間已達上限 {count} 秒（工作階段的「設定」→ 工具與外掛 → budget）",
+    "chat.stopped.budget.money":
+      "已達 {count} 的金額上限（工作階段的「設定」→ 工具與外掛 → budget）",
+    "chat.stopped.cost_reached": "已達 ${limit} 的金額上限：連同子代理已用了 ${used}",
+    "chat.stopped.goOn": "再加 ${more} 繼續",
+    "chat.row.moreAllowed": "你提高了上限，生物會接著做下去。",
+    "chat.fileNote.notCountedPrice": "KT 不知道 {model} 的價格，所以它花的錢不算進金額上限。",
+    "chat.fileNote.notCountedPriceBy":
+      "有子代理或壓縮用了 KT 不知道價格的模型。那些花費不算進金額上限。",
+    "chat.fileNote.notCountedSubscription": "{model} 由你的訂閱支付，所以完全不算進金額上限。",
+    "chat.fileNote.notCountedSubscriptionBy":
+      "有子代理或壓縮用了由你的訂閱支付的模型。那些完全不算進金額上限。",
     "chat.stopped.max_turns": "生物已結束：已達 {count} 輪的上限",
     "chat.stopped.max_tokens": "生物已結束：已達 {limit} 個 Token 的上限",
     "chat.stopped.max_duration": "生物已結束：已達工作時間上限 {seconds} 秒",
@@ -312,6 +358,8 @@ export default {
     "chat.stopped.max_iterations": "生物已結束：模型呼叫的額度用完了",
   },
   "zh-CN": {
+    "chat.row.folderMoved": "工作文件夹已从 {from} 改为 {to}",
+    "chat.row.folderNow": "工作文件夹现在是 {to}",
     "chat.noModel.title": "还没有连接模型",
     "chat.noModel.text": "接上一个，再把消息发一次。对话都还在。",
     "chat.noModel.ask": "请管理这个 KT 的人接上一个，再把消息发一次。对话都还在。",
@@ -415,6 +463,12 @@ export default {
       "这条消息大约有 {size} Token，对 {model} 的 {room} Token 上下文来说一次太多了。生物会拿到开头、结尾，以及存有全文的文件位置，可以分段读。",
     "chat.fileNote.callsAsText":
       "{model} 在它运行的地方不接受工具调用，所以 KT 让它用文字写出调用。效果比不上能直接调用工具的模型。",
+    "chat.fileNote.notInBranchWere":
+      "这个分支里没有 {names}。那时它们在团队里，但原来的会话没有记下它们的设置。",
+    "chat.fileNote.notInBranchMaybe":
+      "这个分支里没有 {names}。它们已离开团队，但原来的会话没有记下是什么时候。",
+    "chat.fileNote.notInBranchMachines":
+      "这个分支里没有团队在 {machines} 上的部分，那些文件已经不在了。",
     "chat.fileNote.folderGone":
       "工作文件夹 {folder} 不在了。在它回来或换一个之前，这只生物的文件操作和命令都会失败。",
     "chat.fileNote.mcpMissing": "这只生物现在没有 MCP 服务器“{server}”可用。",
@@ -425,6 +479,7 @@ export default {
     "chat.fileNote.keyMissingOptions":
       "这只生物现在没有 {key} 可用，因为它运行所在的电脑上没有这个值：在“{options}”的选项里再填一次。",
     "chat.fileNote.pluginFailed": "插件“{plugin}”在 {hook} 出错，所以没有起作用。",
+    "chat.fileNote.guardFailed": "插件“{plugin}”出错，在它恢复正常或被关掉之前，调用都会被拒绝。",
     "chat.fileNote.callUnchecked":
       "插件“{plugin}”出错，所以这次 {tool} 调用没有经过它的检查就继续了。",
     "chat.fileNote.heldUp":
@@ -439,6 +494,7 @@ export default {
     "chat.fileNote.file": "未改动的文件：",
     "chat.row.cleared": "上下文已清除",
     "chat.row.stoppedByYou": "已由你停止",
+    "chat.row.stoppedBy": "已由 {name} 停止",
     "chat.row.messagesCleared": "{count} 条消息",
     "chat.row.thinking": "思考",
     "chat.row.generatedImage": "生成的图片",
@@ -453,6 +509,16 @@ export default {
       "工具调用已达上限 {count} 次（会话的“设置”→ 工具与插件 → budget）",
     "chat.stopped.budget.seconds":
       "运行时间已达上限 {count} 秒（会话的“设置”→ 工具与插件 → budget）",
+    "chat.stopped.budget.money": "已达 {count} 的金额上限（会话的“设置”→ 工具与插件 → budget）",
+    "chat.stopped.cost_reached": "已达 ${limit} 的金额上限：连同子代理已用了 ${used}",
+    "chat.stopped.goOn": "再加 ${more} 继续",
+    "chat.row.moreAllowed": "你提高了上限，生物会接着做下去。",
+    "chat.fileNote.notCountedPrice": "KT 不知道 {model} 的价格，所以它花的钱不算进金额上限。",
+    "chat.fileNote.notCountedPriceBy":
+      "有子代理或压缩用了 KT 不知道价格的模型。那些花费不算进金额上限。",
+    "chat.fileNote.notCountedSubscription": "{model} 由你的订阅支付，所以完全不算进金额上限。",
+    "chat.fileNote.notCountedSubscriptionBy":
+      "有子代理或压缩用了由你的订阅支付的模型。那些完全不算进金额上限。",
     "chat.stopped.max_turns": "生物已结束：已达 {count} 轮的上限",
     "chat.stopped.max_tokens": "生物已结束：已达 {limit} 个 Token 的上限",
     "chat.stopped.max_duration": "生物已结束：已达工作时间上限 {seconds} 秒",
@@ -461,6 +527,8 @@ export default {
     "chat.stopped.max_iterations": "生物已结束：模型调用的额度用完了",
   },
   ja: {
+    "chat.row.folderMoved": "作業フォルダーを {from} から {to} に変更しました",
+    "chat.row.folderNow": "作業フォルダーは {to} になりました",
     "chat.noModel.title": "モデルが接続されていません",
     "chat.noModel.text":
       "モデルを接続してから、メッセージをもう一度送ってください。会話はそのまま残っています。",
@@ -570,6 +638,12 @@ export default {
       "このメッセージは約 {size} トークンあり、{model} の {room} トークンのコンテキストには一度に多すぎます。クリーチャーには冒頭と末尾、そして全文を収めたファイルの場所が渡され、分けて読めます。",
     "chat.fileNote.callsAsText":
       "{model} は今の実行環境ではツール呼び出しを受け付けないため、KT は呼び出しをテキストで書かせます。ツールに対応したモデルほどうまくは動きません。",
+    "chat.fileNote.notInBranchWere":
+      "この分岐に {names} はいません。その時点ではチームにいましたが、元のセッションに設定が残っていません。",
+    "chat.fileNote.notInBranchMaybe":
+      "この分岐に {names} はいません。チームを離れていますが、いつ離れたかは元のセッションに残っていません。",
+    "chat.fileNote.notInBranchMachines":
+      "この分岐には、チームが {machines} に持っていた部分がありません。そのファイルはもうありません。",
     "chat.fileNote.folderGone":
       "作業フォルダー {folder} がありません。フォルダーが元に戻るか、別のフォルダーを選ぶまで、このクリーチャーのファイル操作やコマンドは失敗します。",
     "chat.fileNote.mcpMissing": "このクリーチャーは MCP サーバー「{server}」なしで動いています。",
@@ -581,6 +655,8 @@ export default {
       "このクリーチャーは {key} なしで動いています。動いているコンピューターにその値がありません。「{options}」のオプションでもう一度入力してください。",
     "chat.fileNote.pluginFailed":
       "プラグイン「{plugin}」は {hook} で失敗し、そこでは何もしませんでした。",
+    "chat.fileNote.guardFailed":
+      "プラグイン「{plugin}」が失敗したため、直るかオフにするまで呼び出しは拒否されます。",
     "chat.fileNote.callUnchecked":
       "プラグイン「{plugin}」が失敗したため、この {tool} の呼び出しはそのチェックを受けずに進みました。",
     "chat.fileNote.heldUp":
@@ -596,6 +672,7 @@ export default {
     "chat.fileNote.file": "元のままのファイル：",
     "chat.row.cleared": "コンテキストを消去しました",
     "chat.row.stoppedByYou": "あなたが停止しました",
+    "chat.row.stoppedBy": "{name} が停止しました",
     "chat.row.messagesCleared": "{count} 件のメッセージ",
     "chat.row.thinking": "思考",
     "chat.row.generatedImage": "生成された画像",
@@ -610,6 +687,20 @@ export default {
       "ツール呼び出しが上限の {count} 回に達しました（セッションの「設定」→ ツールとプラグイン → budget）",
     "chat.stopped.budget.seconds":
       "実行時間が上限の {count} 秒に達しました（セッションの「設定」→ ツールとプラグイン → budget）",
+    "chat.stopped.budget.money":
+      "金額の上限 {count} に達しました（セッションの「設定」→ ツールとプラグイン → budget）",
+    "chat.stopped.cost_reached":
+      "金額の上限 ${limit} に達しました：サブエージェントを含めて ${used} を使いました",
+    "chat.stopped.goOn": "${more} 増やして続行",
+    "chat.row.moreAllowed": "上限を増やしました。クリーチャーは続きから作業します。",
+    "chat.fileNote.notCountedPrice":
+      "KT は {model} の価格を知らないため、その費用は金額の上限に数えません。",
+    "chat.fileNote.notCountedPriceBy":
+      "サブエージェントか圧縮が、KT が価格を知らないモデルを使いました。その費用は金額の上限に数えません。",
+    "chat.fileNote.notCountedSubscription":
+      "{model} の費用はサブスクリプションに含まれるため、金額の上限にはまったく数えません。",
+    "chat.fileNote.notCountedSubscriptionBy":
+      "サブエージェントか圧縮が、サブスクリプションに含まれるモデルを使いました。その分は金額の上限に数えません。",
     "chat.stopped.max_turns": "クリーチャーは終了しました：{count} ターンの上限に達しました",
     "chat.stopped.max_tokens": "クリーチャーは終了しました：{limit} トークンの上限に達しました",
     "chat.stopped.max_duration":
@@ -620,6 +711,8 @@ export default {
       "クリーチャーは終了しました：モデル呼び出しの予算を使い切りました",
   },
   ko: {
+    "chat.row.folderMoved": "작업 폴더를 {from}에서 {to}(으)로 바꿨습니다",
+    "chat.row.folderNow": "이제 작업 폴더는 {to}입니다",
     "chat.noModel.title": "연결된 모델이 없습니다",
     "chat.noModel.text": "모델을 연결한 뒤 메시지를 다시 보내세요. 대화는 그대로 남아 있습니다.",
     "chat.noModel.ask":
@@ -670,7 +763,7 @@ export default {
     "chat.row.compactAway": "컴퓨터 연결이 끊겼을 때 컨텍스트를 압축하는 중이었습니다",
     "chat.row.compactSkipped": "압축을 건너뜀",
     "chat.row.memoryKept": "메모리는 그대로 유지",
-    "chat.row.compactIdle": "자리를 비운 사이, 모델의 캐시가 끝나기 전에",
+    "chat.row.compactIdle": "자리를 비운 동안, 모델의 캐시가 만료되기 전에",
     "chat.row.compactBy": "작성: {model}",
     "chat.row.compactInstead": "{failed} 실패({error}), {model}이(가) 요약을 작성함",
     "chat.row.compactModelFailed": "{failed} 실패({error})",
@@ -728,6 +821,12 @@ export default {
       "이 메시지는 약 {size} 토큰으로, {model}의 컨텍스트 {room} 토큰에는 한 번에 너무 많습니다. 크리처는 앞부분과 끝부분, 그리고 전체가 담긴 파일의 위치를 받아 나누어 읽을 수 있습니다.",
     "chat.fileNote.callsAsText":
       "{model}은(는) 지금 실행되는 곳에서 도구 호출을 지원하지 않아, KT가 호출을 텍스트로 쓰게 합니다. 도구 호출을 지원하는 모델만큼 잘 작동하지는 않습니다.",
+    "chat.fileNote.notInBranchWere":
+      "이 분기에 없음: {names}. 그때는 팀에 있었지만 원래 세션에 설정이 남아 있지 않습니다.",
+    "chat.fileNote.notInBranchMaybe":
+      "이 분기에 없음: {names}. 팀을 떠났지만 언제 떠났는지 원래 세션에 남아 있지 않습니다.",
+    "chat.fileNote.notInBranchMachines":
+      "이 분기에는 팀이 {machines}에 두었던 부분이 없습니다. 그 파일은 이제 없습니다.",
     "chat.fileNote.folderGone":
       "작업 폴더 {folder}이(가) 없습니다. 폴더가 다시 생기거나 다른 폴더를 고를 때까지 이 크리처의 파일 작업과 명령은 실패합니다.",
     "chat.fileNote.mcpMissing": "이 크리처는 MCP 서버 ‘{server}’ 없이 작동합니다.",
@@ -739,6 +838,8 @@ export default {
       "이 크리처는 {key} 없이 작동합니다. 실행 중인 컴퓨터에 그 값이 없습니다. ‘{options}’의 옵션에서 다시 입력하세요.",
     "chat.fileNote.pluginFailed":
       "플러그인 ‘{plugin}’이(가) {hook}에서 실패해 그곳에서 아무 일도 하지 않았습니다.",
+    "chat.fileNote.guardFailed":
+      "플러그인 ‘{plugin}’이(가) 실패해 다시 작동하거나 꺼질 때까지 호출이 거부됩니다.",
     "chat.fileNote.callUnchecked":
       "플러그인 ‘{plugin}’이(가) 실패해 이번 {tool} 호출은 그 검사 없이 진행되었습니다.",
     "chat.fileNote.heldUp":
@@ -754,6 +855,7 @@ export default {
     "chat.fileNote.file": "그대로 둔 파일:",
     "chat.row.cleared": "컨텍스트 지워짐",
     "chat.row.stoppedByYou": "직접 중지했습니다",
+    "chat.row.stoppedBy": "{name}님이 중지했습니다",
     "chat.row.messagesCleared": "메시지 {count}개",
     "chat.row.thinking": "생각",
     "chat.row.generatedImage": "생성된 이미지",
@@ -768,6 +870,20 @@ export default {
       "도구 호출 한도({count}회)에 도달했습니다 (세션의 설정 → 도구 및 플러그인 → budget)",
     "chat.stopped.budget.seconds":
       "실행 시간 한도({count}초)에 도달했습니다 (세션의 설정 → 도구 및 플러그인 → budget)",
+    "chat.stopped.budget.money":
+      "금액 한도 {count}에 도달했습니다 (세션의 설정 → 도구 및 플러그인 → budget)",
+    "chat.stopped.cost_reached":
+      "금액 한도 ${limit}에 도달했습니다: 하위 에이전트를 포함해 ${used}를 사용했습니다",
+    "chat.stopped.goOn": "${more} 더 쓰고 계속",
+    "chat.row.moreAllowed": "한도를 늘렸습니다. 크리처가 이어서 진행합니다.",
+    "chat.fileNote.notCountedPrice":
+      "KT는 {model}의 가격을 몰라서, 그 비용은 금액 한도에 포함되지 않습니다.",
+    "chat.fileNote.notCountedPriceBy":
+      "하위 에이전트나 압축이 KT가 가격을 모르는 모델을 사용했습니다. 그 비용은 금액 한도에 포함되지 않습니다.",
+    "chat.fileNote.notCountedSubscription":
+      "{model}은(는) 구독으로 지불되므로 금액 한도에 전혀 포함되지 않습니다.",
+    "chat.fileNote.notCountedSubscriptionBy":
+      "하위 에이전트나 압축이 구독으로 지불되는 모델을 사용했습니다. 그 사용량은 금액 한도에 포함되지 않습니다.",
     "chat.stopped.max_turns": "크리처가 종료되었습니다: 턴 한도({count})에 도달했습니다",
     "chat.stopped.max_tokens": "크리처가 종료되었습니다: 토큰 한도({limit})에 도달했습니다",
     "chat.stopped.max_duration":
@@ -777,6 +893,8 @@ export default {
     "chat.stopped.max_iterations": "크리처가 종료되었습니다: 모델 호출 한도를 다 썼습니다",
   },
   de: {
+    "chat.row.folderMoved": "Der Arbeitsordner wurde von {from} zu {to} geändert",
+    "chat.row.folderNow": "Der Arbeitsordner ist jetzt {to}",
     "chat.noModel.title": "Kein Modell ist verbunden",
     "chat.noModel.text":
       "Verbinde eins und schick die Nachricht noch einmal. Das Gespräch bleibt erhalten.",
@@ -891,6 +1009,12 @@ export default {
       "Diese Nachricht hat etwa {size} Tokens, zu viel auf einmal für die {room} Tokens Kontext von {model}. Die Kreatur bekommt ihren Anfang, ihr Ende und den Ort einer Datei mit dem ganzen Text, die sie in Teilen lesen kann.",
     "chat.fileNote.callsAsText":
       "{model} nimmt dort, wo es läuft, keine Werkzeugaufrufe an. KT lässt das Modell sie deshalb als Text schreiben. Das klappt schlechter als mit einem Modell, das sie annimmt.",
+    "chat.fileNote.notInBranchWere":
+      "Nicht in diesem Zweig: {names}. Sie waren damals im Team, aber die erste Sitzung weiß nicht, wie sie eingerichtet waren.",
+    "chat.fileNote.notInBranchMaybe":
+      "Nicht in diesem Zweig: {names}. Sie haben das Team verlassen, und die erste Sitzung weiß nicht, wann.",
+    "chat.fileNote.notInBranchMachines":
+      "Nicht in diesem Zweig: was das Team auf {machines} hatte. Die Dateien davon sind weg.",
     "chat.fileNote.folderGone":
       "Der Arbeitsordner {folder} ist nicht da. Bis er zurück ist oder ein anderer gewählt wird, schlägt fehl, was diese Kreatur mit Dateien oder Befehlen tut.",
     "chat.fileNote.mcpMissing": "Diese Kreatur arbeitet ohne den MCP-Server „{server}“.",
@@ -902,6 +1026,8 @@ export default {
       "Diese Kreatur arbeitet ohne {key}, das auf ihrem Computer nicht vorhanden ist: Gib es in den Optionen von „{options}“ noch einmal ein.",
     "chat.fileNote.pluginFailed":
       "Das Plugin „{plugin}“ ist in {hook} gescheitert und hat dort nichts getan.",
+    "chat.fileNote.guardFailed":
+      "Das Plugin „{plugin}“ ist gescheitert, daher werden Aufrufe abgelehnt, bis es wieder läuft oder ausgeschaltet ist.",
     "chat.fileNote.callUnchecked":
       "Das Plugin „{plugin}“ ist gescheitert, daher lief dieser Aufruf von {tool} ohne seine Prüfung weiter.",
     "chat.fileNote.heldUp":
@@ -919,6 +1045,7 @@ export default {
     "chat.fileNote.file": "Unveränderte Datei:",
     "chat.row.cleared": "Kontext geleert",
     "chat.row.stoppedByYou": "Von dir angehalten",
+    "chat.row.stoppedBy": "Von {name} angehalten",
     "chat.row.messagesCleared": ({ count }) =>
       `${count} ${count === 1 ? "Nachricht" : "Nachrichten"}`,
     "chat.row.thinking": "Denken",
@@ -934,6 +1061,20 @@ export default {
       "Die Grenze von {count} Werkzeugaufrufen ist erreicht (Sitzung → Einstellungen → Werkzeuge & Plugins → budget)",
     "chat.stopped.budget.seconds":
       "Die Grenze von {count} Sekunden ist erreicht (Sitzung → Einstellungen → Werkzeuge & Plugins → budget)",
+    "chat.stopped.budget.money":
+      "Die Geldgrenze von {count} ist erreicht (Sitzung → Einstellungen → Werkzeuge & Plugins → budget)",
+    "chat.stopped.cost_reached":
+      "Die Geldgrenze von ${limit} ist erreicht: ${used} verbraucht, mit Subagenten",
+    "chat.stopped.goOn": "Mit ${more} mehr weiter",
+    "chat.row.moreAllowed": "Du hast mehr erlaubt. Die Kreatur macht weiter.",
+    "chat.fileNote.notCountedPrice":
+      "KT kennt den Preis von {model} nicht. Was es kostet, zählt deshalb nicht für die Geldgrenze.",
+    "chat.fileNote.notCountedPriceBy":
+      "Ein Subagent oder eine Verdichtung hat ein Modell benutzt, dessen Preis KT nicht kennt. Diese Kosten zählen nicht für die Geldgrenze.",
+    "chat.fileNote.notCountedSubscription":
+      "{model} bezahlt dein Abo, deshalb zählt nichts davon für die Geldgrenze.",
+    "chat.fileNote.notCountedSubscriptionBy":
+      "Ein Subagent oder eine Verdichtung hat ein Modell benutzt, das dein Abo bezahlt. Nichts davon zählt für die Geldgrenze.",
     "chat.stopped.max_turns": "Die Kreatur ist beendet: Rundengrenze ({count}) erreicht",
     "chat.stopped.max_tokens": "Die Kreatur ist beendet: Grenze von {limit} Tokens erreicht",
     "chat.stopped.max_duration":

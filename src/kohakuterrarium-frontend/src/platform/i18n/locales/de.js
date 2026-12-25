@@ -71,6 +71,7 @@ export default {
   "common.terrarium": "Terrarium",
   "common.theme": "Design",
   "common.view": "Ansehen",
+  "common.showTyped": "Eingabe zeigen",
   "common.more": "Mehr",
 
   "sessions.loading": "Sitzungen werden geladen…",
@@ -814,7 +815,7 @@ export default {
   "studio.module.hooks.group.other": "Sonstige",
 
   // ─── Cluster (lab-host Multi-Node-Oberfläche) ────────────────────
-  "cluster.pill.sites": ({ n }) => `LAB · ${n} ${n === 1 ? "Maschine" : "Maschinen"}`,
+  "cluster.pill.sites": ({ n }) => `${n} ${n === 1 ? "Maschine" : "Maschinen"}`,
   "cluster.pill.tooltip": ({ n }) =>
     `${n} ${n === 1 ? "Maschine" : "Maschinen"} verbunden – für Details klicken`,
   "cluster.popover.title": "Verbundene Maschinen",
@@ -1123,6 +1124,9 @@ export default {
   "software.mode.manual": "Nicht von selbst suchen",
   "software.mode.notify-on-launch": "Beim Start melden",
   "software.mode.auto-on-launch": "Beim Start installieren",
+  "software.keep.title": "Ältere Versionen behalten",
+  "software.keep.hint":
+    "Damit du nach einem Update zurückkannst. Wie viel Platz sie brauchen, steht unter „Dateien“.",
   "software.channel.title": "Welche Versionen",
   "software.channel.stable": "Stabil",
   "software.channel.beta": "Beta",
@@ -1697,7 +1701,7 @@ export default {
   "lab.history.project": "Projekt",
   "lab.history.allProjects": "Alle Projekte",
   "lab.history.noProject": "Kein Projekt",
-  "lab.history.groupByProject": "Nach Projekt gruppieren",
+  "lab.history.groupByProject": "Nach Projekt",
   "lab.history.projectEmpty": "Keine gespeicherten Sitzungen in diesem Projekt.",
   "lab.history.openAll": "Ganzer Verlauf",
   "lab.restore.restoring": ({ n }) =>

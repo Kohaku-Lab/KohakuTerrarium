@@ -7,13 +7,14 @@ columns without a separate document model.
 """
 
 import os
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.session import run_state
-from kohakuterrarium.session.given import given_in, is_asked_by_giver
+from kohakuterrarium.session.given import asked_by, given_in
 from kohakuterrarium.session.machines.holder import workers_of
 from kohakuterrarium.session.repair.mark import SOURCE_KEY
 from kohakuterrarium.session.resume.target import merged_into
@@ -110,9 +111,9 @@ def starter_name(meta: dict[str, Any]) -> str:
 
 
 def _given(meta: dict[str, Any], turn: int) -> dict[str, Any]:
-    """Who gave the session; ``asked`` when they said what was said last, in ``turn``."""
+    """Who gave the session; ``asked`` names who else said what was said last, in ``turn``."""
     mark = given_in(meta)
-    return mark and mark | {"asked": is_asked_by_giver(mark, primary_agent(meta), turn)}
+    return mark and mark | {"asked": asked_by(mark, primary_agent(meta), turn)}
 
 
 def _raised_in(meta: dict[str, Any]) -> dict[str, str]:
@@ -121,6 +122,18 @@ def _raised_in(meta: dict[str, Any]) -> dict[str, str]:
     if not isinstance(mark, dict) or mark.get("kind") != STUDIO:
         return {}
     return {"folder": str(mark.get("id") or ""), "part": str(mark.get("call") or "")}
+
+
+def _cut_off_in(meta: dict[str, Any], runs: Mapping[str, dict]) -> list[dict]:
+    """Whose turn a restart cut off; one that asked and stood still has its question."""
+    lifecycle = run_state.read_lifecycle(meta)
+    asks = {one["creature"] for one in open_questions_in(meta) if one.get("wait")}
+    found = {name: run_state.cut_off_in(run, lifecycle) for name, run in runs.items()}
+    return [
+        {"creature": name, **by}
+        for name, by in found.items()
+        if by and (by["noted"] or name not in asks)
+    ]
 
 
 def _older_files_of(meta: dict[str, Any]) -> dict[str, list]:
@@ -224,6 +237,8 @@ class SessionIndexEntry:
     questions: list[dict] = field(default_factory=list)
     # Its Drives that stopped and need the user, each with its ``creature``.
     stopped_drives: list[dict] = field(default_factory=list)
+    # The creatures whose turn a restart cut off, each with it (``run_state.cut_off_in``).
+    cut_off: list[dict] = field(default_factory=list)
     # The machines that have a copy, the one that continues it first; an older row has none.
     workers: list[str] = field(default_factory=list)
     # How the file is damaged (``session.repair.damage``); empty for a readable one.
@@ -247,15 +262,15 @@ class SessionIndexEntry:
         file_mtime: float | None = None,
         file_size: int | None = None,
         exchange: dict | None = None,
-        run: dict | None = None,
+        runs: Mapping[str, dict] | None = None,
         heard: dict[str, list] | None = None,
     ) -> "SessionIndexEntry":
         """Build an entry from loaded metadata and an optional fingerprint.
 
         Missing fingerprint components are read from disk; supplied values let
         callers reuse an earlier stat and keep the indexed snapshot coherent.
-        ``exchange`` is the primary conversation's latest exchange, ``run`` the
-        run record of its creature.
+        ``exchange`` is the primary conversation's latest exchange, ``runs`` the
+        run records of the creatures.
         """
         if file_mtime is None or file_size is None:
             st = path.stat()
@@ -276,6 +291,7 @@ class SessionIndexEntry:
         )
         summary = saved_summary(meta)
         exchange = exchange or {}
+        primary = primary_agent(meta)
         successor = merged_into(meta)
         forked_raw = meta.get("forked_children") or []
         forked_children = [
@@ -320,7 +336,7 @@ class SessionIndexEntry:
             last_user=str(exchange.get("last_user") or ""),
             last_reply=str(exchange.get("last_reply") or ""),
             turn_count=int(exchange.get("turn_count") or 0),
-            last_turn_failed=bool((run or {}).get("failed")),
+            last_turn_failed=bool((runs or {}).get(primary, {}).get("failed")),
             lifecycle=dict(run_state.read_lifecycle(meta)),
             pwd_change_pending=bool(meta.get(PENDING_KEY)),
             pwd_change_error=meta.get(FAILURE_KEY),
@@ -331,6 +347,7 @@ class SessionIndexEntry:
             converted_from=_older_files_of(meta),
             questions=open_questions_in(meta),
             stopped_drives=stopped_drives_in(meta),
+            cut_off=_cut_off_in(meta, runs or {}),
             workers=workers_of(meta),
             kin=Relations.of(path, meta).to_dict(),
             heard=heard or {},
@@ -369,6 +386,12 @@ class SessionIndexEntry:
         said first in it; "" when new."""
         said = (self.title, self.summary, self.preview)
         return next((text for text in said if text.strip()), "")
+
+    @property
+    def below(self) -> str:
+        """The summary, where a list calls the session by the name the user gave it."""
+        given, about = self.title.strip(), self.summary.strip()
+        return about if given and about != given else ""
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> "SessionIndexEntry":
@@ -426,6 +449,7 @@ class SessionIndexEntry:
             "converted_from",
             "questions",
             "stopped_drives",
+            "cut_off",
             "workers",
             "damage",
             "kin",

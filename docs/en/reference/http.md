@@ -145,7 +145,7 @@ or a recipe. `{creature_id}` accepts a creature's id or its name.
 | `POST /api/sessions/active/{session_id}/creatures/{creature_id}/rename` | Rename a creature: `{name}`. |
 | `POST /api/sessions/active/{session_id}/creatures/{creature_id}/look` | Show a creature with another picture: `{look}`, the id of a look of KT or one of `GET /api/looks`. 400 names those there are. |
 | `POST /api/sessions/active/{session_id}/recipes` | Apply a recipe to the running session: `{config_path}`. |
-| `GET /api/sessions/restore-state` | What the server brought back after a restart, and what it could not. A row of `rows` with `failed`, the reason, did not come back; one of another machine has `node_id`, the `names` of its creatures and `again_at` as well. |
+| `GET /api/sessions/restore-state` | What the server brought back after a restart, and what it could not. A row of `rows` with `failed`, the reason (`said`: in the languages of the page), did not come back, `title` names its session; one of another machine has `node_id`, the `names` of its creatures and `again_at` as well. |
 | `POST /api/sessions/restore-state/retry`, `POST /api/sessions/restore-state/dismiss` | Try one of those sessions again, or stop listing it: `{path}`. |
 
 A session is `{"session_id", "name", "creatures", "channels", "created_at",
@@ -165,9 +165,9 @@ stands for `/api/sessions/wiring/{session_id}/creatures/{creature_id}`.
 | `POST {topology}/channels/{channel}/rename` | Rename it: `{name}`, on every machine of the team; one that is away does it when it is back. 409 `name_taken` for a name of another channel or creature. |
 | `POST {topology}/channels/{channel}/send` | Send a message. Body: [`ChannelSend`](#channelsend). Returns `{"message_id", "status": "sent"}`. `held_for` names machines that are away and get it when they are back, `not_delivered_to` those it did not reach. |
 | `POST {topology}/creatures/{creature_id}/wire` | Let a creature listen to a channel or send on it. Body: [`WireChannel`](#wirechannel). |
-| `DELETE {topology}/creatures/{creature_id}/wire` | Take that back, with the same body. |
+| `DELETE {topology}/creatures/{creature_id}/wire` | Take that back, with the same body. The others on the channel go on as before; a creature that nothing else holds in the session goes on in one of its own. |
 | `POST {topology}/connect` | Connect two creatures: `{sender, receiver, channel?}`. Creatures of two sessions make one session of them, which is called like the receiver's; a name that a person gave goes before one KT made. |
-| `POST {topology}/disconnect` | Cut the connection, with the same body. |
+| `POST {topology}/disconnect` | The receiver no longer hears the sender: the same body. The sender stays on a channel that others listen to. |
 | `POST /api/sessions/topology/{a_session_id}/merge/{b_session_id}` | Make one session of two. Query: `channel`, an existing channel to use; with `creature` (one of session b) and `direction` (`send` or `listen`) only that creature is put on the channel of session a, and only that way. Without `creature` a creature of each session is connected. Returns `{"session_id", "merged"}`. |
 | `GET \| POST {wiring}/outputs` | The [output wires](../guides/terrariums.md#output-wiring) of a creature, or a new one: `{to, with_content?, prompt?, prompt_format?, allow_self_trigger?}`. |
 | `DELETE {wiring}/outputs/{edge_id}` | Remove a wire. |
@@ -306,6 +306,7 @@ Query params:
 | `gems` | bool | `true` | `false` leaves out the sessions that Gems live in. |
 | `refresh` | bool | `false` | Reconcile the index against disk before listing (incremental, fingerprint-diffed). Concurrent refreshes are single-flighted: a burst costs at most two scans, and each refresh reflects changes up to its own arrival. |
 | `hidden` | bool | `true` | `false` leaves out the sessions that the user put away and that neither run nor ask anything. |
+| `studio` | bool | `false` | `true` lists the sessions of Studio too, in which it raises creatures. |
 | `pinned_first` | bool | `false` | The pinned sessions first, in the order asked for. |
 | `project` | str | (none) | Only sessions of this project id (see [Projects](#projects)); `none` = sessions without a working folder. |
 
@@ -333,15 +334,17 @@ Side effects: the index is rebuilt on first request or after 30 seconds.
 Each row also has `"project": {"id", "name", "above"}` (the session's project, see
 [Projects](#projects)) or `null`, and `"kept_by": {"kind": "gem", "id"}` for
 the session a [Gems](../guides/gems.md) lives in, else `null`. A session in which Studio raises a
-creature has `"studio": {"creature", "folder", "part", "now"}`: `part` is `trial` or
-`keeper`, and `now` says that Studio goes on with it; other rows have `null`. Under multi-user auth
+creature has `"studio": {"creature", "folder", "part", "now"}`: `part` is `trial`,
+`keeper` or `compared`, and `now` says that Studio goes on with it; other rows have `null`. Under multi-user auth
 the list reads the calling user's session folder only.
 
 The answer to a `search` has `unread`: in how many sessions what was said is not read yet;
 ask again with `read=true` until it is 0. A row found by what was said has `said`:
 `{"text", "agent", "turn"}`, the place of it, else `null`.
 
-With `hidden=false` the answer has `hidden`: how many sessions that left out.
+`hidden` in the answer is how many sessions fit and were left out: those of Studio without
+`studio=true`, and with `hidden=false` those that the user put away. The projects, `stats` and
+`choices` never count the sessions of Studio.
 
 ### `GET`, `PUT /api/sessions/marks`
 
@@ -376,9 +379,17 @@ Copy a session up to one place into a new one.
 - Body: `at_turn` with `agent` (default: the primary creature) and `branch` (the version of
   the turn, when it has several), or `at_event_id`; optional `name` and `mutate`
   (`{"kind", "args"}`).
-- Response: `{"session_id", "fork_point", "path", "name", "on_node"}`; the new session is opened by
-  `name`, on the machine `on_node` (empty for this one).
-- Status codes: `201`, `400` (no such place), `404`, `409` (a job runs across that place).
+- Response: `{"session_id", "fork_point", "path", "name", "on_node", "missing", "machines_missing"}`;
+  the new session is opened by `name`, on the machine `on_node` (empty for this one).
+- A team on several machines is copied as a whole: each part on its machine, up to the same moment.
+  `at_event_id` counts in the session that is asked. The answer is about the copy of that one.
+- The new session has the team as it was at that place: who joined later is not in it, who left
+  later is, and channels, wiring, names and creators are those of then.
+- `missing` names creatures that were in the team then, or may have been, and are not in the new
+  session because the first one, from an older KT, does not know enough of them.
+  `machines_missing` names machines whose files of the team are gone. The new session says so too.
+- Status codes: `201`, `400` (no such place), `404`, `409` (a job runs across that place, or what
+  another machine wrote last has not arrived here yet).
 
 ### `GET /api/sessions/open`
 
@@ -397,7 +408,11 @@ from the user, and `asks`, the question of each: `creature`, `id`, `tool` and
 `subagent` (empty when it is not a tool approval), and `text`, the first line of
 the call or of the question, at most 200 characters; `args` (`{name, value}` each) names
 the file, creature or channel of a call where there is one. It is the oldest open
-question of that creature; `count` is how many it has.
+question of that creature; `count` is how many it has. A question of a creature whose machine is
+away has that machine in `away_at`; its answer waits here until the machine is back.
+A row that Studio keeps (`kept_by.kind` is `studio`) has `called`, the name to show for who
+speaks there: `{"keeper": "tea-friend"}`. One of a comparison has `generation` as well, the
+generation of the creature that speaks: `{"id", "at", "by", "why", "now"}`.
 
 With `?since=<mark>` the answer is `{"mark", "whole", "rows", "gone"}`: the rows that
 changed since the answer with that `mark`, and the `id` of each that is gone. For an empty
@@ -477,9 +492,9 @@ the old file) or `damaged` (the newer file is).
 
 ### `GET /api/app/old-copies`
 
-What KT itself no longer uses on this computer: `{"items", "bytes"}`. An item has `id`,
-`kind`, `version`, `path` and `bytes`. `kind` is `release` (a KT from before apt or dnf
-installed it) or `libraries` (of packages, for another Python; `version` is that Python's).
+What KT itself can do without on this computer: `{"items", "bytes"}`. An item has `id`,
+`kind`, `version`, `path` and `bytes`. `kind` is `kept` (a KT that stays after an update to go
+back to), `release` (a KT from before apt or dnf installed it) or `libraries` (of packages, for another Python; `version` is that Python's).
 For the administrator.
 
 ### `POST /api/app/old-copies/delete`
@@ -813,6 +828,7 @@ Requests about creatures wait while their process starts, and get `503` while it
 `state` is `starting`, `ready`, `busy`, `restarting` or `stopped`, with `since` (seconds),
 `crashes`, `exit_code`, `left_out`, the sessions that were not opened again, and
 `next_try`, when KT starts a stopped one again (seconds since 1970, else `null`).
+In both cases `disk_full` tells whether the disk of KT is full, so that it only reads.
 `WS /ws/changes` tells about it as the kind `node`.
 
 ### `POST /api/node/start`, `POST /api/node/restart`
@@ -825,6 +841,14 @@ like `GET /api/node`, and `409` when the creatures run in the server.
 Have a creature go on with the turn that was cut off (its turn status has
 `"cut_off": true`). Response: `{"going": bool}`, `false` when there is none.
 
+`{"more": true}` goes on beyond the limit that ended the turn, such as the `cost_budget` of the plugin `budget`; without such a limit it answers as when there is nothing to go on with.
+
+### `POST /api/sessions/{session_id}/go-on`
+
+Have every creature of the session go on that one restart of KT cut off. Body `{"id"}`: that of
+an entry of `cut_off` (`{id, creatures, at}`) in `GET /api/sessions/open`. Response:
+`{"going": [names]}`, empty when nothing of it waits any more.
+
 ### `POST /api/sessions/{session_id}/creatures/{creature_id}/outage`
 
 End the wait of a creature whose model's service does not answer. Body `{"stop": bool}`:
@@ -834,6 +858,12 @@ End the wait of a creature whose model's service does not answer. Body `{"stop":
 how many there are (0: no end) and the sub-agent that waits, or an empty text. `waits_since`
 (or null) and `waited_s` say how much of the turn was no work. The chat socket sends the
 same as a `service_outage` frame, with `null` when the wait is over.
+
+A request that a service has had for 20 seconds without beginning to answer is no such wait. The
+chat socket tells it as a `service_silence` frame, `"silence": [{"service", "waits_since", "how",
+"job"}]`, whenever that list changes, empty once all have an answer; `session_info` carries it too.
+`how` is `silent`, `works` (the service sends signs of life) or `thinks`; `job` is the job id of
+the sub-agent that asks, or an empty text for the creature itself.
 
 ## Gems
 
@@ -1588,7 +1618,7 @@ gap a list with the same stamp as before does not have to be read again.
   saved sessions, other than when one was used last), `pearls` (those of all saved
   sessions), `node`, `nodes`, `remote_access`,
   `joining`, `gems`, `symbionts`, `gem:<id>` and `symbiont:<id>` (what the page of that one
-  shows). Unknown kinds are left out of the answer.
+  shows), `held` (messages and answers that wait here for a machine that is away). Unknown kinds are left out of the answer.
 - Outbound: `{type: "watching", kinds, stamps}` once the kinds are watched, and
   again when a list that was slow to read joins them,
   `{type: "changed", kinds, stamps}` (`stamps`: `{kind: text}`), `{type: "alive"}` after 20 seconds without another

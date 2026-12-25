@@ -8,6 +8,7 @@
  * depend on studio's surface.
  */
 
+import { openAgain } from "@/features/studio/api/lostFolder"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { SLOW_READ_TIMEOUT_MS } from "@/platform/api/apiDeadlines"
 import { createClient } from "@/platform/api/client"
@@ -50,98 +51,114 @@ function unwrapError(err) {
   return err
 }
 
-async function run(promise) {
+async function ask(send) {
   try {
-    const { data } = await promise
+    const { data } = await send()
     return data
   } catch (err) {
     throw unwrapError(err)
   }
 }
 
+/** Ask the server, once more when it had lost the folder that is open here. */
+async function run(send) {
+  try {
+    return await ask(send)
+  } catch (err) {
+    if (err.code !== "no_workspace" || !(await openAgain())) throw err
+    return ask(send)
+  }
+}
+
 export const metaAPI = {
-  health: () => run(http.get("/meta/health")),
-  version: () => run(http.get("/meta/version")),
+  health: () => run(() => http.get("/meta/health")),
+  version: () => run(() => http.get("/meta/version")),
 }
 
 export const workspaceAPI = {
-  get: () => run(http.get("/workspace")),
+  get: () => ask(() => http.get("/workspace")),
   /** `path` is a folder or an `@pkg` ref; "@" opens (and creates) the local project.
    *  With `unlessOpen` the server keeps the folder it has open, and answers with that one. */
   open: (path, { unlessOpen = false } = {}) =>
-    run(http.post("/workspace/open", unlessOpen ? { path, unless_open: true } : { path })),
-  close: () => run(http.post("/workspace/close")),
+    ask(() => http.post("/workspace/open", unlessOpen ? { path, unless_open: true } : { path })),
+  close: () => ask(() => http.post("/workspace/close")),
   /** Make the package `name` in `folder` of `parts` (paths in the workspace) and link it:
    *  `{name, root, needs}`. */
   makePackage: (body) =>
-    run(http.post("/workspace/package", body, { timeout: SLOW_READ_TIMEOUT_MS })),
-  project: () => run(http.get("/workspace/project")),
+    run(() => http.post("/workspace/package", body, { timeout: SLOW_READ_TIMEOUT_MS })),
+  project: () => run(() => http.get("/workspace/project")),
 }
 
 export const starterAPI = {
-  list: (kind) => run(http.get("/starters", { params: kind ? { kind } : {} })),
+  list: (kind) => run(() => http.get("/starters", { params: kind ? { kind } : {} })),
   /** What creating `{kind, id, name, ...}` would write: `{files, ref?, entry?}`. */
-  preview: (body) => run(http.post("/starters/preview", body)),
+  preview: (body) => run(() => http.post("/starters/preview", body)),
 }
 
 export const manifestAPI = {
   /** Append a workspace-authored module into kohaku.yaml. Idempotent;
    *  returns {added: false} when the entry already exists. */
-  sync: (kind, name) => run(http.post("/workspace/manifest/sync", { kind, name })),
+  sync: (kind, name) => run(() => http.post("/workspace/manifest/sync", { kind, name })),
 }
 
 export const creatureAPI = {
-  list: () => run(http.get("/creatures")),
-  load: (name) => run(http.get(`/creatures/${encodeURIComponent(name)}`)),
-  scaffold: (body) => run(http.post("/creatures", body)),
-  save: (name, body) => run(http.put(`/creatures/${encodeURIComponent(name)}`, body)),
+  list: () => run(() => http.get("/creatures")),
+  load: (name) => run(() => http.get(`/creatures/${encodeURIComponent(name)}`)),
+  scaffold: (body) => run(() => http.post("/creatures", body)),
+  save: (name, body) => run(() => http.put(`/creatures/${encodeURIComponent(name)}`, body)),
   /** Copy it into the caller's own project: the copy, and the `root` it is in. */
-  copy: (name) => run(http.post(`/creatures/${encodeURIComponent(name)}/copy`)),
-  del: (name) => run(http.delete(`/creatures/${encodeURIComponent(name)}?confirm=true`)),
-  readPrompt: (name, rel) => run(http.get(`/creatures/${encodeURIComponent(name)}/prompts/${rel}`)),
+  copy: (name) => run(() => http.post(`/creatures/${encodeURIComponent(name)}/copy`)),
+  del: (name) => run(() => http.delete(`/creatures/${encodeURIComponent(name)}?confirm=true`)),
+  readPrompt: (name, rel) =>
+    run(() => http.get(`/creatures/${encodeURIComponent(name)}/prompts/${rel}`)),
   writePrompt: (name, rel, content) =>
-    run(http.put(`/creatures/${encodeURIComponent(name)}/prompts/${rel}`, { content })),
+    run(() => http.put(`/creatures/${encodeURIComponent(name)}/prompts/${rel}`, { content })),
 }
 
 const raised = (name, step = "") => `/raise/creatures/${encodeURIComponent(name)}${step}`
 
 /** The two conversations of a creature that is raised (`trial`, `keeper`), and what a session leaves. */
 export const raiseAPI = {
-  /** Make an empty creature for the keeper to fill: `{name}`. */
-  begin: () => run(http.post("/raise/creatures")),
+  /** Make an empty creature for the keeper to fill, known by its `wish` until it has a name: `{name}`. */
+  begin: (wish = "") => run(() => http.post("/raise/creatures", { wish })),
   /** Which creatures wait for the user or are at work: `{name: "asks" | "busy"}`. */
-  marks: () => run(http.get("/raise/creatures")),
+  marks: () => run(() => http.get("/raise/creatures")),
   /** `{files, needs, trial, keeper, earlier, compared}`, or `{moved_to}` after it got another name. */
-  look: (name) => run(http.get(raised(name))),
+  look: (name) => run(() => http.get(raised(name))),
   open: (name, kind) =>
-    run(http.post(raised(name, "/open"), { kind }, { timeout: SLOW_READ_TIMEOUT_MS })),
+    run(() => http.post(raised(name, "/open"), { kind }, { timeout: SLOW_READ_TIMEOUT_MS })),
   /** Have the trial work in another folder; its conversation goes on. */
-  workIn: (name, folder) => run(http.post(raised(name, "/works-in"), { folder })),
+  workIn: (name, folder) => run(() => http.post(raised(name, "/works-in"), { folder })),
   /** Keep what it needs from the user, `{[variable]: value}`; "" forgets one. */
-  give: (name, values) => run(http.post(raised(name, "/values"), { values })),
-  startOver: (name, kind) => run(http.post(raised(name, "/start-over"), { kind })),
+  give: (name, values) => run(() => http.post(raised(name, "/values"), { values })),
+  /** Send the trial what the timer or schedule `trigger` sends when it is due. */
+  wake: (name, trigger) =>
+    run(() => http.post(raised(name, "/wake"), { trigger }, { timeout: SLOW_READ_TIMEOUT_MS })),
+  startOver: (name, kind) => run(() => http.post(raised(name, "/start-over"), { kind })),
   rename: (name, to, description = "") =>
-    run(http.post(raised(name, "/name"), { name: to, description })),
+    run(() => http.post(raised(name, "/name"), { name: to, description })),
   /** The creature as the keeper found it: `{id, config, prompts, files: {path: {before, now}}}`. */
-  before: (name) => run(http.get(raised(name, "/before"))),
-  restore: (name, files) => run(http.post(raised(name, "/restore"), { files })),
+  before: (name) => run(() => http.get(raised(name, "/before"))),
+  restore: (name, files) => run(() => http.post(raised(name, "/restore"), { files })),
   /** `{generations: [{id, at, by, why, now}], said}`: the newest first, and what it was tried with, the newest last. */
-  generations: (name) => run(http.get(raised(name, "/generations"))),
+  generations: (name) => run(() => http.get(raised(name, "/generations"))),
   /** Make it what it was in `generation`; a comparison ends. */
   goBack: (name, generation) =>
-    run(http.post(raised(name, `/generations/${encodeURIComponent(generation)}`))),
+    run(() => http.post(raised(name, `/generations/${encodeURIComponent(generation)}`))),
   /** Load two generations beside each other; "" is the present one. */
   compare: (name, left, right) =>
-    run(http.post(raised(name, "/compare"), { left, right }, { timeout: SLOW_READ_TIMEOUT_MS })),
-  sayToBoth: (name, messages) => run(http.post(raised(name, "/compare/say"), { messages })),
-  endComparison: (name) => run(http.delete(raised(name, "/compare"))),
+    run(() =>
+      http.post(raised(name, "/compare"), { left, right }, { timeout: SLOW_READ_TIMEOUT_MS }),
+    ),
+  sayToBoth: (name, messages) => run(() => http.post(raised(name, "/compare/say"), { messages })),
+  endComparison: (name) => run(() => http.delete(raised(name, "/compare"))),
   /** What the team of a session would be saved as: `{name, there, creatures, root}`. */
-  teamOf: (session) => run(http.get(`/raise/sessions/${encodeURIComponent(session)}`)),
+  teamOf: (session) => run(() => http.get(`/raise/sessions/${encodeURIComponent(session)}`)),
   saveTeam: (session, name, replace = false) =>
-    run(http.post(`/raise/sessions/${encodeURIComponent(session)}/team`, { name, replace })),
+    run(() => http.post(`/raise/sessions/${encodeURIComponent(session)}/team`, { name, replace })),
   /** Make a creature of one in a session: `{name, root, conversation}`. */
   creatureFrom: (session, creature) =>
-    run(
+    run(() =>
       http.post(`/raise/sessions/${encodeURIComponent(session)}/creature`, {
         creature_id: creature,
       }),
@@ -149,66 +166,69 @@ export const raiseAPI = {
 }
 
 export const moduleAPI = {
-  list: (kind) => run(http.get(`/modules/${kind}`)),
-  load: (kind, name) => run(http.get(`/modules/${kind}/${encodeURIComponent(name)}`)),
-  scaffold: (kind, body) => run(http.post(`/modules/${kind}`, body)),
-  save: (kind, name, body) => run(http.put(`/modules/${kind}/${encodeURIComponent(name)}`, body)),
+  list: (kind) => run(() => http.get(`/modules/${kind}`)),
+  load: (kind, name) => run(() => http.get(`/modules/${kind}/${encodeURIComponent(name)}`)),
+  scaffold: (kind, body) => run(() => http.post(`/modules/${kind}`, body)),
+  save: (kind, name, body) =>
+    run(() => http.put(`/modules/${kind}/${encodeURIComponent(name)}`, body)),
   /** The unsaved `body` as source and as form, as a save would leave it; writes nothing. */
   view: (kind, name, body) =>
-    run(http.post(`/modules/${kind}/${encodeURIComponent(name)}/view`, body)),
-  loadDoc: (kind, name) => run(http.get(`/modules/${kind}/${encodeURIComponent(name)}/doc`)),
+    run(() => http.post(`/modules/${kind}/${encodeURIComponent(name)}/view`, body)),
+  loadDoc: (kind, name) => run(() => http.get(`/modules/${kind}/${encodeURIComponent(name)}/doc`)),
   saveDoc: (kind, name, content) =>
-    run(http.put(`/modules/${kind}/${encodeURIComponent(name)}/doc`, { content })),
+    run(() => http.put(`/modules/${kind}/${encodeURIComponent(name)}/doc`, { content })),
   /** Copy it into the caller's own project: the copy, and the `root` it is in. */
-  copy: (kind, name) => run(http.post(`/modules/${kind}/${encodeURIComponent(name)}/copy`)),
+  copy: (kind, name) => run(() => http.post(`/modules/${kind}/${encodeURIComponent(name)}/copy`)),
   del: (kind, name) =>
-    run(http.delete(`/modules/${kind}/${encodeURIComponent(name)}?confirm=true`)),
+    run(() => http.delete(`/modules/${kind}/${encodeURIComponent(name)}?confirm=true`)),
   /** `{ref, name, entry, users}`: how a creature loads it and which creatures do. */
-  wiring: (kind, name) => run(http.get(`/modules/${kind}/${encodeURIComponent(name)}/wiring`)),
+  wiring: (kind, name) =>
+    run(() => http.get(`/modules/${kind}/${encodeURIComponent(name)}/wiring`)),
   /** Compile and load the saved module as a creature would: `{ok, errors, loaded}`. */
   check: (kind, name) =>
-    run(
+    run(() =>
       http.post(`/modules/${kind}/${encodeURIComponent(name)}/check`, undefined, {
         timeout: SLOW_READ_TIMEOUT_MS,
       }),
     ),
   /** Call the saved tool once with `{args, pwd}`: `{ok, output, error, line, seconds}`. */
   tryTool: (name, body) =>
-    run(http.post(`/modules/tools/${encodeURIComponent(name)}/try`, body, { timeout: 0 })),
+    run(() => http.post(`/modules/tools/${encodeURIComponent(name)}/try`, body, { timeout: 0 })),
   plug: (kind, name, creatures) =>
-    run(http.post(`/modules/${kind}/${encodeURIComponent(name)}/plug`, { creatures })),
+    run(() => http.post(`/modules/${kind}/${encodeURIComponent(name)}/plug`, { creatures })),
   unplug: (kind, name, creatures) =>
-    run(http.post(`/modules/${kind}/${encodeURIComponent(name)}/unplug`, { creatures })),
+    run(() => http.post(`/modules/${kind}/${encodeURIComponent(name)}/unplug`, { creatures })),
 }
 
 export const catalogAPI = {
-  tools: () => run(http.get("/catalog/tools")),
-  toolDoc: (name) => run(http.get(`/catalog/tools/${encodeURIComponent(name)}/doc`)),
-  subagents: () => run(http.get("/catalog/subagents")),
-  subagentDoc: (name) => run(http.get(`/catalog/subagents/${encodeURIComponent(name)}/doc`)),
-  triggers: () => run(http.get("/catalog/triggers")),
-  plugins: () => run(http.get("/catalog/plugins")),
-  inputs: () => run(http.get("/catalog/inputs")),
-  outputs: () => run(http.get("/catalog/outputs")),
-  models: () => run(http.get("/catalog/models")),
-  pluginHooks: () => run(http.get("/catalog/plugin_hooks")),
-  embeddingPresets: () => run(http.get("/catalog/embedding_presets")),
+  tools: () => run(() => http.get("/catalog/tools")),
+  toolDoc: (name) => run(() => http.get(`/catalog/tools/${encodeURIComponent(name)}/doc`)),
+  subagents: () => run(() => http.get("/catalog/subagents")),
+  subagentDoc: (name) => run(() => http.get(`/catalog/subagents/${encodeURIComponent(name)}/doc`)),
+  triggers: () => run(() => http.get("/catalog/triggers")),
+  plugins: () => run(() => http.get("/catalog/plugins")),
+  inputs: () => run(() => http.get("/catalog/inputs")),
+  outputs: () => run(() => http.get("/catalog/outputs")),
+  models: () => run(() => http.get("/catalog/models")),
+  pluginHooks: () => run(() => http.get("/catalog/plugin_hooks")),
+  embeddingPresets: () => run(() => http.get("/catalog/embedding_presets")),
 }
 
 export const packagesAPI = {
-  list: () => run(http.get("/packages")),
-  creatures: (name) => run(http.get(`/packages/${encodeURIComponent(name)}/creatures`)),
-  modules: (name, kind) => run(http.get(`/packages/${encodeURIComponent(name)}/modules/${kind}`)),
+  list: () => run(() => http.get("/packages")),
+  creatures: (name) => run(() => http.get(`/packages/${encodeURIComponent(name)}/creatures`)),
+  modules: (name, kind) =>
+    run(() => http.get(`/packages/${encodeURIComponent(name)}/modules/${kind}`)),
 }
 
 export const templateAPI = {
-  list: () => run(http.get("/templates")),
-  render: (id, context) => run(http.post("/templates/render", { id, context })),
+  list: () => run(() => http.get("/templates")),
+  render: (id, context) => run(() => http.post("/templates/render", { id, context })),
 }
 
 export const validateAPI = {
-  creature: (config) => run(http.post("/validate/creature", { config })),
-  module: (kind, source) => run(http.post("/validate/module", { kind, source })),
+  creature: (config) => run(() => http.post("/validate/creature", { config })),
+  module: (kind, source) => run(() => http.post("/validate/module", { kind, source })),
 }
 
 export const schemaAPI = {
@@ -217,7 +237,7 @@ export const schemaAPI = {
    * @param {{kind, name, type, module?, class_name?}} entry
    * @returns {Promise<{params: object[], warnings: object[]}>}
    */
-  moduleSchema: (entry) => run(http.post("/module_schema", entry)),
+  moduleSchema: (entry) => run(() => http.post("/module_schema", entry)),
 }
 
 export default {

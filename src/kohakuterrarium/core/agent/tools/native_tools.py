@@ -10,7 +10,7 @@ scratchpad values are migrated when applied.
 import json
 from typing import TYPE_CHECKING, Any
 
-from kohakuterrarium.core.agent.history.settings import keep_setting
+from kohakuterrarium.core.agent.left_out import keep_options
 from kohakuterrarium.core.agent.missing_keys import saved_options
 from kohakuterrarium.core.tools.native_validation import validate_native_tool_options
 from kohakuterrarium.utils.logging import get_logger
@@ -166,7 +166,7 @@ class NativeToolOptions:
                     return {}
                 raw = raw if isinstance(raw, dict) else {}
             if isinstance(raw, dict):
-                return saved_options(self._agent, raw)
+                return saved_options(self._agent, NATIVE_TOOL_OPTIONS_STATE_SUFFIX, raw)
         session = getattr(self._agent, "session", None)
         extra = getattr(session, "extra", None) if session is not None else None
         raw = (
@@ -192,7 +192,9 @@ class NativeToolOptions:
                 raw=str(raw)[:120],
             )
             return {}
-        return data if isinstance(data, dict) else {}
+        if not isinstance(data, dict):
+            return {}
+        return saved_options(self._agent, NATIVE_TOOL_OPTIONS_STATE_SUFFIX, data)
 
     def _persist(self) -> None:
         """Write the override map to private session state.
@@ -206,7 +208,7 @@ class NativeToolOptions:
         key = self._state_key()
         wrote_canonical = False
         if store is not None:
-            keep_setting(store, key, dict(self._values))
+            keep_options(self._agent, store, key, dict(self._values))
             wrote_canonical = True
         session = getattr(self._agent, "session", None)
         extra = getattr(session, "extra", None) if session is not None else None

@@ -8,7 +8,9 @@ tells the others what happened to their turn, jobs and messages: at once when
 asked (boot restore), else with whatever their model reads next.
 """
 
+import time
 from collections.abc import Callable
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -22,10 +24,12 @@ from kohakuterrarium.core.tools.output import render_content_text
 from kohakuterrarium.llm.message import normalize_content_parts
 from kohakuterrarium.modules.output.questions.model import named
 from kohakuterrarium.session.history.inbound import JOBS_LOST
+from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.node.attach.input_ops import put_back
 from kohakuterrarium.terrarium.creature.host import CutOff
 from kohakuterrarium.terrarium.creature.naming import record_key
+from kohakuterrarium.terrarium.spawn.cut_off import tell_creator
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -107,7 +111,7 @@ def _class_of(record: dict | None, was_shut: bool, opened: bool) -> str:
     return LEFT_TO_USER if left else found
 
 
-def read_last_run(path: str | Path) -> dict[str, dict[str, Any]]:
+def read_last_run(path: str | Path) -> dict[str, Any]:
     """What :func:`apply_run_classes` needs of a session file (requires blocking).
 
     Empty when it cannot be read: every creature then resumes as it is.
@@ -119,7 +123,7 @@ def read_last_run(path: str | Path) -> dict[str, dict[str, Any]]:
         return {"classes": {}}
 
 
-def read_whole_run(path: str | Path) -> dict[str, dict[str, Any]]:
+def read_whole_run(path: str | Path) -> dict[str, Any]:
     """:func:`read_last_run` that raises when the file cannot be read."""
     return {
         "classes": read_run_classes(path),
@@ -127,7 +131,15 @@ def read_whole_run(path: str | Path) -> dict[str, dict[str, Any]]:
         "inputs": read_waiting_inputs(path),
         "mail": read_unread_mail(path),
         "words": read_last_words(path),
+        "restart": read_restart(path),
     }
+
+
+def read_restart(path: str | Path) -> str:
+    """The boot that ended while it ran the session of a file, "" when it was stopped
+    before (requires blocking)."""
+    meta = read_session_meta(path, keys=(run_state.LIFECYCLE_KEY,))
+    return run_state.restart_of(run_state.read_lifecycle(meta))
 
 
 def read_killed_jobs(path: str | Path) -> dict[str, list[dict]]:
@@ -301,6 +313,18 @@ def _mark_told(store: Any, agent: str, jobs: list[dict], mail: list[dict]) -> No
     unread_mail.settle(store, agent, {one["id"] for one in mail})
 
 
+def _cut_by(record: dict | None, verdict: str, restart: str) -> dict[str, Any] | None:
+    """The restart, {id, at}, for whose cut-off turn the user is to be asked, if any.
+
+    One that was left to the user before counts only when it did then.
+    """
+    if not restart:
+        return None
+    if verdict == LEFT_TO_USER:
+        return (record or {}).get("cut_by")
+    return {"id": restart, "at": (record or {}).get("last_beat") or time.time()}
+
+
 async def apply_run_classes(
     engine: Any,
     session_id: str,
@@ -311,6 +335,7 @@ async def apply_run_classes(
     inputs: dict[str, list[dict]] | None = None,
     mail: dict[str, list[dict]] | None = None,
     words: dict[str, dict[str, Any]] | None = None,
+    restart: str = "",
     send_inputs: bool = True,
 ) -> dict[str, Any]:
     """Stop the stopped creatures of ``session_id``; with ``nudge``, wake the rest that need it.
@@ -324,7 +349,9 @@ async def apply_run_classes(
     that one goes to its receivers. ``inputs`` are given to their
     creatures either way; without ``send_inputs``, or in a stopped creature, they wait for
     the user to send them. A creature whose last turn failed, or that asked and stood
-    still, is still told so.
+    still, is still told so. The creator of one whose first task stands still is told
+    with whatever it reads next. ``restart`` is the boot that ended while it ran the
+    session: what it cut off and nobody goes on with waits for the user, by its name.
     """
     stopped: list[str] = []
     interrupted: list[str] = []
@@ -384,9 +411,16 @@ async def apply_run_classes(
                     creature.go_on(unless=partial(drives.delivers_to, creature))
                 else:
                     creature.go_on()
-            elif verdict == INTERRUPTED and store is not None:
-                await store.run(run_state.leave_to_user, store, key)
+            else:
+                by = _cut_by(record, verdict, restart)
+                creature.stand_cut_off(replace(creature.cut_off, restart=by))
+                if store is not None:
+                    await store.run(run_state.leave_to_user, store, key, by)
         await put_back(creature, waiting, send=send_inputs)
+    for creature_id in list(graph.creature_ids if graph else ()):
+        creature = engine._creatures.get(creature_id)
+        if creature is not None and creature.cut_off is not None:
+            await tell_creator(engine, creature)
     if store is not None:
         await store.run(run_state.settle_owed, store)
     return {"stopped": stopped, "interrupted": interrupted, "killed": killed}

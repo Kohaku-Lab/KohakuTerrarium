@@ -63,6 +63,9 @@ class ComputerPlugin(BasePlugin):
 
     name = "computer"
     description = "Computer use: a creature works at a screen the user chose."
+    listed = "screens"
+    group_order = 1
+    settings_at = "computer/computer-places"
 
     @classmethod
     def option_schema(cls) -> dict[str, dict[str, Any]]:
@@ -105,6 +108,9 @@ class ComputerPlugin(BasePlugin):
     def places(self) -> tuple[str, ...]:
         if self._context is None or not host_resources_allowed(self._context):
             return ()
+        return self._chosen()
+
+    def _chosen(self) -> tuple[str, ...]:
         chosen = self.options.get("places") or load_settings().places
         known = self.known() if chosen else {}
         return tuple(place for place in chosen if place in known)
@@ -158,9 +164,9 @@ class ComputerPlugin(BasePlugin):
 
     def standing(self) -> str:
         """``open`` with a place to work at, ``closed`` when the user chose none."""
-        if self._context is None or not host_resources_allowed(self._context):
+        if self._context is not None and not host_resources_allowed(self._context):
             return ""
-        return "open" if self.places() else "closed"
+        return "open" if self._chosen() else "closed"
 
     def contribute_tools(self) -> list[BaseTool]:
         return self._tools

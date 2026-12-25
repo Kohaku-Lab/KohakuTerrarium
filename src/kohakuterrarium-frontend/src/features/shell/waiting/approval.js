@@ -5,6 +5,8 @@
  */
 
 import { baseName } from "@/design/folders/paths"
+import { generationText } from "@/features/shell/waiting/generationText"
+import { creaturesOf, shownWho } from "@/features/shell/waiting/shownWho"
 
 export const LONG_LINES = 8
 const LONG_CHARS = 600
@@ -175,6 +177,12 @@ export function askOf(item) {
   return { tool, args: item.message.payload?.args, subagent, text: promptSummary(item.message) }
 }
 
+/** Who asks `item`, with the generation of the creature that does in a comparison. */
+export const speakerOf = (item, t) =>
+  [shownWho(item), item.generation && generationText(item.generation, t)]
+    .filter(Boolean)
+    .join(" · ")
+
 /**
  * One line for a place that already shows `name`: what is asked, after who
  * asks unless that is `name` too, or just that someone waits.
@@ -182,14 +190,20 @@ export function askOf(item) {
 export function waitLine(item, name, t) {
   const ask = askOf(item) || {}
   const { tool = "", text = "" } = ask
+  if (item.cutOff) {
+    const line = t("node.cutOff.line")
+    const isNamed = shownWho(item) === name || creaturesOf(item).includes(name)
+    return isNamed ? line : `${shownWho(item)} · ${line}`
+  }
+  const who = item.who === name ? name : speakerOf(item, t)
   if (item.drive) {
     const line = t("drive.stop.line", { status: t("drive.status.stopped"), why: text })
-    return item.who === name ? line : `${item.who} · ${line}`
+    return who === name ? line : `${who} · ${line}`
   }
   const what =
     wholeDeedOf(ask, t) || [tool && text ? `${tool}:` : tool, text].filter(Boolean).join(" ")
-  if (what) return item.who === name ? what : `${item.who} · ${what}`
-  if (item.who !== name) return t("touch.lab.waits", { who: item.who })
+  if (what) return who === name ? what : `${who} · ${what}`
+  if (who !== name) return t("touch.lab.waits", { who })
   const waits = t("touch.ask.waits")
   return waits[0].toUpperCase() + waits.slice(1)
 }

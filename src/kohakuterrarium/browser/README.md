@@ -281,6 +281,7 @@ anything for a model:
 | `program/` | finding and fetching what a browser needs |
 | `kept/` | the one browser with the logins of an account, shared by its sessions |
 | `profiles` | one browser per persistent profile: a launch waits for the last browser on it to be known gone, or refuses |
+| `masked` | which fields of a page show dots: the type `password`, or a text drawn as dots |
 | `settle`, `tabs`, `tasks` | settling after a load or action, the tab registry, background futures |
 | `downloads`, `dialogs` | download saving and caps; dialog bookkeeping |
 | `drop` | files dropped on a place of the page, where the page takes them |

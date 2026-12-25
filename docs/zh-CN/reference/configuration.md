@@ -425,7 +425,7 @@ subagents:
 子代理选项字段还包括运行时与共享预算控制：
 
 - `default_plugins: ["auto-compact"]`：展开为 `compact.auto`；当子代理的 `compact:` 需要自动触发时使用。
-- `plugins: [{name: budget, options: {...}}]`：统一运行时预算插件。选项包括 `turn_budget: [soft, hard]`、`tool_call_budget: [soft, hard]`，以及可选的 `walltime_budget: [soft, hard]`（秒）。
+- `plugins: [{name: budget, options: {...}}]`：统一运行时预算插件。选项包括 `turn_budget: [soft, hard]`、`tool_call_budget: [soft, hard]`，可选的 `walltime_budget: [soft, hard]`（秒），以及可选的 `cost_budget: {soft, hard}`（美元）。
 - `budget_inherit: true`（默认）：如果父级存在共享旧式 iteration budget，子代理会复用它。
 - `budget_allocation: N`：子代理得到一份新的独立旧式 `N` turn 预算。
 - `budget_inherit: false` 且无 allocation：子代理不使用父级共享旧式预算。
@@ -661,6 +661,8 @@ spawn:
 ```json
 { "first": 16, "ratio": 0.5 }
 ```
+
+[工作节点](../guides/laboratory.md#对每台机器都有效的设置)上的生物用主机的值。
 
 被派生的生物，自己的设置只看 `limit`，而且只能降低规则给它的数字。见
 [特权节点](../concepts/multi-agent/privileged-node.md#团队可以长多大)。

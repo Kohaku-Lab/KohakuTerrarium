@@ -95,7 +95,8 @@ def parse(argv: list[str], prog: str = "kt-ui") -> argparse.Namespace:
         parser.add_argument(
             "--url",
             default=None,
-            help="Address of a KT server whose sessions are shown too",
+            help="Address of a KT server whose sessions are shown too; with --daemon "
+            "the one that runs the session",
         )
         parser.add_argument(
             "--daemon",
@@ -124,6 +125,7 @@ def _resume(ns: argparse.Namespace, query: str | None) -> int:
             llm=llm,
             log_stderr=log_stderr,
             missing_images=getattr(ns, "missing_images", None),
+            all_parts=bool(getattr(ns, "all_parts", False)),
             here=bool(getattr(ns, "here", False)),
         )
 

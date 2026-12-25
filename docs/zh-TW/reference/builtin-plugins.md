@@ -19,7 +19,7 @@ KohakuTerrarium 附帶以下執行期外掛。它們在框架裡沒有任何特�
 | 名稱 | Priority | Hooks | 實作 |
 |------|----------|-------|------|
 | [`sandbox`](#sandbox) | 90 | `pre_tool_execute`、`runtime_services`、`on_load` | 檔案 / 網路 / 子程序能力閘門。 |
-| [`budget`](#budget) | 5 | `pre_llm_call`、`post_llm_call`、`pre_tool_execute`、`post_tool_execute`、`pre_subagent_run`、`get_prompt_content` | 輪次 / 工具呼叫 / 牆鐘預算記帳。 |
+| [`budget`](#budget) | 5 | `on_request`、`pre_llm_call`、`post_llm_call`、`pre_tool_execute`、`post_tool_execute`、`pre_subagent_run`、`get_prompt_content` | 輪次 / 工具呼叫 / 牆鐘 / 金額預算記帳。 |
 | [`repeat_guard`](#repeat_guard) | 10 | `pre_tool_execute`、`post_tool_execute`、`on_call_end`、`on_event` | 阻擋一直以同樣方式失敗的工具呼叫；結束反覆發出被拒絕呼叫的輪次。 |
 | [`persistent`](#persistent) | 50 | `contribute_tools`、`contribute_user_commands`、`get_prompt_content`、`get_tool_visibility`、`on_event`、`on_turn_end`、`on_interrupt`、`on_compact_end` | `/persistent`：讓 agent 持續處理任務、自行喚醒，直到任務完成的模式。 |
 | [`compact.auto`](#compactauto) | 30 | `post_llm_call`、`on_load` | 在高 Token LLM 呼叫之後觸發 context 壓縮。 |
@@ -83,6 +83,7 @@ plugins:
 
 ### 行為
 
+- **沙箱自己出錯時**：檢查當掉的呼叫會被拒絕，沙箱的選項寫錯時也一樣。生物會讀到是沙箱出錯，不是它的呼叫有問題。對話上方有一則寫著原因的警告，直到沙箱恢復正常；上面的按鈕可以關掉沙箱（終端機裡用 `/plugin disable sandbox`）。`backend` 是 `audit` 或 `off` 時，呼叫照常繼續。
 - **路徑範圍**：`workspace` 允許工作資料夾（寫入時還包括系統暫存目錄與使用者快取）；`broad` 到處都允許；`deny` 擋下所有路徑。不論哪個範圍，拒絕清單都優先：內建清單包含憑證與 shell 啟動檔、`/etc` 與 KohakuTerrarium 的設定目錄，再加上你的 `fs_deny`。選項寫 `default` 表示使用設定檔的值。
 - **網路閘門**：當 `network=allow` 且設定了 `network_allowlist` 時，
   只有清單上的主機能過；否則在網路允許時全過。當 `network=deny` 時，
@@ -240,12 +241,17 @@ plugins:
 | `turn_budget` | `[soft, hard]` ints 或 null | null | LLM 輪次數上限。soft = 警告；hard = 阻擋。hard 為 `0` 時不阻擋，每 `soft` 個輪次再警告一次；其他軸也一樣。 |
 | `tool_call_budget` | `[soft, hard]` ints 或 null | null | 總工具呼叫數上限。 |
 | `walltime_budget` | `[soft, hard]` 秒 或 null | null | 模型呼叫所花秒數的上限；不含工具與等待審批的時間。 |
+| `cost_budget` | `{soft, hard}` 或 `[soft, hard]` 美元，或 null | null | 工作階段可以花的錢，含子代理與壓縮。到 hard 時這一輪結束。 |
 
 到達一個軸的 soft 時，模型會在最新的訊息旁邊讀到提醒。到達 hard 之後，每個工具呼叫和子代理都會被拒絕，訊息會說是哪個軸；模型就用手上有的東西回答，它仍然可以被詢問。同一個回答裡的呼叫是一起開始的，所以只要第一個還有額度，就會全部執行。
+
+到達 `cost_budget` 的 hard 時，這一輪在下一次請求之前結束，執行中的子代理也一樣，並有一行說明上限和已花的錢。使用者可以讓它繼續：那一行下面的按鈕、ktui 裡的 `alt+m` 或 `/more` 會把兩個數字各加上 `hard`，直到高過已花的錢。這會隨工作階段保存，直到 `cost_budget` 改變。在那之前，每則新訊息都會同樣停下。
 
 ### 狀態
 
 用量屬於執行中的外掛實例。修改上限會保留已計入的用量，並為改動的軸重新計算警告；沒有改動的軸保留待發的警告。停用一個軸再啟用時，先前的計數還在，但停用期間的工作不計入。這些計數不隨程序結束或工作階段恢復保存。
+
+金額不在這裡計數：它是 KT 自己對工作階段的記錄，見[費用](../guides/cost.md)，所以恢復之後仍然正確，也包含設上限之前花的錢。不知道價格的或由訂閱支付的不在其中；對話裡的一行、設定和面板會說明。子代理裡的那份外掛把 `cost_budget` 留給它的生物。
 
 ### 範例
 
@@ -256,6 +262,7 @@ plugins:
       turn_budget: [40, 60]
       tool_call_budget: [75, 100]
       walltime_budget: [300, 600]
+      cost_budget: {soft: 4.0, hard: 5.0}
 ```
 
 要停止一直失敗的同一個工具呼叫，請見 [`repeat_guard`](#repeat_guard)。
@@ -442,6 +449,9 @@ host-loop 檢查，因此仍需 `compact.auto` 才能自動壓縮。兩種情況
 會等到 `timeout_s` 到時為止。沒有 permgate 的衍生者不傳遞任何設定。由使用者啟動的
 生物不受影響。
 
+使用者在一隻生物上打開或關掉它時，它把這記成使用者為這隻生物和它衍生的生物所做的選擇：打開時，整個 KT 都不問它也會問，
+直到你再次選擇都不問；關掉時，正在詢問的呼叫也會放行。見[單一生物](../guides/asking-before-changes.md#單一生物)。
+
 網頁 UI 與 TUI 把核准渲染成輸出流上的內聯提示詞；CLI 也透過同一個
 output bus 出場，並經由 input loop 回覆。沒有使用者介面的無頭部署應該
 關掉 permgate 或設 `timeout_s`，讓沒人回應的呼叫被拒絕，而不是一直等。模型會被告知當時沒有人能回答。
@@ -504,7 +514,7 @@ plugins:
 
 提供 `adjust_view` 工具：agent 對送出訊息的那個 web UI 視窗中的某個檢視提出修改，例如在 Trace 分頁上「只顯示錯誤」。使用者在該視窗套用之前什麼都不會改變；工具回傳實際發生的結果。只有在已連線的用戶端會渲染 `kt.view` 時，模型才看得到這個工具及其說明。實作：`src/kohakuterrarium/builtins/plugins/view/plugin.py` 與 `src/kohakuterrarium/builtins/tools/view/adjust.py`。
 
-此外掛**預設關閉**。在 `plugins:` 中加一項，或在工作階段的 **設定 → 工具與外掛** 開啟。
+此外掛**預設關閉**。在 `plugins:` 中加一項，或在聊天輸入 `/plugin enable ui.view`。
 
 ### Options
 
@@ -541,7 +551,8 @@ plugins:
 ## `computer`
 
 每隻生物自己的桌面，附 `computer_look` 與 `computer_do`。外掛對所有生物都是開的，但在**設定 >
-電腦操作**開啟一個地方之前什麼都不顯示。
+電腦和瀏覽器**開啟一個地方之前什麼都不顯示。
+列出外掛的地方把它和 [`browser`](#browser) 顯示成一項「電腦和瀏覽器」，裡面各有一個開關。
 
 | 選項 | 預設 | 說明 |
 | --- | --- | --- |

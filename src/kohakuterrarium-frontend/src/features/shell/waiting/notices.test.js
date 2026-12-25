@@ -13,6 +13,7 @@ import {
   createAttentionState,
   publishAttention,
   reduceAttention,
+  reduceAttentionEdge,
   subscribeAttentionEdges,
 } from "@/features/attention/store/attention"
 import { useAttentionPrefs } from "@/features/attention/store/attentionPrefs"
@@ -90,6 +91,23 @@ it("tells of a new question in a session nobody opened, once, and leads there", 
   expect(told[2].summary).toBe(i18n.t("touch.ask.do.write", { what: "notes.md" }))
 })
 
+it("tells of one restart once, however many sessions it cut off, and leads to the list", async () => {
+  const cut = (id) => ({
+    ...row(id),
+    cut_off: [{ id: "cut_off:b1", creatures: ["ada", "bob"], at: 5 }],
+  })
+  await list(row("g1"), row("g2"), row("g3"))
+  await list(cut("g1"), cut("g2"), row("g3"))
+  await list(cut("g1"), cut("g2"), cut("g3"))
+  expect(told.map((edge) => edge.eventId)).toEqual(["cut_off:b1"])
+  expect(told[0].body).toBe(useI18n().t("node.cutOff.toldMany", { n: 2 }))
+  // It is over when the last of them goes on.
+  await list(row("g1"), cut("g2"), row("g3"))
+  expect(useWaiting().isOver("cut_off:b1", "g1")).toBe(false)
+  await list(row("g1"), row("g2"), row("g3"))
+  expect(useWaiting().isOver("cut_off:b1", "g1")).toBe(true)
+})
+
 it("has what an agent that manages KT from outside asks, tells of it and leads to its page", async () => {
   const asked = (...ids) => {
     const questions = ids.map((id) => ({
@@ -122,7 +140,7 @@ it("has what an agent that manages KT from outside asks, tells of it and leads t
   expect(outside.answer).toHaveBeenCalledWith("s1", "q_00000a-1", "yes", {})
 })
 
-it("leaves a question of an open chat to that chat, also when it is closed", async () => {
+it("tells of a question of an open chat once, whether it came by its stream or with its history", async () => {
   await list()
   const chat = useChatStore("g1")
   chat._instanceGraphId = "g1"
@@ -130,9 +148,40 @@ it("leaves a question of an open chat to that chat, also when it is closed", asy
     ada: [{ role: "ui_event", uiEventType: "ask_text", eventId: "q1", interactive: true }],
   }
   const event = { type: "ask_text", interactive: true, event_id: "q1" }
-  publishAttention("g1", "ada", reduceAttention(createAttentionState(), event), event)
+  const { state } = reduceAttentionEdge(createAttentionState(), event, { scope: "g1", tab: "ada" })
+  publishAttention("g1", "ada", state, event)
   await list(row("g1", ask("q1")))
   publishAttention("g1", "ada", createAttentionState(), null)
+  await list(row("g1", ask("q1")))
+  expect(told.map((edge) => edge.eventId)).toEqual(["q1"])
+
+  // The connection was away while the next one was asked.
+  const payload = { question_id: "q_1", title: "Which?", options: [{ id: "1", label: "Red" }] }
+  chat.messagesByTab.ada.push({
+    role: "ui_event",
+    uiEventType: "selection",
+    eventId: "q2",
+    interactive: true,
+    payload,
+  })
+  chat.messagesByTab.ada[0].replied = true
+  const next = { type: "selection", interactive: true, event_id: "q2", payload, history: true }
+  publishAttention("g1", "ada", reduceAttention(createAttentionState(), next), null)
+  await flushPromises()
+  expect(told[1]).toMatchObject({ scope: "g1", tab: "ada", eventId: "q2", choices: ["Red"] })
+  await list(row("g1", ask("q2")))
+  expect(told).toHaveLength(2)
+})
+
+it("does not tell of a question that waits already when its session is opened", async () => {
+  await list()
+  const chat = useChatStore("g1")
+  chat._instanceGraphId = "g1"
+  chat.messagesByTab = {
+    ada: [{ role: "ui_event", uiEventType: "ask_text", eventId: "q1", interactive: true }],
+  }
+  const event = { type: "ask_text", interactive: true, event_id: "q1", history: true }
+  publishAttention("g1", "ada", reduceAttention(createAttentionState(), event), null)
   await list(row("g1", ask("q1")))
   expect(told).toEqual([])
 })

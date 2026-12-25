@@ -16,15 +16,16 @@ import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { statsAPI } from "@/platform/api/api"
 import { around } from "@/platform/i18n/around"
 import { useI18n } from "@/platform/i18n/i18n"
+import { afterFirstList } from "@/platform/pageVersion/firstList"
 
 /**
- * What is saved takes on the disk, in one quiet line. It is read once and again when a
+ * What is saved takes on the disk, in one quiet line, "…" until that is known. It is read once and again when a
  * session is deleted in this window. Opens the Stats page, which has all other numbers.
  */
 const { t } = useI18n()
 const tabs = useTabsStore()
 const deletes = useSessionDeleteStore()
-const disk = ref({})
+const disk = ref(null)
 
 function loadDisk() {
   statsAPI
@@ -40,7 +41,7 @@ function formatBytes(b) {
   return `${(b / 1024 ** 3).toFixed(2)} GB`
 }
 
-const items = computed(() => [{ id: "disk", value: formatBytes(disk.value.total_bytes) }].map((item) => ({ ...item, ...around(t, `lab.stats.${item.id}`, "n") })))
+const items = computed(() => [{ id: "disk", value: disk.value ? formatBytes(disk.value.total_bytes) : "…" }].map((item) => ({ ...item, ...around(t, `lab.stats.${item.id}`, "n") })))
 
 watch(
   () => deletes.completed,
@@ -49,5 +50,5 @@ watch(
   },
 )
 
-onMounted(loadDisk)
+onMounted(() => afterFirstList().then(loadDisk))
 </script>

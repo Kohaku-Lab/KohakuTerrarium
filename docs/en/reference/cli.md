@@ -179,6 +179,7 @@ Flags:
 | `--here` | flag | (none) | Go on on this computer with a session that a worker has. Without it the session goes on on that worker. |
 | `--task`, `--task-file`, `--task-timeout`, `--task-background-wait`, `--json` | as `kt run` | | Give the creature one task in this session and exit when its work is done. |
 | `--missing-images` | `ignore\|warn\|error` | ask | What to do when images of the saved conversation are gone. Without the flag, a terminal asks. |
+| `--all-parts` | flag | (none) | Also use what only the file of [a session from elsewhere](../guides/sessions.md#a-session-from-elsewhere) names: programs, code, addresses and folders. It is remembered with the session. Without the flag, a terminal asks once. |
 | `--llm` | str | | Override LLM profile for the resumed session. Supports the variation-selector shorthand. |
 
 Behaviour:
@@ -236,9 +237,9 @@ Without a creature, the launcher opens.
 |---|---|---|
 | `--llm`, `--log-level`, `--log-stderr` | start, `resume` | As `kt run`. |
 | `--session`, `--no-session`, `--add`, `--channel` | start | As `kt run`. |
-| `--daemon` | start | Run the session in the background KT server of this computer. `/exit` detaches and the session goes on; `kt ui attach` comes back to it. Needs a creature or recipe, takes no `--add` or `--channel`, and ignores `--session`, `--no-session` and `--url`. A server that was started for it stops by itself two minutes after nobody uses it any more. |
+| `--daemon` | start | Run the session in the background KT server of this computer. `/exit` detaches and the session goes on; `kt ui attach` comes back to it. Needs a creature or recipe, takes no `--add` or `--channel`, and ignores `--session` and `--no-session`. With `--url` the session runs in that server; one that asks who you are is signed in to first. A server that was started for it stops by itself two minutes after nobody uses it any more. |
 | `--url` | start, `attach` | The KT server whose sessions the launcher lists too, or that `attach` connects to. Default: `KT_SERVER_URL`, else the servers of this computer. |
-| `--pwd`, `--last`, `--here`, `--missing-images` | `resume` | As `kt resume`. |
+| `--pwd`, `--last`, `--here`, `--missing-images`, `--all-parts` | `resume` | As `kt resume`. |
 | `--creature` | `attach` | Creature to focus first. Without it: root, else the privileged creature, else the first. |
 | `--inline`, `--hybrid`, `--fullscreen` | all | Layout for this run. |
 
@@ -988,6 +989,9 @@ kt serve start [flags]
 | `--lab-token` | str | made and saved in `<config dir>/host-token` | `lab-host`: shared token that workers must present. |
 | `--home-dir` | path | `~/.kohakuterrarium` | Config folder; sets `KT_CONFIG_DIR`. |
 
+On a full disk the server starts too, to read what is there. When not even its record fits,
+the command says so and names the one that ends it, for `status` and `stop` do not find it.
+
 #### `kt serve stop`
 
 The server saves its sessions and ends; while creatures are at work, the command
@@ -1172,6 +1176,7 @@ Every command takes `--home-dir PATH`: the folder of the server, when it was sta
 | `kt admin users grant <username>` / `kt admin users demote <username>` | Make a user an admin, or an admin a user. |
 | `kt admin users trust <username>` | Everything works for the account. |
 | `kt admin users limit <username> [--folder PATH]` | Limit it to its own work folder and each `--folder`, without commands. Its running creatures stop. |
+| `kt admin users give <username> <session>` | Give the account [a copy of a session](../guides/give-a-copy.md) of this computer: a file, its name or its title. |
 | `kt admin users reset-password <username>` | Asks for a new password twice and signs the user out. Their sessions stay. |
 | `kt admin users disable <username>` / `kt admin users enable <username>` | Disabling also revokes the user's sessions. |
 | `kt admin users delete <username> [--yes]` | Also deletes the user's login sessions and API tokens. `--yes` skips the question. |

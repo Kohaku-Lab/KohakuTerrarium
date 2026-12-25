@@ -16,6 +16,7 @@ store/
 ├── assembly.py          class SessionStore(<mixins>) + __init__ ordering
 ├── meta.py              StoreMetaMixin          meta table: identity, status
 ├── derived.py           StoreDerivedMixin       token usage, fork entry points
+├── cut.py               Cut                     what a fork takes of the tables, and the time of its cut
 ├── fork.py              perform_fork            fork implementation; the file has its name once it is complete
 ├── protocol.py          SessionStoreLike        structural type for helpers
 ├── identity.py          stable identities for persisted conversations
@@ -51,6 +52,10 @@ store/
 │   ├── chains.py        which names continue one another
 │   ├── names.py         JoinedNames             key, name and manifest views
 │   └── state.py         newest per-creature state under the first name
+├── team/                the team as it was at an earlier moment, for a fork
+│   ├── steps.py         note_step               a row for each change of the team: how it was before
+│   ├── then.py          team_then               the graph record of then; who cannot be told
+│   └── latecomers.py    meta_without            creatures that joined after a fork's cut are not in it
 └── records/             keyed record tables
     ├── conversation.py  ConversationRecordsMixin  snapshots, state, rollups
     ├── conversation_rows.py ConversationRowsMixin  the same row by row, for a copy on another machine

@@ -113,7 +113,7 @@ if kwargs.get("tool_name") in ("search_memory", "search_history"):
 有两件事不会出错，但行为不同：
 
 - 你的代码放进 `context.session.scratchpad` 的东西，用名称仍然找得到，但模型列出笔记时不再看得到它。请在工具的回答里说出名称。
-- `pre_llm_call` 如果在靠近开头的地方放入会变的文字，例如在系统提示词后面放时间，仍然能用，但提供商每次都要重新读整段对话。请把它加在最后一条消息。
+- `pre_llm_call` 如果在靠近开头的地方放入会变的文字，例如在系统提示词后面放时间，仍然能用，但供应商每次都要重新读整段对话。请把它加在最后一条消息。
 
 测试如果期待内置的 `explore` 或 `critic` 是 `max_turns == 14`，会失败：它们没有固定的轮数。
 
@@ -159,6 +159,7 @@ await engine.connect(alice, bob, channel="a_to_b")
 
 - 同一个图里的两个生物要有不同的名字，2.2 也是这样。
 - 有 `io="headless"` 时，生物不会读终端。没有它，程序在 2.2.7 可能跑完了也不会结束。
+- `Terrarium.resume` 接续从别的电脑来的会话文件时，不会使用[只有文件提到的](sessions.md#从别处来的会话)工具、程序和地址。`use_all_parts=True`（只有 3.0 有）就会使用。
 
 通过 HTTP 使用服务器的程序，2.2 的 REST 路由都还在，只少了列出可安装包的两个（`registry/remote` 和 `catalog/registry`）；这些包现在在 `GET /api/catalog/marketplace/packages`。
 

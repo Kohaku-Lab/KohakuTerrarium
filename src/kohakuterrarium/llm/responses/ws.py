@@ -22,6 +22,7 @@ from kohakuterrarium.llm.responses.ws_recovery import (
     WSRecovery,
     oversize_close,
 )
+from kohakuterrarium.llm.stream.signs import Sign, tell_sign
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -207,6 +208,7 @@ class ResponsesWSSession:
         recovery: WSRecovery,
     ) -> AsyncIterator[Any]:
         required = gated_tool_types(base_event)
+        tell_sign(Sign.SENDING)
         try:
             connection = await self._ensure_connection()
             if self._connection_tools is not None and not (
@@ -258,6 +260,7 @@ class ResponsesWSSession:
             raise ResponsesWSError(
                 str(detail) or type(detail).__name__, mid_stream=False, transport=True
             ) from exc
+        tell_sign(Sign.SENT)
         if self._connection_tools is None:
             self._connection_tools = required
 
@@ -284,6 +287,7 @@ class ResponsesWSSession:
                     transport=True,
                     last_event_type=last_event_type,
                 ) from exc
+            tell_sign(Sign.WORKS)
             etype = event_field(server_event, "type") or ""
             last_event_type = etype
             if etype in ("response.failed", "response.incomplete"):

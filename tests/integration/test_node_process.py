@@ -358,6 +358,17 @@ def _cut_off_in(client, keeper, late, url, body):
     return told.json()
 
 
+def _shows_the_last_start(frames):
+    """Whether a log shows an end of the process and the start after it."""
+    told = [
+        word
+        for one in frames
+        for word in ("process ended", "node process starts")
+        if word in one["text"]
+    ]
+    return "process ended" in told and told[-1] == "node process starts"
+
+
 def _members(client, session_id, names):
     """The creatures of a session by name, once they are ``names``."""
     answer = client.get(f"/api/sessions/active/{session_id}").json()
@@ -372,10 +383,12 @@ def _stopped(client):
 
 
 class TestNodeProcessIntegration:
-    def test_a_server_whose_creatures_run_beside_it(self, world, tmp_path, monkeypatch):
+    def test_a_creature_that_was_getting_ready_comes_back(
+        self, world, tmp_path, monkeypatch
+    ):
         monkeypatch.setattr(changes, "BEAT_SECONDS", 20.0)
         monkeypatch.setattr(changes, "SETTLE_SECONDS", 10.0)
-        world(ASKS, "fine")
+        world("fine")
         with TestClient(create_app()) as client:
 
             def get(url):
@@ -388,12 +401,7 @@ class TestNodeProcessIntegration:
                 (row,) = [row for row in rows if row.get("runtime_id") == name]
                 return row
 
-            def turn_of(name):
-                return row_of(name).get("turn") or {}
-
-            # It starts with the server, before anybody asks for creatures.
             _until(lambda: get("/api/node")["state"] == "ready")
-            assert get("/api/node")["separate"] is True
             keeper = deps._node.keeper
             # The first session, whose creature was still getting ready, comes back as
             # it was started: with its name, and it asks before it changes something.
@@ -440,9 +448,36 @@ class TestNodeProcessIntegration:
             _until(lambda: reason() == [None])
             gone = client.delete(f"/api/sessions/{late_row}")
             assert gone.status_code == 200, gone.text
-            assert client.post("/api/node/restart").status_code == 200
-            _until(lambda: get("/api/node")["state"] == "ready")
 
+    def test_a_server_whose_creatures_run_beside_it(self, world, tmp_path, monkeypatch):
+        monkeypatch.setattr(changes, "BEAT_SECONDS", 20.0)
+        monkeypatch.setattr(changes, "SETTLE_SECONDS", 10.0)
+        world(ASKS, "fine")
+        with TestClient(create_app()) as client:
+
+            def get(url):
+                answer = client.get(url)
+                assert answer.status_code == 200, answer.text
+                return answer.json()
+
+            def row_of(name):
+                rows = get("/api/sessions/open")
+                (row,) = [row for row in rows if row.get("runtime_id") == name]
+                return row
+
+            def turn_of(name):
+                return row_of(name).get("turn") or {}
+
+            # It starts with the server, before anybody asks for creatures.
+            _until(lambda: get("/api/node")["state"] == "ready")
+            assert get("/api/node")["separate"] is True
+            keeper = deps._node.keeper
+            asks = client.post("/api/setup/approvals", json={"choice": "ask"})
+            assert asks.status_code == 200, asks.text
+            # More processes than the server keeps logs of.
+            for _ in range(2):
+                assert client.post("/api/node/restart").status_code == 200
+                _until(lambda: get("/api/node")["state"] == "ready")
             first_pid = keeper.status.pid
             assert psutil.pid_exists(first_pid)
 
@@ -647,20 +682,19 @@ class TestNodeProcessIntegration:
             assert closed.value.code == 1012
             # The page still has its list, and the history as soon as it is back.
             assert sid in [row["session_id"] for row in get("/api/sessions/active")]
+            # Nobody is shown at work by what the ended process said last.
+            _until(lambda: get("/api/node")["crashes"] == 1)
+            (rests,) = get(f"/api/sessions/active/{sid}")["creatures"]
+            assert not rests["is_processing"], rests["turn"]
             history = get(f"{creature}/history?paged=true&limit=100")
             assert "a long story" in json.dumps(history)
             _until(lambda: turn_of(sid).get("cut_off"))
             time.sleep(1)
             assert turn_of(sid)["cut_off"] and get("/api/node")["crashes"] == 1
-            # One log shows the server and what the processes wrote, the ended ones too: of
-            # the first one its last lines, of the two after it also how they start.
+            # One log shows the server and what the processes wrote, the ended ones too.
             with client.websocket_connect("/ws/logs") as ws:
                 frames, shown = [], set()
-                # Of a long log only the last lines come, for the first process not its start.
-                while (
-                    len(shown) < 4
-                    or sum("node process starts" in one["text"] for one in frames) < 2
-                ):
+                while len(shown) < 4 or not _shows_the_last_start(frames):
                     frame = ws.receive_json()
                     if frame["type"] == "line":
                         frames.append(frame)
@@ -689,11 +723,23 @@ class TestNodeProcessIntegration:
             )
             # The place where it broke off is marked in the conversation.
             assert _breaks(get(f"{creature}/history")) == ["a long story"]
-            # It goes on when the user says so, and not before.
-            assert client.post(f"{creature}/go-on").json() == {"going": True}
+            # It goes on when the user says so, and not before; until then it is one of
+            # the things to decide, one for the restart.
+            (row,) = [r for r in get("/api/sessions/open") if r["runtime_id"] == sid]
+            (cut,), waits = row["cut_off"], row["to_decide"]
+            assert cut["creatures"] == [row["turn"]["creature"]] and waits == 1
+            go_on = f"/api/sessions/{sid}/go-on"
+            assert client.post(go_on, json={"id": "cut_off:other"}).json() == {
+                "going": []
+            }
+            assert client.post(go_on, json={"id": cut["id"]}).json() == {
+                "going": cut["creatures"]
+            }
             _until(lambda: "back again" in json.dumps(get(f"{creature}/history")))
             _until(lambda: not turn_of(sid).get("cut_off"))
             assert client.post(f"{creature}/go-on").json() == {"going": False}
+            (row,) = [r for r in get("/api/sessions/open") if r["runtime_id"] == sid]
+            assert (row["cut_off"], row["to_decide"]) == ([], 0)
             # What was asked for as the process ended is told in words, not as a failure.
             asked = {
                 "/api/sessions/active/creature": {
@@ -823,7 +869,7 @@ class TestNodeProcessIntegration:
         clock = FakeClock(time.time() // 60 * 60 + 59.7)
         monkeypatch.setattr(keeper_module, "Clock", lambda: clock)
         monkeypatch.setenv("KT_AUTH_DB", str(tmp_path / "auth.db"))
-        settings = {"process": "separate", "idle_minutes": 0.03}
+        settings = {"process": "separate", "idle_minutes": 0.015}
         (tmp_path / "config" / "node.json").write_text(json.dumps(settings), "utf-8")
         timed = tmp_path / "timed"
         timed.mkdir()
@@ -890,7 +936,7 @@ class TestNodeProcessIntegration:
                 ws.send_json({"type": "input", "content": "hello"})
                 _read_until(ws, "idle")
                 # A page that is open and says nothing keeps it.
-                time.sleep(5)
+                time.sleep(2.5)
                 pid = hers.keeper.status.pid
                 assert hers.keeper.status.state == "ready"
             _until(lambda: hers.keeper.status.state == "asleep")
@@ -916,7 +962,7 @@ class TestNodeProcessIntegration:
             # With a Gem it stays, whether the Gem works or not.
             assert ann.post("/api/gems", json={"name": "Ruby"}).status_code == 200
             gem = hers.keeper.status.pid
-            time.sleep(6)
+            time.sleep(2.5)
             assert hers.keeper.status.pid == gem
             assert hers.keeper.status.state == "ready"
 

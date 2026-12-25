@@ -442,25 +442,4 @@ WORDS: dict[str, tuple[str, ...]] = {
         "테라리움",
         "Terrarium",
     ),
-    "Yes means: {what}": (
-        "同意的話：{what}",
-        "同意的话：{what}",
-        "はいの場合：{what}",
-        "예라고 하면: {what}",
-        "Ja heißt: {what}",
-    ),
-    "Until: {when}": (
-        "期限：{when}",
-        "期限：{when}",
-        "期限：{when}",
-        "기한: {when}",
-        "Bis: {when}",
-    ),
-    "(Write your answer, now or later.)": (
-        "（寫下你的回答，現在或之後都可以。）",
-        "（写下你的回答，现在或之后都可以。）",
-        "（答えを書いてください。今でも後でもかまいません。）",
-        "(답을 적어 주세요. 지금이든 나중이든 괜찮습니다.)",
-        "(Schreib deine Antwort, jetzt oder später.)",
-    ),
 }

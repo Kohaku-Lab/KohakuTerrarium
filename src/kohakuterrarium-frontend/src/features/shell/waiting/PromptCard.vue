@@ -1,8 +1,8 @@
 <template>
-  <section class="kt-prompt kt-v2-b flex flex-col min-h-0 rounded-[14px] border border-amber/50 shadow-lg text-warm-800 dark:text-warm-100" :data-test="`prompt-${item.key}`">
+  <section class="kt-prompt kt-v2-b flex flex-col min-h-0 rounded-[14px] border border-amber/50 shadow-lg text-warm-800 dark:text-warm-100" role="group" :aria-labelledby="item.awayAt && approval ? `${titleId} ${laterId}` : titleId" :data-test="`prompt-${item.key}`">
     <div class="shrink-0 min-h-11 flex items-center gap-2 pl-3 pr-0.5 kt-text-emphasis">
-      <span class="i-carbon-warning-alt text-amber shrink-0" />
-      <h3 class="flex-1 min-w-0 py-2 kt-text-emphasis leading-[1.3125rem] font-normal"><PromptTitle :item="item" wrap /></h3>
+      <span class="shrink-0" :class="ASKS_SIGN" />
+      <h3 :id="titleId" class="flex-1 min-w-0 py-2 kt-text-emphasis leading-[1.3125rem] font-normal"><PromptTitle :item="item" wrap /></h3>
       <button v-if="collapsible" type="button" class="w-11 h-11 pr-1.5 shrink-0 flex items-center justify-end rounded-xl text-warm-500 active:bg-warm-200/60 dark:active:bg-warm-800" :aria-label="t('touch.ask.collapse')" data-test="prompt-collapse" @click="$emit('collapse')"><span class="i-carbon-chevron-down" /></button>
     </div>
     <template v-if="approval">
@@ -14,7 +14,7 @@
           <p v-else class="m-0 kt-text-body leading-5 text-coral-shadow dark:text-coral-light" data-test="prompt-card-cut">{{ t("interaction.cut") }}</p>
         </template>
       </div>
-      <p v-if="item.awayAt" class="shrink-0 m-0 px-3 pt-2 kt-text-caption text-warm-600 dark:text-warm-400" data-test="prompt-later">{{ t("interaction.getsLater", { machine: item.awayAt }) }}</p>
+      <p v-if="item.awayAt" :id="laterId" class="shrink-0 m-0 px-3 pt-2 kt-text-caption text-warm-600 dark:text-warm-400" data-test="prompt-later">{{ t("interaction.getsLater", { machine: item.awayAt }) }}</p>
       <div class="shrink-0 flex gap-2.5 px-3 pt-2.5" :class="ready ? '' : 'opacity-60'">
         <button type="button" :class="[BUTTON, 'flex-1 border border-coral/50 text-coral-shadow dark:text-coral-light']" data-test="prompt-deny" @click="guard(() => $emit('answer', approval.deny))">{{ t("touch.ask.deny") }}</button>
         <button type="button" :class="[BUTTON, PRIMARY]" data-test="prompt-allow" @click="guard(() => $emit('answer', approval.allow))">{{ t("touch.ask.allow") }}</button>
@@ -31,8 +31,9 @@
 </template>
 
 <script setup>
-import { computed } from "vue"
+import { computed, useId } from "vue"
 
+import { ASKS_SIGN } from "@/design/signs"
 import WholeWords from "@/design/text/WholeWords"
 import { UIEventBlock } from "@/features/chat/message/lazyBlock"
 import PromptTitle from "@/features/shell/waiting/PromptTitle.vue"
@@ -51,6 +52,8 @@ const props = defineProps({
   collapsible: { type: Boolean, default: false },
 })
 const emit = defineEmits(["answer", "read", "collapse"])
+const titleId = useId()
+const laterId = useId()
 
 const BUTTON = "kt-v2-b min-h-[46px] px-3.5 rounded-[11px] kt-text-emphasis font-medium flex items-center justify-center whitespace-nowrap"
 const PRIMARY = "flex-[1.7] bg-iolite text-white active:bg-iolite-shadow"

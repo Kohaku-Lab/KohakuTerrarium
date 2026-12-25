@@ -13,10 +13,11 @@ A Drive is something a creature keeps working on over many turns until its goal 
 reached. Type this in the chat of any creature:
 
 ```text
-/goal set autonomy=continue_when_ready make every test in this folder pass
+/goal make every test in this folder pass
 ```
 
-Without `autonomy=continue_when_ready` it works for one turn and waits for `/goal resume`.
+It goes on by itself, one turn after another, until the goal is reached. **Stop** holds it
+until your next message, `/goal pause` until you resume it.
 
 `/goal` needs no setup: it is on in the page, the desktop app, ktui, `kt run` and
 a `Terrarium` of your own. It is a composition on top of the generic
@@ -31,7 +32,7 @@ and APIs in the [programmatic guide](programmatic-drive.md).
 | To do | Web page, desktop app | ktui | Command line, files |
 |---|---|---|---|
 | Allow Drives with a goal on this KT, or not | Settings → **Behaviour** → **Advanced** → **Drives** → `goal` | | `kt config drive set registration:goal off` |
-| Take `/goal` from a creature | The session's **Settings** → **Tools & Plugins** → **Plugins** → `goal` | `/plugin` → `goal` | `plugins:` in its config |
+| Take `/goal` from a creature | `/plugin disable goal` in its chat | the same | `plugins:` in its config |
 | Start a Drive | `/goal <objective>` in the chat, or **Drives** → **New Drive** | `/goal <objective>`, or `n` on the Work page (`alt+3`) | |
 | Pause, change or end it | **Drives** | Work | `kt drive` |
 | Let one that stopped go on, or call it done | Its card at the end of the chat, in **For you to decide** and on its own page | Work → **Needs you** | |
@@ -43,7 +44,7 @@ A Drive with a goal rests on **two separate switches**, both on. Turning one off
 | Toggle | What it is | Where it is switched |
 |---|---|---|
 | The `goal` **registration** | The deterministic `kind="goal"` policy: schema, autonomy-aware readiness, projection, terminal verifier. | [Drive settings](../reference/configuration.md#drive-settings-drive-settingsyaml); in Python, `Terrarium(drive_registrations=[...])` without it. |
-| `GoalPlugin` | The built-in plugin that contributes the `/goal` command. | The plugin panel (`/plugin`, the settings of the session), or `enabled: false` in a creature's `plugins:`. A bare `Agent` outside a `Terrarium` starts without it. |
+| `GoalPlugin` | The built-in plugin that contributes the `/goal` command. | `/plugin disable goal` in the chat, or `enabled: false` in a creature's `plugins:`. A bare `Agent` outside a `Terrarium` starts without it. |
 
 - **Kind disabled** → `drive_create(kind="goal")` and `/goal
   set` fail closed with a clear message; any Drive records already in the
@@ -91,7 +92,7 @@ async with Terrarium(drive_registrations=[GenericDriveRegistration()]) as engine
 ## The `/goal` command set
 
 ```text
-/goal set [autonomy=continue_when_ready] [policy=user_confirm] [criteria=a;b] <objective>
+/goal [set] [autonomy=manual] [policy=user_confirm] [criteria=a;b] <objective>
 /goal show [id]
 /goal list
 /goal pause  [id]
@@ -108,11 +109,12 @@ context. It never accepts an actor string from the command text, and it
 stores no state of its own: every `show` / `list` reads live Drive
 state. A command without an id acts on the creature's most recent Drive
 that the command fits; give an id to choose another. `/goal set` always
-creates a new one.
+creates a new one, and so does a sentence without an action:
+`/goal make every test pass`.
 
-`/goal set` defaults to `autonomy=manual`: the creature works one turn
-now, and `/goal resume` wakes it for the next one. Pass
-`autonomy=continue_when_ready` for a Drive that keeps going on its own.
+`/goal set` defaults to `autonomy=continue_when_ready`: the creature goes on
+by itself until the goal is reached. With `autonomy=manual` it works one turn
+now, and `/goal resume` wakes it for the next one.
 `/goal list` shows every live Drive with a goal in the focused creature's graph and
 its assignee, so a Drive assigned to another creature is still visible.
 `/goal resume` makes a paused, waiting, or blocked Drive run again and gives
@@ -136,7 +138,7 @@ spec = {
     "success_criteria": ["CI is green"],
     "constraints": ["No new dependencies"],
     "completion_policy": "self_propose",          # or "user_confirm", "verifier"
-    "autonomy": "manual",                         # or "continue_when_ready"
+    "autonomy": "continue_when_ready",            # or "manual"
     "budgets": {
         "max_turns": 40,                          # each one a number or None
         "max_tool_calls": None,
@@ -145,8 +147,9 @@ spec = {
 }
 ```
 
-Only `objective` is required; everything else defaults conservatively
-(`manual` autonomy, `self_propose` completion, no budgets). The Drive
+Only `objective` is required; the rest defaults to `continue_when_ready`,
+`self_propose` and no budgets. The autonomy is written into the spec when the
+Drive is created, and a change of the spec that leaves it out keeps it. The Drive
 core never parses the objective or judges the criteria — that is the
 creature's job. The projection the creature receives each turn tells it
 that this is a *continuing commitment, not a request to invent a new
@@ -155,13 +158,13 @@ completion with evidence rather than assert it.
 
 ### Autonomy drives continuation (there is no GoalRunner)
 
-- `manual` — the Drive is worked once per wake and then waits; an
-  authorized actor must wake it again (`/goal resume`, "Resume" in an app, or
-  a dependency becoming ready).
-- `continue_when_ready` — after each settled turn the registration's
+- `continue_when_ready` (the default) — after each settled turn the registration's
   readiness re-arms, so the generic Drive dispatcher emits the next
   ordinary Drive event. Continuation is the dispatcher reacting to
   readiness, **not** a special agent loop.
+- `manual` — the Drive is worked once per wake and then waits; an
+  authorized actor must wake it again (`/goal resume`, "Resume" in an app, or
+  a dependency becoming ready).
 
 An explicit `waiting` transition suspends Drive pursuit. By default, the periodic
 scan wakes it only when configured `not_before` or `dependency_ids` conditions
@@ -267,7 +270,10 @@ started, the runtime acknowledges that delivery with reason
 `user_interrupted` and moves the Drive to `paused` with the same status
 reason. A `continue_when_ready` Drive therefore does **not** re-arm on
 the next readiness scan, and a delivery that was still queued behind the
-interrupted turn is settled the same way instead of being retried.
+interrupted turn is settled the same way instead of being retried. When you
+stop a turn that no Drive started, such as the answer to a message of yours, or
+press Stop while a Drive rests, every Drive of that creature that goes on by
+itself is paused the same way: after a stop the creature starts no turn for a Drive.
 
 The pause lasts until you are back. Your next message to that creature
 (or an edit or regenerate) resumes the Drive and delivers it again after

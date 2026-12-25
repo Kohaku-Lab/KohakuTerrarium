@@ -8,9 +8,9 @@
 <script setup>
 import { computed } from "vue"
 
+import { generationText } from "@/features/shell/waiting/generationText"
 import KButton from "@/features/studio/common/KButton.vue"
 import KSelect from "@/features/studio/common/KSelect.vue"
-import { generationText } from "@/features/studio/raise/compare/generationText"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** Over the answers of one of two compared generations: which one it is, and the button that keeps it. */
@@ -27,7 +27,7 @@ const props = defineProps({
 })
 defineEmits(["choose", "keep"])
 
-const { t, locale } = useI18n()
-const options = computed(() => props.generations.map((one) => ({ value: one.id, label: generationText(one, t, locale.value), disabled: one.id === props.other })))
+const { t } = useI18n()
+const options = computed(() => props.generations.map((one) => ({ value: one.id, label: generationText(one, t), disabled: one.id === props.other })))
 const label = computed(() => options.value.find((one) => one.value === props.side.generation)?.label || "")
 </script>

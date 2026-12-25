@@ -5,14 +5,14 @@
  */
 
 /**
- * `{error, againAt, path}` of a row whose session did not come back, else null.
+ * `{error, said, againAt, path}` of a row whose session did not come back, else null.
  * `againAt` is when it is tried next, in ms, null when that waits for the user.
  */
 export function notBackOf(raw) {
   const failed = raw?.return_failed
   if (!failed) return null
   const againAt = failed.again_at ? failed.again_at * 1000 : null
-  return { error: failed.error, againAt, path: failed.path }
+  return { error: failed.error, said: failed.said, againAt, path: failed.path }
 }
 
 /**

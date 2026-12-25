@@ -32,6 +32,7 @@ from kohakuterrarium.studio.persistence.one_resume import (
 from kohakuterrarium.studio.persistence.running import running_session
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions.handles import Session, now_iso as _now_iso
+from kohakuterrarium.studio.sessions.left_out import known_there
 from kohakuterrarium.studio.sessions import index_hooks as _index_hooks
 from kohakuterrarium.studio.sessions import live as _live
 from kohakuterrarium.studio.sessions import summary as _summary
@@ -39,6 +40,7 @@ from kohakuterrarium.studio.sessions.live.run_classes import (
     apply_run_classes,
     read_last_run,
 )
+from kohakuterrarium.studio.sessions.live.registry import live_sessions
 from kohakuterrarium.studio.sessions.registry import meta_for, stores_for
 from kohakuterrarium.terrarium.creature.naming import graph_members
 from kohakuterrarium.terrarium.guest.seat import seat_who_asks
@@ -52,6 +54,7 @@ from kohakuterrarium.terrarium.multi_node.record import resumed_on
 from kohakuterrarium.terrarium.multi_node.service import HOST_NODE
 from kohakuterrarium.terrarium.service.node.registry import node_op
 from kohakuterrarium.studio._runtime import as_engine
+from kohakuterrarium.studio.sessions.module_defaults import guard_defaults
 
 logger = get_logger(__name__)
 
@@ -67,13 +70,15 @@ async def resume_session(
     missing_images: MissingImagesPolicy = "warn",
     image_repair_confirmation: str | None = None,
     closed_members: Collection[str] = (),
+    use_all_parts: bool = False,
 ) -> Session:
     """Adopt a saved session and register it with Studio lifecycle state.
 
     The returned handle is indistinguishable from a freshly started session to
     Studio listing and lookup APIs. With ``restore_runs``, creatures whose run
     record says ``stopped`` are stopped again after adoption. ``closed_members`` are
-    creatures that may not resume in their saved folder. A session that a worker ran
+    creatures that may not resume in their saved folder. ``use_all_parts`` uses what
+    only the file names, see :meth:`Terrarium.adopt_session`. A session that a worker ran
     before belongs to this computer from then on, under the same id. One that runs
     already, here or on a worker, stays as it is and is the answer. Who asks for a
     file while it is being resumed hears how far that is and gets its session. A file
@@ -99,6 +104,7 @@ async def resume_session(
             missing_images=missing_images,
             image_repair_confirmation=image_repair_confirmation,
             closed_members=list(closed_members),
+            use_all_parts=use_all_parts,
         )
 
 
@@ -109,6 +115,8 @@ async def _resume_from(
     owner = await asyncio.to_thread(read_session_meta, path, keys=("on_node",))
     from_worker = is_of_worker(owner)
     known = await asyncio.to_thread(saved_event_ends, path) if from_worker else None
+    if from_worker:
+        asked["known_parts"] = await known_there(service, path)
     connected = getattr(service, "connected_nodes", tuple)()
     cut = await asyncio.to_thread(cut_short, path, HOST_NODE, connected)
     resumed = await _unless_ended(
@@ -171,6 +179,8 @@ async def _resume(
     missing_images: MissingImagesPolicy = "warn",
     image_repair_confirmation: str | None = None,
     closed_members: Collection[str] = (),
+    use_all_parts: bool = False,
+    known_parts: Collection[str] = (),
     from_worker: bool = False,
     ends: Mapping[str, int] | None = None,
     cut: Mapping[str, Any] | None = None,
@@ -186,11 +196,20 @@ async def _resume(
     if cut:
         await asyncio.to_thread(leave_open_turns, file)
     last_run = await asyncio.to_thread(read_last_run, file) if restore_runs else {}
+    if last_run and await asyncio.to_thread(live_sessions().get, file) is None:
+        # It did not run when KT ended: what is cut off in it is no news.
+        last_run["restart"] = ""
     options: dict[str, Any] = {}
     if closed_members:
         options["closed_members"] = closed_members
+    if use_all_parts:
+        options["use_all_parts"] = True
+    if known_parts:
+        options["known_parts"] = known_parts
     if from_worker:
         options["graph_id"] = normalize_session_stem(file)
+    if defaults := await asyncio.to_thread(guard_defaults):
+        options["guard_defaults"] = defaults
     with engine._recipe_identities.apart_from(apart):
         sid = await engine.adopt_session(
             file,

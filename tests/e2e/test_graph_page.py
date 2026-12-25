@@ -91,6 +91,16 @@ tool_format: bracket
 tools: [{name: ask, type: builtin}, {name: canvas, type: builtin}]
 """
 
+# How large an opened node is drawn, and whether it is in the picture and beside the zoom buttons.
+OPENED = """() => {
+  const node = document.querySelector("[data-test=graph-opened]").closest(".vue-flow__node")
+  const [box, view, buttons] = [node, node.closest(".vue-flow"), document.querySelector(".vue-flow__controls")]
+    .map((e) => e.getBoundingClientRect())
+  const apart = (a, b) => a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top
+  const inside = box.left >= view.left && box.right <= view.right && box.top >= view.top && box.bottom <= view.bottom
+  return { zoom: box.width / node.offsetWidth, inside, free: apart(box, buttons) }
+}"""
+
 JOINS = {"say": "in", "out": "hear", "give": "take"}
 
 # The first line in the view of a conversation, and where it stands there in px of its own.
@@ -623,6 +633,12 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         model.wait_for(timeout=SHOWN)
         assert "Otto" in model.inner_text()
         shows(now, "opened on a tablet")
+        wait_until_sync(
+            lambda: page.evaluate(OPENED)["free"],
+            what="the chat beside the zoom buttons",
+        )
+        node("Otto").get_by_title("More actions").first.tap()
+        page.get_by_role("menuitem", name="Make a creature of this").wait_for()
         tablet.close()
         small = browser.new_context(
             viewport={"width": 390, "height": 844},
@@ -862,5 +878,41 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
             )
             (row,) = server.get("/api/sessions/active")
             assert (row["name"], graph()["name"]) == (called, called)
+
+        # A chat that is open stays where it can be read while others join the team.
+        page.locator("[data-test=lab-graph-all]").click()
+        node("Mika").wait_for(timeout=SHOWN)
+        page.wait_for_timeout(500)
+        node("Mika").locator(".kt-graph-head").click(position={"x": 30, "y": 10})
+        node("Mika").locator("textarea").wait_for(timeout=SHOWN)
+        for more in ("Ada", "Ben", "Cleo", "Dora", "Edda", "Finn"):
+            server.post(
+                f"/api/sessions/active/{row['session_id']}/creatures",
+                {"name": more, "config_path": str(tmp_path / "creature")},
+            )
+            joined = page.locator(".vue-flow__node", has_text=more)
+            joined.wait_for(state="attached", timeout=SHOWN)
+        page.wait_for_timeout(1500)
+        opened = page.evaluate(OPENED)
+        assert opened["zoom"] > 0.84 and opened["inside"], opened
+
+        # A creature and an open channel get other names from their menus, and stay open.
+        def rename(name, to):
+            node(name).get_by_title("More actions").first.click()
+            page.get_by_role("menuitem", name="Rename").click()
+            page.locator(".el-message-box input").fill(to)
+            page.get_by_role("button", name="Save").click()
+
+        rename("Mika", "Mira")
+        node("Mika").locator(".kt-graph-head").get_by_text("Mira").wait_for()
+        assert node("Mika").locator("textarea").is_visible()
+        node("plan").locator(".kt-graph-head").click(position={"x": 30, "y": 10})
+        node("plan").locator("textarea").fill("Who is here?")
+        node("plan").locator("textarea").press("Enter")
+        node("plan").get_by_text("Who is here?").wait_for(timeout=SHOWN)
+        rename("plan", "ideas")
+        node("ideas").get_by_text("Who is here?").wait_for(timeout=SHOWN)
+        channels = {one["name"] for one in graph()["channels"]}
+        assert "ideas" in channels and "plan" not in channels, channels
 
     assert errors == []

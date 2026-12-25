@@ -7,7 +7,7 @@ import { firstSessionName } from "@/features/shell/store/sessionName"
  * What each session is called, everywhere it is shown: its own title, else its one-line summary,
  * else what was said first in it (as in History), else the name its server gives it. `rowOf` finds its row by the id it runs
  * under or its saved name, and `nameOf` its name: one of `given` (names the caller knows) when
- * no list has one, "" when nobody has.
+ * no list has one, "" when nobody has. `creatureIn` is the same for a creature in it.
  */
 export function useSessionNames() {
   const conversations = useConversationsStore()
@@ -30,5 +30,8 @@ export function useSessionNames() {
     return firstSessionName([...own, ...listed, ...given, row?.config_name], id)
   }
 
-  return { rowOf, awayRow, nameOf }
+  /** The name to show for the creature `who` of a session: in one of Studio that of the creature it is about. */
+  const creatureIn = (id, who) => rowOf(id)?.called?.[who] || who
+
+  return { rowOf, awayRow, nameOf, creatureIn }
 }

@@ -111,7 +111,13 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
     idle_compaction: IdleCompaction
 
     async def _restore_triggers(self, saved_triggers: list[dict]) -> None:
-        """Re-create resumable triggers from saved state."""
+        """Re-create resumable triggers from saved state.
+
+        One of the config that was taken away in this session stays away.
+        """
+        for saved in saved_triggers:
+            if saved.get("dropped"):
+                await self.trigger_manager.remove(saved["trigger_id"])
         for saved in saved_triggers:
             trigger_id = saved.get("trigger_id", "")
             type_name = saved.get("type", "")
@@ -265,6 +271,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
 
         A stop from then on is a stop of the new turn, however far it is.
         """
+        self.turn_over = False
         self._interrupt_requested = False
         self.controller._interrupted = False
         self._clear_rerun_execution_error(event)
@@ -818,6 +825,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             self._tell_plugins,
             # A turn that is over in the session file has reached its receivers.
             self._emit_output_wiring,
+            self._tell_rest,
             self._tell_end,
             self._let_go_of_turn,
         ):

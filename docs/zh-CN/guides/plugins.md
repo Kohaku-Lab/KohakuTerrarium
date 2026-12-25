@@ -102,6 +102,7 @@ class ProjectHeaderPlugin(BasePlugin):
 | `get_prompt_content(context)`、`presentation_contribution(context)` | 返回 `str \| None` | [提示词贡献](#提供提示词) |
 | `doc_topics(context)`、`doc_topic(topic, context)` | 返回 `list[str]`；`str \| None` | [文档主题](#文档主题infoprefixtopic) |
 | `on_call_end(call)` | 返回 `StopTurn \| None` | 每次工具或子代理调用之后；`StopTurn(reason)` 结束这一轮 |
+| `on_request()` | 返回 `StopTurn \| None` | 每次请求模型之前，子代理的也一样；`StopTurn(reason)` 改为结束这一轮 |
 | `on_compact_start(context_length)` | 返回 `bool \| None` | 压缩之前；`False` 阻止这一次 |
 
 `pre_tool_execute` / `post_tool_execute` 收到的关键字参数包含 `tool_name`、`tool`（工具实例），在主代理中还有 `job_id` 与 `context`。请一律接受 `**kwargs`；之后可能加入新的关键字。
@@ -139,6 +140,32 @@ class ToolGuard(BasePlugin):
 - 清空的选项会回到它的 `default`。一段文字（列表里的也一样）最多 256 个字符，除非写了 `max_length`。
 - hook 里读 `self.options["most"]`，生物运行中改的值就会从下一次调用生效。由选项计算出来的东西放进 `refresh_options()`，每次修改后都会运行。
 - 配置里的值不对时，构建生物就会出错：`'most' must be an integer`。
+
+### 列表里怎么显示插件
+
+`listed` 决定插件在列出或开关插件的每个地方怎么出现：设置、聊天的右栏、Studio、手机、ktui 与 `/plugin`。
+
+| `listed` | 显示成 |
+|---|---|
+| `True`（默认） | 自己一项 |
+| 一个名称，例如 `"Weather"` | 写同一个名称的插件合成这个名称的一项，里面各有一个开关 |
+| `False` | 不显示：没有东西要用户决定的插件 |
+
+```python
+class Forecast(BasePlugin):
+    name = "forecast"
+    listed = "Weather"
+    group_order = 1
+    settings_at = "ext:my-weather/stations"
+```
+
+- `group_order` 决定这一项里开关的顺序，小的在前。
+- `settings_at` 写设置页里有这个插件所需东西的那一节，KT 的或包加上的都可以，也可写成 `section/card`；这一项会有一个打开它的按钮。
+- 不列出只是不显示。配置、`/plugin enable <name>`、`/module show <name>` 和 API 照样认得它；生物自己的配置写到的插件，Studio 都会显示。
+- 包可以在 `kohaku.yaml` 的条目写同样三个 key，以那里写的为准。那里有 `gone` 或 `replaced_by` 的插件不会列出。manifest 里不列出的，Library 与 `kt extension` 也不显示。
+- `standing()` 返回一个词，说明插件现在为它的生物做什么。KT 有对应文字时就会显示。
+
+KT 自己的插件里，`computer` 与 `browser` 是一项，`sandbox` 与 `budget` 各一项。`permgate`、`compact.auto`、`repeat_guard`、`goal`、`persistent`、`gems`、`ui.apps`、`ui.declarative` 与 `ui.view` 不列出。
 
 ### 插件的持久状态
 
@@ -299,6 +326,8 @@ plugins:
 
 插件也可以自己结束该轮：在 `on_call_end` 返回 `StopTurn(reason)`。用户会看到原因，Agent
 等待下一个输入。请见 [hook 参考](../reference/plugin-hooks.md)。
+
+要拦下的是下一次请求本身时，在 `on_request` 返回它。`context.cost()` 会说会话到目前花了多少，含子代理。写在 `kept_by_creature` 里的选项留在生物那里：子代理里的那份插件拿不到。
 
 ## 示例：token accounting
 

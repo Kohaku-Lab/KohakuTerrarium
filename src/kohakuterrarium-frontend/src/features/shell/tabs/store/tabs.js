@@ -228,6 +228,7 @@ export const useTabsStore = defineStore("tabs", {
       const search = tab?.search || ""
       if (search) {
         tab.search = ""
+        delete tab.studio
         this._dirty()
       }
       return search
@@ -261,8 +262,10 @@ export const useTabsStore = defineStore("tabs", {
           this.byId[spec.id].project = spec.project
           this.byId[spec.id].projectRequest = (this.byId[spec.id].projectRequest || 0) + 1
         }
-        if (["saved-sessions", "pearls", "session-viewer"].includes(spec.kind) && spec.search)
+        if (["saved-sessions", "pearls", "session-viewer"].includes(spec.kind) && spec.search) {
+          if (spec.studio) this.byId[spec.id].studio = true
           this.byId[spec.id].search = spec.search
+        }
         if (spec.kind === "catalog" && spec.view) {
           this.byId[spec.id].view = spec.view
           this.byId[spec.id].machine = spec.machine || ""
@@ -801,6 +804,10 @@ export const useTabsStore = defineStore("tabs", {
           return null
         }
         if (prepared.action !== "resume") return null
+        const { useConversationsStore } = await import("@/features/shell/store/conversations")
+        const { handOver, lastRunOf } = await import("@/features/shell/store/lastRun")
+        const row = useConversationsStore().rows.find((one) => one.saved_name === sessionName)
+        const last = lastRunOf([row?.conversation_id, sessionName])
         const result = await resumeWithImageChoices((imageOptions) =>
           sessionAPI.resume(sessionName, {
             onNode,
@@ -815,6 +822,7 @@ export const useTabsStore = defineStore("tabs", {
         if (!result) return null
         id = result.instance_id
         resumeMeta = resumedTabMeta(result, sessionName)
+        await handOver(last, id)
       } else {
         if (!configPath) throw new Error("createSession: configPath required")
         if (!pwd) throw new Error("createSession: pwd required")

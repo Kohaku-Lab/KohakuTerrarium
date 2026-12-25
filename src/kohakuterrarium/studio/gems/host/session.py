@@ -15,7 +15,7 @@ from kohakuterrarium.errors import (
     SessionNotResumableError,
 )
 from kohakuterrarium.session.files import lasting_path, same_session
-from kohakuterrarium.session.machines.holder import is_of_worker
+from kohakuterrarium.session.machines.holder import HOST_NODE, is_of_worker
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.target import current_file
 from kohakuterrarium.session.vault.apart.program import is_corruption
@@ -177,7 +177,9 @@ class GemSession:
                 return
             await asyncio.to_thread(mark_live, self._engine, session_id, store)
             if self.creature is not None:
-                await agent_toggle_plugin(self.creature.agent, GemsPlugin.name, False)
+                await agent_toggle_plugin(
+                    self.creature.agent, GemsPlugin.name, False, by_hand=False
+                )
 
     def _loaded(self) -> str:
         """The session of its file when a cut wake loaded it, else empty."""
@@ -285,7 +287,7 @@ class GemSession:
         view = with_file(await sessions(self._service, sure=True), saved)
         if view is not None and view.far and not view.is_away:
             seconds, path = link.RESUME_SECONDS, str(saved)
-            await link.ask(self._engine, "resume", seconds, path=path, here=True)
+            await link.ask(self._engine, "resume", seconds, path=path, on=HOST_NODE)
 
     async def _enter(self, session_id: str) -> None:
         """Find its creature in a session that was just loaded."""
@@ -320,7 +322,7 @@ class GemSession:
         for name, wanted in ((GemsPlugin.name, True), (GATE, False)):
             plugins = agent.plugins
             if plugins.get_plugin(name) and plugins.is_enabled(name) != wanted:
-                await agent_toggle_plugin(agent, name, wanted)
+                await agent_toggle_plugin(agent, name, wanted, by_hand=False)
         if self._desk.prompt() not in agent.get_system_prompt():
             agent.refresh_system_prompt()
 

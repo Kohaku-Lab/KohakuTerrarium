@@ -20,11 +20,16 @@ async def test_a_user_input_event_runs_the_user_turn_callback():
     def rouse() -> None:
         calls.append("other turn")
 
+    async def stopped() -> None:
+        calls.append("stopped")
+
     await plugin.on_event(TriggerEvent(type="user_input", content="hi"))
-    plugin.set_turn_callbacks(note, rouse)
+    plugin.set_turn_callbacks(note, rouse, stopped)
     await plugin.on_event(TriggerEvent(type="drive_ready", content="go"))
     assert calls == []
     await plugin.on_event(TriggerEvent(type="user_input", content="hi"))
     assert calls == ["other turn", "user turn"]
     await plugin.on_event(TriggerEvent(type="timer", content="tick"))
     assert calls[2:] == ["other turn"]
+    await plugin.on_interrupt()
+    assert calls[3:] == ["stopped"]

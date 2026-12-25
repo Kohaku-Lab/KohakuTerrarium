@@ -59,6 +59,7 @@ async def test_choosing_a_place_is_all_there_is_to_it(place, http):
         "keeps": True,
         "shared": False,
         "licensed": False,
+        "deaf": "",
         "status": READY,
         "reason": "",
         "detail": "",

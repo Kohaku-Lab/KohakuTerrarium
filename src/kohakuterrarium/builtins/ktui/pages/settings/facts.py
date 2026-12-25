@@ -61,7 +61,8 @@ def _used(usage: Usage) -> str:
 def cost_rows(shell: "KtuiShell") -> tuple[str, list[Row]]:
     """The session's cost, and the share of each creature and of its sub-agents.
 
-    A creature that left has one row, with what its sub-agents cost.
+    A creature that left has one row, with what its sub-agents cost; it opens its
+    conversation.
     """
     rows = []
     total = no_cost()
@@ -79,7 +80,8 @@ def cost_rows(shell: "KtuiShell") -> tuple[str, list[Row]]:
             rows.append(Row(f"{name}: {what}", money(media)))
         add_cost(total, u.whole_cost())
     for name, u in shell.gone.not_here().items():
-        rows.append(Row(say("{name} left", name=name), _used(u)))
+        label = say("{name} left", name=name)
+        rows.append(Row(label, _used(u), f"left:{name}", say("read")))
         add_cost(total, u.cost)
     if not rows:
         return say("nothing yet"), [Row(say("nothing used yet"), faint=True)]

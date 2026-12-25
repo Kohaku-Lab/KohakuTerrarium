@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from types import SimpleNamespace
 from typing import Any
 
+from kohakuterrarium.core.agent.left_out import LeftOut
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.core.config.serde import pack_agent_config
 from kohakuterrarium.modules.output.base import OutputModule
@@ -54,6 +55,8 @@ class _FakeAgent:
             _profile_max_context=8000,
         )
         self.compact_manager = None
+        self.left_out = LeftOut()
+        self.prompt_sections: dict[str, str] = {}
         self.session_store = None
         self.session = None
         self.executor = None
@@ -81,6 +84,10 @@ class _FakeAgent:
 
     def llm_identifier(self) -> str:
         return self.config.model
+
+    def set_system_prompt_section(self, owner: str, content: str) -> None:
+        """Keep what ``owner`` adds to the prompt, which no model here reads."""
+        self.prompt_sections[owner] = content
 
     async def start(self) -> None:
         self._running = True

@@ -34,7 +34,7 @@ describe("/btw command routing", () => {
         "--open job-a",
       ]) {
         expect(await chat.send(`/btw ${args}`)).toEqual({ handled: "command", result })
-        expect(command).toHaveBeenLastCalledWith("graph-a", "root", "btw", args)
+        expect(command).toHaveBeenLastCalledWith("graph-a", "root", "btw", args, "")
       }
       chat._onMessage({
         type: "activity",

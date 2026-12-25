@@ -1,8 +1,9 @@
 """One conversation on a page: opened while it is written, and read again once it is saved.
 
-A creature reads, fails, writes a file, shows a picture and hands over a pearl. What the
+A creature reads, looks for a file that is not there, writes one, shows a picture and hands over a pearl. What the
 person opened stays open when the turn ends, the view stays at the end, and the saved
-session shows the same: the picture, the changed file, the pearl, under its own name.
+session shows the same: the picture, the changed file, the pearl, what a command
+answered, under its own name.
 """
 
 import re
@@ -32,7 +33,10 @@ SCRIPT = [
     {
         "match": "Sort the jars",
         "response": "I look first.",
-        "calls": [["read", {"path": "jars.txt"}]],
+        "calls": [
+            ["read", {"path": "jars.txt"}],
+            ["read", {"path": "lost.txt"}],
+        ],
     },
     {
         "match": "Sort the jars",
@@ -94,7 +98,14 @@ def test_a_conversation_is_the_same_while_written_and_when_read_again(
         call.get_by_text("read", exact=True).first.click()
         call.get_by_text("three jars").first.wait_for(timeout=SHOWN)
         call.evaluate("one => { one.dataset.seen = 'yes' }")
-        page.locator("[data-test=jump-to-latest]").click(timeout=SHOWN)
+        # The wheel turned to the end of an answer that grows is a reader who follows again.
+        view.hover()
+        page.mouse.wheel(0, -300)
+        page.locator("[data-test=jump-to-latest]").wait_for(timeout=SHOWN)
+        page.mouse.wheel(0, 5000)
+        page.locator("[data-test=jump-to-latest]").wait_for(
+            state="hidden", timeout=SHOWN
+        )
         changed = view.locator("[data-test=turn-changes]")
         changed.wait_for(timeout=SHOWN)
         assert view.locator("[data-seen=yes]").get_by_text("three jars").count()
@@ -112,7 +123,31 @@ def test_a_conversation_is_the_same_while_written_and_when_read_again(
             lines = reader.locator("td", has_text="2026-12-11")
             assert lines.evaluate("one => getComputedStyle(one).whiteSpace") == "nowrap"
 
+        # KT says in the words of the page why a call failed, above what the tool said.
+        lost = view.locator("[data-calls]", has_text="lost.txt").last
+        assert "lost.txt is not there" in lost.inner_text()
+        lost.get_by_text("read", exact=True).first.click()
+        lost.get_by_text("File not found: lost.txt").wait_for(timeout=SHOWN)
+        assert "lost.txt is not there" in lost.locator("p").first.inner_text()
+
         is_whole(view)
+        # A second window that is open beside it has the answer without reading again.
+        other = browser.new_page(
+            viewport={"width": 1280, "height": 700}, locale="en-US"
+        )
+        other.goto(f"{server.url}/?open=session/{sid}")
+        other.locator("img[alt=shelf]").wait_for(timeout=SHOWN)
+        box.fill("/status")
+        page.keyboard.press("Enter")
+        answered = view.locator("section", has=page.locator("code", has_text="/status"))
+        answered.get_by_text("Messages").first.wait_for(timeout=SHOWN)
+        beside = other.locator("section", has=other.locator("code", has_text="/status"))
+        beside.get_by_text("Messages").first.wait_for(timeout=SHOWN)
+        assert (answered.count(), beside.count()) == (1, 1)
+        other.close()
+        page.reload()
+        answered.get_by_text("Messages").first.wait_for(timeout=SHOWN)
+        assert answered.count() == 1
         page.close()
 
         # Ended, the history shows the same, under the name of the session.
@@ -125,13 +160,16 @@ def test_a_conversation_is_the_same_while_written_and_when_read_again(
         reader = page.locator("[data-test=saved-conversation]")
         reader.locator("img[alt=shelf]").wait_for(timeout=SHOWN)
         is_whole(reader)
-        reader.locator("[data-test=turn-changes] button").first.click()
         named = reader.locator("[data-test=turn-changes-list]")
         assert named.inner_text().split()[0] == "plan.txt"
         assert not named.locator("button").count(), "nothing is opened or undone here"
         page.locator("[data-tab-id]", has_text=re.compile("^Jars$")).wait_for(
             timeout=SHOWN
         )
+        answered = reader.locator(
+            "section", has=page.locator("code", has_text="/status")
+        )
+        assert answered.count() == 1
         reader.get_by_text("Week plan").first.click()
         page.get_by_role("heading", name="Water on Monday").wait_for(timeout=SHOWN)
         page.close()

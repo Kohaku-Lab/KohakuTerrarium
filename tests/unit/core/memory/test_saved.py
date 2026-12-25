@@ -1,5 +1,7 @@
 """Unit tests for :mod:`kohakuterrarium.core.memory.saved`."""
 
+from contextlib import closing
+
 import pytest
 
 from kohakuterrarium.core.memory.model import CREATURE, EARLIER, USER
@@ -11,9 +13,8 @@ from tests.helpers.pearl_agents import RecordedAgent
 
 @pytest.fixture
 def store(tmp_path):
-    store = SessionStore(tmp_path / "s.kohakutr")
-    yield store
-    store.close()
+    with closing(SessionStore(tmp_path / "s.kohakutr")) as store:
+        yield store
 
 
 def _restored(store) -> Scratchpad:

@@ -56,7 +56,7 @@ PLAIN = {
     "session/search/index.py": "tables of KohakuVault",
     "session/search/tables/inside.py": "tables of KohakuVault",
     "session/search/tables/previous.py": "tables of KohakuVault",
-    "studio/persistence/giving.py": "files that a session shows",
+    "studio/persistence/giving/copies.py": "files that a session shows",
     "studio/persistence/raw_file.py": "writes into the archive that is sent",
     "studio/persistence/viewer/export_pictures.py": "pictures of a session",
     "studio/sessions/giving/along.py": "files that a session shows",
@@ -115,21 +115,23 @@ def _is_plain(owner, name):
     )
 
 
-def _places(kind):
-    found = set()
+def _places():
+    """Who opens what, by kind."""
+    found = {"sqlite": set(), "vault": set(), "plain": set()}
     for file in SOURCE.rglob("*.py"):
         name = file.relative_to(SOURCE).as_posix()
         text = file.read_text(encoding="utf-8")
-        if kind in _opens(text, name.startswith(FOLDERS)):
-            found.add(name)
+        of_sessions = name.startswith(FOLDERS)
+        # Outside those folders only these words can belong to an opening.
+        if of_sessions or "sqlite3" in text or "Vault" in text:
+            for kind in _opens(text, of_sessions):
+                found[kind].add(name)
     return found
 
 
-@pytest.mark.parametrize(
-    ("kind", "known"), [("sqlite", SQLITE), ("vault", VAULT), ("plain", PLAIN)]
-)
-def test_only_known_places_open_database_files(kind, known):
-    assert sorted(_places(kind)) == sorted(known), (
+def test_only_known_places_open_database_files():
+    known = {"sqlite": set(SQLITE), "vault": VAULT, "plain": set(PLAIN)}
+    assert _places() == known, (
         "go through session/vault/apart (Python's SQLite, copies) or "
         "utils/file/beside.read_start (the first bytes); add a place here only when "
         "it cannot meet a file that KohakuVault has open"

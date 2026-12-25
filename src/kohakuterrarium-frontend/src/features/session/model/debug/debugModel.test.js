@@ -10,6 +10,7 @@ describe("debug rows", () => {
     const rows = eventRows({
       root: [
         { id: 1, role: "user", content: "hi", timestamp: "2026-10-08T10:00:00Z" },
+        { id: 9, role: "assistant", parts: [], timestamp: "2026-10-08T10:00:01Z" },
         {
           id: 2,
           role: "assistant",

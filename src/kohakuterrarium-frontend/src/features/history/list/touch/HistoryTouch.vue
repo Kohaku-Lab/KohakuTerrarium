@@ -11,7 +11,7 @@
         <span class="i-carbon-search shrink-0 text-lg text-warm-500" />
         <input v-model="search" type="search" enterkeyhint="search" autocapitalize="off" autocomplete="off" spellcheck="false" class="flex-1 min-w-0 h-full bg-transparent border-none outline-none text-base text-warm-800 dark:text-warm-100 placeholder:text-warm-500" :placeholder="hint" :aria-label="hint" data-test="history-search" data-control="history.search" @keydown.enter="$event.target.blur()" @keydown.escape="search = ''" />
       </label>
-      <button type="button" class="shrink-0 w-11 h-11 rounded-xl border-0 flex items-center justify-center text-[19px]" :class="project || narrowed ? 'bg-iolite text-white active:bg-iolite-shadow' : 'bg-transparent text-warm-600 dark:text-warm-400 active:bg-warm-200/60 dark:active:bg-warm-800'" :aria-label="[t('history.filter'), projectName, monthName, creature].filter(Boolean).join(': ')" aria-haspopup="dialog" data-test="history-filter" @click="filtering = true"><span class="i-carbon-settings-adjust" /></button>
+      <button type="button" class="shrink-0 w-11 h-11 rounded-xl border-0 flex items-center justify-center text-[19px]" :class="project || narrowed ? 'bg-iolite text-white active:bg-iolite-shadow' : 'bg-transparent text-warm-600 dark:text-warm-400 active:bg-warm-200/60 dark:active:bg-warm-800'" :aria-label="[t('history.filter'), projectName, monthName, creature].filter(Boolean).join(': ')" aria-haspopup="dialog" data-control="history.filter" data-test="history-filter" @click="filtering = true"><span class="i-carbon-settings-adjust" /></button>
     </div>
 
     <div ref="scroller" class="relative flex-1 min-h-0 overflow-y-auto overscroll-none" :aria-busy="loading" data-test="history-list" @scroll.passive="onScroll">
@@ -28,6 +28,7 @@
       <div v-else-if="!rows.length && !error" :class="NOTE" data-test="history-empty">
         <p class="m-0">{{ nothing }}</p>
         <p v-if="filtered && !reading && !unread" class="m-0 mt-1 kt-text-caption" data-test="history-covers">{{ t("find.covers") }}</p>
+        <p v-if="filtered && !reading && away" class="m-0 mt-1 kt-text-caption tabular-nums" data-test="history-away">{{ t("marks.count", { n: away }) }}</p>
         <p v-if="!filtered && !project && !narrowed && !away" class="m-0 mt-1 text-[13px]">{{ t("sessions.noSavedHint") }}</p>
         <button v-if="project || narrowed" type="button" :class="RETRY" class="mt-2" data-test="history-everywhere" @click="everywhere">{{ t(narrowed ? "history.everywhere" : "lab.history.allProjects") }}</button>
       </div>
@@ -46,7 +47,7 @@
       </div>
     </div>
 
-    <FilterSheet v-if="filtering" v-model:sort="sort" v-model:project="project" v-model:resume-on="resumeOn" v-model:grouped="grouped" v-model:month="month" v-model:creature="creature" v-model:show-away="showAway" :away="filtered ? 0 : away" :sorts="sorts" :months="months" :creatures="creatures" :projects="projectOptions" :unassigned="projects.unassigned.session_count" :all="everything" :sites="cluster.showPickers ? cluster.sites : []" @close="filtering = false" @refresh="refresh" @choose="startChoosing" @import="takeIn" />
+    <FilterSheet v-if="filtering" v-model:sort="sort" v-model:project="project" v-model:resume-on="resumeOn" v-model:grouped="grouped" v-model:month="month" v-model:creature="creature" v-model:show-away="showAway" :away="away" :sorts="sorts" :months="months" :creatures="creatures" :projects="projectOptions" :unassigned="projects.unassigned.session_count" :all="everything" :sites="cluster.showPickers ? cluster.sites : []" @close="filtering = false" @refresh="refresh" @choose="startChoosing" @import="takeIn" />
     <ActionsSheet v-if="chosen" :row="chosen" :takeover="takeoverOf(chosen)" :busy="!!resuming" @close="chosenKey = ''" @act="run" @read="fetchSessions(false, true)" />
     <BuildEmbeddingsModal v-if="embeddings.row" v-model="embeddings.open" :session-name="embeddings.row.key" :rebuild="embeddings.rebuild" @completed="fetchSessions(true)" />
   </div>
@@ -134,7 +135,8 @@ const nothing = computed(() => {
   return t(project.value ? "lab.history.projectEmpty" : "sessions.noSaved")
 })
 
-const asksOfRow = (row) => (row.live ? asksOf(waiting.items.value, row.live.runtime_id) : [])
+// One whose machine is away has no other id than its name.
+const asksOfRow = (row) => asksOf(waiting.items.value, row.live?.runtime_id || row.key)
 const isOpen = (row) => columns.value === 2 && [`session:${row.key}`, `attach:${row.live?.runtime_id}`].includes(tabs.activeId)
 
 function open(row) {

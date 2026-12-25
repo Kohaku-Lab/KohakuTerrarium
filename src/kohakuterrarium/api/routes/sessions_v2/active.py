@@ -24,6 +24,7 @@ from kohakuterrarium.api.routes.persistence.resume.coordinator import (
     detachable,
     resume_coordinator,
 )
+from kohakuterrarium.api.routes.persistence.resume.managers import open_saved
 from kohakuterrarium.api.routes.sessions_v2._helpers import resolve_creature_id
 from kohakuterrarium.api.routes.sessions_v2.start_there import Bringer
 from kohakuterrarium.api.routing import Router
@@ -50,6 +51,7 @@ from kohakuterrarium.studio.persistence.live import SessionNotLiveError, ask_liv
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.cluster.fold import home_member
 from kohakuterrarium.studio.sessions.handles import Session
+from kohakuterrarium.studio.sessions.left_out import use_all_parts
 from kohakuterrarium.studio.sessions.owner import record_owner
 from kohakuterrarium.studio.sessions.registry import session_pwd
 from kohakuterrarium.studio.sessions.rejoined import follow_sessions
@@ -551,6 +553,18 @@ async def stop_active_session(
             verb="stop",
         )
         return {"status": "stopped", "waiting": waiting}
+    except KeyError as e:
+        raise HTTPException(404, error_text(e))
+
+
+@router.post("/{session_id}/use-all-parts")
+@detachable
+async def use_all_session_parts(
+    session_id: str, service: TerrariumService = Depends(get_service)
+):
+    """Load a session from elsewhere again with all that its file names; it stays so."""
+    try:
+        return {"session_id": await use_all_parts(service, session_id, open_saved)}
     except KeyError as e:
         raise HTTPException(404, error_text(e))
 

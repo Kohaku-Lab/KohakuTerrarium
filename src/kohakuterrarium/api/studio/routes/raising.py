@@ -36,6 +36,10 @@ Kind = Literal["trial", "keeper"]
 NEW = "new-creature"
 
 
+class WishBody(BaseModel):
+    wish: str = ""
+
+
 class KindBody(BaseModel):
     kind: Kind
 
@@ -59,6 +63,10 @@ class PairBody(BaseModel):
 
 class MessagesBody(BaseModel):
     messages: list[str]
+
+
+class TriggerBody(BaseModel):
+    trigger: str
 
 
 class NameBody(BaseModel):
@@ -103,15 +111,27 @@ def target_workspace(
 
 
 @router.post("/creatures", status_code=201)
-async def begin(ws: Workspace = Depends(get_workspace)) -> dict[str, str]:
-    """Make an empty creature under a name that is free, for the keeper to fill."""
+async def begin(
+    body: WishBody | None = None,
+    ws: Workspace = Depends(get_workspace),
+    own_folder: Path | None = Depends(get_account_folder),
+    service: Any = Depends(get_service),
+) -> dict[str, str]:
+    """Make an empty creature under a name that is free, for the keeper to fill.
+
+    The lists call it by the first line of ``wish`` until it gets a name.
+    """
 
     def make() -> str:
         name = free_name(NEW, lambda one: (Path(ws.root) / "creatures" / one).exists())
         ws.scaffold_creature(name, None, starter="blank")
         return name
 
-    return {"name": await asyncio.to_thread(make)}
+    name = await asyncio.to_thread(make)
+    if body is not None and body.wish.strip():
+        at = raised_creature(name, ws, own_folder)
+        await ask_here(service, "raising.begun", at=at, wish=body.wish)
+    return {"name": name}
 
 
 @router.get("/creatures")
@@ -168,6 +188,16 @@ async def work_in(
     """Have the trial work in another folder."""
     paths.check(body.folder, "write")
     return await ask_here(service, "raising.work_in", at=at, folder=body.folder)
+
+
+@router.post("/creatures/{name}/wake")
+async def wake(
+    body: TriggerBody,
+    at: dict[str, str] = Depends(raised_creature),
+    service: Any = Depends(get_service),
+) -> dict:
+    """Send the trial now what one of its timers or schedules sends when it is due."""
+    return await ask_here(service, "raising.wake", at=at, trigger=body.trigger)
 
 
 @router.post("/creatures/{name}/values", dependencies=[Depends(verify_admin_token)])

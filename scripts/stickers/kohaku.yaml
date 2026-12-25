@@ -62,6 +62,12 @@ coral-throw: {who: [coral], moods: [love, happy, moved], en: "Coral throws lots 
 coral-burger: {who: [coral], moods: [food, wow, hungry], en: "Coral and a burger bigger than she is", zh-TW: 珊瑚的漢堡比她還大, zh-CN: 珊瑚的汉堡比她还大, ja: 珊瑚より大きいハンバーガー, ko: "산호보다 큰 햄버거", de: "Koralle und ein Burger, größer als sie"}
 aquamarine-float: {who: [aquamarine], moods: [relax, content], en: "Aquamarine floats, relaxed", zh-TW: 海藍寶漂著放鬆, zh-CN: 海蓝宝漂着放松, ja: アクアマリンがぷかぷかのんびり, ko: "아콰마린이 둥둥 느긋", de: "Aquamarin lässt sich treiben"}
 aquamarine-rain: {who: [aquamarine], moods: [sad, sorry], en: "Aquamarine in the rain, a little sad", zh-TW: 海藍寶在雨裡，小小難過, zh-CN: 海蓝宝在雨里，有点难过, ja: アクアマリンが雨の中でしょんぼり, ko: "아콰마린이 비를 맞으며 조금 슬퍼", de: "Aquamarin im Regen, ein bisschen traurig"}
+mila-ill-do-it: {who: [mila], moods: [ok, helpless], en: "Mila says fine, I'll do it", zh-TW: 蜜蠟說好吧，我來, zh-CN: 蜜蜡说好吧，我来, ja: ミラが「はいはい、私がやる」, ko: "밀라가 알았어, 내가 할게", de: "Mila sagt: na gut, ich mach’s"}
+mila-out-of-amber: {who: [mila], moods: [morning, back, daze], en: "Mila just woke up", zh-TW: 蜜蠟剛醒, zh-CN: 蜜蜡刚醒, ja: ミラがいま起きた, ko: "밀라가 방금 깼어", de: "Mila ist gerade aufgewacht"}
+mila-it-runs: {who: [mila], moods: [done, smug], en: "Mila got it running, but it's ugly", zh-TW: 蜜蠟說能跑了，但很醜, zh-CN: 蜜蜡说能跑了，但很丑, ja: ミラ「動いた、見た目はひどいけど」, ko: "밀라가 돌아가긴 해, 못생겼지만", de: "Mila hat es zum Laufen gebracht, schön ist es nicht"}
+mila-asleep: {who: [mila], moods: [sleep, hug], en: "Mila is fast asleep", zh-TW: 蜜蠟睡著了, zh-CN: 蜜蜡睡着了, ja: ミラがぐっすり, ko: "밀라가 푹 자는 중", de: "Mila schläft tief und fest"}
+mila-late-night: {who: [mila], moods: [lateNight, working, exhausted], en: "Mila says just one more fix", zh-TW: 蜜蠟說再改一下就好, zh-CN: 蜜蜡说再改一下就好, ja: ミラ「あと一か所だけ」, ko: "밀라가 하나만 더 고치고", de: "Mila sagt: nur noch eine Sache"}
+mila-thank-you: {who: [mila], moods: [moved, happy, love], en: "Mila got your gift", zh-TW: 蜜蠟收到你的心意了, zh-CN: 蜜蜡收到你的心意了, ja: ミラが受け取ったよ, ko: "밀라가 잘 받았어", de: "Mila hat dein Geschenk bekommen"}
 pets-hug: {who: [pets], moods: [hug, love, happy], en: "The axolotl and the fish hug tight", zh-TW: 六角恐龍和魚抱緊緊, zh-CN: 六角恐龙和鱼抱紧紧, ja: ウーパールーパーと魚がぎゅっ, ko: "아홀로틀과 물고기가 꼭 안기", de: "Axolotl und Fisch umarmen sich fest"}
 pets-flat: {who: [pets], moods: [lazy, exhausted], en: "The axolotl and the fish lie flat", zh-TW: 六角恐龍和魚攤平, zh-CN: 六角恐龙和鱼摊平, ja: ウーパールーパーと魚がぺたんこ, ko: "아홀로틀과 물고기가 납작", de: "Axolotl und Fisch liegen platt da"}
 axolotl-shock: {who: [pets], moods: [shocked, panic], en: "The axolotl is shocked", zh-TW: 六角恐龍震驚, zh-CN: 六角恐龙震惊, ja: ウーパールーパーが衝撃を受ける, ko: "아홀로틀이 충격", de: "Der Axolotl ist schockiert"}

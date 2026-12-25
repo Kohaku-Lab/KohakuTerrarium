@@ -19,18 +19,17 @@ version, and you can go back to any of them.
 |---|---|---|---|
 | Open the canvas | A pearl's card in the chat, or the canvas button with the number above the composer | | |
 | Have something made | Ask for it in the chat | Ask for it in the chat | |
-| Find what was made in any session | The page **Pearls**, after History in the sidebar | | |
-| Open a pearl without the chat of its session | Its card on the page **Pearls**, or **Open by itself** at the top of the canvas | | |
+| Find what was made in any session | The page **Pearls**, after History in the sidebar | `/pearls` | |
+| Open a pearl without the chat of its session | Its card on the page **Pearls**, or **Open by itself** at the top of the canvas | `/pearls` → the pearl: its text; `b` opens it in the browser | |
 | Change a pearl yourself | The pencil on the canvas (**Edit**) | | |
-| Delete a pearl | **More** → **Delete** on the canvas, or the bin on its card on the page **Pearls** | | |
+| Delete a pearl | **More** → **Delete** on the canvas, or the bin on its card on the page **Pearls** | `/pearls` → the pearl → `d` | |
 | Put a code block on it | **Open in canvas** on the block | | |
-| Switch it off or on for a running creature | The session's **Settings** → **Tools & Plugins** → **Plugins** → `ui.apps` | `/plugin` → `ui.apps` | |
-| Default for every new session | Settings → **Tools & Plugins** → **Plugins** → `ui.apps` | | |
+| Switch it off or on for a running creature | `/plugin disable ui.apps` in its chat | the same | |
 | Give it to a creature in every client | **Studio** → the creature → **What it can do** | | `canvas` under `tools:` in its config |
 
 It is on by default. The creatures of `kt-biome` can also make pearls while you talk to them in the
-terminal; ktui does not draw them; the line of the call says where to see them: the address of the
-KT server, or `kt serve` and then the page **Pearls**.
+terminal. In ktui, `/pearls` lists those of every session: a document or code is read there, with its
+older versions, and `b` opens a page or a drawing in the browser.
 
 ## What a pearl can be
 
@@ -77,7 +76,7 @@ The line at the top of the canvas holds:
 | **More** → **Delete** | [Deletes the pearl](#delete-one) with all its versions. |
 
 A page cannot reach the rest of KT, and it asks the internet for data only where you allow it. Of your files it shows only pictures from the
-creature's working folder that it names itself, read while the session runs; a download takes them along.
+creature's working folder that it names itself; a download takes them along.
 When a page asks for something that will not load, the creature is told so as it makes the page. Links open
 in your browser. What a page stores, such as a high score or a list, is kept with it. A page loads
 scripts, styles and fonts from a [list of known hosts](chat-widgets.md#sandbox-and-network). When it wants something
@@ -141,7 +140,7 @@ deleting the session deletes its pearls. To keep one apart from the session, use
 
 The page **Pearls** shows the pearls of every session, running or not and on every machine, each as a small
 picture of what it looks like now: pages with their data and what is kept in them, documents, code and pictures. Pictures
-from the working folder are there while the session runs. The page finds
+from the working folder are read from there. The page finds
 them by name, project, creature, what the session is about, or the words of a page, document or code
 (the first 200,000 characters of each); then the card shows the line with your words. What has the words in its title comes first. A click on the
 name of a project keeps to that project. The same unchanged pearl in several sessions, as after a fork,
@@ -166,6 +165,7 @@ kept as a bookmark or opened again. The session need not run and is not started:
 - A page keeps what you set in it. What needs an answer of the creature needs the session: a line above the
   page says so and leads there.
 - While the session runs, a page can send to its creature, and a new version shows within a few seconds.
+- **Give a copy to…** gives another account of the server [a copy of its own](give-a-copy.md).
 - **Open in its session** goes to the chat, starting the session when it does not run.
 
 ## Delete one

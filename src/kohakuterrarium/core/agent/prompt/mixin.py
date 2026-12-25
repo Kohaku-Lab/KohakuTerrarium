@@ -262,7 +262,6 @@ class AgentPromptMixin:
         The request goes out next."""
         if self._sent_prompt(self._system_message()) is None:
             self.settle_system_prompt()
-        self.idle_compaction.request_goes_out()
 
     def settle_system_prompt(self) -> None:
         """Decide what the next request carries: the sent prompt and an addition, or a new one."""

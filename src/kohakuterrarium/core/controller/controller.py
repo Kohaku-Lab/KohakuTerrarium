@@ -99,6 +99,7 @@ from kohakuterrarium.parsing import (
     ToolCallEvent,
 )
 from kohakuterrarium.parsing.format import BRACKET_FORMAT, XML_FORMAT
+from kohakuterrarium.utils.clock import elapsed
 from kohakuterrarium.utils.limits import current_limits
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.text import fault_text
@@ -233,6 +234,8 @@ class Controller:
         self.media_session_path: str | None = None
         # Called before each LLM request so deferred prompt refreshes land between calls.
         self.before_llm_request: Callable[[], Awaitable[None]] | None = None
+        # Opens a request at the ``SilenceDesk`` of the creature, given the provider.
+        self.asks: Callable[[Any], Any] | None = None
         # Called once the messages of a request are settled, after any compaction.
         self.before_send: Callable[[], None] | None = None
         # Hears of each message with the ends of jobs that joins the conversation.
@@ -247,6 +250,10 @@ class Controller:
         self._remake: Callable[[], Awaitable[list[dict[str, Any]]]] | None = None
         # The estimated size of the last request to a model whose server told its context.
         self.sent_tokens = 0
+        # When it went out and to which model, on a clock that nobody sets.
+        self.elapsed: Callable[[], float] = elapsed
+        self.sent_at: float | None = None
+        self.sent_to: Any = None
         # The marks of the messages that request had, see ``message_marks``.
         self.sent_marks: list[int] = []
         # The tools in it that run at the provider.
@@ -460,6 +467,7 @@ class Controller:
         )
         kwargs.setdefault("reports", CallReports(self.output_router, self.registry))
         kwargs["remake"] = self._remake
+        kwargs["asks"] = self.asks and partial(self.asks, self.llm)
         return chat_with_recovery(self.llm, self.output_router, messages, **kwargs)
 
     async def _note_fault(self, content: str, exc: Exception) -> None:
@@ -730,7 +738,7 @@ class Controller:
         """The conversation as the present model gets it: with its pins, texts that fit
         its context, and each given file, picture and recording as that or as what stands
         for it. The results of its answer get the room that this leaves."""
-        await self.given.fit_texts(self.conversation.get_messages())
+        await self.given.fit(self.conversation.get_messages())
         if self.executor is not None:
             self.executor.answer_room = answer_room(self)
         messages = self.pinned.apply(

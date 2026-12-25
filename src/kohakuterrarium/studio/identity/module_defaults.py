@@ -70,11 +70,17 @@ def list_defaults() -> list[dict]:
         entry = saved.get(module["type"], {}).get(module["name"], {})
         options = _in_todays_names(plugins, module, entry.get("options", {}))
         module["options"] = {**module["options"], **options}
-        if options and module.get("gaps"):
+        if options and module["type"] == "plugin":
             module["gaps"] = _gaps_with(plugins, module["name"], options)
         if module["type"] == "plugin" and "enabled" in entry:
             module["enabled"] = entry["enabled"]
     return modules
+
+
+def standings() -> dict[str, str]:
+    """What each plugin would do now for a new creature, by its name (blocking)."""
+    modules = (m for m in list_defaults() if m["type"] == "plugin")
+    return {m["name"]: m["standing"] for m in modules if m["standing"]}
 
 
 def _gaps_with(

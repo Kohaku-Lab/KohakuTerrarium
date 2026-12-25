@@ -50,11 +50,16 @@ async def _run(
     return event
 
 
-def print_problem(prompts: Prompts, problem: dict[str, Any]) -> None:
-    """Title, cause and the raw text of a problem."""
+def print_problem(
+    prompts: Prompts, problem: dict[str, Any], *, explained: bool = False
+) -> None:
+    """Title, cause and the raw text of a problem; ``explained`` adds what helps."""
     prompts.say()
     prompts.say(problem["title"]["text"])
     prompts.say(problem["cause"]["text"])
+    for action in problem["actions"] if explained else ():
+        if "text" in action:
+            prompts.say(action["text"])
     if problem["detail"]:
         prompts.say(prompts.text("cli.details", text=problem["detail"]))
 
