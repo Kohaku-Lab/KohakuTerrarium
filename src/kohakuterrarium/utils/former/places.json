@@ -166,18 +166,29 @@
     "api.app": {
       "drive_error_handler": "api.answers.errors",
       "drive_error_status": "api.answers.errors",
+      "kt_error_handler": "api.answers.errors",
       "kt_error_status": "api.answers.errors",
       "lab_transport_error_handler": "api.answers.errors"
     },
     "api.auth.routes": {
       "change_my_password": "api.auth.login_routes"
     },
+    "api.routes.lab_status": {
+      "lab_status": "api.routes.machines.status"
+    },
     "api.routes.persistence.memory_index": {
       "BuildIndexRequest": "api.routes.persistence.search_index",
       "router": "api.routes.persistence.search_index"
     },
     "api.routes.persistence.viewer": {
+      "get_session_diff": "api.routes.persistence.viewer.viewer",
       "get_session_events": "api.routes.persistence.viewer.viewer",
+      "get_session_exchanges": "api.routes.persistence.viewer.viewer",
+      "get_session_export": "api.routes.persistence.viewer.viewer",
+      "get_session_summary": "api.routes.persistence.viewer.viewer",
+      "get_session_timeline": "api.routes.persistence.viewer.viewer",
+      "get_session_tree": "api.routes.persistence.viewer.viewer",
+      "get_session_turns": "api.routes.persistence.viewer.viewer",
       "router": "api.routes.persistence.viewer.viewer"
     },
     "api.routes.sessions_v2.memory": {
@@ -203,9 +214,12 @@
       "SCROLL_MAX_PX": "browser.actions.kinds",
       "SKIPPED": "browser.actions.report",
       "SLOW_KEY_S": "browser.actions.run",
+      "execute": "browser.actions.run",
       "format_details": "browser.actions.report",
       "format_report": "browser.actions.report",
-      "is_neutral": "browser.actions.parse"
+      "is_neutral": "browser.actions.parse",
+      "parse_actions": "browser.actions.parse",
+      "run_batch": "browser.actions.run"
     },
     "browser.driver": {
       "ABANDON_TIMEOUT_S": "browser.driver.playwright",
@@ -228,23 +242,29 @@
       "Attr": "builtins.kt_ui.markup.lex",
       "IMPLICIT_COMPONENTS": "builtins.kt_ui.markup.lex",
       "RAW_CHILD": "builtins.kt_ui.markup.lex",
-      "TEXT_CHILD": "builtins.kt_ui.markup.lex"
+      "TEXT_CHILD": "builtins.kt_ui.markup.lex",
+      "split_message": "builtins.kt_ui.markup.split"
     },
     "builtins.ktui.attach": {
       "ComposerHelper": "terminal.ktui.shell.attach",
       "ImageGrab": "terminal.ktui.shell.attach",
       "MAX_SUGGESTIONS": "terminal.ktui.shell.attach",
       "mentioned_files": "terminal.ktui.shell.attach",
+      "path_suggestions": "terminal.ktui.shell.attach",
       "working_dir": "terminal.ktui.shell.attach"
     },
     "builtins.ktui.chrome_data": {
       "DRIVE_EVERY": "terminal.ktui.frame.data",
       "Drives": "terminal.ktui.frame.data",
       "graph_of": "terminal.ktui.frame.data",
-      "jobs": "terminal.ktui.frame.data"
+      "jobs": "terminal.ktui.frame.data",
+      "members": "terminal.ktui.frame.data"
     },
     "builtins.ktui.page_modules": {
       "module_service": "terminal.ktui.pages.settings.modules"
+    },
+    "builtins.ktui.replay": {
+      "replay": "terminal.ktui.history.replay"
     },
     "builtins.ktui.shell_extras": {
       "Attention": "terminal.ktui.shell.attention"
@@ -266,6 +286,16 @@
     "builtins.tools.media.canvas_image": {
       "MAX_IMAGE_BYTES": "builtins.tools.files.read"
     },
+    "builtins.tools.notebook.edit": {
+      "MAX_RESULT_DIFF_LINES": "builtins.tools.files.edit"
+    },
+    "builtins.tools.web.fetch": {
+      "DEFAULT_PORTS": "builtins.tools.network",
+      "USER_AGENT": "builtins.tools.web.page.ways"
+    },
+    "builtins.tools.web.search_duckduckgo": {
+      "DDGS": "builtins.tools.web.ddgs_package"
+    },
     "builtins.user_commands": {
       "DrivesCommand": "terrarium.commands.drives",
       "SpawnCommand": "terrarium.commands.spawn"
@@ -274,8 +304,15 @@
       "raise_fd_limit": "utils.process.fd_limit"
     },
     "cli._aliases": {
+      "add_client_alias": "cli.parser.lab",
       "add_host_alias": "cli.parser.lab",
       "dispatch_host_alias": "cli.serve.aliases"
+    },
+    "cli._main": {
+      "main": "cli"
+    },
+    "cli.admin.admin": {
+      "add_admin_subparser": "cli.parser.admin"
     },
     "cli.config.config": {
       "add_config_subparser": "cli.parser.config"
@@ -303,10 +340,14 @@
     },
     "cli.packages": {
       "edit_cli": "cli.packages.packages",
+      "install_cli": "cli.packages.packages",
       "list_cli": "cli.packages.packages",
+      "show_agent_info_cli": "cli.packages.packages",
+      "uninstall_cli": "cli.packages.packages",
       "update_cli": "cli.packages.packages"
     },
     "cli.resume": {
+      "resume_cli": "cli.resume.resume",
       "run_engine_with_ktui": "cli.resume.resume",
       "run_engine_with_rich_cli": "cli.resume.resume",
       "run_engine_with_tui": "cli.resume.resume"
@@ -316,15 +357,21 @@
       "run_agent_cli": "cli.run.run"
     },
     "cli.self_uninstall": {
-      "add_self_uninstall_subparser": "cli.parser.program"
+      "add_self_uninstall_subparser": "cli.parser.program",
+      "self_uninstall_cli": "cli.uninstall.command"
     },
     "cli.self_update": {
       "add_self_update_subparser": "cli.parser.program"
     },
     "cli.serve": {
+      "add_serve_subparser": "cli.parser.server",
       "run_server_internal": "cli.serve.serve",
       "serve_cli": "cli.serve.serve",
-      "serve_logs_cli": "cli.serve.serve"
+      "serve_logs_cli": "cli.serve.serve",
+      "serve_restart_cli": "cli.serve.serve",
+      "serve_start_cli": "cli.serve.serve",
+      "serve_status_cli": "cli.serve.serve",
+      "serve_stop_cli": "cli.serve.serve"
     },
     "cli.service": {
       "add_service_subparser": "cli.parser.lab"
@@ -337,14 +384,31 @@
       "shims_summary": "cli.install.shims",
       "shims_uninstall": "cli.install.shims"
     },
+    "cli.version": {
+      "format_version_report": "cli.install.told"
+    },
     "core.agent.tools.enablement": {
       "FRAMEWORK_TOOL_EFFECTS": "core.tools.switch"
+    },
+    "core.compact.manager": {
+      "DEFAULT_MAX_TOKENS": "core.compact.config",
+      "MAX_SUMMARY_SPLITS": "core.compact.writing"
     },
     "core.conversation.settled_refresh": {
       "prepare_mutation_prefix": "session.conversation.settled_refresh"
     },
+    "llm.anthropic.format": {
+      "CLAUDE_MODEL_RE": "llm.anthropic.models",
+      "model_accepts_sampling": "llm.anthropic.models"
+    },
+    "llm.codex.auth": {
+      "oauth_login": "llm.codex.sign_in.flow"
+    },
     "llm.model_registry": {
       "is_local_endpoint": "llm.endpoint"
+    },
+    "llm.profiles.resolve": {
+      "delete_backend": "llm.profiles.removal"
     },
     "llm.responses.ws_recovery": {
       "event_field": "llm.responses.wire"
@@ -380,10 +444,17 @@
     },
     "studio.persistence.resume": {
       "announce_migration_if_needed": "session.resume.announce",
-      "open_store": "studio.persistence.resume.resume"
+      "open_store": "studio.persistence.resume.resume",
+      "resume_session": "studio.persistence.resume.resume"
+    },
+    "studio.persistence.viewer.rollups": {
+      "ERROR_EVENT_TYPES": "session.store.events.tally"
     },
     "studio.sessions.find": {
       "find_creature": "studio.node.find"
+    },
+    "studio.sessions.recipe_merge": {
+      "apply_recipe_to_session": "studio.sessions.lifecycle"
     },
     "terrarium.creature.ops": {
       "agent_get_module_options": "terrarium.creature.modules",
@@ -401,7 +472,13 @@
       "agent_toggle_plugin": "terrarium.creature.modules"
     },
     "terrarium.multi_node.channels": {
-      "channel_history": "terrarium.multi_node.channels.reading"
+      "channel_history": "terrarium.multi_node.channels.reading",
+      "cluster_members_for": "terrarium.multi_node.channels.reading",
+      "list_channels": "terrarium.multi_node.channels.reading"
+    },
+    "utils.file.newline": {
+      "CRLF": "utils.file.text.form",
+      "LF": "utils.file.text.form"
     }
   },
   "instead": {
