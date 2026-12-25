@@ -17,7 +17,7 @@ import threading
 import time
 import webbrowser
 from argparse import Namespace
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler
 
 import httpx
 import pytest
@@ -32,6 +32,7 @@ from kohakuterrarium.terminal.ktui.remote.session import RemoteSession
 from kohakuterrarium.utils.config_dir import server_run_dir
 from kohakuterrarium.utils.file.lock import FileLock
 from kohakuterrarium.utils.network import host_api
+from tests.helpers.network.local_http import LocalHTTPServer
 from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(240)
@@ -114,7 +115,7 @@ class _SlowStart:
 
     def __init__(self):
         self._now = 0.0
-        self.server = HTTPServer(("127.0.0.1", 0), _Page, bind_and_activate=False)
+        self.server = LocalHTTPServer(("127.0.0.1", 0), _Page, bind_and_activate=False)
         self.server.server_bind()
 
     def monotonic(self):

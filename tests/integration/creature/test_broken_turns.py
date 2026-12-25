@@ -492,8 +492,11 @@ async def test_a_creature_that_ends_in_a_tool_leaves_a_session_that_goes_on(
         ends.heard.clear()
         turn = asyncio.create_task(agent.run("go on", raise_on_error=False))
         await asyncio.wait_for(begun.wait(), 10)
-        await asyncio.wait_for(creature.stop(), 60)
+        stopping = asyncio.create_task(creature.stop())
+        # The turn does not wait for the tool, which ends only then.
         await asyncio.wait_for(turn, 10)
+        release.set()
+        await asyncio.wait_for(stopping, 60)
         assert ends.heard == ["turn", "stop", "unload"]
 
     # Each call has its answer, after a sudden end right behind the turn as well.
