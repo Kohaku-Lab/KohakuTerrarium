@@ -16,7 +16,7 @@
 import { computed, reactive, ref } from "vue"
 
 import KButton from "@/features/studio/common/KButton.vue"
-import KInput from "@/features/studio/common/KInput.vue"
+import KInput from "@/design/form/KInput.vue"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** Fields for what a creature needs from the user. `give(values)` keeps those that were filled in. */

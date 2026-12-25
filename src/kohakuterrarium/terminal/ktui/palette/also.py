@@ -160,7 +160,8 @@ COMMANDS = {
         "コンピューター クラスター ノード サイト 기계 컴퓨터 클러스터 노드 사이트 rechner maschine knoten standort"
     ),
     "invite": (
-        "symbiont kt-link claude code codex outside agent 共生者 共生體 外部 代理 邀請 共生体 邀请 "
+        "symbiont kt-link connect invite claude code codex agy antigravity outside agent 連接 连接 つなぐ 연결 verbinden "
+        "共生者 共生體 外部 代理 邀請 共生体 邀请 "
         "シンビオント エージェント 招待 심비온트 외부 에이전트 초대 fremder einladen"
     ),
     "model": (

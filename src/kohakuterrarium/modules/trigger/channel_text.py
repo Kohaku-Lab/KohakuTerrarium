@@ -11,8 +11,9 @@ _HEADING = re.compile(
 _STARTS = re.compile(rf"^{_HEADING.pattern}", re.MULTILINE)
 _SENDER = re.compile(r"^\[Channel '.*?' from (.+?)(?:, id [^\]\s,]+)?\]:", re.MULTILINE)
 _EARLIER = re.compile(
-    r"\s*\((?:Earlier messages in the channel: \d+|"
-    r"The channel may have earlier messages); read them with .*?(?:\.\)|$)",
+    r"\s*\((?:Said before you joined\.\)|(?:Said before you joined\. )?"
+    r"(?:Earlier messages in the channel: \d+|The channel may have earlier messages)"
+    r"; read them with .*?(?:\.\)|$))",
     re.MULTILINE,
 )
 _NOW_TOO = re.compile(r"\s*\([^\n()]+ reads? this now too\.\)")

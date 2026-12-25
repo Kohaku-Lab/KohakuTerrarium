@@ -22,7 +22,7 @@ from kohakuterrarium.core.jobs.label import (
 )
 from kohakuterrarium.llm.message import content_display_text
 from kohakuterrarium.session.given import WRITTEN_BY
-from kohakuterrarium.session.history.inbound import RESTARTED
+from kohakuterrarium.session.history.inbound import CRASHED, RESTARTED
 from kohakuterrarium.studio.gems.talk.kinds import reason
 
 _HEADING = re.compile(r"#{1,6}\s")
@@ -231,8 +231,8 @@ def waiting_line(item: dict) -> tuple[str, str]:
     files = item.get("files") or ()
     said = with_files(item.get("text" if files else "preview", ""), len(files))
     sender = str(item.get("from", "") or "")
-    if sender == RESTARTED:
-        return say("  queued · {restart_line}", restart_line=restart_line()), "faint"
+    if line := restart_line(sender):
+        return say("  queued · {restart_line}", restart_line=line), "faint"
     match item.get("kind"):
         case "user" if item.get("unsent"):
             line = texts.text("chat.unsent", texts.system_language(), said=said)
@@ -254,15 +254,20 @@ def waiting_line(item: dict) -> tuple[str, str]:
     return say("  queued · {source}: {said}", source=source, said=said), "faint"
 
 
-def restart_line() -> str:
-    """What a restart of the server says in the chat."""
-    return texts.text("chat.restarted", texts.system_language())
+_RESTARTS = {RESTARTED: "chat.restarted", CRASHED: "chat.crashed"}
+
+
+def restart_line(trigger: Any) -> str:
+    """What the chat says when a creature goes on after a restart of the server or of the
+    process of the creatures; "" for any other ``trigger``."""
+    key = _RESTARTS.get(trigger)
+    return texts.text(key, texts.system_language()) if key else ""
 
 
 def trigger_line(data: dict, name: str = "") -> str:
     """The line of a fired trigger."""
-    if data.get("trigger_id") == RESTARTED:
-        return f"↻ {restart_line()}"
+    if line := restart_line(data.get("trigger_id")):
+        return f"↻ {line}"
     if whys := data.get("why"):
         said = " · ".join(reason(why, say) for why in whys)
         return f"⚡ {say('woke up: {why}', why=one_line(said, 100))}"

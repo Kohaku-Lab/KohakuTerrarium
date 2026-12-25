@@ -33,6 +33,7 @@
               </template>
             </div>
           </div>
+          <slot v-if="part.id === 'subscriptions'" name="subscriptions" />
         </div>
       </section>
     </template>
@@ -52,7 +53,7 @@ import ValueForm from "@/features/setup/screen/ValueForm.vue"
  * Every way to a model: what was found on the host, the subscriptions, then the others. What is
  * typed, or done outside KT first, opens under its row. `pick` carries the source
  * and what was typed, `{value, api, key}`; `search` looks at the host again.
- * The slot `first` stands under what was found, the default one before the other ways.
+ * The slot `subscriptions` is the last row under these. The slot `first` stands under what was found, the default one before the other ways.
  */
 const props = defineProps({
   view: { type: Object, required: true },

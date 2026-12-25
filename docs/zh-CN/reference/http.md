@@ -228,13 +228,15 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `POST /api/setup/code` | 交出登录页面显示的代码：`{attempt, code}`。 |
 | `POST /api/setup/approvals` | 生物改东西之前是否先询问：`{choice}` 为 `ask` 或 `free`。`free` 对正在运行的生物也生效。 |
 | `POST /api/setup/start` | 准备第一只生物：`{choice}` 为 `ready` 或 `own`；不填就用设置时连接的那只。返回 `{creature, folder, message}`。 |
-| `GET /api/setup/offers` | `{offers}`：KT 推荐、这里还没装、在这台主机上用得到，而且这位用户没有收起的包，每个是 `{package, kind, state, title, detail, button, ...}`。`kind` 是 `starter` 或 `program`；`state` 是 `missing`，包随 KT 附上时是 `ready`。 |
+| `GET /api/setup/offers` | `{offers}`：KT 推荐、这里还没装、在这台主机上用得到，而且这位用户没有收起的包，每个是 `{package, program, kind, state, title, detail, button, ...}`。`kind` 是 `starter` 或 `program`，`program` 这时是它在 `/api/programs` 的 id；`state` 是 `missing`，包随 KT 附上时是 `ready`。 |
 | `POST /api/setup/offers/{package}` | 安装其中一个：`{offer, problem}`，其中一个是 null。 |
 | `DELETE /api/setup/offers/{package}` | 不再向这位用户提起它。 |
 | `GET /api/setup/tutorial` | 练习用的会话与当前这一课：`{available, session_id, creature_id, demo, lesson, after, texts}`。 |
 | `POST /api/setup/tutorial` | 教学的一步：`{action, demo?, lesson?}`。`start` 打开练习会话，`act` 做这一课的动作，`done` 标记 `lesson` 完成，`next` 到下一课，`leave` 结束（之后开始下一个会话时，练习会话会结束，那次回应里的 `put_away` 是它的 id；重启后也不会再回来，但留在历史里），`remove` 删除练习文件夹。返回同样的内容；`act` 之后 `todo` 是 `{session_id, send, open, card}`：要发给生物的消息，或要显示的东西，`card` 为 `{title, lines}`。 |
 | `POST /api/setup/answered` | 第一个问题已得到回答。 |
 | `POST /api/setup/dismiss`、`POST /api/setup/reopen` | 停止或重新提供设置。 |
+| `GET /api/programs` | 可以当生物的 Claude Code、Codex 和 Antigravity，每个是 `{id, name, detail, about, usable, asks_sign_in, installs, package, page, command, terms, button}`：在不在那台机器上、有没有登录。查询参数：`lang`、`node`（一台已连接的机器）。 |
+| `POST /api/programs/{program}/prepare` | 缺少包时安装，检查程序，并返回启动它的生物所需的 `{creature, models: [{id, name}], model}`；要用户先做的事以 `{problem}` 返回，和首次设置相同。`program` 是 `claude-code`、`codex` 或 `agy`。不会问任何模型。查询参数：`lang`、`node`。 |
 | `POST /api/setup/withdraw` | 不再使用另一个程序的登录：`{source}`。 |
 | `GET /api/lessons` | 用户看过哪些页面演示：`{new, way, seen}`。`new`：KT 第一次询问时，他还没有已保存的会话。`way`：他想先要什么，`creature`、`gem` 或空字符串。`seen`：演示的 id。 |
 | `POST /api/lessons/way` | 用户想先要什么：`{way}`。 |
@@ -341,7 +343,7 @@ Side effect：索引在第一次请求或 30 秒过后会重建。
 `id`、`conversation_id`、`runtime_id`、`saved_name`、`config_name`、`type`、
 `status`、`is_live`、`pwd`、`node_id`、`creatures`、`last_active` 和 `project`
 （`{"id", "name", "above"}` 或 `null`，规则与 `GET /api/sessions` 相同），还有 `kept_by`：
-Gems 自己住的会话是 `{"kind": "gem", "id"}`，其他是 `null`；`GET /api/sessions` 的行也有。`also_in` 是团队在其他机器上的生物所在的其他项目的 id：这样的项目不会再算一次、也不会再列一次这个会话。那里的行还有 `studio`：Studio 养生物用的会话是 `{"creature", "folder", "part", "now"}`，`part` 是 `trial`、`keeper` 或 `compared`，`now` 表示 Studio 正在用它继续；其他是 `null`。清单用 `title`、`summary`、`preview`（最先说的话）里第一个有内容的称呼会话，与 `GET /api/sessions` 相同，都没有就用 `config_name`。运行中的行另有 `turn`（`state`、
+Gems 自己住的会话是 `{"kind": "gem", "id"}`，其他是 `null`；`GET /api/sessions` 的行也有。`also_in` 是团队在其他机器上的生物所在的其他项目的 id：这样的项目不会再算一次、也不会再列一次这个会话。那里的行还有 `studio`：Studio 养生物或团队用的会话是 `{"creature", "folder", "part", "now", "team"}`，`part` 是 `trial`、`keeper` 或 `compared`，`now` 表示 Studio 正在用它继续，`team` 表示 `creature` 是团队的名称；其他是 `null`。清单用 `title`、`summary`、`preview`（最先说的话）里第一个有内容的称呼会话，与 `GET /api/sessions` 相同，都没有就用 `config_name`。运行中的行另有 `turn`（`state`、
 `started_at`、`ended_at`、`creature`，以及正在执行的工具或子代理名称 `job`，没有时为
 `null`；状态不明时整个为 `null`）、`waiting`（正在等用户回答的生物名称）与 `asks`（各自的问题：
 `creature`、`id`、`tool` 和 `subagent`（不是工具审批时为空），以及 `text`，即调用或问题的第一行，
@@ -683,7 +685,7 @@ job 不存在时返回 404。
 ### `POST /api/sessions/{session_id}/go-on`
 
 让会话里被 KT 某次重启中断的生物全部接着做。Body `{"id"}`：`GET /api/sessions/open` 里 `cut_off`
-其中一条（`{id, creatures, at}`）的 id。Response：`{"going": [名称]}`，已经没有在等的时为空。
+其中一条（`{id, creatures, at, crashed}`，只有运行生物的进程结束时 `crashed` 为 `true`）的 id。Response：`{"going": [名称]}`，已经没有在等的时为空。
 
 ### `POST /api/sessions/{session_id}/creatures/{creature_id}/outage`
 
@@ -1401,6 +1403,7 @@ Request / response 用到的 Pydantic 模型。
 | `name` | str | 是 | |
 | `config_path` | str \| None | 否 | |
 | `config_yaml` | str \| None | 否 | 设置本身。 |
+| `llm` | str | 否 | `""`。不用设置里的模型，改用 `provider/name`。 |
 | `listen_channels` | list[str] | 否 | `[]` |
 | `send_channels` | list[str] | 否 | `[]` |
 | `watched` | bool | 否 | `false`。有人看着这个会话，可以被询问。 |

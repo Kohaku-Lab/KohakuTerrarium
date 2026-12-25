@@ -78,7 +78,7 @@
 import { computed, ref, watch } from "vue"
 
 import KField from "@/features/studio/common/KField.vue"
-import KInput from "@/features/studio/common/KInput.vue"
+import KInput from "@/design/form/KInput.vue"
 import ModuleEditForm from "@/features/settings/modules/ModuleEditForm.vue"
 import { modulePresentation } from "@/features/settings/modules/modulePresentation"
 import { schemaAPI } from "@/features/studio/store/api"

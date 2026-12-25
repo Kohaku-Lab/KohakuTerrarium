@@ -701,16 +701,16 @@ class AgentMessagesMixin:
             captured, in_place, source, resolved_idx
         )
         msgs = source.conversation.get_messages()
-        target = msgs[resolved_idx]
-        if not is_answerable_message(target):
-            logger.warning("Can only edit user messages", role=target.role)
+        edited = msgs[resolved_idx]
+        if not is_answerable_message(edited):
+            logger.warning("Can only edit user messages", role=edited.role)
             return False
         # Compute the user-message position so we can map back to a
         # turn_index in the event log.
         resolved_user_position = (
             sum(1 for m in msgs[: resolved_idx + 1] if is_user_turn_message(m)) - 1
         )
-        resolved_turn = turn_index or target.metadata.get("turn_index")
+        resolved_turn = turn_index or edited.metadata.get("turn_index")
         if resolved_turn is None:
             if any(is_summary_message(msg) for msg in msgs):
                 raise ConflictError(
@@ -719,7 +719,7 @@ class AgentMessagesMixin:
             resolved_turn = self._turn_index_for_user_position(
                 resolved_user_position, branch_view=branch_view
             )
-        resolved_branch = target.metadata.get("branch_id") or (branch_view or {}).get(
+        resolved_branch = edited.metadata.get("branch_id") or (branch_view or {}).get(
             resolved_turn, source.branch_id
         )
         reconstructed = await self._prepare_changed_summary_inputs(

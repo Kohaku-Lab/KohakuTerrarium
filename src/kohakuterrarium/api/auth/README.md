@@ -95,11 +95,3 @@ outside `src/kohakuterrarium/api/`: see
 `tests/unit/api/auth/test_auth_module_isolation.py`, whose allowlist
 names the files of `kt admin` and why each may; any future cross-boundary
 importer must be added to the allowlist with a written reason.
-
-## Design docs
-
-See `plans/1.5.0-roadmap/03-frontend-backend-connection/`:
-
-- `README.md`: index + phases at a glance
-- `design.md`: canonical design (capabilities, schema, deployment shapes)
-- `implementation-plan.md`: phase-by-phase work breakdown

@@ -282,22 +282,22 @@ er.assert_before("tool_complete", "channel_message")
 | `session/store/` | `tests/unit/session/store/` |
 | `terrarium/engine/` | `tests/unit/terrarium/engine/` |
 
-每個核心資料夾在 `tests/integration/` 有一個工作流程檔，例如 `creature/test_core.py`、
-`sessions/test_session.py` 和 `teams/test_terrarium.py`。同一個流程的下一步，加進原本的函式。
+每個核心資料夾在 `tests/integration/` 有一個工作流程檔，例如 `tests/integration/creature/test_core.py`、
+`tests/integration/sessions/test_session.py` 和 `tests/integration/teams/test_terrarium.py`。同一個流程的下一步，加進原本的函式。
 
 完整的使用者 journey 放在 `tests/e2e/`：一個 journey 一個厚重
 的函式。範例：
 
-- `machines/test_journey.py`：`{programmatic, HTTP+WS} ×
+- `tests/e2e/machines/test_journey.py`：`{programmatic, HTTP+WS} ×
   多節點`，驅動兩個真實的 lab worker（透過 `RealLabWorker`
   在程序內）跑完整個網頁介面：衍生、chat、跨節點
   connect、熱插拔、close、列舉 saved、恢復、cluster resume。
-- `python/test_studio.py`、`python/test_terrarium.py`：直接驅動
+- `tests/e2e/python/test_studio.py`、`tests/e2e/python/test_terrarium.py`：直接驅動
   Studio + Terrarium API 的程式化 journey。
-- `page/test_page.py`：在真實伺服器上，用 Chromium 開啟真正的頁面。
-- `command/test_kt_command.py`：`kt` 指令，從市集一路到得到回答。
-- `machines/test_host_killed.py`：真正的主機與 worker 程序，途中主機被強制結束。
-- `server/test_creature.py`：單一生物的網頁介面 HTTP+WS 表面。
+- `tests/e2e/page/test_page.py`：在真實伺服器上，用 Chromium 開啟真正的頁面。
+- `tests/e2e/command/test_kt_command.py`：`kt` 指令，從市集一路到得到回答。
+- `tests/e2e/machines/test_host_killed.py`：真正的主機與 worker 程序，途中主機被強制結束。
+- `tests/e2e/server/test_creature.py`：單一生物的網頁介面 HTTP+WS 表面。
 
 ## 測試多節點程式碼
 
@@ -339,9 +339,8 @@ process 邊界與 signal handling。
   讓每個測試都有自己的憑證儲存。
 - 對應該在一次執行中回報多個失敗、而不是在第一個 red assertion
   就放棄的 journey，使用 `_BugLog` fail-accumulator pattern
-  （見 `machines/test_journey.py`）。
-- 多節點測試與單節點測試放在一起，沒有獨立的 `tests/multinode/`
-  目錄。用具描述性的測試函式名標記
+  （見 `tests/e2e/machines/test_journey.py`）。
+- 多節點測試與單節點測試放在一起。用具描述性的測試函式名標記
   （`test_full_creature_session_on_inprocess_workers`）。
 
 ## Fast vs integration

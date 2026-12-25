@@ -14,7 +14,7 @@ async def test_news_are_heard_after_a_look_that_failed():
     second = asyncio.Event()
 
     async def feed(ws):
-        wanted = ["session:s1", *ASKED, "given"]
+        wanted = ["session:s1", *ASKED, "given", "node"]
         assert json.loads(await ws.recv()) == {"watch": wanted}
         for _ in range(2):
             await ws.send(json.dumps({"type": "changed", "kinds": ["session:s1"]}))

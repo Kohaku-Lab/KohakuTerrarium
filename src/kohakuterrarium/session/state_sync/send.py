@@ -4,7 +4,6 @@ import asyncio
 import time
 from collections.abc import Awaitable, Callable
 from contextlib import suppress
-from functools import partial
 from typing import Any
 
 from kohakuterrarium.laboratory._internal.client import RequestFailedError
@@ -108,7 +107,7 @@ class StateTee(Follower):
         return True
 
     async def _rows(self, named: set[str] | None) -> Kept:
-        return await self._read(partial(self._shelf.read, named=named))
+        return await self._read(lambda store: self._shelf.read(store, named))
 
     def _referred(self, rows: dict[str, Any]) -> set[str]:
         """The rows without which these are of no use, and which the copy may lack."""

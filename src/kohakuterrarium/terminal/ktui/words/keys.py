@@ -113,12 +113,12 @@ WORDS = {
     "find": ("搜尋", "搜索", "検索", "검색", "suchen"),
     "full screen": ("全螢幕", "全屏", "全画面", "전체 화면", "Vollbild"),
     "go to…": ("前往…", "前往…", "移動…", "이동…", "wohin…"),
-    "invite agent": (
-        "邀請 agent",
-        "邀请 Agent",
-        "エージェントを招待",
-        "에이전트 초대",
-        "Agenten einladen",
+    "connect agent": (
+        "連接 agent",
+        "连接 Agent",
+        "エージェントをつなぐ",
+        "에이전트 연결",
+        "Agenten verbinden",
     ),
     "its chat": ("它的聊天", "它的聊天", "その会話", "해당 대화", "zum Chat"),
     "keys": ("按鍵", "按键", "キー一覧", "단축키", "Tasten"),
@@ -331,12 +331,12 @@ WORDS = {
         "크리처 하나 추가",
         "eine Kreatur hinzufügen",
     ),
-    "invite an agent outside KT; who was invited": (
-        "邀請 KT 外的 agent；看邀請過誰",
-        "邀请 KT 外的 Agent；看邀请过谁",
-        "KT の外のエージェントを招待、招待した相手の一覧",
-        "KT 밖의 에이전트 초대, 초대한 목록",
-        "einen Agenten außerhalb von KT einladen; wer eingeladen ist",
+    "connect Claude Code, Codex, agy …; who is here": (
+        "連接 Claude Code、Codex、agy…；看誰在",
+        "连接 Claude Code、Codex、agy…；看谁在",
+        "Claude Code、Codex、agy などをつなぐ、誰がいるか",
+        "Claude Code, Codex, agy 등 연결, 누가 있는지",
+        "Claude Code, Codex, agy … verbinden; wer da ist",
     ),
     "over the creatures, the channels and where they cross": (
         "在生物、頻道和它們的交點之間移動",
@@ -697,6 +697,20 @@ WORDS = {
     ),
     "drag": ("拖曳", "拖动", "ドラッグ", "드래그", "Ziehen"),
     "space": ("空白鍵", "空格", "スペース", "스페이스", "Leertaste"),
+    "restart the creatures": (
+        "重新啟動生物",
+        "重新启动生物",
+        "クリーチャーを再起動",
+        "크리처 다시 시작",
+        "Kreaturen neu starten",
+    ),
+    "when all creatures of the server do not answer: restart them": (
+        "伺服器的生物都沒有回應時：重新啟動它們",
+        "服务器的生物都没有回应时：重新启动它们",
+        "サーバーのクリーチャーがすべて応答しないとき：再起動する",
+        "서버의 모든 크리처가 응답하지 않을 때: 다시 시작",
+        "wenn keine Kreatur des Servers antwortet: neu starten",
+    ),
     "try now": ("現在就試", "现在就试", "今すぐ試す", "지금 시도", "jetzt versuchen"),
     "stop trying": (
         "不再嘗試",

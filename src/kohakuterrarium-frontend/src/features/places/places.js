@@ -21,6 +21,7 @@ import { useWaiting } from "@/features/waiting/useWaiting"
 import { useTabsStore } from "@/state/tabs/tabs"
 import { parseTabId } from "@/state/tabs/tabsUrl"
 import { useLocaleStore } from "@/platform/i18n/locale"
+import { ANSWERS, openConnect } from "@/state/connect/openConnect"
 import { guideUrl } from "@/platform/links/guide"
 import { openExternal } from "@/platform/links/openLinks"
 
@@ -105,7 +106,9 @@ const PLACES = {
   },
   /** With an id that one, else the first. */
   gems: (tabs, id) => (id ? tabs.openTab(parseTabId(`gem:${id}`)) : useGemsStore().openFirst()),
-  symbionts: (tabs) => tabs.openTab({ kind: "symbiont", id: "symbiont" }),
+  /** Claude Code, Codex, agy and others, with what they shall do chosen. */
+  connect: (_tabs, answer) => openConnect(ANSWERS.includes(answer) ? answer : ""),
+  symbionts: () => openConnect("manage"),
   admin: (tabs) => tabs.openTab({ kind: "admin", id: "admin" }),
   studio: () => {},
   guide: (_tabs, ...page) =>

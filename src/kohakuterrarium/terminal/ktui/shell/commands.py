@@ -86,7 +86,7 @@ LOCAL_COMMANDS = [
     {"name": "login", "desc": "sign in to a provider: /login <provider>"},
     {
         "name": "invite",
-        "desc": "agents outside KT (Claude Code, Codex, …): who is here; invite one, take one out",
+        "desc": "connect Claude Code, Codex, agy …: in this team, in this session, or managing KT; who is here",
     },
     {
         "name": "gems",
@@ -429,6 +429,8 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
         if view.takes_answer(getattr(result, "answer_id", "")):
             view.render("error", said_reason(str(result.error)))
     elif result.output and result.consumed:
+        if name == "more":
+            view.more = False
         if name in ("branch", "br") and args.strip():
             shell.messages.branch_selected(entry)
         if view.takes_answer(getattr(result, "answer_id", "")):

@@ -6,6 +6,7 @@ from typing import Any
 from kohakuterrarium.errors import EndedMeanwhileError, KTError
 from kohakuterrarium.modules.tool.base import ToolResult
 from kohakuterrarium.session.unread_mail import until_kept
+from kohakuterrarium.terrarium.attention.earlier import will_join
 from kohakuterrarium.terrarium.budding.asked import SAME, BudAsked
 from kohakuterrarium.terrarium.budding.bud import bud, folder_of
 from kohakuterrarium.terrarium.spawn.answer import SPAWN_KIND
@@ -96,6 +97,7 @@ async def _bud(
         for channel in asked.channels:
             if channel in child.listen_channels and channel in child.send_channels:
                 continue
+            will_join(child, channel, task_follows=bool(asked.task))
             if wrong := await wire_to(gctx, child, channel, across=bool(place)):
                 return err(
                     f"made {child.name!r} ({child.creature_id}) but could not wire it to "

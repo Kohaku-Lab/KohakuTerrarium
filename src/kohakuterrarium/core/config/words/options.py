@@ -8,6 +8,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "플러그인 {plugin}에는 {name} 옵션이 없습니다",
         "Das Plugin {plugin} kennt die Option {name} nicht",
     ),
+    "The plugin '{plugin}' has no option `{name}`; it changes nothing": (
+        "外掛 {plugin} 沒有選項 `{name}`，所以這一項不起作用",
+        "插件 {plugin} 没有选项 `{name}`，所以这一项不起作用",
+        "プラグイン {plugin} にオプション `{name}` はないので、何も変わりません",
+        "플러그인 {plugin}에는 `{name}` 옵션이 없어서 아무 효과가 없습니다",
+        "Das Plugin {plugin} kennt die Option `{name}` nicht; sie bewirkt nichts",
+    ),
     "Plugin '{plugin}' declares no options; cannot set values": (
         "外掛 {plugin} 沒有任何選項可以設定",
         "插件 {plugin} 没有任何选项可以设置",

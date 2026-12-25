@@ -115,7 +115,7 @@ python scripts/dep_graph.py --all
 None found. The runtime import graph is acyclic.
 ```
 
-以非零結束時，合併之前先修正剖析錯誤、循環或 lint 違規。CI 以獨立的 `test-dep-graph` 工作在 `tests/unit/test_dep_graph_lint.py` 執行同一個檢查。
+以非零結束時，合併之前先修正剖析錯誤、循環或 lint 違規。CI 的 `guards` 工作在 `tests/unit/test_dep_graph_lint.py` 執行同一個檢查。
 
 ## 加入新的套件
 

@@ -1,7 +1,7 @@
 """Which saved sessions somebody keeps for itself, as a Gem and Studio do."""
 
 import os
-from collections.abc import Collection
+from collections.abc import Collection, Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -11,7 +11,7 @@ from kohakuterrarium.session.readonly.view import SessionReadView
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.session.vault.read import wal_path
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
-from kohakuterrarium.studio.raising.record import Records
+from kohakuterrarium.studio.raising.record import WHOSE, Raised, Records, is_team
 from kohakuterrarium.studio.sessions.live.tracking import (
     GENERATION,
     STUDIO,
@@ -104,14 +104,19 @@ def call_by_creature(session_dir: str | Path, rows: list[dict[str, Any]]) -> Non
         for path, folder in records.sessions().items()
     }
     for row in own:
-        folder = folders.get(row["saved_name"]) or row["kept_by"]["id"]
-        if not folder:
+        by, folder = row["kept_by"], folders.get(row["saved_name"])
+        if not (folder or by["id"]):
             continue
-        raised = records.now(folder)
-        compared = row["kept_by"].get(GENERATION)
+        raised = records.of(folder) if folder else whose((records,), by["id"], by)
+        compared = by.get(GENERATION)
         row["kept_by"] = {"kind": STUDIO, "id": raised.folder}
         if compared:
             row[GENERATION] = Generations(Path(raised.folder)).told(compared)
+        if is_team(raised.folder) and len(row["creatures"]) > 1:
+            # Each member speaks under its own name.
+            row["called"] = {}
+            row["title"] = row["title"] or raised.called
+            continue
         names = [str(one["name"]) for one in row["creatures"]]
         leads = [one["name"] for one in row["creatures"] if one.get("is_privileged")]
         speaks = next(iter(leads or names), "")
@@ -120,16 +125,28 @@ def call_by_creature(session_dir: str | Path, rows: list[dict[str, Any]]) -> Non
             row["title"] = raised.called
 
 
-def raised_in(made: dict[str, str] | None, now: str | None) -> dict[str, Any] | None:
-    """The creature Studio raised in a session: ``creature``, ``folder``, ``part``, ``now``.
+def whose(records: Iterable[Records], folder: str, mark: Mapping[str, str]) -> Raised:
+    """Whose session it is that has ``folder`` and the id in ``mark``.
+
+    One that is gone is known by the name it had.
+    """
+    found = (one.whose(folder, mark.get(WHOSE, "")) for one in records)
+    return next(filter(None, found), None) or Raised(folder)
+
+
+def raised_in(
+    made: dict[str, str] | None, now: str | None, records: Iterable[Records]
+) -> dict[str, Any] | None:
+    """The creature Studio raised in a session: ``creature``, ``folder``, ``part``, ``now``,
+    and whether it is a ``team``.
 
     ``now`` is its folder when Studio goes on with this very session.
     """
     if not made:
         return None
-    folder = now or made["folder"]
-    name, part = Path(folder).name, made["part"]
-    return {"creature": name, "folder": folder, "part": part, "now": bool(now)}
+    folder = now or whose(records, made["folder"], made).folder
+    told = {"creature": Path(folder).name, "folder": folder, "part": made["part"]}
+    return {**told, "now": bool(now), "team": is_team(folder)}
 
 
-__all__ = ["call_by_creature", "kept_names", "raised_in", "raised_now"]
+__all__ = ["call_by_creature", "kept_names", "raised_in", "raised_now", "whose"]

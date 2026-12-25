@@ -139,6 +139,20 @@ WORDS: dict[str, tuple[str, ...]] = {
         "KT를 열었습니다: {url}",
         "KT ist geöffnet: {url}",
     ),
+    "Restart them on the page: {url}": (
+        "可以在頁面上重新啟動它們：{url}",
+        "可以在页面上重新启动它们：{url}",
+        "ページで再起動できます: {url}",
+        "페이지에서 다시 시작할 수 있습니다: {url}",
+        "Auf der Seite startest du sie neu: {url}",
+    ),
+    "The creatures answer again.": (
+        "生物又有回應了。",
+        "生物又有回应了。",
+        "クリーチャーが再び応答しています。",
+        "크리처가 다시 응답합니다.",
+        "Die Kreaturen antworten wieder.",
+    ),
     "Ctrl+C ends it.": (
         "按 Ctrl+C 結束。",
         "按 Ctrl+C 结束。",

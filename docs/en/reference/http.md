@@ -271,13 +271,15 @@ do it; with accounts it takes the admin role or the admin token. `lang` is `en`,
 | `POST /api/setup/code` | Hand over the code a sign-in page showed: `{attempt, code}`. |
 | `POST /api/setup/approvals` | Whether creatures ask before they change something: `{choice}` is `ask` or `free`. `free` also holds for running creatures. |
 | `POST /api/setup/start` | Prepare the first creature: `{choice}` is `ready` or `own`; without it, the creature that setup connected. Returns `{creature, folder, message}`. |
-| `GET /api/setup/offers` | `{offers}`: the packages KT recommends that are missing here, are of use on this host and were not put away by this user, each `{package, kind, state, title, detail, button, ...}`. `kind` is `starter` or `program`; `state` is `missing`, or `ready` when the package came with KT. |
+| `GET /api/setup/offers` | `{offers}`: the packages KT recommends that are missing here, are of use on this host and were not put away by this user, each `{package, program, kind, state, title, detail, button, ...}`. `kind` is `starter` or `program`, and `program` then its id in `/api/programs`; `state` is `missing`, or `ready` when the package came with KT. |
 | `POST /api/setup/offers/{package}` | Install one of them: `{offer, problem}`, one of the two null. |
 | `DELETE /api/setup/offers/{package}` | Do not mention it to this user again. |
 | `GET /api/setup/tutorial` | The practice session and the current lesson: `{available, session_id, creature_id, demo, lesson, after, texts}`. |
 | `POST /api/setup/tutorial` | One step of the tutorial: `{action, demo?, lesson?}`. `start` opens a practice session, `act` carries out the step of the lesson, `done` marks `lesson`, `next` goes on, `leave` ends it (its session is ended when the next one is started, `put_away` in the answer of that start, and does not come back after a restart; it stays in History), `remove` deletes the practice folder. Returns the same view; after `act`, `todo` is `{session_id, send, open, card}`: the message to send to the creature, or what to show, with `card` as `{title, lines}`. |
 | `POST /api/setup/answered` | The first question was answered. |
 | `POST /api/setup/dismiss`, `POST /api/setup/reopen` | Stop or start offering setup. |
+| `GET /api/programs` | Claude Code, Codex and Antigravity as creatures, each `{id, name, detail, about, usable, asks_sign_in, installs, package, page, command, terms, button}`: whether it is on the machine and signed in. Query: `lang`, `node` (a connected machine). |
+| `POST /api/programs/{program}/prepare` | Install the package when it is missing, check the program and return what a creature of it is started with: `{creature, models: [{id, name}], model}`; what the user has to do first comes as `{problem}`, as in setup. `program` is `claude-code`, `codex` or `agy`. No model is asked. Query: `lang`, `node`. |
 | `POST /api/setup/withdraw` | Stop using the login of another application: `{source}`. |
 | `GET /api/lessons` | What the user has seen of the short lessons on the pages: `{new, way, seen}`. `new`: they had no saved session when KT first asked. `way`: `creature`, `gem` or empty, what they wanted first. `seen`: ids. |
 | `POST /api/lessons/way` | What the user wants first: `{way}`. |
@@ -342,8 +344,9 @@ Side effects: the index is rebuilt on first request or after 30 seconds.
 Each row also has `"project": {"id", "name", "above"}` (the session's project, see
 [Projects](#projects)) or `null`, and `"kept_by": {"kind": "gem", "id"}` for
 the session a [Gems](../guides/gems.md) lives in, else `null`. A session in which Studio raises a
-creature has `"studio": {"creature", "folder", "part", "now"}`: `part` is `trial`,
-`keeper` or `compared`, and `now` says that Studio goes on with it; other rows have `null`. Under multi-user auth
+creature or a team has `"studio": {"creature", "folder", "part", "now", "team"}`: `part` is
+`trial`, `keeper` or `compared`, `now` says that Studio goes on with it, and `team` that
+`creature` is the name of a team; other rows have `null`. Under multi-user auth
 the list reads the calling user's session folder only.
 
 The answer to a `search` has `unread`: in how many sessions what was said is not read yet;
@@ -874,7 +877,8 @@ Have a creature go on with the turn that was cut off (its turn status has
 ### `POST /api/sessions/{session_id}/go-on`
 
 Have every creature of the session go on that one restart of KT cut off. Body `{"id"}`: that of
-an entry of `cut_off` (`{id, creatures, at}`) in `GET /api/sessions/open`. Response:
+an entry of `cut_off` (`{id, creatures, at, crashed}`, `crashed` when only the process of the
+creatures ended) in `GET /api/sessions/open`. Response:
 `{"going": [names]}`, empty when nothing of it waits any more.
 
 ### `POST /api/sessions/{session_id}/creatures/{creature_id}/outage`
@@ -1738,6 +1742,7 @@ Pydantic models used in request and response bodies.
 | `name` | str | yes | |
 | `config_path` | str \| None | no | |
 | `config_yaml` | str \| None | no | The config itself. |
+| `llm` | str | no | `""`. Another model than that of the config, `provider/name`. |
 | `listen_channels` | list[str] | no | `[]` |
 | `send_channels` | list[str] | no | `[]` |
 | `watched` | bool | no | `false`. A person sees the session and can be asked. |

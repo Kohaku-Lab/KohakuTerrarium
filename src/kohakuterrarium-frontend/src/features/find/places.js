@@ -102,8 +102,8 @@ export function usePlaces() {
     entry(
       "symbiont",
       "i-carbon-partnership",
-      t("symbionts.invite"),
-      () => openTab({ kind: "symbiont", id: "symbiont" }),
+      t("programs.title"),
+      () => openPlace(["connect"]),
       "",
     ),
   )

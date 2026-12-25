@@ -96,7 +96,11 @@ AROUND = (
     ("space", "Disk space used", "by saved sessions; files that may go"),
     ("machines", "Machines", "other computers whose creatures work with those here"),
     ("gems", "Gems", "creatures that wake by themselves and look after your KT"),
-    ("invite", "Agents outside KT", "Claude Code, Codex and others that manage KT"),
+    (
+        "invite",
+        "Claude Code, Codex, agy …",
+        "in this team, in this session, or managing KT",
+    ),
 )
 EACH_FIRST = "how many may be alive below each one a privileged one made"
 

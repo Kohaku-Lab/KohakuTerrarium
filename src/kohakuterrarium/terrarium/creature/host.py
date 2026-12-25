@@ -48,8 +48,9 @@ from kohakuterrarium.packages.installed.at_fault import package_in
 from kohakuterrarium.packages.walk import package_snapshot
 from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.modules.output.router.turn import TurnObserver, utc_now
-from kohakuterrarium.session.history.inbound import RESTARTED
+from kohakuterrarium.session.history.inbound import CRASHED, RESTARTED
 from kohakuterrarium.session.own.resuming import sifted_config
+from kohakuterrarium.terrarium.attention.earlier import Joining
 from kohakuterrarium.terrarium.child_model import names_own_model
 from kohakuterrarium.terrarium.config import CreatureConfig
 from kohakuterrarium.terrarium.channels.channels import restore_listen_triggers
@@ -107,10 +108,14 @@ class CutOff:
     shown: str = ""
     # The restart, {id, at}, when it waits for the user to have it go on.
     restart: dict[str, Any] | None = None
+    # Whether only the process of the creatures ended, and not all of KT.
+    crashed: bool = False
 
     def event(self) -> TriggerEvent:
-        detail = "the server restarted"
-        return go_on_event(RESTARTED, self.text, detail, shown=self.shown)
+        trigger, detail = RESTARTED, "the server restarted"
+        if self.crashed:
+            trigger, detail = CRASHED, "the process of the creatures ended"
+        return go_on_event(trigger, self.text, detail, shown=self.shown)
 
 
 @dataclass
@@ -153,12 +158,7 @@ class Creature:
     # The creature that spawned this one, or took it over when its creator was
     # removed; None for creatures the user or a recipe added.
     parent_creature_id: str | None = None
-    # Whether its creator still waits for its first answer; None before a task of it.
-    owes_answer: bool | None = None
-    # Its creator was told that its turns fail or that a restart cut its first task off,
-    # and none has ended well since.
-    failure_told: bool = False
-    # What that one heard of it on channels.
+    # What it owes that one, and what that one knows of it.
     duty: Duty = field(default_factory=Duty, repr=False)
     # How many creators were above it when it was made, a privileged one counting
     # as none, and its spawn limits; read both through ``spawn/budget.py``.
@@ -178,6 +178,9 @@ class Creature:
     created_name: str = ""
     # Ids the creature had in earlier runs; they mean it only in its own graph.
     former_ids: tuple[str, ...] = ()
+    # When it stopped listening to a channel, and what is known of one it will join.
+    left_channels: dict[str, float] = field(default_factory=dict, repr=False)
+    joining: dict[str, Joining] = field(default_factory=dict, repr=False)
     # Tools given to it as objects; no config or session holds them.
     given_tools: tuple[Any, ...] = ()
     # What it is a bud of (``terrarium.budding``); None for a creature that is none.
@@ -312,14 +315,17 @@ class Creature:
 
     def recall_first_task(self, record: dict[str, Any]) -> None:
         """Know from its run ``record`` whether it still owes its creator an answer."""
-        self.owes_answer = record.get("owes_answer")
-        self.failure_told = bool(record.get("failure_told"))
-        self.duty.heard = bool(record.get("answer_heard"))
+        self.duty.recall(record)
 
     @property
     def goes_on(self) -> bool:
         """Whether it was told to go on with what a restart cut off."""
         return self._going_on is not None
+
+    @property
+    def begins_to_go_on(self) -> bool:
+        """Whether it was told so and the word is not on its queue yet."""
+        return self._going_on is not None and not self._going_on.done()
 
     def stand_cut_off(self, cut_off: CutOff) -> None:
         """Wait with a turn that was cut off until something has it go on."""
@@ -357,7 +363,7 @@ class Creature:
                 return
             if not self.agent.is_running:
                 raise AgentNotRunningError(f"{self.name!r} is not running")
-            await self.agent.inject_event(event)
+            self.agent.post_event(event)
         except Exception as exc:
             logger.warning(
                 "a creature was not told to go on", creature=self.name, error=str(exc)

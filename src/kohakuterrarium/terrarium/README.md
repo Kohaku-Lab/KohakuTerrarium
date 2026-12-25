@@ -78,6 +78,7 @@ terrarium/
 │   └── not_restored.py    warns of objects that a file cannot hold
 ├── recipe/                apply a TerrariumConfig recipe
 │   ├── loader.py  apply.py  transaction.py  identity.py  discard.py  remote.py
+│   ├── again.py           a saved graph as its recipe describes it now
 │   └── carried.py         a recipe or creature with all it names, for another machine
 ├── tools/                 the group_* tool surface
 │   ├── group.py           registration; every creature has them all
@@ -136,8 +137,9 @@ in `spawn/budget.py`: how many creatures may live below one, by its generation.
 host has set for the creatures of its workers, and `spawn/answer.py` knows
 whether a creature has answered its creator, who is told when it never will, or, by
 `spawn/cut_off.py`, that a restart of KT cut its first task off.
-`spawn/duty.py` holds what its creator heard of it, and `spawn/given.py` knows whether
-the work a creature gave away still goes on, which a goal waits for.
+What it owes, and what its creator heard of it, is its `Duty` (`spawn/duty.py`);
+`spawn/elsewhere.py` asks for those that work on other machines, and `spawn/given.py`
+knows whether the work a creature gave away still goes on, which a goal waits for.
 
 ## Key entry points
 

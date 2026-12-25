@@ -68,7 +68,7 @@ import { WHOLE, useSavedSessions } from "@/features/history/list/useSavedSession
 import { useHistoryPlaceStore } from "@/features/history/store/historyPlace"
 import BuildEmbeddingsModal from "@/features/history/search/BuildEmbeddingsModal.vue"
 import { useConversationsStore } from "@/state/sessions/conversations"
-import TeamsHere from "@/features/shell/rail/projects/TeamsHere.vue"
+import TeamsHere from "@/features/history/list/TeamsHere.vue"
 import { NO_PROJECT, useProjectsStore } from "@/state/sessions/projects/projects"
 import { useTabsStore } from "@/state/tabs/tabs"
 import { asksOf } from "@/state/waiting/asks"
@@ -138,7 +138,7 @@ const nothing = computed(() => {
 })
 
 // One whose machine is away has no other id than its name.
-const asksOfRow = (row) => asksOf(waiting.items.value, row.live?.runtime_id || row.key)
+const asksOfRow = (row) => asksOf(waiting.all.value, row.live?.runtime_id || row.key).filter((ask) => !ask.drive)
 const isOpen = (row) => columns.value === 2 && [`session:${row.key}`, `attach:${row.live?.runtime_id}`].includes(tabs.activeId)
 
 function open(row) {

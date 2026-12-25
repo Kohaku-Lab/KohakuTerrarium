@@ -87,8 +87,8 @@ The web dashboard, the desktop app and the terminal interface first ask what you
 
 The packages KT recommends are offered beside this, with a model or without: `kt-biome` with its ready-made creatures and
 teams (the apps bring it along), and `kt-claude-code` or `kt-agy` when Claude Code or Google Antigravity is on the
-computer. One press installs one. Later the Lab page and one line in the terminal interface name those that are still
-missing, until you install them or press **No, thanks**; in the terminal that is in `/setup`. The Library shows them first.
+computer. One press installs `kt-biome`; a program is installed where you [connect it](connect-agents.md). Later the Lab page and one line in the terminal interface name those that are still
+missing, until you have them or press **No, thanks**; in the terminal that is in `/setup`. The Library shows them first.
 
 On a phone that runs KT by itself, Claude Code, Antigravity and Grok are listed too. They run on a computer: start KT
 there, and **Connect to KT on a computer** on the phone opens the way to it.

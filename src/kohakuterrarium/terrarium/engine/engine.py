@@ -42,6 +42,7 @@ import kohakuterrarium.terrarium.resume.resume as _resume
 from kohakuterrarium.session.resume.images import MissingImagesPolicy
 import kohakuterrarium.terrarium.root as _root
 import kohakuterrarium.terrarium.graph.topology as _topo
+import kohakuterrarium.terrarium.spawn.elsewhere as _elsewhere
 import kohakuterrarium.terrarium.wiring.wiring as _wiring
 import kohakuterrarium.terrarium.drive.runtime as _drive_runtime
 from kohakuterrarium.core.config.attention import (
@@ -913,10 +914,16 @@ class Terrarium:
         if live is not None:
             live.description = info.description
         if attention is not None:
-            look_again(self, gid)
+            await self._look_again(gid)
         self._emit_channel_change(gid, name)
         await _checkpoint.checkpoint(self, gid)
         return info
+
+    async def _look_again(self, gid: str) -> None:
+        """Follow a new rule of a channel. A creature that now waits for another turn
+        to read may be the one whose word somebody waited for."""
+        look_again(self, gid)
+        await _wiring.install_output_wiring_resolver(self).rests()
 
     async def take_attention(
         self, graph: GraphRef, channels: dict[str, dict[str, Any]]
@@ -932,7 +939,7 @@ class Terrarium:
                 changed.append(name)
         if not changed:
             return
-        look_again(self, gid)
+        await self._look_again(gid)
         for name in changed:
             self._emit_channel_change(gid, name)
         await _checkpoint.checkpoint(self, gid)
@@ -1427,6 +1434,7 @@ class Terrarium:
         if not self._creatures and not self._running:
             return
         self._shutting_down = True
+        _elsewhere.stop_asking(self)
         # The stop loop can be cancelled mid-await; run store closure +
         # subscriber teardown in ``finally`` so a leaked writer lock (which
         # blocks any later adopt of the same file) can't outlive shutdown.

@@ -488,7 +488,7 @@ Transports: `stdio` (subprocess with stdin/stdout) and `streamable_http`, `http`
 
 A `HostNode` (`machines/node/host.py`) is the engine of one account, or of a
 server without accounts, and what serves its workers. By default that engine
-runs in a process of its own beside the web server (`laboratory/node/apart/`),
+runs in a process of its own beside the web server (`machines/node/apart/`),
 which starts it again when it dies; both talk over the same line as a host and
 a worker on another computer.
 

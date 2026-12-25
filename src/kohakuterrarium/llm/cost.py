@@ -192,7 +192,9 @@ def call_cost(llm: Any, usage: Mapping[str, Any]) -> dict[str, float]:
     extra = extra if isinstance(extra, dict) else {}
     tier = getattr(llm, "service_tier", "") or extra.get("service_tier") or ""
     price = price_of(model)
-    rates = price and price.at(_count(usage, "prompt_tokens"), tier=str(tier))
+    rates = price and price.at(
+        _count(usage, "context_used", "prompt_tokens"), tier=str(tier)
+    )
     dollars = None
     if rates:
         promise = getattr(llm, "cache_promise", None)

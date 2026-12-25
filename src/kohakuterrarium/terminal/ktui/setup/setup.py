@@ -46,7 +46,10 @@ if TYPE_CHECKING:
 LATER = "later"
 PICK = "pick"
 LESSONS = "lessons"
+AGENTS = "agents"
 AWAY = "away"
+# a row under it stands apart from the group above
+NO_HEADING = " "
 _, GEM = WAYS
 # how often the offer checks whether a model was set up another way
 CHECK_SECONDS = 1.0
@@ -237,6 +240,14 @@ class Setup:
             }
             for source in (*view["found"], *view["other"])
         ]
+        if view["connected"]:
+            group = view["texts"]["subscriptions"]["text"]
+            last = max(n for n, item in enumerate(items) if item["group"] == group)
+            items.insert(last + 1, {**self._item(AGENTS), "group": group})
+        other = {"group": view["texts"]["other"]["text"]}
+        if view["connected"]:
+            items.append(self._item(PICK) | other)
+        items.append(self._lessons_item(view) | other)
         starter, group = view["starter"], view["texts"]["recommended"]["text"]
         self._starter_here = ""
         if starter["state"] == "installed":
@@ -259,10 +270,7 @@ class Setup:
                     "group": group,
                 }
             )
-        if view["connected"]:
-            items.append(self._item(PICK))
-        items.append(self._lessons_item(view))
-        return [*items, self._item(LATER)]
+        return [*items, self._item(LATER) | {"group": NO_HEADING}]
 
     def _lessons_item(self, view: dict[str, Any]) -> dict[str, Any]:
         """The five lessons, as a demo while no model is connected."""
@@ -289,6 +297,9 @@ class Setup:
         if choice == PICK:
             await shell.settings.pick_model(shell.focused)
             return not self.missing()
+        if choice == AGENTS:
+            shell.spawn(shell.guests.open())
+            return True
         if choice == LESSONS:
             return await self._start_lessons()
         if choice == STARTER:

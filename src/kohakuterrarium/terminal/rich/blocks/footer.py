@@ -79,13 +79,14 @@ class FooterBlock:
         completion: int = 0,
         max_ctx: int = 0,
         cached: int = 0,
+        context: int = 0,
     ) -> None:
-        """Accumulate call usage and retain its prompt size for context fill."""
+        """Accumulate call usage and retain ``context``, else its prompt, as context fill."""
         self._input_tokens += max(0, prompt)
         self._output_tokens += max(0, completion)
         self._cached_tokens += max(0, cached)
-        if prompt > 0:
-            self._last_prompt_tokens = prompt
+        if context or prompt > 0:
+            self._last_prompt_tokens = context or prompt
         if max_ctx:
             self._max_context = max_ctx
 

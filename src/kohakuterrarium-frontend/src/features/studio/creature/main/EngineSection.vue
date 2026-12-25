@@ -25,8 +25,8 @@
 import { computed } from "vue"
 
 import KField from "@/features/studio/common/KField.vue"
-import KInput from "@/features/studio/common/KInput.vue"
-import KSelect from "@/features/studio/common/KSelect.vue"
+import KInput from "@/design/form/KInput.vue"
+import KSelect from "@/design/form/KSelect.vue"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** How the creature calls its model, and what it is built on. Settings of the model call are read from `controller.*`, else from the top of the config. */

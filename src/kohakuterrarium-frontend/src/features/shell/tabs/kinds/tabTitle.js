@@ -39,7 +39,7 @@ export function tabTitle(tab, t) {
     case "stats":
       return t("shell.stats.title")
     case "symbiont":
-      return tab.name || t("guests.mark")
+      return tab.name || t("programs.section")
     case "code-editor":
       return tab.slug ?? "editor"
     case "gem":

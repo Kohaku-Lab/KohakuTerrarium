@@ -728,6 +728,7 @@ class TestNodeProcessIntegration:
             (row,) = [r for r in get("/api/sessions/open") if r["runtime_id"] == sid]
             (cut,), waits = row["cut_off"], row["to_decide"]
             assert cut["creatures"] == [row["turn"]["creature"]] and waits == 1
+            assert cut["crashed"]
             go_on = f"/api/sessions/{sid}/go-on"
             assert client.post(go_on, json={"id": "cut_off:other"}).json() == {
                 "going": []

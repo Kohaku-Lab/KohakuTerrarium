@@ -9,6 +9,7 @@ from contextlib import contextmanager
 
 from kohakuterrarium.terminal.ktui.format import size_text
 from kohakuterrarium.terminal.ktui.remote.outbox import Outbox
+from kohakuterrarium.terminal.ktui.remote.own_node import OwnNode
 from kohakuterrarium.terminal.ktui.words import say
 
 LOOK_SECONDS = 0.5
@@ -34,9 +35,11 @@ class Transfer:
 
 
 class Line:
-    def __init__(self, outbox: Outbox, tell: Callable[[str, str], None]) -> None:
+    def __init__(
+        self, outbox: Outbox, node: OwnNode, tell: Callable[[str, str], None]
+    ) -> None:
         """``tell(level, text)`` shows the row; without ``text`` there is nothing to say."""
-        self._outbox, self._tell = outbox, tell
+        self._outbox, self._node, self._tell = outbox, node, tell
         # whether a socket is open
         self.up = False
         self.lost = False
@@ -80,6 +83,9 @@ class Line:
         if self.refused:
             why = say("the server asks who you are again ({why})", why=self.refused)
             return "error", f"{why} · {say('/exit, then attach again')}"
+        if self.lost and self._node.restarts:
+            # which is said by itself, and is why
+            return None
         if self.lost:
             return "warning", say("connection lost · reconnecting…")
         if self.up and self.silent >= SILENT_AFTER:

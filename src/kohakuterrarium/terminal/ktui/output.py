@@ -12,6 +12,7 @@ from collections.abc import Collection
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.builtins.command_words.turn_error import (
+    said_beside,
     said_error,
     said_subagent_error,
 )
@@ -52,7 +53,7 @@ from kohakuterrarium.terminal.ktui.history.turns import (
 )
 from kohakuterrarium.terminal.ktui.view.view import CreatureView
 from kohakuterrarium.terminal.ktui.view.inbound import inbound_of
-from kohakuterrarium.terminal.ktui.view.state import Job
+from kohakuterrarium.terminal.ktui.view.state import MORE_BESIDE, Job
 from kohakuterrarium.terminal.ktui.words import say
 from kohakuterrarium.core.compact.shown import shown_summary
 from kohakuterrarium.core.given.carried import carried
@@ -618,11 +619,14 @@ class KtuiOutput(BaseOutputModule):
                 said = str(md.get("answer") or detail)
                 view.render("error", f"/{_command(md)}: {said}")
             case "btw_started":
-                view.render("notice", f"btw · {one_line(detail, 90)}", "accent", None)
-            case "btw_result":
                 view.render(
-                    "markdown_notice", "btw", str(md.get("error") or detail), False
+                    "notice", f"btw · {one_line(say(detail), 90)}", "accent", None
                 )
+            case "btw_result":
+                said = said_beside(detail, md, "/setup", "alt+m")
+                if (md.get("stop_parts") or {}).get("more"):
+                    view.more = view.more or MORE_BESIDE
+                view.render("markdown_notice", "btw", said, False)
             case "widget":
                 view.render("notice", one_line(detail, 160), "muted", None)
             case "user_input_injected":
