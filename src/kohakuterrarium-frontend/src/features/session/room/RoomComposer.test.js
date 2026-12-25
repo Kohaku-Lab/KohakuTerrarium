@@ -49,7 +49,7 @@ describe("the composer of a channel", () => {
   it("picks a name with the keys; Enter sends only when the list is closed", async () => {
     const { type, names, key, composer } = show()
     await type("hi @")
-    expect(names()).toEqual(["ann", "bob"])
+    expect(names()).toEqual(["ann", "bob", "all"])
     await key("ArrowDown")
     await key("Enter")
     await nextTick()
@@ -63,12 +63,12 @@ describe("the composer of a channel", () => {
   it("keeps the list away after Esc until another @", async () => {
     const { type, names, key } = show()
     await type("@a")
-    expect(names()).toEqual(["ann"])
+    expect(names()).toEqual(["ann", "all"])
     await key("Escape")
     await type("@an")
     expect(names()).toEqual([])
     await type("@an @")
-    expect(names()).toEqual(["ann", "bob"])
+    expect(names()).toEqual(["ann", "bob", "all"])
   })
 
   it("lets text go through that is no name", async () => {
@@ -86,7 +86,7 @@ describe("the composer of a channel", () => {
     await nextTick()
     await nextTick()
     expect(composer.inputText.value).toBe("hi @")
-    expect(names()).toEqual(["ann", "bob"])
+    expect(names()).toEqual(["ann", "bob", "all"])
   })
 
   it("shows the message being answered until Esc", async () => {

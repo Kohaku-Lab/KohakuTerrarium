@@ -115,6 +115,7 @@ beforeEach(() => {
     ],
     total: 1,
   })
+  api.delete.mockResolvedValue({ joined: [] })
   api.preflightResume.mockResolvedValue({ ready: true, gaps: [] })
   api.resume.mockResolvedValue({
     instance_id: "graph_1",

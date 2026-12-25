@@ -79,6 +79,8 @@ afterEach(() => {
 
 it("adds a program to the session with the chosen model, under a name that is free", async () => {
   const add = vi.spyOn(addApi, "addCreature").mockResolvedValue({ creature_id: "c2" })
+  const channels = vi.spyOn(addApi, "addChannel").mockResolvedValue({})
+  const wired = vi.spyOn(addApi, "wire").mockResolvedValue({})
   await open({ sessionId: "g1", start: "creature" })
   await pick("claude-code")
   await part("program-use").trigger("click")
@@ -95,11 +97,15 @@ it("adds a program to the session with the chosen model, under a name that is fr
       name: "claude-code-2",
     }),
   ])
+  // The session had no channel, so they get one to talk in.
+  expect(channels.mock.calls.map(([, name]) => name)).toEqual(["team"])
+  expect(new Set(wired.mock.calls.map(([, who]) => who))).toEqual(new Set(["c2", "claude-code"]))
   expect(wrapper.emitted("added")).toEqual([[{ name: "claude-code-2" }]])
 })
 
 it("shows what the user has to do first, and tries again", async () => {
-  const problem = { id: "no_sign_in", title: { text: "Not signed in" }, actions: [] }
+  const [title, cause] = [{ text: "Not signed in" }, { text: "Sign in once." }]
+  const problem = { id: "no_sign_in", title, cause, actions: [] }
   programsAPI.prepare.mockResolvedValueOnce({ problem })
   await open({ sessionId: "g1", start: "creature" })
   await pick("agy")
