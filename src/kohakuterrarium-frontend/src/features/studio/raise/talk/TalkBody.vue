@@ -36,7 +36,7 @@ const creature = useStudioCreatureStore()
 const here = computed(() => props.raised.state.value?.[props.kind])
 const busy = computed(() => props.raised.busy.value)
 const error = computed(() => props.raised.errors[props.kind])
-const text = (part) => t(`raise.talk.${props.kind}.${part}`, { name: creature.config.name || "" })
+const text = (part) => t(`raise.talk.${props.kind}.${part}`, { name: props.raised.title.value })
 
 const begin = (said) => props.raised.open(props.kind, said.trim())
 

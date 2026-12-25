@@ -339,6 +339,6 @@ desk, and outlives sessions and KohakuTerrarium.
 - **Pictures** of the live view come from comparing the screen. Windows itself brings a 3D
   program in the seat to 26 to 32 new pictures a second, mostly 31 to 32, also with every
   processor of the computer busy. How many of them reach the panel is not measured.
-- **Not tried on a real seat**: the question for an administrator, the password with this
-  holder, its sound switch, signing out, switching seats off, a lock, sleep, monitors that
-  come and go, and more than a few minutes of work with this hand.
+- **Not tried on a real seat**: the question for an administrator, the sound switch of the
+  holder, signing out, switching seats off, a lock, sleep, monitors that come and go, and
+  more than a few minutes of work with this hand.

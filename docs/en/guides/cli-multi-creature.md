@@ -134,19 +134,20 @@ the **focused** creature. For the graph:
 Press `Ctrl+A` to open a full-list overlay grouped by state:
 
 ```
-╭──────────── Creatures ─────────────╮╭───────── physics (peek) ─────────╮
-│  Filter: (none)                    ││ Last 30s of output:              │
+╭──────────── Creatures ─────────────╮╭──────────── physics ─────────────╮
+│ filter: -                          ││ The last 30 seconds:             │
 │                                    ││                                  │
-│  Needs input                       ││   The box is hit from below.     │
-│    ⚠  power-up   ask               ││                                  │
+│ a question for you                 ││   The box is hit from below.     │
+│    ⚠  power-up  ask                ││                                  │
 │                                    ││ What you type below goes to this │
-│  Working                           ││ creature.                        │
-│    ●  clawd      Edit src/sprite.py│╰──────────────────────────────────╯
+│ working                            ││ creature.                        │
+│    ●  clawd     Edit src/sprite.py │╰──────────────────────────────────╯
 │                                    │
-│  Idle                              │
-│  ▸ ○  physics    idle              │
+│ idle                               │
+│ ▸ ○  physics   idle                │
 │                                    │
-│  ↑↓ select  Space peek  Enter …    │
+│ ↑↓ choose  Space look inside       │
+│ Enter go there  Esc close          │
 ╰────────────────────────────────────╯
 ```
 

@@ -99,8 +99,8 @@ class GroupDriveTool(DriveTool):
     @property
     def description(self) -> str:
         return (
-            "Administer this graph's drives (create/list/assign/wake/retire/replay); "
-            "wake also runs a paused, blocked or cancelled one again"
+            "Administer all drives of the group. Use it to give one to another "
+            "creature, or to wake one that waits, was paused or cancelled."
         )
 
     def get_parameters_schema(self) -> dict:
@@ -313,7 +313,10 @@ class GroupDriveTool(DriveTool):
             return (
                 "",
                 0,
-                _err("'drive_id' and integer 'expected_revision' are required"),
+                _err(
+                    "'drive_id' and integer 'expected_revision' are required; "
+                    "action 'list' shows both"
+                ),
             )
         return drive_id, rev, None
 

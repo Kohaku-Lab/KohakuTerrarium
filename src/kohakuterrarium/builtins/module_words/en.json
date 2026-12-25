@@ -207,5 +207,7 @@
   "settings.moduleValue.shell": "Shell",
   "settings.moduleValue.transparent": "Transparent",
   "settings.moduleValue.webp": "WebP",
-  "settings.moduleValue.workspace": "Workspace only"
+  "settings.moduleValue.workspace": "Workspace only",
+  "settings.moduleField.gif.label": "Animated pictures",
+  "settings.moduleField.gif.doc": "The creature may ask for a GIF. The service must offer that."
 }

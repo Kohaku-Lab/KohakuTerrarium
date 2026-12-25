@@ -8,6 +8,7 @@
     <p v-if="ws.isOpen && !ws.creatures.length" :class="EMPTY">{{ t("studioApp.nav.noCreatures") }}</p>
     <button v-for="c in ws.creatures" :key="c.path" type="button" v-bind="itemLook(route.view === 'creature' && route.name === folderOf(c))" :data-test="`studio-rail-creature-${c.name}`" @click="goStudio({ view: 'creature', name: folderOf(c) })">
       <span :class="CREATURE_ICON" class="shrink-0 text-iolite" /><span class="truncate">{{ c.name }}</span>
+      <SideMark :mark="marks[folderOf(c)]" class="shrink-0" />
     </button>
 
     <template v-if="terrariums.length">
@@ -44,6 +45,8 @@ import { setAppMode } from "@/features/shell/rail/useAppMode"
 import StudioWorkspaceMenu from "@/features/studio/app/rail/StudioWorkspaceMenu.vue"
 import { CREATURE_ICON, MODULE_KINDS, TERRARIUM_ICON, folderOf, workspaceModules } from "@/features/studio/app/studioKinds"
 import { goStudio, useStudioRoute } from "@/features/studio/app/useStudioRoute"
+import SideMark from "@/features/studio/raise/frame/SideMark.vue"
+import { useMarks } from "@/features/studio/raise/useMarks"
 import { askForSentence } from "@/features/studio/start/sentence"
 import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -56,6 +59,7 @@ const EMPTY = "px-3 py-1 kt-text-caption text-warm-400"
 const { t } = useI18n()
 const ws = useStudioWorkspaceStore()
 const { route } = useStudioRoute()
+const marks = useMarks()
 
 const modules = computed(() => workspaceModules(ws.summary))
 const terrariums = computed(() => ws.summary?.terrariums || [])

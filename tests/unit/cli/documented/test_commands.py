@@ -74,7 +74,7 @@ def test_accepts(line):
         ("kt run <path> --seed hello", "kt run has no --seed"),
         ("kt run <path> --mode web", "--mode does not take 'web'"),
         ("kt serve --mode lab-host", "no 'lab-host' here"),
-        ("kt model default", "Missing: name"),
+        ("kt model show", "Missing: name"),
         ("kt-ui x --mode tui", "Not understood: --mode"),
         ("kt ui resume --daemon", "Not understood: --daemon"),
     ],

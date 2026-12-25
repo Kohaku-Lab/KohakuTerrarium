@@ -16,7 +16,10 @@ from kohakuterrarium.session.run_state import STOP_AWAY, STOP_COMING
 from kohakuterrarium.session.search.query import searched_words
 from kohakuterrarium.studio.persistence.listed.reach import away_words, out_of_reach
 from kohakuterrarium.studio.persistence.projects import SessionMarks, out_of_sight
-from kohakuterrarium.studio.persistence.session_index.said.finding import SaidPlaces
+from kohakuterrarium.studio.persistence.session_index.said.finding import (
+    PATIENCE,
+    SaidPlaces,
+)
 from kohakuterrarium.utils.deferred import deferred_module
 
 httpx = deferred_module("httpx")
@@ -133,7 +136,8 @@ def said_at(url: str) -> Look:
     """What was said in the sessions that the server at ``url`` lists."""
 
     async def look(query: str) -> AsyncIterator[SaidPlaces]:
-        asked, before = {"search": query, "limit": MOST, "read": "true"}, None
+        asked = {"search": query, "limit": MOST, "read": "true"}
+        before, same = None, 0
         while query.strip():
             async with client_of(url) as http:
                 try:
@@ -144,8 +148,8 @@ def said_at(url: str) -> Look:
                     return
             parts = {str(row["name"]): _part_of(row, query) for row in rows}
             yield SaidPlaces(parts, left)
-            # files that cannot be read now stay among those that are left
-            if not left or left == before:
+            same = same + 1 if left == before else 0
+            if not left or same == PATIENCE:
                 return
             before = left
 

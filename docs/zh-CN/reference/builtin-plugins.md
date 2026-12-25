@@ -420,7 +420,7 @@ host-loop 检查，因此仍需 `compact.auto` 才能自动压缩。两种情况
 字符会写成跳脱序列。超过 64 KB 的值会截断：该项带有 `truncated: true` 与
 `size`（整个值的字节数），`detail` 在那个值的最后一行写明，整份内容的
 `truncated` 也为 true。选项为 `allow_once`、
-`allow_session`（“Always allow”）、`deny` 与 `never_ask`（“Allow everything, never ask again”）。
+`allow_session`（“这个会话都允许”）、`deny` 与 `never_ask`（“全部允许，以后不再问”）。
 `allow_session` 让整个会话不再询问该工具：其中每只生物与子代理都算，恢复后也一样，它们已经在问的也会放行。
 内容里的 `always` 说明它涵盖什么：该工具本身，或工具的 `allowed_as` 样式，例如每个浏览器工具都是 `browser_*`。
 `never_ask` 让[整个 KT](../guides/asking-before-changes.md) 不再询问。其他任何结果（拒绝、取消、
@@ -437,7 +437,7 @@ host-loop 检查，因此仍需 `compact.auto` 才能自动压缩。两种情况
 
 由带 permgate 的生物衍生出来的生物（`group_add_node`）也运行 permgate，它再衍生的也一样。它以衍生当下衍生者的
 选项为起点，即使自身设置没有启用 permgate。自身设置只能更严格：只有两边都放行
-的工具才不询问，`timeout_s` 取较短的一方。“Always allow”属于会话，对它同样有效。问题出现在
+的工具才不询问，`timeout_s` 取较短的一方。“这个会话都允许”属于会话，对它同样有效。问题出现在
 衍生的生物自己的输出上，生物列表会显示它在等待。没有人能回答时，调用
 会等到 `timeout_s` 到时为止。没有 permgate 的衍生者不传递任何设置。由用户启动的
 生物不受影响。
